@@ -1,14 +1,16 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
     <div className="min-h-full bg-white font-sans text-zinc-900">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <span className="text-xl font-semibold tracking-tight">Memora</span>
-        <a
-          href="#"
+        <Link
+          href="/auth"
           className="rounded-full border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50"
         >
           Get started
-        </a>
+        </Link>
       </nav>
 
       <main className="mx-auto max-w-6xl px-6 pb-24 pt-16">
@@ -20,12 +22,12 @@ export default function Home() {
             Paste your notes and Memora turns them into flashcards, quizzes
             and study packs instantly.
           </p>
-          <a
-            href="#"
+          <Link
+            href="/upload"
             className="mt-10 inline-flex items-center justify-center rounded-full bg-violet-600 px-8 py-3.5 text-base font-medium text-white shadow-sm transition-colors hover:bg-violet-700"
           >
             Start for free
-          </a>
+          </Link>
         </section>
 
         <section className="mt-24 grid gap-6 sm:grid-cols-3">
