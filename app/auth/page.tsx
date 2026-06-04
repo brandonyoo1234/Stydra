@@ -26,7 +26,7 @@ export default function AuthPage() {
       if (action === "login") {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) throw signInError;
-        router.push("/upload");
+        router.push("/");
         return;
       }
       const { error: signUpError } = await supabase.auth.signUp({ email, password });
@@ -48,7 +48,7 @@ export default function AuthPage() {
       <nav className="mx-auto flex max-w-md items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <Image src="/logo.png" alt="Memora" width={40} height={40} className="rounded-md" />
-          <span className="text-xl font-semibold tracking-tight">memora</span>
+          <span className="text-xl font-semibold tracking-tight">Memora</span>
         </Link>
       </nav>
 

@@ -102,7 +102,7 @@ export default function ProfilePage() {
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <Image src="/logo.png" alt="Memora" width={40} height={40} className="rounded-md" />
-          <span className="text-xl font-semibold tracking-tight">memora</span>
+          <span className="text-xl font-semibold tracking-tight">Memora</span>
         </Link>
         <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
