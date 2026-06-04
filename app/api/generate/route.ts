@@ -1,35 +1,3 @@
-type Flashcard = {
-  question: string;
-  answer: string;
-};
-
-function parseFlashcards(text: string): Flashcard[] {
-  const jsonMatch = text.match(/\[[\s\S]*\]/);
-  if (!jsonMatch) {
-    throw new Error("No JSON array found in response");
-  }
-
-  const parsed: unknown = JSON.parse(jsonMatch[0]);
-  if (!Array.isArray(parsed)) {
-    throw new Error("Response is not a JSON array");
-  }
-
-  return parsed.map((item, index) => {
-    if (
-      typeof item !== "object" ||
-      item === null ||
-      typeof (item as Flashcard).question !== "string" ||
-      typeof (item as Flashcard).answer !== "string"
-    ) {
-      throw new Error(`Invalid flashcard at index ${index}`);
-    }
-    return {
-      question: (item as Flashcard).question,
-      answer: (item as Flashcard).answer,
-    };
-  });
-}
-
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -43,7 +11,7 @@ export async function POST(request: Request) {
     if (!apiKey) {
       return Response.json(
         { error: "Anthropic API key is not configured" },
-        { status: 500 },
+        { status: 500 }
       );
     }
 
@@ -60,7 +28,37 @@ export async function POST(request: Request) {
         messages: [
           {
             role: "user",
-            content: `Generate exactly 8 flashcards from the following study notes. Return only a JSON array of objects with "question" and "answer" string fields. No markdown, no explanation.
+            content: `You are a study assistant. Given the following notes, generate a complete study pack with three sections.
+
+Return ONLY a JSON object in this exact format, nothing else:
+{
+  "title": "Short clean topic name (e.g. 'French Revolution', 'Cell Biology')",
+  "study_guide": [
+    {
+      "step": 1,
+      "heading": "Step heading",
+      "content": "Clear explanation of this step or concept in 2-3 sentences"
+    }
+  ],
+  "key_concepts": [
+    {
+      "term": "Term or concept name",
+      "definition": "Clear, concise definition"
+    }
+  ],
+  "flashcards": [
+    {
+      "question": "Question",
+      "answer": "Answer"
+    }
+  ]
+}
+
+Rules:
+- study_guide: 5-8 steps breaking down the topic clearly and logically
+- key_concepts: 6-10 important terms with definitions
+- flashcards: 12-20 cards covering the full content
+- All content should be clear and student friendly
 
 Notes:
 ${notes}`,
@@ -72,8 +70,8 @@ ${notes}`,
     if (!response.ok) {
       const errorText = await response.text();
       return Response.json(
-        { error: "Failed to generate flashcards", details: errorText },
-        { status: response.status },
+        { error: "Failed to generate", details: errorText },
+        { status: response.status }
       );
     }
 
@@ -83,12 +81,19 @@ ${notes}`,
     if (typeof content !== "string") {
       return Response.json(
         { error: "Unexpected response from Anthropic API" },
-        { status: 500 },
+        { status: 500 }
       );
     }
 
-    const flashcards = parseFlashcards(content);
-    return Response.json({ flashcards });
+    const clean = content.replace(/```json|```/g, "").trim();
+    const parsed = JSON.parse(clean);
+
+    return Response.json({
+      title: parsed.title ?? "Study Pack",
+      study_guide: parsed.study_guide ?? [],
+      key_concepts: parsed.key_concepts ?? [],
+      flashcards: parsed.flashcards ?? [],
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Something went wrong";
