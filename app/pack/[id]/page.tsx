@@ -110,8 +110,8 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Memora" width={40} height={40} className="rounded-md" />
-          <span className="text-xl font-semibold tracking-tight">Memora</span>
+          <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
+          <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
@@ -134,9 +134,12 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                 ) : (
                   <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
                 )}
-                <p className="text-sm mt-1" style={{ color: S.muted }}>{flashcards.length} flashcards · click any section to edit</p>
+                <p className="text-sm mt-1" style={{ color: S.muted }}>
+                  {flashcards.length} flashcards
+                </p>
               </div>
-              <div className="flex gap-2 shrink-0">
+
+              <div className="flex gap-2 shrink-0 flex-wrap justify-end">
                 {editMode ? (
                   <>
                     <button onClick={() => setEditMode(false)}
@@ -152,6 +155,11 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                   </>
                 ) : (
                   <>
+                    <Link href={`/quiz/${id}`}
+                      className="rounded-full px-4 py-2 text-sm font-medium transition"
+                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                      Quiz me
+                    </Link>
                     <button onClick={() => setEditMode(true)}
                       className="rounded-full px-4 py-2 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
@@ -166,7 +174,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                     ) : (
                       <button onClick={generateShareLink} disabled={sharing}
                         className="rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-50"
-                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                         {sharing ? "..." : "Share"}
                       </button>
                     )}

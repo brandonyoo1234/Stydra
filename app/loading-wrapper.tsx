@@ -6,7 +6,7 @@ import Image from "next/image";
 function LoadingScreen() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "#0A1510" }}>
-      <Image src="/logo.png" alt="Memora" width={160} height={160} className="rounded-2xl animate-pulse" />
+      <Image src="/logo.png" alt="Stydra" width={160} height={160} className="rounded-2xl animate-pulse" />
     </div>
   );
 }

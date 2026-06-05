@@ -68,8 +68,8 @@ export default function SharePage({ params }: { params: Promise<{ share_id: stri
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Memora" width={40} height={40} className="rounded-md" />
-          <span className="text-xl font-semibold tracking-tight">Memora</span>
+          <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
+          <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/auth" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -85,7 +85,7 @@ export default function SharePage({ params }: { params: Promise<{ share_id: stri
             <p style={{ color: S.muted }}>This pack doesn't exist or has been removed.</p>
             <Link href="/" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              Go to Memora
+              Go to Stydra
             </Link>
           </div>
         )}

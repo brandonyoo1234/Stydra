@@ -80,8 +80,8 @@ export default function KnowledgePage() {
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Memora" width={40} height={40} className="rounded-md" />
-          <span className="text-xl font-semibold tracking-tight">Memora</span>
+          <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
+          <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <div className="flex items-center gap-3">
           <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"

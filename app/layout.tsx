@@ -9,8 +9,8 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Memora — Study smarter. Remember everything.",
-  description: "Paste your notes and Memora turns them into flashcards, quizzes and study packs instantly.",
+  title: "Stydra — Study smarter. Remember everything.",
+  description: "Paste your notes and Stydra turns them into flashcards, quizzes and study packs instantly.",
 };
 
 export default function RootLayout({

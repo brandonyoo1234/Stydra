@@ -1,0 +1,297 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { useState, useEffect, use } from "react";
+import { createClient } from "@supabase/supabase-js";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+);
+
+const S = {
+  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
+  primary: "#10B981", primaryDark: "#0A1510",
+  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
+};
+
+type Question = {
+  question: string;
+  options: string[];
+  correct: number;
+};
+
+type Pack = {
+  id: number;
+  title: string;
+  flashcards: { question: string; answer: string }[];
+};
+
+export default function QuizPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const [pack, setPack] = useState<Pack | null>(null);
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [current, setCurrent] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [answers, setAnswers] = useState<(number | null)[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [xpEarned, setXpEarned] = useState(0);
+
+  useEffect(() => {
+    async function loadPack() {
+      const { data } = await supabase.from("packs").select("*").eq("id", id).single();
+      if (data) setPack(data);
+      setLoading(false);
+    }
+    loadPack();
+  }, [id]);
+
+  async function startQuiz() {
+    if (!pack) return;
+    setGenerating(true);
+
+    const flashcardText = pack.flashcards
+      .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
+      .join("\n\n");
+
+    const response = await fetch("/api/quiz", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ flashcards: flashcardText, title: pack.title }),
+    });
+
+    const data = await response.json();
+    setQuestions(data.questions ?? []);
+    setAnswers(new Array(data.questions.length).fill(null));
+    setGenerating(false);
+  }
+
+  function handleAnswer(optionIndex: number) {
+    if (selected !== null) return;
+    setSelected(optionIndex);
+    const newAnswers = [...answers];
+    newAnswers[current] = optionIndex;
+    setAnswers(newAnswers);
+  }
+
+  function handleNext() {
+    if (current < questions.length - 1) {
+      setCurrent(current + 1);
+      setSelected(null);
+    } else {
+      const score = answers.filter((a, i) => a === questions[i].correct).length;
+      const xp = score * 15;
+      setXpEarned(xp);
+      setFinished(true);
+    }
+  }
+
+  const score = answers.filter((a, i) => a === questions[i]?.correct).length;
+  const percentage = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
+
+  return (
+    <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+      <nav className="mx-auto flex max-w-3xl items-center justify-between px-6 py-6">
+        <Link href="/" className="flex items-center gap-2">
+          <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
+          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+        </Link>
+        <Link href={`/pack/${id}`} className="rounded-full px-4 py-2 text-sm font-medium transition"
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+          ← Back to pack
+        </Link>
+      </nav>
+
+      <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
+        {loading && <p className="text-sm" style={{ color: S.muted }}>Loading...</p>}
+
+        {/* Start screen */}
+        {!loading && pack && questions.length === 0 && !generating && (
+          <div className="text-center mt-16">
+            <div className="text-5xl mb-6">🧠</div>
+            <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
+            <p className="mt-3 text-lg" style={{ color: S.muted }}>
+              Quiz mode — test how much you actually know
+            </p>
+            <div className="mt-8 rounded-2xl p-6 text-left" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+              <h2 className="font-semibold mb-3" style={{ color: S.text }}>How it works</h2>
+              <ul className="space-y-2">
+                {[
+                  "10 multiple choice questions generated from your flashcards",
+                  "Pick the correct answer for each question",
+                  "See your score and earn XP at the end",
+                  "Review which questions you got wrong",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-2 text-sm" style={{ color: S.accent }}>
+                    <span style={{ color: S.primary }}>✓</span> {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <button onClick={startQuiz}
+              className="mt-8 rounded-full px-10 py-4 text-base font-medium transition"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+              Start quiz →
+            </button>
+          </div>
+        )}
+
+        {/* Generating */}
+        {generating && (
+          <div className="mt-16 text-center">
+            <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
+            <p className="text-sm" style={{ color: S.muted }}>Generating your quiz questions...</p>
+          </div>
+        )}
+
+        {/* Quiz */}
+        {!finished && questions.length > 0 && !generating && (
+          <div>
+            {/* Progress */}
+            <div className="mb-8">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium" style={{ color: S.muted }}>
+                  Question {current + 1} of {questions.length}
+                </span>
+                <span className="text-sm" style={{ color: S.primary }}>
+                  {answers.filter(a => a !== null).length} answered
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
+                <div className="h-2 rounded-full transition-all"
+                  style={{ width: `${((current + 1) / questions.length) * 100}%`, background: S.primary }} />
+              </div>
+            </div>
+
+            {/* Question */}
+            <div className="rounded-2xl p-8 mb-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+              <p className="text-xs font-medium uppercase tracking-wide mb-4" style={{ color: S.primary }}>
+                Question {current + 1}
+              </p>
+              <h2 className="text-xl font-semibold leading-relaxed" style={{ color: S.text }}>
+                {questions[current].question}
+              </h2>
+            </div>
+
+            {/* Options */}
+            <div className="space-y-3 mb-8">
+              {questions[current].options.map((option, i) => {
+                const isSelected = selected === i;
+                const isCorrect = i === questions[current].correct;
+                const showResult = selected !== null;
+
+                let borderColor = S.border;
+                let bgColor = S.surface;
+                let textColor = S.text;
+
+                if (showResult) {
+                  if (isCorrect) { borderColor = S.primary; bgColor = "#0F2318"; }
+                  else if (isSelected && !isCorrect) { borderColor = "#F87171"; bgColor = "#1A0A0A"; }
+                } else if (isSelected) {
+                  borderColor = S.primary;
+                }
+
+                return (
+                  <button key={i} onClick={() => handleAnswer(i)}
+                    className="w-full rounded-2xl p-4 text-left transition"
+                    style={{ background: bgColor, border: `1px solid ${borderColor}`, color: textColor, cursor: selected !== null ? "default" : "pointer" }}>
+                    <div className="flex items-center gap-3">
+                      <div className="h-7 w-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
+                        style={{
+                          background: showResult && isCorrect ? S.primary : showResult && isSelected && !isCorrect ? "#F87171" : S.border,
+                          color: showResult && (isCorrect || (isSelected && !isCorrect)) ? S.primaryDark : S.muted
+                        }}>
+                        {String.fromCharCode(65 + i)}
+                      </div>
+                      <span className="text-sm font-medium">{option}</span>
+                      {showResult && isCorrect && <span className="ml-auto text-lg">✓</span>}
+                      {showResult && isSelected && !isCorrect && <span className="ml-auto text-lg">✗</span>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Next button */}
+            {selected !== null && (
+              <button onClick={handleNext}
+                className="w-full rounded-full py-4 text-base font-medium transition"
+                style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+                {current < questions.length - 1 ? "Next question →" : "See results →"}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Results */}
+        {finished && (
+          <div className="text-center mt-8">
+            <div className="text-6xl mb-4">
+              {percentage >= 80 ? "🏆" : percentage >= 60 ? "👍" : "📚"}
+            </div>
+            <h1 className="text-4xl font-semibold tracking-tight" style={{ color: S.primary }}>
+              {score}/{questions.length}
+            </h1>
+            <p className="text-xl mt-2" style={{ color: S.text }}>{percentage}% correct</p>
+            <p className="mt-2 text-sm" style={{ color: S.muted }}>
+              {percentage >= 80 ? "Excellent work! You really know this." : percentage >= 60 ? "Good job! Keep studying the ones you missed." : "Keep going — review the pack and try again!"}
+            </p>
+
+            <div className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5"
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              <span style={{ color: S.primary }}>+{xpEarned} XP earned</span>
+            </div>
+
+            {/* Question review */}
+            <div className="mt-10 text-left space-y-4">
+              <h2 className="text-lg font-semibold" style={{ color: S.text }}>Review</h2>
+              {questions.map((q, i) => {
+                const userAnswer = answers[i];
+                const isCorrect = userAnswer === q.correct;
+                return (
+                  <div key={i} className="rounded-2xl p-5"
+                    style={{
+                      background: S.surface,
+                      border: `1px solid ${isCorrect ? S.primary : "#F87171"}`,
+                    }}>
+                    <div className="flex items-start gap-3">
+                      <span className="text-lg shrink-0">{isCorrect ? "✓" : "✗"}</span>
+                      <div className="flex-1">
+                        <p className="text-sm font-medium mb-2" style={{ color: S.text }}>{q.question}</p>
+                        <p className="text-xs" style={{ color: isCorrect ? S.primary : "#F87171" }}>
+                          Your answer: {userAnswer !== null ? q.options[userAnswer] : "Not answered"}
+                        </p>
+                        {!isCorrect && (
+                          <p className="text-xs mt-1" style={{ color: S.accent }}>
+                            Correct: {q.options[q.correct]}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-8 flex gap-3 justify-center">
+              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); }}
+                className="rounded-full px-6 py-3 text-sm font-medium transition"
+                style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                Retake quiz
+              </button>
+              <Link href={`/pack/${id}`}
+                className="rounded-full px-6 py-3 text-sm font-medium transition"
+                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                Back to pack
+              </Link>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
