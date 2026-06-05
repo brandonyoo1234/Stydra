@@ -4,6 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, use } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { logStudySession } from "@/lib/streak";
+import { getNextReviewDate } from "@/lib/spaced-repetition";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -23,33 +25,81 @@ type Pack = {
   share_id: string | null;
 };
 
+type CardProgress = {
+  card_index: number;
+  ease: string;
+  review_count: number;
+};
+
 const S = {
   bg: "#0A1510", surface: "#111D16", border: "#1E3028",
   primary: "#10B981", primaryDark: "#0A1510",
   text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
 };
 
-function FlashcardItem({ question, answer }: Flashcard) {
+function FlashcardItem({
+  question, answer, index, onRate, progress
+}: Flashcard & {
+  index: number;
+  onRate: (index: number, ease: "easy" | "medium" | "hard") => void;
+  progress?: CardProgress;
+}) {
   const [flipped, setFlipped] = useState(false);
+
   return (
-    <button type="button" onClick={() => setFlipped((prev) => !prev)}
-      className="h-48 w-full [perspective:1000px] text-left">
-      <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
-        style={{ border: `1px solid ${S.border}` }}>
-        <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden]"
-          style={{ background: S.surface }}>
-          <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
-          <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
-          <span className="text-xs" style={{ color: S.muted }}>Click to reveal answer</span>
+    <div className="flex flex-col gap-2">
+      <button type="button" onClick={() => setFlipped((prev) => !prev)}
+        className="h-48 w-full [perspective:1000px] text-left">
+        <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+          style={{ border: `1px solid ${S.border}` }}>
+          <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden]"
+            style={{ background: S.surface }}>
+            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
+            <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
+            <span className="text-xs" style={{ color: S.muted }}>Click to reveal answer</span>
+          </div>
+          <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+            style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
+            <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
+            <span className="text-xs" style={{ color: S.muted }}>Rate how well you knew this</span>
+          </div>
         </div>
-        <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
-          style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
-          <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
-          <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
-          <span className="text-xs" style={{ color: S.muted }}>Click to see question</span>
+      </button>
+
+      {/* Rating buttons — show after flipping */}
+      {flipped && (
+        <div className="flex gap-2">
+          <button onClick={() => { onRate(index, "hard"); setFlipped(false); }}
+            className="flex-1 rounded-xl py-2 text-xs font-medium transition"
+            style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
+            Hard
+          </button>
+          <button onClick={() => { onRate(index, "medium"); setFlipped(false); }}
+            className="flex-1 rounded-xl py-2 text-xs font-medium transition"
+            style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>
+            Medium
+          </button>
+          <button onClick={() => { onRate(index, "easy"); setFlipped(false); }}
+            className="flex-1 rounded-xl py-2 text-xs font-medium transition"
+            style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+            Easy
+          </button>
         </div>
-      </div>
-    </button>
+      )}
+
+      {/* Show previous rating */}
+      {progress && !flipped && (
+        <p className="text-xs text-center" style={{ color: S.muted }}>
+          Last rated:{" "}
+          <span style={{
+            color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171"
+          }}>
+            {progress.ease}
+          </span>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -62,6 +112,8 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [cardProgress, setCardProgress] = useState<CardProgress[]>([]);
   const [title, setTitle] = useState("");
   const [studyGuide, setStudyGuide] = useState<StudyStep[]>([]);
   const [keyConcepts, setKeyConcepts] = useState<KeyConcept[]>([]);
@@ -78,10 +130,55 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
         setFlashcards(data.flashcards ?? []);
         if (data.share_id) setShareUrl(`${window.location.origin}/share/${data.share_id}`);
       }
+
+      const { data: userData } = await supabase.auth.getUser();
+      if (userData.user) {
+        setUserId(userData.user.id);
+        logStudySession(userData.user.id);
+
+        const { data: progress } = await supabase
+          .from("card_progress")
+          .select("*")
+          .eq("user_id", userData.user.id)
+          .eq("pack_id", id);
+
+        setCardProgress(progress ?? []);
+      }
+
       setLoading(false);
     }
     loadPack();
   }, [id]);
+
+  async function rateCard(cardIndex: number, ease: "easy" | "medium" | "hard") {
+    if (!userId) return;
+
+    const existing = cardProgress.find((p) => p.card_index === cardIndex);
+    const reviewCount = existing ? existing.review_count + 1 : 1;
+    const nextReview = getNextReviewDate(ease, reviewCount);
+
+    if (existing) {
+      await supabase.from("card_progress")
+        .update({ ease, review_count: reviewCount, next_review: nextReview })
+        .eq("user_id", userId)
+        .eq("pack_id", id)
+        .eq("card_index", cardIndex);
+    } else {
+      await supabase.from("card_progress").insert({
+        user_id: userId,
+        pack_id: parseInt(id),
+        card_index: cardIndex,
+        ease,
+        review_count: reviewCount,
+        next_review: nextReview,
+      });
+    }
+
+    setCardProgress((prev) => {
+      const filtered = prev.filter((p) => p.card_index !== cardIndex);
+      return [...filtered, { card_index: cardIndex, ease, review_count: reviewCount }];
+    });
+  }
 
   async function saveEdits() {
     setSaving(true);
@@ -135,18 +232,18 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                   <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
                 )}
                 <p className="text-sm mt-1" style={{ color: S.muted }}>
-                  {flashcards.length} flashcards
+                  {flashcards.length} flashcards ·{" "}
+                  {cardProgress.filter(p => p.ease === "easy").length} easy ·{" "}
+                  {cardProgress.filter(p => p.ease === "medium").length} medium ·{" "}
+                  {cardProgress.filter(p => p.ease === "hard").length} hard
                 </p>
               </div>
-
               <div className="flex gap-2 shrink-0 flex-wrap justify-end">
                 {editMode ? (
                   <>
                     <button onClick={() => setEditMode(false)}
                       className="rounded-full px-4 py-2 text-sm font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      Cancel
-                    </button>
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>Cancel</button>
                     <button onClick={saveEdits} disabled={saving}
                       className="rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-50"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -162,9 +259,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                     </Link>
                     <button onClick={() => setEditMode(true)}
                       className="rounded-full px-4 py-2 text-sm font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      Edit
-                    </button>
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>Edit</button>
                     {shareUrl ? (
                       <button onClick={copyLink}
                         className="rounded-full px-4 py-2 text-sm font-medium transition"
@@ -255,7 +350,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
             {flashcards.length > 0 && (
               <section>
                 <h2 className="text-xl font-semibold mb-4">🃏 Flashcards</h2>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-6 sm:grid-cols-2">
                   {flashcards.map((card, i) => (
                     editMode ? (
                       <div key={i} className="rounded-2xl p-4 space-y-2" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -271,7 +366,14 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
                       </div>
                     ) : (
-                      <FlashcardItem key={i} question={card.question} answer={card.answer} />
+                      <FlashcardItem
+                        key={i}
+                        question={card.question}
+                        answer={card.answer}
+                        index={i}
+                        onRate={rateCard}
+                        progress={cardProgress.find((p) => p.card_index === i)}
+                      />
                     )
                   ))}
                 </div>

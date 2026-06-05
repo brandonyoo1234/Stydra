@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { getStreak } from "@/lib/streak";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -44,6 +45,7 @@ export default function ProfilePage() {
   const [packs, setPacks] = useState(0);
   const [totalCards, setTotalCards] = useState(0);
   const [xp, setXp] = useState(0);
+  const [streak, setStreak] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -54,14 +56,19 @@ export default function ProfilePage() {
       if (!userData.user) return;
       setEmail(userData.user.email ?? "");
       setUserId(userData.user.id);
+
       const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", userData.user.id).single();
       if (profile) { setUsername(profile.username ?? ""); setAvatarUrl(profile.avatar_url ?? ""); }
+
       const { data: packsData } = await supabase.from("packs").select("*").eq("user_id", userData.user.id);
       const packList = packsData ?? [];
       setPacks(packList.length);
       const cards = packList.reduce((acc: number, p: { flashcards: unknown[] }) => acc + p.flashcards.length, 0);
       setTotalCards(cards);
       setXp(cards * 10);
+
+      const currentStreak = await getStreak(userData.user.id);
+      setStreak(currentStreak);
       setLoading(false);
     }
     load();
@@ -105,9 +112,7 @@ export default function ProfilePage() {
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          My packs
-        </Link>
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}>My packs</Link>
       </nav>
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
@@ -116,19 +121,13 @@ export default function ProfilePage() {
         ) : (
           <>
             <div className="rounded-2xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div
-                className="mx-auto mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full text-3xl overflow-hidden hover:opacity-80 transition"
+              <div className="mx-auto mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full text-3xl overflow-hidden hover:opacity-80 transition"
                 style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}
-                onClick={() => fileRef.current?.click()}
-              >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" />
-                ) : "🎓"}
-              </div>
-              <p className="text-xs mb-3 cursor-pointer transition" style={{ color: S.muted }}
                 onClick={() => fileRef.current?.click()}>
-                Click to change photo
-              </p>
+                {avatarUrl ? <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" /> : "🎓"}
+              </div>
+              <p className="text-xs mb-3 cursor-pointer" style={{ color: S.muted }}
+                onClick={() => fileRef.current?.click()}>Click to change photo</p>
               <input ref={fileRef} type="file" accept="image/*" className="hidden"
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadAvatar(file); }} />
 
@@ -145,9 +144,7 @@ export default function ProfilePage() {
                   </button>
                   <button onClick={() => setEditingUsername(false)}
                     className="rounded-full px-4 py-2 text-sm"
-                    style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                    Cancel
-                  </button>
+                    style={{ border: `1px solid ${S.border}`, color: S.accent }}>Cancel</button>
                 </div>
               ) : (
                 <div className="mt-2">
@@ -164,6 +161,13 @@ export default function ProfilePage() {
                 Level {level.index + 1} · {level.name}
               </div>
 
+              {streak > 0 && (
+                <div className="mt-2 inline-block rounded-full px-3 py-1 text-sm font-medium ml-2"
+                  style={{ background: "#1A0F00", border: "1px solid #F59E0B", color: "#F59E0B" }}>
+                  🔥 {streak} day streak
+                </div>
+              )}
+
               <div className="mt-6">
                 <div className="mb-1 flex justify-between text-xs" style={{ color: S.muted }}>
                   <span>{xp} XP</span>
@@ -175,11 +179,12 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-3 gap-4">
+            <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
               {[
                 { value: packs, label: "Packs created" },
                 { value: totalCards, label: "Total flashcards" },
                 { value: xp, label: "Total XP" },
+                { value: `${streak}🔥`, label: "Day streak" },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                   <p className="text-3xl font-semibold" style={{ color: S.primary }}>{stat.value}</p>
@@ -204,8 +209,7 @@ export default function ProfilePage() {
             </div>
 
             <div className="mt-6 text-center">
-              <button
-                onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }}
+              <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }}
                 className="rounded-full px-6 py-2.5 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                 Sign out

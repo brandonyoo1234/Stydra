@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -15,19 +15,20 @@ type KeyConcept = { term: string; definition: string };
 type Flashcard = { question: string; answer: string };
 
 const S = {
-  bg: "#0A1510",
-  surface: "#111D16",
-  border: "#1E3028",
-  primary: "#10B981",
-  primaryDark: "#0A1510",
-  text: "#F0FDF4",
-  muted: "#4B7A5E",
-  accent: "#86EFAC",
+  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
+  primary: "#10B981", primaryDark: "#0A1510",
+  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
 };
 
+type InputMode = "text" | "pdf" | "youtube";
+
 export default function UploadPage() {
+  const [mode, setMode] = useState<InputMode>("text");
   const [notes, setNotes] = useState("");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+  const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -39,6 +40,7 @@ export default function UploadPage() {
   const [editingStep, setEditingStep] = useState<number | null>(null);
   const [editingConcept, setEditingConcept] = useState<number | null>(null);
   const [editingCard, setEditingCard] = useState<number | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -46,8 +48,46 @@ export default function UploadPage() {
     });
   }, []);
 
+  async function extractFromPdf() {
+    if (!pdfFile) return;
+    setExtracting(true);
+    setError(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", pdfFile);
+      const res = await fetch("/api/extract-pdf", { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed to extract PDF");
+      setNotes(data.text);
+      setMode("text");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to extract PDF");
+    }
+    setExtracting(false);
+  }
+
+  async function extractFromYoutube() {
+    if (!youtubeUrl.trim()) return;
+    setExtracting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/extract-youtube", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: youtubeUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed to extract transcript");
+      setNotes(data.text);
+      setMode("text");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to extract transcript");
+    }
+    setExtracting(false);
+  }
+
   async function handleGenerate() {
-    if (!notes.trim()) { setError("Please paste your notes first."); return; }
+    if (!notes.trim()) { setError("Please add your content first."); return; }
     setLoading(true); setError(null);
     setStudyGuide([]); setKeyConcepts([]); setFlashcards([]);
     setSaved(false); setPackId(null);
@@ -99,24 +139,138 @@ export default function UploadPage() {
       <main className="mx-auto max-w-3xl px-6 pb-24">
         {!hasContent && (
           <>
-            <h1 className="text-3xl font-semibold tracking-tight">Paste your notes</h1>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Paste your lecture notes, textbook excerpts, or study material here..."
-              className="mt-6 min-h-64 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none"
-              style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
-            />
-            <button onClick={handleGenerate} disabled={loading}
-              className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              {loading ? "Generating your study pack..." : "Generate study pack"}
-            </button>
+            <h1 className="text-3xl font-semibold tracking-tight">Create study pack</h1>
+            <p className="mt-2 text-sm" style={{ color: S.muted }}>
+              Paste notes, upload a PDF, or drop a YouTube link.
+            </p>
+
+            {/* Mode selector */}
+            <div className="mt-6 flex gap-2">
+              {([
+                { key: "text", label: "📝 Paste notes" },
+                { key: "pdf", label: "📄 Upload PDF" },
+                { key: "youtube", label: "▶️ YouTube" },
+              ] as const).map((m) => (
+                <button key={m.key} onClick={() => { setMode(m.key); setError(null); }}
+                  className="rounded-full px-4 py-2 text-sm font-medium transition"
+                  style={mode === m.key
+                    ? { background: S.primary, color: S.primaryDark, fontWeight: 600 }
+                    : { border: `1px solid ${S.border}`, color: S.accent }}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Text mode */}
+            {mode === "text" && (
+              <>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Paste your lecture notes, textbook excerpts, or study material here..."
+                  className="mt-6 min-h-64 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none"
+                  style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
+                />
+                <button onClick={handleGenerate} disabled={loading}
+                  className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
+                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  {loading ? "Generating your study pack..." : "Generate study pack"}
+                </button>
+              </>
+            )}
+
+            {/* PDF mode */}
+            {mode === "pdf" && (
+              <div className="mt-6">
+                <div
+                  onClick={() => fileRef.current?.click()}
+                  className="rounded-2xl p-12 text-center cursor-pointer transition"
+                  style={{ background: S.surface, border: `2px dashed ${pdfFile ? S.primary : S.border}` }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const file = e.dataTransfer.files[0];
+                    if (file?.type === "application/pdf") setPdfFile(file);
+                  }}>
+                  <div className="text-4xl mb-3">📄</div>
+                  {pdfFile ? (
+                    <>
+                      <p className="font-medium" style={{ color: S.primary }}>{pdfFile.name}</p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>
+                        {(pdfFile.size / 1024 / 1024).toFixed(2)} MB
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-medium" style={{ color: S.text }}>Drop your PDF here</p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>or click to browse</p>
+                    </>
+                  )}
+                </div>
+                <input ref={fileRef} type="file" accept=".pdf" className="hidden"
+                  onChange={(e) => { const file = e.target.files?.[0]; if (file) setPdfFile(file); }} />
+
+                {pdfFile && (
+                  <button onClick={extractFromPdf} disabled={extracting}
+                    className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {extracting ? "Extracting text..." : "Extract & generate pack"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* YouTube mode */}
+            {mode === "youtube" && (
+              <div className="mt-6">
+                <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                  <label className="block text-sm font-medium mb-2" style={{ color: S.accent }}>
+                    YouTube URL
+                  </label>
+                  <input
+                    type="text"
+                    value={youtubeUrl}
+                    onChange={(e) => setYoutubeUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    className="w-full rounded-xl px-4 py-3 text-sm outline-none"
+                    style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
+                  />
+                  <p className="mt-2 text-xs" style={{ color: S.muted }}>
+                    Works with videos that have captions/subtitles enabled.
+                  </p>
+                </div>
+
+                <button onClick={extractFromYoutube} disabled={extracting || !youtubeUrl.trim()}
+                  className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
+                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  {extracting ? "Extracting transcript..." : "Extract & generate pack"}
+                </button>
+              </div>
+            )}
+
             {error && (
               <p className="mt-4 rounded-2xl px-4 py-3 text-sm"
                 style={{ background: "#1A0F0F", border: "1px solid #3B1A1A", color: "#F87171" }}>
                 {error}
               </p>
+            )}
+
+            {extracting && (
+              <div className="mt-6 flex items-center gap-3">
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
+                  style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
+                <p className="text-sm" style={{ color: S.muted }}>
+                  {mode === "pdf" ? "Reading your PDF..." : "Fetching YouTube transcript..."}
+                </p>
+              </div>
+            )}
+
+            {loading && (
+              <div className="mt-6 flex items-center gap-3">
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
+                  style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
+                <p className="text-sm" style={{ color: S.muted }}>Generating your study pack...</p>
+              </div>
             )}
           </>
         )}
@@ -130,7 +284,8 @@ export default function UploadPage() {
                   style={{ color: S.text }} />
                 {saved && <p className="text-sm font-medium mt-1" style={{ color: S.primary }}>✓ Saved to your library</p>}
               </div>
-              <button onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); }}
+              <button
+                onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setPdfFile(null); }}
                 className="rounded-full px-4 py-2 text-sm transition shrink-0 ml-4"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                 New pack

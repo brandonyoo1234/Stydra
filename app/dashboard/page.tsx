@@ -4,11 +4,18 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
+
+const S = {
+  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
+  primary: "#10B981", primaryDark: "#0A1510",
+  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
+};
 
 type Pack = {
   id: number;
@@ -17,80 +24,245 @@ type Pack = {
   flashcards: { question: string; answer: string }[];
 };
 
+type ExamDate = {
+  pack_id: number;
+  exam_date: string;
+};
+
+type CardProgress = {
+  pack_id: number;
+  ease: string;
+};
+
 export default function Dashboard() {
   const [packs, setPacks] = useState<Pack[]>([]);
+  const [filtered, setFiltered] = useState<Pack[]>([]);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [examDates, setExamDates] = useState<ExamDate[]>([]);
+  const [cardProgress, setCardProgress] = useState<CardProgress[]>([]);
+  const [settingExam, setSettingExam] = useState<number | null>(null);
+  const [examInput, setExamInput] = useState("");
+  const [userId, setUserId] = useState<string | null>(null);
+  const [hoveredExam, setHoveredExam] = useState<number | null>(null);
 
   useEffect(() => {
-    async function loadPacks() {
+    async function loadAll() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
-      const { data } = await supabase
-        .from("packs")
-        .select("*")
-        .eq("user_id", userData.user.id)
-        .order("created_at", { ascending: false });
-      setPacks(data ?? []);
+      setUserId(userData.user.id);
+
+      const [packsRes, examRes, progressRes] = await Promise.all([
+        supabase.from("packs").select("*").eq("user_id", userData.user.id).order("created_at", { ascending: false }),
+        supabase.from("exam_dates").select("*").eq("user_id", userData.user.id),
+        supabase.from("card_progress").select("*").eq("user_id", userData.user.id),
+      ]);
+
+      setPacks(packsRes.data ?? []);
+      setFiltered(packsRes.data ?? []);
+      setExamDates(examRes.data ?? []);
+      setCardProgress(progressRes.data ?? []);
       setLoading(false);
     }
-    loadPacks();
+    loadAll();
   }, []);
 
+  useEffect(() => {
+    if (!search.trim()) {
+      setFiltered(packs);
+    } else {
+      setFiltered(packs.filter((p) => p.title.toLowerCase().includes(search.toLowerCase())));
+    }
+  }, [search, packs]);
+
+  async function saveExamDate(packId: number) {
+    if (!examInput || !userId) return;
+    const existing = examDates.find((e) => e.pack_id === packId);
+    if (existing) {
+      await supabase.from("exam_dates").update({ exam_date: examInput }).eq("pack_id", packId).eq("user_id", userId);
+    } else {
+      await supabase.from("exam_dates").insert({ user_id: userId, pack_id: packId, exam_date: examInput });
+    }
+    setExamDates((prev) => {
+      const f = prev.filter((e) => e.pack_id !== packId);
+      return [...f, { pack_id: packId, exam_date: examInput }];
+    });
+    setSettingExam(null);
+    setExamInput("");
+  }
+
+  function getExamForPack(packId: number) {
+    return examDates.find((e) => e.pack_id === packId);
+  }
+
+  function getReadiness(pack: Pack) {
+    const progress = cardProgress.filter((c) => c.pack_id === pack.id);
+    const easy = progress.filter((c) => c.ease === "easy").length;
+    const medium = progress.filter((c) => c.ease === "medium").length;
+    return getReadinessScore(pack.flashcards.length, easy, medium);
+  }
+
+  const sortedFiltered = [...filtered].sort((a, b) => {
+    const examA = getExamForPack(a.id);
+    const examB = getExamForPack(b.id);
+    if (examA && !examB) return -1;
+    if (!examA && examB) return 1;
+    if (examA && examB) return new Date(examA.exam_date).getTime() - new Date(examB.exam_date).getTime();
+    return 0;
+  });
+
   return (
-    <div className="min-h-screen font-sans" style={{ background: "#0A1510", color: "#F0FDF4" }}>
+    <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link
-          href="/upload"
-          className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ background: "#10B981", color: "#0A1510", fontWeight: 600 }}
-        >
+        <Link href="/upload" className="rounded-full px-4 py-2 text-sm font-medium transition"
+          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
           + New pack
         </Link>
       </nav>
 
       <main className="mx-auto max-w-6xl px-6 pb-24 pt-8">
-        <h1 className="text-3xl font-semibold tracking-tight">My packs</h1>
+        <div className="flex items-center justify-between gap-4 mb-6">
+          <h1 className="text-3xl font-semibold tracking-tight">My packs</h1>
+          <span className="text-sm" style={{ color: S.muted }}>{packs.length} total</span>
+        </div>
 
-        {loading && (
-          <p className="mt-8 text-sm" style={{ color: "#4B7A5E" }}>Loading your packs...</p>
-        )}
+        <div className="relative mb-8">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
+          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search your packs..."
+            className="w-full rounded-2xl pl-11 pr-4 py-3 text-sm outline-none transition"
+            style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
+          {search && (
+            <button onClick={() => setSearch("")}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-sm"
+              style={{ color: S.muted }}>✕</button>
+          )}
+        </div>
+
+        {loading && <p className="text-sm" style={{ color: S.muted }}>Loading your packs...</p>}
 
         {!loading && packs.length === 0 && (
           <div className="mt-16 text-center">
-            <p style={{ color: "#4B7A5E" }}>No packs yet.</p>
-            <Link
-              href="/upload"
-              className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium transition"
-              style={{ background: "#10B981", color: "#0A1510", fontWeight: 600 }}
-            >
+            <p style={{ color: S.muted }}>No packs yet.</p>
+            <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               Create your first pack
             </Link>
           </div>
         )}
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {packs.map((pack) => (
-            <Link
-              key={pack.id}
-              href={`/pack/${pack.id}`}
-              className="rounded-2xl p-6 transition-colors"
-              style={{ background: "#111D16", border: "1px solid #1E3028" }}
-              onMouseEnter={(e) => (e.currentTarget.style.borderColor = "#10B981")}
-              onMouseLeave={(e) => (e.currentTarget.style.borderColor = "#1E3028")}
-            >
-              <h2 className="font-semibold truncate" style={{ color: "#F0FDF4" }}>{pack.title}</h2>
-              <p className="mt-1 text-sm" style={{ color: "#4B7A5E" }}>
-                {pack.flashcards.length} flashcards
-              </p>
-              <p className="mt-1 text-xs" style={{ color: "#1E3028" }}>
-                {new Date(pack.created_at).toLocaleDateString()}
-              </p>
-            </Link>
-          ))}
+        {!loading && packs.length > 0 && sortedFiltered.length === 0 && (
+          <div className="mt-16 text-center">
+            <p style={{ color: S.muted }}>No packs match "<span style={{ color: S.text }}>{search}</span>"</p>
+            <button onClick={() => setSearch("")} className="mt-3 text-sm" style={{ color: S.primary }}>
+              Clear search
+            </button>
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {sortedFiltered.map((pack) => {
+            const exam = getExamForPack(pack.id);
+            const daysLeft = exam ? getDaysUntilExam(exam.exam_date) : null;
+            const readiness = getReadiness(pack);
+            const isUrgent = daysLeft !== null && daysLeft <= 3 && daysLeft >= 0;
+            const isPast = daysLeft !== null && daysLeft < 0;
+
+            return (
+              <div key={pack.id}
+                className="rounded-2xl p-5 flex flex-col gap-3"
+                style={{
+                  background: S.surface,
+                  border: `1px solid ${isUrgent ? "#F59E0B" : S.border}`,
+                }}>
+
+                {exam && !isPast && (
+                  <div className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+                    style={{
+                      background: isUrgent ? "#1A1000" : "#0F2318",
+                      border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
+                      color: isUrgent ? "#F59E0B" : S.primary,
+                    }}>
+                    {isUrgent ? "⚠️" : "📅"} Exam in {daysLeft} day{daysLeft !== 1 ? "s" : ""}
+                  </div>
+                )}
+
+                {isPast && (
+                  <div className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+                    style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
+                    ✓ Exam passed
+                  </div>
+                )}
+
+                <Link href={`/pack/${pack.id}`} className="block group">
+                  <h2 className="font-semibold truncate group-hover:text-emerald-400 transition"
+                    style={{ color: S.text }}>
+                    {pack.title}
+                  </h2>
+                  <p className="mt-1 text-sm" style={{ color: S.muted }}>{pack.flashcards.length} flashcards</p>
+                  <p className="mt-0.5 text-xs" style={{ color: S.muted }}>
+                    {new Date(pack.created_at).toLocaleDateString()}
+                  </p>
+                </Link>
+
+                {exam && (
+                  <div>
+                    <div className="flex justify-between text-xs mb-1.5" style={{ color: S.muted }}>
+                      <span>Readiness</span>
+                      <span style={{ color: readiness >= 70 ? S.primary : readiness >= 40 ? "#F59E0B" : "#F87171" }}>
+                        {readiness}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
+                      <div className="h-1.5 rounded-full transition-all"
+                        style={{
+                          width: `${readiness}%`,
+                          background: readiness >= 70 ? S.primary : readiness >= 40 ? "#F59E0B" : "#F87171",
+                        }} />
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-2" style={{ borderTop: `1px solid ${S.border}` }}>
+                  {settingExam === pack.id ? (
+                    <div className="flex gap-2">
+                      <input type="date" value={examInput}
+                        onChange={(e) => setExamInput(e.target.value)}
+                        className="flex-1 rounded-xl px-3 py-1.5 text-xs outline-none"
+                        style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
+                      <button onClick={() => saveExamDate(pack.id)}
+                        className="rounded-xl px-3 py-1.5 text-xs font-medium"
+                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                        Save
+                      </button>
+                      <button onClick={() => setSettingExam(null)}
+                        className="rounded-xl px-3 py-1.5 text-xs"
+                        style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => { setSettingExam(pack.id); setExamInput(exam?.exam_date ?? ""); }}
+                      onMouseEnter={() => setHoveredExam(pack.id)}
+                      onMouseLeave={() => setHoveredExam(null)}
+                      className="w-full rounded-xl px-3 py-2 text-xs font-medium text-left transition-all"
+                      style={{
+                        background: hoveredExam === pack.id ? "#0F2318" : "transparent",
+                        color: hoveredExam === pack.id ? S.accent : S.muted,
+                        border: `1px solid ${hoveredExam === pack.id ? S.primary : "transparent"}`,
+                      }}>
+                      {exam ? "✏️ Change exam date" : "📅 Set exam date"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </main>
     </div>
