@@ -12,9 +12,12 @@ export const metadata: Metadata = {
   title: "Stydra",
   description: "The last study app you'll ever need.",
   icons: {
-    icon: "/logo.png",
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/logo.png", type: "image/png" },
+    ],
     apple: "/logo.png",
-    shortcut: "/logo.png",
+    shortcut: "/favicon.ico",
   },
 };
 
@@ -26,6 +29,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geist.variable} h-full antialiased`} style={{ background: "#0A1510" }}>
       <head>
+        <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/logo.png" type="image/png" />
         <link rel="apple-touch-icon" href="/logo.png" />
       </head>
