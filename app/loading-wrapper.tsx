@@ -50,21 +50,33 @@ function renderAssistantMessage(content: string) {
   );
 }
 
-function AISidebar() {
+function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (v: boolean) => void }) {
   const [messages, setMessages] = useState<Message[]>([
     { role: "assistant", content: "Hey! I'm your Stydra AI tutor. Ask me anything about your study material!" }
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [packs, setPacks] = useState<Pack[]>([]);
-  const [collapsed, setCollapsed] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     async function loadPacks() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
-      const { data } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("plan")
+        .eq("user_id", userData.user.id)
+        .single();
+
+      const userPlan = profile?.plan ?? "free";
+      if (userPlan === "free") return;
+
+      const { data } = await supabase
+        .from("packs")
+        .select("id, title, flashcards")
+        .eq("user_id", userData.user.id);
       setPacks(data ?? []);
     }
     loadPacks();
@@ -80,13 +92,11 @@ function AISidebar() {
     setInput("");
     setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
     setLoading(true);
-
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: userMessage, packs }),
     });
-
     const data = await res.json();
     setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
     setLoading(false);
@@ -100,7 +110,6 @@ function AISidebar() {
         borderLeft: `1px solid ${S.border}`,
       }}>
 
-      {/* Collapse toggle */}
       <button
         onClick={() => setCollapsed(!collapsed)}
         className="absolute -left-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full flex items-center justify-center z-10 text-xs transition"
@@ -110,7 +119,6 @@ function AISidebar() {
 
       {!collapsed && (
         <>
-          {/* Header */}
           <div className="flex items-center gap-2 px-4 py-3 shrink-0"
             style={{ borderBottom: `1px solid ${S.border}` }}>
             <div className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0"
@@ -125,7 +133,6 @@ function AISidebar() {
             </div>
           </div>
 
-          {/* Messages */}
           <div className="flex-1 overflow-y-auto p-3 space-y-2">
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
@@ -141,11 +148,9 @@ function AISidebar() {
                 </div>
               </div>
             ))}
-
             {loading && (
               <div className="flex justify-start">
-                <div className="rounded-2xl px-3 py-2"
-                  style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                <div className="rounded-2xl px-3 py-2" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                   <div className="flex gap-1 items-center h-3">
                     <div className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: "0ms" }} />
                     <div className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: "150ms" }} />
@@ -157,7 +162,6 @@ function AISidebar() {
             <div ref={bottomRef} />
           </div>
 
-          {/* Suggested questions */}
           {messages.length === 1 && (
             <div className="px-3 pb-2 flex gap-1.5 flex-wrap">
               {["Quiz me", "Summarize my packs", "What should I focus on?"].map((s) => (
@@ -170,7 +174,6 @@ function AISidebar() {
             </div>
           )}
 
-          {/* Input */}
           <div className="p-3 shrink-0" style={{ borderTop: `1px solid ${S.border}` }}>
             <div className="flex gap-2">
               <input type="text" value={input}
@@ -190,7 +193,7 @@ function AISidebar() {
       )}
 
       {collapsed && (
-        <div className="flex flex-col items-center justify-center h-full gap-2">
+        <div className="flex flex-col items-center justify-center h-full">
           <span className="text-lg">🎓</span>
         </div>
       )}
@@ -201,12 +204,31 @@ function AISidebar() {
 export default function LoadingWrapper({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [loggedIn, setLoggedIn] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [plan, setPlan] = useState("free");
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 600);
-    supabase.auth.getUser().then(({ data }) => setLoggedIn(!!data.user));
-    return () => clearTimeout(timer);
+    supabase.auth.getUser().then(async ({ data }) => {
+      setLoggedIn(!!data.user);
+      if (data.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("plan")
+          .eq("user_id", data.user.id)
+          .single();
+        setPlan(profile?.plan ?? "free");
+      }
+    });
+    const handleOpen = () => setCollapsed(false);
+    window.addEventListener("open-ai-tutor", handleOpen);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("open-ai-tutor", handleOpen);
+    };
   }, []);
+
+  const showSidebar = loggedIn && plan !== "free";
 
   return (
     <>
@@ -214,11 +236,11 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       <div style={{
         opacity: loading ? 0 : 1,
         transition: "opacity 0.3s ease",
-        marginRight: loggedIn ? "320px" : "0px",
+        marginRight: showSidebar ? (collapsed ? "48px" : "320px") : "0px",
       }}>
         {children}
       </div>
-      {!loading && loggedIn && <AISidebar />}
+      {!loading && showSidebar && <AISidebar collapsed={collapsed} setCollapsed={setCollapsed} />}
     </>
   );
 }
