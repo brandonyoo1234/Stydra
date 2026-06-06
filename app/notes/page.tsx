@@ -41,52 +41,51 @@ export default function LiveNotesPage() {
   }, []);
 
   function startRecording() {
-    const SpeechRecognition = (window as Window & { SpeechRecognition?: typeof window.SpeechRecognition; webkitSpeechRecognition?: typeof window.SpeechRecognition }).SpeechRecognition || (window as Window & { webkitSpeechRecognition?: typeof window.SpeechRecognition }).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  if (!SpeechRecognition) return;
 
-    const recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
+  const recognition = new SpeechRecognition();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.lang = "en-US";
 
-    recognition.onresult = (event: SpeechRecognitionEvent) => {
-      let interim = "";
-      let final = "";
-
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i];
-        if (result.isFinal) {
-          final += result[0].transcript + " ";
-        } else {
-          interim += result[0].transcript;
-        }
+  recognition.onresult = (event: any) => {
+    let interim = "";
+    let final = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result = event.results[i];
+      if (result.isFinal) {
+        final += result[0].transcript + " ";
+      } else {
+        interim += result[0].transcript;
       }
+    }
+    if (final) {
+      transcriptRef.current += final;
+      setTranscript(transcriptRef.current);
+    }
+    setInterimTranscript(interim);
+  };
 
-      if (final) {
-        transcriptRef.current += final;
-        setTranscript(transcriptRef.current);
-      }
-      setInterimTranscript(interim);
-    };
+  recognition.onerror = () => {
+    setError("Microphone error. Make sure you've allowed microphone access.");
+    stopRecording();
+  };
 
-    recognition.onerror = () => {
-      setError("Microphone error. Make sure you've allowed microphone access.");
-      stopRecording();
-    };
+  recognition.onend = () => {
+    if (recording) recognition.start();
+  };
 
-    recognition.onend = () => {
-      if (recording) recognition.start();
-    };
+  recognition.start();
+  recognitionRef.current = recognition;
+  setRecording(true);
+  setError(null);
 
-    recognition.start();
-    recognitionRef.current = recognition;
-    setRecording(true);
-    setError(null);
-
-    timerRef.current = setInterval(() => {
-      setTimer((t) => t + 1);
-    }, 1000);
-  }
+  timerRef.current = setInterval(() => {
+    setTimer((t) => t + 1);
+  }, 1000);
+}
 
   function stopRecording() {
     recognitionRef.current?.stop();
