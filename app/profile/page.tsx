@@ -46,6 +46,7 @@ export default function ProfilePage() {
   const [totalCards, setTotalCards] = useState(0);
   const [xp, setXp] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [plan, setPlan] = useState("free");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -54,20 +55,39 @@ export default function ProfilePage() {
     async function load() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
+      const uid = userData.user.id;
       setEmail(userData.user.email ?? "");
-      setUserId(userData.user.id);
+      setUserId(uid);
 
-      const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", userData.user.id).single();
-      if (profile) { setUsername(profile.username ?? ""); setAvatarUrl(profile.avatar_url ?? ""); }
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("user_id", uid)
+        .order("created_at", { ascending: true });
 
-      const { data: packsData } = await supabase.from("packs").select("*").eq("user_id", userData.user.id);
+      if (profiles && profiles.length > 0) {
+        const profile = profiles[0];
+        const savedUsername = profile.username ?? "";
+        setUsername(savedUsername);
+        setNewUsername(savedUsername);
+        setAvatarUrl(profile.avatar_url ?? "");
+        setPlan(profile.plan ?? "free");
+
+        // Delete duplicates if any
+        if (profiles.length > 1) {
+          const duplicateIds = profiles.slice(1).map((p: { id: string }) => p.id);
+          await supabase.from("profiles").delete().in("id", duplicateIds);
+        }
+      }
+
+      const { data: packsData } = await supabase.from("packs").select("*").eq("user_id", uid);
       const packList = packsData ?? [];
       setPacks(packList.length);
       const cards = packList.reduce((acc: number, p: { flashcards: unknown[] }) => acc + p.flashcards.length, 0);
       setTotalCards(cards);
       setXp(cards * 10);
 
-      const currentStreak = await getStreak(userData.user.id);
+      const currentStreak = await getStreak(uid);
       setStreak(currentStreak);
       setLoading(false);
     }
@@ -75,25 +95,41 @@ export default function ProfilePage() {
   }, []);
 
   async function saveUsername() {
+    if (!newUsername.trim() || !userId) return;
     setSaving(true);
-    const { data: existing } = await supabase.from("profiles").select("*").eq("user_id", userId).single();
+
+    // Always update — never insert a second row
+    const { data: existing } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("user_id", userId)
+      .single();
+
     if (existing) {
-      await supabase.from("profiles").update({ username: newUsername }).eq("user_id", userId);
+      await supabase
+        .from("profiles")
+        .update({ username: newUsername.trim() })
+        .eq("user_id", userId);
     } else {
-      await supabase.from("profiles").insert({ user_id: userId, username: newUsername });
+      await supabase
+        .from("profiles")
+        .insert({ user_id: userId, username: newUsername.trim() });
     }
-    setUsername(newUsername);
+
+    setUsername(newUsername.trim());
     setEditingUsername(false);
     setSaving(false);
   }
 
   async function uploadAvatar(file: File) {
+    if (!userId) return;
     const ext = file.name.split(".").pop();
     const path = `${userId}.${ext}`;
     await supabase.storage.from("avatars").upload(path, file, { upsert: true });
     const { data } = supabase.storage.from("avatars").getPublicUrl(path);
     const url = data.publicUrl;
-    const { data: existing } = await supabase.from("profiles").select("*").eq("user_id", userId).single();
+
+    const { data: existing } = await supabase.from("profiles").select("id").eq("user_id", userId).single();
     if (existing) {
       await supabase.from("profiles").update({ avatar_url: url }).eq("user_id", userId);
     } else {
@@ -103,6 +139,7 @@ export default function ProfilePage() {
   }
 
   const level = getLevel(xp);
+  const displayName = username && username.trim() !== "" ? username : email;
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -111,8 +148,12 @@ export default function ProfilePage() {
           <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>My packs</Link>
+        <div className="flex items-center gap-3">
+          <Link href="/settings" className="rounded-full px-4 py-2 text-sm font-medium transition"
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}>⚙️ Settings</Link>
+          <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}>My packs</Link>
+        </div>
       </nav>
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
@@ -133,7 +174,9 @@ export default function ProfilePage() {
 
               {editingUsername ? (
                 <div className="flex items-center justify-center gap-2 mt-2">
-                  <input type="text" value={newUsername} onChange={(e) => setNewUsername(e.target.value)}
+                  <input type="text" value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && saveUsername()}
                     placeholder="Enter username"
                     className="rounded-full px-4 py-2 text-sm outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
@@ -148,25 +191,34 @@ export default function ProfilePage() {
                 </div>
               ) : (
                 <div className="mt-2">
-                  <h1 className="text-xl font-semibold" style={{ color: S.text }}>{username || email}</h1>
+                  <h1 className="text-xl font-semibold" style={{ color: S.text }}>{displayName}</h1>
                   <button onClick={() => { setNewUsername(username); setEditingUsername(true); }}
                     className="mt-1 text-xs transition" style={{ color: S.muted }}>
-                    {username ? "Edit username" : "Set username"}
+                    {username && username.trim() !== "" ? "Edit username" : "Set username"}
                   </button>
                 </div>
               )}
 
-              <div className="mt-3 inline-block rounded-full px-3 py-1 text-sm font-medium"
-                style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
-                Level {level.index + 1} · {level.name}
-              </div>
-
-              {streak > 0 && (
-                <div className="mt-2 inline-block rounded-full px-3 py-1 text-sm font-medium ml-2"
-                  style={{ background: "#1A0F00", border: "1px solid #F59E0B", color: "#F59E0B" }}>
-                  🔥 {streak} day streak
+              <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
+                <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
+                  style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                  Level {level.index + 1} · {level.name}
                 </div>
-              )}
+                <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
+                  style={{
+                    background: plan === "max" ? "#0F1A3A" : plan === "pro" ? "#0F2318" : S.surface,
+                    border: `1px solid ${plan === "max" ? "#6366F1" : plan === "pro" ? S.primary : S.border}`,
+                    color: plan === "max" ? "#A5B4FC" : plan === "pro" ? S.primary : S.muted,
+                  }}>
+                  {plan === "max" ? "⚡ Max" : plan === "pro" ? "✓ Pro" : "Free"}
+                </div>
+                {streak > 0 && (
+                  <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
+                    style={{ background: "#1A0F00", border: "1px solid #F59E0B", color: "#F59E0B" }}>
+                    🔥 {streak} day streak
+                  </div>
+                )}
+              </div>
 
               <div className="mt-6">
                 <div className="mb-1 flex justify-between text-xs" style={{ color: S.muted }}>
@@ -186,7 +238,8 @@ export default function ProfilePage() {
                 { value: xp, label: "Total XP" },
                 { value: `${streak}🔥`, label: "Day streak" },
               ].map((stat) => (
-                <div key={stat.label} className="rounded-2xl p-6 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <div key={stat.label} className="rounded-2xl p-6 text-center"
+                  style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                   <p className="text-3xl font-semibold" style={{ color: S.primary }}>{stat.value}</p>
                   <p className="mt-1 text-sm" style={{ color: S.muted }}>{stat.label}</p>
                 </div>
@@ -207,6 +260,40 @@ export default function ProfilePage() {
                 ))}
               </div>
             </div>
+
+            {plan !== "max" && (
+              <div className="mt-6 rounded-2xl p-6" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+                <div className="flex items-center justify-between flex-wrap gap-4">
+                  <div>
+                    <h2 className="font-semibold" style={{ color: S.text }}>Upgrade your plan</h2>
+                    <p className="text-sm mt-1" style={{ color: S.muted }}>
+                      Get more packs, flashcards, deep dives and priority AI.
+                    </p>
+                  </div>
+                  <div className="flex gap-3 flex-wrap">
+                    {plan === "free" && (
+                      <a href="https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac"
+                        target="_blank" rel="noopener noreferrer"
+                        className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+                        Upgrade to Pro — $7.99/mo
+                      </a>
+                    )}
+                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e"
+                      target="_blank" rel="noopener noreferrer"
+                      className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      Upgrade to Max — $24.99/mo
+                    </a>
+                  </div>
+                </div>
+                <p className="text-xs mt-4" style={{ color: S.muted }}>
+                  Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off ·{" "}
+                  <a href="https://app.lemonsqueezy.com/my-orders" target="_blank" rel="noopener noreferrer"
+                    className="underline" style={{ color: S.muted }}>Manage subscription</a>
+                </p>
+              </div>
+            )}
 
             <div className="mt-6 text-center">
               <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }}

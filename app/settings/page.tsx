@@ -1,0 +1,369 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { useState, useEffect, useRef } from "react";
+import { createClient } from "@supabase/supabase-js";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+);
+
+const S = {
+  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
+  primary: "#10B981", primaryDark: "#0A1510",
+  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
+};
+
+export default function SettingsPage() {
+  const [userId, setUserId] = useState("");
+  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [newUsername, setNewUsername] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [savingUsername, setSavingUsername] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteInput, setDeleteInput] = useState("");
+  const [emailMsg, setEmailMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [passwordMsg, setPasswordMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [usernameMsg, setUsernameMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    async function load() {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) return;
+      setUserId(userData.user.id);
+      setEmail(userData.user.email ?? "");
+      setNewEmail(userData.user.email ?? "");
+      const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", userData.user.id).single();
+      if (profile) {
+        setUsername(profile.username ?? "");
+        setNewUsername(profile.username ?? "");
+        setAvatarUrl(profile.avatar_url ?? "");
+      }
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  async function updateEmail() {
+    if (!newEmail || newEmail === email) return;
+    setSavingEmail(true);
+    setEmailMsg(null);
+    const { error } = await supabase.auth.updateUser({ email: newEmail });
+    if (error) {
+      setEmailMsg({ type: "error", text: error.message });
+    } else {
+      setEmailMsg({ type: "success", text: "Confirmation sent to your new email. Check your inbox!" });
+    }
+    setSavingEmail(false);
+  }
+
+  async function updatePassword() {
+    if (!currentPassword) { setPasswordMsg({ type: "error", text: "Please enter your current password." }); return; }
+    if (!newPassword) { setPasswordMsg({ type: "error", text: "Please enter a new password." }); return; }
+    if (newPassword !== confirmPassword) { setPasswordMsg({ type: "error", text: "Passwords don't match." }); return; }
+    if (newPassword.length < 6) { setPasswordMsg({ type: "error", text: "Password must be at least 6 characters." }); return; }
+    if (currentPassword === newPassword) { setPasswordMsg({ type: "error", text: "New password must be different from current." }); return; }
+
+    setSavingPassword(true);
+    setPasswordMsg(null);
+
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email,
+      password: currentPassword,
+    });
+
+    if (signInError) {
+      setPasswordMsg({ type: "error", text: "Current password is incorrect." });
+      setSavingPassword(false);
+      return;
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      setPasswordMsg({ type: "error", text: error.message });
+    } else {
+      setPasswordMsg({ type: "success", text: "Password updated successfully!" });
+      setNewPassword("");
+      setConfirmPassword("");
+      setCurrentPassword("");
+    }
+    setSavingPassword(false);
+  }
+
+  async function forgotPassword() {
+    if (!email) return;
+    setPasswordMsg(null);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/settings`,
+    });
+    if (error) {
+      setPasswordMsg({ type: "error", text: error.message });
+    } else {
+      setPasswordMsg({ type: "success", text: `Password reset email sent to ${email}. Check your inbox!` });
+    }
+  }
+
+  async function updateUsername() {
+    if (!newUsername.trim()) return;
+    if (newUsername.length < 3) { setUsernameMsg({ type: "error", text: "Username must be at least 3 characters." }); return; }
+    if (newUsername.length > 20) { setUsernameMsg({ type: "error", text: "Username must be under 20 characters." }); return; }
+    if (!/^[a-zA-Z0-9_]+$/.test(newUsername)) { setUsernameMsg({ type: "error", text: "Only letters, numbers and underscores." }); return; }
+
+    setSavingUsername(true);
+    setUsernameMsg(null);
+
+    const { data: existing } = await supabase.from("profiles").select("username").eq("username", newUsername).neq("user_id", userId).single();
+    if (existing) {
+      setUsernameMsg({ type: "error", text: "That username is already taken." });
+      setSavingUsername(false);
+      return;
+    }
+
+    await supabase.from("profiles").upsert({ user_id: userId, username: newUsername });
+    setUsername(newUsername);
+    setUsernameMsg({ type: "success", text: "Username updated!" });
+    setSavingUsername(false);
+  }
+
+  async function uploadAvatar(file: File) {
+    const ext = file.name.split(".").pop();
+    const path = `${userId}.${ext}`;
+    await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+    const { data } = supabase.storage.from("avatars").getPublicUrl(path);
+    const url = data.publicUrl;
+    await supabase.from("profiles").upsert({ user_id: userId, avatar_url: url });
+    setAvatarUrl(url);
+  }
+
+  async function deleteAccount() {
+    if (deleteInput !== "DELETE") return;
+    setDeletingAccount(true);
+    await supabase.from("packs").delete().eq("user_id", userId);
+    await supabase.from("profiles").delete().eq("user_id", userId);
+    await supabase.from("study_sessions").delete().eq("user_id", userId);
+    await supabase.from("card_progress").delete().eq("user_id", userId);
+    await supabase.from("exam_dates").delete().eq("user_id", userId);
+    await supabase.auth.signOut();
+    window.location.href = "/";
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
+        <p className="text-sm" style={{ color: S.muted }}>Loading...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+      <nav className="mx-auto flex max-w-3xl items-center justify-between px-6 py-6">
+        <Link href="/" className="flex items-center gap-2">
+          <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
+          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+        </Link>
+        <Link href="/profile" className="rounded-full px-4 py-2 text-sm font-medium transition"
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+          ← Profile
+        </Link>
+      </nav>
+
+      <main className="mx-auto max-w-3xl px-6 pb-24 pt-8 space-y-6">
+        <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+
+        {/* Profile */}
+        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+          <h2 className="font-semibold mb-4" style={{ color: S.text }}>Profile</h2>
+
+          <div className="flex items-center gap-4 mb-6">
+            <div className="h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl cursor-pointer"
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}
+              onClick={() => fileRef.current?.click()}>
+              {avatarUrl ? <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" /> : "🎓"}
+            </div>
+            <div>
+              <button onClick={() => fileRef.current?.click()}
+                className="rounded-full px-4 py-2 text-sm font-medium transition"
+                style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                Change photo
+              </button>
+              <p className="text-xs mt-1" style={{ color: S.muted }}>JPG, PNG up to 5MB</p>
+            </div>
+            <input ref={fileRef} type="file" accept="image/*" className="hidden"
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadAvatar(file); }} />
+          </div>
+
+          <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>Username</label>
+          <div className="flex gap-2">
+            <div className="flex items-center flex-1 rounded-xl overflow-hidden"
+              style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+              <span className="px-3 text-sm" style={{ color: S.muted }}>@</span>
+              <input type="text" value={newUsername}
+                onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
+                className="flex-1 py-2.5 pr-3 text-sm bg-transparent outline-none"
+                style={{ color: S.text }} />
+            </div>
+            <button onClick={updateUsername} disabled={savingUsername || newUsername === username}
+              className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              {savingUsername ? "Saving..." : "Save"}
+            </button>
+          </div>
+          {usernameMsg && (
+            <p className="mt-2 text-xs" style={{ color: usernameMsg.type === "success" ? S.primary : "#F87171" }}>
+              {usernameMsg.text}
+            </p>
+          )}
+        </div>
+
+        {/* Account */}
+        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+          <h2 className="font-semibold mb-4" style={{ color: S.text }}>Account</h2>
+
+          <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>Email address</label>
+          <div className="flex gap-2 mb-2">
+            <input type="email" value={newEmail}
+              onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
+              className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
+              style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+            <button onClick={updateEmail} disabled={savingEmail || newEmail === email}
+              className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              {savingEmail ? "Saving..." : "Update"}
+            </button>
+          </div>
+          {emailMsg && (
+            <p className="text-xs mb-4" style={{ color: emailMsg.type === "success" ? S.primary : "#F87171" }}>
+              {emailMsg.text}
+            </p>
+          )}
+
+          <div className="mt-6 pt-6" style={{ borderTop: `1px solid ${S.border}` }}>
+            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>Current password</label>
+            <input type="password" value={currentPassword}
+              onChange={(e) => { setCurrentPassword(e.target.value); setPasswordMsg(null); }}
+              placeholder="Enter current password"
+              className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
+              style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+
+            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>New password</label>
+            <input type="password" value={newPassword}
+              onChange={(e) => { setNewPassword(e.target.value); setPasswordMsg(null); }}
+              placeholder="Enter new password"
+              className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
+              style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+
+            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>Confirm new password</label>
+            <div className="flex gap-2">
+              <input type="password" value={confirmPassword}
+                onChange={(e) => { setConfirmPassword(e.target.value); setPasswordMsg(null); }}
+                placeholder="Confirm new password"
+                className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
+                style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+              <button onClick={updatePassword} disabled={savingPassword || !newPassword || !currentPassword}
+                className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
+                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                {savingPassword ? "Saving..." : "Update"}
+              </button>
+            </div>
+
+            <button onClick={forgotPassword}
+              className="mt-3 text-xs transition hover:underline"
+              style={{ color: S.muted }}>
+              Forgot your password? Send reset email →
+            </button>
+
+            {passwordMsg && (
+              <p className="mt-2 text-xs" style={{ color: passwordMsg.type === "success" ? S.primary : "#F87171" }}>
+                {passwordMsg.text}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Subscription */}
+        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+          <h2 className="font-semibold mb-2" style={{ color: S.text }}>Subscription</h2>
+          <p className="text-sm mb-4" style={{ color: S.muted }}>
+            Upgrade your plan to unlock more packs, flashcards, deep dives and priority AI.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <a href="https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac"
+              target="_blank" rel="noopener noreferrer"
+              className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+              Upgrade to Pro — $7.99/mo
+            </a>
+            <a href="https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e"
+              target="_blank" rel="noopener noreferrer"
+              className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+              style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+              Upgrade to Max — $24.99/mo
+            </a>
+            <a href="https://app.lemonsqueezy.com/my-orders"
+              target="_blank" rel="noopener noreferrer"
+              className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+              style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+              Manage billing
+            </a>
+          </div>
+          <p className="mt-3 text-xs" style={{ color: S.muted }}>
+            Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off your first month
+          </p>
+        </div>
+
+        {/* Danger Zone */}
+        <div className="rounded-2xl p-6" style={{ background: "#1A0A0A", border: "1px solid #3B1A1A" }}>
+          <h2 className="font-semibold mb-2" style={{ color: "#F87171" }}>Danger Zone</h2>
+          <p className="text-sm mb-4" style={{ color: S.muted }}>
+            Permanently delete your account and all your data. This cannot be undone.
+          </p>
+
+          {!showDeleteConfirm ? (
+            <button onClick={() => setShowDeleteConfirm(true)}
+              className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+              style={{ border: "1px solid #F87171", color: "#F87171" }}>
+              Delete my account
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm font-medium" style={{ color: "#F87171" }}>
+                Type <span className="font-bold">DELETE</span> to confirm
+              </p>
+              <input type="text" value={deleteInput}
+                onChange={(e) => setDeleteInput(e.target.value)}
+                placeholder="Type DELETE"
+                className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+                style={{ background: S.bg, border: "1px solid #F87171", color: S.text }} />
+              <div className="flex gap-3">
+                <button onClick={deleteAccount}
+                  disabled={deleteInput !== "DELETE" || deletingAccount}
+                  className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-40 transition"
+                  style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
+                  {deletingAccount ? "Deleting..." : "Yes, delete everything"}
+                </button>
+                <button onClick={() => { setShowDeleteConfirm(false); setDeleteInput(""); }}
+                  className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+                  style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

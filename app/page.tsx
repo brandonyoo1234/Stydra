@@ -90,23 +90,59 @@ const plans = [
     period: "per month",
     desc: "For those who want everything",
     href: "https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e",
-    features: ["Unlimited packs", "Unlimited flashcards", "Everything in Pro", "Priority AI (faster)", "Early access to new features", "Premium support"],
+    features: ["Unlimited packs", "Unlimited flashcards", "Everything in Pro", "Podcast recaps", "Priority AI (faster)", "Early access to new features", "Premium support"],
     cta: "Start Max",
     highlight: false,
     trial: "3 day free trial",
   },
 ];
 
+type Plan = "free" | "pro" | "max";
+
 export default function Home() {
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
+  const [plan, setPlan] = useState<Plan>("free");
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(async ({ data }) => {
       setLoggedIn(!!data.user);
+      if (data.user) {
+        const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", data.user.id).single();
+        setPlan((profile?.plan as Plan) ?? "free");
+      }
     });
   }, []);
 
   if (loggedIn === null) return null;
+
+  // Define all features with access rules
+  const allFeatures = [
+    { href: "/upload", icon: "📝", title: "New study pack", desc: "Paste your notes and generate flashcards instantly with AI.", access: "free" },
+    { href: "/dashboard", icon: "📚", title: "My packs", desc: "Review your saved flashcard packs and keep studying.", access: "free" },
+    { href: "/solve", icon: "📸", title: "Problem Solver", desc: "Photo any problem and get a hint first, then the full solution.", access: "free" },
+    { href: "/notes", icon: "🎙️", title: "Live Notes", desc: "Record your lecture and get flashcards generated automatically.", access: "free" },
+    { href: "/knowledge", icon: "🗺️", title: "Knowledge map", desc: "See everything you've ever learned across all your subjects.", access: "free" },
+    { href: "/chat", icon: "🤖", title: "AI Tutor", desc: "Ask your AI tutor anything about your study material.", access: "free" },
+    { href: "/deepdive", icon: "🔬", title: "Deep dive", desc: "Go beyond the basics with expert-level explanations on any topic.", access: "pro" },
+    { href: "/friends", icon: "👥", title: "Friends", desc: "Study together and see what your friends are learning.", access: "pro" },
+    { href: "/leaderboard", icon: "🏆", title: "Leaderboard", desc: "See how you rank against your friends by XP.", access: "pro" },
+    { href: "/podcast", icon: "🎧", title: "Podcast Recap", desc: "Listen to a 2-minute human-voiced audio recap of any study pack.", access: "max" },
+    { href: "/profile", icon: "🎓", title: "My profile", desc: "See your XP, level, streak and everything you've learned.", access: "free" },
+    { href: "/settings", icon: "⚙️", title: "Settings", desc: "Manage your account, password and subscription.", access: "free" },
+  ];
+
+  function canAccess(access: string) {
+    if (access === "free") return true;
+    if (access === "pro") return plan === "pro" || plan === "max";
+    if (access === "max") return plan === "max";
+    return false;
+  }
+
+  function badgeLabel(access: string) {
+    if (access === "pro") return "Pro";
+    if (access === "max") return "Max";
+    return null;
+  }
 
   if (loggedIn) {
     return (
@@ -117,34 +153,92 @@ export default function Home() {
             <span className="text-xl font-semibold tracking-tight">Stydra</span>
           </div>
           <div className="flex items-center gap-3">
+            <div className="rounded-full px-3 py-1 text-xs font-medium"
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+              {plan === "free" ? "Free" : plan === "pro" ? "Pro" : "Max"}
+            </div>
             <Link href="/profile" className="rounded-full px-4 py-2 text-sm font-medium transition"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>Profile</Link>
+            <Link href="/settings" className="rounded-full px-4 py-2 text-sm font-medium transition"
+              style={{ border: `1px solid ${S.border}`, color: S.accent }}>⚙️</Link>
             <button onClick={async () => { await supabase.auth.signOut(); setLoggedIn(false); }}
               className="rounded-full px-4 py-2 text-sm font-medium transition"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>Sign out</button>
           </div>
         </nav>
-        <main className="mx-auto max-w-6xl px-6 pb-24 pt-12">
-          <h1 className="text-3xl font-semibold tracking-tight">Welcome back 👋</h1>
-          <p className="mt-2" style={{ color: S.muted }}>What do you want to do today?</p>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              { href: "/upload", icon: "📝", title: "New study pack", desc: "Paste your notes and generate flashcards instantly with AI." },
-              { href: "/dashboard", icon: "📚", title: "My packs", desc: "Review your saved flashcard packs and keep studying." },
-              { href: "/knowledge", icon: "🗺️", title: "Knowledge map", desc: "See everything you've ever learned across all your subjects." },
-              { href: "/deepdive", icon: "🔬", title: "Deep dive", desc: "Go beyond the basics with expert-level explanations on any topic." },
-              { href: "/friends", icon: "👥", title: "Friends", desc: "Study together and see what your friends are learning." },
-              { href: "/profile", icon: "🎓", title: "My profile", desc: "See your XP, level, streak and everything you've learned." },
-            ].map((item) => (
-              <Link key={item.href} href={item.href} className="rounded-2xl p-8 transition-colors"
-                style={{ background: S.surface, border: `1px solid ${S.border}` }}
-                onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
-                onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                <div className="text-2xl mb-3">{item.icon}</div>
-                <h2 className="text-lg font-semibold" style={{ color: S.text }}>{item.title}</h2>
-                <p className="mt-2 text-sm" style={{ color: S.muted }}>{item.desc}</p>
-              </Link>
-            ))}
+
+        <main className="mx-auto max-w-6xl px-6 pb-24 pt-8">
+          <div className="flex items-center justify-between mb-2">
+            <h1 className="text-3xl font-semibold tracking-tight">Welcome back 👋</h1>
+          </div>
+          <p className="mb-10" style={{ color: S.muted }}>What do you want to do today?</p>
+
+          {/* Upgrade banner for free users */}
+          {plan === "free" && (
+            <div className="mb-8 rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap"
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              <div>
+                <p className="font-semibold" style={{ color: S.text }}>You're on the Free plan</p>
+                <p className="text-sm mt-0.5" style={{ color: S.muted }}>Upgrade to unlock deep dives, friends, podcast recaps and more.</p>
+              </div>
+              <div className="flex gap-3 flex-wrap">
+                <a href="https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac"
+                  target="_blank" rel="noopener noreferrer"
+                  className="rounded-full px-4 py-2 text-sm font-medium transition"
+                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+                  Upgrade to Pro
+                </a>
+                <a href="https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e"
+                  target="_blank" rel="noopener noreferrer"
+                  className="rounded-full px-4 py-2 text-sm font-medium transition"
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                  Upgrade to Max
+                </a>
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {allFeatures.map((item) => {
+              const accessible = canAccess(item.access);
+              const badge = badgeLabel(item.access);
+
+              if (accessible) {
+                return (
+                  <Link key={item.href} href={item.href}
+                    className="rounded-2xl p-8 transition-colors relative"
+                    style={{ background: S.surface, border: `1px solid ${S.border}` }}
+                    onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
+                    onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
+                    <div className="text-2xl mb-3">{item.icon}</div>
+                    <h2 className="text-lg font-semibold" style={{ color: S.text }}>{item.title}</h2>
+                    <p className="mt-2 text-sm" style={{ color: S.muted }}>{item.desc}</p>
+                  </Link>
+                );
+              }
+
+              // Locked feature
+              return (
+                <div key={item.href} className="rounded-2xl p-8 relative"
+                  style={{ background: S.surface, border: `1px solid ${S.border}`, opacity: 0.6 }}>
+                  <div className="absolute top-4 right-4 flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium"
+                    style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                    🔒 {badge}
+                  </div>
+                  <div className="text-2xl mb-3 grayscale">{item.icon}</div>
+                  <h2 className="text-lg font-semibold" style={{ color: S.muted }}>{item.title}</h2>
+                  <p className="mt-2 text-sm" style={{ color: S.muted }}>{item.desc}</p>
+                  <a href={badge === "Pro"
+                    ? "https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac"
+                    : "https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e"}
+                    target="_blank" rel="noopener noreferrer"
+                    className="mt-4 inline-flex rounded-full px-4 py-1.5 text-xs font-medium transition"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    Upgrade to {badge} →
+                  </a>
+                </div>
+              );
+            })}
           </div>
         </main>
       </div>
@@ -205,18 +299,9 @@ export default function Home() {
         </div>
         <div className="grid gap-6 sm:grid-cols-2">
           <div className="rounded-2xl p-8" style={{ background: "#1A0A0A", border: "1px solid #3B1A1A" }}>
-            <p className="text-sm font-medium mb-6 uppercase tracking-widest" style={{ color: "#F87171" }}>
-              ✗ Average students
-            </p>
+            <p className="text-sm font-medium mb-6 uppercase tracking-widest" style={{ color: "#F87171" }}>✗ Average students</p>
             <div className="space-y-4">
-              {[
-                "Re-read notes hoping things stick",
-                "Highlight everything, remember nothing",
-                "Cram the night before the exam",
-                "Make flashcards manually for hours",
-                "Watch YouTube and forget by morning",
-                "Study alone with no feedback",
-              ].map((item) => (
+              {["Re-read notes hoping things stick","Highlight everything, remember nothing","Cram the night before the exam","Make flashcards manually for hours","Watch YouTube and forget by morning","Study alone with no feedback"].map((item) => (
                 <div key={item} className="flex items-center gap-3">
                   <span style={{ color: "#F87171" }}>✗</span>
                   <span className="text-sm" style={{ color: "#9CA3AF" }}>{item}</span>
@@ -225,18 +310,9 @@ export default function Home() {
             </div>
           </div>
           <div className="rounded-2xl p-8" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
-            <p className="text-sm font-medium mb-6 uppercase tracking-widest" style={{ color: S.primary }}>
-              ✓ Stydra students
-            </p>
+            <p className="text-sm font-medium mb-6 uppercase tracking-widest" style={{ color: S.primary }}>✓ Stydra students</p>
             <div className="space-y-4">
-              {[
-                "AI builds a complete study system in seconds",
-                "Step-by-step guides that actually explain things",
-                "Smart flashcards with active recall built in",
-                "Quiz mode that tests real understanding",
-                "Deep dive articles for expert-level knowledge",
-                "Friends, XP, levels — studying feels like a game",
-              ].map((item) => (
+              {["AI builds a complete study system in seconds","Step-by-step guides that actually explain things","Smart flashcards with active recall built in","Quiz mode that tests real understanding","Deep dive articles for expert-level knowledge","Friends, XP, levels — studying feels like a game"].map((item) => (
                 <div key={item} className="flex items-center gap-3">
                   <span style={{ color: S.primary }}>✓</span>
                   <span className="text-sm" style={{ color: S.accent }}>{item}</span>
@@ -255,22 +331,19 @@ export default function Home() {
             🎮 Gamified learning
           </div>
           <h2 className="text-5xl font-semibold tracking-tight" style={{ color: S.text }}>
-            Studying that feels like<br />
-            <span style={{ color: S.primary }}>playing a game.</span>
+            Studying that feels like<br /><span style={{ color: S.primary }}>playing a game.</span>
           </h2>
           <p className="mx-auto mt-6 max-w-2xl text-lg" style={{ color: S.muted }}>
-            We took everything that makes games addictive — XP, levels, streaks, leaderboards — and applied it to studying. You won't want to stop.
+            XP, levels, streaks, leaderboards — applied to studying. You won't want to stop.
           </p>
         </div>
         <div className="grid gap-6 sm:grid-cols-3">
           <div className="rounded-2xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="text-5xl mb-4">⚡</div>
             <h3 className="text-xl font-semibold mb-2" style={{ color: S.text }}>XP & Levels</h3>
-            <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>
-              Earn XP every time you study. Level up from Curious all the way to Master.
-            </p>
+            <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>Earn XP every time you study. Level up from Curious all the way to Master.</p>
             <div className="space-y-2">
-              {["Curious", "Beginner", "Student", "Scholar", "Expert", "Master"].map((level, i) => (
+              {["Curious","Beginner","Student","Scholar","Expert","Master"].map((level, i) => (
                 <div key={level} className="flex items-center justify-between text-xs px-3 py-1.5 rounded-full"
                   style={{ background: i < 3 ? "#0F2318" : S.border, border: `1px solid ${i < 3 ? S.primary : S.border}` }}>
                   <span style={{ color: i < 3 ? S.primary : S.muted }}>Level {i + 1}</span>
@@ -279,21 +352,14 @@ export default function Home() {
               ))}
             </div>
           </div>
-
           <div className="rounded-2xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="text-5xl mb-4">🔥</div>
             <h3 className="text-xl font-semibold mb-2" style={{ color: S.text }}>Daily Streaks</h3>
-            <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>
-              Study every day and keep your streak alive. Miss a day and it resets.
-            </p>
+            <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>Study every day and keep your streak alive. Miss a day and it resets.</p>
             <div className="flex justify-center gap-2 mb-4">
               {["M","T","W","T","F","S","S"].map((day, i) => (
                 <div key={i} className="h-9 w-9 rounded-full flex items-center justify-center text-xs font-semibold"
-                  style={{
-                    background: i < 5 ? S.primary : S.surface,
-                    color: i < 5 ? S.primaryDark : S.muted,
-                    border: `1px solid ${i < 5 ? S.primary : S.border}`,
-                  }}>
+                  style={{ background: i < 5 ? S.primary : S.surface, color: i < 5 ? S.primaryDark : S.muted, border: `1px solid ${i < 5 ? S.primary : S.border}` }}>
                   {day}
                 </div>
               ))}
@@ -301,25 +367,17 @@ export default function Home() {
             <p className="text-2xl font-semibold" style={{ color: S.primary }}>5 day streak 🔥</p>
             <p className="text-xs mt-1" style={{ color: S.muted }}>Keep it going — study today!</p>
           </div>
-
           <div className="rounded-2xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="text-5xl mb-4">🏆</div>
             <h3 className="text-xl font-semibold mb-2" style={{ color: S.text }}>Friend Leaderboard</h3>
-            <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>
-              Add friends and see who's studying the most. Competition makes everyone better.
-            </p>
+            <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>Add friends and see who's studying the most.</p>
             <div className="space-y-2">
-              {[
-                { rank: "🥇", name: "You", xp: "1,240 XP", highlight: true },
-                { rank: "🥈", name: "Alex", xp: "980 XP", highlight: false },
-                { rank: "🥉", name: "Jamie", xp: "840 XP", highlight: false },
-                { rank: "4", name: "Sam", xp: "620 XP", highlight: false },
-              ].map((entry) => (
-                <div key={entry.name} className="flex items-center justify-between text-sm px-3 py-2 rounded-xl"
-                  style={{ background: entry.highlight ? "#0F2318" : S.surface, border: `1px solid ${entry.highlight ? S.primary : S.border}` }}>
-                  <span>{entry.rank}</span>
-                  <span style={{ color: entry.highlight ? S.primary : S.text }}>{entry.name}</span>
-                  <span style={{ color: S.muted }}>{entry.xp}</span>
+              {[{rank:"🥇",name:"You",xp:"1,240 XP",h:true},{rank:"🥈",name:"Alex",xp:"980 XP",h:false},{rank:"🥉",name:"Jamie",xp:"840 XP",h:false},{rank:"4",name:"Sam",xp:"620 XP",h:false}].map((e) => (
+                <div key={e.name} className="flex items-center justify-between text-sm px-3 py-2 rounded-xl"
+                  style={{ background: e.h ? "#0F2318" : S.surface, border: `1px solid ${e.h ? S.primary : S.border}` }}>
+                  <span>{e.rank}</span>
+                  <span style={{ color: e.h ? S.primary : S.text }}>{e.name}</span>
+                  <span style={{ color: S.muted }}>{e.xp}</span>
                 </div>
               ))}
             </div>
@@ -330,19 +388,17 @@ export default function Home() {
       {/* Unique features */}
       <section className="mx-auto max-w-6xl px-6 py-20">
         <div className="text-center mb-12">
-          <h2 className="text-4xl font-semibold tracking-tight" style={{ color: S.text }}>
-            Features no other study app has
-          </h2>
+          <h2 className="text-4xl font-semibold tracking-tight" style={{ color: S.text }}>Features no other study app has</h2>
           <p className="mt-4 text-lg" style={{ color: S.muted }}>We didn't build another flashcard app. We built a complete learning system.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            { icon: "📖", title: "AI Step-by-Step Breakdown", desc: "Not just flashcards — a full structured guide explaining your topic logically from start to finish." },
-            { icon: "🔬", title: "Deep Dive Articles", desc: "Finished your flashcards? Go deeper. AI writes expert-level articles on any topic you've studied." },
-            { icon: "🧠", title: "Quiz Mode", desc: "10 AI-generated multiple choice questions from your flashcards. Real test conditions. Real scores." },
-            { icon: "🗺️", title: "Knowledge Map", desc: "See every subject you've ever studied, your mastery level, and your total concepts learned." },
-            { icon: "✏️", title: "Fully Editable Packs", desc: "Every flashcard, every step, every concept — click to edit anything. Your study pack, your way." },
-            { icon: "🔗", title: "Share With Anyone", desc: "One click generates a public link. Anyone can study your pack — even without an account." },
+            { icon: "📖", title: "AI Step-by-Step Breakdown", desc: "Not just flashcards — a full structured guide explaining your topic logically." },
+            { icon: "🔬", title: "Deep Dive Articles", desc: "AI writes expert-level articles on any topic you've studied." },
+            { icon: "🧠", title: "Quiz Mode", desc: "10 AI-generated multiple choice questions. Real test conditions. Real scores." },
+            { icon: "📸", title: "Photo Problem Solver", desc: "Snap a photo of any problem. Get a hint first, then the full solution." },
+            { icon: "🎙️", title: "Live Lecture Notes", desc: "Record your lecture and get flashcards generated automatically in real time." },
+            { icon: "🎧", title: "Podcast Recap", desc: "Turn any pack into a 2-minute human-voiced audio recap. Listen anywhere." },
           ].map((f) => (
             <div key={f.title} className="rounded-2xl p-6 transition"
               style={{ background: S.surface, border: `1px solid ${S.border}` }}
@@ -379,15 +435,16 @@ export default function Home() {
             </thead>
             <tbody>
               {[
-                ["AI study guide generation", "✓", "✗", "✗"],
-                ["Step-by-step breakdown", "✓", "✗", "✗"],
-                ["Deep dive articles", "✓", "✗", "✗"],
-                ["Quiz mode", "✓", "✓", "✗"],
-                ["Gamification (XP, levels, streaks)", "✓", "✗", "✗"],
-                ["Friend leaderboard", "✓", "✗", "✗"],
-                ["Knowledge map", "✓", "✗", "✗"],
-                ["Editable AI packs", "✓", "✗", "✗"],
-                ["Free to start", "✓", "✓", "✓"],
+                ["AI study guide generation","✓","✗","✗"],
+                ["Step-by-step breakdown","✓","✗","✗"],
+                ["Deep dive articles","✓","✗","✗"],
+                ["Photo problem solver","✓","✗","✗"],
+                ["Live lecture notes","✓","✗","✗"],
+                ["Podcast recap (human voice)","✓","✗","✗"],
+                ["Quiz mode","✓","✓","✗"],
+                ["Gamification (XP, levels, streaks)","✓","✗","✗"],
+                ["Friend leaderboard","✓","✗","✗"],
+                ["Free to start","✓","✓","✓"],
               ].map(([feature, stydra, quizlet, anki], i) => (
                 <tr key={feature} style={{ background: i % 2 === 0 ? S.bg : S.surface, borderTop: `1px solid ${S.border}` }}>
                   <td className="px-6 py-4 text-sm" style={{ color: S.text }}>{feature}</td>
@@ -439,8 +496,7 @@ export default function Home() {
                 ))}
               </ul>
               {plan.name === "Free" ? (
-                <Link href={plan.href}
-                  className="mt-8 rounded-full px-6 py-3 text-sm font-medium text-center transition block"
+                <Link href={plan.href} className="mt-8 rounded-full px-6 py-3 text-sm font-medium text-center transition block"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                   {plan.cta}
                 </Link>
@@ -460,20 +516,12 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-6 py-20">
         <div className="rounded-2xl p-16 text-center relative overflow-hidden"
           style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
-          <div className="absolute inset-0 opacity-5 pointer-events-none">
-            <HeroGeometry />
-          </div>
           <div className="relative">
-            <p className="text-sm font-medium uppercase tracking-widest mb-4" style={{ color: S.primary }}>
-              The question is simple
-            </p>
+            <p className="text-sm font-medium uppercase tracking-widest mb-4" style={{ color: S.primary }}>The question is simple</p>
             <h2 className="text-5xl font-semibold tracking-tight sm:text-6xl" style={{ color: S.text }}>
-              Are you going to keep<br />
-              <span style={{ color: S.primary }}>studying like everyone else?</span>
+              Are you going to keep<br /><span style={{ color: S.primary }}>studying like everyone else?</span>
             </h2>
-            <p className="mx-auto mt-6 max-w-xl text-xl" style={{ color: S.muted }}>
-              Or are you going to use the tool that actually works?
-            </p>
+            <p className="mx-auto mt-6 max-w-xl text-xl" style={{ color: S.muted }}>Or are you going to use the tool that actually works?</p>
             <Link href="/auth" className="mt-10 inline-flex rounded-full px-12 py-5 text-lg font-medium transition"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}
               onMouseEnter={(e) => (e.currentTarget.style.background = "#059669")}

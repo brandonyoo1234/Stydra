@@ -88,9 +88,42 @@ export default function UploadPage() {
 
   async function handleGenerate() {
     if (!notes.trim()) { setError("Please add your content first."); return; }
-    setLoading(true); setError(null);
+    setLoading(true);
+    setError(null);
+
+    // Check plan limits
+    const { data: limitUser } = await supabase.auth.getUser();
+    if (limitUser.user) {
+      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", limitUser.user.id).single();
+      const userPlan = profile?.plan ?? "free";
+      const { data: existingPacks } = await supabase.from("packs").select("id").eq("user_id", limitUser.user.id);
+      const packCount = existingPacks?.length ?? 0;
+
+      if (userPlan === "free" && packCount >= 3) {
+        setError("You've reached the free plan limit of 3 packs. Upgrade to Pro or Max for more.");
+        setLoading(false);
+        return;
+      }
+
+      if (userPlan === "pro") {
+        const thisMonth = new Date();
+        thisMonth.setDate(1);
+        thisMonth.setHours(0, 0, 0, 0);
+        const { data: monthPacks } = await supabase.from("packs")
+          .select("id")
+          .eq("user_id", limitUser.user.id)
+          .gte("created_at", thisMonth.toISOString());
+        if ((monthPacks?.length ?? 0) >= 10) {
+          setError("You've reached the Pro plan limit of 10 packs this month. Upgrade to Max for unlimited packs.");
+          setLoading(false);
+          return;
+        }
+      }
+    }
+
     setStudyGuide([]); setKeyConcepts([]); setFlashcards([]);
     setSaved(false); setPackId(null);
+
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
@@ -144,7 +177,6 @@ export default function UploadPage() {
               Paste notes, upload a PDF, or drop a YouTube link.
             </p>
 
-            {/* Mode selector */}
             <div className="mt-6 flex gap-2">
               {([
                 { key: "text", label: "📝 Paste notes" },
@@ -161,16 +193,12 @@ export default function UploadPage() {
               ))}
             </div>
 
-            {/* Text mode */}
             {mode === "text" && (
               <>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
                   placeholder="Paste your lecture notes, textbook excerpts, or study material here..."
                   className="mt-6 min-h-64 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none"
-                  style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
-                />
+                  style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
                 <button onClick={handleGenerate} disabled={loading}
                   className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -179,11 +207,9 @@ export default function UploadPage() {
               </>
             )}
 
-            {/* PDF mode */}
             {mode === "pdf" && (
               <div className="mt-6">
-                <div
-                  onClick={() => fileRef.current?.click()}
+                <div onClick={() => fileRef.current?.click()}
                   className="rounded-2xl p-12 text-center cursor-pointer transition"
                   style={{ background: S.surface, border: `2px dashed ${pdfFile ? S.primary : S.border}` }}
                   onDragOver={(e) => e.preventDefault()}
@@ -196,9 +222,7 @@ export default function UploadPage() {
                   {pdfFile ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{pdfFile.name}</p>
-                      <p className="text-sm mt-1" style={{ color: S.muted }}>
-                        {(pdfFile.size / 1024 / 1024).toFixed(2)} MB
-                      </p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>{(pdfFile.size / 1024 / 1024).toFixed(2)} MB</p>
                     </>
                   ) : (
                     <>
@@ -209,7 +233,6 @@ export default function UploadPage() {
                 </div>
                 <input ref={fileRef} type="file" accept=".pdf" className="hidden"
                   onChange={(e) => { const file = e.target.files?.[0]; if (file) setPdfFile(file); }} />
-
                 {pdfFile && (
                   <button onClick={extractFromPdf} disabled={extracting}
                     className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
@@ -220,26 +243,16 @@ export default function UploadPage() {
               </div>
             )}
 
-            {/* YouTube mode */}
             {mode === "youtube" && (
               <div className="mt-6">
                 <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                  <label className="block text-sm font-medium mb-2" style={{ color: S.accent }}>
-                    YouTube URL
-                  </label>
-                  <input
-                    type="text"
-                    value={youtubeUrl}
-                    onChange={(e) => setYoutubeUrl(e.target.value)}
+                  <label className="block text-sm font-medium mb-2" style={{ color: S.accent }}>YouTube URL</label>
+                  <input type="text" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)}
                     placeholder="https://www.youtube.com/watch?v=..."
                     className="w-full rounded-xl px-4 py-3 text-sm outline-none"
-                    style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
-                  />
-                  <p className="mt-2 text-xs" style={{ color: S.muted }}>
-                    Works with videos that have captions/subtitles enabled.
-                  </p>
+                    style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+                  <p className="mt-2 text-xs" style={{ color: S.muted }}>Works with videos that have captions/subtitles enabled.</p>
                 </div>
-
                 <button onClick={extractFromYoutube} disabled={extracting || !youtubeUrl.trim()}
                   className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -249,10 +262,26 @@ export default function UploadPage() {
             )}
 
             {error && (
-              <p className="mt-4 rounded-2xl px-4 py-3 text-sm"
-                style={{ background: "#1A0F0F", border: "1px solid #3B1A1A", color: "#F87171" }}>
-                {error}
-              </p>
+              <div className="mt-4 rounded-2xl px-4 py-3"
+                style={{ background: "#1A0F0F", border: "1px solid #3B1A1A" }}>
+                <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
+                {(error.includes("free plan") || error.includes("Pro plan")) && (
+                  <div className="mt-3 flex gap-2 flex-wrap">
+                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac"
+                      target="_blank" rel="noopener noreferrer"
+                      className="rounded-full px-4 py-2 text-xs font-medium"
+                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                      Upgrade to Pro
+                    </a>
+                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e"
+                      target="_blank" rel="noopener noreferrer"
+                      className="rounded-full px-4 py-2 text-xs font-medium"
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      Upgrade to Max
+                    </a>
+                  </div>
+                )}
+              </div>
             )}
 
             {extracting && (
@@ -284,15 +313,13 @@ export default function UploadPage() {
                   style={{ color: S.text }} />
                 {saved && <p className="text-sm font-medium mt-1" style={{ color: S.primary }}>✓ Saved to your library</p>}
               </div>
-              <button
-                onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setPdfFile(null); }}
+              <button onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setPdfFile(null); }}
                 className="rounded-full px-4 py-2 text-sm transition shrink-0 ml-4"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                 New pack
               </button>
             </div>
 
-            {/* Study Guide */}
             <section className="mb-10">
               <h2 className="text-xl font-semibold mb-4">📖 Step by step breakdown</h2>
               <div className="space-y-3">
@@ -325,7 +352,6 @@ export default function UploadPage() {
               </div>
             </section>
 
-            {/* Key Concepts */}
             <section className="mb-10">
               <h2 className="text-xl font-semibold mb-4">🔑 Key concepts</h2>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -357,7 +383,6 @@ export default function UploadPage() {
               </div>
             </section>
 
-            {/* Flashcards */}
             <section>
               <h2 className="text-xl font-semibold mb-4">🃏 Flashcards</h2>
               <div className="grid gap-3 sm:grid-cols-2">
