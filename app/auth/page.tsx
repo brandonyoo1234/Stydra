@@ -7,6 +7,7 @@ import { FormEvent, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 export default function AuthPage() {
+  const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -86,13 +87,14 @@ export default function AuthPage() {
             />
           </div>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium mb-2" style={{ color: "#86EFAC" }}>
-              Password
-            </label>
+         <div>
+          <label htmlFor="password" className="block text-sm font-medium mb-2" style={{ color: "#86EFAC" }}>
+            Password
+          </label>
+          <div className="relative">
             <input
               id="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -105,7 +107,15 @@ export default function AuthPage() {
                 color: "#F0FDF4",
               }}
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-sm transition"
+              style={{ color: "#4B7A5E" }}>
+              {showPassword ? "Hide" : "Show"}
+            </button>
           </div>
+        </div>
 
           <div className="flex flex-col gap-3 pt-2 sm:flex-row">
             <button

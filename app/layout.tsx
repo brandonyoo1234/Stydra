@@ -8,9 +8,12 @@ const geist = Geist({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Stydra — Study smarter. Remember everything.",
-  description: "Paste your notes and Stydra turns them into flashcards, quizzes and study packs instantly.",
+export const metadata = {
+  title: "Stydra",
+  description: "The last study app you'll ever need.",
+  icons: {
+    icon: "/logo.png",
+  },
 };
 
 export default function RootLayout({
