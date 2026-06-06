@@ -30,7 +30,7 @@ export default function LiveNotesPage() {
   const [error, setError] = useState<string | null>(null);
   const [timer, setTimer] = useState(0);
   const [supported, setSupported] = useState(true);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const recognitionRef = useRef<InstanceType<typeof window.SpeechRecognition> | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const transcriptRef = useRef("");
 
