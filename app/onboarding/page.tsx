@@ -68,36 +68,55 @@ export default function OnboardingPage() {
       <div className="min-h-screen font-sans flex items-center justify-center px-6"
         style={{ background: S.bg, color: S.text }}>
         <div className="max-w-md w-full text-center">
-          <div className="text-6xl mb-6">🎓</div>
-          <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
-            Welcome to Stydra, <span style={{ color: S.primary }}>{username}</span>!
+          {/* Glow orb */}
+          <div className="relative flex justify-center mb-8">
+            <div className="absolute h-32 w-32 rounded-full"
+              style={{ background: "radial-gradient(circle, rgba(16,185,129,0.25), transparent 70%)", filter: "blur(20px)" }} />
+            <div className="relative text-5xl">🎓</div>
+          </div>
+
+          <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 mb-4 text-xs font-medium"
+            style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+            ✓ Account created
+          </div>
+
+          <h1 className="text-3xl font-semibold tracking-tight mb-2" style={{ color: S.text }}>
+            You&rsquo;re in, <span style={{ color: S.primary }}>@{username}</span>.
           </h1>
-          <p className="mt-4 text-lg" style={{ color: S.muted }}>
-            You're all set. Let's start studying smarter.
+          <p className="text-base mb-8" style={{ color: S.muted }}>
+            Paste your notes. Get flashcards, a study guide, quizzes, and a study plan — in seconds.
           </p>
 
-          <div className="mt-8 rounded-2xl p-6 text-left space-y-3"
-            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <p className="text-sm font-medium mb-4" style={{ color: S.accent }}>Here's what you can do:</p>
-            {[
-              { icon: "📝", text: "Paste notes and generate a full study pack with AI" },
-              { icon: "🃏", text: "Flip through flashcards and test yourself with quizzes" },
-              { icon: "🔬", text: "Deep dive into any topic for expert-level explanations" },
-              { icon: "🎓", text: "Earn XP, level up, and track everything you learn" },
-            ].map((item) => (
-              <div key={item.text} className="flex items-center gap-3">
-                <span className="text-xl">{item.icon}</span>
-                <span className="text-sm" style={{ color: S.muted }}>{item.text}</span>
-              </div>
-            ))}
+          {/* What happens next */}
+          <div className="rounded-2xl p-5 text-left mb-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <p className="text-xs font-semibold uppercase tracking-wide mb-4" style={{ color: S.muted }}>
+              What happens when you generate your first pack
+            </p>
+            <div className="space-y-4">
+              {[
+                { icon: "🃏", title: "Flashcards generated", desc: "Smart cards that test understanding, not memorisation" },
+                { icon: "📖", title: "Step-by-step study guide", desc: "Breaks down the topic so it actually makes sense" },
+                { icon: "🧠", title: "Quiz with explanations", desc: "Get wrong answers explained using your own notes" },
+                { icon: "🎯", title: "Weak spots tracked", desc: "Stydra remembers what you struggle with and surfaces it" },
+              ].map((item) => (
+                <div key={item.title} className="flex items-start gap-3">
+                  <span className="text-xl shrink-0 mt-0.5">{item.icon}</span>
+                  <div>
+                    <p className="text-sm font-medium" style={{ color: S.text }}>{item.title}</p>
+                    <p className="text-xs mt-0.5" style={{ color: S.muted }}>{item.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           <button
             onClick={() => router.push("/upload")}
-            className="mt-8 w-full rounded-full py-4 text-base font-medium transition"
+            className="w-full rounded-full py-4 text-base font-medium transition"
             style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
             Create my first study pack →
           </button>
+          <p className="mt-3 text-xs" style={{ color: S.muted }}>Takes about 15 seconds</p>
         </div>
       </div>
     );

@@ -22,12 +22,20 @@ const S = {
 
 type InputMode = "text" | "pdf" | "youtube";
 
+const LOADING_STEPS = [
+  { icon: "📖", label: "Reading your notes..." },
+  { icon: "🧠", label: "Building your study guide..." },
+  { icon: "🃏", label: "Creating flashcards..." },
+  { icon: "✨", label: "Almost ready..." },
+];
+
 export default function UploadPage() {
   const [mode, setMode] = useState<InputMode>("text");
   const [notes, setNotes] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingStep, setLoadingStep] = useState(0);
   const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -47,6 +55,18 @@ export default function UploadPage() {
       setUserId(data.user?.id ?? null);
     });
   }, []);
+
+  // Cycle through loading steps while generating
+  useEffect(() => {
+    if (!loading) { setLoadingStep(0); return; }
+    let step = 0;
+    const iv = setInterval(() => {
+      step = Math.min(step + 1, LOADING_STEPS.length - 1);
+      setLoadingStep(step);
+      if (step === LOADING_STEPS.length - 1) clearInterval(iv);
+    }, 2400);
+    return () => clearInterval(iv);
+  }, [loading]);
 
   async function extractFromPdf() {
     if (!pdfFile) return;
@@ -91,7 +111,6 @@ export default function UploadPage() {
     setLoading(true);
     setError(null);
 
-    // Check plan limits
     const { data: limitUser } = await supabase.auth.getUser();
     if (limitUser.user) {
       const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", limitUser.user.id).single();
@@ -170,14 +189,80 @@ export default function UploadPage() {
       </nav>
 
       <main className="mx-auto max-w-3xl px-6 pb-24">
-        {!hasContent && (
-          <>
-            <h1 className="text-3xl font-semibold tracking-tight">Create study pack</h1>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              Paste notes, upload a PDF, or drop a YouTube link.
-            </p>
 
-            <div className="mt-6 flex gap-2">
+        {/* ── Loading overlay ─────────────────────────────────────── */}
+        {loading && (
+          <div className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6"
+            style={{ background: S.bg }}>
+            <div className="w-full max-w-sm">
+              {/* Animated orb */}
+              <div className="flex justify-center mb-10">
+                <div className="relative h-20 w-20">
+                  <div className="absolute inset-0 rounded-full"
+                    style={{ background: "radial-gradient(circle, rgba(16,185,129,0.35), transparent 70%)", animation: "orbPulse 2s ease-in-out infinite" }} />
+                  <div className="absolute inset-3 rounded-full flex items-center justify-center text-3xl"
+                    style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                    {LOADING_STEPS[loadingStep].icon}
+                  </div>
+                </div>
+              </div>
+
+              {/* Step label */}
+              <p className="text-center text-lg font-medium mb-8" style={{ color: S.text }}>
+                {LOADING_STEPS[loadingStep].label}
+              </p>
+
+              {/* Step dots */}
+              <div className="flex items-center justify-center gap-3 mb-10">
+                {LOADING_STEPS.map((s, i) => (
+                  <div key={i} className="flex flex-col items-center gap-2">
+                    <div className="h-2 w-2 rounded-full transition-all duration-500"
+                      style={{
+                        background: i <= loadingStep ? S.primary : S.border,
+                        transform: i === loadingStep ? "scale(1.4)" : "scale(1)",
+                      }} />
+                  </div>
+                ))}
+              </div>
+
+              {/* Step list */}
+              <div className="space-y-3">
+                {LOADING_STEPS.map((s, i) => (
+                  <div key={i} className="flex items-center gap-3 rounded-xl px-4 py-2.5 transition-all duration-300"
+                    style={{
+                      background: i === loadingStep ? "#0F2318" : "transparent",
+                      border: `1px solid ${i === loadingStep ? S.primary : "transparent"}`,
+                      opacity: i > loadingStep ? 0.3 : 1,
+                    }}>
+                    <span className="text-base">{s.icon}</span>
+                    <span className="text-sm" style={{ color: i <= loadingStep ? S.accent : S.muted }}>{s.label}</span>
+                    {i < loadingStep && <span className="ml-auto text-xs" style={{ color: S.primary }}>✓</span>}
+                    {i === loadingStep && (
+                      <div className="ml-auto h-3 w-3 animate-spin rounded-full border-2 border-t-transparent shrink-0"
+                        style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <p className="text-center text-xs mt-8" style={{ color: S.muted }}>
+                This usually takes 10–20 seconds
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ── Input form ──────────────────────────────────────────── */}
+        {!hasContent && !loading && (
+          <>
+            <div className="mb-8">
+              <h1 className="text-3xl font-semibold tracking-tight">Turn your notes into a study pack</h1>
+              <p className="mt-2 text-sm" style={{ color: S.muted }}>
+                Flashcards, study guide, key concepts — generated in seconds.
+              </p>
+            </div>
+
+            <div className="flex gap-2 mb-6">
               {([
                 { key: "text", label: "📝 Paste notes" },
                 { key: "pdf", label: "📄 Upload PDF" },
@@ -197,18 +282,23 @@ export default function UploadPage() {
               <>
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
                   placeholder="Paste your lecture notes, textbook excerpts, or study material here..."
-                  className="mt-6 min-h-64 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none"
+                  className="min-h-64 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
-                <button onClick={handleGenerate} disabled={loading}
-                  className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  {loading ? "Generating your study pack..." : "Generate study pack"}
-                </button>
+                <div className="mt-3 flex items-center justify-between">
+                  <p className="text-xs" style={{ color: S.muted }}>
+                    {notes.length > 0 ? `${notes.length} characters` : "Minimum ~200 characters for best results"}
+                  </p>
+                  <button onClick={handleGenerate} disabled={loading || notes.trim().length < 50}
+                    className="btn-glow rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    Generate study pack →
+                  </button>
+                </div>
               </>
             )}
 
             {mode === "pdf" && (
-              <div className="mt-6">
+              <div>
                 <div onClick={() => fileRef.current?.click()}
                   className="rounded-2xl p-12 text-center cursor-pointer transition"
                   style={{ background: S.surface, border: `2px dashed ${pdfFile ? S.primary : S.border}` }}
@@ -237,14 +327,14 @@ export default function UploadPage() {
                   <button onClick={extractFromPdf} disabled={extracting}
                     className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {extracting ? "Extracting text..." : "Extract & generate pack"}
+                    {extracting ? "Extracting text..." : "Extract & generate pack →"}
                   </button>
                 )}
               </div>
             )}
 
             {mode === "youtube" && (
-              <div className="mt-6">
+              <div>
                 <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                   <label className="block text-sm font-medium mb-2" style={{ color: S.accent }}>YouTube URL</label>
                   <input type="text" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)}
@@ -256,7 +346,7 @@ export default function UploadPage() {
                 <button onClick={extractFromYoutube} disabled={extracting || !youtubeUrl.trim()}
                   className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  {extracting ? "Extracting transcript..." : "Extract & generate pack"}
+                  {extracting ? "Fetching transcript..." : "Extract & generate pack →"}
                 </button>
               </div>
             )}
@@ -293,30 +383,61 @@ export default function UploadPage() {
                 </p>
               </div>
             )}
-
-            {loading && (
-              <div className="mt-6 flex items-center gap-3">
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
-                  style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
-                <p className="text-sm" style={{ color: S.muted }}>Generating your study pack...</p>
-              </div>
-            )}
           </>
         )}
 
-        {hasContent && (
+        {/* ── Results ─────────────────────────────────────────────── */}
+        {hasContent && !loading && (
           <>
+            {/* Celebration banner */}
+            {saved && packId && (
+              <div className="mb-8 rounded-2xl p-6 relative overflow-hidden"
+                style={{ background: "#0A1F14", border: `1px solid ${S.primary}` }}>
+                {/* Subtle glow */}
+                <div className="absolute -top-10 -right-10 h-32 w-32 rounded-full pointer-events-none"
+                  style={{ background: "radial-gradient(circle, rgba(16,185,129,0.2), transparent 70%)" }} />
+
+                <div className="relative">
+                  <div className="flex items-center gap-3 mb-1">
+                    <span className="text-2xl">🎉</span>
+                    <h2 className="text-lg font-semibold" style={{ color: S.text }}>
+                      Your study pack is ready
+                    </h2>
+                  </div>
+                  <p className="text-sm mb-5 ml-9" style={{ color: S.muted }}>
+                    <span style={{ color: S.primary }}>{flashcards.length} flashcards</span>
+                    {" · "}
+                    <span style={{ color: S.primary }}>{studyGuide.length} study steps</span>
+                    {" · "}
+                    <span style={{ color: S.primary }}>{keyConcepts.length} key concepts</span>
+                  </p>
+
+                  <div className="flex gap-3 flex-wrap ml-9">
+                    <Link href={`/pack/${packId}`}
+                      className="btn-glow rounded-full px-5 py-2.5 text-sm font-semibold transition"
+                      style={{ background: S.primary, color: S.primaryDark }}>
+                      Start studying →
+                    </Link>
+                    <Link href={`/quiz/${packId}`}
+                      className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      Take a quiz
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-between mb-8">
               <div>
                 <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveEdits}
                   className="text-3xl font-semibold tracking-tight bg-transparent border-none outline-none w-full"
                   style={{ color: S.text }} />
-                {saved && <p className="text-sm font-medium mt-1" style={{ color: S.primary }}>✓ Saved to your library</p>}
               </div>
-              <button onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setPdfFile(null); }}
+              <button onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setPdfFile(null); setPackId(null); }}
                 className="rounded-full px-4 py-2 text-sm transition shrink-0 ml-4"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                New pack
+                + New pack
               </button>
             </div>
 
@@ -417,6 +538,17 @@ export default function UploadPage() {
                 ))}
               </div>
             </section>
+
+            {/* Bottom CTA */}
+            {packId && (
+              <div className="mt-12 flex gap-3 justify-center">
+                <Link href={`/pack/${packId}`}
+                  className="btn-glow rounded-full px-8 py-3.5 text-base font-semibold"
+                  style={{ background: S.primary, color: S.primaryDark }}>
+                  Start studying →
+                </Link>
+              </div>
+            )}
           </>
         )}
       </main>
