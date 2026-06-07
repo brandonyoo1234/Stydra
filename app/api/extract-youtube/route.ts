@@ -1,46 +1,56 @@
 import { NextResponse } from "next/server";
 import { YoutubeTranscript } from "youtube-transcript";
 
-export async function POST(req: Request) {
-  try {
-    const { url } = await req.json();
-
-    if (!url) {
-      return NextResponse.json({ error: "No URL provided" }, { status: 400 });
-    }
-
-    let transcript;
-
-    // Try English first, then fall back to any available language
-    try {
-      transcript = await YoutubeTranscript.fetchTranscript(url, { lang: "en" });
-    } catch {
-      try {
-        transcript = await YoutubeTranscript.fetchTranscript(url, { lang: "en-US" });
-      } catch {
-        transcript = await YoutubeTranscript.fetchTranscript(url);
-      }
-    }
-
-    if (!transcript || transcript.length === 0) {
-      return NextResponse.json(
-        { error: "No captions found for this video. Try a video with subtitles enabled." },
-        { status: 400 }
-      );
-    }
-
-    const text = transcript
-      .map((item) => item.text)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    return NextResponse.json({ text });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json(
-      { error: "Could not fetch transcript. Make sure the video has English captions enabled." },
-      { status: 500 }
-    );
+function userFriendlyError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (msg.includes("disabled") || msg.includes("no captions") || msg.includes("Could not get transcripts")) {
+    return "This video doesn't have captions enabled. Try a different video or paste the transcript manually.";
   }
+  if (msg.includes("unavailable") || msg.includes("private") || msg.includes("404")) {
+    return "This video is unavailable or private. Check the URL and try again.";
+  }
+  if (msg.includes("Too Many Requests") || msg.includes("429")) {
+    return "YouTube is rate limiting requests right now. Wait a minute and try again.";
+  }
+  return "Couldn't fetch the transcript. Make sure the video has captions enabled, or paste the transcript manually.";
+}
+
+export async function POST(req: Request) {
+  const { url } = await req.json();
+
+  if (!url) {
+    return NextResponse.json({ error: "No URL provided" }, { status: 400 });
+  }
+
+  const attempts = [
+    () => YoutubeTranscript.fetchTranscript(url, { lang: "en" }),
+    () => YoutubeTranscript.fetchTranscript(url, { lang: "en-US" }),
+    () => YoutubeTranscript.fetchTranscript(url),
+  ];
+
+  let lastError: unknown;
+
+  for (const attempt of attempts) {
+    try {
+      const transcript = await attempt();
+      if (transcript && transcript.length > 0) {
+        const text = transcript
+          .map((item) => item.text)
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim();
+        return NextResponse.json({ text });
+      }
+    } catch (err) {
+      lastError = err;
+      // If it's clearly a "no captions" error, no point trying other languages
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("disabled") || msg.includes("Could not get transcripts")) break;
+    }
+  }
+
+  return NextResponse.json(
+    { error: userFriendlyError(lastError) },
+    { status: 400 }
+  );
 }

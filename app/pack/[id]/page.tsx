@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, useCallback, use } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { logStudySession } from "@/lib/streak";
-import { getNextReviewDate } from "@/lib/spaced-repetition";
+import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -29,6 +29,7 @@ type CardProgress = {
   card_index: number;
   ease: string;
   review_count: number;
+  next_review?: string;
 };
 
 const S = {
@@ -37,6 +38,7 @@ const S = {
   text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
 };
 
+/* ── Inline flashcard (grid view) ─────────────────────────────── */
 function FlashcardItem({
   question, answer, index, onRate, progress
 }: Flashcard & {
@@ -45,10 +47,9 @@ function FlashcardItem({
   progress?: CardProgress;
 }) {
   const [flipped, setFlipped] = useState(false);
-
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" onClick={() => setFlipped((prev) => !prev)}
+      <button type="button" onClick={() => setFlipped((p) => !p)}
         className="h-48 w-full [perspective:1000px] text-left">
         <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
           style={{ border: `1px solid ${S.border}` }}>
@@ -66,35 +67,23 @@ function FlashcardItem({
           </div>
         </div>
       </button>
-
-      {/* Rating buttons — show after flipping */}
       {flipped && (
         <div className="flex gap-2">
           <button onClick={() => { onRate(index, "hard"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
-            style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
-            Hard
-          </button>
+            style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>Hard</button>
           <button onClick={() => { onRate(index, "medium"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
-            style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>
-            Medium
-          </button>
+            style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium</button>
           <button onClick={() => { onRate(index, "easy"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
-            style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
-            Easy
-          </button>
+            style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
         </div>
       )}
-
-      {/* Show previous rating */}
       {progress && !flipped && (
         <p className="text-xs text-center" style={{ color: S.muted }}>
           Last rated:{" "}
-          <span style={{
-            color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171"
-          }}>
+          <span style={{ color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171" }}>
             {progress.ease}
           </span>
         </p>
@@ -103,11 +92,177 @@ function FlashcardItem({
   );
 }
 
+/* ── Study Mode (full-screen overlay) ─────────────────────────── */
+function StudyMode({
+  flashcards: initialFlashcards,
+  cardProgress: initialProgress,
+  onRate,
+  onExit,
+  modeLabel = "Study mode",
+}: {
+  flashcards: Flashcard[];
+  cardProgress: CardProgress[];
+  onRate: (index: number, ease: "easy" | "medium" | "hard") => void;
+  onExit: () => void;
+  modeLabel?: string;
+}) {
+  // Snapshot the deck at mount — prevents cards disappearing mid-session
+  // when the parent recomputes filtered arrays after a rating update.
+  const [flashcards] = useState<Flashcard[]>(initialFlashcards);
+  const [sessionProgress, setSessionProgress] = useState<CardProgress[]>(initialProgress);
+
+  const [current, setCurrent] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [completed, setCompleted] = useState<Set<number>>(new Set());
+
+  const total = flashcards.length;
+
+  const goNext = useCallback(() => {
+    if (current < total - 1) { setCurrent((c) => c + 1); setFlipped(false); }
+  }, [current, total]);
+
+  const goPrev = useCallback(() => {
+    if (current > 0) { setCurrent((c) => c - 1); setFlipped(false); }
+  }, [current]);
+
+  useEffect(() => {
+    function handleKey(e: KeyboardEvent) {
+      if (e.code === "Space") { e.preventDefault(); setFlipped((f) => !f); }
+      if (e.code === "ArrowRight") goNext();
+      if (e.code === "ArrowLeft") goPrev();
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [goNext, goPrev]);
+
+  function handleRate(ease: "easy" | "medium" | "hard") {
+    onRate(current, ease);
+    // Keep session progress in sync so the "Last rated" label updates
+    setSessionProgress((prev) => {
+      const filtered = prev.filter((p) => p.card_index !== current);
+      return [...filtered, { card_index: current, ease, review_count: 1 }];
+    });
+    setCompleted((prev) => new Set(prev).add(current));
+    setFlipped(false);
+    if (current < total - 1) setCurrent((c) => c + 1);
+  }
+
+  const card = flashcards[current];
+  // Guard: if somehow current is out of range, don't crash
+  if (!card) return null;
+  const progress = sessionProgress.find((p) => p.card_index === current);
+  const allDone = completed.size === total;
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
+      <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
+        <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Exit</button>
+        <div className="flex flex-col items-center">
+          <span className="text-xs font-medium" style={{ color: S.primary }}>{modeLabel}</span>
+          <span className="text-sm font-medium" style={{ color: S.muted }}>{current + 1} / {total}</span>
+        </div>
+        <span className="text-xs" style={{ color: S.muted }}>{completed.size}/{total} rated</span>
+      </div>
+
+      <div className="h-1 w-full" style={{ background: S.border }}>
+        <div className="h-full transition-all duration-300"
+          style={{ width: `${((current + 1) / total) * 100}%`, background: S.primary }} />
+      </div>
+
+      <div className="flex flex-1 flex-col items-center justify-center px-6 gap-6">
+        {allDone && (
+          <div className="mb-4 rounded-2xl px-6 py-3 text-sm font-medium text-center"
+            style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+            All cards rated! Keep reviewing or exit. 🎉
+          </div>
+        )}
+
+        <button type="button" onClick={() => setFlipped((f) => !f)}
+          className="w-full max-w-xl h-72 [perspective:1200px] text-left">
+          <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+            style={{ border: `1px solid ${S.border}` }}>
+            <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-8 [backface-visibility:hidden]"
+              style={{ background: S.surface }}>
+              <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
+              <p className="text-xl font-medium leading-relaxed text-center" style={{ color: S.text }}>{card.question}</p>
+              <span className="text-xs text-center" style={{ color: S.muted }}>Press Space or tap to flip</span>
+            </div>
+            <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
+              <p className="text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>
+              <span className="text-xs text-center" style={{ color: S.muted }}>Rate how well you knew this</span>
+            </div>
+          </div>
+        </button>
+
+        {flipped ? (
+          <div className="flex gap-3 w-full max-w-xl">
+            <button onClick={() => handleRate("hard")}
+              className="flex-1 rounded-full py-3 text-sm font-semibold transition"
+              style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>Hard</button>
+            <button onClick={() => handleRate("medium")}
+              className="flex-1 rounded-full py-3 text-sm font-semibold transition"
+              style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium</button>
+            <button onClick={() => handleRate("easy")}
+              className="flex-1 rounded-full py-3 text-sm font-semibold transition"
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-6 w-full max-w-xl justify-between">
+            <button onClick={goPrev} disabled={current === 0}
+              className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-30"
+              style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Prev</button>
+            {progress && (
+              <span className="text-xs" style={{ color: S.muted }}>
+                Last: <span style={{ color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171" }}>{progress.ease}</span>
+              </span>
+            )}
+            <button onClick={goNext} disabled={current === total - 1}
+              className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-30"
+              style={{ border: `1px solid ${S.border}`, color: S.accent }}>Next →</button>
+          </div>
+        )}
+
+        <p className="text-xs" style={{ color: S.muted }}>← → arrow keys to navigate · Space to flip</p>
+      </div>
+    </div>
+  );
+}
+
+/* ── Study plan text renderer ──────────────────────────────────── */
+function StudyPlanText({ plan }: { plan: string }) {
+  return (
+    <div className="space-y-2">
+      {plan.split("\n").filter(Boolean).map((line, i) => {
+        const isDay = /^day\s*\d/i.test(line.trim());
+        if (isDay) {
+          return (
+            <div key={i} className="rounded-xl px-4 py-2.5" style={{ background: "#0A1F16", border: `1px solid ${S.border}` }}>
+              <p className="text-sm font-semibold" style={{ color: S.accent }}>{line.replace(/^\*+|\*+$/g, "")}</p>
+            </div>
+          );
+        }
+        const isBold = /^\*\*(.+)\*\*$/.test(line.trim());
+        if (isBold) return <p key={i} className="text-sm font-semibold mt-1" style={{ color: S.text }}>{line.replace(/\*\*/g, "")}</p>;
+        return <p key={i} className="text-sm leading-relaxed" style={{ color: S.muted }}>{line.replace(/\*\*/g, "")}</p>;
+      })}
+    </div>
+  );
+}
+
+/* ── Main page ─────────────────────────────────────────────────── */
 export default function PackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [pack, setPack] = useState<Pack | null>(null);
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
+  const [studyMode, setStudyMode] = useState(false);
+  const [weakSpotsMode, setWeakSpotsMode] = useState(false);
+  const [weakSpotsPairs, setWeakSpotsPairs] = useState<{ card: Flashcard; idx: number }[]>([]);
+  const [dueMode, setDueMode] = useState(false);
+  const [duePairs, setDuePairs] = useState<{ card: Flashcard; idx: number }[]>([]);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -118,7 +273,31 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   const [studyGuide, setStudyGuide] = useState<StudyStep[]>([]);
   const [keyConcepts, setKeyConcepts] = useState<KeyConcept[]>([]);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
+  // Exam + study plan
+  const [examDate, setExamDate] = useState<string | null>(null);
+  const [settingExamHere, setSettingExamHere] = useState(false);
+  const [examInputHere, setExamInputHere] = useState("");
+  const [studyPlan, setStudyPlan] = useState<string | null>(null);
+  const [generatingPlan, setGeneratingPlan] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
 
+  // ── Computed ────────────────────────────────────────────────────
+  const today = new Date().toISOString().split("T")[0];
+
+  // Cards rated Hard → weak spots
+  const hardCardPairs = flashcards
+    .map((card, i) => ({ card, idx: i }))
+    .filter(({ idx }) => cardProgress.some((p) => p.card_index === idx && p.ease === "hard"));
+
+  // Cards whose next_review is today or overdue
+  const dueCardPairs = flashcards
+    .map((card, i) => ({ card, idx: i }))
+    .filter(({ idx }) => {
+      const prog = cardProgress.find((p) => p.card_index === idx);
+      return prog?.next_review && prog.next_review <= today;
+    });
+
+  // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {
     async function loadPack() {
       const { data } = await supabase.from("packs").select("*").eq("id", id).single();
@@ -136,13 +315,13 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
         setUserId(userData.user.id);
         logStudySession(userData.user.id);
 
-        const { data: progress } = await supabase
-          .from("card_progress")
-          .select("*")
-          .eq("user_id", userData.user.id)
-          .eq("pack_id", id);
+        const [progressRes, examRes] = await Promise.all([
+          supabase.from("card_progress").select("*").eq("user_id", userData.user.id).eq("pack_id", id),
+          supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", id).single(),
+        ]);
 
-        setCardProgress(progress ?? []);
+        setCardProgress(progressRes.data ?? []);
+        if (examRes.data) setExamDate(examRes.data.exam_date);
       }
 
       setLoading(false);
@@ -150,9 +329,9 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
     loadPack();
   }, [id]);
 
+  // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: "easy" | "medium" | "hard") {
     if (!userId) return;
-
     const existing = cardProgress.find((p) => p.card_index === cardIndex);
     const reviewCount = existing ? existing.review_count + 1 : 1;
     const nextReview = getNextReviewDate(ease, reviewCount);
@@ -160,26 +339,64 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
     if (existing) {
       await supabase.from("card_progress")
         .update({ ease, review_count: reviewCount, next_review: nextReview })
-        .eq("user_id", userId)
-        .eq("pack_id", id)
-        .eq("card_index", cardIndex);
+        .eq("user_id", userId).eq("pack_id", id).eq("card_index", cardIndex);
     } else {
       await supabase.from("card_progress").insert({
-        user_id: userId,
-        pack_id: parseInt(id),
-        card_index: cardIndex,
-        ease,
-        review_count: reviewCount,
-        next_review: nextReview,
+        user_id: userId, pack_id: parseInt(id),
+        card_index: cardIndex, ease, review_count: reviewCount, next_review: nextReview,
       });
     }
 
     setCardProgress((prev) => {
       const filtered = prev.filter((p) => p.card_index !== cardIndex);
-      return [...filtered, { card_index: cardIndex, ease, review_count: reviewCount }];
+      return [...filtered, { card_index: cardIndex, ease, review_count: reviewCount, next_review: nextReview }];
     });
   }
 
+  // ── Exam date (set from pack page) ──────────────────────────────
+  async function saveExamDateHere() {
+    if (!examInputHere || !userId) return;
+    const existing = examDate !== null;
+    if (existing) {
+      await supabase.from("exam_dates").update({ exam_date: examInputHere })
+        .eq("user_id", userId).eq("pack_id", id);
+    } else {
+      await supabase.from("exam_dates").insert({ user_id: userId, pack_id: parseInt(id), exam_date: examInputHere });
+    }
+    setExamDate(examInputHere);
+    setSettingExamHere(false);
+    setExamInputHere("");
+    setStudyPlan(null); // reset plan if date changed
+  }
+
+  // ── Study plan ──────────────────────────────────────────────────
+  async function generateStudyPlan() {
+    if (!examDate) return;
+    setGeneratingPlan(true);
+    setShowPlan(true);
+
+    const daysLeft = getDaysUntilExam(examDate);
+    const hardCount = cardProgress.filter((p) => p.ease === "hard").length;
+    const mediumCount = cardProgress.filter((p) => p.ease === "medium").length;
+    const easyCount = cardProgress.filter((p) => p.ease === "easy").length;
+    const unstudied = flashcards.length - cardProgress.length;
+
+    const res = await fetch("/api/study-plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        packTitle: title, examDate, daysLeft, totalCards: flashcards.length,
+        hardCount, mediumCount, easyCount, unstudied,
+        flashcards: flashcards.slice(0, 15),
+      }),
+    });
+
+    const data = await res.json();
+    setStudyPlan(data.plan ?? "Could not generate plan. Please try again.");
+    setGeneratingPlan(false);
+  }
+
+  // ── Edit / share ────────────────────────────────────────────────
   async function saveEdits() {
     setSaving(true);
     await supabase.from("packs").update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards }).eq("id", id);
@@ -203,8 +420,49 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
     setTimeout(() => setCopied(false), 2000);
   }
 
+  // ── Remap helpers for filtered study modes ───────────────────────
+  function remapProgress(pairs: { card: Flashcard; idx: number }[]): CardProgress[] {
+    return pairs.map(({ idx }, sessionIdx) => {
+      const prog = cardProgress.find((p) => p.card_index === idx);
+      return prog ? { ...prog, card_index: sessionIdx } : { card_index: sessionIdx, ease: "", review_count: 0 };
+    });
+  }
+
+  // ── Render ───────────────────────────────────────────────────────
+  const daysLeft = examDate ? getDaysUntilExam(examDate) : null;
+  const isUrgent = daysLeft !== null && daysLeft <= 3 && daysLeft >= 0;
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+      {/* Study modes */}
+      {studyMode && flashcards.length > 0 && (
+        <StudyMode
+          flashcards={flashcards}
+          cardProgress={cardProgress}
+          onRate={rateCard}
+          onExit={() => setStudyMode(false)}
+          modeLabel="All cards"
+        />
+      )}
+      {weakSpotsMode && weakSpotsPairs.length > 0 && (
+        <StudyMode
+          flashcards={weakSpotsPairs.map((p) => p.card)}
+          cardProgress={remapProgress(weakSpotsPairs)}
+          onRate={(sessionIdx, ease) => rateCard(weakSpotsPairs[sessionIdx].idx, ease)}
+          onExit={() => setWeakSpotsMode(false)}
+          modeLabel={`🎯 Weak spots — ${weakSpotsPairs.length} cards`}
+        />
+      )}
+      {dueMode && duePairs.length > 0 && (
+        <StudyMode
+          flashcards={duePairs.map((p) => p.card)}
+          cardProgress={remapProgress(duePairs)}
+          onRate={(sessionIdx, ease) => rateCard(duePairs[sessionIdx].idx, ease)}
+          onExit={() => setDueMode(false)}
+          modeLabel={`📅 Due today — ${duePairs.length} cards`}
+        />
+      )}
+
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
@@ -222,6 +480,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 
         {!loading && pack && (
           <>
+            {/* ── Header ─────────────────────────────────────────── */}
             <div className="flex items-start justify-between gap-4 mb-6">
               <div className="flex-1">
                 {editMode ? (
@@ -233,11 +492,14 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                 )}
                 <p className="text-sm mt-1" style={{ color: S.muted }}>
                   {flashcards.length} flashcards ·{" "}
-                  {cardProgress.filter(p => p.ease === "easy").length} easy ·{" "}
-                  {cardProgress.filter(p => p.ease === "medium").length} medium ·{" "}
-                  {cardProgress.filter(p => p.ease === "hard").length} hard
+                  {cardProgress.filter((p) => p.ease === "easy").length} easy ·{" "}
+                  {cardProgress.filter((p) => p.ease === "medium").length} medium ·{" "}
+                  <span style={{ color: hardCardPairs.length > 0 ? "#F87171" : S.muted }}>
+                    {hardCardPairs.length} hard
+                  </span>
                 </p>
               </div>
+
               <div className="flex gap-2 shrink-0 flex-wrap justify-end">
                 {editMode ? (
                   <>
@@ -252,9 +514,16 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                   </>
                 ) : (
                   <>
+                    {flashcards.length > 0 && (
+                      <button onClick={() => setStudyMode(true)}
+                        className="rounded-full px-4 py-2 text-sm font-medium transition"
+                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                        Study mode
+                      </button>
+                    )}
                     <Link href={`/quiz/${id}`}
                       className="rounded-full px-4 py-2 text-sm font-medium transition"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                       Quiz me
                     </Link>
                     <button onClick={() => setEditMode(true)}
@@ -278,6 +547,30 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
               </div>
             </div>
 
+            {/* ── Smart action bar ───────────────────────────────── */}
+            {!editMode && (dueCardPairs.length > 0 || hardCardPairs.length > 0) && (
+              <div className="mb-6 flex flex-wrap gap-2">
+                {dueCardPairs.length > 0 && (
+                  <button onClick={() => { setDuePairs([...dueCardPairs]); setDueMode(true); }}
+                    className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
+                    style={{ background: "#0F1F2E", border: "1px solid #38BDF8", color: "#38BDF8" }}>
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
+                      <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
+                    </span>
+                    {dueCardPairs.length} due for review
+                  </button>
+                )}
+                {hardCardPairs.length > 0 && (
+                  <button onClick={() => { setWeakSpotsPairs([...hardCardPairs]); setWeakSpotsMode(true); }}
+                    className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
+                    style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
+                    🎯 Weak spots ({hardCardPairs.length})
+                  </button>
+                )}
+              </div>
+            )}
+
             {shareUrl && !editMode && (
               <div className="mb-6 rounded-2xl p-4" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
                 <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>Share link</p>
@@ -285,7 +578,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
               </div>
             )}
 
-            {/* Study Guide */}
+            {/* ── Study Guide ────────────────────────────────────── */}
             {studyGuide.length > 0 && (
               <section className="mb-10">
                 <h2 className="text-xl font-semibold mb-4">📖 Step by step breakdown</h2>
@@ -316,7 +609,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
               </section>
             )}
 
-            {/* Key Concepts */}
+            {/* ── Key Concepts ───────────────────────────────────── */}
             {keyConcepts.length > 0 && (
               <section className="mb-10">
                 <h2 className="text-xl font-semibold mb-4">🔑 Key concepts</h2>
@@ -346,12 +639,21 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
               </section>
             )}
 
-            {/* Flashcards */}
+            {/* ── Flashcards ─────────────────────────────────────── */}
             {flashcards.length > 0 && (
               <section>
-                <h2 className="text-xl font-semibold mb-4">🃏 Flashcards</h2>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-semibold">🃏 Flashcards</h2>
+                  {!editMode && (
+                    <button onClick={() => setStudyMode(true)}
+                      className="rounded-full px-4 py-1.5 text-xs font-medium transition"
+                      style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
+                      Study mode →
+                    </button>
+                  )}
+                </div>
                 <div className="grid gap-6 sm:grid-cols-2">
-                  {flashcards.map((card, i) => (
+                  {flashcards.map((card, i) =>
                     editMode ? (
                       <div key={i} className="rounded-2xl p-4 space-y-2" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                         <textarea value={card.question}
@@ -375,8 +677,120 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                         progress={cardProgress.find((p) => p.card_index === i)}
                       />
                     )
-                  ))}
+                  )}
                 </div>
+              </section>
+            )}
+
+            {/* ── Study Plan ─────────────────────────────────────── */}
+            {!editMode && (
+              <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h2 className="text-xl font-semibold">📋 Study plan</h2>
+                    <p className="text-sm mt-0.5" style={{ color: S.muted }}>
+                      AI-generated day-by-day schedule based on your progress
+                    </p>
+                  </div>
+                  {examDate && !settingExamHere && (
+                    <button onClick={() => { setSettingExamHere(true); setExamInputHere(examDate); }}
+                      className="text-xs transition"
+                      style={{ color: S.muted }}>
+                      ✏️ Change date
+                    </button>
+                  )}
+                </div>
+
+                {/* Exam date input */}
+                {!examDate && !settingExamHere && (
+                  <button onClick={() => setSettingExamHere(true)}
+                    className="flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-medium transition"
+                    style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                    📅 Set exam date to get your study plan
+                  </button>
+                )}
+
+                {settingExamHere && (
+                  <div className="flex gap-2 mb-4">
+                    <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)}
+                      className="flex-1 rounded-xl px-3 py-2 text-sm outline-none"
+                      style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
+                    <button onClick={saveExamDateHere}
+                      className="rounded-xl px-4 py-2 text-sm font-medium"
+                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>Save</button>
+                    <button onClick={() => setSettingExamHere(false)}
+                      className="rounded-xl px-3 py-2 text-sm"
+                      style={{ border: `1px solid ${S.border}`, color: S.muted }}>✕</button>
+                  </div>
+                )}
+
+                {/* Exam set — show info + generate */}
+                {examDate && !settingExamHere && (
+                  <div className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${isUrgent ? "#F59E0B" : S.border}` }}>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-full px-3 py-1 text-xs font-medium"
+                          style={{
+                            background: isUrgent ? "#1A1000" : "#0F2318",
+                            border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
+                            color: isUrgent ? "#F59E0B" : S.primary,
+                          }}>
+                          {isUrgent ? "⚠️" : "📅"}{" "}
+                          {daysLeft === 0 ? "Exam is today!" : daysLeft !== null && daysLeft < 0 ? "Exam passed" : `${daysLeft} days until exam`}
+                        </div>
+                      </div>
+                      {!studyPlan && !generatingPlan && (
+                        <button onClick={generateStudyPlan}
+                          className="rounded-full px-4 py-2 text-sm font-medium transition"
+                          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                          Generate plan →
+                        </button>
+                      )}
+                      {studyPlan && (
+                        <button onClick={() => setShowPlan((v) => !v)}
+                          className="text-xs transition" style={{ color: S.muted }}>
+                          {showPlan ? "Hide" : "Show plan"}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Progress summary */}
+                    <div className="grid grid-cols-4 gap-3 mb-4">
+                      {[
+                        { label: "Easy", count: cardProgress.filter((p) => p.ease === "easy").length, color: S.primary },
+                        { label: "Medium", count: cardProgress.filter((p) => p.ease === "medium").length, color: "#F59E0B" },
+                        { label: "Hard", count: hardCardPairs.length, color: "#F87171" },
+                        { label: "Unseen", count: flashcards.length - cardProgress.length, color: S.muted },
+                      ].map(({ label, count, color }) => (
+                        <div key={label} className="rounded-xl p-3 text-center" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                          <p className="text-lg font-bold" style={{ color }}>{count}</p>
+                          <p className="text-xs mt-0.5" style={{ color: S.muted }}>{label}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Spinner */}
+                    {generatingPlan && (
+                      <div className="flex items-center gap-3 py-4">
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"
+                          style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
+                        <p className="text-sm" style={{ color: S.muted }}>Creating your personalised plan...</p>
+                      </div>
+                    )}
+
+                    {/* Plan */}
+                    {studyPlan && showPlan && !generatingPlan && (
+                      <div className="mt-2">
+                        <StudyPlanText plan={studyPlan} />
+                        <button onClick={generateStudyPlan}
+                          className="mt-4 text-xs transition"
+                          style={{ color: S.muted }}>
+                          ↺ Regenerate
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
             )}
 

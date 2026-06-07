@@ -137,6 +137,18 @@ export default function AuthPage() {
               {loading === "signup" ? "Signing up..." : "Sign up"}
             </button>
           </div>
+
+          <p className="pt-3 text-center text-xs leading-relaxed" style={{ color: "#4B7A5E" }}>
+            By signing up, you agree to our{" "}
+            <Link href="/terms" className="underline transition hover:text-[#86EFAC]" style={{ color: "#4B7A5E" }}>
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="underline transition hover:text-[#86EFAC]" style={{ color: "#4B7A5E" }}>
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </form>
 
         {error && (

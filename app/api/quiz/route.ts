@@ -3,7 +3,20 @@ import { NextResponse } from "next/server";
 export async function POST(req: Request) {
   const { flashcards, title } = await req.json();
 
-  const prompt = "You are a quiz generator. Based on these flashcards about " + title + ", generate exactly 10 multiple choice questions. Each question must have 4 options and one correct answer. Return ONLY a JSON object in this exact format, nothing else: {\"questions\": [{\"question\": \"Question text here?\", \"options\": [\"Option A\", \"Option B\", \"Option C\", \"Option D\"], \"correct\": 0}]}. The correct field is the index (0-3) of the correct option. IMPORTANT: Distribute correct answers evenly across positions 0, 1, 2, and 3. Do NOT put the correct answer in position 1 more than twice. Spread them across all four positions. Make wrong answers plausible but clearly incorrect. Flashcards: " + flashcards;
+  const system = `You are a quiz generator. Your job is to create accurate multiple choice questions from flashcard content.
+
+RULES YOU MUST FOLLOW:
+1. The correct answer MUST be factually accurate and directly supported by the flashcard content provided. Double-check it before including it.
+2. Wrong answers must be plausible but clearly incorrect to someone who studied the material.
+3. Spread correct answers across all four positions (0, 1, 2, 3) — no position should appear more than 3 times across 10 questions.
+4. Return ONLY valid JSON — no markdown, no explanation, nothing else.
+
+OUTPUT FORMAT:
+{"questions":[{"question":"Question text?","options":["Option A","Option B","Option C","Option D"],"correct":2}]}
+
+The "correct" field is the 0-based index of the correct option in the options array.`;
+
+  const userMessage = `Generate exactly 10 multiple choice questions based on these flashcards about "${title}":\n\n${JSON.stringify(flashcards, null, 2)}`;
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -15,7 +28,8 @@ export async function POST(req: Request) {
     body: JSON.stringify({
       model: "claude-haiku-4-5-20251001",
       max_tokens: 2000,
-      messages: [{ role: "user", content: prompt }],
+      system,
+      messages: [{ role: "user", content: userMessage }],
     }),
   });
 
@@ -25,7 +39,19 @@ export async function POST(req: Request) {
   try {
     const clean = text.replace(/```json|```/g, "").trim();
     const parsed = JSON.parse(clean);
-    return NextResponse.json(parsed);
+
+    // Validate each question has 4 options and a valid correct index
+    const validated = {
+      questions: (parsed.questions ?? []).filter(
+        (q: { question: string; options: string[]; correct: number }) =>
+          q.options?.length === 4 &&
+          typeof q.correct === "number" &&
+          q.correct >= 0 &&
+          q.correct <= 3
+      ),
+    };
+
+    return NextResponse.json(validated);
   } catch {
     return NextResponse.json({ questions: [] });
   }

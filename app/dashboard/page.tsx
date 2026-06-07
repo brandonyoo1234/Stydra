@@ -32,6 +32,8 @@ type ExamDate = {
 type CardProgress = {
   pack_id: number;
   ease: string;
+  card_index: number;
+  next_review?: string;
 };
 
 export default function Dashboard() {
@@ -102,6 +104,16 @@ export default function Dashboard() {
     return getReadinessScore(pack.flashcards.length, easy, medium);
   }
 
+  const today = new Date().toISOString().split("T")[0];
+
+  function getDueCount(packId: number) {
+    return cardProgress.filter(
+      (c) => c.pack_id === packId && c.next_review && c.next_review <= today
+    ).length;
+  }
+
+  const totalDue = packs.reduce((sum, p) => sum + getDueCount(p.id), 0);
+
   const sortedFiltered = [...filtered].sort((a, b) => {
     const examA = getExamForPack(a.id);
     const examB = getExamForPack(b.id);
@@ -127,7 +139,19 @@ export default function Dashboard() {
       <main className="mx-auto max-w-6xl px-6 pb-24 pt-8">
         <div className="flex items-center justify-between gap-4 mb-6">
           <h1 className="text-3xl font-semibold tracking-tight">My packs</h1>
-          <span className="text-sm" style={{ color: S.muted }}>{packs.length} total</span>
+          <div className="flex items-center gap-3">
+            {totalDue > 0 && (
+              <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+                style={{ background: "#0F1F2E", border: "1px solid #38BDF8", color: "#38BDF8" }}>
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
+                  <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
+                </span>
+                {totalDue} cards due today
+              </div>
+            )}
+            <span className="text-sm" style={{ color: S.muted }}>{packs.length} total</span>
+          </div>
         </div>
 
         <div className="relative mb-8">
@@ -203,7 +227,15 @@ export default function Dashboard() {
                     style={{ color: S.text }}>
                     {pack.title}
                   </h2>
-                  <p className="mt-1 text-sm" style={{ color: S.muted }}>{pack.flashcards.length} flashcards</p>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    <p className="text-sm" style={{ color: S.muted }}>{pack.flashcards.length} flashcards</p>
+                    {getDueCount(pack.id) > 0 && (
+                      <span className="rounded-full px-2 py-0.5 text-xs font-medium"
+                        style={{ background: "#0F1F2E", border: "1px solid #38BDF8", color: "#38BDF8" }}>
+                        {getDueCount(pack.id)} due
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-0.5 text-xs" style={{ color: S.muted }}>
                     {new Date(pack.created_at).toLocaleDateString()}
                   </p>

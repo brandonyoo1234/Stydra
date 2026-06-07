@@ -39,6 +39,8 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
   const [generating, setGenerating] = useState(false);
   const [finished, setFinished] = useState(false);
   const [xpEarned, setXpEarned] = useState(0);
+  const [explanation, setExplanation] = useState<string | null>(null);
+  const [loadingExplanation, setLoadingExplanation] = useState(false);
 
   useEffect(() => {
     async function loadPack() {
@@ -69,15 +71,36 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
     setGenerating(false);
   }
 
-  function handleAnswer(optionIndex: number) {
+  async function handleAnswer(optionIndex: number) {
     if (selected !== null) return;
     setSelected(optionIndex);
     const newAnswers = [...answers];
     newAnswers[current] = optionIndex;
     setAnswers(newAnswers);
+
+    const q = questions[current];
+    const isWrong = optionIndex !== q.correct;
+    if (isWrong && pack) {
+      setExplanation(null);
+      setLoadingExplanation(true);
+      const res = await fetch("/api/quiz-explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: q.question,
+          chosenAnswer: q.options[optionIndex],
+          correctAnswer: q.options[q.correct],
+          flashcards: pack.flashcards,
+        }),
+      });
+      const data = await res.json();
+      setExplanation(data.explanation ?? null);
+      setLoadingExplanation(false);
+    }
   }
 
   function handleNext() {
+    setExplanation(null);
     if (current < questions.length - 1) {
       setCurrent(current + 1);
       setSelected(null);
@@ -216,10 +239,28 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
               })}
             </div>
 
+            {/* Wrong answer explanation */}
+            {selected !== null && selected !== questions[current].correct && (
+              <div className="mb-4 rounded-2xl p-5" style={{ background: "#0F1A14", border: "1px solid #F87171" }}>
+                {loadingExplanation ? (
+                  <div className="flex items-center gap-3">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent shrink-0"
+                      style={{ borderColor: "#F87171", borderTopColor: "transparent" }} />
+                    <p className="text-sm" style={{ color: S.muted }}>Explaining why...</p>
+                  </div>
+                ) : explanation ? (
+                  <div className="flex gap-3">
+                    <span className="text-base shrink-0">💡</span>
+                    <p className="text-sm leading-relaxed" style={{ color: S.accent }}>{explanation}</p>
+                  </div>
+                ) : null}
+              </div>
+            )}
+
             {/* Next button */}
             {selected !== null && (
-              <button onClick={handleNext}
-                className="w-full rounded-full py-4 text-base font-medium transition"
+              <button onClick={handleNext} disabled={loadingExplanation}
+                className="w-full rounded-full py-4 text-base font-medium transition disabled:opacity-50"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
                 {current < questions.length - 1 ? "Next question →" : "See results →"}
               </button>

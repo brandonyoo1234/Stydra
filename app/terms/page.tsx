@@ -1,0 +1,239 @@
+import Link from "next/link";
+import Image from "next/image";
+
+export const metadata = {
+  title: "Terms of Service — Stydra",
+  description: "Stydra Terms of Service. Read our terms before using the platform.",
+};
+
+export default function TermsPage() {
+  return (
+    <div style={{ background: "#0A1510", color: "#F0FDF4", minHeight: "100vh", fontFamily: "var(--font-geist-sans), -apple-system, sans-serif" }}>
+      {/* Nav */}
+      <nav style={{ borderBottom: "1px solid #1E3028" }}>
+        <div style={{ maxWidth: 800, margin: "0 auto", padding: "20px 24px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
+            <Image src="/logo.png" alt="Stydra" width={32} height={32} style={{ borderRadius: 8 }} />
+            <span style={{ fontSize: 18, fontWeight: 600, color: "#F0FDF4" }}>Stydra</span>
+          </Link>
+          <Link href="/" style={{ fontSize: 13, color: "#4B7A5E", textDecoration: "none" }}>← Back to home</Link>
+        </div>
+      </nav>
+
+      {/* Content */}
+      <main style={{ maxWidth: 800, margin: "0 auto", padding: "56px 24px 96px" }}>
+        <div style={{ marginBottom: 40 }}>
+          <div style={{
+            display: "inline-block",
+            background: "rgba(16,185,129,0.1)",
+            border: "1px solid rgba(16,185,129,0.25)",
+            borderRadius: 99,
+            padding: "4px 14px",
+            fontSize: 12,
+            color: "#10B981",
+            marginBottom: 16,
+            fontWeight: 500,
+          }}>Legal</div>
+          <h1 style={{ fontSize: 36, fontWeight: 700, color: "#F0FDF4", marginBottom: 12, lineHeight: 1.2 }}>
+            Terms of Service
+          </h1>
+          <p style={{ color: "#4B7A5E", fontSize: 14 }}>
+            Last updated: <strong style={{ color: "#86EFAC" }}>June 7, 2026</strong>
+          </p>
+        </div>
+
+        <div style={{ fontSize: 15, lineHeight: 1.8, color: "#CBD5E1" }}>
+
+          <Section title="1. Acceptance of Terms">
+            <p>By accessing or using Stydra (&ldquo;the Service&rdquo;), you agree to be bound by these Terms of Service (&ldquo;Terms&rdquo;). If you do not agree to these Terms, do not use the Service.</p>
+            <p>These Terms apply to all users worldwide, including users based in the Republic of Korea, and comply with applicable laws including the Act on the Consumer Protection in Electronic Commerce (전자상거래 등에서의 소비자보호에 관한 법률) and relevant Korean consumer protection regulations.</p>
+            <p>We reserve the right to update these Terms at any time. Continued use of the Service after changes constitutes acceptance of the new Terms. We will notify users of material changes by email or via an in-app notice.</p>
+          </Section>
+
+          <Section title="2. Description of Service">
+            <p>Stydra is an AI-powered study platform that allows users to:</p>
+            <ul>
+              <li>Upload notes, PDFs, YouTube links, and images to generate study materials</li>
+              <li>Create and study flashcard packs with spaced repetition</li>
+              <li>Take AI-generated quizzes based on their content</li>
+              <li>Chat with an AI tutor for personalised explanations</li>
+              <li>Generate audio podcast summaries of their study content</li>
+              <li>Solve problems by submitting photos</li>
+            </ul>
+            <p>The Service is powered by third-party AI models (Anthropic Claude). AI-generated content may contain inaccuracies. You are responsible for verifying any information before relying on it for exams, professional decisions, or other high-stakes purposes.</p>
+          </Section>
+
+          <Section title="3. Eligibility">
+            <p>You must be at least 14 years of age to use the Service. If you are under 18, you represent that you have your parent or legal guardian&rsquo;s permission to use the Service and that they have read and agreed to these Terms on your behalf.</p>
+            <p>By using the Service, you represent that all registration information you provide is truthful, accurate, and complete, and that you will maintain its accuracy.</p>
+          </Section>
+
+          <Section title="4. Accounts">
+            <p>You must create an account to access the Service. You are responsible for:</p>
+            <ul>
+              <li>Keeping your password secure and confidential</li>
+              <li>All activity that occurs under your account</li>
+              <li>Notifying us immediately of any unauthorised use at <strong style={{ color: "#86EFAC" }}>brandonyoo3147@gmail.com</strong></li>
+            </ul>
+            <p>You may not share your account with others or create multiple accounts to circumvent plan limits. We reserve the right to suspend or terminate accounts that violate these Terms.</p>
+          </Section>
+
+          <Section title="5. Subscriptions and Payments">
+            <p>Stydra offers the following plans:</p>
+            <div style={{ background: "#111D16", border: "1px solid #1E3028", borderRadius: 16, padding: "20px 24px", margin: "16px 0" }}>
+              <PlanRow name="Free" price="$0 / month" features="3 packs, 10 cards per pack, basic features" />
+              <PlanRow name="Pro" price="$7.99 / month" features="10 packs/month, 25 cards per pack, AI tutor, deep dives, sharing" />
+              <PlanRow name="Max" price="$24.99 / month" features="Unlimited packs and cards, all Pro features, podcast generation (7/month)" last />
+            </div>
+            <p>Payments are processed securely by <strong style={{ color: "#86EFAC" }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>Billing:</strong> Subscriptions are billed monthly on a recurring basis starting from the date of purchase.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period. You will continue to have access to paid features until the period ends.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>Refunds:</strong> We offer refunds within 7 days of initial purchase if you are not satisfied with the Service. To request a refund, contact us at brandonyoo3147@gmail.com. Refunds are not available for renewals after the initial billing period. Korean consumers may also have statutory cancellation rights under the Act on the Consumer Protection in Electronic Commerce.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>Price changes:</strong> We may change subscription prices with 30 days&rsquo; advance notice. Continued use after a price change constitutes acceptance of the new price.</p>
+          </Section>
+
+          <Section title="6. Free Plan Limits">
+            <p>Free plan users are subject to usage limits as described in Section 5. We reserve the right to adjust free plan limits at any time with reasonable notice. Attempting to circumvent limits (e.g., creating multiple accounts) is a violation of these Terms and may result in account termination.</p>
+          </Section>
+
+          <Section title="7. Acceptable Use">
+            <p>You agree not to use the Service to:</p>
+            <ul>
+              <li>Upload content that is illegal, harmful, defamatory, obscene, or infringes third-party intellectual property rights</li>
+              <li>Attempt to reverse-engineer, decompile, or extract our AI models or proprietary systems</li>
+              <li>Scrape, crawl, or otherwise systematically extract data from the Service</li>
+              <li>Use the Service for academic dishonesty in violation of your institution&rsquo;s honour code — Stydra is a study aid, not a cheating tool</li>
+              <li>Transmit malware, viruses, or other malicious code</li>
+              <li>Impersonate any person or entity</li>
+              <li>Use automated tools (bots, scripts) to access the Service in a way that places unreasonable load on our infrastructure</li>
+            </ul>
+            <p>We reserve the right to remove any content and suspend or terminate any account that we determine, in our sole discretion, violates these rules or is otherwise harmful.</p>
+          </Section>
+
+          <Section title="8. Your Content">
+            <p><strong style={{ color: "#F0FDF4" }}>Ownership:</strong> You retain full ownership of any notes, files, images, and other content you upload to Stydra (&ldquo;Your Content&rdquo;).</p>
+            <p><strong style={{ color: "#F0FDF4" }}>Licence to us:</strong> By uploading Your Content, you grant Stydra a limited, non-exclusive, worldwide, royalty-free licence to process, store, and display Your Content solely for the purpose of providing the Service to you. We do not sell or share your content with third parties for advertising purposes.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>Responsibility:</strong> You are solely responsible for ensuring that Your Content does not infringe any third-party rights (including copyright) and does not violate any applicable laws.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>Deletion:</strong> When you delete content or close your account, we will delete Your Content from our servers within 30 days, except where we are legally required to retain it.</p>
+          </Section>
+
+          <Section title="9. AI-Generated Content Disclaimer">
+            <p>Stydra uses large language models to generate flashcards, quiz questions, explanations, podcast scripts, and tutoring responses. You acknowledge that:</p>
+            <ul>
+              <li>AI-generated content may contain errors, hallucinations, or outdated information</li>
+              <li>AI output is not a substitute for professional advice (medical, legal, financial, etc.)</li>
+              <li>You should verify important information from primary sources before relying on it</li>
+              <li>Stydra is not responsible for decisions made based on AI-generated content</li>
+            </ul>
+          </Section>
+
+          <Section title="10. Intellectual Property">
+            <p><strong style={{ color: "#F0FDF4" }}>Stydra&rsquo;s IP:</strong> All software, designs, logos, trademarks, and proprietary technology that are part of the Service are owned by Stydra or its licensors. You may not copy, modify, or redistribute any part of the Service without our written permission.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>Feedback:</strong> If you submit feedback or suggestions about the Service, you grant us the right to use that feedback without restriction or compensation to you.</p>
+          </Section>
+
+          <Section title="11. Third-Party Services">
+            <p>The Service integrates with third-party services including:</p>
+            <ul>
+              <li><strong style={{ color: "#86EFAC" }}>Anthropic</strong> — AI model provider (claude.ai/legal)</li>
+              <li><strong style={{ color: "#86EFAC" }}>Supabase</strong> — Database and authentication (supabase.com/terms)</li>
+              <li><strong style={{ color: "#86EFAC" }}>Lemon Squeezy</strong> — Payment processing (lemonsqueezy.com/terms)</li>
+              <li><strong style={{ color: "#86EFAC" }}>Vercel</strong> — Hosting infrastructure (vercel.com/legal/terms)</li>
+              <li><strong style={{ color: "#86EFAC" }}>ElevenLabs</strong> — Text-to-speech (elevenlabs.io/terms)</li>
+            </ul>
+            <p>Your use of these third-party services is subject to their respective terms. We are not responsible for the practices of these third parties.</p>
+          </Section>
+
+          <Section title="12. Privacy">
+            <p>Your use of the Service is also governed by our <Link href="/privacy" style={{ color: "#10B981", textDecoration: "underline" }}>Privacy Policy</Link>, which is incorporated into these Terms by reference. By using the Service, you consent to the collection and use of your information as described in the Privacy Policy.</p>
+          </Section>
+
+          <Section title="13. Disclaimers">
+            <p>THE SERVICE IS PROVIDED &ldquo;AS IS&rdquo; AND &ldquo;AS AVAILABLE&rdquo; WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.</p>
+            <p>We do not warrant that the Service will be uninterrupted, error-free, or free of viruses or harmful components. We do not guarantee that AI-generated study content is accurate, complete, or suitable for any particular exam or curriculum.</p>
+          </Section>
+
+          <Section title="14. Limitation of Liability">
+            <p>TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, STYDRA AND ITS FOUNDERS, EMPLOYEES, AND LICENSORS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOSS OF PROFITS, DATA, OR GOODWILL, ARISING OUT OF OR IN CONNECTION WITH YOUR USE OF OR INABILITY TO USE THE SERVICE.</p>
+            <p>IN NO EVENT SHALL OUR TOTAL LIABILITY TO YOU EXCEED THE GREATER OF (A) THE AMOUNT YOU PAID TO STYDRA IN THE 12 MONTHS PRECEDING THE CLAIM, OR (B) USD $10.</p>
+            <p>Some jurisdictions do not allow the exclusion or limitation of certain damages, so the above limitations may not apply to you in full.</p>
+          </Section>
+
+          <Section title="15. Indemnification">
+            <p>You agree to indemnify and hold harmless Stydra and its founders, employees, and licensors from any claims, damages, costs, and expenses (including reasonable legal fees) arising from: (a) your use of the Service; (b) Your Content; (c) your violation of these Terms; or (d) your violation of any third-party rights.</p>
+          </Section>
+
+          <Section title="16. Termination">
+            <p><strong style={{ color: "#F0FDF4" }}>By you:</strong> You may stop using the Service and close your account at any time by contacting us at brandonyoo3147@gmail.com.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>By us:</strong> We may suspend or terminate your account immediately and without notice if you violate these Terms, engage in fraudulent activity, or if we discontinue the Service. Upon termination, your right to use the Service ceases immediately.</p>
+            <p>Sections 8 (Your Content — deletion provisions), 9, 10, 13, 14, 15, and 17 survive termination.</p>
+          </Section>
+
+          <Section title="17. Governing Law and Disputes">
+            <p>These Terms are governed by the laws of the Republic of Korea, without regard to its conflict of law provisions. Korean consumers have rights under Korean consumer protection laws that these Terms do not override.</p>
+            <p>For users outside Korea, we will make reasonable efforts to resolve disputes informally first. Contact us at brandonyoo3147@gmail.com and we will try to resolve the issue within 30 days.</p>
+            <p>If informal resolution fails, disputes shall be submitted to the competent courts of Seoul, Republic of Korea, except where mandatory local law requires otherwise.</p>
+          </Section>
+
+          <Section title="18. Severability">
+            <p>If any provision of these Terms is found to be unenforceable or invalid, that provision will be limited or eliminated to the minimum extent necessary so that the remainder of the Terms remain in full force and effect.</p>
+          </Section>
+
+          <Section title="19. Entire Agreement">
+            <p>These Terms, together with our <Link href="/privacy" style={{ color: "#10B981", textDecoration: "underline" }}>Privacy Policy</Link>, constitute the entire agreement between you and Stydra regarding the Service and supersede all prior agreements.</p>
+          </Section>
+
+          <Section title="20. Contact">
+            <p>For questions about these Terms, please contact us:</p>
+            <div style={{ background: "#111D16", border: "1px solid #1E3028", borderRadius: 12, padding: "16px 20px", marginTop: 12 }}>
+              <p style={{ margin: 0, color: "#F0FDF4" }}><strong>Stydra</strong></p>
+              <p style={{ margin: "4px 0 0", color: "#86EFAC" }}>brandonyoo3147@gmail.com</p>
+              <p style={{ margin: "4px 0 0", color: "#4B7A5E" }}>Seoul, Republic of Korea</p>
+            </div>
+          </Section>
+
+        </div>
+
+        {/* Footer links */}
+        <div style={{ marginTop: 64, paddingTop: 32, borderTop: "1px solid #1E3028", display: "flex", gap: 24, flexWrap: "wrap" }}>
+          <Link href="/privacy" style={{ fontSize: 13, color: "#4B7A5E", textDecoration: "none" }}>Privacy Policy</Link>
+          <Link href="/" style={{ fontSize: 13, color: "#4B7A5E", textDecoration: "none" }}>Back to Stydra</Link>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section style={{ marginBottom: 40 }}>
+      <h2 style={{ fontSize: 18, fontWeight: 600, color: "#F0FDF4", marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid #1E3028" }}>
+        {title}
+      </h2>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function PlanRow({ name, price, features, last = false }: { name: string; price: string; features: string; last?: boolean }) {
+  return (
+    <div style={{
+      display: "flex",
+      alignItems: "flex-start",
+      gap: 16,
+      paddingBottom: last ? 0 : 14,
+      marginBottom: last ? 0 : 14,
+      borderBottom: last ? "none" : "1px solid #1E3028",
+    }}>
+      <div style={{ minWidth: 56 }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: "#10B981", background: "rgba(16,185,129,0.1)", padding: "2px 8px", borderRadius: 99 }}>{name}</span>
+      </div>
+      <div>
+        <p style={{ margin: 0, color: "#F0FDF4", fontWeight: 600, fontSize: 14 }}>{price}</p>
+        <p style={{ margin: "2px 0 0", color: "#4B7A5E", fontSize: 13 }}>{features}</p>
+      </div>
+    </div>
+  );
+}

@@ -1,33 +1,52 @@
 import { NextResponse } from "next/server";
 
-export async function POST(req: Request) {
-  const { imageBase64, mimeType } = await req.json();
+const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
-  const hintResponse = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
+export async function POST(req: Request) {
+  try {
+    const { imageBase64, mimeType } = await req.json();
+
+    // Validate before sending to Anthropic
+    if (!imageBase64 || typeof imageBase64 !== "string") {
+      return NextResponse.json({ error: "No image data received." }, { status: 400 });
+    }
+    if (!SUPPORTED_MIME.includes(mimeType)) {
+      return NextResponse.json(
+        { error: `Unsupported image format: ${mimeType}. Please use JPG, PNG, or WebP.` },
+        { status: 400 },
+      );
+    }
+
+    const headers = {
       "Content-Type": "application/json",
       "x-api-key": process.env.ANTHROPIC_API_KEY!,
       "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: "claude-opus-4-20250514",
-      max_tokens: 1000,
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "image",
-              source: {
-                type: "base64",
-                media_type: mimeType,
-                data: imageBase64,
-              },
-            },
-            {
-              type: "text",
-              text: `You are a study assistant helping a student learn. Look at this problem or question in the image.
+    };
+
+    const imageBlock = {
+      type: "image",
+      source: {
+        type: "base64",
+        media_type: mimeType,
+        data: imageBase64,
+      },
+    };
+
+    // --- Hint call ---
+    const hintResponse = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: "claude-opus-4-20250514",
+        max_tokens: 1000,
+        messages: [
+          {
+            role: "user",
+            content: [
+              imageBlock,
+              {
+                type: "text",
+                text: `You are a study assistant helping a student learn. Look at this problem or question in the image.
 
 First, identify what subject and type of problem this is.
 Then give ONE helpful hint that guides the student toward the answer WITHOUT giving away the answer.
@@ -37,57 +56,69 @@ Respond in this exact format:
 SUBJECT: [subject name]
 PROBLEM: [one sentence describing what the problem is asking]
 HINT: [your hint - be encouraging and guide their thinking]`,
-            },
-          ],
-        },
-      ],
-    }),
-  });
-
-  const hintData = await hintResponse.json();
-  const hintText = hintData.content[0].text;
-
-  const solutionResponse = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": process.env.ANTHROPIC_API_KEY!,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: "claude-opus-4-20250514",
-      max_tokens: 2000,
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "image",
-              source: {
-                type: "base64",
-                media_type: mimeType,
-                data: imageBase64,
               },
-            },
-            {
-              type: "text",
-              text: `You are a study assistant. Solve this problem completely with clear step-by-step explanation.
-              
+            ],
+          },
+        ],
+      }),
+    });
+
+    if (!hintResponse.ok) {
+      const err = await hintResponse.json().catch(() => ({}));
+      const msg = (err as { error?: { message?: string } })?.error?.message ?? `API error ${hintResponse.status}`;
+      return NextResponse.json({ error: msg }, { status: 500 });
+    }
+
+    const hintData = await hintResponse.json();
+    if (!hintData.content?.[0]?.text) {
+      return NextResponse.json({ error: "No response from AI. Please try again." }, { status: 500 });
+    }
+    const hintText: string = hintData.content[0].text;
+
+    // --- Solution call ---
+    const solutionResponse = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: "claude-opus-4-20250514",
+        max_tokens: 2000,
+        messages: [
+          {
+            role: "user",
+            content: [
+              imageBlock,
+              {
+                type: "text",
+                text: `You are a study assistant. Solve this problem completely with clear step-by-step explanation.
+
 Show your full working. Explain each step clearly so the student understands WHY, not just WHAT the answer is.
 Be thorough but clear. Use numbered steps.
 End with the final answer clearly stated.`,
-            },
-          ],
-        },
-      ],
-    }),
-  });
+              },
+            ],
+          },
+        ],
+      }),
+    });
 
-  const solutionData = await solutionResponse.json();
-  const solutionText = solutionData.content[0].text;
+    if (!solutionResponse.ok) {
+      const err = await solutionResponse.json().catch(() => ({}));
+      const msg = (err as { error?: { message?: string } })?.error?.message ?? `API error ${solutionResponse.status}`;
+      return NextResponse.json({ error: msg }, { status: 500 });
+    }
 
-  return NextResponse.json({
-    hint: hintText,
-    solution: solutionText,
-  });
+    const solutionData = await solutionResponse.json();
+    if (!solutionData.content?.[0]?.text) {
+      return NextResponse.json({ error: "No solution returned. Please try again." }, { status: 500 });
+    }
+    const solutionText: string = solutionData.content[0].text;
+
+    return NextResponse.json({ hint: hintText, solution: solutionText });
+  } catch (err) {
+    console.error("[solve] unexpected error:", err);
+    return NextResponse.json(
+      { error: "Unexpected server error. Please try again." },
+      { status: 500 },
+    );
+  }
 }

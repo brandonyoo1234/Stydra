@@ -57,8 +57,14 @@ Return ONLY a JSON object in this exact format, nothing else:
 Rules:
 - study_guide: 5-8 steps breaking down the topic clearly and logically
 - key_concepts: 6-10 important terms with definitions
-- flashcards: 12-20 cards covering the full content
-- All content should be clear and student friendly
+- flashcards: 12-20 HIGH-QUALITY cards. Each card must:
+  • Test ONE concept only — never combine two ideas in one card
+  • Ask WHY or HOW, not just WHAT (e.g. "Why does X cause Y?" not "What is X?")
+  • Have a concise answer — one or two sentences maximum
+  • Use clear, plain language a student can understand
+  • Cover different aspects of the topic (don't repeat similar questions)
+  • Avoid vague questions like "What is important about X?" — be specific
+- All content should be clear, precise, and student friendly
 
 Notes:
 ${notes}`,

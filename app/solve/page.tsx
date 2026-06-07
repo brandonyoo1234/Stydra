@@ -10,6 +10,55 @@ const S = {
   text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
 };
 
+const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
+
+/** Convert any image file to a supported base64 string + mimeType via canvas */
+async function prepareImage(file: File): Promise<{ base64: string; mimeType: string }> {
+  const rawType = file.type.toLowerCase();
+  const needsConversion = !SUPPORTED_MIME.includes(rawType);
+
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = document.createElement("img");
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const canvas = document.createElement("canvas");
+
+      // Downscale if wider/taller than MAX_DIMENSION
+      let { naturalWidth: w, naturalHeight: h } = img;
+      if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
+        if (w >= h) { h = Math.round((h / w) * MAX_DIMENSION); w = MAX_DIMENSION; }
+        else        { w = Math.round((w / h) * MAX_DIMENSION); h = MAX_DIMENSION; }
+      }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0, w, h);
+
+      const outMime = needsConversion ? "image/jpeg" : rawType;
+      const dataUrl = canvas.toDataURL(outMime, 0.92);
+      const base64 = dataUrl.split(",")[1];
+      resolve({ base64, mimeType: outMime });
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      // Last resort: just pass the raw file and hope for the best
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const result = e.target?.result as string;
+        resolve({ base64: result.split(",")[1], mimeType: "image/jpeg" });
+      };
+      reader.onerror = () => reject(new Error("Could not read image file"));
+      reader.readAsDataURL(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 function renderText(content: string) {
   const clean = (str: string) => str.replace(/\*\*/g, "").replace(/\*/g, "");
   return (
@@ -47,21 +96,20 @@ export default function SolvePage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
-  function handleFile(file: File) {
-    setMimeType(file.type as string);
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result as string;
-      const base64 = result.split(",")[1];
+  async function handleFile(file: File) {
+    setError(null);
+    try {
+      const { base64, mimeType: mt } = await prepareImage(file);
       setImage(base64);
+      setMimeType(mt);
       setHint(null);
       setSolution(null);
       setShowSolution(false);
-      setError(null);
       setSubject(null);
       setProblem(null);
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setError("Could not load image. Please try a different photo.");
+    }
   }
 
   async function analyze() {
@@ -147,7 +195,7 @@ export default function SolvePage() {
               onDrop={(e) => {
                 e.preventDefault();
                 const file = e.dataTransfer.files[0];
-                if (file) handleFile(file);
+                if (file) void handleFile(file);
               }}
               onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
               onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
@@ -158,9 +206,9 @@ export default function SolvePage() {
             </div>
 
             <input ref={fileRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => { const file = e.target.files?.[0]; if (file) handleFile(file); }} />
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleFile(file); }} />
             <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
-              onChange={(e) => { const file = e.target.files?.[0]; if (file) handleFile(file); }} />
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleFile(file); }} />
 
             <button
                 onClick={() => cameraRef.current?.click()}

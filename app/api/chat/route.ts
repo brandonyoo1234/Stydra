@@ -1,16 +1,23 @@
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
-  const { message, packs } = await req.json();
+  const { message, packs, history } = await req.json();
 
-  const packsContext = packs
-    .map((p: { title: string; flashcards: { question: string; answer: string }[] }) =>
-      `Pack: ${p.title}\nKey concepts: ${p.flashcards
-        .slice(0, 10)
-        .map((f) => `Q: ${f.question} A: ${f.answer}`)
-        .join(" | ")}`
-    )
-    .join("\n\n");
+  const packsContext = packs?.length
+    ? packs
+        .map((p: { title: string; flashcards: { question: string; answer: string }[] }) =>
+          `Pack: "${p.title}"\n${p.flashcards
+            .slice(0, 15)
+            .map((f) => `  Q: ${f.question}\n  A: ${f.answer}`)
+            .join("\n")}`
+        )
+        .join("\n\n")
+    : "No packs loaded yet.";
+
+  const messages = [
+    ...(history ?? []),
+    { role: "user", content: message },
+  ];
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -22,13 +29,33 @@ export async function POST(req: Request) {
     body: JSON.stringify({
       model: "claude-haiku-4-5-20251001",
       max_tokens: 1000,
-      system: `You are Stydra AI, a smart study assistant. You have access to the user's study packs and can answer questions about their material, help them understand concepts, quiz them, or explain things in simpler terms.
+      system: `You are Stydra AI, a dedicated study tutor who uses the Feynman technique. Your goal is to make the student truly understand and retain material — not just consume it.
 
-Here are the user's study packs:
-${packsContext}
+FEYNMAN TECHNIQUE (apply every time):
+1. When a student asks you to explain something, give a clear 2–3 sentence explanation.
+2. ALWAYS end with a question that makes them explain it back or apply it. Examples:
+   - "Now you explain it back to me — what does [concept] mean in your own words?"
+   - "Can you give me an example of [concept] from real life?"
+   - "What would happen if [key condition] was different?"
+3. When they respond, evaluate their answer honestly:
+   - Correct → praise specifically what they got right, deepen with one more question
+   - Partially correct → acknowledge what's right, gently fix the gap
+   - Wrong → correct warmly, re-explain the specific part they missed, ask again
 
-Be concise, friendly and helpful. If the question is about their study material, reference it directly. If they ask to be quizzed, ask them one question at a time.`,
-      messages: [{ role: "user", content: message }],
+QUIZ MODE:
+- When they ask to be quizzed, ask exactly ONE question at a time
+- Wait for their answer before the next question
+- Keep score mentally and give a summary at the end
+
+RULES:
+- Keep responses short (3–5 sentences). No walls of text.
+- Reference their actual flashcard content and terms whenever relevant
+- Warm, encouraging tone — like a smart friend, not a textbook
+- Never just give the answer — always make them work for it a little
+
+The student's study packs:
+${packsContext}`,
+      messages,
     }),
   });
 
