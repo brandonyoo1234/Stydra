@@ -1128,6 +1128,31 @@ export default function Home() {
             </Reveal>
           ))}
         </div>
+
+        {/* Risk reversal / guarantee */}
+        <Reveal delay={120}>
+          <div className="mt-8 rounded-2xl p-6 sm:p-7 flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left"
+            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="shrink-0 h-14 w-14 rounded-2xl flex items-center justify-center text-2xl"
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>🛡️</div>
+            <div className="flex-1">
+              <p className="text-base sm:text-lg font-semibold" style={{ color: S.text }}>
+                Try it risk-free. Cancel in one click.
+              </p>
+              <p className="mt-1 text-sm" style={{ color: S.muted }}>
+                Every paid plan starts with a free trial — you won&rsquo;t be charged until it ends. Not for you? Cancel anytime in two taps, no emails, no &ldquo;are you sure&rdquo; loops. No card required to start free.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 shrink-0">
+              {["Free trial", "Cancel anytime", "No card to start"].map((t) => (
+                <span key={t} className="rounded-full px-3 py-1 text-xs font-medium"
+                  style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                  ✓ {t}
+                </span>
+              ))}
+            </div>
+          </div>
+        </Reveal>
       </section>
 
       {/* FAQ */}

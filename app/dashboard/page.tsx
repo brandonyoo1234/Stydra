@@ -5,6 +5,8 @@ import Image from "next/image";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
+import { getStreak } from "@/lib/streak";
+import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 
@@ -45,6 +47,8 @@ export default function Dashboard() {
   const [userId, setUserId] = useState<string | null>(null);
   const [hoveredExam, setHoveredExam] = useState<number | null>(null);
   const [sharedPacks, setSharedPacks] = useState<Pack[]>([]);
+  const [streak, setStreak] = useState(0);
+  const [firstName, setFirstName] = useState<string>("");
 
   useEffect(() => {
     async function loadAll() {
@@ -52,17 +56,22 @@ export default function Dashboard() {
       if (!userData.user) return;
       setUserId(userData.user.id);
 
-      const [packsRes, examRes, progressRes, membersRes] = await Promise.all([
+      const [packsRes, examRes, progressRes, membersRes, profileRes, streakVal] = await Promise.all([
         supabase.from("packs").select("*").eq("user_id", userData.user.id).order("created_at", { ascending: false }),
         supabase.from("exam_dates").select("*").eq("user_id", userData.user.id),
         supabase.from("card_progress").select("*").eq("user_id", userData.user.id),
         supabase.from("pack_members").select("pack_id").eq("user_id", userData.user.id),
+        supabase.from("profiles").select("username").eq("user_id", userData.user.id).single(),
+        getStreak(userData.user.id),
       ]);
 
       setPacks(packsRes.data ?? []);
       setFiltered(packsRes.data ?? []);
       setExamDates(examRes.data ?? []);
       setCardProgress(progressRes.data ?? []);
+      setStreak(streakVal ?? 0);
+      const uname = profileRes.data?.username || userData.user.email?.split("@")[0] || "";
+      setFirstName(uname.charAt(0).toUpperCase() + uname.slice(1));
 
       // Load packs shared with this user
       const sharedIds = (membersRes.data ?? []).map((m: { pack_id: number }) => m.pack_id);
@@ -125,6 +134,27 @@ export default function Dashboard() {
 
   const totalDue = packs.reduce((sum, p) => sum + getDueCount(p.id), 0);
 
+  // Gamification — XP from total flashcards, level + progress
+  const totalCards = packs.reduce((sum, p) => sum + (p.flashcards?.length ?? 0), 0);
+  const xp = xpFromCards(totalCards);
+  const level = getLevel(xp);
+  const nextLevel = getNextLevel(xp);
+  const lvlProgress = levelProgress(xp);
+  const xpLeft = xpToNext(xp);
+
+  // Cards mastered (rated easy) for a sense of accomplishment
+  const masteredCount = cardProgress.filter((c) => c.ease === "easy").length;
+
+  // First pack with cards due today (for the "Study now" CTA target)
+  const nextDuePack = packs.find((p) => getDueCount(p.id) > 0);
+
+  const greeting = (() => {
+    const h = new Date().getHours();
+    if (h < 12) return "Good morning";
+    if (h < 18) return "Good afternoon";
+    return "Good evening";
+  })();
+
   const sortedFiltered = [...filtered].sort((a, b) => {
     const examA = getExamForPack(a.id);
     const examB = getExamForPack(b.id);
@@ -148,6 +178,91 @@ export default function Dashboard() {
       </nav>
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+        {/* ── Welcome-back hero ─────────────────────────────────── */}
+        {!loading && packs.length > 0 && (
+          <div className="mb-8 rounded-3xl p-5 sm:p-7 relative overflow-hidden"
+            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="absolute inset-0 pointer-events-none"
+              style={{ background: "radial-gradient(circle at 0% 0%, rgba(16,185,129,0.10), transparent 55%)" }} />
+            <div className="relative flex flex-col lg:flex-row lg:items-center gap-5 lg:gap-8">
+              {/* Greeting + streak */}
+              <div className="flex-1 min-w-0">
+                <p className="text-sm" style={{ color: S.muted }}>
+                  {greeting}{firstName ? `, ${firstName}` : ""} 👋
+                </p>
+                <div className="mt-1.5 flex items-center gap-3 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="text-3xl sm:text-4xl leading-none" style={{ filter: streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
+                    <div>
+                      <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
+                        {streak} <span className="text-base font-semibold" style={{ color: S.muted }}>day{streak !== 1 ? "s" : ""}</span>
+                      </p>
+                      <p className="text-xs mt-0.5" style={{ color: S.muted }}>study streak</p>
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3 text-sm" style={{ color: totalDue > 0 ? S.accent : S.muted }}>
+                  {totalDue > 0
+                    ? `📌 ${totalDue} card${totalDue !== 1 ? "s" : ""} due today — study now to keep your streak alive.`
+                    : streak > 0
+                      ? "✓ All caught up. Come back tomorrow to keep your streak going."
+                      : "Study any pack today to start a streak."}
+                </p>
+              </div>
+
+              {/* Level progress */}
+              <div className="lg:w-72 shrink-0 rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
+                    <span>{level.emoji}</span> {level.name}
+                  </span>
+                  <span className="text-xs font-medium" style={{ color: S.primary }}>{xp.toLocaleString()} XP</span>
+                </div>
+                <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: S.border }}>
+                  <div className="h-full rounded-full transition-all duration-700"
+                    style={{ width: `${lvlProgress}%`, background: S.primary }} />
+                </div>
+                <p className="mt-2 text-xs" style={{ color: S.muted }}>
+                  {nextLevel
+                    ? `${xpLeft.toLocaleString()} XP to ${nextLevel.emoji} ${nextLevel.name}`
+                    : "Max level reached 👑"}
+                </p>
+              </div>
+
+              {/* Primary CTA */}
+              {nextDuePack ? (
+                <Link href={`/pack/${nextDuePack.id}`}
+                  className="btn-glow shrink-0 rounded-2xl px-6 py-4 text-center font-semibold transition"
+                  style={{ background: S.primary, color: S.primaryDark }}>
+                  <span className="block text-base">Study now</span>
+                  <span className="block text-xs font-medium opacity-80">{totalDue} due</span>
+                </Link>
+              ) : (
+                <Link href="/upload"
+                  className="shrink-0 rounded-2xl px-6 py-4 text-center font-semibold transition"
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                  <span className="block text-base">+ New pack</span>
+                  <span className="block text-xs font-medium" style={{ color: S.muted }}>Keep learning</span>
+                </Link>
+              )}
+            </div>
+
+            {/* Quick stats strip */}
+            <div className="relative mt-5 pt-4 grid grid-cols-3 gap-3" style={{ borderTop: `1px solid ${S.border}` }}>
+              {[
+                { label: "Packs", value: packs.length },
+                { label: "Cards mastered", value: masteredCount },
+                { label: "Total cards", value: totalCards },
+              ].map((stat) => (
+                <div key={stat.label} className="text-center">
+                  <p className="text-xl sm:text-2xl font-bold" style={{ color: S.text }}>{stat.value}</p>
+                  <p className="text-xs" style={{ color: S.muted }}>{stat.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-3 mb-5">
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">My packs</h1>
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
@@ -182,12 +297,39 @@ export default function Dashboard() {
         {loading && <p className="text-sm" style={{ color: S.muted }}>Loading your packs...</p>}
 
         {!loading && packs.length === 0 && (
-          <div className="mt-16 text-center">
-            <p style={{ color: S.muted }}>No packs yet.</p>
-            <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              Create your first pack
-            </Link>
+          <div className="mt-8 rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden"
+            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="absolute inset-0 pointer-events-none"
+              style={{ background: "radial-gradient(circle at 50% 0%, rgba(16,185,129,0.12), transparent 60%)" }} />
+            <div className="relative">
+              <div className="text-5xl mb-4">📚</div>
+              <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
+                Let&rsquo;s build your first pack
+              </h2>
+              <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
+                Paste your notes and Stydra turns them into flashcards, a study guide, and a quiz in about 8 seconds.
+              </p>
+              <div className="mt-6 grid sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left">
+                {[
+                  { icon: "📋", t: "Paste notes" },
+                  { icon: "⚡", t: "AI builds your pack" },
+                  { icon: "🎯", t: "Study & remember" },
+                ].map((s, i) => (
+                  <div key={s.t} className="rounded-2xl p-3 flex items-center gap-2"
+                    style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                    <span className="text-lg">{s.icon}</span>
+                    <span className="text-xs font-medium" style={{ color: S.accent }}>
+                      <span style={{ color: S.muted }}>{i + 1}. </span>{s.t}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <Link href="/upload" className="btn-glow mt-7 inline-flex rounded-full px-8 py-3.5 text-sm font-semibold"
+                style={{ background: S.primary, color: S.primaryDark }}>
+                Create your first pack →
+              </Link>
+              <p className="mt-3 text-xs" style={{ color: S.muted }}>Takes about 2 minutes</p>
+            </div>
           </div>
         )}
 
