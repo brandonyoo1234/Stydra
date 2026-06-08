@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
 
 const supabase = createClient(
@@ -92,11 +93,10 @@ export default function PodcastPage() {
     ].join("\n");
 
     try {
-      const { data: userData } = await supabase.auth.getUser();
       const res = await fetch("/api/podcast", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes, title: pack.title, userId: userData.user?.id }),
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        body: JSON.stringify({ notes, title: pack.title }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to generate");

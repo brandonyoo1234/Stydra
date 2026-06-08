@@ -1,4 +1,10 @@
+import { requireAuth } from "@/lib/auth-api";
+
 export async function POST(request: Request) {
+  const { user, errorResponse } = await requireAuth(request);
+  if (errorResponse) return errorResponse;
+  void user; // authenticated — user.id available if needed for plan checks
+
   try {
     const body = await request.json();
     const notes = body?.notes;

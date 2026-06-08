@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useRef } from "react";
+import { getAuthHeaders } from "@/lib/supabase";
 
 const S = {
   bg: "#0A1510", surface: "#111D16", border: "#1E3028",
@@ -123,7 +124,7 @@ export default function SolvePage() {
     try {
       const res = await fetch("/api/solve", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ imageBase64: image, mimeType }),
       });
 

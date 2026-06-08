@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useCallback, use } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { getAuthHeaders } from "@/lib/supabase";
 import { logStudySession } from "@/lib/streak";
 import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
 
@@ -383,7 +384,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 
     const res = await fetch("/api/study-plan", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
       body: JSON.stringify({
         packTitle: title, examDate, daysLeft, totalCards: flashcards.length,
         hardCount, mediumCount, easyCount, unstudied,

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-api";
 
 export async function POST(req: Request) {
+  const { errorResponse } = await requireAuth(req);
+  if (errorResponse) return errorResponse;
+
   const { title, topics } = await req.json();
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, use } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { getAuthHeaders } from "@/lib/supabase";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -61,7 +62,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
 
     const response = await fetch("/api/quiz", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
       body: JSON.stringify({ flashcards: flashcardText, title: pack.title }),
     });
 
@@ -85,7 +86,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
       setLoadingExplanation(true);
       const res = await fetch("/api/quiz-explain", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({
           question: q.question,
           chosenAnswer: q.options[optionIndex],

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { requireAuth } from "@/lib/auth-api";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -7,28 +8,31 @@ const supabase = createClient(
 );
 
 export async function POST(req: Request) {
-  const { notes, title, userId } = await req.json();
+  // Verify auth — userId comes from the verified token, never from the body
+  const { user, errorResponse } = await requireAuth(req);
+  if (errorResponse) return errorResponse;
+  const userId = user.id;
 
-  // Check monthly podcast usage for Max users
-  if (userId) {
-    const thisMonth = new Date();
-    thisMonth.setDate(1);
-    thisMonth.setHours(0, 0, 0, 0);
+  const { notes, title } = await req.json();
 
-    const { data: usageData } = await supabase
-      .from("podcast_usage")
-      .select("id")
-      .eq("user_id", userId)
-      .gte("created_at", thisMonth.toISOString());
+  // Check monthly podcast usage
+  const thisMonth = new Date();
+  thisMonth.setDate(1);
+  thisMonth.setHours(0, 0, 0, 0);
 
-    const usageCount = usageData?.length ?? 0;
+  const { data: usageData } = await supabase
+    .from("podcast_usage")
+    .select("id")
+    .eq("user_id", userId)
+    .gte("created_at", thisMonth.toISOString());
 
-    if (usageCount >= 7) {
-      return NextResponse.json(
-        { error: "You've used all 7 podcast recaps for this month. Resets on the 1st!" },
-        { status: 403 }
-      );
-    }
+  const usageCount = usageData?.length ?? 0;
+
+  if (usageCount >= 7) {
+    return NextResponse.json(
+      { error: "You've used all 7 podcast recaps for this month. Resets on the 1st!" },
+      { status: 403 }
+    );
   }
 
   // Generate script with Claude
@@ -95,9 +99,7 @@ ${notes}`,
   }
 
   // Log usage
-  if (userId) {
-    await supabase.from("podcast_usage").insert({ user_id: userId });
-  }
+  await supabase.from("podcast_usage").insert({ user_id: userId });
 
   const audioBuffer = await ttsResponse.arrayBuffer();
   const base64Audio = Buffer.from(audioBuffer).toString("base64");

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { getAuthHeaders } from "@/lib/supabase";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -75,7 +76,8 @@ export default function UploadPage() {
     try {
       const formData = new FormData();
       formData.append("file", pdfFile);
-      const res = await fetch("/api/extract-pdf", { method: "POST", body: formData });
+      const authHdrs = await getAuthHeaders();
+      const res = await fetch("/api/extract-pdf", { method: "POST", headers: authHdrs, body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to extract PDF");
       setNotes(data.text);
@@ -93,7 +95,7 @@ export default function UploadPage() {
     try {
       const res = await fetch("/api/extract-youtube", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ url: youtubeUrl }),
       });
       const data = await res.json();
@@ -146,7 +148,7 @@ export default function UploadPage() {
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes }),
       });
       const data = await res.json();

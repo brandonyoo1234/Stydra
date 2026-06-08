@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-api";
 
 export async function POST(req: Request) {
+  const { errorResponse } = await requireAuth(req);
+  if (errorResponse) return errorResponse;
+
   try {
     const { packTitle, examDate, daysLeft, totalCards, hardCount, mediumCount, easyCount, unstudied, flashcards } =
       await req.json();

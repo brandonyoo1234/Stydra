@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-api";
 
 export async function POST(req: Request) {
+  const { errorResponse } = await requireAuth(req);
+  if (errorResponse) return errorResponse;
+
   const { flashcards, title } = await req.json();
 
   const system = `You are a quiz generator. Your job is to create accurate multiple choice questions from flashcard content.

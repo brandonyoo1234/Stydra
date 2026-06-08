@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
 
 const supabase = createClient(
@@ -73,7 +74,7 @@ export default function DeepDivePage() {
     setSelectedPack(pack); setArticle(null); setLoading(true);
     const topics = pack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
     const response = await fetch("/api/deepdive", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
       body: JSON.stringify({ title: pack.title, topics }),
     });
     const data = await response.json();
@@ -96,7 +97,7 @@ export default function DeepDivePage() {
     setArticle(null); setLoading(true);
     const topics = selectedPack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
     const response = await fetch("/api/deepdive", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
       body: JSON.stringify({ title: selectedPack.title, topics }),
     });
     const data = await response.json();

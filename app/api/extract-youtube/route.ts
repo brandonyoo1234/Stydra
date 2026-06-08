@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-api";
 import { YoutubeTranscript } from "youtube-transcript";
 
 function userFriendlyError(err: unknown): string {
@@ -16,6 +17,9 @@ function userFriendlyError(err: unknown): string {
 }
 
 export async function POST(req: Request) {
+  const { errorResponse } = await requireAuth(req);
+  if (errorResponse) return errorResponse;
+
   const { url } = await req.json();
 
   if (!url) {
