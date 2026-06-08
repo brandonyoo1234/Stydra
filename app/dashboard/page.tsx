@@ -13,6 +13,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { Confetti } from "@/components/Confetti";
 import { ProgressRing } from "@/components/ProgressRing";
+import { StudyHeatmap } from "@/components/StudyHeatmap";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -56,6 +57,7 @@ export default function Dashboard() {
   const [reviewedToday, setReviewedToday] = useState(0);
   const [confetti, setConfetti] = useState(false);
   const [milestone, setMilestone] = useState<number | null>(null);
+  const [studiedDates, setStudiedDates] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     async function loadAll() {
@@ -63,12 +65,13 @@ export default function Dashboard() {
       if (!userData.user) return;
       setUserId(userData.user.id);
 
-      const [packsRes, examRes, progressRes, membersRes, profileRes, streakVal] = await Promise.all([
+      const [packsRes, examRes, progressRes, membersRes, profileRes, sessionsRes, streakVal] = await Promise.all([
         supabase.from("packs").select("*").eq("user_id", userData.user.id).order("created_at", { ascending: false }),
         supabase.from("exam_dates").select("*").eq("user_id", userData.user.id),
         supabase.from("card_progress").select("*").eq("user_id", userData.user.id),
         supabase.from("pack_members").select("pack_id").eq("user_id", userData.user.id),
         supabase.from("profiles").select("username").eq("user_id", userData.user.id).single(),
+        supabase.from("study_sessions").select("studied_at").eq("user_id", userData.user.id),
         getStreak(userData.user.id),
       ]);
 
@@ -79,6 +82,9 @@ export default function Dashboard() {
       setStreak(streakVal ?? 0);
       const uname = profileRes.data?.username || userData.user.email?.split("@")[0] || "";
       setFirstName(uname.charAt(0).toUpperCase() + uname.slice(1));
+
+      // Study activity calendar
+      setStudiedDates(new Set((sessionsRes.data ?? []).map((s: { studied_at: string }) => s.studied_at)));
 
       // Daily progress + milestone celebration
       setReviewedToday(getReviewedToday());
@@ -381,6 +387,31 @@ export default function Dashboard() {
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* ── Study activity calendar ───────────────────────────── */}
+        {!loading && packs.length > 0 && (
+          <div className="mb-8 rounded-3xl p-5 relative overflow-hidden"
+            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold" style={{ color: S.text }}>Study activity</h2>
+                <span className="text-xs" style={{ color: S.muted }}>🔗 Don&rsquo;t break the chain</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs" style={{ color: S.muted }}>
+                <span>Less</span>
+                <span className="rounded-[3px]" style={{ width: 11, height: 11, background: S.border, opacity: 0.5, display: "inline-block" }} />
+                <span className="rounded-[3px]" style={{ width: 11, height: 11, background: S.primary, display: "inline-block" }} />
+                <span>More</span>
+              </div>
+            </div>
+            <StudyHeatmap studiedDates={studiedDates} />
+            <p className="mt-4 text-sm" style={{ color: S.muted }}>
+              {studiedDates.size > 0
+                ? <>You&rsquo;ve studied on <span style={{ color: S.primary, fontWeight: 600 }}>{studiedDates.size}</span> day{studiedDates.size !== 1 ? "s" : ""}. {streak > 0 ? `Current streak: ${streak} 🔥` : "Study today to start a new streak."}</>
+                : "Study any pack to light up your first square."}
+            </p>
           </div>
         )}
 
