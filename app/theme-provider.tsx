@@ -31,15 +31,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   function applyFavicon(t: ThemeName) {
-    const logo = `/${THEMES[t].logo}`;
-    // Remove ALL existing icon links — browsers won't re-fetch if you just mutate href
-    document.querySelectorAll("link[rel*='icon']").forEach((el) => el.parentNode?.removeChild(el));
-    // Re-append a fresh link so the browser treats it as a new resource
-    const link = document.createElement("link");
-    link.rel = "icon";
-    link.type = "image/png";
-    link.href = logo;
-    document.head.appendChild(link);
+    try {
+      const logo = `/${THEMES[t].logo}`;
+      document.querySelectorAll("link[rel*='icon']").forEach((el) => {
+        try { if (el.parentNode) el.parentNode.removeChild(el); } catch (_) {}
+      });
+      const link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/png";
+      link.href = logo;
+      document.head.appendChild(link);
+    } catch (_) {}
   }
 
   function setTheme(t: ThemeName) {

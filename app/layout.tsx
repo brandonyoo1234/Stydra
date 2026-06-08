@@ -19,14 +19,7 @@ export const metadata: Metadata = {
     title: "Stydra",
   },
   formatDetection: { telephone: false },
-  icons: {
-    icon: [
-      { url: "/favicon.ico" },
-      { url: "/logo.png", type: "image/png" },
-    ],
-    apple: "/logo.png",
-    shortcut: "/favicon.ico",
-  },
+  // Icons are managed manually in <head> so the theme script can swap them safely
 };
 
 export default function RootLayout({
@@ -40,7 +33,7 @@ export default function RootLayout({
         {/* Prevent flash of wrong theme — runs before React hydrates */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m={forest:"logo.png",ocean:"logo1.png",dusk:"logo2.png",ember:"logo3.png",arctic:"logo4.png"};var __l=__m[__t];if(__l){document.querySelectorAll("link[rel*='icon']").forEach(function(e){e.remove()});var __lk=document.createElement("link");__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__l;document.head.appendChild(__lk);}}}catch(e){}`,
+            __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m={forest:"logo.png",ocean:"logo1.png",dusk:"logo2.png",ember:"logo3.png",arctic:"logo4.png"};var __l=__m[__t];if(__l){document.querySelectorAll("link[rel*='icon']").forEach(function(e){try{if(e.parentNode)e.parentNode.removeChild(e);}catch(_){}});var __lk=document.createElement("link");__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__l;document.head.appendChild(__lk);}}}catch(e){}`,
           }}
         />
         <link rel="icon" href="/logo.png" type="image/png" />
