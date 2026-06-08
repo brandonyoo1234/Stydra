@@ -37,6 +37,7 @@ export default function UploadPage() {
   const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [packId, setPackId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
@@ -119,11 +120,15 @@ export default function UploadPage() {
     setLoading(true);
     setError(null);
 
-    const { data: limitUser } = await supabase.auth.getUser();
-    if (limitUser.user) {
-      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", limitUser.user.id).single();
+    // Resolve the user from the session (reads local storage — the same
+    // reliable source the API calls use). getUser() makes a network round-trip
+    // that can transiently return null and silently skip the save.
+    const { data: { session } } = await supabase.auth.getSession();
+    const uid = session?.user?.id ?? userId ?? null;
+    if (uid) {
+      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", uid).single();
       const userPlan = profile?.plan ?? "free";
-      const { data: existingPacks } = await supabase.from("packs").select("id").eq("user_id", limitUser.user.id);
+      const { data: existingPacks } = await supabase.from("packs").select("id").eq("user_id", uid);
       const packCount = existingPacks?.length ?? 0;
 
       if (userPlan === "free" && packCount >= 3) {
@@ -138,7 +143,7 @@ export default function UploadPage() {
         thisMonth.setHours(0, 0, 0, 0);
         const { data: monthPacks } = await supabase.from("packs")
           .select("id")
-          .eq("user_id", limitUser.user.id)
+          .eq("user_id", uid)
           .gte("created_at", thisMonth.toISOString());
         if ((monthPacks?.length ?? 0) >= 10) {
           setError("You've reached the Pro plan limit of 10 packs this month. Upgrade to Max for unlimited packs.");
@@ -163,12 +168,23 @@ export default function UploadPage() {
       setStudyGuide(data.study_guide ?? []);
       setKeyConcepts(data.key_concepts ?? []);
       setFlashcards(data.flashcards ?? []);
-      if (userId) {
-        const { data: savedData } = await supabase.from("packs").insert({
-          user_id: userId, title: data.title,
+
+      // Persist the pack using the session-derived uid, so the save never
+      // silently skips because auth state hadn't resolved yet.
+      if (!uid) {
+        setError("You appear to be signed out, so this pack couldn't be saved. Please sign in and try again.");
+      } else {
+        const { data: savedData, error: saveError } = await supabase.from("packs").insert({
+          user_id: uid, title: data.title,
           study_guide: data.study_guide, key_concepts: data.key_concepts, flashcards: data.flashcards,
         }).select().single();
-        if (savedData) { setPackId(savedData.id); setSaved(true); }
+        if (saveError) {
+          setError(`Your pack was generated but couldn't be saved: ${saveError.message}`);
+        } else if (savedData) {
+          setPackId(savedData.id);
+          setSaved(true);
+          if (!userId) setUserId(uid);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -179,6 +195,27 @@ export default function UploadPage() {
   async function saveEdits() {
     if (!packId) return;
     await supabase.from("packs").update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards }).eq("id", packId);
+  }
+
+  // Re-attempt saving the currently-shown pack (used by the "couldn't save"
+  // banner). Resolves the user from the session every time so it works even
+  // if the original save was skipped.
+  async function retrySave() {
+    setRetrying(true);
+    setError(null);
+    const { data: { session } } = await supabase.auth.getSession();
+    const uid = session?.user?.id;
+    if (!uid) {
+      setError("You're signed out — please sign in again, then retry.");
+      setRetrying(false);
+      return;
+    }
+    const { data: savedData, error: saveError } = await supabase.from("packs").insert({
+      user_id: uid, title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards,
+    }).select().single();
+    if (saveError) setError(`Couldn't save: ${saveError.message}`);
+    else if (savedData) { setPackId(savedData.id); setSaved(true); }
+    setRetrying(false);
   }
 
   const hasContent = studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0;
@@ -431,6 +468,29 @@ export default function UploadPage() {
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                       Take a quiz
                     </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Not-saved warning — visible in the results view so a failed
+                save is never silent. One tap retries the insert. */}
+            {!saved && (
+              <div className="mb-8 rounded-2xl p-5" style={{ background: "#1A0F0F", border: "1px solid #F87171" }}>
+                <div className="flex items-start gap-3">
+                  <span className="text-xl shrink-0">⚠️</span>
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold" style={{ color: "#F87171" }}>
+                      This pack isn&rsquo;t saved yet
+                    </p>
+                    <p className="text-xs mt-1" style={{ color: S.muted }}>
+                      {error ?? "It generated fine but didn't save to My Packs. Your pack is still here — tap retry to save it."}
+                    </p>
+                    <button onClick={retrySave} disabled={retrying}
+                      className="mt-3 rounded-full px-4 py-2 text-xs font-semibold transition disabled:opacity-60"
+                      style={{ background: S.primary, color: S.primaryDark }}>
+                      {retrying ? "Saving..." : "Retry save"}
+                    </button>
                   </div>
                 </div>
               </div>
