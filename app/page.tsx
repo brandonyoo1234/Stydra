@@ -4,17 +4,13 @@ import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import Image from "next/image";
+import { S } from "@/lib/theme-tokens";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
 
-const S = {
-  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
-  primary: "#10B981", primaryDark: "#0A1510",
-  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
-};
 
 const CHECKOUT_PRO = "https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac";
 const CHECKOUT_MAX = "https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e";

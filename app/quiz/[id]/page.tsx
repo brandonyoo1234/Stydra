@@ -5,17 +5,13 @@ import Image from "next/image";
 import { useState, useEffect, use } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
+import { S } from "@/lib/theme-tokens";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
 
-const S = {
-  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
-  primary: "#10B981", primaryDark: "#0A1510",
-  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
-};
 
 type Question = {
   question: string;
@@ -208,9 +204,9 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
                 const isCorrect = i === questions[current].correct;
                 const showResult = selected !== null;
 
-                let borderColor = S.border;
-                let bgColor = S.surface;
-                let textColor = S.text;
+                let borderColor: string = S.border;
+                let bgColor: string = S.surface;
+                let textColor: string = S.text;
 
                 if (showResult) {
                   if (isCorrect) { borderColor = S.primary; bgColor = "#0F2318"; }

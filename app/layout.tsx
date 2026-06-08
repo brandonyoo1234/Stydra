@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
+import { ThemeProvider } from "./theme-provider";
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -34,8 +35,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geist.variable} h-full antialiased`} style={{ background: "#0A1510" }}>
+    <html lang="en" className={`${geist.variable} h-full antialiased`}>
       <head>
+        {/* Prevent flash of wrong theme — runs before React hydrates */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("stydra-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}`,
+          }}
+        />
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/logo.png" type="image/png" />
         <link rel="apple-touch-icon" href="/logo.png" />
@@ -45,8 +52,10 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="theme-color" content="#0A1510" />
       </head>
-      <body className="min-h-full flex flex-col" style={{ background: "#0A1510", color: "#F0FDF4" }}>
-        <LoadingWrapper>{children}</LoadingWrapper>
+      <body className="min-h-full flex flex-col">
+        <ThemeProvider>
+          <LoadingWrapper>{children}</LoadingWrapper>
+        </ThemeProvider>
       </body>
     </html>
   );

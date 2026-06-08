@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { logStudySession } from "@/lib/streak";
 import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
+import { S } from "@/lib/theme-tokens";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -33,11 +34,6 @@ type CardProgress = {
   next_review?: string;
 };
 
-const S = {
-  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
-  primary: "#10B981", primaryDark: "#0A1510",
-  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
-};
 
 /* ── Inline flashcard (grid view) ─────────────────────────────── */
 function FlashcardItem({

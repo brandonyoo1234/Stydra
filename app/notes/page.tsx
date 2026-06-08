@@ -4,17 +4,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { S } from "@/lib/theme-tokens";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
 
-const S = {
-  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
-  primary: "#10B981", primaryDark: "#0A1510",
-  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
-};
 
 export default function LiveNotesPage() {
   const [recording, setRecording] = useState(false);

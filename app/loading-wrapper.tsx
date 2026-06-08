@@ -6,17 +6,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
+import { S } from "@/lib/theme-tokens";
+import { ThemePicker } from "@/components/ThemePicker";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
-
-const S = {
-  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
-  primary: "#10B981", primaryDark: "#0A1510",
-  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
-};
 
 type Message = { role: "user" | "assistant"; content: string };
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
@@ -330,10 +326,13 @@ function BottomNav({
 
   const showTutor = plan !== "free";
 
+  // Always show 5 cols on mobile: Home · Create · Quiz · Deep Dive · (Tutor | Themes)
+  const cols = showTutor ? 6 : 5;
+
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-30 md:hidden bottom-nav"
       style={{ background: S.surface, borderTop: `1px solid ${S.border}` }}>
-      <div className={`grid ${showTutor ? "grid-cols-5" : "grid-cols-4"} h-14`}>
+      <div className={`grid grid-cols-${cols} h-14`}>
         {NAV_ITEMS.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           return (
@@ -353,6 +352,10 @@ function BottomNav({
             <span className="text-[10px]" style={{ color: S.muted }}>Tutor</span>
           </button>
         )}
+        {/* Theme switcher tab — mobile */}
+        <div className="flex flex-col items-center justify-center gap-0.5">
+          <ThemePicker />
+        </div>
       </div>
     </nav>
   );
@@ -402,6 +405,13 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {!loading && showSidebar && <MobileAISheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} />}
       {/* Mobile bottom nav */}
       {!loading && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
+      {/* Desktop: floating theme picker (top-right, hidden on mobile — it's in the bottom nav there) */}
+      {!loading && loggedIn && (
+        <div className="fixed top-4 right-4 z-40 hidden md:block"
+          style={{ marginRight: showSidebar ? (collapsed ? "60px" : "332px") : "0" }}>
+          <ThemePicker />
+        </div>
+      )}
     </>
   );
 }

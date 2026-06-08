@@ -1,15 +1,87 @@
 @import "tailwindcss";
 
-:root {
-  --bg: #0A1510;
-  --surface: #111D16;
-  --surface-hover: #162318;
-  --border: #1E3028;
-  --primary: #10B981;
-  --primary-hover: #059669;
+/* ── Theme CSS custom properties ─────────────────────────────── */
+/* Default (Forest) — overridden by [data-theme="x"] on <html>   */
+:root,
+[data-theme="forest"] {
+  --bg:           #0A1510;
+  --surface:      #111D16;
+  --surface-hover:#162318;
+  --border:       #1E3028;
+  --primary:      #10B981;
+  --primary-dark: #0A1510;
+  --primary-hover:#059669;
+  --text:         #F0FDF4;
+  --muted:        #4B7A5E;
+  --accent:       #86EFAC;
+  /* legacy aliases kept for any raw var() calls in old code */
   --text-primary: #F0FDF4;
-  --text-secondary: #86EFAC;
-  --text-muted: #4B7A5E;
+  --text-secondary:#86EFAC;
+  --text-muted:   #4B7A5E;
+}
+
+[data-theme="ocean"] {
+  --bg:           #08111F;
+  --surface:      #0D1A2E;
+  --surface-hover:#112240;
+  --border:       #162A48;
+  --primary:      #3B82F6;
+  --primary-dark: #08111F;
+  --primary-hover:#2563EB;
+  --text:         #EFF6FF;
+  --muted:        #2E5A8B;
+  --accent:       #93C5FD;
+  --text-primary: #EFF6FF;
+  --text-secondary:#93C5FD;
+  --text-muted:   #2E5A8B;
+}
+
+[data-theme="dusk"] {
+  --bg:           #0C0917;
+  --surface:      #13102A;
+  --surface-hover:#1C1840;
+  --border:       #231A42;
+  --primary:      #8B5CF6;
+  --primary-dark: #0C0917;
+  --primary-hover:#7C3AED;
+  --text:         #F5F3FF;
+  --muted:        #5B4A8A;
+  --accent:       #C4B5FD;
+  --text-primary: #F5F3FF;
+  --text-secondary:#C4B5FD;
+  --text-muted:   #5B4A8A;
+}
+
+[data-theme="ember"] {
+  --bg:           #130900;
+  --surface:      #1E1005;
+  --surface-hover:#2C1808;
+  --border:       #35190A;
+  --primary:      #F97316;
+  --primary-dark: #130900;
+  --primary-hover:#EA6C0A;
+  --text:         #FFF7ED;
+  --muted:        #7A4520;
+  --accent:       #FDBA74;
+  --text-primary: #FFF7ED;
+  --text-secondary:#FDBA74;
+  --text-muted:   #7A4520;
+}
+
+[data-theme="arctic"] {
+  --bg:           #03111A;
+  --surface:      #071C27;
+  --surface-hover:#0B2535;
+  --border:       #0D2E40;
+  --primary:      #06B6D4;
+  --primary-dark: #03111A;
+  --primary-hover:#0891B2;
+  --text:         #ECFEFF;
+  --muted:        #155E75;
+  --accent:       #67E8F9;
+  --text-primary: #ECFEFF;
+  --text-secondary:#67E8F9;
+  --text-muted:   #155E75;
 }
 
 * {
@@ -21,8 +93,8 @@ html {
 }
 
 body {
-  background-color: #0A1510;
-  color: #F0FDF4;
+  background-color: var(--bg);
+  color: var(--text);
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 

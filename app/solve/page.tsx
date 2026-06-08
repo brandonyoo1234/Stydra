@@ -4,12 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useRef } from "react";
 import { getAuthHeaders } from "@/lib/supabase";
+import { S } from "@/lib/theme-tokens";
 
-const S = {
-  bg: "#0A1510", surface: "#111D16", border: "#1E3028",
-  primary: "#10B981", primaryDark: "#0A1510",
-  text: "#F0FDF4", muted: "#4B7A5E", accent: "#86EFAC",
-};
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
