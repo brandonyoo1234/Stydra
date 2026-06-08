@@ -32,15 +32,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   function applyFavicon(t: ThemeName) {
     try {
-      const logo = `/${THEMES[t].logo}`;
-      document.querySelectorAll("link[rel*='icon']").forEach((el) => {
-        try { if (el.parentNode) el.parentNode.removeChild(el); } catch (_) {}
-      });
-      const link = document.createElement("link");
-      link.rel = "icon";
-      link.type = "image/png";
-      link.href = logo;
-      document.head.appendChild(link);
+      const logo = `/${THEMES[t].logo}?v=${Date.now()}`;
+      const existing = document.getElementById("app-favicon") as HTMLLinkElement | null;
+      if (existing) {
+        existing.href = logo;
+      } else {
+        const link = document.createElement("link");
+        link.id = "app-favicon";
+        link.rel = "icon";
+        link.type = "image/png";
+        link.href = logo;
+        document.head.appendChild(link);
+      }
     } catch (_) {}
   }
 
