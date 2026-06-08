@@ -23,15 +23,24 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (saved && THEMES[saved]) {
         setThemeState(saved);
         document.documentElement.setAttribute("data-theme", saved);
+        applyFavicon(saved);
       }
     } catch {
       // localStorage not available (incognito, etc.)
     }
   }, []);
 
+  function applyFavicon(t: ThemeName) {
+    const logo = `/${THEMES[t].logo}`;
+    document.querySelectorAll<HTMLLinkElement>("link[rel~='icon'], link[rel='apple-touch-icon']").forEach((el) => {
+      el.href = logo + "?v=" + Date.now();
+    });
+  }
+
   function setTheme(t: ThemeName) {
     setThemeState(t);
     document.documentElement.setAttribute("data-theme", t);
+    applyFavicon(t);
     try {
       localStorage.setItem("stydra-theme", t);
     } catch {}
