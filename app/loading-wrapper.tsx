@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
+import { THEMES } from "@/lib/themes";
+import { useTheme } from "@/app/theme-provider";
 import { ThemePicker } from "@/components/ThemePicker";
 
 const supabase = createClient(
@@ -18,9 +20,10 @@ type Message = { role: "user" | "assistant"; content: string };
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 
 function LoadingScreen() {
+  const { theme } = useTheme();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: S.bg }}>
-      <Image src="/logo.png" alt="Stydra" width={160} height={160} className="rounded-2xl animate-pulse" />
+      <Image src={`/${THEMES[theme].logo}`} alt="Stydra" width={160} height={160} className="rounded-2xl animate-pulse" />
     </div>
   );
 }
