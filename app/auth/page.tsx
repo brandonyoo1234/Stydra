@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { NavLogo } from "@/components/NavLogo";
 
 export default function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -52,7 +53,7 @@ export default function AuthPage() {
     <div className="min-h-screen font-sans" style={{ background: "#0A1510", color: "#F0FDF4" }}>
       <nav className="mx-auto flex max-w-md items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
+          <NavLogo size={40} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
       </nav>

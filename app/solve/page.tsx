@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useState, useRef } from "react";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
+import { NavLogo } from "@/components/NavLogo";
 
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
@@ -164,7 +165,7 @@ export default function SolvePage() {
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
+          <NavLogo size={40} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"

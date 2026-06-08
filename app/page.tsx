@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import Image from "next/image";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
+import { NavLogo } from "@/components/NavLogo";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -516,7 +517,7 @@ export default function Home() {
       <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
           <div className="flex items-center gap-3">
-            <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
+            <NavLogo size={40} />
             <span className="text-xl font-semibold tracking-tight">Stydra</span>
           </div>
           <div className="flex items-center gap-3">
@@ -637,7 +638,7 @@ export default function Home() {
         }}>
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-3">
-            <Image src="/logo.png" alt="Stydra" width={36} height={36} className="rounded-md" />
+            <NavLogo size={36} />
             <span className="text-xl font-semibold tracking-tight">Stydra</span>
           </div>
           <div className="hidden md:flex items-center gap-8 text-sm" style={{ color: S.muted }}>
@@ -1185,7 +1186,7 @@ export default function Home() {
       <footer className="relative z-10 mx-auto max-w-6xl px-6 py-8 flex items-center justify-between flex-wrap gap-4"
         style={{ borderTop: `1px solid ${S.border}` }}>
         <div className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Stydra" width={24} height={24} className="rounded-md" />
+          <NavLogo size={24} />
           <span className="text-sm font-medium" style={{ color: S.muted }}>Stydra</span>
         </div>
         <div className="flex items-center gap-6 text-xs" style={{ color: S.muted }}>

@@ -40,10 +40,9 @@ export default function RootLayout({
         {/* Prevent flash of wrong theme — runs before React hydrates */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("stydra-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}`,
+            __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m={forest:"logo.png",ocean:"logo1.png",dusk:"logo2.png",ember:"logo3.png",arctic:"logo4.png"};var __l=__m[__t];if(__l){document.querySelectorAll("link[rel*='icon']").forEach(function(e){e.remove()});var __lk=document.createElement("link");__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__l;document.head.appendChild(__lk);}}}catch(e){}`,
           }}
         />
-        <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/logo.png" type="image/png" />
         <link rel="apple-touch-icon" href="/logo.png" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

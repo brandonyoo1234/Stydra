@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { NavLogo } from "@/components/NavLogo";
 
 export const metadata = {
   title: "Terms of Service — Stydra",

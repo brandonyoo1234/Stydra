@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { NavLogo } from "@/components/NavLogo";
 
 export const metadata = {
   title: "Privacy Policy — Stydra",
@@ -11,7 +12,7 @@ export default function PrivacyPage() {
     <div className="min-h-screen" style={{ background: "#0A1510", color: "#F0FDF4" }}>
       <nav className="mx-auto flex max-w-4xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Stydra" width={36} height={36} className="rounded-md" />
+          <NavLogo size={36} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/" className="rounded-full px-4 py-2 text-sm font-medium"

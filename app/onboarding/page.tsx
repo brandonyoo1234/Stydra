@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
+import { NavLogo } from "@/components/NavLogo";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -123,7 +124,7 @@ export default function OnboardingPage() {
       style={{ background: S.bg, color: S.text }}>
       <div className="max-w-md w-full">
         <div className="text-center mb-8">
-          <Image src="/logo.png" alt="Stydra" width={56} height={56} className="rounded-xl mx-auto mb-4" />
+          <NavLogo size={56} />
           <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
             Choose your username
           </h1>

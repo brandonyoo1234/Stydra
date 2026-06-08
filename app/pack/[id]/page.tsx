@@ -8,6 +8,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import { logStudySession } from "@/lib/streak";
 import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
 import { S } from "@/lib/theme-tokens";
+import { NavLogo } from "@/components/NavLogo";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -462,7 +463,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Stydra" width={36} height={36} className="rounded-md" />
+          <NavLogo size={36} />
           <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
