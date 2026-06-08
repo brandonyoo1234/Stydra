@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import Image from "next/image";
 import { S } from "@/lib/theme-tokens";
+import { ThemePicker } from "@/components/ThemePicker";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -646,6 +647,7 @@ export default function Home() {
             <a href="#faq" className="transition hover:text-[#86EFAC]">FAQ</a>
           </div>
           <div className="flex items-center gap-3">
+            <ThemePicker />
             <Link href="/auth" className="hidden sm:block text-sm font-medium transition" style={{ color: S.accent }}>Sign in</Link>
             <Link href="/auth" className="btn-glow rounded-full px-5 py-2.5 text-sm font-medium"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
