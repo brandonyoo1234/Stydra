@@ -1,14 +1,11 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
-import { THEMES } from "@/lib/themes";
-import { useTheme } from "@/app/theme-provider";
 import { ThemePicker } from "@/components/ThemePicker";
 
 const supabase = createClient(
@@ -20,10 +17,23 @@ type Message = { role: "user" | "assistant"; content: string };
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 
 function LoadingScreen() {
-  const { theme } = useTheme();
+  // Logo is driven by the --logo CSS variable, which resolves from the
+  // data-theme attribute set by the no-flash script before first paint —
+  // so the correct themed logo shows instantly, with no green flash.
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: S.bg }}>
-      <Image src={`/${THEMES[theme].logo}`} alt="Stydra" width={160} height={160} className="rounded-2xl animate-pulse" />
+      <div
+        role="img"
+        aria-label="Stydra"
+        className="rounded-2xl animate-pulse"
+        style={{
+          width: 160,
+          height: 160,
+          backgroundImage: "var(--logo)",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      />
     </div>
   );
 }

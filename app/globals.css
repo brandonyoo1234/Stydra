@@ -14,6 +14,7 @@
   --text:         #F0FDF4;
   --muted:        #4B7A5E;
   --accent:       #86EFAC;
+  --logo:         url('/logo.png');
   /* legacy aliases kept for any raw var() calls in old code */
   --text-primary: #F0FDF4;
   --text-secondary:#86EFAC;
@@ -31,6 +32,7 @@
   --text:         #EFF6FF;
   --muted:        #2E5A8B;
   --accent:       #93C5FD;
+  --logo:         url('/logo1.png');
   --text-primary: #EFF6FF;
   --text-secondary:#93C5FD;
   --text-muted:   #2E5A8B;
@@ -47,6 +49,7 @@
   --text:         #F5F3FF;
   --muted:        #5B4A8A;
   --accent:       #C4B5FD;
+  --logo:         url('/logo2.png');
   --text-primary: #F5F3FF;
   --text-secondary:#C4B5FD;
   --text-muted:   #5B4A8A;
@@ -63,6 +66,7 @@
   --text:         #FFF7ED;
   --muted:        #7A4520;
   --accent:       #FDBA74;
+  --logo:         url('/logo3.png');
   --text-primary: #FFF7ED;
   --text-secondary:#FDBA74;
   --text-muted:   #7A4520;
@@ -79,6 +83,7 @@
   --text:         #ECFEFF;
   --muted:        #155E75;
   --accent:       #67E8F9;
+  --logo:         url('/logo4.png');
   --text-primary: #ECFEFF;
   --text-secondary:#67E8F9;
   --text-muted:   #155E75;
