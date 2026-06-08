@@ -406,9 +406,9 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {/* Mobile bottom nav */}
       {!loading && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
       {/* Desktop: floating theme picker (top-right, hidden on mobile — it's in the bottom nav there) */}
-      {!loading && loggedIn && (
-        <div className="fixed top-4 right-4 z-40 hidden md:block"
-          style={{ marginRight: showSidebar ? (collapsed ? "60px" : "332px") : "0" }}>
+      {!loading && (
+        <div className="fixed top-4 z-40 hidden md:block"
+          style={{ right: showSidebar ? (collapsed ? "64px" : "336px") : "16px" }}>
           <ThemePicker />
         </div>
       )}
