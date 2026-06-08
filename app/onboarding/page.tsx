@@ -12,6 +12,20 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
 
+// A ready-made topic so new users can see a pack generate in seconds
+// without hunting for their own notes — the fastest path to the "aha".
+const SAMPLE_NOTES = `Photosynthesis is the process by which green plants, algae, and some bacteria convert light energy into chemical energy stored in glucose.
+
+It occurs mainly in the chloroplasts, which contain the pigment chlorophyll that absorbs light (mostly red and blue wavelengths, reflecting green).
+
+The overall equation: 6CO2 + 6H2O + light energy -> C6H12O6 + 6O2.
+
+There are two main stages:
+1. The light-dependent reactions, which occur in the thylakoid membranes. Light splits water (photolysis), releasing oxygen, and produces ATP and NADPH.
+2. The light-independent reactions (Calvin cycle), which occur in the stroma. They use ATP and NADPH to fix carbon dioxide into glucose.
+
+Key factors affecting the rate of photosynthesis: light intensity, carbon dioxide concentration, and temperature. Each can become the limiting factor.`;
+
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -60,11 +74,21 @@ export default function OnboardingPage() {
     setStep(2);
   }
 
+  function startWithSample() {
+    try { sessionStorage.setItem("stydra-sample-notes", SAMPLE_NOTES); } catch {}
+    router.push("/upload");
+  }
+
   if (step === 2) {
     return (
       <div className="min-h-screen font-sans flex items-center justify-center px-6"
         style={{ background: S.bg, color: S.text }}>
         <div className="max-w-md w-full text-center">
+          {/* Progress */}
+          <div className="flex items-center justify-center gap-2 mb-6">
+            <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
+            <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
+          </div>
           {/* Glow orb */}
           <div className="relative flex justify-center mb-8">
             <div className="absolute h-32 w-32 rounded-full"
@@ -113,7 +137,22 @@ export default function OnboardingPage() {
             style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
             Create my first study pack →
           </button>
-          <p className="mt-3 text-xs" style={{ color: S.muted }}>Takes about 15 seconds</p>
+
+          <div className="my-4 flex items-center gap-3">
+            <div className="h-px flex-1" style={{ background: S.border }} />
+            <span className="text-xs" style={{ color: S.muted }}>or</span>
+            <div className="h-px flex-1" style={{ background: S.border }} />
+          </div>
+
+          <button
+            onClick={startWithSample}
+            className="w-full rounded-full py-3.5 text-sm font-medium transition flex items-center justify-center gap-2"
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+            ✨ See it work with a sample topic
+          </button>
+          <p className="mt-3 text-xs" style={{ color: S.muted }}>
+            No notes handy? We&rsquo;ll pre-fill a sample so you can watch a pack build in seconds.
+          </p>
         </div>
       </div>
     );
@@ -123,13 +162,18 @@ export default function OnboardingPage() {
     <div className="min-h-screen font-sans flex items-center justify-center px-6"
       style={{ background: S.bg, color: S.text }}>
       <div className="max-w-md w-full">
+        {/* Progress */}
+        <div className="flex items-center justify-center gap-2 mb-6">
+          <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
+          <div className="h-1.5 w-8 rounded-full" style={{ background: S.border }} />
+        </div>
         <div className="text-center mb-8">
-          <NavLogo size={56} />
+          <div className="flex justify-center mb-2"><NavLogo size={56} /></div>
           <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
             Choose your username
           </h1>
           <p className="mt-2 text-sm" style={{ color: S.muted }}>
-            This is how friends will find you on Stydra.
+            This is how friends will find you on Stydra. Just one quick step.
           </p>
         </div>
 

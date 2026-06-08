@@ -52,6 +52,15 @@ export default function UploadPage() {
     supabase.auth.getUser().then(({ data }) => {
       setUserId(data.user?.id ?? null);
     });
+    // Pre-fill sample notes when arriving from onboarding's "try a sample" path.
+    try {
+      const sample = sessionStorage.getItem("stydra-sample-notes");
+      if (sample) {
+        setNotes(sample);
+        setMode("text");
+        sessionStorage.removeItem("stydra-sample-notes");
+      }
+    } catch {}
   }, []);
 
   // Cycle through loading steps while generating

@@ -164,6 +164,8 @@ export default function Dashboard() {
 
   // Cards mastered (rated easy) for a sense of accomplishment
   const masteredCount = cardProgress.filter((c) => c.ease === "easy").length;
+  // Weak spots (rated hard) — the Mistake Journal
+  const weakCount = cardProgress.filter((c) => c.ease === "hard").length;
 
   // First pack with cards due today (for the "Study now" CTA target)
   const nextDuePack = packs.find((p) => getDueCount(p.id) > 0);
@@ -318,7 +320,14 @@ export default function Dashboard() {
                       + New pack
                     </Link>
                   )}
-                  {nextDuePack && (
+                  {weakCount > 0 && (
+                    <Link href="/weak-spots"
+                      className="rounded-full px-5 py-3 text-sm font-medium transition flex items-center gap-1.5"
+                      style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
+                      🎯 Weak spots · {weakCount}
+                    </Link>
+                  )}
+                  {weakCount === 0 && nextDuePack && (
                     <Link href={`/pack/${nextDuePack.id}`}
                       className="rounded-full px-5 py-3 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>

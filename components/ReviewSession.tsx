@@ -1,0 +1,202 @@
+"use client";
+
+import { useState, useEffect, useCallback, type ReactNode } from "react";
+import { createClient } from "@supabase/supabase-js";
+import { getNextReviewDate } from "@/lib/spaced-repetition";
+import { logStudySession } from "@/lib/streak";
+import { incrementReviewedToday } from "@/lib/daily";
+import { S } from "@/lib/theme-tokens";
+import { Confetti } from "@/components/Confetti";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+);
+
+export type SessionCard = {
+  packId: number;
+  packTitle: string;
+  cardIndex: number;
+  question: string;
+  answer: string;
+  reviewCount: number;
+};
+
+export function ReviewSession({
+  userId,
+  cards,
+  title,
+  completionTitle = "Session complete",
+  completionEmoji = "✅",
+  completionSubtitle,
+  empty,
+}: {
+  userId: string | null;
+  cards: SessionCard[];
+  title: string;
+  completionTitle?: string;
+  completionEmoji?: string;
+  completionSubtitle?: (rated: number, easy: number) => string;
+  empty: ReactNode;
+}) {
+  const [current, setCurrent] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [ratedCount, setRatedCount] = useState(0);
+  const [easyCount, setEasyCount] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const [confetti, setConfetti] = useState(false);
+
+  const total = cards.length;
+  const card = cards[current];
+
+  const rate = useCallback(
+    async (ease: "easy" | "medium" | "hard") => {
+      if (!userId || !card) return;
+      const reviewCount = card.reviewCount + 1;
+      const nextReview = getNextReviewDate(ease, reviewCount);
+
+      await supabase
+        .from("card_progress")
+        .update({ ease, review_count: reviewCount, next_review: nextReview })
+        .eq("user_id", userId)
+        .eq("pack_id", card.packId)
+        .eq("card_index", card.cardIndex);
+
+      incrementReviewedToday(1);
+      logStudySession(userId);
+      setRatedCount((n) => n + 1);
+      if (ease === "easy") setEasyCount((n) => n + 1);
+
+      setFlipped(false);
+      if (current < total - 1) {
+        setCurrent((c) => c + 1);
+      } else {
+        setFinished(true);
+        setConfetti(true);
+      }
+    },
+    [userId, card, current, total]
+  );
+
+  useEffect(() => {
+    if (finished || total === 0) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.code === "Space") {
+        e.preventDefault();
+        setFlipped((f) => !f);
+      } else if (flipped) {
+        if (e.key === "1") rate("hard");
+        if (e.key === "2") rate("medium");
+        if (e.key === "3") rate("easy");
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [finished, total, flipped, rate]);
+
+  if (total === 0 && !finished) return <>{empty}</>;
+
+  if (finished) {
+    return (
+      <>
+        <Confetti fire={confetti} onDone={() => setConfetti(false)} />
+        <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
+          style={{ background: S.surface, border: `1px solid ${S.primary}` }}>
+          <div className="absolute inset-0 pointer-events-none"
+            style={{ background: "radial-gradient(circle at 50% 0%, rgba(16,185,129,0.18), transparent 60%)" }} />
+          <div className="relative">
+            <div className="text-6xl mb-4">{completionEmoji}</div>
+            <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>{completionTitle}</h1>
+            <p className="mt-2 text-sm" style={{ color: S.muted }}>
+              {completionSubtitle
+                ? completionSubtitle(ratedCount, easyCount)
+                : `You reviewed ${ratedCount} card${ratedCount !== 1 ? "s" : ""} and locked in ${easyCount}. 🔥`}
+            </p>
+            <div className="mt-6 grid grid-cols-2 gap-3 max-w-xs mx-auto">
+              <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                <p className="text-2xl font-bold" style={{ color: S.primary }}>{ratedCount}</p>
+                <p className="text-xs" style={{ color: S.muted }}>reviewed</p>
+              </div>
+              <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                <p className="text-2xl font-bold" style={{ color: S.primary }}>{easyCount}</p>
+                <p className="text-xs" style={{ color: S.muted }}>mastered</p>
+              </div>
+            </div>
+            <a href="/dashboard" className="btn-glow mt-7 inline-flex rounded-full px-8 py-3.5 text-sm font-semibold"
+              style={{ background: S.primary, color: S.primaryDark }}>
+              Back to dashboard →
+            </a>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div>
+      {/* Header + progress */}
+      <div className="mb-6">
+        <div className="flex items-center justify-between mb-2">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+            <p className="text-xs mt-0.5" style={{ color: S.muted }}>
+              from <span style={{ color: S.accent }}>{card.packTitle}</span>
+            </p>
+          </div>
+          <span className="text-sm font-medium" style={{ color: S.primary }}>{current + 1} / {total}</span>
+        </div>
+        <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
+          <div className="h-2 rounded-full transition-all duration-300"
+            style={{ width: `${((current + 1) / total) * 100}%`, background: S.primary }} />
+        </div>
+      </div>
+
+      {/* Card */}
+      <button type="button" onClick={() => setFlipped((f) => !f)} className="w-full [perspective:1200px] text-left">
+        <div className={`relative h-72 sm:h-80 w-full rounded-3xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
+          <div className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden]"
+            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
+            <p className="text-xl sm:text-2xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
+            <span className="text-xs" style={{ color: S.muted }}>Tap or press Space to flip</span>
+          </div>
+          <div className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+            style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
+            <p className="text-lg sm:text-xl leading-relaxed" style={{ color: S.text }}>{card.answer}</p>
+            <span className="text-xs" style={{ color: S.muted }}>How well did you know it?</span>
+          </div>
+        </div>
+      </button>
+
+      {/* Rating */}
+      <div className="mt-6">
+        {flipped ? (
+          <div className="flex gap-3">
+            <button onClick={() => rate("hard")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
+              style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
+              Hard <span className="opacity-60 text-xs">1</span>
+            </button>
+            <button onClick={() => rate("medium")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
+              style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>
+              Medium <span className="opacity-60 text-xs">2</span>
+            </button>
+            <button onClick={() => rate("easy")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+              Easy <span className="opacity-60 text-xs">3</span>
+            </button>
+          </div>
+        ) : (
+          <button onClick={() => setFlipped(true)} className="w-full rounded-2xl py-4 text-sm font-semibold transition"
+            style={{ background: S.primary, color: S.primaryDark }}>
+            Show answer
+          </button>
+        )}
+      </div>
+
+      <p className="mt-5 text-center text-xs" style={{ color: S.muted }}>
+        {ratedCount} reviewed this session · {total - current - 1} left after this
+      </p>
+    </div>
+  );
+}

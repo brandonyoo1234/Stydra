@@ -1,0 +1,142 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useEffect } from "react";
+import { createClient } from "@supabase/supabase-js";
+import { S } from "@/lib/theme-tokens";
+import { NavLogo } from "@/components/NavLogo";
+import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+);
+
+type Flashcard = { question: string; answer: string };
+type Pack = { id: number; title: string; flashcards: Flashcard[] };
+type CardProgress = {
+  pack_id: number;
+  card_index: number;
+  ease: string;
+  review_count: number;
+};
+
+export default function WeakSpotsPage() {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [queue, setQueue] = useState<SessionCard[]>([]);
+
+  useEffect(() => {
+    async function load() {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) {
+        setLoading(false);
+        return;
+      }
+      setUserId(userData.user.id);
+
+      const [packsRes, progressRes] = await Promise.all([
+        supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id),
+        supabase.from("card_progress").select("*").eq("user_id", userData.user.id).eq("ease", "hard"),
+      ]);
+
+      const packs = (packsRes.data ?? []) as Pack[];
+      const progress = (progressRes.data ?? []) as CardProgress[];
+
+      const weak: SessionCard[] = [];
+      for (const p of progress) {
+        const pack = packs.find((pk) => pk.id === p.pack_id);
+        const card = pack?.flashcards?.[p.card_index];
+        if (pack && card) {
+          weak.push({
+            packId: pack.id,
+            packTitle: pack.title,
+            cardIndex: p.card_index,
+            question: card.question,
+            answer: card.answer,
+            reviewCount: p.review_count ?? 0,
+          });
+        }
+      }
+
+      // Shuffle so you don't memorise the order
+      for (let i = weak.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [weak[i], weak[j]] = [weak[j], weak[i]];
+      }
+
+      setQueue(weak);
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
+        <div className="h-6 w-6 rounded-full border-2 border-t-transparent animate-spin"
+          style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
+      </div>
+    );
+  }
+
+  const emptyState = (
+    <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
+      style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+      <div className="absolute inset-0 pointer-events-none"
+        style={{ background: "radial-gradient(circle at 50% 0%, rgba(16,185,129,0.12), transparent 60%)" }} />
+      <div className="relative">
+        <div className="text-6xl mb-4">🎯</div>
+        <h1 className="text-2xl font-semibold tracking-tight">No weak spots right now</h1>
+        <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
+          Every card you rate{" "}<span style={{ color: "#F87171" }}>Hard</span>{" "}while studying lands here automatically, so you can drill exactly what you keep missing. Nothing&rsquo;s tripping you up yet — keep it that way.
+        </p>
+        <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
+          <Link href="/review" className="rounded-full px-6 py-3 text-sm font-semibold"
+            style={{ background: S.primary, color: S.primaryDark }}>Go to Daily Review</Link>
+          <Link href="/dashboard" className="rounded-full px-6 py-3 text-sm font-medium"
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}>Back to dashboard</Link>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+      <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
+        <Link href="/" className="flex items-center gap-2">
+          <NavLogo size={36} />
+          <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
+        </Link>
+        <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Dashboard</Link>
+      </nav>
+
+      <main className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+        {queue.length > 0 && (
+          <div className="mb-5 rounded-2xl p-4 flex items-start gap-3"
+            style={{ background: "#1A0A0A", border: "1px solid #F87171" }}>
+            <span className="text-xl shrink-0">🎯</span>
+            <div>
+              <p className="text-sm font-semibold" style={{ color: "#F87171" }}>Mistake Journal</p>
+              <p className="text-xs mt-0.5" style={{ color: S.muted }}>
+                {queue.length} card{queue.length !== 1 ? "s" : ""} you&rsquo;ve marked Hard, pulled from every pack. Rate one Easy to retire it from here.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <ReviewSession
+          userId={userId}
+          cards={queue}
+          title="Mistake Journal"
+          completionEmoji="💪"
+          completionTitle="Weak spots crushed"
+          completionSubtitle={(rated, easy) =>
+            `You drilled ${rated} tough card${rated !== 1 ? "s" : ""} and retired ${easy} from your weak spots. That's where real progress happens.`}
+          empty={emptyState}
+        />
+      </main>
+    </div>
+  );
+}
