@@ -246,6 +246,22 @@ export default function Dashboard() {
       </nav>
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+        {/* Skeleton hero while loading */}
+        {loading && (
+          <div className="mb-6 rounded-3xl p-5 sm:p-7 skeleton" style={{ height: 220 }}>
+            <div className="flex flex-col lg:flex-row gap-6">
+              <div className="h-32 w-32 rounded-full shrink-0" style={{ background: S.border }} />
+              <div className="flex-1 space-y-3">
+                <div className="h-3 w-32 rounded-md" style={{ background: S.border }} />
+                <div className="h-8 w-40 rounded-md" style={{ background: S.border }} />
+                <div className="h-3 w-3/4 rounded-md" style={{ background: S.border }} />
+                <div className="h-10 w-44 rounded-full mt-2" style={{ background: S.border }} />
+              </div>
+              <div className="lg:w-60 h-24 rounded-2xl" style={{ background: S.border }} />
+            </div>
+          </div>
+        )}
+
         {/* ── Welcome-back hero ─────────────────────────────────── */}
         {!loading && packs.length > 0 && (
           <div className="mb-6 rounded-3xl p-5 sm:p-7 relative overflow-hidden"
@@ -446,7 +462,17 @@ export default function Dashboard() {
           )}
         </div>
 
-        {loading && <p className="text-sm" style={{ color: S.muted }}>Loading your packs...</p>}
+        {loading && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="rounded-2xl p-5 flex flex-col gap-3 skeleton" style={{ height: 168 }}>
+                <div className="h-4 w-2/3 rounded-md" style={{ background: S.border }} />
+                <div className="h-3 w-1/3 rounded-md" style={{ background: S.border }} />
+                <div className="mt-auto h-8 w-full rounded-xl" style={{ background: S.border }} />
+              </div>
+            ))}
+          </div>
+        )}
 
         {!loading && packs.length === 0 && (
           <div className="mt-8 rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden"
