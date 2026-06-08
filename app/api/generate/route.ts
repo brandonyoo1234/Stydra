@@ -1,9 +1,12 @@
 import { requireAuth } from "@/lib/auth-api";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   const { user, errorResponse } = await requireAuth(request);
   if (errorResponse) return errorResponse;
-  void user; // authenticated — user.id available if needed for plan checks
+
+  const limited = await enforceRateLimit(request, user.id, "generate");
+  if (limited) return limited;
 
   try {
     const body = await request.json();

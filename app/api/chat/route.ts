@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
-  const { errorResponse } = await requireAuth(req);
+  const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
+
+  const limited = await enforceRateLimit(req, user.id, "chat");
+  if (limited) return limited;
 
   const { message, packs, history } = await req.json();
 

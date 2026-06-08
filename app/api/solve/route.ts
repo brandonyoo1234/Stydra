@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
 export async function POST(req: Request) {
-  const { errorResponse } = await requireAuth(req);
+  const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
+
+  const limited = await enforceRateLimit(req, user.id, "solve");
+  if (limited) return limited;
   try {
     const { imageBase64, mimeType } = await req.json();
 

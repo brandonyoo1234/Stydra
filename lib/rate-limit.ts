@@ -1,0 +1,102 @@
+/**
+ * Server-side fair-use + burst rate limiting for expensive API routes.
+ *
+ * Protects your Anthropic / ElevenLabs bill from abuse — including "unlimited"
+ * Max users — without changing the product's unlimited marketing. Limits are
+ * generous enough that real students never hit them.
+ *
+ * Usage (after requireAuth):
+ *   const limited = await enforceRateLimit(req, user.id, "generate");
+ *   if (limited) return limited;
+ *
+ * Requires the `api_usage` table (see the migration shared with this change).
+ * All counting is done with the caller's JWT, and the table has no UPDATE/DELETE
+ * policy, so usage rows can't be tampered with to reset a count.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+
+export type RouteName = "generate" | "podcast" | "solve" | "deepdive" | "quiz" | "chat";
+
+type Limit = { perMinute: number; perMonth: number };
+
+// Per-route ceilings. perMonth is the hidden fair-use cap (applies to every
+// plan, including Max). perMinute stops burst/script abuse.
+const LIMITS: Record<RouteName, Limit> = {
+  generate: { perMinute: 6, perMonth: 250 }, // study packs
+  podcast: { perMinute: 3, perMonth: 60 }, // ElevenLabs audio — pricier, tighter
+  solve: { perMinute: 8, perMonth: 400 }, // photo solver
+  deepdive: { perMinute: 6, perMonth: 200 },
+  quiz: { perMinute: 10, perMonth: 500 },
+  chat: { perMinute: 20, perMonth: 3000 }, // AI tutor — cheap, chatty
+};
+
+export async function enforceRateLimit(
+  req: Request,
+  userId: string,
+  route: RouteName
+): Promise<Response | null> {
+  const limit = LIMITS[route];
+  if (!limit) return null;
+
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return null; // auth already enforced upstream
+
+  try {
+    // Client authenticated as the caller so RLS scopes everything to their rows.
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+      {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      }
+    );
+
+    const minuteAgo = new Date(Date.now() - 60_000).toISOString();
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+
+    // Burst check
+    const { count: recent } = await supabase
+      .from("api_usage")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("route", route)
+      .gte("created_at", minuteAgo);
+
+    if ((recent ?? 0) >= limit.perMinute) {
+      return NextResponse.json(
+        { error: "You're going a bit fast — wait a few seconds and try again." },
+        { status: 429 }
+      );
+    }
+
+    // Monthly fair-use check
+    const { count: month } = await supabase
+      .from("api_usage")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("route", route)
+      .gte("created_at", monthStart.toISOString());
+
+    if ((month ?? 0) >= limit.perMonth) {
+      return NextResponse.json(
+        {
+          error:
+            "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
+        },
+        { status: 429 }
+      );
+    }
+
+    // Log the request so it counts toward future checks.
+    await supabase.from("api_usage").insert({ user_id: userId, route });
+  } catch {
+    // Fail open — a limiter error must never block a paying user's request.
+    return null;
+  }
+
+  return null;
+}
