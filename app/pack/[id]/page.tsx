@@ -278,6 +278,13 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   const [studyPlan, setStudyPlan] = useState<string | null>(null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
+  // Collab
+  const [isOwner, setIsOwner] = useState(false);
+  const [memberCount, setMemberCount] = useState(0);
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [inviteLoading, setInviteLoading] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
 
   // ── Computed ────────────────────────────────────────────────────
   const today = new Date().toISOString().split("T")[0];
@@ -313,13 +320,19 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
         setUserId(userData.user.id);
         logStudySession(userData.user.id);
 
-        const [progressRes, examRes] = await Promise.all([
+        const [progressRes, examRes, membersRes] = await Promise.all([
           supabase.from("card_progress").select("*").eq("user_id", userData.user.id).eq("pack_id", id),
           supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", id).single(),
+          supabase.from("pack_members").select("id", { count: "exact" }).eq("pack_id", id),
         ]);
 
         setCardProgress(progressRes.data ?? []);
         if (examRes.data) setExamDate(examRes.data.exam_date);
+        setMemberCount(membersRes.count ?? 0);
+
+        // Determine ownership after pack data is available
+        const { data: packCheck } = await supabase.from("packs").select("user_id").eq("id", id).single();
+        setIsOwner(packCheck?.user_id === userData.user.id);
       }
 
       setLoading(false);
@@ -416,6 +429,25 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
     navigator.clipboard.writeText(shareUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function generateInviteLink() {
+    if (!userId) return;
+    setInviteLoading(true);
+    const { data } = await supabase
+      .from("pack_invites")
+      .insert({ pack_id: parseInt(id), created_by: userId })
+      .select("token")
+      .single();
+    if (data?.token) setInviteUrl(`${window.location.origin}/invite/${data.token}`);
+    setInviteLoading(false);
+  }
+
+  function copyInviteLink() {
+    if (!inviteUrl) return;
+    navigator.clipboard.writeText(inviteUrl);
+    setInviteCopied(true);
+    setTimeout(() => setInviteCopied(false), 2000);
   }
 
   // ── Remap helpers for filtered study modes ───────────────────────
@@ -527,6 +559,13 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                     <button onClick={() => setEditMode(true)}
                       className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>Edit</button>
+                    {isOwner && (
+                      <button onClick={() => setShowInvite((v) => !v)}
+                        className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
+                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                        👥 {memberCount > 0 ? memberCount : "Invite"}
+                      </button>
+                    )}
                     {shareUrl ? (
                       <button onClick={copyLink}
                         className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
@@ -573,6 +612,53 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
               <div className="mb-6 rounded-2xl p-4" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
                 <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>Share link</p>
                 <p className="text-sm break-all" style={{ color: S.accent }}>{shareUrl}</p>
+              </div>
+            )}
+
+            {/* Invite collaborators panel */}
+            {isOwner && showInvite && !editMode && (
+              <div className="mb-6 rounded-2xl p-5 space-y-3" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-semibold" style={{ color: S.text }}>Invite collaborators</p>
+                    <p className="text-xs mt-0.5" style={{ color: S.muted }}>
+                      {memberCount > 0 ? `${memberCount} member${memberCount !== 1 ? "s" : ""} studying this pack` : "Share this pack with friends or classmates"}
+                    </p>
+                  </div>
+                  {memberCount > 0 && (
+                    <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+                      style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                      👥 {memberCount} joined
+                    </div>
+                  )}
+                </div>
+
+                {!inviteUrl ? (
+                  <button onClick={generateInviteLink} disabled={inviteLoading}
+                    className="w-full rounded-xl py-2.5 text-sm font-medium transition disabled:opacity-50"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {inviteLoading ? "Generating..." : "Generate invite link"}
+                  </button>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="rounded-xl px-3 py-2.5 text-sm break-all" style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}>
+                      {inviteUrl}
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={copyInviteLink}
+                        className="flex-1 rounded-xl py-2.5 text-sm font-medium transition"
+                        style={{ background: inviteCopied ? "#0F2318" : S.primary, color: inviteCopied ? S.primary : S.primaryDark, border: inviteCopied ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
+                        {inviteCopied ? "✓ Copied!" : "Copy link"}
+                      </button>
+                      <button onClick={generateInviteLink}
+                        className="rounded-xl px-4 py-2.5 text-sm transition"
+                        style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                        New link
+                      </button>
+                    </div>
+                    <p className="text-xs" style={{ color: S.muted }}>Link expires in 7 days</p>
+                  </div>
+                )}
               </div>
             )}
 

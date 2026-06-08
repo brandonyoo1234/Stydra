@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, useState, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
 import { NavLogo } from "@/components/NavLogo";
 
-export default function AuthPage() {
+function AuthForm() {
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirect = searchParams.get("redirect");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState<"login" | "signup" | null>(null);
@@ -28,7 +30,7 @@ export default function AuthPage() {
       if (action === "login") {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) throw signInError;
-        router.push("/");
+        router.push(redirect ?? "/");
         return;
       }
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({ email, password });
@@ -165,5 +167,12 @@ export default function AuthPage() {
         )}
       </main>
     </div>
+  );
+}
+export default function AuthPage() {
+  return (
+    <Suspense>
+      <AuthForm />
+    </Suspense>
   );
 }

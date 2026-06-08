@@ -44,6 +44,7 @@ export default function Dashboard() {
   const [examInput, setExamInput] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
   const [hoveredExam, setHoveredExam] = useState<number | null>(null);
+  const [sharedPacks, setSharedPacks] = useState<Pack[]>([]);
 
   useEffect(() => {
     async function loadAll() {
@@ -51,16 +52,29 @@ export default function Dashboard() {
       if (!userData.user) return;
       setUserId(userData.user.id);
 
-      const [packsRes, examRes, progressRes] = await Promise.all([
+      const [packsRes, examRes, progressRes, membersRes] = await Promise.all([
         supabase.from("packs").select("*").eq("user_id", userData.user.id).order("created_at", { ascending: false }),
         supabase.from("exam_dates").select("*").eq("user_id", userData.user.id),
         supabase.from("card_progress").select("*").eq("user_id", userData.user.id),
+        supabase.from("pack_members").select("pack_id").eq("user_id", userData.user.id),
       ]);
 
       setPacks(packsRes.data ?? []);
       setFiltered(packsRes.data ?? []);
       setExamDates(examRes.data ?? []);
       setCardProgress(progressRes.data ?? []);
+
+      // Load packs shared with this user
+      const sharedIds = (membersRes.data ?? []).map((m: { pack_id: number }) => m.pack_id);
+      if (sharedIds.length > 0) {
+        const { data: sharedData } = await supabase
+          .from("packs")
+          .select("*")
+          .in("id", sharedIds)
+          .order("created_at", { ascending: false });
+        setSharedPacks(sharedData ?? []);
+      }
+
       setLoading(false);
     }
     loadAll();
@@ -294,6 +308,39 @@ export default function Dashboard() {
             );
           })}
         </div>
+
+        {/* Shared with me */}
+        {sharedPacks.length > 0 && (
+          <div className="mt-12">
+            <div className="flex items-center gap-2 mb-5">
+              <h2 className="text-xl font-semibold tracking-tight">Shared with me</h2>
+              <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                {sharedPacks.length}
+              </span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {sharedPacks.map((pack) => (
+                <Link key={pack.id} href={`/pack/${pack.id}`}
+                  className="rounded-2xl p-5 flex flex-col gap-2 transition group"
+                  style={{ background: S.surface, border: `1px solid ${S.border}` }}
+                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
+                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg">👥</span>
+                    <span className="text-xs font-medium rounded-full px-2 py-0.5"
+                      style={{ background: "#0F2318", color: S.primary, border: `1px solid ${S.primary}` }}>
+                      Shared
+                    </span>
+                  </div>
+                  <h3 className="font-semibold truncate group-hover:text-emerald-400 transition"
+                    style={{ color: S.text }}>{pack.title}</h3>
+                  <p className="text-sm" style={{ color: S.muted }}>{pack.flashcards.length} flashcards</p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );
