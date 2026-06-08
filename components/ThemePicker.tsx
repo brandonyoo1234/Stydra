@@ -15,7 +15,7 @@ export function ThemePicker() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Switch theme"
-        className="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition"
+        className="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition cursor-pointer"
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
@@ -54,7 +54,7 @@ export function ThemePicker() {
                     setTheme(key);
                     setOpen(false);
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition"
+                  className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition cursor-pointer"
                   style={{
                     background: active ? "var(--bg)" : "transparent",
                     color: active ? t.primary : "var(--muted)",

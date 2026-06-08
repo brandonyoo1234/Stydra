@@ -88,12 +88,12 @@
   box-sizing: border-box;
 }
 
-button, [role="button"] {
-  cursor: pointer;
+button:not(:disabled), [role="button"] {
+  cursor: pointer !important;
 }
 
 a {
-  cursor: pointer;
+  cursor: pointer !important;
 }
 
 html {
