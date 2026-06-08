@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { logStudySession } from "@/lib/streak";
 import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
+import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 
@@ -362,6 +363,8 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
       const filtered = prev.filter((p) => p.card_index !== cardIndex);
       return [...filtered, { card_index: cardIndex, ease, review_count: reviewCount, next_review: nextReview }];
     });
+
+    incrementReviewedToday(1);
   }
 
   // ── Exam date (set from pack page) ──────────────────────────────

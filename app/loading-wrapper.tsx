@@ -310,9 +310,9 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
 /** Mobile bottom nav bar */
 const NAV_ITEMS = [
   { href: "/dashboard", icon: "🏠", label: "Home" },
+  { href: "/review", icon: "⚡", label: "Review" },
   { href: "/upload", icon: "✨", label: "Create" },
   { href: "/quiz", icon: "🧠", label: "Quiz" },
-  { href: "/deepdive", icon: "📖", label: "Deep Dive" },
 ];
 
 function BottomNav({

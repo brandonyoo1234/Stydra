@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { getStreak } from "@/lib/streak";
+import { ACHIEVEMENTS, isUnlocked, achievementProgress, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 
@@ -43,6 +44,8 @@ export default function ProfilePage() {
   const [totalCards, setTotalCards] = useState(0);
   const [xp, setXp] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [mastered, setMastered] = useState(0);
+  const [sharedJoined, setSharedJoined] = useState(0);
   const [plan, setPlan] = useState("free");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -86,6 +89,15 @@ export default function ProfilePage() {
 
       const currentStreak = await getStreak(uid);
       setStreak(currentStreak);
+
+      // Mastery + collaboration for achievements
+      const [progressRes, membersRes] = await Promise.all([
+        supabase.from("card_progress").select("ease").eq("user_id", uid).eq("ease", "easy"),
+        supabase.from("pack_members").select("id").eq("user_id", uid),
+      ]);
+      setMastered(progressRes.data?.length ?? 0);
+      setSharedJoined(membersRes.data?.length ?? 0);
+
       setLoading(false);
     }
     load();
@@ -257,6 +269,56 @@ export default function ProfilePage() {
                 ))}
               </div>
             </div>
+
+            {/* Achievements */}
+            {(() => {
+              const stats: AchievementStats = { packs, totalCards, mastered, streak, xp, sharedJoined };
+              const unlocked = unlockedCount(stats);
+              return (
+                <div className="mt-6 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="font-semibold" style={{ color: S.text }}>Achievements</h2>
+                    <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                      style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                      {unlocked}/{ACHIEVEMENTS.length} unlocked
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {ACHIEVEMENTS.map((a) => {
+                      const done = isUnlocked(a, stats);
+                      const prog = achievementProgress(a, stats);
+                      return (
+                        <div key={a.id} className="rounded-2xl p-4 flex flex-col gap-2"
+                          style={{
+                            background: done ? "#0F2318" : S.bg,
+                            border: `1px solid ${done ? S.primary : S.border}`,
+                            opacity: done ? 1 : 0.7,
+                          }}>
+                          <div className="flex items-center gap-2">
+                            <span className="text-2xl leading-none" style={{ filter: done ? "none" : "grayscale(1)" }}>
+                              {done ? a.icon : "🔒"}
+                            </span>
+                            {done && <span className="ml-auto text-xs font-medium" style={{ color: S.primary }}>✓</span>}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold leading-tight" style={{ color: done ? S.text : S.muted }}>{a.title}</p>
+                            <p className="text-xs mt-0.5 leading-tight" style={{ color: S.muted }}>{a.desc}</p>
+                          </div>
+                          {!done && (
+                            <div className="mt-auto">
+                              <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
+                                <div className="h-1.5 rounded-full transition-all" style={{ width: `${prog}%`, background: S.primary }} />
+                              </div>
+                              <p className="text-[10px] mt-1" style={{ color: S.muted }}>{prog}%</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {plan !== "max" && (
               <div className="mt-6 rounded-2xl p-6" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>

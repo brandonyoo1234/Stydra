@@ -7,8 +7,12 @@ import { createClient } from "@supabase/supabase-js";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
 import { getStreak } from "@/lib/streak";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
+import { getReviewedToday, claimMilestoneOnce, STREAK_MILESTONES } from "@/lib/daily";
+import { ACHIEVEMENTS, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { Confetti } from "@/components/Confetti";
+import { ProgressRing } from "@/components/ProgressRing";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -49,6 +53,9 @@ export default function Dashboard() {
   const [sharedPacks, setSharedPacks] = useState<Pack[]>([]);
   const [streak, setStreak] = useState(0);
   const [firstName, setFirstName] = useState<string>("");
+  const [reviewedToday, setReviewedToday] = useState(0);
+  const [confetti, setConfetti] = useState(false);
+  const [milestone, setMilestone] = useState<number | null>(null);
 
   useEffect(() => {
     async function loadAll() {
@@ -72,6 +79,13 @@ export default function Dashboard() {
       setStreak(streakVal ?? 0);
       const uname = profileRes.data?.username || userData.user.email?.split("@")[0] || "";
       setFirstName(uname.charAt(0).toUpperCase() + uname.slice(1));
+
+      // Daily progress + milestone celebration
+      setReviewedToday(getReviewedToday());
+      if (streakVal && STREAK_MILESTONES.includes(streakVal) && claimMilestoneOnce(streakVal)) {
+        setMilestone(streakVal);
+        setConfetti(true);
+      }
 
       // Load packs shared with this user
       const sharedIds = (membersRes.data ?? []).map((m: { pack_id: number }) => m.pack_id);
@@ -148,6 +162,22 @@ export default function Dashboard() {
   // First pack with cards due today (for the "Study now" CTA target)
   const nextDuePack = packs.find((p) => getDueCount(p.id) > 0);
 
+  // Daily goal — clearing today's due queue. Ring fills as you review.
+  const dailyGoal = Math.max(10, reviewedToday + totalDue);
+  const goalProgress = Math.min(100, Math.round((reviewedToday / dailyGoal) * 100));
+  const goalMet = reviewedToday >= dailyGoal && dailyGoal > 0;
+
+  // Achievement stats (durable, derived)
+  const achStats: AchievementStats = {
+    packs: packs.length,
+    totalCards,
+    mastered: masteredCount,
+    streak,
+    xp,
+    sharedJoined: sharedPacks.length,
+  };
+  const achUnlocked = unlockedCount(achStats);
+
   const greeting = (() => {
     const h = new Date().getHours();
     if (h < 12) return "Good morning";
@@ -166,6 +196,38 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+      <Confetti fire={confetti} onDone={() => setConfetti(false)} />
+
+      {/* Streak milestone celebration modal */}
+      {milestone !== null && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-6"
+          style={{ background: "rgba(0,0,0,0.6)" }} onClick={() => setMilestone(null)}>
+          <div className="rounded-3xl p-8 max-w-sm w-full text-center relative overflow-hidden"
+            style={{ background: S.surface, border: `1px solid ${S.primary}` }}
+            onClick={(e) => e.stopPropagation()}>
+            <div className="absolute inset-0 pointer-events-none"
+              style={{ background: "radial-gradient(circle at 50% 0%, rgba(16,185,129,0.25), transparent 65%)" }} />
+            <div className="relative">
+              <div className="text-6xl mb-3">🔥</div>
+              <h2 className="text-2xl font-bold tracking-tight" style={{ color: S.text }}>
+                {milestone}-day streak!
+              </h2>
+              <p className="mt-2 text-sm" style={{ color: S.muted }}>
+                {milestone >= 100 ? "You're in the top 1% of learners. Legendary discipline." :
+                 milestone >= 30 ? "A full month of showing up. This is how mastery is built." :
+                 milestone >= 7 ? "A whole week strong. The habit is forming." :
+                 "You're building momentum. Keep it going!"}
+              </p>
+              <button onClick={() => setMilestone(null)}
+                className="btn-glow mt-6 w-full rounded-full py-3 text-sm font-semibold"
+                style={{ background: S.primary, color: S.primaryDark }}>
+                Keep the streak alive →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={36} />
@@ -180,38 +242,72 @@ export default function Dashboard() {
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {/* ── Welcome-back hero ─────────────────────────────────── */}
         {!loading && packs.length > 0 && (
-          <div className="mb-8 rounded-3xl p-5 sm:p-7 relative overflow-hidden"
+          <div className="mb-6 rounded-3xl p-5 sm:p-7 relative overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="absolute inset-0 pointer-events-none"
               style={{ background: "radial-gradient(circle at 0% 0%, rgba(16,185,129,0.10), transparent 55%)" }} />
-            <div className="relative flex flex-col lg:flex-row lg:items-center gap-5 lg:gap-8">
-              {/* Greeting + streak */}
-              <div className="flex-1 min-w-0">
+
+            <div className="relative flex flex-col lg:flex-row gap-6 lg:gap-8">
+              {/* Daily goal ring */}
+              <div className="flex items-center gap-5 lg:flex-col lg:items-center lg:justify-center shrink-0">
+                <ProgressRing progress={goalProgress} size={128} stroke={11}>
+                  <span className="text-3xl leading-none">{goalMet ? "🎉" : "🎯"}</span>
+                  <p className="text-lg font-bold leading-tight mt-1" style={{ color: S.text }}>
+                    {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{dailyGoal}</span>
+                  </p>
+                  <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>today</p>
+                </ProgressRing>
+              </div>
+
+              {/* Greeting + streak + status */}
+              <div className="flex-1 min-w-0 flex flex-col justify-center">
                 <p className="text-sm" style={{ color: S.muted }}>
                   {greeting}{firstName ? `, ${firstName}` : ""} 👋
                 </p>
-                <div className="mt-1.5 flex items-center gap-3 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <span className="text-3xl sm:text-4xl leading-none" style={{ filter: streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
-                    <div>
-                      <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
-                        {streak} <span className="text-base font-semibold" style={{ color: S.muted }}>day{streak !== 1 ? "s" : ""}</span>
-                      </p>
-                      <p className="text-xs mt-0.5" style={{ color: S.muted }}>study streak</p>
-                    </div>
-                  </div>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <span className="text-3xl sm:text-4xl leading-none"
+                    style={{ filter: streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
+                  <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
+                    {streak} <span className="text-base font-semibold" style={{ color: S.muted }}>day{streak !== 1 ? "s" : ""}</span>
+                  </p>
                 </div>
-                <p className="mt-3 text-sm" style={{ color: totalDue > 0 ? S.accent : S.muted }}>
-                  {totalDue > 0
-                    ? `📌 ${totalDue} card${totalDue !== 1 ? "s" : ""} due today — study now to keep your streak alive.`
-                    : streak > 0
-                      ? "✓ All caught up. Come back tomorrow to keep your streak going."
-                      : "Study any pack today to start a streak."}
+                <p className="mt-3 text-sm max-w-md" style={{ color: goalMet ? S.primary : totalDue > 0 ? S.accent : S.muted }}>
+                  {goalMet
+                    ? "✓ Daily goal smashed. Your streak is locked in for today."
+                    : totalDue > 0
+                      ? `${totalDue} card${totalDue !== 1 ? "s" : ""} due. Clear them to hit today's goal and protect your streak.`
+                      : streak > 0
+                        ? "All caught up — come back tomorrow to keep your streak going."
+                        : "Study any pack today to start your streak."}
                 </p>
+
+                {/* CTAs */}
+                <div className="mt-4 flex flex-wrap gap-2.5">
+                  {totalDue > 0 ? (
+                    <Link href="/review"
+                      className="btn-glow rounded-full px-6 py-3 text-sm font-semibold transition"
+                      style={{ background: S.primary, color: S.primaryDark }}>
+                      ⚡ Daily Review · {totalDue}
+                    </Link>
+                  ) : (
+                    <Link href="/upload"
+                      className="rounded-full px-6 py-3 text-sm font-semibold transition"
+                      style={{ background: S.primary, color: S.primaryDark }}>
+                      + New pack
+                    </Link>
+                  )}
+                  {nextDuePack && (
+                    <Link href={`/pack/${nextDuePack.id}`}
+                      className="rounded-full px-5 py-3 text-sm font-medium transition"
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      Jump to a pack
+                    </Link>
+                  )}
+                </div>
               </div>
 
               {/* Level progress */}
-              <div className="lg:w-72 shrink-0 rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+              <div className="lg:w-60 shrink-0 rounded-2xl p-4 self-center w-full" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
                     <span>{level.emoji}</span> {level.name}
@@ -228,37 +324,62 @@ export default function Dashboard() {
                     : "Max level reached 👑"}
                 </p>
               </div>
-
-              {/* Primary CTA */}
-              {nextDuePack ? (
-                <Link href={`/pack/${nextDuePack.id}`}
-                  className="btn-glow shrink-0 rounded-2xl px-6 py-4 text-center font-semibold transition"
-                  style={{ background: S.primary, color: S.primaryDark }}>
-                  <span className="block text-base">Study now</span>
-                  <span className="block text-xs font-medium opacity-80">{totalDue} due</span>
-                </Link>
-              ) : (
-                <Link href="/upload"
-                  className="shrink-0 rounded-2xl px-6 py-4 text-center font-semibold transition"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  <span className="block text-base">+ New pack</span>
-                  <span className="block text-xs font-medium" style={{ color: S.muted }}>Keep learning</span>
-                </Link>
-              )}
             </div>
 
             {/* Quick stats strip */}
-            <div className="relative mt-5 pt-4 grid grid-cols-3 gap-3" style={{ borderTop: `1px solid ${S.border}` }}>
+            <div className="relative mt-5 pt-4 grid grid-cols-4 gap-3" style={{ borderTop: `1px solid ${S.border}` }}>
               {[
                 { label: "Packs", value: packs.length },
-                { label: "Cards mastered", value: masteredCount },
+                { label: "Mastered", value: masteredCount },
                 { label: "Total cards", value: totalCards },
+                { label: "Badges", value: `${achUnlocked}/${ACHIEVEMENTS.length}` },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
-                  <p className="text-xl sm:text-2xl font-bold" style={{ color: S.text }}>{stat.value}</p>
-                  <p className="text-xs" style={{ color: S.muted }}>{stat.label}</p>
+                  <p className="text-lg sm:text-2xl font-bold" style={{ color: S.text }}>{stat.value}</p>
+                  <p className="text-[11px] sm:text-xs" style={{ color: S.muted }}>{stat.label}</p>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── Achievements strip ────────────────────────────────── */}
+        {!loading && packs.length > 0 && (
+          <div className="mb-8 rounded-3xl p-5 relative overflow-hidden"
+            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold" style={{ color: S.text }}>Achievements</h2>
+                <span className="rounded-full px-2 py-0.5 text-xs font-medium"
+                  style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                  {achUnlocked}/{ACHIEVEMENTS.length}
+                </span>
+              </div>
+              <Link href="/profile" className="text-xs font-medium transition" style={{ color: S.accent }}>
+                View all →
+              </Link>
+            </div>
+            <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+              {ACHIEVEMENTS.map((a) => {
+                const unlocked = isUnlocked(a, achStats);
+                return (
+                  <div key={a.id}
+                    title={`${a.title} — ${a.desc}`}
+                    className="shrink-0 w-16 sm:w-20 rounded-2xl p-2.5 flex flex-col items-center gap-1 text-center transition"
+                    style={{
+                      background: unlocked ? "#0F2318" : S.bg,
+                      border: `1px solid ${unlocked ? S.primary : S.border}`,
+                      opacity: unlocked ? 1 : 0.55,
+                    }}>
+                    <span className="text-2xl leading-none" style={{ filter: unlocked ? "none" : "grayscale(1)" }}>
+                      {unlocked ? a.icon : "🔒"}
+                    </span>
+                    <span className="text-[9px] leading-tight font-medium" style={{ color: unlocked ? S.accent : S.muted }}>
+                      {a.title}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
