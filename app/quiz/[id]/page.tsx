@@ -118,7 +118,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
-      <nav className="mx-auto flex max-w-3xl items-center justify-between px-6 py-6">
+      <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
           <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
@@ -129,7 +129,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
+      <main className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>Loading...</p>}
 
         {/* Start screen */}

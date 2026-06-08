@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 
@@ -51,6 +53,7 @@ function renderAssistantMessage(content: string) {
   );
 }
 
+/** Desktop right sidebar (hidden on mobile) */
 function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (v: boolean) => void }) {
   const [messages, setMessages] = useState<Message[]>([
     { role: "assistant", content: "Hey! I'm your Stydra AI tutor. Ask me anything about your study material!" }
@@ -64,20 +67,9 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
     async function loadPacks() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("plan")
-        .eq("user_id", userData.user.id)
-        .single();
-
-      const userPlan = profile?.plan ?? "free";
-      if (userPlan === "free") return;
-
-      const { data } = await supabase
-        .from("packs")
-        .select("id, title, flashcards")
-        .eq("user_id", userData.user.id);
+      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", userData.user.id).single();
+      if ((profile?.plan ?? "free") === "free") return;
+      const { data } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
       setPacks(data ?? []);
     }
     loadPacks();
@@ -104,15 +96,10 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
   }
 
   return (
-    <div className="fixed top-0 right-0 h-full z-30 flex flex-col transition-all duration-300"
-      style={{
-        width: collapsed ? "48px" : "320px",
-        background: S.surface,
-        borderLeft: `1px solid ${S.border}`,
-      }}>
+    <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-300 hidden md:flex"
+      style={{ width: collapsed ? "48px" : "320px", background: S.surface, borderLeft: `1px solid ${S.border}` }}>
 
-      <button
-        onClick={() => setCollapsed(!collapsed)}
+      <button onClick={() => setCollapsed(!collapsed)}
         className="absolute -left-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full flex items-center justify-center z-10 text-xs transition"
         style={{ background: S.primary, color: S.primaryDark, border: `1px solid ${S.primaryDark}` }}>
         {collapsed ? "◀" : "▶"}
@@ -120,12 +107,9 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
 
       {!collapsed && (
         <>
-          <div className="flex items-center gap-2 px-4 py-3 shrink-0"
-            style={{ borderBottom: `1px solid ${S.border}` }}>
+          <div className="flex items-center gap-2 px-4 py-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
             <div className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0"
-              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
-              🎓
-            </div>
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>🎓</div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold truncate" style={{ color: S.text }}>AI Tutor</p>
               <p className="text-xs truncate" style={{ color: S.muted }}>
@@ -134,7 +118,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-2">
+          <div className="flex-1 overflow-y-auto p-3 space-y-2 no-scrollbar">
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className="max-w-[90%] rounded-2xl px-3 py-2"
@@ -143,9 +127,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
                     color: msg.role === "user" ? S.primaryDark : S.text,
                     border: msg.role === "assistant" ? `1px solid ${S.border}` : "none",
                   }}>
-                  {msg.role === "assistant"
-                    ? renderAssistantMessage(msg.content)
-                    : <p className="text-xs">{msg.content}</p>}
+                  {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-xs">{msg.content}</p>}
                 </div>
               </div>
             ))}
@@ -153,9 +135,9 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
               <div className="flex justify-start">
                 <div className="rounded-2xl px-3 py-2" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                   <div className="flex gap-1 items-center h-3">
-                    <div className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: "0ms" }} />
-                    <div className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: "150ms" }} />
-                    <div className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: "300ms" }} />
+                    {[0, 150, 300].map((d) => (
+                      <div key={d} className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: `${d}ms` }} />
+                    ))}
                   </div>
                 </div>
               </div>
@@ -168,9 +150,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
               {["Quiz me", "Summarize my packs", "What should I focus on?"].map((s) => (
                 <button key={s} onClick={() => setInput(s)}
                   className="rounded-full px-2.5 py-1 text-xs transition"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  {s}
-                </button>
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>{s}</button>
               ))}
             </div>
           )}
@@ -185,20 +165,196 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
               <button onClick={sendMessage} disabled={loading || !input.trim()}
                 className="rounded-xl px-3 py-2 text-xs font-medium disabled:opacity-50 transition"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                →
-              </button>
+                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>→</button>
             </div>
           </div>
         </>
       )}
 
       {collapsed && (
-        <div className="flex flex-col items-center justify-center h-full">
-          <span className="text-lg">🎓</span>
-        </div>
+        <div className="flex flex-col items-center justify-center h-full"><span className="text-lg">🎓</span></div>
       )}
     </div>
+  );
+}
+
+/** Mobile AI tutor — bottom sheet */
+function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [messages, setMessages] = useState<Message[]>([
+    { role: "assistant", content: "Hey! I'm your Stydra AI tutor. Ask me anything about your study material!" }
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [packs, setPacks] = useState<Pack[]>([]);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    async function loadPacks() {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) return;
+      const { data } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
+      setPacks(data ?? []);
+    }
+    loadPacks();
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => inputRef.current?.focus(), 300);
+      bottomRef.current?.scrollIntoView();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  async function sendMessage() {
+    if (!input.trim() || loading) return;
+    const userMessage = input.trim();
+    setInput("");
+    setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
+    setLoading(true);
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+      body: JSON.stringify({ message: userMessage, packs }),
+    });
+    const data = await res.json();
+    setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
+    setLoading(false);
+  }
+
+  return (
+    <>
+      {/* Backdrop */}
+      {open && <div className="fixed inset-0 z-40 bg-black/60 md:hidden" onClick={onClose} />}
+
+      {/* Sheet */}
+      <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden flex flex-col transition-transform duration-300 rounded-t-2xl overflow-hidden"
+        style={{
+          transform: open ? "translateY(0)" : "translateY(100%)",
+          background: S.surface,
+          borderTop: `1px solid ${S.border}`,
+          height: "70dvh",
+          paddingBottom: "env(safe-area-inset-bottom)",
+        }}>
+
+        {/* Handle + header */}
+        <div className="flex items-center gap-3 px-4 pt-3 pb-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
+          <div className="mx-auto w-8 h-1 rounded-full absolute top-2 left-1/2 -translate-x-1/2" style={{ background: S.border }} />
+          <div className="h-8 w-8 rounded-full flex items-center justify-center text-base shrink-0 mt-2"
+            style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>🎓</div>
+          <div className="flex-1 mt-2">
+            <p className="text-sm font-semibold" style={{ color: S.text }}>AI Tutor</p>
+          </div>
+          <button onClick={onClose} className="mt-2 h-8 w-8 flex items-center justify-center rounded-full text-sm"
+            style={{ background: S.bg, color: S.muted }}>✕</button>
+        </div>
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-3 space-y-2 scroll-touch no-scrollbar">
+          {messages.map((msg, i) => (
+            <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+              <div className="max-w-[85%] rounded-2xl px-3 py-2"
+                style={{
+                  background: msg.role === "user" ? S.primary : S.bg,
+                  color: msg.role === "user" ? S.primaryDark : S.text,
+                  border: msg.role === "assistant" ? `1px solid ${S.border}` : "none",
+                }}>
+                {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-sm">{msg.content}</p>}
+              </div>
+            </div>
+          ))}
+          {loading && (
+            <div className="flex justify-start">
+              <div className="rounded-2xl px-3 py-2" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                <div className="flex gap-1 items-center h-4">
+                  {[0, 150, 300].map((d) => (
+                    <div key={d} className="h-2 w-2 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: `${d}ms` }} />
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Quick prompts */}
+        {messages.length === 1 && (
+          <div className="px-3 pb-2 flex gap-1.5 flex-wrap shrink-0">
+            {["Quiz me", "Summarize my packs", "What should I focus on?"].map((s) => (
+              <button key={s} onClick={() => setInput(s)}
+                className="rounded-full px-3 py-1.5 text-xs"
+                style={{ border: `1px solid ${S.border}`, color: S.accent }}>{s}</button>
+            ))}
+          </div>
+        )}
+
+        {/* Input */}
+        <div className="px-3 pb-3 pt-2 shrink-0" style={{ borderTop: `1px solid ${S.border}` }}>
+          <div className="flex gap-2">
+            <input ref={inputRef} type="text" value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+              placeholder="Ask anything..."
+              className="flex-1 rounded-xl px-3 py-3 text-sm outline-none"
+              style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+            <button onClick={sendMessage} disabled={loading || !input.trim()}
+              className="rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50 transition"
+              style={{ background: S.primary, color: S.primaryDark }}>→</button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Mobile bottom nav bar */
+const NAV_ITEMS = [
+  { href: "/dashboard", icon: "🏠", label: "Home" },
+  { href: "/upload", icon: "✨", label: "Create" },
+  { href: "/quiz", icon: "🧠", label: "Quiz" },
+  { href: "/deepdive", icon: "📖", label: "Deep Dive" },
+];
+
+function BottomNav({
+  loggedIn, plan, onTutorOpen,
+}: { loggedIn: boolean; plan: string; onTutorOpen: () => void }) {
+  const pathname = usePathname();
+  if (!loggedIn) return null;
+
+  // Don't show on auth / onboarding / landing
+  if (!pathname || ["/", "/auth", "/onboarding"].some((p) => pathname === p)) return null;
+
+  const showTutor = plan !== "free";
+
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-30 md:hidden bottom-nav"
+      style={{ background: S.surface, borderTop: `1px solid ${S.border}` }}>
+      <div className={`grid ${showTutor ? "grid-cols-5" : "grid-cols-4"} h-14`}>
+        {NAV_ITEMS.map((item) => {
+          const active = pathname === item.href || pathname.startsWith(item.href + "/");
+          return (
+            <Link key={item.href} href={item.href}
+              className="flex flex-col items-center justify-center gap-0.5 transition-opacity"
+              style={{ opacity: active ? 1 : 0.5 }}>
+              <span className="text-xl leading-none">{item.icon}</span>
+              <span className="text-[10px]" style={{ color: active ? S.primary : S.muted }}>{item.label}</span>
+            </Link>
+          );
+        })}
+        {showTutor && (
+          <button onClick={onTutorOpen}
+            className="flex flex-col items-center justify-center gap-0.5"
+            style={{ opacity: 0.7 }}>
+            <span className="text-xl leading-none">🎓</span>
+            <span className="text-[10px]" style={{ color: S.muted }}>Tutor</span>
+          </button>
+        )}
+      </div>
+    </nav>
   );
 }
 
@@ -207,26 +363,23 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   const [loggedIn, setLoggedIn] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [plan, setPlan] = useState("free");
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 600);
     supabase.auth.getUser().then(async ({ data }) => {
       setLoggedIn(!!data.user);
       if (data.user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("plan")
-          .eq("user_id", data.user.id)
-          .single();
+        const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", data.user.id).single();
         setPlan(profile?.plan ?? "free");
       }
     });
-    const handleOpen = () => setCollapsed(false);
-    window.addEventListener("open-ai-tutor", handleOpen);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("open-ai-tutor", handleOpen);
+    const handleOpen = () => {
+      setCollapsed(false);
+      setMobileSheetOpen(true);
     };
+    window.addEventListener("open-ai-tutor", handleOpen);
+    return () => { clearTimeout(timer); window.removeEventListener("open-ai-tutor", handleOpen); };
   }, []);
 
   const showSidebar = loggedIn && plan !== "free";
@@ -234,14 +387,21 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   return (
     <>
       {loading && <LoadingScreen />}
-      <div style={{
-        opacity: loading ? 0 : 1,
-        transition: "opacity 0.3s ease",
-        marginRight: showSidebar ? (collapsed ? "48px" : "320px") : "0px",
-      }}>
+      <div
+        className={`main-content${loggedIn ? " has-bottom-nav" : ""}`}
+        style={{
+          opacity: loading ? 0 : 1,
+          transition: "opacity 0.3s ease",
+          marginRight: showSidebar ? (collapsed ? "48px" : "320px") : "0px",
+        }}>
         {children}
       </div>
+      {/* Desktop sidebar */}
       {!loading && showSidebar && <AISidebar collapsed={collapsed} setCollapsed={setCollapsed} />}
+      {/* Mobile bottom sheet */}
+      {!loading && showSidebar && <MobileAISheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} />}
+      {/* Mobile bottom nav */}
+      {!loading && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
     </>
   );
 }

@@ -125,10 +125,10 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <Image src="/logo.png" alt="Stydra" width={36} height={36} className="rounded-md" />
+          <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/upload" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -136,21 +136,22 @@ export default function Dashboard() {
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-6xl px-6 pb-24 pt-8">
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <h1 className="text-3xl font-semibold tracking-tight">My packs</h1>
-          <div className="flex items-center gap-3">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">My packs</h1>
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
             {totalDue > 0 && (
-              <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+              <div className="flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 text-xs font-medium"
                 style={{ background: "#0F1F2E", border: "1px solid #38BDF8", color: "#38BDF8" }}>
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
                   <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
                 </span>
-                {totalDue} cards due today
+                <span className="hidden sm:inline">{totalDue} cards due today</span>
+                <span className="sm:hidden">{totalDue} due</span>
               </div>
             )}
-            <span className="text-sm" style={{ color: S.muted }}>{packs.length} total</span>
+            <span className="text-xs sm:text-sm" style={{ color: S.muted }}>{packs.length} total</span>
           </div>
         </div>
 

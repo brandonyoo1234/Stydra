@@ -171,49 +171,49 @@ function StudyMode({
           style={{ width: `${((current + 1) / total) * 100}%`, background: S.primary }} />
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center px-6 gap-6">
+      <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 gap-5 sm:gap-6">
         {allDone && (
-          <div className="mb-4 rounded-2xl px-6 py-3 text-sm font-medium text-center"
+          <div className="mb-2 rounded-2xl px-5 py-3 text-sm font-medium text-center"
             style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
             All cards rated! Keep reviewing or exit. 🎉
           </div>
         )}
 
         <button type="button" onClick={() => setFlipped((f) => !f)}
-          className="w-full max-w-xl h-72 [perspective:1200px] text-left">
+          className="w-full max-w-xl h-56 sm:h-72 [perspective:1200px] text-left">
           <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
             style={{ border: `1px solid ${S.border}` }}>
-            <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-8 [backface-visibility:hidden]"
+            <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden]"
               style={{ background: S.surface }}>
               <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
-              <p className="text-xl font-medium leading-relaxed text-center" style={{ color: S.text }}>{card.question}</p>
-              <span className="text-xs text-center" style={{ color: S.muted }}>Press Space or tap to flip</span>
+              <p className="text-base sm:text-xl font-medium leading-relaxed text-center" style={{ color: S.text }}>{card.question}</p>
+              <span className="text-xs text-center" style={{ color: S.muted }}>Tap to flip</span>
             </div>
-            <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+            <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
               style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
               <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
-              <p className="text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>
+              <p className="text-base sm:text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>
               <span className="text-xs text-center" style={{ color: S.muted }}>Rate how well you knew this</span>
             </div>
           </div>
         </button>
 
         {flipped ? (
-          <div className="flex gap-3 w-full max-w-xl">
+          <div className="flex gap-2 sm:gap-3 w-full max-w-xl">
             <button onClick={() => handleRate("hard")}
-              className="flex-1 rounded-full py-3 text-sm font-semibold transition"
+              className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
               style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>Hard</button>
             <button onClick={() => handleRate("medium")}
-              className="flex-1 rounded-full py-3 text-sm font-semibold transition"
+              className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
               style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium</button>
             <button onClick={() => handleRate("easy")}
-              className="flex-1 rounded-full py-3 text-sm font-semibold transition"
+              className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
               style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
           </div>
         ) : (
           <div className="flex items-center gap-6 w-full max-w-xl justify-between">
             <button onClick={goPrev} disabled={current === 0}
-              className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-30"
+              className="rounded-full px-5 py-3 text-sm font-medium transition disabled:opacity-30"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Prev</button>
             {progress && (
               <span className="text-xs" style={{ color: S.muted }}>
@@ -464,32 +464,32 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
         />
       )}
 
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="Stydra" width={40} height={40} className="rounded-md" />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <Image src="/logo.png" alt="Stydra" width={36} height={36} className="rounded-md" />
+          <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
+        <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
           ← My packs
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
+      <main className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>Loading pack...</p>}
         {!loading && !pack && <p className="text-sm" style={{ color: S.muted }}>Pack not found.</p>}
 
         {!loading && pack && (
           <>
             {/* ── Header ─────────────────────────────────────────── */}
-            <div className="flex items-start justify-between gap-4 mb-6">
-              <div className="flex-1">
+            <div className="flex items-start justify-between gap-3 mb-5">
+              <div className="flex-1 min-w-0">
                 {editMode ? (
                   <input value={title} onChange={(e) => setTitle(e.target.value)}
-                    className="text-3xl font-semibold tracking-tight bg-transparent outline-none w-full pb-1"
+                    className="text-2xl sm:text-3xl font-semibold tracking-tight bg-transparent outline-none w-full pb-1"
                     style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
                 ) : (
-                  <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight truncate">{title}</h1>
                 )}
                 <p className="text-sm mt-1" style={{ color: S.muted }}>
                   {flashcards.length} flashcards ·{" "}
@@ -505,40 +505,40 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                 {editMode ? (
                   <>
                     <button onClick={() => setEditMode(false)}
-                      className="rounded-full px-4 py-2 text-sm font-medium transition"
+                      className="rounded-full px-3 py-2 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>Cancel</button>
                     <button onClick={saveEdits} disabled={saving}
-                      className="rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-50"
+                      className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {saving ? "Saving..." : "Save changes"}
+                      {saving ? "Saving..." : "Save"}
                     </button>
                   </>
                 ) : (
                   <>
                     {flashcards.length > 0 && (
                       <button onClick={() => setStudyMode(true)}
-                        className="rounded-full px-4 py-2 text-sm font-medium transition"
+                        className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        Study mode
+                        Study
                       </button>
                     )}
                     <Link href={`/quiz/${id}`}
-                      className="rounded-full px-4 py-2 text-sm font-medium transition"
+                      className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      Quiz me
+                      Quiz
                     </Link>
                     <button onClick={() => setEditMode(true)}
-                      className="rounded-full px-4 py-2 text-sm font-medium transition"
+                      className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>Edit</button>
                     {shareUrl ? (
                       <button onClick={copyLink}
-                        className="rounded-full px-4 py-2 text-sm font-medium transition"
+                        className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        {copied ? "Copied!" : "Copy link"}
+                        {copied ? "Copied!" : "Share"}
                       </button>
                     ) : (
                       <button onClick={generateShareLink} disabled={sharing}
-                        className="rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-50"
+                        className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50 hidden sm:block"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                         {sharing ? "..." : "Share"}
                       </button>

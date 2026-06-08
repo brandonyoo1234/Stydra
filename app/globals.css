@@ -177,3 +177,49 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ── iOS / PWA safe-area helpers ──────────────────────────── */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* Bottom nav bar — shown only on mobile */
+.bottom-nav {
+  padding-bottom: calc(0.5rem + var(--safe-bottom));
+}
+
+/* Main content padding when bottom nav is present */
+.has-bottom-nav {
+  padding-bottom: calc(4.5rem + var(--safe-bottom));
+}
+
+/* Prevent zoom on input focus on iOS */
+@media (max-width: 768px) {
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* Smooth scrolling on iOS */
+.scroll-touch {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* On mobile, the AI sidebar is a bottom sheet — remove desktop margin offset */
+@media (max-width: 767px) {
+  .main-content {
+    margin-right: 0 !important;
+  }
+}
+
+/* Hide scrollbar on mobile chat */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

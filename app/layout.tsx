@@ -11,6 +11,13 @@ const geist = Geist({
 export const metadata: Metadata = {
   title: "Stydra",
   description: "The last study app you'll ever need.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Stydra",
+  },
+  formatDetection: { telephone: false },
   icons: {
     icon: [
       { url: "/favicon.ico" },
@@ -32,6 +39,11 @@ export default function RootLayout({
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/logo.png" type="image/png" />
         <link rel="apple-touch-icon" href="/logo.png" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="theme-color" content="#0A1510" />
       </head>
       <body className="min-h-full flex flex-col" style={{ background: "#0A1510", color: "#F0FDF4" }}>
         <LoadingWrapper>{children}</LoadingWrapper>

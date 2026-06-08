@@ -1,0 +1,26 @@
+{
+  "name": "Stydra",
+  "short_name": "Stydra",
+  "description": "Turn your notes into flashcards, quizzes, and a study plan — in seconds.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#0A1510",
+  "theme_color": "#10B981",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["education", "productivity"],
+  "screenshots": []
+}
