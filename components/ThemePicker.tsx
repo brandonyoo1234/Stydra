@@ -4,7 +4,7 @@ import { useState } from "react";
 import { THEMES, type ThemeName } from "@/lib/themes";
 import { useTheme } from "@/app/theme-provider";
 
-export function ThemePicker() {
+export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const current = THEMES[theme];
@@ -35,10 +35,10 @@ export function ThemePicker() {
         <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
       )}
 
-      {/* Popover */}
+      {/* Popover — opens upward in the bottom nav so it isn't pushed off-screen */}
       {open && (
         <div
-          className="absolute right-0 top-10 z-50 w-44 rounded-2xl p-1.5 shadow-xl"
+          className={`absolute right-0 z-50 w-44 rounded-2xl p-1.5 shadow-xl ${dropUp ? "bottom-12" : "top-10"}`}
           style={{
             background: "var(--surface)",
             border: "1px solid var(--border)",

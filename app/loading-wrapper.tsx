@@ -345,7 +345,7 @@ function BottomNav({
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-30 md:hidden bottom-nav"
       style={{ background: S.surface, borderTop: `1px solid ${S.border}` }}>
-      <div className={`grid grid-cols-${cols} h-14`}>
+      <div className="grid h-14" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {NAV_ITEMS.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           return (
@@ -365,9 +365,9 @@ function BottomNav({
             <span className="text-[10px]" style={{ color: S.muted }}>Tutor</span>
           </button>
         )}
-        {/* Theme switcher tab — mobile */}
+        {/* Theme switcher tab — mobile (popover opens upward) */}
         <div className="flex flex-col items-center justify-center gap-0.5">
-          <ThemePicker />
+          <ThemePicker dropUp />
         </div>
       </div>
     </nav>
@@ -418,9 +418,9 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {!loading && showSidebar && <MobileAISheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} />}
       {/* Mobile bottom nav */}
       {!loading && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
-      {/* Desktop: floating theme picker — only on inner pages (landing has its own in the nav) */}
+      {/* Desktop: floating theme picker, top-right */}
       {!loading && loggedIn && (
-        <div className="fixed top-4 z-40 hidden md:block"
+        <div className="fixed top-4 z-50 hidden md:block"
           style={{ right: showSidebar ? (collapsed ? "64px" : "336px") : "16px" }}>
           <ThemePicker />
         </div>
