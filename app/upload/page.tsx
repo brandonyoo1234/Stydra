@@ -128,28 +128,30 @@ export default function UploadPage() {
     if (uid) {
       const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", uid).single();
       const userPlan = profile?.plan ?? "free";
-      const { data: existingPacks } = await supabase.from("packs").select("id").eq("user_id", uid);
-      const packCount = existingPacks?.length ?? 0;
 
-      if (userPlan === "free" && packCount >= 3) {
-        setError("You've reached the free plan limit of 3 packs. Upgrade to Pro or Max for more.");
+      // Count generations this month from api_usage (not current packs), so the
+      // quota can't be reset by deleting packs — matches the server's check.
+      const thisMonth = new Date();
+      thisMonth.setDate(1);
+      thisMonth.setHours(0, 0, 0, 0);
+      const { count: usedThisMonth } = await supabase
+        .from("api_usage")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", uid)
+        .eq("route", "generate")
+        .gte("created_at", thisMonth.toISOString());
+      const used = usedThisMonth ?? 0;
+
+      if (userPlan === "free" && used >= 3) {
+        setError("You've used all 3 free packs this month. Upgrade to Pro or Max for more — your existing packs are safe.");
         setLoading(false);
         return;
       }
 
-      if (userPlan === "pro") {
-        const thisMonth = new Date();
-        thisMonth.setDate(1);
-        thisMonth.setHours(0, 0, 0, 0);
-        const { data: monthPacks } = await supabase.from("packs")
-          .select("id")
-          .eq("user_id", uid)
-          .gte("created_at", thisMonth.toISOString());
-        if ((monthPacks?.length ?? 0) >= 10) {
-          setError("You've reached the Pro plan limit of 10 packs this month. Upgrade to Max for unlimited packs.");
-          setLoading(false);
-          return;
-        }
+      if (userPlan === "pro" && used >= 10) {
+        setError("You've reached your 10 packs for this month on Pro. Upgrade to Max for unlimited packs.");
+        setLoading(false);
+        return;
       }
     }
 

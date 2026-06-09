@@ -33,6 +33,15 @@ const LIMITS: Record<RouteName, Limit> = {
   chat: { perMinute: 10, perMonth: 300 }, // AI tutor (Haiku — cheap, chatty)
 };
 
+// Plan-based monthly pack quota. Counted from api_usage (generations), NOT
+// from current pack count — so deleting packs can't reset it. Shared with the
+// client for accurate UI. Max relies on the fair-use cap above.
+export const PLAN_PACK_QUOTA: Record<string, number> = {
+  free: 3,
+  pro: 10,
+  max: Infinity,
+};
+
 export async function enforceRateLimit(
   req: Request,
   userId: string,
@@ -98,6 +107,66 @@ export async function enforceRateLimit(
   } catch {
     // Fail open — a limiter error must never block a paying user's request.
     return null;
+  }
+
+  return null;
+}
+
+/**
+ * Enforce the plan-based monthly pack quota (free 3, pro 10, max unlimited),
+ * counting generations from api_usage so deleting packs can't reset it.
+ * Call this in the generate route BEFORE enforceRateLimit (which logs usage).
+ */
+export async function enforceGenerateQuota(
+  req: Request,
+  userId: string
+): Promise<Response | null> {
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+
+  try {
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+      {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      }
+    );
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("plan")
+      .eq("user_id", userId)
+      .single();
+    const plan = profile?.plan ?? "free";
+    const quota = PLAN_PACK_QUOTA[plan] ?? PLAN_PACK_QUOTA.free;
+    if (!isFinite(quota)) return null; // max — fair-use cap handles it
+
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+
+    const { count } = await supabase
+      .from("api_usage")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("route", "generate")
+      .gte("created_at", monthStart.toISOString());
+
+    if ((count ?? 0) >= quota) {
+      return NextResponse.json(
+        {
+          error:
+            plan === "free"
+              ? "You've used all 3 free packs this month. Upgrade to Pro or Max for more — and don't worry, your existing packs are safe."
+              : "You've reached your 10 packs for this month on Pro. Upgrade to Max for unlimited packs.",
+        },
+        { status: 403 }
+      );
+    }
+  } catch {
+    return null; // fail open
   }
 
   return null;

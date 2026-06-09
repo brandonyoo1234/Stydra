@@ -1,9 +1,14 @@
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, enforceGenerateQuota } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   const { user, errorResponse } = await requireAuth(request);
   if (errorResponse) return errorResponse;
+
+  // Plan quota (free 3 / pro 10 / max unlimited) — counts generations, so
+  // deleting packs can't reset it. Must run before enforceRateLimit logs usage.
+  const quotaExceeded = await enforceGenerateQuota(request, user.id);
+  if (quotaExceeded) return quotaExceeded;
 
   const limited = await enforceRateLimit(request, user.id, "generate");
   if (limited) return limited;

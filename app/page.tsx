@@ -434,7 +434,7 @@ function FAQItem({ q, a }: { q: string; a: string }) {
 const plans = [
   {
     name: "Free", price: "$0", period: "forever", desc: "Try Stydra risk free", href: "/auth",
-    features: ["3 packs total", "10 flashcards per pack", "Study guide + key concepts", "Knowledge map", "XP and levels"],
+    features: ["3 packs per month", "10 flashcards per pack", "Study guide + key concepts", "Knowledge map", "XP and levels"],
     cta: "Get started free", highlight: false, trial: null,
   },
   {
