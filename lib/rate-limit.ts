@@ -22,13 +22,15 @@ type Limit = { perMinute: number; perMonth: number };
 
 // Per-route ceilings. perMonth is the hidden fair-use cap (applies to every
 // plan, including Max). perMinute stops burst/script abuse.
+// Numbers tuned conservatively for free-tier budgets — bump them up once
+// revenue justifies paid Anthropic/ElevenLabs plans.
 const LIMITS: Record<RouteName, Limit> = {
-  generate: { perMinute: 6, perMonth: 250 }, // study packs
-  podcast: { perMinute: 3, perMonth: 60 }, // ElevenLabs audio — pricier, tighter
-  solve: { perMinute: 8, perMonth: 400 }, // photo solver
-  deepdive: { perMinute: 6, perMonth: 200 },
-  quiz: { perMinute: 10, perMonth: 500 },
-  chat: { perMinute: 20, perMonth: 3000 }, // AI tutor — cheap, chatty
+  generate: { perMinute: 4, perMonth: 50 }, // study packs (Haiku, core feature)
+  podcast: { perMinute: 2, perMonth: 2 }, // ElevenLabs free ≈ 2 total — very tight
+  solve: { perMinute: 4, perMonth: 40 }, // photo solver (Opus — expensive)
+  deepdive: { perMinute: 4, perMonth: 40 },
+  quiz: { perMinute: 6, perMonth: 80 },
+  chat: { perMinute: 10, perMonth: 300 }, // AI tutor (Haiku — cheap, chatty)
 };
 
 export async function enforceRateLimit(
