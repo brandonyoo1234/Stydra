@@ -33,8 +33,44 @@ export default function PodcastPage() {
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  // Pick the most natural-sounding English voice the device offers.
+  function pickVoice(): SpeechSynthesisVoice | null {
+    if (typeof window === "undefined" || !window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices();
+    return (
+      voices.find((v) => /en[-_]US/i.test(v.lang) && /natural|google|samantha|zoe|aaron/i.test(v.name)) ||
+      voices.find((v) => /en[-_]US/i.test(v.lang)) ||
+      voices.find((v) => v.lang.startsWith("en")) ||
+      voices[0] ||
+      null
+    );
+  }
+
+  function speak(text: string) {
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      setError("Your browser doesn't support audio playback.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.0;
+    u.pitch = 1.0;
+    const v = pickVoice();
+    if (v) u.voice = v;
+    u.onboundary = (e) => setProgress(Math.min(99, Math.round((e.charIndex / text.length) * 100)));
+    u.onend = () => { setPlaying(false); setProgress(100); };
+    u.onerror = () => setPlaying(false);
+    utterRef.current = u;
+    window.speechSynthesis.speak(u);
+    setPlaying(true);
+  }
+
+  // Stop any narration when leaving the page.
+  useEffect(() => {
+    return () => { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); };
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -80,8 +116,7 @@ export default function PodcastPage() {
     setError(null);
     setPlaying(false);
     setProgress(0);
-    setAudioUrl(null);
-    if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 
     const notes = [
       ...pack.study_guide.map((s) => `${s.heading}: ${s.content}`),
@@ -99,22 +134,7 @@ export default function PodcastPage() {
       if (!res.ok) throw new Error(data.error ?? "Failed to generate");
       setScript(data.script);
       setPodcastsUsed((prev) => prev + 1);
-
-      const audioBlob = new Blob(
-        [Uint8Array.from(atob(data.audio), (c) => c.charCodeAt(0))],
-        { type: "audio/mpeg" }
-      );
-      const url = URL.createObjectURL(audioBlob);
-      setAudioUrl(url);
-
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => { setPlaying(false); setProgress(100); };
-      audio.ontimeupdate = () => {
-        if (audio.duration) setProgress(Math.round((audio.currentTime / audio.duration) * 100));
-      };
-      audio.play();
-      setPlaying(true);
+      speak(data.script);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setSelectedPack(null);
@@ -122,12 +142,21 @@ export default function PodcastPage() {
     setGenerating(false);
   }
 
-  function playScript() { if (!audioRef.current) return; audioRef.current.play(); setPlaying(true); }
-  function pauseScript() { audioRef.current?.pause(); setPlaying(false); }
+  function playScript() {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+      setPlaying(true);
+    } else if (script) {
+      speak(script);
+    }
+  }
+  function pauseScript() {
+    window.speechSynthesis?.pause();
+    setPlaying(false);
+  }
   function stopScript() {
-    if (!audioRef.current) return;
-    audioRef.current.pause();
-    audioRef.current.currentTime = 0;
+    window.speechSynthesis?.cancel();
     setPlaying(false);
     setProgress(0);
   }
@@ -135,7 +164,6 @@ export default function PodcastPage() {
     stopScript();
     setSelectedPack(null);
     setScript(null);
-    setAudioUrl(null);
     setProgress(0);
     setError(null);
   }
@@ -163,14 +191,14 @@ export default function PodcastPage() {
         <UpgradeWall
           feature="Podcast Recap"
           requiredPlan="max"
-          description="Turn your study packs into human-voiced audio recaps. Listen while walking, commuting, or relaxing. Available exclusively on the Max plan."
+          description="Turn your study packs into audio recaps you can listen to while walking, commuting, or relaxing. Available exclusively on the Max plan — with premium human-like voice coming soon."
         />
       ) : (
         <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
           <div className="mb-8">
             <h1 className="text-3xl font-semibold tracking-tight">Podcast Recap</h1>
             <p className="mt-2" style={{ color: S.muted }}>
-              Turn any study pack into a 2-3 minute human-voiced audio recap.
+              Turn any study pack into a 2-3 minute audio recap you can listen to anywhere.
             </p>
           </div>
 
@@ -225,7 +253,7 @@ export default function PodcastPage() {
                     <div className="text-2xl mb-2">🎧</div>
                     <p className="font-semibold" style={{ color: S.text }}>{pack.title}</p>
                     <p className="text-xs mt-1" style={{ color: S.muted }}>
-                      {pack.flashcards.length} flashcards · ~2 min recap · Human voice
+                      {pack.flashcards.length} flashcards · ~2 min recap
                     </p>
                   </button>
                 ))}
@@ -244,7 +272,7 @@ export default function PodcastPage() {
                   style={{ background: S.primary }} />
               </div>
               <p className="font-medium" style={{ color: S.text }}>Generating your podcast...</p>
-              <p className="text-sm mt-1" style={{ color: S.muted }}>Writing script + converting to human voice</p>
+              <p className="text-sm mt-1" style={{ color: S.muted }}>Writing your recap script...</p>
             </div>
           )}
 
@@ -269,7 +297,7 @@ export default function PodcastPage() {
                   </p>
                 </div>
                 <h2 className="text-xl font-semibold mt-1" style={{ color: S.text }}>{selectedPack.title}</h2>
-                <p className="text-sm mt-0.5" style={{ color: S.muted }}>Human voice · ~2-3 min recap</p>
+                <p className="text-sm mt-0.5" style={{ color: S.muted }}>Beta voice · ~2-3 min recap</p>
 
                 <div className="mt-4 h-1.5 w-full rounded-full" style={{ background: S.border }}>
                   <div className="h-1.5 rounded-full transition-all duration-300"
@@ -298,9 +326,18 @@ export default function PodcastPage() {
                     style={{ border: `1px solid ${S.border}`, color: S.muted }}>↩</button>
                   <span className="ml-auto text-xs px-3 py-1.5 rounded-full"
                     style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
-                    🎙 ElevenLabs AI
+                    🎧 Beta voice
                   </span>
                 </div>
+              </div>
+
+              {/* Beta voice note — sets expectation + teases the upgrade */}
+              <div className="rounded-2xl p-4 flex items-start gap-3"
+                style={{ background: "#0F2318", border: `1px solid ${S.border}` }}>
+                <span className="text-lg shrink-0">🚧</span>
+                <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
+                  <span style={{ color: S.accent, fontWeight: 600 }}>Voice quality is in beta.</span> Right now recaps use your device&rsquo;s built-in voice. We&rsquo;re rolling out a premium, human-like AI voice soon — it&rsquo;ll only get better.
+                </p>
               </div>
 
               <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>

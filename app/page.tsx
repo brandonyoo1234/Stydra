@@ -443,9 +443,17 @@ const plans = [
     cta: "Start Pro", highlight: true, trial: "5 day free trial",
   },
   {
-    name: "Max", price: "$24.99", period: "per month", desc: "For those who want everything", href: CHECKOUT_MAX,
-    features: ["Unlimited packs", "Unlimited flashcards", "Everything in Pro", "Podcast recaps", "Priority AI (faster)", "Early access to new features", "Premium support"],
-    cta: "Start Max", highlight: false, trial: "3 day free trial",
+    name: "Max", price: "$24.99", period: "per month", desc: "Everything, unlimited — for students who want to win", href: CHECKOUT_MAX,
+    features: [
+      "Everything in Pro, with zero limits",
+      "Unlimited packs & flashcards",
+      "🎧 Podcast recaps — exclusive to Max",
+      "Premium human-like voice (coming soon)",
+      "Priority AI — your generations skip the queue",
+      "First access to every new feature",
+      "Priority support, straight to the team",
+    ],
+    cta: "Go Max", highlight: false, trial: "3 day free trial",
   },
 ];
 

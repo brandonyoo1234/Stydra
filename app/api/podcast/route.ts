@@ -74,39 +74,10 @@ ${notes}`,
   const scriptData = await scriptResponse.json();
   const script = scriptData.content[0].text;
 
-  // Convert to speech with ElevenLabs
-  const voiceId = "nPczCjzI2devNBz1zQrb";
-  const ttsResponse = await fetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "xi-api-key": process.env.ELEVENLABS_API_KEY!,
-      },
-      body: JSON.stringify({
-        text: script,
-        model_id: "eleven_turbo_v2_5",
-        voice_settings: {
-          stability: 0.5,
-          similarity_boost: 0.75,
-          style: 0.3,
-          use_speaker_boost: true,
-        },
-      }),
-    }
-  );
-
-  if (!ttsResponse.ok) {
-    const err = await ttsResponse.text();
-    return NextResponse.json({ error: "ElevenLabs error: " + err }, { status: 500 });
-  }
-
   // Log usage
   await supabase.from("podcast_usage").insert({ user_id: userId });
 
-  const audioBuffer = await ttsResponse.arrayBuffer();
-  const base64Audio = Buffer.from(audioBuffer).toString("base64");
-
-  return NextResponse.json({ script, audio: base64Audio });
+  // The script is read aloud client-side with the browser's free speech engine
+  // (no TTS cost). Premium human voice (ElevenLabs) is planned — see the page.
+  return NextResponse.json({ script });
 }
