@@ -40,8 +40,8 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
 
-const CHECKOUT_PRO = "https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac";
-const CHECKOUT_MAX = "https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e";
+const CHECKOUT_PRO = "https://stydra.lemonsqueezy.com/checkout/buy/45142fc4-e687-4842-aafb-43ed379d5d96";
+const CHECKOUT_MAX = "https://stydra.lemonsqueezy.com/checkout/buy/19ee96b0-c027-4dd0-bb17-eb3fed76d51a";
 
 // Tinted fills derived from the active theme — keeps every theme coherent
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";

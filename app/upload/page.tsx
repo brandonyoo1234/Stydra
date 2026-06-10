@@ -404,13 +404,13 @@ export default function UploadPage() {
                 <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
                 {(error.includes("free plan") || error.includes("Pro plan")) && (
                   <div className="mt-3 flex gap-2 flex-wrap">
-                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac"
+                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/45142fc4-e687-4842-aafb-43ed379d5d96"
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full px-4 py-2 text-xs font-medium"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                       Upgrade to Pro
                     </a>
-                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e"
+                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/19ee96b0-c027-4dd0-bb17-eb3fed76d51a"
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full px-4 py-2 text-xs font-medium"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>

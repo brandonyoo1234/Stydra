@@ -9,8 +9,8 @@ type Props = {
 };
 
 export default function UpgradeWall({ feature, requiredPlan, description }: Props) {
-  const proLink = "https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac";
-  const maxLink = "https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e";
+  const proLink = "https://stydra.lemonsqueezy.com/checkout/buy/45142fc4-e687-4842-aafb-43ed379d5d96";
+  const maxLink = "https://stydra.lemonsqueezy.com/checkout/buy/19ee96b0-c027-4dd0-bb17-eb3fed76d51a";
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-6">
       <div className="max-w-md w-full text-center">

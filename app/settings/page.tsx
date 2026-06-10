@@ -297,13 +297,13 @@ export default function SettingsPage() {
             Upgrade your plan to unlock more packs, flashcards, deep dives and priority AI.
           </p>
           <div className="flex flex-wrap gap-3">
-            <a href="https://stydra.lemonsqueezy.com/checkout/buy/8cc7d7d1-a62b-4882-9ef5-c354ed1a53ac"
+            <a href="https://stydra.lemonsqueezy.com/checkout/buy/45142fc4-e687-4842-aafb-43ed379d5d96"
               target="_blank" rel="noopener noreferrer"
               className="rounded-full px-5 py-2.5 text-sm font-medium transition"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
               Upgrade to Pro — $7.99/mo
             </a>
-            <a href="https://stydra.lemonsqueezy.com/checkout/buy/d2baf7bb-636e-421c-85bc-7b2b77ba881e"
+            <a href="https://stydra.lemonsqueezy.com/checkout/buy/19ee96b0-c027-4dd0-bb17-eb3fed76d51a"
               target="_blank" rel="noopener noreferrer"
               className="rounded-full px-5 py-2.5 text-sm font-medium transition"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>
