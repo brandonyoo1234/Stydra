@@ -8,6 +8,7 @@ import { getStreak } from "@/lib/streak";
 import { ACHIEVEMENTS, isUnlocked, achievementProgress, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION } from "@/lib/checkout";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -331,14 +332,14 @@ export default function ProfilePage() {
                   </div>
                   <div className="flex gap-3 flex-wrap">
                     {plan === "free" && (
-                      <a href="https://stydra.lemonsqueezy.com/checkout/buy/45142fc4-e687-4842-aafb-43ed379d5d96"
+                      <a href={CHECKOUT_PRO}
                         target="_blank" rel="noopener noreferrer"
                         className="rounded-full px-5 py-2.5 text-sm font-medium transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
                         Upgrade to Pro — $7.99/mo
                       </a>
                     )}
-                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/19ee96b0-c027-4dd0-bb17-eb3fed76d51a"
+                    <a href={CHECKOUT_MAX}
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full px-5 py-2.5 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
@@ -348,7 +349,7 @@ export default function ProfilePage() {
                 </div>
                 <p className="text-xs mt-4" style={{ color: S.muted }}>
                   Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off ·{" "}
-                  <a href="https://app.lemonsqueezy.com/my-orders" target="_blank" rel="noopener noreferrer"
+                  <a href={MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer"
                     className="underline" style={{ color: S.muted }}>Manage subscription</a>
                 </p>
               </div>

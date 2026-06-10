@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { S } from "@/lib/theme-tokens";
+import { CHECKOUT_PRO, CHECKOUT_MAX } from "@/lib/checkout";
 
 
 type Props = {
@@ -9,8 +10,6 @@ type Props = {
 };
 
 export default function UpgradeWall({ feature, requiredPlan, description }: Props) {
-  const proLink = "https://stydra.lemonsqueezy.com/checkout/buy/45142fc4-e687-4842-aafb-43ed379d5d96";
-  const maxLink = "https://stydra.lemonsqueezy.com/checkout/buy/19ee96b0-c027-4dd0-bb17-eb3fed76d51a";
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-6">
@@ -25,13 +24,13 @@ export default function UpgradeWall({ feature, requiredPlan, description }: Prop
         <div className="mt-8 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           <div className="space-y-3">
             {requiredPlan === "pro" && (
-              <a href={proLink} target="_blank" rel="noopener noreferrer"
+              <a href={CHECKOUT_PRO} target="_blank" rel="noopener noreferrer"
                 className="block w-full rounded-full py-3 text-sm font-medium transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
                 Upgrade to Pro — $7.99/mo
               </a>
             )}
-            <a href={maxLink} target="_blank" rel="noopener noreferrer"
+            <a href={CHECKOUT_MAX} target="_blank" rel="noopener noreferrer"
               className="block w-full rounded-full py-3 text-sm font-medium transition"
               style={{
                 background: requiredPlan === "max" ? S.primary : "transparent",

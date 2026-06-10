@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { CHECKOUT_PRO, CHECKOUT_MAX } from "@/lib/checkout";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -404,13 +405,13 @@ export default function UploadPage() {
                 <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
                 {(error.includes("free plan") || error.includes("Pro plan")) && (
                   <div className="mt-3 flex gap-2 flex-wrap">
-                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/45142fc4-e687-4842-aafb-43ed379d5d96"
+                    <a href={CHECKOUT_PRO}
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full px-4 py-2 text-xs font-medium"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                       Upgrade to Pro
                     </a>
-                    <a href="https://stydra.lemonsqueezy.com/checkout/buy/19ee96b0-c027-4dd0-bb17-eb3fed76d51a"
+                    <a href={CHECKOUT_MAX}
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full px-4 py-2 text-xs font-medium"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
