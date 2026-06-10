@@ -6,7 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
-import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -298,13 +298,13 @@ export default function SettingsPage() {
             Upgrade your plan to unlock more packs, flashcards, deep dives and priority AI.
           </p>
           <div className="flex flex-wrap gap-3">
-            <a href={CHECKOUT_PRO}
+            <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId, email) : CHECKOUT_PRO}
               target="_blank" rel="noopener noreferrer"
-              className="rounded-full px-5 py-2.5 text-sm font-medium transition"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+              className="rounded-full px-5 py-2.5 text-sm transition"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               Upgrade to Pro — $7.99/mo
             </a>
-            <a href={CHECKOUT_MAX}
+            <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId, email) : CHECKOUT_MAX}
               target="_blank" rel="noopener noreferrer"
               className="rounded-full px-5 py-2.5 text-sm font-medium transition"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>
@@ -318,7 +318,9 @@ export default function SettingsPage() {
             </a>
           </div>
           <p className="mt-3 text-xs" style={{ color: S.muted }}>
-            Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off your first month
+            Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off your first month.
+            Already subscribed? Switch plans or cancel via <span style={{ color: S.accent }}>Manage billing</span> —
+            plan changes are prorated automatically.
           </p>
         </div>
 

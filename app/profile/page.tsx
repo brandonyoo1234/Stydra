@@ -8,7 +8,7 @@ import { getStreak } from "@/lib/streak";
 import { ACHIEVEMENTS, isUnlocked, achievementProgress, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
-import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -325,30 +325,45 @@ export default function ProfilePage() {
               <div className="mt-6 rounded-2xl p-6" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center justify-between flex-wrap gap-4">
                   <div>
-                    <h2 className="font-semibold" style={{ color: S.text }}>Upgrade your plan</h2>
+                    <h2 className="font-semibold" style={{ color: S.text }}>
+                      {plan === "pro" ? "Go Max" : "Upgrade your plan"}
+                    </h2>
                     <p className="text-sm mt-1" style={{ color: S.muted }}>
-                      Get more packs, flashcards, deep dives and priority AI.
+                      {plan === "pro"
+                        ? "Switch from your customer portal — the unused part of your Pro month is credited automatically."
+                        : "Get more packs, flashcards, deep dives and priority AI."}
                     </p>
                   </div>
                   <div className="flex gap-3 flex-wrap">
-                    {plan === "free" && (
-                      <a href={CHECKOUT_PRO}
+                    {plan === "free" ? (
+                      <>
+                        <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId, email) : CHECKOUT_PRO}
+                          target="_blank" rel="noopener noreferrer"
+                          className="rounded-full px-5 py-2.5 text-sm transition"
+                          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                          Upgrade to Pro — $7.99/mo
+                        </a>
+                        <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId, email) : CHECKOUT_MAX}
+                          target="_blank" rel="noopener noreferrer"
+                          className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+                          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                          Upgrade to Max — $24.99/mo
+                        </a>
+                      </>
+                    ) : (
+                      <a href={MANAGE_SUBSCRIPTION}
                         target="_blank" rel="noopener noreferrer"
-                        className="rounded-full px-5 py-2.5 text-sm font-medium transition"
-                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
-                        Upgrade to Pro — $7.99/mo
+                        className="rounded-full px-5 py-2.5 text-sm transition"
+                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                        Switch to Max — prorated
                       </a>
                     )}
-                    <a href={CHECKOUT_MAX}
-                      target="_blank" rel="noopener noreferrer"
-                      className="rounded-full px-5 py-2.5 text-sm font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      Upgrade to Max — $24.99/mo
-                    </a>
                   </div>
                 </div>
                 <p className="text-xs mt-4" style={{ color: S.muted }}>
-                  Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off ·{" "}
+                  {plan === "free" && (
+                    <>Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off ·{" "}</>
+                  )}
                   <a href={MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer"
                     className="underline" style={{ color: S.muted }}>Manage subscription</a>
                 </p>

@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
-import { CHECKOUT_PRO, CHECKOUT_MAX } from "@/lib/checkout";
+import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -403,20 +403,35 @@ export default function UploadPage() {
               <div className="mt-4 rounded-2xl px-4 py-3"
                 style={{ background: "#1A0F0F", border: "1px solid #3B1A1A" }}>
                 <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
-                {(error.includes("free plan") || error.includes("Pro plan")) && (
+                {/* Free user at their monthly limit → checkout links */}
+                {error.includes("3 free packs") && (
                   <div className="mt-3 flex gap-2 flex-wrap">
-                    <a href={CHECKOUT_PRO}
+                    <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId) : CHECKOUT_PRO}
                       target="_blank" rel="noopener noreferrer"
-                      className="rounded-full px-4 py-2 text-xs font-medium"
+                      className="rounded-full px-4 py-2 text-xs"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                       Upgrade to Pro
                     </a>
-                    <a href={CHECKOUT_MAX}
+                    <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId) : CHECKOUT_MAX}
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full px-4 py-2 text-xs font-medium"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                       Upgrade to Max
                     </a>
+                  </div>
+                )}
+                {/* Pro user at their limit → prorated switch, not a second subscription */}
+                {error.includes("on Pro") && (
+                  <div className="mt-3 flex items-center gap-2 flex-wrap">
+                    <a href={MANAGE_SUBSCRIPTION}
+                      target="_blank" rel="noopener noreferrer"
+                      className="rounded-full px-4 py-2 text-xs"
+                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                      Switch to Max — prorated
+                    </a>
+                    <span className="text-xs" style={{ color: S.muted }}>
+                      Change plan in your customer portal; unused Pro time is credited.
+                    </span>
                   </div>
                 )}
               </div>

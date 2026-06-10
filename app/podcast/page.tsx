@@ -191,6 +191,7 @@ export default function PodcastPage() {
         <UpgradeWall
           feature="Podcast Recap"
           requiredPlan="max"
+          currentPlan={(plan as "free" | "pro" | "max") ?? "free"}
           description="Turn your study packs into audio recaps you can listen to while walking, commuting, or relaxing. Available exclusively on the Max plan — with premium human-like voice coming soon."
         />
       ) : (

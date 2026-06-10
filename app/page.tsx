@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
 import { NavLogo } from "@/components/NavLogo";
-import { CHECKOUT_PRO, CHECKOUT_MAX } from "@/lib/checkout";
+import { CHECKOUT_PRO, CHECKOUT_MAX, checkoutWithUser } from "@/lib/checkout";
 import {
   ArrowRight,
   Brain,
@@ -316,12 +316,14 @@ const plans = [
     cta: "Get started", highlight: false, trial: null,
   },
   {
-    name: "Pro", price: "$7.99", period: "per month", desc: "The full study system, for one exam season or all of them.", href: CHECKOUT_PRO,
+    // Signup first — upgrades happen in-app so the purchase is tied to the
+    // account and the webhook can set the plan automatically.
+    name: "Pro", price: "$7.99", period: "per month", desc: "The full study system, for one exam season or all of them.", href: "/auth",
     features: ["10 packs per month", "25 flashcards per pack", "AI tutor on every page", "Quiz mode with explanations", "Deep-dive articles", "Friends & leaderboard", "Share packs publicly"],
     cta: "Start free trial", highlight: true, trial: "3-day free trial",
   },
   {
-    name: "Max", price: "$24.99", period: "per month", desc: "Zero limits, every feature, first in line.", href: CHECKOUT_MAX,
+    name: "Max", price: "$24.99", period: "per month", desc: "Zero limits, every feature, first in line.", href: "/auth",
     features: ["Everything in Pro — unlimited", "Unlimited packs & flashcards", "Audio recaps (exclusive)", "Premium voice, coming soon", "Priority AI generation", "First access to new features", "Priority support"],
     cta: "Start free trial", highlight: false, trial: "5-day free trial",
   },
@@ -349,6 +351,8 @@ type Plan = "free" | "pro" | "max";
 export default function Home() {
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [plan, setPlan] = useState<Plan>("free");
+  const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const isMobile = useIsMobile();
   const scrolled = useScrolled();
 
@@ -356,6 +360,8 @@ export default function Home() {
     supabase.auth.getUser().then(async ({ data }) => {
       setLoggedIn(!!data.user);
       if (data.user) {
+        setUserId(data.user.id);
+        setUserEmail(data.user.email ?? null);
         const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", data.user.id).single();
         setPlan((profile?.plan as Plan) ?? "free");
       }
@@ -363,6 +369,10 @@ export default function Home() {
   }, []);
 
   if (loggedIn === null) return null;
+
+  // Checkout links with the buyer's identity attached (for webhook matching)
+  const proCheckout = userId ? checkoutWithUser(CHECKOUT_PRO, userId, userEmail) : CHECKOUT_PRO;
+  const maxCheckout = userId ? checkoutWithUser(CHECKOUT_MAX, userId, userEmail) : CHECKOUT_MAX;
 
   // ── Logged-in home ───────────────────────────────────────────────
   const allFeatures = [
@@ -430,12 +440,12 @@ export default function Home() {
                 <p className="text-sm mt-0.5" style={{ color: S.muted }}>Upgrade to unlock deep dives, friends, audio recaps and more.</p>
               </div>
               <div className="flex gap-3 flex-wrap">
-                <a href={CHECKOUT_PRO} target="_blank" rel="noopener noreferrer"
+                <a href={proCheckout} target="_blank" rel="noopener noreferrer"
                   className="rounded-full px-4 py-2 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   Upgrade to Pro
                 </a>
-                <a href={CHECKOUT_MAX} target="_blank" rel="noopener noreferrer"
+                <a href={maxCheckout} target="_blank" rel="noopener noreferrer"
                   className="rounded-full px-4 py-2 text-sm font-medium transition"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                   Upgrade to Max
@@ -489,7 +499,7 @@ export default function Home() {
                     <Lock size={11} weight="bold" /> {badge}
                   </div>
                   {inner}
-                  <a href={badge === "Pro" ? CHECKOUT_PRO : CHECKOUT_MAX}
+                  <a href={badge === "Pro" ? proCheckout : maxCheckout}
                     target="_blank" rel="noopener noreferrer"
                     className="mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -950,16 +960,11 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-                {p.name === "Free" ? (
-                  <Link href={p.href} className="mt-7 rounded-full px-6 py-3 text-sm font-medium text-center transition block"
-                    style={{ border: `1px solid ${S.border}`, color: S.accent }}>{p.cta}</Link>
-                ) : (
-                  <a href={p.href} target="_blank" rel="noopener noreferrer"
-                    className={`mt-7 rounded-full px-6 py-3 text-sm text-center transition block ${p.highlight ? "btn-glow" : ""}`}
-                    style={p.highlight ? { background: S.primary, color: S.primaryDark, fontWeight: 600 } : { border: `1px solid ${S.border}`, color: S.accent }}>
-                    {p.cta}
-                  </a>
-                )}
+                <Link href={p.href}
+                  className={`mt-7 rounded-full px-6 py-3 text-sm text-center transition block ${p.highlight ? "btn-glow" : "font-medium"}`}
+                  style={p.highlight ? { background: S.primary, color: S.primaryDark, fontWeight: 600 } : { border: `1px solid ${S.border}`, color: S.accent }}>
+                  {p.cta}
+                </Link>
               </div>
             </Reveal>
           ))}
