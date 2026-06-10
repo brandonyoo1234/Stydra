@@ -52,7 +52,7 @@ function AuthForm() {
   }
 
   return (
-    <div className="min-h-screen font-sans" style={{ background: "#0A1510", color: "#F0FDF4" }}>
+    <div className="min-h-screen font-sans" style={{ background: "var(--bg)", color: "var(--text)" }}>
       <nav className="mx-auto flex max-w-md items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={40} />
@@ -61,16 +61,16 @@ function AuthForm() {
       </nav>
 
       <main className="mx-auto max-w-md px-6 pb-24">
-        <h1 className="text-3xl font-semibold tracking-tight" style={{ color: "#F0FDF4" }}>
+        <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
           Welcome back
         </h1>
-        <p className="mt-2 text-sm" style={{ color: "#4B7A5E" }}>
+        <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>
           Sign in or create an account to start studying.
         </p>
 
         <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
           <div>
-            <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: "#86EFAC" }}>
+            <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
               Email
             </label>
             <input
@@ -83,15 +83,15 @@ function AuthForm() {
               placeholder="you@example.com"
               className="w-full rounded-2xl px-4 py-3 text-base outline-none transition-colors"
               style={{
-                background: "#111D16",
-                border: "1px solid #1E3028",
-                color: "#F0FDF4",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                color: "var(--text)",
               }}
             />
           </div>
 
          <div>
-          <label htmlFor="password" className="block text-sm font-medium mb-2" style={{ color: "#86EFAC" }}>
+          <label htmlFor="password" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
             Password
           </label>
           <div className="relative">
@@ -105,16 +105,16 @@ function AuthForm() {
               placeholder="••••••••"
               className="w-full rounded-2xl px-4 py-3 text-base outline-none transition-colors"
               style={{
-                background: "#111D16",
-                border: "1px solid #1E3028",
-                color: "#F0FDF4",
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                color: "var(--text)",
               }}
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-sm transition"
-              style={{ color: "#4B7A5E" }}>
+              style={{ color: "var(--muted)" }}>
               {showPassword ? "Hide" : "Show"}
             </button>
           </div>
@@ -126,7 +126,7 @@ function AuthForm() {
               disabled={loading !== null}
               onClick={() => void handleAuth("login")}
               className="flex-1 rounded-full px-6 py-3 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
-              style={{ background: "#10B981", color: "#0A1510", fontWeight: 600 }}
+              style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
             >
               {loading === "login" ? "Logging in..." : "Login"}
             </button>
@@ -135,19 +135,19 @@ function AuthForm() {
               disabled={loading !== null}
               onClick={() => void handleAuth("signup")}
               className="flex-1 rounded-full px-6 py-3 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
-              style={{ border: "1px solid #10B981", color: "#10B981", background: "transparent" }}
+              style={{ border: "1px solid var(--primary)", color: "var(--primary)", background: "transparent" }}
             >
               {loading === "signup" ? "Signing up..." : "Sign up"}
             </button>
           </div>
 
-          <p className="pt-3 text-center text-xs leading-relaxed" style={{ color: "#4B7A5E" }}>
+          <p className="pt-3 text-center text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
             By signing up, you agree to our{" "}
-            <Link href="/terms" className="underline transition hover:text-[#86EFAC]" style={{ color: "#4B7A5E" }}>
+            <Link href="/terms" className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
               Terms of Service
             </Link>{" "}
             and{" "}
-            <Link href="/privacy" className="underline transition hover:text-[#86EFAC]" style={{ color: "#4B7A5E" }}>
+            <Link href="/privacy" className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
               Privacy Policy
             </Link>
             .
@@ -161,7 +161,7 @@ function AuthForm() {
         )}
 
         {message && (
-          <p className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "#0F1A14", border: "1px solid #1E3028", color: "#86EFAC" }}>
+          <p className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--accent)" }}>
             {message}
           </p>
         )}

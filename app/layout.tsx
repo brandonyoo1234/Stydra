@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { Geist, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
 import { ThemeProvider } from "./theme-provider";
@@ -7,6 +7,12 @@ import { ThemeProvider } from "./theme-provider";
 const geist = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+});
+
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-display",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -28,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geist.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${bricolage.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Prevent flash of wrong theme — runs before React hydrates */}
         <script

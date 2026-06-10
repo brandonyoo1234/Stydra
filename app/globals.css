@@ -112,8 +112,8 @@ body {
 }
 
 ::selection {
-  background: #10B981;
-  color: #0A1510;
+  background: var(--primary);
+  color: var(--primary-dark);
 }
 
 ::-webkit-scrollbar {
@@ -121,16 +121,22 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0A1510;
+  background: var(--bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1E3028;
+  background: var(--border);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2A4438;
+  background: var(--muted);
+}
+
+/* Display typeface for headlines */
+.font-display {
+  font-family: var(--font-display), var(--font-geist-sans), system-ui, sans-serif;
+  letter-spacing: -0.03em;
 }
 
 /* ── Premium animation system ─────────────────────────────── */
@@ -187,41 +193,26 @@ body {
   70%, 100% { transform: scale(1.6); opacity: 0; }
 }
 
-/* Animated emerald gradient text */
+/* Gradient text — theme-aware, static (no animation = less "AI template") */
 .text-gradient {
-  background: linear-gradient(110deg, #10B981 0%, #34D399 30%, #86EFAC 50%, #34D399 70%, #10B981 100%);
-  background-size: 220% auto;
+  background: linear-gradient(100deg, var(--primary) 0%, var(--accent) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  animation: gradientPan 7s ease infinite;
 }
 
-/* Glowing primary button with hover shine sweep */
+/* Primary button — restrained lift on hover, theme-aware soft shadow */
 .btn-glow {
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35), 0 10px 34px -8px rgba(16, 185, 129, 0.55);
-  transition: box-shadow 0.3s ease, transform 0.2s ease;
+  box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--primary) 50%, transparent);
+  transition: box-shadow 0.25s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 .btn-glow:hover {
-  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.6), 0 14px 44px -8px rgba(16, 185, 129, 0.7);
+  box-shadow: 0 12px 32px -10px color-mix(in srgb, var(--primary) 65%, transparent);
   transform: translateY(-1px);
 }
-.btn-glow::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(120deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%);
-  transform: translateX(-120%);
-  pointer-events: none;
-}
-.btn-glow:hover::after {
-  animation: shimmerSweep 0.85s ease;
+.btn-glow:active {
+  transform: translateY(0) scale(0.99);
 }
 
 /* Marquee edge fade */
@@ -243,14 +234,14 @@ body {
 
 /* Subtle dotted grid */
 .bg-grid {
-  background-image: radial-gradient(rgba(16, 185, 129, 0.07) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in srgb, var(--primary) 7%, transparent) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
 .cursor::after {
   content: '|';
   animation: cursorBlink 0.8s ease-in-out infinite;
-  color: #10B981;
+  color: var(--primary);
   margin-left: 2px;
 }
 
