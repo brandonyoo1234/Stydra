@@ -48,6 +48,7 @@ export default function ProfilePage() {
   const [mastered, setMastered] = useState(0);
   const [sharedJoined, setSharedJoined] = useState(0);
   const [plan, setPlan] = useState("free");
+  const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -73,6 +74,7 @@ export default function ProfilePage() {
         setNewUsername(savedUsername);
         setAvatarUrl(profile.avatar_url ?? "");
         setPlan(profile.plan ?? "free");
+        setPortalUrl(profile.customer_portal_url ?? null);
 
         // Delete duplicates if any
         if (profiles.length > 1) {
@@ -351,7 +353,7 @@ export default function ProfilePage() {
                         </a>
                       </>
                     ) : (
-                      <a href={MANAGE_SUBSCRIPTION}
+                      <a href={portalUrl ?? MANAGE_SUBSCRIPTION}
                         target="_blank" rel="noopener noreferrer"
                         className="rounded-full px-5 py-2.5 text-sm transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -364,7 +366,7 @@ export default function ProfilePage() {
                   {plan === "free" && (
                     <>Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off ·{" "}</>
                   )}
-                  <a href={MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer"
+                  <a href={portalUrl ?? MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer"
                     className="underline" style={{ color: S.muted }}>Manage subscription</a>
                 </p>
               </div>

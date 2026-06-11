@@ -34,6 +34,8 @@ export default function SettingsPage() {
   const [emailMsg, setEmailMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [passwordMsg, setPasswordMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [usernameMsg, setUsernameMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [plan, setPlan] = useState("free");
+  const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -48,6 +50,8 @@ export default function SettingsPage() {
         setUsername(profile.username ?? "");
         setNewUsername(profile.username ?? "");
         setAvatarUrl(profile.avatar_url ?? "");
+        setPlan(profile.plan ?? "free");
+        setPortalUrl(profile.customer_portal_url ?? null);
       }
       setLoading(false);
     }
@@ -293,35 +297,59 @@ export default function SettingsPage() {
 
         {/* Subscription */}
         <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-semibold mb-2" style={{ color: S.text }}>Subscription</h2>
-          <p className="text-sm mb-4" style={{ color: S.muted }}>
-            Upgrade your plan to unlock more packs, flashcards, deep dives and priority AI.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId, email) : CHECKOUT_PRO}
-              target="_blank" rel="noopener noreferrer"
-              className="rounded-full px-5 py-2.5 text-sm transition"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              Upgrade to Pro — $7.99/mo
-            </a>
-            <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId, email) : CHECKOUT_MAX}
-              target="_blank" rel="noopener noreferrer"
-              className="rounded-full px-5 py-2.5 text-sm font-medium transition"
-              style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-              Upgrade to Max — $24.99/mo
-            </a>
-            <a href={MANAGE_SUBSCRIPTION}
-              target="_blank" rel="noopener noreferrer"
-              className="rounded-full px-5 py-2.5 text-sm font-medium transition"
-              style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-              Manage billing
-            </a>
+          <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
+            <h2 className="font-semibold" style={{ color: S.text }}>Subscription</h2>
+            <span className="rounded-full px-3 py-1 text-xs font-medium"
+              style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+              {plan === "free" ? "Free plan" : plan === "pro" ? "Pro plan" : "Max plan"}
+            </span>
           </div>
-          <p className="mt-3 text-xs" style={{ color: S.muted }}>
-            Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off your first month.
-            Already subscribed? Switch plans or cancel via <span style={{ color: S.accent }}>Manage billing</span> —
-            plan changes are prorated automatically.
-          </p>
+
+          {plan === "free" ? (
+            <>
+              <p className="text-sm mb-4" style={{ color: S.muted }}>
+                Upgrade to unlock more packs, flashcards, deep dives and priority AI.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId, email) : CHECKOUT_PRO}
+                  target="_blank" rel="noopener noreferrer"
+                  className="rounded-full px-5 py-2.5 text-sm transition"
+                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  Upgrade to Pro — $7.99/mo
+                </a>
+                <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId, email) : CHECKOUT_MAX}
+                  target="_blank" rel="noopener noreferrer"
+                  className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                  Upgrade to Max — $24.99/mo
+                </a>
+              </div>
+              <p className="mt-3 text-xs" style={{ color: S.muted }}>
+                Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off your first month.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm mb-4" style={{ color: S.muted }}>
+                {plan === "pro"
+                  ? "You're on Pro. Switch to Max, update your card, or cancel from your billing portal — plan changes are prorated automatically."
+                  : "You're on Max — every feature unlocked. Manage your card or cancel anytime from your billing portal."}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <a href={portalUrl ?? MANAGE_SUBSCRIPTION}
+                  target="_blank" rel="noopener noreferrer"
+                  className="rounded-full px-5 py-2.5 text-sm transition"
+                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  Manage billing
+                </a>
+              </div>
+              {!portalUrl && (
+                <p className="mt-3 text-xs" style={{ color: S.muted }}>
+                  On the billing page, enter the email you paid with to get a secure sign-in link.
+                </p>
+              )}
+            </>
+          )}
         </div>
 
         {/* Danger Zone */}

@@ -359,6 +359,7 @@ export default function Home() {
   const [plan, setPlan] = useState<Plan>("free");
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [portalUrl, setPortalUrl] = useState<string | null>(null);
   // Logged-in home data
   const [username, setUsername] = useState("");
   const [streak, setStreak] = useState(0);
@@ -385,13 +386,14 @@ export default function Home() {
       setUserEmail(data.user.email ?? null);
 
       const [profileRes, packsRes, progressRes, streakVal] = await Promise.all([
-        supabase.from("profiles").select("plan, username").eq("user_id", uid).single(),
+        supabase.from("profiles").select("plan, username, customer_portal_url").eq("user_id", uid).single(),
         supabase.from("packs").select("id, title, flashcards, created_at").eq("user_id", uid).order("created_at", { ascending: false }),
         supabase.from("card_progress").select("next_review").eq("user_id", uid),
         getStreak(uid),
       ]);
 
       setPlan((profileRes.data?.plan as Plan) ?? "free");
+      setPortalUrl(profileRes.data?.customer_portal_url ?? null);
       const uname: string = profileRes.data?.username || "";
       setUsername(uname ? uname.charAt(0).toUpperCase() + uname.slice(1) : "");
 
@@ -658,7 +660,7 @@ export default function Home() {
                     <Lock size={10} weight="bold" /> {badge}
                   </div>
                   {inner}
-                  <a href={badge === "Pro" ? proCheckout : badge === "Max" && plan === "pro" ? MANAGE_SUBSCRIPTION : maxCheckout}
+                  <a href={badge === "Pro" ? proCheckout : badge === "Max" && plan === "pro" ? (portalUrl ?? MANAGE_SUBSCRIPTION) : maxCheckout}
                     target="_blank" rel="noopener noreferrer"
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -694,7 +696,7 @@ export default function Home() {
           {plan === "pro" && (
             <p className="text-xs" style={{ color: S.muted }}>
               On Pro · want unlimited?{" "}
-              <a href={MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: S.accent }}>
+              <a href={portalUrl ?? MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: S.accent }}>
                 Switch to Max from your customer portal
               </a>{" "}
               — the unused part of your month is credited automatically.

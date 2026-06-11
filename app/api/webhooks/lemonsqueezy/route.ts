@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 
   let payload: {
     meta?: { event_name?: string; custom_data?: { user_id?: string } };
-    data?: { attributes?: { variant_name?: string; status?: string; user_email?: string } };
+    data?: { attributes?: { variant_name?: string; status?: string; user_email?: string; urls?: { customer_portal?: string } } };
   };
   try {
     payload = JSON.parse(rawBody);
@@ -56,6 +56,8 @@ export async function POST(req: Request) {
   const userId = payload.meta?.custom_data?.user_id;
   const variantName = payload.data?.attributes?.variant_name ?? "";
   const status = payload.data?.attributes?.status ?? "";
+  // Each subscription carries its own pre-authenticated management portal URL.
+  const portalUrl = payload.data?.attributes?.urls?.customer_portal ?? null;
 
   // Only subscription events matter here
   if (!event.startsWith("subscription_")) {
@@ -94,9 +96,14 @@ export async function POST(req: Request) {
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
 
+  // Store the per-user portal URL alongside the plan (skip clearing it on
+  // downgrade so a churned user can still reach billing history).
+  const update: { plan: "free" | "pro" | "max"; customer_portal_url?: string } = { plan: newPlan };
+  if (portalUrl) update.customer_portal_url = portalUrl;
+
   const { error } = await admin
     .from("profiles")
-    .update({ plan: newPlan })
+    .update(update)
     .eq("user_id", userId);
 
   if (error) {
