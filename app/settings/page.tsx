@@ -152,11 +152,17 @@ export default function SettingsPage() {
   async function deleteAccount() {
     if (deleteInput !== "DELETE") return;
     setDeletingAccount(true);
-    await supabase.from("packs").delete().eq("user_id", userId);
-    await supabase.from("profiles").delete().eq("user_id", userId);
-    await supabase.from("study_sessions").delete().eq("user_id", userId);
-    await supabase.from("card_progress").delete().eq("user_id", userId);
-    await supabase.from("exam_dates").delete().eq("user_id", userId);
+    // The actual auth account can only be removed server-side (service role).
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch("/api/delete-account", {
+      method: "POST",
+      headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+    });
+    if (!res.ok) {
+      setDeletingAccount(false);
+      setEmailMsg({ type: "error", text: "Couldn't delete your account. Please try again or contact support." });
+      return;
+    }
     await supabase.auth.signOut();
     window.location.href = "/";
   }
