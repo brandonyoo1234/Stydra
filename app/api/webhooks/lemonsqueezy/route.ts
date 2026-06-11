@@ -98,13 +98,25 @@ export async function POST(req: Request) {
 
   // Store the per-user portal URL alongside the plan (skip clearing it on
   // downgrade so a churned user can still reach billing history).
-  const update: { plan: "free" | "pro" | "max"; customer_portal_url?: string } = { plan: newPlan };
-  if (portalUrl) update.customer_portal_url = portalUrl;
+  const fields: { plan: "free" | "pro" | "max"; customer_portal_url?: string } = { plan: newPlan };
+  if (portalUrl) fields.customer_portal_url = portalUrl;
 
-  const { error } = await admin
+  // Update the existing profile, or create one if it's missing — so a purchase
+  // is never dropped just because the profile row doesn't exist yet.
+  const { data: existing, error: lookupError } = await admin
     .from("profiles")
-    .update(update)
-    .eq("user_id", userId);
+    .select("id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (lookupError) {
+    console.error(`[ls-webhook] profile lookup failed for ${userId}: ${lookupError.message}`);
+    return NextResponse.json({ error: "Profile lookup failed" }, { status: 500 });
+  }
+
+  const { error } = existing
+    ? await admin.from("profiles").update(fields).eq("user_id", userId)
+    : await admin.from("profiles").insert({ user_id: userId, ...fields });
 
   if (error) {
     console.error(`[ls-webhook] failed to set plan=${newPlan} for ${userId}: ${error.message}`);
@@ -112,6 +124,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Profile update failed" }, { status: 500 });
   }
 
-  console.log(`[ls-webhook] ${event}: user ${userId} → ${newPlan}`);
+  console.log(`[ls-webhook] ${event}: user ${userId} → ${newPlan} (${existing ? "updated" : "created"})`);
   return NextResponse.json({ ok: true, plan: newPlan });
 }
