@@ -47,7 +47,11 @@ export default function FeedbackPage() {
       message: message.trim(),
     });
     if (insertError) {
-      setError("Something went wrong sending that. Please try again.");
+      console.error("[feedback] insert failed:", insertError);
+      const msg = /relation .*feedback.* does not exist|could not find the table/i.test(insertError.message)
+        ? "Feedback isn't set up yet on the server."
+        : `Couldn't send: ${insertError.message}`;
+      setError(msg);
       setSending(false);
       return;
     }
