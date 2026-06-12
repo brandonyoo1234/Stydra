@@ -1257,6 +1257,7 @@ export default function Home() {
                 <a href="#toolkit" className="block transition hover:opacity-70" style={{ color: S.accent }}>Toolkit</a>
                 <a href="#pricing" className="block transition hover:opacity-70" style={{ color: S.accent }}>Pricing</a>
                 <a href="#faq" className="block transition hover:opacity-70" style={{ color: S.accent }}>FAQ</a>
+                <Link href="/feedback" className="block transition hover:opacity-70" style={{ color: S.accent }}>Feedback</Link>
               </div>
             </div>
             <div>

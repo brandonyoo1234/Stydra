@@ -31,6 +31,7 @@ export default function SettingsPage() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteInput, setDeleteInput] = useState("");
+  const [deleteReason, setDeleteReason] = useState("");
   const [emailMsg, setEmailMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [passwordMsg, setPasswordMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [usernameMsg, setUsernameMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -152,6 +153,12 @@ export default function SettingsPage() {
   async function deleteAccount() {
     if (deleteInput !== "DELETE") return;
     setDeletingAccount(true);
+    // Capture the leaving reason before the account (and its rows) are gone.
+    if (deleteReason.trim()) {
+      await supabase.from("feedback").insert({
+        user_id: userId, email, type: "deletion", message: deleteReason.trim(),
+      });
+    }
     // The actual auth account can only be removed server-side (service role).
     const { data: { session } } = await supabase.auth.getSession();
     const res = await fetch("/api/delete-account", {
@@ -358,6 +365,18 @@ export default function SettingsPage() {
           )}
         </div>
 
+        {/* Feedback */}
+        <div className="rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+          <div>
+            <h2 className="font-semibold" style={{ color: S.text }}>Have feedback?</h2>
+            <p className="text-sm mt-0.5" style={{ color: S.muted }}>Found a bug or want a feature? We read everything.</p>
+          </div>
+          <Link href="/feedback" className="rounded-full px-5 py-2.5 text-sm font-medium transition shrink-0"
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+            Send feedback
+          </Link>
+        </div>
+
         {/* Danger Zone */}
         <div className="rounded-2xl p-6" style={{ background: "#1A0A0A", border: "1px solid #3B1A1A" }}>
           <h2 className="font-semibold mb-2" style={{ color: "#F87171" }}>Danger Zone</h2>
@@ -373,7 +392,16 @@ export default function SettingsPage() {
             </button>
           ) : (
             <div className="space-y-3">
-              <p className="text-sm font-medium" style={{ color: "#F87171" }}>
+              <p className="text-sm" style={{ color: S.muted }}>
+                Before you go — anything we could&rsquo;ve done better? <span style={{ color: S.muted, opacity: 0.7 }}>(optional)</span>
+              </p>
+              <textarea value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                placeholder="What made you leave?"
+                rows={2}
+                className="w-full rounded-xl px-3 py-2.5 text-sm outline-none resize-none"
+                style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+              <p className="text-sm font-medium pt-1" style={{ color: "#F87171" }}>
                 Type <span className="font-bold">DELETE</span> to confirm
               </p>
               <input type="text" value={deleteInput}
