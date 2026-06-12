@@ -38,7 +38,6 @@ import {
   Target,
   Timer,
   Trophy,
-  UserCircle,
   Users,
 } from "@phosphor-icons/react";
 
@@ -50,7 +49,6 @@ const supabase = createClient(
 
 // Tinted fills derived from the active theme — keeps every theme coherent
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
-const TINT_STRONG = "color-mix(in srgb, var(--primary) 16%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
 // ── MOBILE DETECT ─────────────────────────────────────────────────
