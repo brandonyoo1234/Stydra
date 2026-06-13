@@ -161,7 +161,7 @@ export function ReviewSession({
             <span className="text-xs" style={{ color: S.muted }}>Tap or press Space to flip</span>
           </div>
           <div className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden] [transform:rotateY(180deg)]"
-            style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
             <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
             <p className="text-lg sm:text-xl leading-relaxed" style={{ color: S.text }}>{card.answer}</p>
             <span className="text-xs" style={{ color: S.muted }}>How well did you know it?</span>
@@ -182,7 +182,7 @@ export function ReviewSession({
               Medium <span className="opacity-60 text-xs">2</span>
             </button>
             <button onClick={() => rate("easy")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
-              style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
               Easy <span className="opacity-60 text-xs">3</span>
             </button>
           </div>

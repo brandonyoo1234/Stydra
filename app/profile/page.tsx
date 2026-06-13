@@ -175,7 +175,7 @@ export default function ProfilePage() {
           <>
             <div className="rounded-2xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="mx-auto mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full text-3xl overflow-hidden hover:opacity-80 transition"
-                style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}
+                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}
                 onClick={() => fileRef.current?.click()}>
                 {avatarUrl ? <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" /> : "🎓"}
               </div>
@@ -213,12 +213,12 @@ export default function ProfilePage() {
 
               <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
                 <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
-                  style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                   Level {level.index + 1} · {level.name}
                 </div>
                 <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                   style={{
-                    background: plan === "max" ? "#0F1A3A" : plan === "pro" ? "#0F2318" : S.surface,
+                    background: plan === "max" ? "#0F1A3A" : plan === "pro" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.surface,
                     border: `1px solid ${plan === "max" ? "#6366F1" : plan === "pro" ? S.primary : S.border}`,
                     color: plan === "max" ? "#A5B4FC" : plan === "pro" ? S.primary : S.muted,
                   }}>
@@ -282,7 +282,7 @@ export default function ProfilePage() {
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="font-semibold" style={{ color: S.text }}>Achievements</h2>
                     <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
-                      style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                       {unlocked}/{ACHIEVEMENTS.length} unlocked
                     </span>
                   </div>
@@ -293,7 +293,7 @@ export default function ProfilePage() {
                       return (
                         <div key={a.id} className="rounded-2xl p-4 flex flex-col gap-2"
                           style={{
-                            background: done ? "#0F2318" : S.bg,
+                            background: done ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
                             border: `1px solid ${done ? S.primary : S.border}`,
                             opacity: done ? 1 : 0.7,
                           }}>
@@ -324,7 +324,7 @@ export default function ProfilePage() {
             })()}
 
             {plan !== "max" && (
-              <div className="mt-6 rounded-2xl p-6" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              <div className="mt-6 rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center justify-between flex-wrap gap-4">
                   <div>
                     <h2 className="font-semibold" style={{ color: S.text }}>
@@ -363,9 +363,6 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 <p className="text-xs mt-4" style={{ color: S.muted }}>
-                  {plan === "free" && (
-                    <>Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off ·{" "}</>
-                  )}
                   <a href={portalUrl ?? MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer"
                     className="underline" style={{ color: S.muted }}>Manage subscription</a>
                 </p>

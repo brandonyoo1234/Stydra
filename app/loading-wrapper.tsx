@@ -16,24 +16,84 @@ const supabase = createClient(
 type Message = { role: "user" | "assistant"; content: string };
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 
-function LoadingScreen() {
+function LoadingScreen({ exiting }: { exiting: boolean }) {
   // Logo is driven by the --logo CSS variable, which resolves from the
   // data-theme attribute set by the no-flash script before first paint —
   // so the correct themed logo shows instantly, with no green flash.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: S.bg }}>
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden"
+      style={{
+        background: S.bg,
+        opacity: exiting ? 0 : 1,
+        transition: "opacity 0.45s ease",
+        pointerEvents: exiting ? "none" : "auto",
+      }}
+      aria-hidden={exiting}
+    >
+      {/* Theme-tinted aurora glow */}
       <div
-        role="img"
-        aria-label="Stydra"
-        className="rounded-2xl animate-pulse"
+        className="absolute inset-0 pointer-events-none"
+        aria-hidden
         style={{
-          width: 160,
-          height: 160,
-          backgroundImage: "var(--logo)",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
+          background: `radial-gradient(440px 440px at 32% 36%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 70%),
+            radial-gradient(400px 400px at 68% 64%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%)`,
+          animation: "splashAurora 3s ease-in-out infinite",
         }}
       />
+
+      <div className="relative flex flex-col items-center">
+        {/* Logo + expanding pulse rings */}
+        <div className="relative">
+          {[0, 0.55].map((delay) => (
+            <span
+              key={delay}
+              className="absolute inset-0 rounded-3xl"
+              aria-hidden
+              style={{
+                border: "1.5px solid color-mix(in srgb, var(--primary) 50%, transparent)",
+                animation: `splashRing 1.7s cubic-bezier(0.22,1,0.36,1) ${delay}s infinite`,
+              }}
+            />
+          ))}
+          <div
+            role="img"
+            aria-label="Stydra"
+            className="rounded-3xl"
+            style={{
+              width: 140,
+              height: 140,
+              backgroundImage: "var(--logo)",
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              boxShadow: "0 24px 80px -20px color-mix(in srgb, var(--primary) 55%, transparent)",
+              animation: "splashLogoIn 0.7s cubic-bezier(0.22,1,0.36,1) both",
+            }}
+          />
+        </div>
+
+        <p
+          className="font-display mt-7 text-2xl font-bold tracking-tight"
+          style={{ color: S.text, animation: "splashRise 0.6s cubic-bezier(0.22,1,0.36,1) 0.25s both" }}
+        >
+          Stydra
+        </p>
+
+        {/* Indeterminate shimmer bar */}
+        <div
+          className="mt-5 h-[3px] w-28 rounded-full overflow-hidden relative"
+          aria-hidden
+          style={{
+            background: "color-mix(in srgb, var(--primary) 18%, transparent)",
+            animation: "splashRise 0.6s cubic-bezier(0.22,1,0.36,1) 0.4s both",
+          }}
+        >
+          <span
+            className="absolute inset-y-0 left-0 w-1/2 rounded-full"
+            style={{ background: S.primary, animation: "splashBar 1.1s ease-in-out infinite" }}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -118,7 +178,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
         <>
           <div className="flex items-center gap-2 px-4 py-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
             <div className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0"
-              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>🎓</div>
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold truncate" style={{ color: S.text }}>AI Tutor</p>
               <p className="text-xs truncate" style={{ color: S.muted }}>
@@ -254,7 +314,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
         <div className="flex items-center gap-3 px-4 pt-3 pb-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
           <div className="mx-auto w-8 h-1 rounded-full absolute top-2 left-1/2 -translate-x-1/2" style={{ background: S.border }} />
           <div className="h-8 w-8 rounded-full flex items-center justify-center text-base shrink-0 mt-2"
-            style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>🎓</div>
+            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
           <div className="flex-1 mt-2">
             <p className="text-sm font-semibold" style={{ color: S.text }}>AI Tutor</p>
           </div>
@@ -375,14 +435,17 @@ function BottomNav({
 }
 
 export default function LoadingWrapper({ children }: { children: React.ReactNode }) {
-  const [loading, setLoading] = useState(true);
+  // Splash phases: "show" (full splash) → "exit" (crossfade out) → "done" (unmounted)
+  const [splash, setSplash] = useState<"show" | "exit" | "done">("show");
   const [loggedIn, setLoggedIn] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [plan, setPlan] = useState("free");
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const loading = splash !== "done";
 
   useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 600);
+    const exitTimer = setTimeout(() => setSplash("exit"), 750);
+    const doneTimer = setTimeout(() => setSplash("done"), 1200);
     supabase.auth.getUser().then(async ({ data }) => {
       setLoggedIn(!!data.user);
       if (data.user) {
@@ -395,31 +458,33 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       setMobileSheetOpen(true);
     };
     window.addEventListener("open-ai-tutor", handleOpen);
-    return () => { clearTimeout(timer); window.removeEventListener("open-ai-tutor", handleOpen); };
+    return () => { clearTimeout(exitTimer); clearTimeout(doneTimer); window.removeEventListener("open-ai-tutor", handleOpen); };
   }, []);
 
   const showSidebar = loggedIn && plan !== "free";
 
   return (
     <>
-      {loading && <LoadingScreen />}
+      {loading && <LoadingScreen exiting={splash === "exit"} />}
       <div
         className={`main-content${loggedIn ? " has-bottom-nav" : ""}`}
         style={{
-          opacity: loading ? 0 : 1,
-          transition: "opacity 0.3s ease",
+          // Content fades in underneath the splash while it fades out (crossfade)
+          opacity: splash === "show" ? 0 : 1,
+          transition: "opacity 0.4s ease",
           marginRight: showSidebar ? (collapsed ? "48px" : "320px") : "0px",
         }}>
         {children}
       </div>
+      {/* Chrome appears as soon as the splash starts fading, so it crossfades in with the content */}
       {/* Desktop sidebar */}
-      {!loading && showSidebar && <AISidebar collapsed={collapsed} setCollapsed={setCollapsed} />}
+      {splash !== "show" && showSidebar && <AISidebar collapsed={collapsed} setCollapsed={setCollapsed} />}
       {/* Mobile bottom sheet */}
-      {!loading && showSidebar && <MobileAISheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} />}
+      {splash !== "show" && showSidebar && <MobileAISheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} />}
       {/* Mobile bottom nav */}
-      {!loading && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
+      {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
       {/* Desktop: floating theme picker, top-right */}
-      {!loading && loggedIn && (
+      {splash !== "show" && loggedIn && (
         <div className="fixed top-4 z-50 hidden md:block"
           style={{ right: showSidebar ? (collapsed ? "64px" : "336px") : "16px" }}>
           <ThemePicker />

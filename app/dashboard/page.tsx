@@ -382,7 +382,7 @@ export default function Dashboard() {
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold" style={{ color: S.text }}>Achievements</h2>
                 <span className="rounded-full px-2 py-0.5 text-xs font-medium"
-                  style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                   {achUnlocked}/{ACHIEVEMENTS.length}
                 </span>
               </div>
@@ -398,7 +398,7 @@ export default function Dashboard() {
                     title={`${a.title} — ${a.desc}`}
                     className="shrink-0 w-16 sm:w-20 rounded-2xl p-2.5 flex flex-col items-center gap-1 text-center transition"
                     style={{
-                      background: unlocked ? "#0F2318" : S.bg,
+                      background: unlocked ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
                       border: `1px solid ${unlocked ? S.primary : S.border}`,
                       opacity: unlocked ? 1 : 0.55,
                     }}>
@@ -548,7 +548,7 @@ export default function Dashboard() {
                 {exam && !isPast && (
                   <div className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
                     style={{
-                      background: isUrgent ? "#1A1000" : "#0F2318",
+                      background: isUrgent ? "#1A1000" : "color-mix(in srgb, var(--primary) 12%, var(--bg))",
                       border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
                       color: isUrgent ? "#F59E0B" : S.primary,
                     }}>
@@ -625,7 +625,7 @@ export default function Dashboard() {
                       onMouseLeave={() => setHoveredExam(null)}
                       className="w-full rounded-xl px-3 py-2 text-xs font-medium text-left transition-all"
                       style={{
-                        background: hoveredExam === pack.id ? "#0F2318" : "transparent",
+                        background: hoveredExam === pack.id ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : "transparent",
                         color: hoveredExam === pack.id ? S.accent : S.muted,
                         border: `1px solid ${hoveredExam === pack.id ? S.primary : "transparent"}`,
                       }}>
@@ -644,7 +644,7 @@ export default function Dashboard() {
             <div className="flex items-center gap-2 mb-5">
               <h2 className="text-xl font-semibold tracking-tight">Shared with me</h2>
               <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
-                style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                 {sharedPacks.length}
               </span>
             </div>
@@ -658,7 +658,7 @@ export default function Dashboard() {
                   <div className="flex items-center gap-2">
                     <span className="text-lg">👥</span>
                     <span className="text-xs font-medium rounded-full px-2 py-0.5"
-                      style={{ background: "#0F2318", color: S.primary, border: `1px solid ${S.primary}` }}>
+                      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", color: S.primary, border: `1px solid ${S.primary}` }}>
                       Shared
                     </span>
                   </div>

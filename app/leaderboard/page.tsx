@@ -158,7 +158,7 @@ export default function LeaderboardPage() {
                 <div key={entry.user_id}
                   className="rounded-2xl p-5 flex items-center gap-4 transition"
                   style={{
-                    background: entry.isYou ? "#0F2318" : S.surface,
+                    background: entry.isYou ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.surface,
                     border: `1px solid ${entry.isYou ? S.primary : isTop3 ? S.border : S.border}`,
                   }}>
 
@@ -169,7 +169,7 @@ export default function LeaderboardPage() {
 
                   {/* Avatar */}
                   <div className="h-12 w-12 rounded-full flex items-center justify-center overflow-hidden shrink-0 text-xl"
-                    style={{ background: "#0F2318", border: `1px solid ${entry.isYou ? S.primary : S.border}` }}>
+                    style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${entry.isYou ? S.primary : S.border}` }}>
                     {entry.avatar_url
                       ? <img src={entry.avatar_url} alt={entry.username} className="h-full w-full object-cover" />
                       : "🎓"}

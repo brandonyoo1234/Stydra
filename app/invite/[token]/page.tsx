@@ -167,7 +167,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
             </div>
 
             {isOwner ? (
-              <div className="mt-6 rounded-2xl p-4" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              <div className="mt-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="text-sm font-medium" style={{ color: S.primary }}>This is your own pack</p>
                 <Link href={`/pack/${invite.pack_id}`} className="mt-2 inline-flex text-sm underline" style={{ color: S.accent }}>
                   Open pack →
@@ -175,7 +175,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
               </div>
             ) : alreadyMember ? (
               <div className="mt-6 space-y-3">
-                <div className="rounded-2xl p-4" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+                <div className="rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                   <p className="text-sm font-medium" style={{ color: S.primary }}>You already have access to this pack</p>
                 </div>
                 <Link href={`/pack/${invite.pack_id}`}

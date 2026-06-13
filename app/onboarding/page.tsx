@@ -97,7 +97,7 @@ export default function OnboardingPage() {
           </div>
 
           <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 mb-4 text-xs font-medium"
-            style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
             ✓ Account created
           </div>
 

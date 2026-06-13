@@ -39,7 +39,7 @@ type Pack = {
 };
 
 const ACCENT_COLORS = [
-  { border: "#10B981", text: "#10B981", bar: "#10B981", bg: "#0F2318" },
+  { border: "#10B981", text: "#10B981", bar: "#10B981", bg: "color-mix(in srgb, var(--primary) 12%, var(--bg))" },
   { border: "#3B82F6", text: "#60A5FA", bar: "#3B82F6", bg: "#0F1829" },
   { border: "#8B5CF6", text: "#A78BFA", bar: "#8B5CF6", bg: "#17102A" },
   { border: "#F59E0B", text: "#FCD34D", bar: "#F59E0B", bg: "#1A1508" },
@@ -109,7 +109,7 @@ export default function KnowledgePage() {
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center"
                   style={{
-                    background: stat.highlight ? "#0F2318" : S.surface,
+                    background: stat.highlight ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.surface,
                     border: `1px solid ${stat.highlight ? S.primary : S.border}`,
                   }}>
                   <p className="text-4xl font-semibold" style={{ color: stat.highlight ? S.primary : S.text }}>

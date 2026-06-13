@@ -306,7 +306,7 @@ function FAQItem({ q, a }: { q: string; a: string }) {
           className="shrink-0 transition-transform duration-300"
           style={{ transform: open ? "rotate(45deg)" : "none" }} />
       </button>
-      <div style={{ maxHeight: open ? 280 : 0, opacity: open ? 1 : 0, overflow: "hidden", transition: "max-height 0.4s ease, opacity 0.3s ease" }}>
+      <div style={{ maxHeight: open ? 400 : 0, opacity: open ? 1 : 0, overflow: "hidden", transition: "max-height 0.4s ease, opacity 0.3s ease" }}>
         <p className="pb-5 pr-8 text-sm leading-relaxed" style={{ color: S.muted }}>{a}</p>
       </div>
     </div>
@@ -468,14 +468,14 @@ export default function Home() {
               style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
               {plan === "free" ? "Free" : plan === "pro" ? "Pro" : "Max"}
             </div>
-            <Link href="/profile" className="rounded-full px-4 py-2 text-sm font-medium transition"
+            <Link href="/profile" className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>Profile</Link>
-            <Link href="/settings" aria-label="Settings" className="rounded-full p-2.5 transition flex items-center justify-center"
+            <Link href="/settings" aria-label="Settings" className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>
               <GearSix size={16} />
             </Link>
             <button onClick={async () => { await supabase.auth.signOut(); setLoggedIn(false); }}
-              className="rounded-full px-4 py-2 text-sm font-medium transition"
+              className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>Sign out</button>
           </div>
         </nav>
@@ -536,7 +536,7 @@ export default function Home() {
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                         Start review <ArrowRight size={15} weight="bold" />
                       </Link>
-                      <Link href="/upload" className="inline-flex items-center rounded-full px-5 py-3 text-sm font-medium transition"
+                      <Link href="/upload" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                         + New pack
                       </Link>
@@ -548,7 +548,7 @@ export default function Home() {
                         {packsCount === 0 ? "Create your first pack" : "+ New pack"} <ArrowRight size={15} weight="bold" />
                       </Link>
                       {packsCount > 0 && (
-                        <Link href="/dashboard" className="inline-flex items-center rounded-full px-5 py-3 text-sm font-medium transition"
+                        <Link href="/dashboard" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                           Browse packs
                         </Link>
@@ -684,7 +684,7 @@ export default function Home() {
                   Upgrade to Pro
                 </a>
                 <a href={maxCheckout} target="_blank" rel="noopener noreferrer"
-                  className="rounded-full px-4 py-2 text-sm font-medium transition"
+                  className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                   Upgrade to Max
                 </a>
@@ -783,7 +783,7 @@ export default function Home() {
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   Start free <ArrowRight size={17} weight="bold" />
                 </Link>
-                <a href="#how" className="inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base font-medium transition"
+                <a href="#how" className="btn-ghost inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base font-medium"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                   See how it works
                 </a>
@@ -1132,9 +1132,6 @@ export default function Home() {
           <div className="text-center mb-4">
             <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>Pricing</p>
             <h2 className="font-display text-3xl sm:text-5xl font-bold text-balance" style={{ color: S.text }}>Start free. Upgrade when it earns it.</h2>
-            <p className="mt-4 text-sm sm:text-base" style={{ color: S.muted }}>
-              Use code <span className="font-mono font-semibold px-1.5 py-0.5 rounded" style={{ background: TINT, color: S.primary }}>LAUNCH30</span> for 30% off your first month.
-            </p>
           </div>
         </Reveal>
 
@@ -1145,6 +1142,7 @@ export default function Home() {
                 style={{
                   background: S.surface,
                   border: `1px solid ${p.highlight ? "var(--primary)" : S.border}`,
+                  boxShadow: p.highlight ? "0 0 56px -18px color-mix(in srgb, var(--primary) 45%, transparent)" : undefined,
                 }}>
                 {p.highlight && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs"
@@ -1169,7 +1167,7 @@ export default function Home() {
                   ))}
                 </ul>
                 <Link href={p.href}
-                  className={`mt-7 rounded-full px-6 py-3 text-sm text-center transition block ${p.highlight ? "btn-glow" : "font-medium"}`}
+                  className={`mt-7 rounded-full px-6 py-3 text-sm text-center block ${p.highlight ? "btn-glow transition" : "btn-ghost font-medium"}`}
                   style={p.highlight ? { background: S.primary, color: S.primaryDark, fontWeight: 600 } : { border: `1px solid ${S.border}`, color: S.accent }}>
                   {p.cta}
                 </Link>

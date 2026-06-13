@@ -30,7 +30,7 @@ function FlashcardItem({ question, answer }: Flashcard) {
           <span className="text-xs" style={{ color: S.muted }}>Click to reveal answer</span>
         </div>
         <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
-          style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+          style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
           <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
           <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
           <span className="text-xs" style={{ color: S.muted }}>Click to see question</span>
@@ -102,7 +102,7 @@ export default function SharePage({ params }: { params: Promise<{ share_id: stri
             </div>
 
             <div className="mt-4 rounded-2xl p-4 flex items-center justify-between"
-              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
               <p className="text-sm" style={{ color: S.accent }}>
                 Want to save this pack and create your own?
               </p>

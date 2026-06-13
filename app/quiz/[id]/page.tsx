@@ -210,7 +210,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
                 let textColor: string = S.text;
 
                 if (showResult) {
-                  if (isCorrect) { borderColor = S.primary; bgColor = "#0F2318"; }
+                  if (isCorrect) { borderColor = S.primary; bgColor = "color-mix(in srgb, var(--primary) 12%, var(--bg))"; }
                   else if (isSelected && !isCorrect) { borderColor = "#F87171"; bgColor = "#1A0A0A"; }
                 } else if (isSelected) {
                   borderColor = S.primary;
@@ -281,7 +281,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
             </p>
 
             <div className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5"
-              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
               <span style={{ color: S.primary }}>+{xpEarned} XP earned</span>
             </div>
 

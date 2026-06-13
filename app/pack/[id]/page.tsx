@@ -59,7 +59,7 @@ function FlashcardItem({
             <span className="text-xs" style={{ color: S.muted }}>Click to reveal answer</span>
           </div>
           <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
-            style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
             <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
             <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
             <span className="text-xs" style={{ color: S.muted }}>Rate how well you knew this</span>
@@ -76,7 +76,7 @@ function FlashcardItem({
             style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium</button>
           <button onClick={() => { onRate(index, "easy"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
-            style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
+            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
         </div>
       )}
       {progress && !flipped && (
@@ -172,7 +172,7 @@ function StudyMode({
       <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 gap-5 sm:gap-6">
         {allDone && (
           <div className="mb-2 rounded-2xl px-5 py-3 text-sm font-medium text-center"
-            style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
             All cards rated! Keep reviewing or exit. 🎉
           </div>
         )}
@@ -188,7 +188,7 @@ function StudyMode({
               <span className="text-xs text-center" style={{ color: S.muted }}>Tap to flip</span>
             </div>
             <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
-              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
               <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
               <p className="text-base sm:text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>
               <span className="text-xs text-center" style={{ color: S.muted }}>Rate how well you knew this</span>
@@ -206,7 +206,7 @@ function StudyMode({
               style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium</button>
             <button onClick={() => handleRate("easy")}
               className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-              style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
           </div>
         ) : (
           <div className="flex items-center gap-6 w-full max-w-xl justify-between">
@@ -612,7 +612,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
             )}
 
             {shareUrl && !editMode && (
-              <div className="mb-6 rounded-2xl p-4" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              <div className="mb-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>Share link</p>
                 <p className="text-sm break-all" style={{ color: S.accent }}>{shareUrl}</p>
               </div>
@@ -630,7 +630,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                   </div>
                   {memberCount > 0 && (
                     <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
-                      style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                       👥 {memberCount} joined
                     </div>
                   )}
@@ -650,7 +650,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                     <div className="flex gap-2">
                       <button onClick={copyInviteLink}
                         className="flex-1 rounded-xl py-2.5 text-sm font-medium transition"
-                        style={{ background: inviteCopied ? "#0F2318" : S.primary, color: inviteCopied ? S.primary : S.primaryDark, border: inviteCopied ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
+                        style={{ background: inviteCopied ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.primary, color: inviteCopied ? S.primary : S.primaryDark, border: inviteCopied ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
                         {inviteCopied ? "✓ Copied!" : "Copy link"}
                       </button>
                       <button onClick={generateInviteLink}
@@ -818,7 +818,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                       <div className="flex items-center gap-3">
                         <div className="rounded-full px-3 py-1 text-xs font-medium"
                           style={{
-                            background: isUrgent ? "#1A1000" : "#0F2318",
+                            background: isUrgent ? "#1A1000" : "color-mix(in srgb, var(--primary) 12%, var(--bg))",
                             border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
                             color: isUrgent ? "#F59E0B" : S.primary,
                           }}>

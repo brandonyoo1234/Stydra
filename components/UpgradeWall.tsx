@@ -78,9 +78,6 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
                 }}>
                 Upgrade to Max — $24.99/mo
               </a>
-              <p className="text-xs" style={{ color: S.muted }}>
-                Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off
-              </p>
             </div>
           )}
         </div>

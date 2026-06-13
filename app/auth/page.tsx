@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
@@ -52,15 +51,18 @@ function AuthForm() {
   }
 
   return (
-    <div className="min-h-screen font-sans" style={{ background: "var(--bg)", color: "var(--text)" }}>
-      <nav className="mx-auto flex max-w-md items-center justify-between px-6 py-6">
+    <div className="min-h-screen font-sans relative" style={{ background: "var(--bg)", color: "var(--text)" }}>
+      {/* Theme-tinted backdrop glow, matches the landing hero */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px]" aria-hidden
+        style={{ background: "radial-gradient(480px 320px at 50% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%)" }} />
+      <nav className="relative mx-auto flex max-w-md items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-md px-6 pb-24">
+      <main className="relative mx-auto max-w-md px-6 pb-24">
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
           Welcome back
         </h1>
@@ -125,7 +127,7 @@ function AuthForm() {
               type="button"
               disabled={loading !== null}
               onClick={() => void handleAuth("login")}
-              className="flex-1 rounded-full px-6 py-3 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
+              className="btn-glow flex-1 rounded-full px-6 py-3 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
             >
               {loading === "login" ? "Logging in..." : "Login"}

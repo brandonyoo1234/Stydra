@@ -226,7 +226,7 @@ export default function DeepDivePage() {
                   </button>
                   <div className="rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                     <div className="mb-4 inline-block rounded-full px-3 py-1 text-xs font-medium"
-                      style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                       {article.packTitle}
                     </div>
                     <h2 className="text-2xl font-semibold" style={{ color: S.text }}>{article.title}</h2>

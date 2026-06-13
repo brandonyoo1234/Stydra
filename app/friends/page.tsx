@@ -99,7 +99,7 @@ export default function FriendsPage() {
 
   const Avatar = ({ url, name }: { url: string; name: string }) => (
     <div className="h-10 w-10 rounded-full flex items-center justify-center overflow-hidden text-lg shrink-0"
-      style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
       {url ? <img src={url} alt={name} className="h-full w-full object-cover" /> : "🎓"}
     </div>
   );

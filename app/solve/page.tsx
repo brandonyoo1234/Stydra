@@ -274,7 +274,7 @@ export default function SolvePage() {
             {subject && (
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="rounded-full px-3 py-1 text-xs font-medium"
-                  style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                   {subject}
                 </span>
                 {problem && <p className="text-sm" style={{ color: S.muted }}>{problem}</p>}
@@ -304,7 +304,7 @@ export default function SolvePage() {
                 👁 See full solution
               </button>
             ) : (
-              <div className="rounded-2xl p-6" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center gap-2 mb-4">
                   <span className="text-xl">✅</span>
                   <h2 className="font-semibold" style={{ color: S.text }}>Full solution</h2>

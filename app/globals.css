@@ -193,6 +193,28 @@ body {
   70%, 100% { transform: scale(1.6); opacity: 0; }
 }
 
+/* ── Splash screen (theme-aware) ──────────────────────────── */
+@keyframes splashLogoIn {
+  0% { opacity: 0; transform: scale(0.72); filter: blur(10px); }
+  100% { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+@keyframes splashRing {
+  0% { transform: scale(1); opacity: 0.5; }
+  85%, 100% { transform: scale(1.45); opacity: 0; }
+}
+@keyframes splashRise {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes splashBar {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}
+@keyframes splashAurora {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
 /* Gradient text — theme-aware, static (no animation = less "AI template") */
 .text-gradient {
   background: linear-gradient(100deg, var(--primary) 0%, var(--accent) 100%);
@@ -213,6 +235,38 @@ body {
 }
 .btn-glow:active {
   transform: translateY(0) scale(0.99);
+}
+
+/* Ghost / outline button — hover feedback for bordered secondary CTAs.
+   !important needed because borders are set via inline styles. */
+.btn-ghost {
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+.btn-ghost:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border)) !important;
+  background-color: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+.btn-ghost:active {
+  transform: scale(0.98);
+}
+
+/* Keyboard focus — visible, theme-aware */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Text inputs — themed focus ring (inputs use outline-none inline) */
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+textarea:focus,
+select:focus {
+  border-color: color-mix(in srgb, var(--primary) 60%, var(--border)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
 }
 
 /* Marquee edge fade */

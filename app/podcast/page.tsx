@@ -266,7 +266,7 @@ export default function PodcastPage() {
             <div className="text-center mt-16">
               <div className="relative mx-auto mb-6 h-24 w-24">
                 <div className="h-24 w-24 rounded-full flex items-center justify-center text-4xl"
-                  style={{ background: "#0F2318", border: `2px solid ${S.primary}` }}>
+                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `2px solid ${S.primary}` }}>
                   🎙️
                 </div>
                 <div className="absolute inset-0 rounded-full animate-ping opacity-20"
@@ -289,7 +289,7 @@ export default function PodcastPage() {
 
           {script && selectedPack && !generating && (
             <div className="space-y-4">
-              <div className="rounded-2xl p-6" style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}>
+              <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center gap-2 mb-1">
                   <div className="h-2 w-2 rounded-full animate-pulse"
                     style={{ background: playing ? S.primary : S.muted }} />
@@ -326,7 +326,7 @@ export default function PodcastPage() {
                     className="rounded-full h-10 w-10 flex items-center justify-center text-lg transition"
                     style={{ border: `1px solid ${S.border}`, color: S.muted }}>↩</button>
                   <span className="ml-auto text-xs px-3 py-1.5 rounded-full"
-                    style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+                    style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                     🎧 Beta voice
                   </span>
                 </div>
@@ -334,7 +334,7 @@ export default function PodcastPage() {
 
               {/* Beta voice note — sets expectation + teases the upgrade */}
               <div className="rounded-2xl p-4 flex items-start gap-3"
-                style={{ background: "#0F2318", border: `1px solid ${S.border}` }}>
+                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
                 <span className="text-lg shrink-0">🚧</span>
                 <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
                   <span style={{ color: S.accent, fontWeight: 600 }}>Voice quality is in beta.</span> Right now recaps use your device&rsquo;s built-in voice. We&rsquo;re rolling out a premium, human-like AI voice soon — it&rsquo;ll only get better.

@@ -278,7 +278,7 @@ export default function UploadPage() {
                 {LOADING_STEPS.map((s, i) => (
                   <div key={i} className="flex items-center gap-3 rounded-xl px-4 py-2.5 transition-all duration-300"
                     style={{
-                      background: i === loadingStep ? "#0F2318" : "transparent",
+                      background: i === loadingStep ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : "transparent",
                       border: `1px solid ${i === loadingStep ? S.primary : "transparent"}`,
                       opacity: i > loadingStep ? 0.3 : 1,
                     }}>

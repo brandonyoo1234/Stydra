@@ -204,7 +204,7 @@ export default function SettingsPage() {
 
           <div className="flex items-center gap-4 mb-6">
             <div className="h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl cursor-pointer"
-              style={{ background: "#0F2318", border: `1px solid ${S.primary}` }}
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}
               onClick={() => fileRef.current?.click()}>
               {avatarUrl ? <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" /> : "🎓"}
             </div>
@@ -313,7 +313,7 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
             <h2 className="font-semibold" style={{ color: S.text }}>Subscription</h2>
             <span className="rounded-full px-3 py-1 text-xs font-medium"
-              style={{ background: "#0F2318", border: `1px solid ${S.primary}`, color: S.primary }}>
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
               {plan === "free" ? "Free plan" : plan === "pro" ? "Pro plan" : "Max plan"}
             </span>
           </div>
@@ -337,9 +337,6 @@ export default function SettingsPage() {
                   Upgrade to Max — $24.99/mo
                 </a>
               </div>
-              <p className="mt-3 text-xs" style={{ color: S.muted }}>
-                Use code <span className="font-bold" style={{ color: S.primary }}>LAUNCH30</span> for 30% off your first month.
-              </p>
             </>
           ) : (
             <>
