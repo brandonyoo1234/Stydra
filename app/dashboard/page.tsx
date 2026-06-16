@@ -323,7 +323,7 @@ export default function Dashboard() {
                   {weakCount > 0 && (
                     <Link href="/weak-spots"
                       className="rounded-full px-5 py-3 text-sm font-medium transition flex items-center gap-1.5"
-                      style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
+                      style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
                       🎯 Weak spots · {weakCount}
                     </Link>
                   )}
@@ -445,7 +445,7 @@ export default function Dashboard() {
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
             {totalDue > 0 && (
               <div className="flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 text-xs font-medium"
-                style={{ background: "#0F1F2E", border: "1px solid #38BDF8", color: "#38BDF8" }}>
+                style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
                   <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
@@ -558,7 +558,7 @@ export default function Dashboard() {
 
                 {isPast && (
                   <div className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
-                    style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
+                    style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
                     ✓ Exam passed
                   </div>
                 )}
@@ -572,7 +572,7 @@ export default function Dashboard() {
                     <p className="text-sm" style={{ color: S.muted }}>{pack.flashcards.length} flashcards</p>
                     {getDueCount(pack.id) > 0 && (
                       <span className="rounded-full px-2 py-0.5 text-xs font-medium"
-                        style={{ background: "#0F1F2E", border: "1px solid #38BDF8", color: "#38BDF8" }}>
+                        style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
                         {getDueCount(pack.id)} due
                       </span>
                     )}

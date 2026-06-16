@@ -375,7 +375,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Danger Zone */}
-        <div className="rounded-2xl p-6" style={{ background: "#1A0A0A", border: "1px solid #3B1A1A" }}>
+        <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
           <h2 className="font-semibold mb-2" style={{ color: "#F87171" }}>Danger Zone</h2>
           <p className="text-sm mb-4" style={{ color: S.muted }}>
             Permanently delete your account and all your data. This cannot be undone.

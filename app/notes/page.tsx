@@ -173,7 +173,7 @@ export default function LiveNotesPage() {
         </div>
 
         {!supported && (
-          <div className="rounded-2xl p-6 mb-6" style={{ background: "#1A0F0F", border: "1px solid #3B1A1A" }}>
+          <div className="rounded-2xl p-6 mb-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p className="font-medium mb-1" style={{ color: "#F87171" }}>Browser not supported</p>
             <p className="text-sm" style={{ color: S.muted }}>
               Live Notes requires Chrome or Edge. Please open Stydra in Chrome to use this feature.
@@ -247,7 +247,7 @@ export default function LiveNotesPage() {
 
             {error && (
               <div className="rounded-2xl px-4 py-3 mb-4"
-                style={{ background: "#1A0F0F", border: "1px solid #3B1A1A" }}>
+                style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
               </div>
             )}

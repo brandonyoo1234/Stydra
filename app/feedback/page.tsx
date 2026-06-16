@@ -127,7 +127,7 @@ export default function FeedbackPage() {
 
             {error && (
               <p className="mt-3 rounded-xl px-4 py-3 text-sm"
-                style={{ background: "#1A0F0F", border: "1px solid #3B1A1A", color: "#F87171" }}>{error}</p>
+                style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>{error}</p>
             )}
 
             <button onClick={submit} disabled={sending || !message.trim()}

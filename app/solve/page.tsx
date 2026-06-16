@@ -257,7 +257,7 @@ export default function SolvePage() {
 
         {error && (
           <div className="mt-4 rounded-2xl px-4 py-3"
-            style={{ background: "#1A0F0F", border: "1px solid #3B1A1A" }}>
+            style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
           </div>
         )}

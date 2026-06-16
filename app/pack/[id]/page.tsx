@@ -70,10 +70,10 @@ function FlashcardItem({
         <div className="flex gap-2">
           <button onClick={() => { onRate(index, "hard"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
-            style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>Hard</button>
+            style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>Hard</button>
           <button onClick={() => { onRate(index, "medium"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
-            style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium</button>
+            style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium</button>
           <button onClick={() => { onRate(index, "easy"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
@@ -113,6 +113,7 @@ function StudyMode({
   const [current, setCurrent] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [completed, setCompleted] = useState<Set<number>>(new Set());
+  const [tally, setTally] = useState({ easy: 0, medium: 0, hard: 0 });
 
   const total = flashcards.length;
 
@@ -124,26 +125,40 @@ function StudyMode({
     if (current > 0) { setCurrent((c) => c - 1); setFlipped(false); }
   }, [current]);
 
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (e.code === "Space") { e.preventDefault(); setFlipped((f) => !f); }
-      if (e.code === "ArrowRight") goNext();
-      if (e.code === "ArrowLeft") goPrev();
-    }
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [goNext, goPrev]);
-
-  function handleRate(ease: "easy" | "medium" | "hard") {
+  const handleRate = useCallback((ease: "easy" | "medium" | "hard") => {
     onRate(current, ease);
     // Keep session progress in sync so the "Last rated" label updates
     setSessionProgress((prev) => {
       const filtered = prev.filter((p) => p.card_index !== current);
       return [...filtered, { card_index: current, ease, review_count: 1 }];
     });
+    setTally((t) => ({ ...t, [ease]: t[ease] + 1 }));
     setCompleted((prev) => new Set(prev).add(current));
     setFlipped(false);
     if (current < total - 1) setCurrent((c) => c + 1);
+  }, [current, total, onRate]);
+
+  useEffect(() => {
+    function handleKey(e: KeyboardEvent) {
+      if (e.code === "Space") { e.preventDefault(); setFlipped((f) => !f); return; }
+      if (e.code === "ArrowRight") { goNext(); return; }
+      if (e.code === "ArrowLeft") { goPrev(); return; }
+      // Quick-rate with number keys once the answer is showing — power-user flow
+      if (flipped) {
+        if (e.code === "Digit1" || e.code === "Numpad1") handleRate("hard");
+        else if (e.code === "Digit2" || e.code === "Numpad2") handleRate("medium");
+        else if (e.code === "Digit3" || e.code === "Numpad3") handleRate("easy");
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [goNext, goPrev, handleRate, flipped]);
+
+  function restart() {
+    setCurrent(0);
+    setFlipped(false);
+    setCompleted(new Set());
+    setTally({ easy: 0, medium: 0, hard: 0 });
   }
 
   const card = flashcards[current];
@@ -170,61 +185,97 @@ function StudyMode({
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 gap-5 sm:gap-6">
-        {allDone && (
-          <div className="mb-2 rounded-2xl px-5 py-3 text-sm font-medium text-center"
-            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-            All cards rated! Keep reviewing or exit. 🎉
-          </div>
-        )}
-
-        <button type="button" onClick={() => setFlipped((f) => !f)}
-          className="w-full max-w-xl h-56 sm:h-72 [perspective:1200px] text-left">
-          <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
-            style={{ border: `1px solid ${S.border}` }}>
-            <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden]"
-              style={{ background: S.surface }}>
-              <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
-              <p className="text-base sm:text-xl font-medium leading-relaxed text-center" style={{ color: S.text }}>{card.question}</p>
-              <span className="text-xs text-center" style={{ color: S.muted }}>Tap to flip</span>
+        {allDone ? (
+          /* ── Session complete summary ───────────────────────────── */
+          <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
+            <div className="text-5xl mb-3">🎉</div>
+            <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>Session complete</h2>
+            <p className="mt-2 text-sm" style={{ color: S.muted }}>You reviewed all {total} cards. Here&rsquo;s how it went:</p>
+            <div className="mt-6 grid grid-cols-3 gap-3">
+              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                <p className="text-2xl font-bold" style={{ color: S.primary }}>{tally.easy}</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>Easy</p>
+              </div>
+              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p className="text-2xl font-bold" style={{ color: "#F59E0B" }}>{tally.medium}</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>Medium</p>
+              </div>
+              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
+                <p className="text-2xl font-bold" style={{ color: "#F87171" }}>{tally.hard}</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>Hard</p>
+              </div>
             </div>
-            <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-              <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
-              <p className="text-base sm:text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>
-              <span className="text-xs text-center" style={{ color: S.muted }}>Rate how well you knew this</span>
+            {tally.hard + tally.medium > 0 ? (
+              <p className="mt-5 text-sm" style={{ color: S.muted }}>
+                {tally.hard + tally.medium} card{tally.hard + tally.medium === 1 ? "" : "s"} to focus on next — spaced repetition will resurface them when they&rsquo;re due.
+              </p>
+            ) : (
+              <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>Perfect run — you knew every card. 🔥</p>
+            )}
+            <div className="mt-7 flex gap-3 justify-center">
+              <button onClick={restart}
+                className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"
+                style={{ background: S.primary, color: S.primaryDark }}>Study again</button>
+              <button onClick={onExit}
+                className="rounded-full px-6 py-3 text-sm font-medium transition"
+                style={{ border: `1px solid ${S.border}`, color: S.accent }}>Done</button>
             </div>
-          </div>
-        </button>
-
-        {flipped ? (
-          <div className="flex gap-2 sm:gap-3 w-full max-w-xl">
-            <button onClick={() => handleRate("hard")}
-              className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-              style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>Hard</button>
-            <button onClick={() => handleRate("medium")}
-              className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-              style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium</button>
-            <button onClick={() => handleRate("easy")}
-              className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
           </div>
         ) : (
-          <div className="flex items-center gap-6 w-full max-w-xl justify-between">
-            <button onClick={goPrev} disabled={current === 0}
-              className="rounded-full px-5 py-3 text-sm font-medium transition disabled:opacity-30"
-              style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Prev</button>
-            {progress && (
-              <span className="text-xs" style={{ color: S.muted }}>
-                Last: <span style={{ color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171" }}>{progress.ease}</span>
-              </span>
-            )}
-            <button onClick={goNext} disabled={current === total - 1}
-              className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-30"
-              style={{ border: `1px solid ${S.border}`, color: S.accent }}>Next →</button>
-          </div>
-        )}
+          <>
+            <button key={current} type="button" onClick={() => setFlipped((f) => !f)}
+              className="w-full max-w-xl h-56 sm:h-72 [perspective:1200px] text-left"
+              style={{ animation: "splashRise 0.28s ease both" }}>
+              <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+                style={{ border: `1px solid ${S.border}` }}>
+                <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden]"
+                  style={{ background: S.surface }}>
+                  <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
+                  <p className="text-base sm:text-xl font-medium leading-relaxed text-center" style={{ color: S.text }}>{card.question}</p>
+                  <span className="text-xs text-center" style={{ color: S.muted }}>Tap to flip</span>
+                </div>
+                <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                  <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
+                  <p className="text-base sm:text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>
+                  <span className="text-xs text-center" style={{ color: S.muted }}>Rate how well you knew this</span>
+                </div>
+              </div>
+            </button>
 
-        <p className="text-xs" style={{ color: S.muted }}>← → arrow keys to navigate · Space to flip</p>
+            {flipped ? (
+              <div className="flex gap-2 sm:gap-3 w-full max-w-xl">
+                <button onClick={() => handleRate("hard")}
+                  className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
+                  style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>Hard <span className="opacity-50 text-xs">1</span></button>
+                <button onClick={() => handleRate("medium")}
+                  className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
+                  style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium <span className="opacity-50 text-xs">2</span></button>
+                <button onClick={() => handleRate("easy")}
+                  className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
+                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>Easy <span className="opacity-50 text-xs">3</span></button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-6 w-full max-w-xl justify-between">
+                <button onClick={goPrev} disabled={current === 0}
+                  className="rounded-full px-5 py-3 text-sm font-medium transition disabled:opacity-30"
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Prev</button>
+                {progress && (
+                  <span className="text-xs" style={{ color: S.muted }}>
+                    Last: <span style={{ color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171" }}>{progress.ease}</span>
+                  </span>
+                )}
+                <button onClick={goNext} disabled={current === total - 1}
+                  className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-30"
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>Next →</button>
+              </div>
+            )}
+
+            <p className="text-xs text-center" style={{ color: S.muted }}>
+              {flipped ? "Press 1 · 2 · 3 to rate" : "← → to navigate · Space to flip"}
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
@@ -238,7 +289,7 @@ function StudyPlanText({ plan }: { plan: string }) {
         const isDay = /^day\s*\d/i.test(line.trim());
         if (isDay) {
           return (
-            <div key={i} className="rounded-xl px-4 py-2.5" style={{ background: "#0A1F16", border: `1px solid ${S.border}` }}>
+            <div key={i} className="rounded-xl px-4 py-2.5" style={{ background: "color-mix(in srgb, var(--primary) 10%, var(--bg))", border: `1px solid ${S.border}` }}>
               <p className="text-sm font-semibold" style={{ color: S.accent }}>{line.replace(/^\*+|\*+$/g, "")}</p>
             </div>
           );
@@ -593,7 +644,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                 {dueCardPairs.length > 0 && (
                   <button onClick={() => { setDuePairs([...dueCardPairs]); setDueMode(true); }}
                     className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
-                    style={{ background: "#0F1F2E", border: "1px solid #38BDF8", color: "#38BDF8" }}>
+                    style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
                     <span className="relative flex h-2 w-2">
                       <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
                       <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
@@ -604,7 +655,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                 {hardCardPairs.length > 0 && (
                   <button onClick={() => { setWeakSpotsPairs([...hardCardPairs]); setWeakSpotsMode(true); }}
                     className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
-                    style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
+                    style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
                     🎯 Weak spots ({hardCardPairs.length})
                   </button>
                 )}

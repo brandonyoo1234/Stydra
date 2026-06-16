@@ -115,7 +115,7 @@ export default function WeakSpotsPage() {
       <main className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {queue.length > 0 && (
           <div className="mb-5 rounded-2xl p-4 flex items-start gap-3"
-            style={{ background: "#1A0A0A", border: "1px solid #F87171" }}>
+            style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
             <span className="text-xl shrink-0">🎯</span>
             <div>
               <p className="text-sm font-semibold" style={{ color: "#F87171" }}>Mistake Journal</p>

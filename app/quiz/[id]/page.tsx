@@ -211,7 +211,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
 
                 if (showResult) {
                   if (isCorrect) { borderColor = S.primary; bgColor = "color-mix(in srgb, var(--primary) 12%, var(--bg))"; }
-                  else if (isSelected && !isCorrect) { borderColor = "#F87171"; bgColor = "#1A0A0A"; }
+                  else if (isSelected && !isCorrect) { borderColor = "#F87171"; bgColor = "color-mix(in srgb, #F87171 12%, var(--bg))"; }
                 } else if (isSelected) {
                   borderColor = S.primary;
                 }

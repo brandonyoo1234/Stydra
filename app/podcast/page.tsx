@@ -225,7 +225,7 @@ export default function PodcastPage() {
 
               {podcastsUsed >= 7 && (
                 <div className="rounded-2xl p-4 mb-4"
-                  style={{ background: "#1A0F0F", border: "1px solid #3B1A1A" }}>
+                  style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                   <p className="text-sm" style={{ color: "#F87171" }}>
                     You've used all 7 podcast recaps for this month. Resets on the 1st!
                   </p>
@@ -279,7 +279,7 @@ export default function PodcastPage() {
 
           {error && !generating && (
             <div className="mt-4 rounded-2xl px-4 py-3"
-              style={{ background: "#1A0F0F", border: "1px solid #3B1A1A" }}>
+              style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
               <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
               <button onClick={resetAll} className="mt-2 text-xs underline" style={{ color: S.muted }}>
                 Go back
