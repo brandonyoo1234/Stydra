@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-api";
+import { enforceRateLimit } from "@/lib/rate-limit";
+
+// Grades a student's free-recall (typed-from-memory) answer against the card's
+// model answer. Rewards understanding over exact wording — the core of active
+// recall practice. Cheap + fast on Haiku (one call per card).
+export async function POST(req: Request) {
+  const { user, errorResponse } = await requireAuth(req);
+  if (errorResponse) return errorResponse;
+
+  const limited = await enforceRateLimit(req, user.id, "grade");
+  if (limited) return limited;
+
+  const { question, correctAnswer, userAnswer } = await req.json();
+  if (typeof userAnswer !== "string" || userAnswer.trim().length === 0) {
+    return NextResponse.json({ error: "No answer provided" }, { status: 400 });
+  }
+
+  const system = `You grade a student's free-recall answer against the correct answer for a flashcard. Reward UNDERSTANDING, not exact wording — if they captured the key idea, it's correct even when phrased differently or missing minor trivia.
+
+Return ONLY JSON, nothing else: {"verdict":"correct"|"partial"|"incorrect","feedback":"..."}
+- "correct": they got the core concept right (wording may differ).
+- "partial": right idea but missing a key piece, or one notable error.
+- "incorrect": wrong, off-topic, or they said they don't know.
+"feedback": ONE warm, specific sentence addressed to the student as "you". If wrong/partial, name exactly what was missing or off. If correct, affirm the key point they nailed. No preamble, no repeating the question.`;
+
+  const userMessage = `Flashcard question: ${question}
+Correct answer: ${correctAnswer}
+Student's answer: ${userAnswer}
+
+Grade the student's answer.`;
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": process.env.ANTHROPIC_API_KEY!,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: "claude-haiku-4-5-20251001",
+        max_tokens: 250,
+        system,
+        messages: [{ role: "user", content: userMessage }],
+      }),
+    });
+
+    const data = await response.json();
+    const text: string = data.content?.[0]?.text ?? "";
+    const clean = text.replace(/```json|```/g, "").trim();
+    const start = clean.indexOf("{");
+    const end = clean.lastIndexOf("}");
+    const parsed = JSON.parse(start !== -1 && end !== -1 ? clean.slice(start, end + 1) : clean);
+    const verdict = ["correct", "partial", "incorrect"].includes(parsed.verdict)
+      ? parsed.verdict
+      : "partial";
+    return NextResponse.json({ verdict, feedback: parsed.feedback ?? "" });
+  } catch {
+    // Never block studying on a grading hiccup — let the student self-check.
+    return NextResponse.json({
+      verdict: "partial",
+      feedback: "Couldn't auto-grade that one — compare your answer with the model answer below.",
+    });
+  }
+}

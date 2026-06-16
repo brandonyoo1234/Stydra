@@ -281,6 +281,196 @@ function StudyMode({
   );
 }
 
+/* ── Recall Mode (free-recall typing + AI grading) ────────────── */
+type Verdict = "correct" | "partial" | "incorrect";
+
+function RecallMode({
+  flashcards: initialFlashcards,
+  onRate,
+  onExit,
+}: {
+  flashcards: Flashcard[];
+  onRate: (index: number, ease: "easy" | "medium" | "hard") => void;
+  onExit: () => void;
+}) {
+  // Snapshot the deck at mount so index ↔ card_index stays stable for onRate.
+  const [flashcards] = useState<Flashcard[]>(initialFlashcards);
+  const [current, setCurrent] = useState(0);
+  const [answer, setAnswer] = useState("");
+  const [grading, setGrading] = useState(false);
+  const [result, setResult] = useState<{ verdict: Verdict; feedback: string } | null>(null);
+  const [tally, setTally] = useState({ correct: 0, partial: 0, incorrect: 0 });
+  const [done, setDone] = useState(false);
+
+  const total = flashcards.length;
+  const card = flashcards[current];
+
+  const verdictStyle = (v: Verdict) =>
+    v === "correct"
+      ? { color: S.primary, label: "Correct", icon: "✓", tint: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: S.primary }
+      : v === "partial"
+        ? { color: "#F59E0B", label: "Almost there", icon: "≈", tint: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "#F59E0B" }
+        : { color: "#F87171", label: "Not quite", icon: "✗", tint: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "#F87171" };
+
+  async function check() {
+    if (!answer.trim() || grading || result) return;
+    setGrading(true);
+    let verdict: Verdict = "partial";
+    let feedback = "";
+    try {
+      const res = await fetch("/api/grade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        body: JSON.stringify({ question: card.question, correctAnswer: card.answer, userAnswer: answer }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        verdict = (["correct", "partial", "incorrect"].includes(data.verdict) ? data.verdict : "partial") as Verdict;
+        feedback = data.feedback ?? "";
+      } else {
+        feedback = data.error ?? "Couldn't grade that — compare with the model answer below.";
+      }
+    } catch {
+      feedback = "Couldn't grade that — compare with the model answer below.";
+    }
+    setResult({ verdict, feedback });
+    setTally((t) => ({ ...t, [verdict]: t[verdict] + 1 }));
+    // Feed the verdict into spaced repetition: correct→easy, partial→medium, incorrect→hard.
+    onRate(current, verdict === "correct" ? "easy" : verdict === "partial" ? "medium" : "hard");
+    setGrading(false);
+  }
+
+  function next() {
+    if (current < total - 1) {
+      setCurrent((c) => c + 1);
+      setAnswer("");
+      setResult(null);
+    } else {
+      setDone(true);
+    }
+  }
+
+  function restart() {
+    setCurrent(0); setAnswer(""); setResult(null); setDone(false);
+    setTally({ correct: 0, partial: 0, incorrect: 0 });
+  }
+
+  if (!card) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
+      <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
+        <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Exit</button>
+        <div className="flex flex-col items-center">
+          <span className="text-xs font-medium" style={{ color: S.primary }}>✍️ Recall mode</span>
+          <span className="text-sm font-medium" style={{ color: S.muted }}>{Math.min(current + 1, total)} / {total}</span>
+        </div>
+        <span className="text-xs font-medium" style={{ color: S.primary }}>{tally.correct} ✓</span>
+      </div>
+
+      <div className="h-1 w-full" style={{ background: S.border }}>
+        <div className="h-full transition-all duration-300"
+          style={{ width: `${((current + (result ? 1 : 0)) / total) * 100}%`, background: S.primary }} />
+      </div>
+
+      <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 py-8 overflow-y-auto">
+        {done ? (
+          /* ── Recall summary ── */
+          <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
+            <div className="text-5xl mb-3">🧠</div>
+            <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>Recall complete</h2>
+            <p className="mt-2 text-sm" style={{ color: S.muted }}>You recalled {tally.correct} of {total} from memory.</p>
+            <div className="mt-6 grid grid-cols-3 gap-3">
+              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                <p className="text-2xl font-bold" style={{ color: S.primary }}>{tally.correct}</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>Correct</p>
+              </div>
+              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p className="text-2xl font-bold" style={{ color: "#F59E0B" }}>{tally.partial}</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>Almost</p>
+              </div>
+              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
+                <p className="text-2xl font-bold" style={{ color: "#F87171" }}>{tally.incorrect}</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>Missed</p>
+              </div>
+            </div>
+            {tally.incorrect + tally.partial > 0 ? (
+              <p className="mt-5 text-sm" style={{ color: S.muted }}>
+                {tally.incorrect + tally.partial} card{tally.incorrect + tally.partial === 1 ? "" : "s"} to revisit — they&rsquo;re marked for spaced repetition.
+              </p>
+            ) : (
+              <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>Flawless recall — you knew every card cold. 🔥</p>
+            )}
+            <div className="mt-7 flex gap-3 justify-center">
+              <button onClick={restart} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"
+                style={{ background: S.primary, color: S.primaryDark }}>Recall again</button>
+              <button onClick={onExit} className="rounded-full px-6 py-3 text-sm font-medium transition"
+                style={{ border: `1px solid ${S.border}`, color: S.accent }}>Done</button>
+            </div>
+          </div>
+        ) : (
+          <div key={current} className="w-full max-w-xl" style={{ animation: "splashRise 0.3s ease both" }}>
+            <div className="rounded-2xl p-6 sm:p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+              <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Recall this</span>
+              <p className="mt-2 text-lg sm:text-xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
+            </div>
+
+            <textarea
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); if (result) next(); else check(); }
+              }}
+              disabled={!!result || grading}
+              autoFocus
+              placeholder="Type what you remember — in your own words…"
+              className="mt-4 min-h-28 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none disabled:opacity-70"
+              style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
+            />
+
+            {result && (() => {
+              const vs = verdictStyle(result.verdict);
+              return (
+                <div className="mt-4 rounded-2xl p-5" style={{ background: vs.tint, border: `1px solid ${vs.border}`, animation: "splashRise 0.3s ease both" }}>
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-bold" style={{ color: vs.color }}>{vs.icon}</span>
+                    <span className="text-sm font-semibold" style={{ color: vs.color }}>{vs.label}</span>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed" style={{ color: S.text }}>{result.feedback}</p>
+                  <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${S.border}` }}>
+                    <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>Model answer</span>
+                    <p className="mt-1 text-sm leading-relaxed" style={{ color: S.muted }}>{card.answer}</p>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="mt-4 flex gap-3">
+              {!result ? (
+                <button onClick={check} disabled={!answer.trim() || grading}
+                  className="btn-glow flex-1 rounded-full py-3.5 text-sm font-semibold transition disabled:opacity-50"
+                  style={{ background: S.primary, color: S.primaryDark }}>
+                  {grading ? "Checking…" : "Check my answer"}
+                </button>
+              ) : (
+                <button onClick={next}
+                  className="btn-glow flex-1 rounded-full py-3.5 text-sm font-semibold transition"
+                  style={{ background: S.primary, color: S.primaryDark }}>
+                  {current < total - 1 ? "Next card →" : "See results →"}
+                </button>
+              )}
+            </div>
+            <p className="mt-3 text-center text-xs" style={{ color: S.muted }}>
+              {result ? "⌘/Ctrl + Enter for next" : "Don't peek — ⌘/Ctrl + Enter to check"}
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ── Study plan text renderer ──────────────────────────────────── */
 function StudyPlanText({ plan }: { plan: string }) {
   return (
@@ -309,6 +499,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
   const [studyMode, setStudyMode] = useState(false);
+  const [recallMode, setRecallMode] = useState(false);
   const [weakSpotsMode, setWeakSpotsMode] = useState(false);
   const [weakSpotsPairs, setWeakSpotsPairs] = useState<{ card: Flashcard; idx: number }[]>([]);
   const [dueMode, setDueMode] = useState(false);
@@ -528,6 +719,13 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
           modeLabel="All cards"
         />
       )}
+      {recallMode && flashcards.length > 0 && (
+        <RecallMode
+          flashcards={flashcards}
+          onRate={rateCard}
+          onExit={() => setRecallMode(false)}
+        />
+      )}
       {weakSpotsMode && weakSpotsPairs.length > 0 && (
         <StudyMode
           flashcards={weakSpotsPairs.map((p) => p.card)}
@@ -603,6 +801,13 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                         Study
+                      </button>
+                    )}
+                    {flashcards.length > 0 && (
+                      <button onClick={() => setRecallMode(true)}
+                        className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
+                        style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
+                        ✍️ Recall
                       </button>
                     )}
                     <Link href={`/quiz/${id}`}
@@ -783,11 +988,18 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-xl font-semibold">🃏 Flashcards</h2>
                   {!editMode && (
+                    <div className="flex gap-2">
+                    <button onClick={() => setRecallMode(true)}
+                      className="rounded-full px-4 py-1.5 text-xs font-medium transition"
+                      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+                      ✍️ Recall
+                    </button>
                     <button onClick={() => setStudyMode(true)}
                       className="rounded-full px-4 py-1.5 text-xs font-medium transition"
                       style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
                       Study mode →
                     </button>
+                    </div>
                   )}
                 </div>
                 <div className="grid gap-6 sm:grid-cols-2">

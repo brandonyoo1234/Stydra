@@ -16,7 +16,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
-export type RouteName = "generate" | "podcast" | "solve" | "deepdive" | "quiz" | "chat";
+export type RouteName = "generate" | "podcast" | "solve" | "deepdive" | "quiz" | "chat" | "grade";
 
 type Limit = { perMinute: number; perMonth: number };
 
@@ -31,6 +31,7 @@ const LIMITS: Record<RouteName, Limit> = {
   deepdive: { perMinute: 4, perMonth: 40 },
   quiz: { perMinute: 6, perMonth: 80 },
   chat: { perMinute: 10, perMonth: 300 }, // AI tutor (Haiku — cheap, chatty)
+  grade: { perMinute: 30, perMonth: 2000 }, // recall-mode answer grading (Haiku, one call per card)
 };
 
 // Plan-based monthly pack quota. Counted from api_usage (generations), NOT
