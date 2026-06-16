@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { NavLogo } from "@/components/NavLogo";
+import { CopyEmail } from "@/components/CopyEmail";
 
 export const metadata = {
   title: "Terms of Service — Stydra",
@@ -74,7 +75,7 @@ export default function TermsPage() {
             <ul>
               <li>Keeping your password secure and confidential</li>
               <li>All activity that occurs under your account</li>
-              <li>Notifying us immediately of any unauthorised use at <strong style={{ color: "#86EFAC" }}>brandonyoo3147@gmail.com</strong></li>
+              <li>Notifying us immediately of any unauthorised use at <CopyEmail style={{ color: "#86EFAC" }} /></li>
             </ul>
             <p>You may not share your account with others or create multiple accounts to circumvent plan limits. We reserve the right to suspend or terminate accounts that violate these Terms.</p>
           </Section>
@@ -89,7 +90,7 @@ export default function TermsPage() {
             <p>Payments are processed securely by <strong style={{ color: "#86EFAC" }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>
             <p><strong style={{ color: "#F0FDF4" }}>Billing:</strong> Subscriptions are billed monthly on a recurring basis starting from the date of purchase.</p>
             <p><strong style={{ color: "#F0FDF4" }}>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period. You will continue to have access to paid features until the period ends.</p>
-            <p><strong style={{ color: "#F0FDF4" }}>Refunds:</strong> We offer refunds within 7 days of initial purchase if you are not satisfied with the Service. To request a refund, contact us at brandonyoo3147@gmail.com. Refunds are not available for renewals after the initial billing period. Korean consumers may also have statutory cancellation rights under the Act on the Consumer Protection in Electronic Commerce.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>Refunds:</strong> We offer refunds within 7 days of initial purchase if you are not satisfied with the Service. To request a refund, contact us at <CopyEmail style={{ color: "#86EFAC" }} />. Refunds are not available for renewals after the initial billing period. Korean consumers may also have statutory cancellation rights under the Act on the Consumer Protection in Electronic Commerce.</p>
             <p><strong style={{ color: "#F0FDF4" }}>Price changes:</strong> We may change subscription prices with 30 days&rsquo; advance notice. Continued use after a price change constitutes acceptance of the new price.</p>
           </Section>
 
@@ -165,14 +166,14 @@ export default function TermsPage() {
           </Section>
 
           <Section title="16. Termination">
-            <p><strong style={{ color: "#F0FDF4" }}>By you:</strong> You may stop using the Service and close your account at any time by contacting us at brandonyoo3147@gmail.com.</p>
+            <p><strong style={{ color: "#F0FDF4" }}>By you:</strong> You may stop using the Service and close your account at any time by contacting us at <CopyEmail style={{ color: "#86EFAC" }} />.</p>
             <p><strong style={{ color: "#F0FDF4" }}>By us:</strong> We may suspend or terminate your account immediately and without notice if you violate these Terms, engage in fraudulent activity, or if we discontinue the Service. Upon termination, your right to use the Service ceases immediately.</p>
             <p>Sections 8 (Your Content — deletion provisions), 9, 10, 13, 14, 15, and 17 survive termination.</p>
           </Section>
 
           <Section title="17. Governing Law and Disputes">
             <p>These Terms are governed by the laws of the Republic of Korea, without regard to its conflict of law provisions. Korean consumers have rights under Korean consumer protection laws that these Terms do not override.</p>
-            <p>For users outside Korea, we will make reasonable efforts to resolve disputes informally first. Contact us at brandonyoo3147@gmail.com and we will try to resolve the issue within 30 days.</p>
+            <p>For users outside Korea, we will make reasonable efforts to resolve disputes informally first. Contact us at <CopyEmail style={{ color: "#86EFAC" }} /> and we will try to resolve the issue within 30 days.</p>
             <p>If informal resolution fails, disputes shall be submitted to the competent courts of Seoul, Republic of Korea, except where mandatory local law requires otherwise.</p>
           </Section>
 
@@ -188,7 +189,7 @@ export default function TermsPage() {
             <p>For questions about these Terms, please contact us:</p>
             <div style={{ background: "#111D16", border: "1px solid #1E3028", borderRadius: 12, padding: "16px 20px", marginTop: 12 }}>
               <p style={{ margin: 0, color: "#F0FDF4" }}><strong>Stydra</strong></p>
-              <p style={{ margin: "4px 0 0", color: "#86EFAC" }}>brandonyoo3147@gmail.com</p>
+              <CopyEmail style={{ display: "block", margin: "4px 0 0", color: "#86EFAC" }} />
               <p style={{ margin: "4px 0 0", color: "#4B7A5E" }}>Seoul, Republic of Korea</p>
             </div>
           </Section>

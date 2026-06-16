@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { NavLogo } from "@/components/NavLogo";
+import { CopyEmail } from "@/components/CopyEmail";
 
 export const metadata = {
   title: "Privacy Policy — Stydra",
@@ -68,12 +69,12 @@ const PRIVACY_HTML = `
 <div data-custom-class="body">
 <div><strong><span style="font-size: 26px;"><span data-custom-class="title"><h1>PRIVACY POLICY</h1></span></span></strong></div>
 <div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated June 07, 2026</span></span></strong></span></div>
-<div style="line-height: 1.5;"><span data-custom-class="body_text">This Privacy Notice for Sung Hak Yoo (doing business as Stydra) ("we," "us," or "our"), describes how and why we might access, collect, store, use, and/or share ("process") your personal information when you use our services ("Services"), including when you:</span></div>
+<div style="line-height: 1.5;"><span data-custom-class="body_text">This Privacy Notice for Stydra ("we," "us," or "our"), describes how and why we might access, collect, store, use, and/or share ("process") your personal information when you use our services ("Services"), including when you:</span></div>
 <ul>
 <li data-custom-class="body_text">Visit our website at <a target="_blank" data-custom-class="link" href="https://stydra.vercel.app">https://stydra.vercel.app</a> or any website of ours that links to this Privacy Notice</li>
 <li data-custom-class="body_text">Engage with us in other related ways, including any marketing or events</li>
 </ul>
-<div style="line-height: 1.5;"><span data-custom-class="body_text"><strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <a target="_blank" data-custom-class="link" href="mailto:brandonyoo3147@gmail.com">brandonyoo3147@gmail.com</a>.</span></div>
+<div style="line-height: 1.5;"><span data-custom-class="body_text"><strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <CopyEmail style={{ color: "#86EFAC" }} />.</span></div>
 
 <div id="toc" style="line-height: 1.5;"><strong><span data-custom-class="heading_1"><h2>TABLE OF CONTENTS</h2></span></strong></div>
 <div><a data-custom-class="link" href="#infocollect">1. WHAT INFORMATION DO WE COLLECT?</a></div>
@@ -178,7 +179,7 @@ const PRIVACY_HTML = `
 
 <div id="infominors"><strong><span data-custom-class="heading_1"><h2>9. DO WE COLLECT INFORMATION FROM MINORS?</h2></span></strong>
 <p data-custom-class="body_text"><em><strong>In Short:</strong> We do not knowingly collect data from or market to children under 18 years of age.</em></p>
-<p data-custom-class="body_text">We do not knowingly collect, solicit data from, or market to children under 18 years of age, nor do we knowingly sell such personal information. By using the Services, you represent that you are at least 18 or that you are the parent or guardian of such a minor and consent to such minor dependent's use of the Services. If we learn that personal information from users less than 18 years of age has been collected, we will deactivate the account and take reasonable measures to promptly delete such data. If you become aware of any data we may have collected from children under age 18, please contact us at <a target="_blank" data-custom-class="link" href="mailto:brandonyoo3147@gmail.com">brandonyoo3147@gmail.com</a>.</p>
+<p data-custom-class="body_text">We do not knowingly collect, solicit data from, or market to children under 18 years of age, nor do we knowingly sell such personal information. By using the Services, you represent that you are at least 18 or that you are the parent or guardian of such a minor and consent to such minor dependent's use of the Services. If we learn that personal information from users less than 18 years of age has been collected, we will deactivate the account and take reasonable measures to promptly delete such data. If you become aware of any data we may have collected from children under age 18, please contact us at <CopyEmail style={{ color: "#86EFAC" }} />.</p>
 </div>
 
 <div id="privacyrights"><strong><span data-custom-class="heading_1"><h2>10. WHAT ARE YOUR PRIVACY RIGHTS?</h2></span></strong>
@@ -193,7 +194,7 @@ const PRIVACY_HTML = `
 <h3 data-custom-class="heading_2">Account Information</h3>
 <p data-custom-class="body_text">If you would at any time like to review or change the information in your account or terminate your account, you can log in to your account settings and update your user account.</p>
 <p data-custom-class="body_text">Upon your request to terminate your account, we will deactivate or delete your account and information from our active databases. However, we may retain some information in our files to prevent fraud, troubleshoot problems, assist with any investigations, enforce our legal terms and/or comply with applicable legal requirements.</p>
-<p data-custom-class="body_text">If you have questions or comments about your privacy rights, you may email us at <a target="_blank" data-custom-class="link" href="mailto:brandonyoo3147@gmail.com">brandonyoo3147@gmail.com</a>.</p>
+<p data-custom-class="body_text">If you have questions or comments about your privacy rights, you may email us at <CopyEmail style={{ color: "#86EFAC" }} />.</p>
 </div>
 
 <div id="DNT"><strong><span data-custom-class="heading_1"><h2>11. CONTROLS FOR DO-NOT-TRACK FEATURES</h2></span></strong>
@@ -234,11 +235,11 @@ const PRIVACY_HTML = `
 <li data-custom-class="body_text"><strong>Right to opt out</strong> of the processing of your personal data if it is used for targeted advertising, the sale of personal data, or profiling</li>
 </ul>
 <h3 data-custom-class="heading_2">How to Exercise Your Rights</h3>
-<p data-custom-class="body_text">To exercise these rights, you can contact us by visiting <a target="_blank" data-custom-class="link" href="https://stydra.vercel.app/settings">https://stydra.vercel.app/settings</a>, by emailing us at <a target="_blank" data-custom-class="link" href="mailto:brandonyoo3147@gmail.com">brandonyoo3147@gmail.com</a>, or by referring to the contact details at the bottom of this document.</p>
+<p data-custom-class="body_text">To exercise these rights, you can email us at <CopyEmail style={{ color: "#86EFAC" }} />, manage your data in your account settings (login required at <a target="_blank" data-custom-class="link" href="https://stydra.vercel.app/login">stydra.vercel.app/login</a>), or refer to the contact details at the bottom of this document.</p>
 <h3 data-custom-class="heading_2">Request Verification</h3>
 <p data-custom-class="body_text">Upon receiving your request, we will need to verify your identity to determine you are the same person about whom we have the information in our system.</p>
 <h3 data-custom-class="heading_2">Appeals</h3>
-<p data-custom-class="body_text">Under certain US state data protection laws, if we decline to take action regarding your request, you may appeal our decision by emailing us at <a target="_blank" data-custom-class="link" href="mailto:brandonyoo3147@gmail.com">brandonyoo3147@gmail.com</a>. If your appeal is denied, you may submit a complaint to your state attorney general.</p>
+<p data-custom-class="body_text">Under certain US state data protection laws, if we decline to take action regarding your request, you may appeal our decision by emailing us at <CopyEmail style={{ color: "#86EFAC" }} />. If your appeal is denied, you may submit a complaint to your state attorney general.</p>
 <h3 data-custom-class="heading_2">California "Shine The Light" Law</h3>
 <p data-custom-class="body_text">California Civil Code Section 1798.83, also known as the "Shine The Light" law, permits our users who are California residents to request and obtain from us, once a year and free of charge, information about categories of personal information (if any) we disclosed to third parties for direct marketing purposes. If you are a California resident and would like to make such a request, please submit your request in writing to us using the contact details provided in section <a data-custom-class="link" href="#contact">HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a></p>
 </div>
@@ -257,13 +258,7 @@ const PRIVACY_HTML = `
 </div>
 
 <div id="contact"><strong><span data-custom-class="heading_1"><h2>15. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</h2></span></strong>
-<p data-custom-class="body_text">If you have questions or comments about this notice, you may email us at <a target="_blank" data-custom-class="link" href="mailto:brandonyoo3147@gmail.com">brandonyoo3147@gmail.com</a> or contact us by post at:</p>
-<p data-custom-class="body_text">
-  Sung Hak Yoo<br />
-  104동 1201호 Helio City, Songpa<br />
-  Seoul, Seoul 06101<br />
-  South Korea
-</p>
+<p data-custom-class="body_text">If you have questions or comments about this notice, you may email us at <CopyEmail style={{ color: "#86EFAC" }} />.</p>
 </div>
 
 <div id="request"><strong><span data-custom-class="heading_1"><h2>16. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</h2></span></strong>
