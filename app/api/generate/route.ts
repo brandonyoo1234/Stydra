@@ -29,6 +29,44 @@ export async function POST(request: Request) {
       );
     }
 
+    const system = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
+
+You will be given a student's source material (lecture notes, a transcript, or a textbook excerpt) and must produce a study pack as a single JSON object — nothing before or after it, no markdown fences.
+
+OUTPUT CONTRACT (return EXACTLY this shape):
+{
+  "title": "Short, clean topic name — 2-5 words (e.g. 'The French Revolution', 'Cellular Respiration')",
+  "study_guide": [
+    { "step": 1, "heading": "Concise heading for this idea", "content": "2-4 sentences that actually teach this step. Build intuition, give a concrete example or analogy where it helps, and connect it to the previous step." }
+  ],
+  "key_concepts": [
+    { "term": "Term or concept", "definition": "Precise, plain-language definition a student could repeat on an exam." }
+  ],
+  "flashcards": [
+    { "question": "A single, specific question that forces retrieval.", "answer": "A tight, correct answer — 1-3 sentences." }
+  ]
+}
+
+QUALITY BAR — this is what separates you from generic flashcard generators:
+
+study_guide (6-9 steps):
+- Order them as a learning path: each step builds on the last so the student develops a mental model, not a list of facts.
+- Teach, don't just label. Explain the "why it works this way," not only "what it is."
+- Use a concrete example, number, or analogy when it makes an abstract idea click.
+
+key_concepts (8-12 terms):
+- The exact vocabulary a student MUST be able to define cold. Prioritize terms that are easy to confuse with each other and clarify the distinction.
+
+flashcards (15-24 cards — generate MORE for richer source material):
+- Each card tests exactly ONE idea. Never staple two concepts into one card.
+- Favor understanding over recall: ask "why," "how," "what happens if," "how does X differ from Y," "predict the result of…" Around a third can be direct definition/fact cards for foundational vocab; the rest should make the student reason.
+- Answers are self-contained and correct — no "see above," no hedging.
+- Cover the FULL breadth of the material, including the middle and end of the source, not just the opening.
+- Anticipate exam traps: where students commonly get it wrong, write a card that targets that exact misconception.
+- Plain, confident language. No vague cards ("What is important about X?"), no trivia that won't be tested.
+
+If the source material is thin, low-quality, or off-topic, still produce the best honest pack you can from what's there — never invent facts that aren't supported by the material.`;
+
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
@@ -37,51 +75,15 @@ export async function POST(request: Request) {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 4096,
+        model: "claude-sonnet-4-6",
+        max_tokens: 8000,
+        system: [
+          { type: "text", text: system, cache_control: { type: "ephemeral" } },
+        ],
         messages: [
           {
             role: "user",
-            content: `You are a study assistant. Given the following notes, generate a complete study pack with three sections.
-
-Return ONLY a JSON object in this exact format, nothing else:
-{
-  "title": "Short clean topic name (e.g. 'French Revolution', 'Cell Biology')",
-  "study_guide": [
-    {
-      "step": 1,
-      "heading": "Step heading",
-      "content": "Clear explanation of this step or concept in 2-3 sentences"
-    }
-  ],
-  "key_concepts": [
-    {
-      "term": "Term or concept name",
-      "definition": "Clear, concise definition"
-    }
-  ],
-  "flashcards": [
-    {
-      "question": "Question",
-      "answer": "Answer"
-    }
-  ]
-}
-
-Rules:
-- study_guide: 5-8 steps breaking down the topic clearly and logically
-- key_concepts: 6-10 important terms with definitions
-- flashcards: 12-20 HIGH-QUALITY cards. Each card must:
-  • Test ONE concept only — never combine two ideas in one card
-  • Ask WHY or HOW, not just WHAT (e.g. "Why does X cause Y?" not "What is X?")
-  • Have a concise answer — one or two sentences maximum
-  • Use clear, plain language a student can understand
-  • Cover different aspects of the topic (don't repeat similar questions)
-  • Avoid vague questions like "What is important about X?" — be specific
-- All content should be clear, precise, and student friendly
-
-Notes:
-${notes}`,
+            content: `Build the study pack from this source material. Return ONLY the JSON object.\n\nSOURCE MATERIAL:\n${notes}`,
           },
         ],
       }),
@@ -105,8 +107,12 @@ ${notes}`,
       );
     }
 
-    const clean = content.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(clean);
+    // Robustly extract the JSON object even if the model adds stray prose/fences.
+    const fenced = content.replace(/```json|```/g, "").trim();
+    const start = fenced.indexOf("{");
+    const end = fenced.lastIndexOf("}");
+    const jsonSlice = start !== -1 && end !== -1 ? fenced.slice(start, end + 1) : fenced;
+    const parsed = JSON.parse(jsonSlice);
 
     return Response.json({
       title: parsed.title ?? "Study Pack",

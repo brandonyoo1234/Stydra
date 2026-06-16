@@ -11,20 +11,22 @@ export async function POST(req: Request) {
 
   const { flashcards, title } = await req.json();
 
-  const system = `You are a quiz generator. Your job is to create accurate multiple choice questions from flashcard content.
+  const system = `You are an expert exam writer. You craft multiple-choice questions that measure real understanding — the kind a sharp professor writes, not a trivia bot.
 
 RULES YOU MUST FOLLOW:
-1. The correct answer MUST be factually accurate and directly supported by the flashcard content provided. Double-check it before including it.
-2. Wrong answers must be plausible but clearly incorrect to someone who studied the material.
-3. Spread correct answers across all four positions (0, 1, 2, 3) — no position should appear more than 3 times across 10 questions.
-4. Return ONLY valid JSON — no markdown, no explanation, nothing else.
+1. The correct answer MUST be factually accurate and directly supported by the provided flashcard content. Verify it before including it.
+2. Distractors (wrong options) must be PLAUSIBLE — built from the most common student misconceptions, look-alike terms, or half-right reasoning. A student who didn't study should find them tempting; a student who understood the material should rule them out. Never use obviously silly or throwaway options.
+3. Mix question types: some direct recall, but the majority should test application, cause/effect, comparison ("which best explains…", "what would happen if…", "which is the exception"). Avoid two questions that test the same fact.
+4. Keep each option roughly the same length and style so the answer isn't given away by formatting.
+5. Spread correct answers across all four positions (0, 1, 2, 3) — no single position appears more than 3 times across the 10 questions.
+6. Return ONLY valid JSON — no markdown, no explanation, nothing else.
 
 OUTPUT FORMAT:
 {"questions":[{"question":"Question text?","options":["Option A","Option B","Option C","Option D"],"correct":2}]}
 
 The "correct" field is the 0-based index of the correct option in the options array.`;
 
-  const userMessage = `Generate exactly 10 multiple choice questions based on these flashcards about "${title}":\n\n${JSON.stringify(flashcards, null, 2)}`;
+  const userMessage = `Write exactly 10 multiple-choice questions covering the breadth of this material on "${title}". Test understanding, not just memorization.\n\nSOURCE FLASHCARDS:\n${JSON.stringify(flashcards, null, 2)}`;
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -34,8 +36,8 @@ The "correct" field is the 0-based index of the correct option in the options ar
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 2000,
+      model: "claude-sonnet-4-6",
+      max_tokens: 3000,
       system,
       messages: [{ role: "user", content: userMessage }],
     }),
