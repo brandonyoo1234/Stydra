@@ -18,23 +18,22 @@ type StudyStep = { step: number; heading: string; content: string };
 type KeyConcept = { term: string; definition: string };
 type Flashcard = { question: string; answer: string };
 
+// Streamed JSONL item shapes emitted by /api/generate when { stream: true }.
+type GenItem =
+  | { t: "title"; title: string }
+  | { t: "step"; step: number; heading: string; content: string }
+  | { t: "concept"; term: string; definition: string }
+  | { t: "card"; question: string; answer: string };
+
 
 type InputMode = "text" | "pdf" | "youtube";
-
-const LOADING_STEPS = [
-  { icon: "📖", label: "Reading your notes..." },
-  { icon: "🧠", label: "Building your study guide..." },
-  { icon: "🃏", label: "Creating flashcards..." },
-  { icon: "✨", label: "Almost ready..." },
-];
 
 export default function UploadPage() {
   const [mode, setMode] = useState<InputMode>("text");
   const [notes, setNotes] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [pdfFile, setPdfFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadingStep, setLoadingStep] = useState(0);
+  const [streaming, setStreaming] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -65,17 +64,6 @@ export default function UploadPage() {
     } catch {}
   }, []);
 
-  // Cycle through loading steps while generating
-  useEffect(() => {
-    if (!loading) { setLoadingStep(0); return; }
-    let step = 0;
-    const iv = setInterval(() => {
-      step = Math.min(step + 1, LOADING_STEPS.length - 1);
-      setLoadingStep(step);
-      if (step === LOADING_STEPS.length - 1) clearInterval(iv);
-    }, 2400);
-    return () => clearInterval(iv);
-  }, [loading]);
 
   async function extractFromPdf() {
     if (!pdfFile) return;
@@ -118,7 +106,6 @@ export default function UploadPage() {
 
   async function handleGenerate() {
     if (!notes.trim()) { setError("Please add your content first."); return; }
-    setLoading(true);
     setError(null);
 
     // Resolve the user from the session (reads local storage — the same
@@ -145,41 +132,74 @@ export default function UploadPage() {
 
       if (userPlan === "free" && used >= 3) {
         setError("You've used all 3 free packs this month. Upgrade to Pro or Max for more — your existing packs are safe.");
-        setLoading(false);
         return;
       }
 
       if (userPlan === "pro" && used >= 10) {
         setError("You've reached your 10 packs for this month on Pro. Upgrade to Max for unlimited packs.");
-        setLoading(false);
         return;
       }
     }
 
+    // Reset and switch to the live streaming view — cards appear as the model writes them.
     setStudyGuide([]); setKeyConcepts([]); setFlashcards([]);
-    setSaved(false); setPackId(null);
+    setSaved(false); setPackId(null); setTitle("");
+    setStreaming(true);
+
+    // Accumulate in locals (React state is async and would go stale across the read loop).
+    const acc = { title: "", steps: [] as StudyStep[], concepts: [] as KeyConcept[], cards: [] as Flashcard[] };
+
+    const handleLine = (line: string) => {
+      const s = line.trim();
+      if (!s) return;
+      let obj: GenItem;
+      try { obj = JSON.parse(s) as GenItem; } catch { return; }
+      if (obj.t === "title") { acc.title = obj.title; setTitle(obj.title); }
+      else if (obj.t === "step") { acc.steps.push({ step: obj.step, heading: obj.heading, content: obj.content }); setStudyGuide([...acc.steps]); }
+      else if (obj.t === "concept") { acc.concepts.push({ term: obj.term, definition: obj.definition }); setKeyConcepts([...acc.concepts]); }
+      else if (obj.t === "card") { acc.cards.push({ question: obj.question, answer: obj.answer }); setFlashcards([...acc.cards]); }
+    };
 
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ notes }),
+        body: JSON.stringify({ notes, stream: true }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to generate");
-      setTitle(data.title);
-      setStudyGuide(data.study_guide ?? []);
-      setKeyConcepts(data.key_concepts ?? []);
-      setFlashcards(data.flashcards ?? []);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error((data as { error?: string }).error ?? "Failed to generate");
+      }
+      if (!res.body) throw new Error("No response stream received.");
 
-      // Persist the pack using the session-derived uid, so the save never
-      // silently skips because auth state hadn't resolved yet.
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const line of lines) handleLine(line);
+      }
+      if (buf.trim()) handleLine(buf);
+
+      if (acc.cards.length === 0 && acc.steps.length === 0) {
+        throw new Error("Generation didn't return any content. Please try again.");
+      }
+
+      const finalTitle = acc.title || "Study Pack";
+      setTitle(finalTitle);
+
+      // Persist using the session-derived uid, so the save never silently skips
+      // because auth state hadn't resolved yet.
       if (!uid) {
         setError("You appear to be signed out, so this pack couldn't be saved. Please sign in and try again.");
       } else {
         const { data: savedData, error: saveError } = await supabase.from("packs").insert({
-          user_id: uid, title: data.title,
-          study_guide: data.study_guide, key_concepts: data.key_concepts, flashcards: data.flashcards,
+          user_id: uid, title: finalTitle,
+          study_guide: acc.steps, key_concepts: acc.concepts, flashcards: acc.cards,
         }).select().single();
         if (saveError) {
           setError(`Your pack was generated but couldn't be saved: ${saveError.message}`);
@@ -192,7 +212,7 @@ export default function UploadPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     }
-    setLoading(false);
+    setStreaming(false);
   }
 
   async function saveEdits() {
@@ -238,70 +258,8 @@ export default function UploadPage() {
 
       <main className="mx-auto max-w-3xl px-4 sm:px-6 pb-24">
 
-        {/* ── Loading overlay ─────────────────────────────────────── */}
-        {loading && (
-          <div className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6"
-            style={{ background: S.bg }}>
-            <div className="w-full max-w-sm">
-              {/* Animated orb */}
-              <div className="flex justify-center mb-10">
-                <div className="relative h-20 w-20">
-                  <div className="absolute inset-0 rounded-full"
-                    style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 35%, transparent), transparent 70%)", animation: "orbPulse 2s ease-in-out infinite" }} />
-                  <div className="absolute inset-3 rounded-full flex items-center justify-center text-3xl"
-                    style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                    {LOADING_STEPS[loadingStep].icon}
-                  </div>
-                </div>
-              </div>
-
-              {/* Step label */}
-              <p className="text-center text-lg font-medium mb-8" style={{ color: S.text }}>
-                {LOADING_STEPS[loadingStep].label}
-              </p>
-
-              {/* Step dots */}
-              <div className="flex items-center justify-center gap-3 mb-10">
-                {LOADING_STEPS.map((s, i) => (
-                  <div key={i} className="flex flex-col items-center gap-2">
-                    <div className="h-2 w-2 rounded-full transition-all duration-500"
-                      style={{
-                        background: i <= loadingStep ? S.primary : S.border,
-                        transform: i === loadingStep ? "scale(1.4)" : "scale(1)",
-                      }} />
-                  </div>
-                ))}
-              </div>
-
-              {/* Step list */}
-              <div className="space-y-3">
-                {LOADING_STEPS.map((s, i) => (
-                  <div key={i} className="flex items-center gap-3 rounded-xl px-4 py-2.5 transition-all duration-300"
-                    style={{
-                      background: i === loadingStep ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : "transparent",
-                      border: `1px solid ${i === loadingStep ? S.primary : "transparent"}`,
-                      opacity: i > loadingStep ? 0.3 : 1,
-                    }}>
-                    <span className="text-base">{s.icon}</span>
-                    <span className="text-sm" style={{ color: i <= loadingStep ? S.accent : S.muted }}>{s.label}</span>
-                    {i < loadingStep && <span className="ml-auto text-xs" style={{ color: S.primary }}>✓</span>}
-                    {i === loadingStep && (
-                      <div className="ml-auto h-3 w-3 animate-spin rounded-full border-2 border-t-transparent shrink-0"
-                        style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <p className="text-center text-xs mt-8" style={{ color: S.muted }}>
-                This usually takes 10–20 seconds
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* ── Input form ──────────────────────────────────────────── */}
-        {!hasContent && !loading && (
+        {!hasContent && !streaming && (
           <>
             <div className="mb-8">
               <h1 className="text-3xl font-semibold tracking-tight">Turn your notes into a study pack</h1>
@@ -336,7 +294,7 @@ export default function UploadPage() {
                   <p className="text-xs" style={{ color: S.muted }}>
                     {notes.length > 0 ? `${notes.length} characters` : "Minimum ~200 characters for best results"}
                   </p>
-                  <button onClick={handleGenerate} disabled={loading || notes.trim().length < 50}
+                  <button onClick={handleGenerate} disabled={streaming || notes.trim().length < 50}
                     className="btn-glow rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     Generate study pack →
@@ -401,7 +359,7 @@ export default function UploadPage() {
 
             {error && (
               <div className="mt-4 rounded-2xl px-4 py-3"
-                style={{ background: "#1A0F0F", border: "1px solid #3B1A1A" }}>
+                style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
                 {/* Free user at their monthly limit → checkout links */}
                 {error.includes("3 free packs") && (
@@ -449,11 +407,37 @@ export default function UploadPage() {
           </>
         )}
 
-        {/* ── Results ─────────────────────────────────────────────── */}
-        {hasContent && !loading && (
+        {/* ── Results (also renders live while streaming) ──────────── */}
+        {(hasContent || streaming) && (
           <>
+            {/* Live streaming banner — cards appear underneath as the AI writes them */}
+            {streaming && (
+              <div className="mb-8 rounded-2xl p-5 flex items-center gap-4 relative overflow-hidden"
+                style={{ background: "color-mix(in srgb, var(--primary) 10%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                <div className="h-10 w-10 rounded-full flex items-center justify-center shrink-0"
+                  style={{ background: "color-mix(in srgb, var(--primary) 22%, var(--bg))" }}>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"
+                    style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold" style={{ color: S.text }}>
+                    {flashcards.length > 0
+                      ? "Writing your flashcards…"
+                      : keyConcepts.length > 0
+                        ? "Pulling out the key concepts…"
+                        : studyGuide.length > 0
+                          ? "Building your study guide…"
+                          : "Reading your material…"}
+                  </p>
+                  <p className="text-xs mt-0.5" style={{ color: S.muted }}>
+                    {studyGuide.length} steps · {keyConcepts.length} concepts · {flashcards.length} cards so far
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Celebration banner */}
-            {saved && packId && (
+            {saved && packId && !streaming && (
               <div className="mb-8 rounded-2xl p-6 relative overflow-hidden"
                 style={{ background: "color-mix(in srgb, var(--primary) 14%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 {/* Subtle glow */}
@@ -492,9 +476,10 @@ export default function UploadPage() {
             )}
 
             {/* Not-saved warning — visible in the results view so a failed
-                save is never silent. One tap retries the insert. */}
-            {!saved && (
-              <div className="mb-8 rounded-2xl p-5" style={{ background: "#1A0F0F", border: "1px solid #F87171" }}>
+                save is never silent. One tap retries the insert. Hidden while
+                streaming (the pack only saves once generation finishes). */}
+            {!saved && !streaming && (
+              <div className="mb-8 rounded-2xl p-5" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <div className="flex items-start gap-3">
                   <span className="text-xl shrink-0">⚠️</span>
                   <div className="flex-1">
@@ -531,7 +516,7 @@ export default function UploadPage() {
               <h2 className="text-xl font-semibold mb-4">📖 Step by step breakdown</h2>
               <div className="space-y-3">
                 {studyGuide.map((step, i) => (
-                  <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                  <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
                     {editingStep === i ? (
                       <div className="space-y-2">
                         <input value={step.heading}
@@ -563,7 +548,7 @@ export default function UploadPage() {
               <h2 className="text-xl font-semibold mb-4">🔑 Key concepts</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {keyConcepts.map((concept, i) => (
-                  <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                  <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
                     {editingConcept === i ? (
                       <div className="space-y-2">
                         <input value={concept.term}
@@ -594,7 +579,7 @@ export default function UploadPage() {
               <h2 className="text-xl font-semibold mb-4">🃏 Flashcards</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {flashcards.map((card, i) => (
-                  <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                  <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
                     {editingCard === i ? (
                       <div className="space-y-2">
                         <textarea value={card.question}

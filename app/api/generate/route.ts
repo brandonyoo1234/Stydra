@@ -1,51 +1,8 @@
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceGenerateQuota } from "@/lib/rate-limit";
 
-export async function POST(request: Request) {
-  const { user, errorResponse } = await requireAuth(request);
-  if (errorResponse) return errorResponse;
-
-  // Plan quota (free 3 / pro 10 / max unlimited) — counts generations, so
-  // deleting packs can't reset it. Must run before enforceRateLimit logs usage.
-  const quotaExceeded = await enforceGenerateQuota(request, user.id);
-  if (quotaExceeded) return quotaExceeded;
-
-  const limited = await enforceRateLimit(request, user.id, "generate");
-  if (limited) return limited;
-
-  try {
-    const body = await request.json();
-    const notes = body?.notes;
-
-    if (typeof notes !== "string" || notes.trim().length === 0) {
-      return Response.json({ error: "Notes are required" }, { status: 400 });
-    }
-
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) {
-      return Response.json(
-        { error: "Anthropic API key is not configured" },
-        { status: 500 }
-      );
-    }
-
-    const system = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
-
-You will be given a student's source material (lecture notes, a transcript, or a textbook excerpt) and must produce a study pack as a single JSON object — nothing before or after it, no markdown fences.
-
-OUTPUT CONTRACT (return EXACTLY this shape):
-{
-  "title": "Short, clean topic name — 2-5 words (e.g. 'The French Revolution', 'Cellular Respiration')",
-  "study_guide": [
-    { "step": 1, "heading": "Concise heading for this idea", "content": "2-4 sentences that actually teach this step. Build intuition, give a concrete example or analogy where it helps, and connect it to the previous step." }
-  ],
-  "key_concepts": [
-    { "term": "Term or concept", "definition": "Precise, plain-language definition a student could repeat on an exam." }
-  ],
-  "flashcards": [
-    { "question": "A single, specific question that forces retrieval.", "answer": "A tight, correct answer — 1-3 sentences." }
-  ]
-}
+// Shared pedagogy guidance — the part that makes the output actually teach.
+const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
 
 QUALITY BAR — this is what separates you from generic flashcard generators:
 
@@ -67,7 +24,72 @@ flashcards (15-24 cards — generate MORE for richer source material):
 
 If the source material is thin, low-quality, or off-topic, still produce the best honest pack you can from what's there — never invent facts that aren't supported by the material.`;
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
+const JSON_CONTRACT = `You will be given a student's source material (lecture notes, a transcript, or a textbook excerpt) and must produce a study pack as a single JSON object — nothing before or after it, no markdown fences.
+
+OUTPUT CONTRACT (return EXACTLY this shape):
+{
+  "title": "Short, clean topic name — 2-5 words (e.g. 'The French Revolution', 'Cellular Respiration')",
+  "study_guide": [
+    { "step": 1, "heading": "Concise heading for this idea", "content": "2-4 sentences that actually teach this step." }
+  ],
+  "key_concepts": [
+    { "term": "Term or concept", "definition": "Precise, plain-language definition a student could repeat on an exam." }
+  ],
+  "flashcards": [
+    { "question": "A single, specific question that forces retrieval.", "answer": "A tight, correct answer — 1-3 sentences." }
+  ]
+}`;
+
+const JSONL_CONTRACT = `You will be given a student's source material (lecture notes, a transcript, or a textbook excerpt).
+
+Emit the study pack as a STREAM of newline-delimited JSON objects (JSONL): exactly ONE complete, single-line JSON object per line, and NOTHING else — no array brackets, no markdown fences, no commentary, no blank lines. Each line must be valid standalone JSON.
+
+Emit the objects in EXACTLY this order:
+1. First the title:        {"t":"title","title":"Short clean topic name (2-5 words)"}
+2. Then each study step:   {"t":"step","step":1,"heading":"Concise heading","content":"2-4 sentences that teach this step."}
+3. Then each key concept:  {"t":"concept","term":"Term","definition":"Precise plain-language definition."}
+4. Then each flashcard:    {"t":"card","question":"A single specific retrieval question?","answer":"A tight correct answer."}
+
+Do not pretty-print. Keep every object on a single line. Start streaming immediately with the title line.`;
+
+type GenItem =
+  | { t: "title"; title: string }
+  | { t: "step"; step: number; heading: string; content: string }
+  | { t: "concept"; term: string; definition: string }
+  | { t: "card"; question: string; answer: string };
+
+export async function POST(request: Request) {
+  const { user, errorResponse } = await requireAuth(request);
+  if (errorResponse) return errorResponse;
+
+  // Plan quota (free 3 / pro 10 / max unlimited) — counts generations, so
+  // deleting packs can't reset it. Must run before enforceRateLimit logs usage.
+  const quotaExceeded = await enforceGenerateQuota(request, user.id);
+  if (quotaExceeded) return quotaExceeded;
+
+  const limited = await enforceRateLimit(request, user.id, "generate");
+  if (limited) return limited;
+
+  try {
+    const body = await request.json();
+    const notes = body?.notes;
+    const wantsStream = body?.stream === true;
+
+    if (typeof notes !== "string" || notes.trim().length === 0) {
+      return Response.json({ error: "Notes are required" }, { status: 400 });
+    }
+
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+    if (!apiKey) {
+      return Response.json(
+        { error: "Anthropic API key is not configured" },
+        { status: 500 }
+      );
+    }
+
+    const system = `${TEACHING_GUIDANCE}\n\n${wantsStream ? JSONL_CONTRACT : JSON_CONTRACT}`;
+
+    const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -77,27 +99,83 @@ If the source material is thin, low-quality, or off-topic, still produce the bes
       body: JSON.stringify({
         model: "claude-sonnet-4-6",
         max_tokens: 8000,
+        stream: wantsStream,
         system: [
           { type: "text", text: system, cache_control: { type: "ephemeral" } },
         ],
         messages: [
           {
             role: "user",
-            content: `Build the study pack from this source material. Return ONLY the JSON object.\n\nSOURCE MATERIAL:\n${notes}`,
+            content: `Build the study pack from this source material.\n\nSOURCE MATERIAL:\n${notes}`,
           },
         ],
       }),
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
+    if (!anthropicRes.ok) {
+      const errorText = await anthropicRes.text();
       return Response.json(
         { error: "Failed to generate", details: errorText },
-        { status: response.status }
+        { status: anthropicRes.status }
       );
     }
 
-    const data = await response.json();
+    // ── Streaming path: re-emit the model's JSONL text deltas as a plain stream ──
+    if (wantsStream && anthropicRes.body) {
+      const upstream = anthropicRes.body.getReader();
+      const decoder = new TextDecoder();
+      const encoder = new TextEncoder();
+
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          let sseBuf = "";
+          try {
+            for (;;) {
+              const { done, value } = await upstream.read();
+              if (done) break;
+              sseBuf += decoder.decode(value, { stream: true });
+              // Anthropic SSE: each event is "event: ...\ndata: {...}\n\n".
+              // Process complete lines; keep the trailing partial in the buffer.
+              const lines = sseBuf.split("\n");
+              sseBuf = lines.pop() ?? "";
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.startsWith("data:")) continue;
+                const payload = trimmed.slice(5).trim();
+                if (!payload || payload === "[DONE]") continue;
+                try {
+                  const evt = JSON.parse(payload);
+                  if (
+                    evt.type === "content_block_delta" &&
+                    evt.delta?.type === "text_delta" &&
+                    typeof evt.delta.text === "string"
+                  ) {
+                    controller.enqueue(encoder.encode(evt.delta.text));
+                  }
+                } catch {
+                  // ignore non-JSON keepalive lines
+                }
+              }
+            }
+          } catch {
+            // upstream error — close gracefully; client treats empty output as failure
+          } finally {
+            controller.close();
+          }
+        },
+      });
+
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          "X-Accel-Buffering": "no",
+        },
+      });
+    }
+
+    // ── Non-streaming path (unchanged contract for existing callers) ──
+    const data = await anthropicRes.json();
     const content = data.content?.[0]?.text;
 
     if (typeof content !== "string") {
@@ -126,3 +204,5 @@ If the source material is thin, low-quality, or off-topic, still produce the bes
     return Response.json({ error: message }, { status: 500 });
   }
 }
+
+export type { GenItem };
