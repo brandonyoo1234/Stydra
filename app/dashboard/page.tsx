@@ -214,7 +214,7 @@ export default function Dashboard() {
             style={{ background: S.surface, border: `1px solid ${S.primary}` }}
             onClick={(e) => e.stopPropagation()}>
             <div className="absolute inset-0 pointer-events-none"
-              style={{ background: "radial-gradient(circle at 50% 0%, rgba(16,185,129,0.25), transparent 65%)" }} />
+              style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 25%, transparent), transparent 65%)" }} />
             <div className="relative">
               <div className="text-6xl mb-3">🔥</div>
               <h2 className="text-2xl font-bold tracking-tight" style={{ color: S.text }}>
@@ -269,7 +269,7 @@ export default function Dashboard() {
           <div className="mb-6 rounded-3xl p-5 sm:p-7 relative overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="absolute inset-0 pointer-events-none"
-              style={{ background: "radial-gradient(circle at 0% 0%, rgba(16,185,129,0.10), transparent 55%)" }} />
+              style={{ background: "radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 55%)" }} />
 
             <div className="relative flex flex-col lg:flex-row gap-6 lg:gap-8">
               {/* Daily goal ring */}
@@ -487,7 +487,7 @@ export default function Dashboard() {
           <div className="mt-8 rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="absolute inset-0 pointer-events-none"
-              style={{ background: "radial-gradient(circle at 50% 0%, rgba(16,185,129,0.12), transparent 60%)" }} />
+              style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
             <div className="relative">
               <div className="text-5xl mb-4">📚</div>
               <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>

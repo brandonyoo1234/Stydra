@@ -247,7 +247,7 @@ export default function UploadPage() {
               <div className="flex justify-center mb-10">
                 <div className="relative h-20 w-20">
                   <div className="absolute inset-0 rounded-full"
-                    style={{ background: "radial-gradient(circle, rgba(16,185,129,0.35), transparent 70%)", animation: "orbPulse 2s ease-in-out infinite" }} />
+                    style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 35%, transparent), transparent 70%)", animation: "orbPulse 2s ease-in-out infinite" }} />
                   <div className="absolute inset-3 rounded-full flex items-center justify-center text-3xl"
                     style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                     {LOADING_STEPS[loadingStep].icon}
@@ -455,10 +455,10 @@ export default function UploadPage() {
             {/* Celebration banner */}
             {saved && packId && (
               <div className="mb-8 rounded-2xl p-6 relative overflow-hidden"
-                style={{ background: "#0A1F14", border: `1px solid ${S.primary}` }}>
+                style={{ background: "color-mix(in srgb, var(--primary) 14%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 {/* Subtle glow */}
                 <div className="absolute -top-10 -right-10 h-32 w-32 rounded-full pointer-events-none"
-                  style={{ background: "radial-gradient(circle, rgba(16,185,129,0.2), transparent 70%)" }} />
+                  style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 20%, transparent), transparent 70%)" }} />
 
                 <div className="relative">
                   <div className="flex items-center gap-3 mb-1">

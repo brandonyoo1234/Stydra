@@ -103,7 +103,7 @@ export function ReviewSession({
         <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
           style={{ background: S.surface, border: `1px solid ${S.primary}` }}>
           <div className="absolute inset-0 pointer-events-none"
-            style={{ background: "radial-gradient(circle at 50% 0%, rgba(16,185,129,0.18), transparent 60%)" }} />
+            style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
           <div className="relative">
             <div className="text-6xl mb-4">{completionEmoji}</div>
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>{completionTitle}</h1>

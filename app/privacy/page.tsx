@@ -16,39 +16,39 @@ export default function PrivacyPage() {
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/" className="rounded-full px-4 py-2 text-sm font-medium"
-          style={{ border: "1px solid #1E3028", color: "#86EFAC" }}>
+          style={{ border: "1px solid var(--border)", color: "#86EFAC" }}>
           ← Back
         </Link>
       </nav>
 
       <main className="mx-auto max-w-4xl px-6 pb-24 pt-4">
-        <div className="rounded-2xl p-8 sm:p-12" style={{ background: "#111D16", border: "1px solid #1E3028" }}>
+        <div className="rounded-2xl p-8 sm:p-12" style={{ background: "#111D16", border: "1px solid var(--border)" }}>
           <style>{`
             .privacy-content h1 { font-size: 1.75rem; font-weight: 700; color: #F0FDF4; margin-bottom: 0.5rem; }
-            .privacy-content h2 { font-size: 1.2rem; font-weight: 700; color: #10B981; margin-top: 2rem; margin-bottom: 0.75rem; border-top: 1px solid #1E3028; padding-top: 1.5rem; }
+            .privacy-content h2 { font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem; border-top: 1px solid var(--border); padding-top: 1.5rem; }
             .privacy-content h3 { font-size: 1rem; font-weight: 700; color: #86EFAC; margin-top: 1.5rem; margin-bottom: 0.5rem; }
             .privacy-content p, .privacy-content li { font-size: 0.9rem; line-height: 1.75; color: #9CA3AF; margin-bottom: 0.5rem; }
             .privacy-content ul { padding-left: 1.5rem; margin-bottom: 1rem; list-style-type: disc; }
             .privacy-content li { margin-bottom: 0.25rem; }
-            .privacy-content a { color: #10B981; text-decoration: underline; text-underline-offset: 2px; }
+            .privacy-content a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
             .privacy-content a:hover { color: #34D399; }
             .privacy-content strong { color: #E5E7EB; font-weight: 600; }
             .privacy-content em { color: #9CA3AF; }
             .privacy-content table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.85rem; }
-            .privacy-content th { background: #0A1510; color: #86EFAC; padding: 0.6rem 0.75rem; text-align: left; border: 1px solid #1E3028; }
-            .privacy-content td { padding: 0.6rem 0.75rem; border: 1px solid #1E3028; color: #9CA3AF; vertical-align: top; }
+            .privacy-content th { background: #0A1510; color: #86EFAC; padding: 0.6rem 0.75rem; text-align: left; border: 1px solid var(--border); }
+            .privacy-content td { padding: 0.6rem 0.75rem; border: 1px solid var(--border); color: #9CA3AF; vertical-align: top; }
             .privacy-content bdt { display: none; }
             /* Override all inline color styles from Termly */
             .privacy-content [style*="color: rgb(89"] { color: #9CA3AF !important; }
             .privacy-content [style*="color: rgb(127"] { color: #6B7280 !important; }
             .privacy-content [style*="color: rgb(0, 0, 0)"] { color: #F0FDF4 !important; }
-            .privacy-content [style*="color: rgb(0, 58, 250)"] { color: #10B981 !important; }
+            .privacy-content [style*="color: rgb(0, 58, 250)"] { color: var(--primary) !important; }
             .privacy-content [data-custom-class="title"] { color: #F0FDF4 !important; }
             .privacy-content [data-custom-class="subtitle"] { color: #6B7280 !important; }
-            .privacy-content [data-custom-class="heading_1"] { color: #10B981 !important; }
+            .privacy-content [data-custom-class="heading_1"] { color: var(--primary) !important; }
             .privacy-content [data-custom-class="heading_2"] { color: #86EFAC !important; }
             .privacy-content [data-custom-class="body_text"] { color: #9CA3AF !important; }
-            .privacy-content [data-custom-class="link"] { color: #10B981 !important; }
+            .privacy-content [data-custom-class="link"] { color: var(--primary) !important; }
             /* Hide Termly logo */
             .privacy-content > span:first-child { display: none !important; }
             /* Hide "created using Termly" line */

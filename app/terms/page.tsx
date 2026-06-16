@@ -26,12 +26,12 @@ export default function TermsPage() {
         <div style={{ marginBottom: 40 }}>
           <div style={{
             display: "inline-block",
-            background: "rgba(16,185,129,0.1)",
-            border: "1px solid rgba(16,185,129,0.25)",
+            background: "color-mix(in srgb, var(--primary) 10%, transparent)",
+            border: "1px solid color-mix(in srgb, var(--primary) 25%, transparent)",
             borderRadius: 99,
             padding: "4px 14px",
             fontSize: 12,
-            color: "#10B981",
+            color: "var(--primary)",
             marginBottom: 16,
             fontWeight: 500,
           }}>Legal</div>
@@ -146,7 +146,7 @@ export default function TermsPage() {
           </Section>
 
           <Section title="12. Privacy">
-            <p>Your use of the Service is also governed by our <Link href="/privacy" style={{ color: "#10B981", textDecoration: "underline" }}>Privacy Policy</Link>, which is incorporated into these Terms by reference. By using the Service, you consent to the collection and use of your information as described in the Privacy Policy.</p>
+            <p>Your use of the Service is also governed by our <Link href="/privacy" style={{ color: "var(--primary)", textDecoration: "underline" }}>Privacy Policy</Link>, which is incorporated into these Terms by reference. By using the Service, you consent to the collection and use of your information as described in the Privacy Policy.</p>
           </Section>
 
           <Section title="13. Disclaimers">
@@ -181,7 +181,7 @@ export default function TermsPage() {
           </Section>
 
           <Section title="19. Entire Agreement">
-            <p>These Terms, together with our <Link href="/privacy" style={{ color: "#10B981", textDecoration: "underline" }}>Privacy Policy</Link>, constitute the entire agreement between you and Stydra regarding the Service and supersede all prior agreements.</p>
+            <p>These Terms, together with our <Link href="/privacy" style={{ color: "var(--primary)", textDecoration: "underline" }}>Privacy Policy</Link>, constitute the entire agreement between you and Stydra regarding the Service and supersede all prior agreements.</p>
           </Section>
 
           <Section title="20. Contact">
@@ -229,7 +229,7 @@ function PlanRow({ name, price, features, last = false }: { name: string; price:
       borderBottom: last ? "none" : "1px solid #1E3028",
     }}>
       <div style={{ minWidth: 56 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: "#10B981", background: "rgba(16,185,129,0.1)", padding: "2px 8px", borderRadius: 99 }}>{name}</span>
+        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--primary)", background: "color-mix(in srgb, var(--primary) 10%, transparent)", padding: "2px 8px", borderRadius: 99 }}>{name}</span>
       </div>
       <div>
         <p style={{ margin: 0, color: "#F0FDF4", fontWeight: 600, fontSize: 14 }}>{price}</p>

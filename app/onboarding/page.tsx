@@ -92,7 +92,7 @@ export default function OnboardingPage() {
           {/* Glow orb */}
           <div className="relative flex justify-center mb-8">
             <div className="absolute h-32 w-32 rounded-full"
-              style={{ background: "radial-gradient(circle, rgba(16,185,129,0.25), transparent 70%)", filter: "blur(20px)" }} />
+              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 25%, transparent), transparent 70%)", filter: "blur(20px)" }} />
             <div className="relative text-5xl">🎓</div>
           </div>
 
