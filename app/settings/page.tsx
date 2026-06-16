@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -15,6 +16,7 @@ const supabase = createClient(
 
 
 export default function SettingsPage() {
+  const router = useRouter();
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
@@ -42,7 +44,7 @@ export default function SettingsPage() {
   useEffect(() => {
     async function load() {
       const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
+      if (!userData.user) { router.replace("/auth"); return; }
       setUserId(userData.user.id);
       setEmail(userData.user.email ?? "");
       setNewEmail(userData.user.email ?? "");

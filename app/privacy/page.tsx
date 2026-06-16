@@ -235,7 +235,7 @@ const PRIVACY_HTML = `
 <li data-custom-class="body_text"><strong>Right to opt out</strong> of the processing of your personal data if it is used for targeted advertising, the sale of personal data, or profiling</li>
 </ul>
 <h3 data-custom-class="heading_2">How to Exercise Your Rights</h3>
-<p data-custom-class="body_text">To exercise these rights, you can email us at <CopyEmail style={{ color: "#86EFAC" }} />, manage your data in your account settings (login required at <a target="_blank" data-custom-class="link" href="https://stydra.vercel.app/login">stydra.vercel.app/login</a>), or refer to the contact details at the bottom of this document.</p>
+<p data-custom-class="body_text">To exercise these rights, you can email us at <CopyEmail style={{ color: "#86EFAC" }} />, manage your data in your account settings (login required at <a target="_blank" data-custom-class="link" href="https://stydra.vercel.app/auth">stydra.vercel.app/auth</a>), or refer to the contact details at the bottom of this document.</p>
 <h3 data-custom-class="heading_2">Request Verification</h3>
 <p data-custom-class="body_text">Upon receiving your request, we will need to verify your identity to determine you are the same person about whom we have the information in our system.</p>
 <h3 data-custom-class="heading_2">Appeals</h3>
