@@ -771,8 +771,9 @@ export default function Home() {
 
             <Reveal delay={150}>
               <p className="mt-6 text-base sm:text-lg leading-relaxed max-w-[36rem]" style={{ color: S.muted }}>
-                Paste your notes, a PDF or a YouTube lecture. Stydra builds flashcards, quizzes, a study
-                guide and an audio recap — then schedules your reviews so it actually sticks for the exam.
+                Paste your notes, a PDF or a YouTube lecture and watch flashcards, quizzes, a study guide
+                and an audio recap build in seconds. Stydra explains what you get wrong and schedules your
+                reviews — so it actually sticks for the exam.
               </p>
             </Reveal>
 
