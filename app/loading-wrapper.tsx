@@ -1,12 +1,81 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
+
+// ---------------------------------------------------------------------------
+// Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
+// Both APIs are free, browser-native, zero cost.
+// ---------------------------------------------------------------------------
+function useSpeechTutor(onTranscript: (text: string) => void) {
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
+
+  const startListening = useCallback(() => {
+    type SRConstructor = new () => {
+      lang: string; interimResults: boolean; maxAlternatives: number;
+      onresult: ((e: { results: { [i: number]: { [i: number]: { transcript: string } } } }) => void) | null;
+      onend: (() => void) | null; onerror: (() => void) | null;
+      start(): void; stop(): void;
+    };
+    const w = window as typeof window & { SpeechRecognition?: SRConstructor; webkitSpeechRecognition?: SRConstructor };
+    const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!SR) return;
+    const rec = new SR();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      const transcript = e.results[0][0].transcript;
+      onTranscript(transcript);
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    recognitionRef.current = rec as any;
+    rec.start();
+    setListening(true);
+  }, [onTranscript]);
+
+  const stopListening = useCallback(() => {
+    recognitionRef.current?.stop();
+    setListening(false);
+  }, []);
+
+  const speak = useCallback((text: string) => {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    // Strip markdown symbols so they aren't read aloud
+    const clean = text.replace(/[*_`#>~]/g, "").replace(/\n+/g, " ").trim();
+    const utt = new SpeechSynthesisUtterance(clean);
+    utt.rate = 1.05;
+    utt.pitch = 1;
+    // Prefer a high-quality voice (neural/enhanced on macOS/iOS)
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = voices.find((v) =>
+      /Samantha|Daniel|Karen|Moira|Rishi|Veena|Fiona/.test(v.name)
+    ) ?? voices.find((v) => v.lang.startsWith("en") && v.localService) ?? voices[0];
+    if (preferred) utt.voice = preferred;
+    utt.onstart = () => setSpeaking(true);
+    utt.onend = () => setSpeaking(false);
+    utt.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(utt);
+  }, []);
+
+  const stopSpeaking = useCallback(() => {
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+  }, []);
+
+  return { listening, speaking, startListening, stopListening, speak, stopSpeaking };
+}
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -132,6 +201,12 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
   const [packs, setPacks] = useState<Pack[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  const handleTranscript = useCallback((text: string) => {
+    sendMessageText(text);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const { listening, speaking, startListening, stopListening, speak, stopSpeaking } = useSpeechTutor(handleTranscript);
+
   useEffect(() => {
     async function loadPacks() {
       const { data: userData } = await supabase.auth.getUser();
@@ -148,20 +223,24 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  async function sendMessage() {
-    if (!input.trim() || loading) return;
-    const userMessage = input.trim();
+  async function sendMessageText(text: string) {
+    if (!text.trim() || loading) return;
     setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
+    setMessages((prev) => [...prev, { role: "user", content: text }]);
     setLoading(true);
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ message: userMessage, packs }),
+      body: JSON.stringify({ message: text, packs }),
     });
     const data = await res.json();
     setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
     setLoading(false);
+    speak(data.reply);
+  }
+
+  function sendMessage() {
+    sendMessageText(input.trim());
   }
 
   return (
@@ -225,13 +304,31 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
           )}
 
           <div className="p-3 shrink-0" style={{ borderTop: `1px solid ${S.border}` }}>
+            {speaking && (
+              <div className="flex items-center gap-1.5 mb-2 px-1">
+                <div className="flex gap-0.5 items-end h-3">
+                  {[0, 80, 160].map((d) => (
+                    <div key={d} className="w-0.5 rounded-full animate-bounce" style={{ height: "8px", background: S.primary, animationDelay: `${d}ms` }} />
+                  ))}
+                </div>
+                <span className="text-xs" style={{ color: S.muted }}>Speaking…</span>
+                <button onClick={stopSpeaking} className="ml-auto text-xs" style={{ color: S.muted }}>■ stop</button>
+              </div>
+            )}
             <div className="flex gap-2">
               <input type="text" value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-                placeholder="Ask anything..."
+                placeholder={listening ? "Listening…" : "Ask anything…"}
                 className="flex-1 rounded-xl px-3 py-2 text-xs outline-none"
-                style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+                style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
+              <button
+                onClick={listening ? stopListening : startListening}
+                title={listening ? "Stop listening" : "Speak your question"}
+                className="rounded-xl px-2.5 py-2 text-sm transition"
+                style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
+                🎤
+              </button>
               <button onClick={sendMessage} disabled={loading || !input.trim()}
                 className="rounded-xl px-3 py-2 text-xs font-medium disabled:opacity-50 transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>→</button>
@@ -258,6 +355,12 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const handleTranscript = useCallback((text: string) => {
+    sendMessageText(text);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const { listening, speaking, startListening, stopListening, speak, stopSpeaking } = useSpeechTutor(handleTranscript);
+
   useEffect(() => {
     async function loadPacks() {
       const { data: userData } = await supabase.auth.getUser();
@@ -279,20 +382,24 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  async function sendMessage() {
-    if (!input.trim() || loading) return;
-    const userMessage = input.trim();
+  async function sendMessageText(text: string) {
+    if (!text.trim() || loading) return;
     setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
+    setMessages((prev) => [...prev, { role: "user", content: text }]);
     setLoading(true);
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ message: userMessage, packs }),
+      body: JSON.stringify({ message: text, packs }),
     });
     const data = await res.json();
     setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
     setLoading(false);
+    speak(data.reply);
+  }
+
+  function sendMessage() {
+    sendMessageText(input.trim());
   }
 
   return (
@@ -363,13 +470,31 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
 
         {/* Input */}
         <div className="px-3 pb-3 pt-2 shrink-0" style={{ borderTop: `1px solid ${S.border}` }}>
+          {speaking && (
+            <div className="flex items-center gap-1.5 mb-2 px-1">
+              <div className="flex gap-0.5 items-end h-4">
+                {[0, 80, 160].map((d) => (
+                  <div key={d} className="w-0.5 rounded-full animate-bounce" style={{ height: "10px", background: S.primary, animationDelay: `${d}ms` }} />
+                ))}
+              </div>
+              <span className="text-xs" style={{ color: S.muted }}>Speaking…</span>
+              <button onClick={stopSpeaking} className="ml-auto text-xs" style={{ color: S.muted }}>■ stop</button>
+            </div>
+          )}
           <div className="flex gap-2">
             <input ref={inputRef} type="text" value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-              placeholder="Ask anything..."
+              placeholder={listening ? "Listening…" : "Ask anything…"}
               className="flex-1 rounded-xl px-3 py-3 text-sm outline-none"
-              style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+              style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
+            <button
+              onClick={listening ? stopListening : startListening}
+              title={listening ? "Stop listening" : "Speak your question"}
+              className="rounded-xl px-3 py-3 text-base transition"
+              style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
+              🎤
+            </button>
             <button onClick={sendMessage} disabled={loading || !input.trim()}
               className="rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50 transition"
               style={{ background: S.primary, color: S.primaryDark }}>→</button>
