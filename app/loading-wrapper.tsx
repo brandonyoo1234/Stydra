@@ -546,12 +546,12 @@ function BottomNav({
           );
         })}
         {showTutor && (
-          <button onClick={onTutorOpen}
+          <Link href="/voice-tutor"
             className="flex flex-col items-center justify-center gap-0.5"
-            style={{ opacity: 0.7 }}>
-            <span className="text-xl leading-none">🎓</span>
-            <span className="text-[10px]" style={{ color: S.muted }}>Tutor</span>
-          </button>
+            style={{ opacity: pathname === "/voice-tutor" ? 1 : 0.7 }}>
+            <span className="text-xl leading-none">🎤</span>
+            <span className="text-[10px]" style={{ color: pathname === "/voice-tutor" ? S.primary : S.muted }}>Tutor</span>
+          </Link>
         )}
         {/* Theme switcher tab — mobile (popover opens upward) */}
         <div className="flex flex-col items-center justify-center gap-0.5">
