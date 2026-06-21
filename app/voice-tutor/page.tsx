@@ -210,6 +210,29 @@ function VoiceTutorInner() {
   useEffect(() => { phaseRef.current = phase; }, [phase]);
   useEffect(() => { activeRef.current = active; }, [active]);
 
+  // Stop all audio + mic when leaving the page (unmount)
+  useEffect(() => {
+    return () => {
+      activeRef.current = false;
+      try { window.speechSynthesis?.cancel(); } catch {}
+      try {
+        const rec = recognitionRef.current;
+        if (rec) { rec.onend = null; rec.onerror = null; rec.onresult = null; rec.stop(); rec.abort?.(); }
+      } catch {}
+    };
+  }, []);
+
+  // Also stop audio if the tab is hidden (e.g. user switches tabs)
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") {
+        window.speechSynthesis?.cancel();
+      }
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, []);
+
   // Auth + data load
   useEffect(() => {
     const sb = getSupabase();
