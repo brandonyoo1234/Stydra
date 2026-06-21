@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
@@ -140,15 +140,20 @@ function AuroraBackground() {
 // ---------------------------------------------------------------------------
 export default function VoiceTutorPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlPackId = searchParams.get("pack");
+  const isLectureMode = searchParams.get("mode") === "lecture";
+
   const [packs, setPacks] = useState<Pack[]>([]);
-  const [selectedPackId, setSelectedPackId] = useState<number | null>(null);
+  const [selectedPackId, setSelectedPackId] = useState<number | null>(urlPackId ? Number(urlPackId) : null);
   const [plan, setPlan] = useState("free");
   const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
   const [lastReply, setLastReply] = useState("");
-  const [statusText, setStatusText] = useState("Tap the orb to start");
+  const [statusText, setStatusText] = useState(isLectureMode ? "Starting lecture…" : "Tap the orb to start");
   const [active, setActive] = useState(false);
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  const lectureStartedRef = useRef(false);
 
   const recognitionRef = useRef<any>(null);
   const synthRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -173,6 +178,23 @@ export default function VoiceTutorPage() {
     });
   }, [router]);
 
+  // Auto-start lecture when pack loads
+  useEffect(() => {
+    if (!isLectureMode || lectureStartedRef.current || packs.length === 0) return;
+    const pack = packs.find((p) => p.id === Number(urlPackId));
+    if (!pack) return;
+    lectureStartedRef.current = true;
+    setActive(true);
+    // Build lecture intro message
+    const topics = pack.flashcards.slice(0, 8).map((c) => c.question).join(", ");
+    const lecturePrompt = `You are giving a friendly, conversational voice lecture on "${pack.title}".
+Start the lecture now. Introduce the topic warmly, then teach the first concept clearly.
+After each concept, pause with "Go ahead and ask me anything, or say 'next' to continue."
+Keep each section short — 3-4 sentences max — since this is a real-time voice conversation.
+Topics to cover: ${topics}. Begin the lecture now.`;
+    sendToAI(lecturePrompt);
+  }, [packs]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const selectedPack = packs.find((p) => p.id === selectedPackId) ?? null;
 
   // Stop AI speaking + restart listening
@@ -196,7 +218,7 @@ export default function VoiceTutorPage() {
     if (preferred) utt.voice = preferred;
     synthRef.current = utt;
 
-    utt.onstart = () => { setPhase("speaking"); setStatusText("Tap orb or speak to interrupt"); };
+    utt.onstart = () => { setPhase("speaking"); setStatusText(isLectureMode ? "Speak anytime to ask a question or say 'next'" : "Tap orb or speak to interrupt"); };
     utt.onend = () => {
       if (activeRef.current) { startListening(); }
     };
@@ -221,6 +243,7 @@ export default function VoiceTutorPage() {
           message: userText,
           packs: selectedPack ? [selectedPack] : [],
           voiceMode: true,
+          lectureMode: isLectureMode,
         }),
       });
       const data = await res.json();
@@ -371,7 +394,9 @@ export default function VoiceTutorPage() {
         <Link href="/dashboard" className="flex items-center gap-2">
           <NavLogo size={32} />
         </Link>
-        <h1 className="text-sm font-semibold font-display" style={{ color: S.muted }}>Voice Tutor</h1>
+        <h1 className="text-sm font-semibold font-display" style={{ color: S.muted }}>
+        {isLectureMode ? "📖 Lecture Mode" : "Voice Tutor"}
+      </h1>
         <div style={{ width: 32 }} />
       </nav>
 

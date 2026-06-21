@@ -810,6 +810,13 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                         ✍️ Recall
                       </button>
                     )}
+                    {flashcards.length > 0 && (
+                      <Link href={`/voice-tutor?pack=${id}&mode=lecture`}
+                        className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition flex items-center gap-1.5"
+                        style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
+                        🎤 Study with Tutor
+                      </Link>
+                    )}
                     <Link href={`/quiz/${id}`}
                       className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
