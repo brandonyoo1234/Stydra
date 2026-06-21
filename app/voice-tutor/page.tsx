@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
@@ -138,7 +138,7 @@ function AuroraBackground() {
 // ---------------------------------------------------------------------------
 // Main page
 // ---------------------------------------------------------------------------
-export default function VoiceTutorPage() {
+function VoiceTutorInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlPackId = searchParams.get("pack");
@@ -493,5 +493,13 @@ Topics to cover: ${topics}. Begin the lecture now.`;
         )}
       </div>
     </div>
+  );
+}
+
+export default function VoiceTutorPage() {
+  return (
+    <Suspense>
+      <VoiceTutorInner />
+    </Suspense>
   );
 }
