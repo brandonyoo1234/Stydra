@@ -25,6 +25,20 @@ function TutorOrb({ phase }: { phase: Phase }) {
   const rings = phase === "speaking" ? [0, 0.3, 0.6, 0.9] : phase === "listening" ? [0, 0.5] : [0];
   return (
     <div className="relative flex items-center justify-center" style={{ width: 180, height: 180 }}>
+      {/* Rotating dashed tech ring */}
+      <div className="absolute" style={{
+        width: 168, height: 168, borderRadius: "50%",
+        border: `1.5px dashed color-mix(in srgb, var(--primary) ${phase === "idle" ? 25 : 45}%, transparent)`,
+        animation: `ringRotate ${phase === "thinking" ? 4 : 18}s linear infinite`,
+      }} />
+      {/* Counter-rotating inner ring */}
+      <div className="absolute" style={{
+        width: 144, height: 144, borderRadius: "50%",
+        border: `1px solid color-mix(in srgb, var(--accent) 30%, transparent)`,
+        borderTopColor: "color-mix(in srgb, var(--primary) 60%, transparent)",
+        animation: `ringRotate ${phase === "thinking" ? 3 : 12}s linear infinite reverse`,
+      }} />
+
       {/* Outer pulse rings */}
       {rings.map((delay, i) => (
         <span
@@ -95,41 +109,72 @@ function SoundWave({ active }: { active: boolean }) {
 // Aurora animated background
 // ---------------------------------------------------------------------------
 function AuroraBackground() {
+  // Stable pseudo-random star field
+  const stars = Array.from({ length: 36 }, (_, i) => ({
+    x: (i * 53 % 100),
+    y: (i * 37 % 100),
+    size: (i % 3) + 1,
+    delay: (i % 7) * 0.4,
+  }));
   return (
     <div className="fixed inset-0 pointer-events-none overflow-hidden" style={{ zIndex: 0 }}>
-      {/* Base gradient */}
+      {/* Deep base vignette */}
       <div className="absolute inset-0" style={{
-        background: `radial-gradient(ellipse 80% 60% at 20% 20%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 60%),
-                     radial-gradient(ellipse 60% 50% at 80% 80%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 60%),
-                     radial-gradient(ellipse 50% 70% at 50% 50%, color-mix(in srgb, var(--primary) 4%, transparent), transparent 80%)`,
-        animation: "auroraShift 8s ease-in-out infinite",
+        background: `radial-gradient(ellipse 90% 80% at 50% 40%, color-mix(in srgb, var(--primary) 7%, var(--bg)), var(--bg) 75%)`,
       }} />
-      {/* Floating orbs */}
-      {[
-        { x: "10%", y: "20%", size: 300, delay: 0 },
-        { x: "75%", y: "60%", size: 400, delay: 2 },
-        { x: "40%", y: "80%", size: 250, delay: 4 },
-        { x: "85%", y: "15%", size: 200, delay: 1 },
-      ].map((orb, i) => (
-        <div
-          key={i}
-          className="absolute rounded-full"
-          style={{
-            left: orb.x,
-            top: orb.y,
-            width: orb.size,
-            height: orb.size,
-            background: `radial-gradient(circle, color-mix(in srgb, var(--primary) 6%, transparent), transparent 70%)`,
-            animation: `floatOrb 6s ease-in-out ${orb.delay}s infinite alternate`,
-            transform: "translate(-50%, -50%)",
-          }}
-        />
-      ))}
-      {/* Dotted grid */}
+
+      {/* Drifting aurora glows */}
       <div className="absolute inset-0" style={{
-        backgroundImage: `radial-gradient(circle, color-mix(in srgb, var(--primary) 15%, transparent) 1px, transparent 1px)`,
-        backgroundSize: "40px 40px",
-        opacity: 0.3,
+        background: `radial-gradient(ellipse 60% 50% at 18% 22%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%),
+                     radial-gradient(ellipse 55% 45% at 82% 75%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%)`,
+        animation: "auroraShift 10s ease-in-out infinite",
+      }} />
+
+      {/* Twinkling star field */}
+      {stars.map((s, i) => (
+        <div key={i} className="absolute rounded-full" style={{
+          left: `${s.x}%`, top: `${s.y}%`,
+          width: s.size, height: s.size,
+          background: "color-mix(in srgb, var(--primary) 70%, white)",
+          animation: `twinkle ${2 + (i % 4)}s ease-in-out ${s.delay}s infinite`,
+        }} />
+      ))}
+
+      {/* Sweeping light beams */}
+      {[0, 4].map((delay, i) => (
+        <div key={i} className="absolute top-0 bottom-0" style={{
+          left: 0, width: "35%",
+          background: `linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 8%, transparent), transparent)`,
+          filter: "blur(20px)",
+          animation: `beamSweep 9s ease-in-out ${delay}s infinite`,
+        }} />
+      ))}
+
+      {/* Futuristic perspective grid (floor) */}
+      <div className="absolute left-0 right-0" style={{
+        bottom: 0, height: "45%",
+        transformOrigin: "bottom",
+        backgroundImage: `linear-gradient(color-mix(in srgb, var(--primary) 30%, transparent) 1px, transparent 1px),
+                          linear-gradient(90deg, color-mix(in srgb, var(--primary) 30%, transparent) 1px, transparent 1px)`,
+        backgroundSize: "60px 60px",
+        animation: "gridScroll 3s linear infinite",
+        maskImage: "linear-gradient(to top, black, transparent)",
+        WebkitMaskImage: "linear-gradient(to top, black, transparent)",
+        opacity: 0.5,
+      }} />
+
+      {/* Slow scanline */}
+      <div className="absolute left-0 right-0" style={{
+        height: 120,
+        background: `linear-gradient(to bottom, transparent, color-mix(in srgb, var(--primary) 6%, transparent), transparent)`,
+        animation: "scanline 7s linear infinite",
+      }} />
+
+      {/* Subtle grain/noise overlay via dotted texture */}
+      <div className="absolute inset-0" style={{
+        backgroundImage: `radial-gradient(circle, color-mix(in srgb, var(--primary) 10%, transparent) 0.5px, transparent 0.5px)`,
+        backgroundSize: "22px 22px",
+        opacity: 0.25,
       }} />
     </div>
   );
@@ -153,6 +198,7 @@ function VoiceTutorInner() {
   const [statusText, setStatusText] = useState(isLectureMode ? "Starting lecture…" : "Tap the orb to start");
   const [active, setActive] = useState(false);
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  const [packMenuOpen, setPackMenuOpen] = useState(false);
   const lectureStartedRef = useRef(false);
 
   const recognitionRef = useRef<any>(null);
@@ -387,6 +433,27 @@ Topics to cover: ${topics}. Begin the lecture now.`;
           from { opacity: 0; transform: translateY(8px); }
           to { opacity: 1; transform: translateY(0); }
         }
+        @keyframes gridScroll {
+          from { transform: perspective(500px) rotateX(60deg) translateY(0); }
+          to { transform: perspective(500px) rotateX(60deg) translateY(60px); }
+        }
+        @keyframes beamSweep {
+          0% { transform: translateX(-30%) rotate(8deg); opacity: 0; }
+          50% { opacity: 0.5; }
+          100% { transform: translateX(130%) rotate(8deg); opacity: 0; }
+        }
+        @keyframes scanline {
+          0% { transform: translateY(-100%); }
+          100% { transform: translateY(100vh); }
+        }
+        @keyframes twinkle {
+          0%, 100% { opacity: 0.15; transform: scale(1); }
+          50% { opacity: 0.8; transform: scale(1.4); }
+        }
+        @keyframes ringRotate {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
       `}</style>
 
       {/* Nav */}
@@ -400,36 +467,73 @@ Topics to cover: ${topics}. Begin the lecture now.`;
         <div style={{ width: 32 }} />
       </nav>
 
-      {/* Pack picker */}
-      <div className="relative z-10 flex justify-center px-6 pt-2 pb-6">
-        <div className="flex gap-2 flex-wrap justify-center max-w-lg">
+      {/* Pack picker — compact dropdown */}
+      <div className="relative z-20 flex justify-center px-6 pt-2 pb-6">
+        <div className="relative" style={{ width: "100%", maxWidth: 280 }}>
           <button
-            onClick={() => setSelectedPackId(null)}
-            className="rounded-full px-4 py-1.5 text-xs font-medium transition-all"
+            onClick={() => setPackMenuOpen((o) => !o)}
+            className="w-full flex items-center justify-between gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all"
             style={{
-              background: selectedPackId === null ? S.primary : "color-mix(in srgb, var(--primary) 8%, var(--bg))",
-              color: selectedPackId === null ? S.primaryDark : S.muted,
-              border: `1px solid ${selectedPackId === null ? S.primary : S.border}`,
+              background: "color-mix(in srgb, var(--primary) 10%, var(--bg))",
+              color: S.text,
+              border: `1px solid color-mix(in srgb, var(--primary) 35%, transparent)`,
+              backdropFilter: "blur(8px)",
             }}>
-            General
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span style={{ fontSize: 13 }}>{selectedPack ? "📚" : "💬"}</span>
+              <span className="truncate" style={{ color: selectedPack ? S.text : S.muted }}>
+                {selectedPack ? selectedPack.title : "General — no specific pack"}
+              </span>
+            </span>
+            <span style={{ color: S.muted, transition: "transform 0.2s", transform: packMenuOpen ? "rotate(180deg)" : "none" }}>▾</span>
           </button>
-          {packs.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => setSelectedPackId(p.id)}
-              className="rounded-full px-4 py-1.5 text-xs font-medium transition-all"
-              style={{
-                background: selectedPackId === p.id ? S.primary : "color-mix(in srgb, var(--primary) 8%, var(--bg))",
-                color: selectedPackId === p.id ? S.primaryDark : S.muted,
-                border: `1px solid ${selectedPackId === p.id ? S.primary : S.border}`,
-                maxWidth: 160,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}>
-              {p.title}
-            </button>
-          ))}
+
+          {packMenuOpen && (
+            <>
+              {/* Click-away backdrop */}
+              <div className="fixed inset-0" style={{ zIndex: 25 }} onClick={() => setPackMenuOpen(false)} />
+              <div
+                className="absolute left-0 right-0 mt-2 rounded-2xl overflow-hidden no-scrollbar"
+                style={{
+                  zIndex: 30,
+                  background: S.surface,
+                  border: `1px solid ${S.border}`,
+                  boxShadow: "0 12px 40px rgba(0,0,0,0.4)",
+                  maxHeight: 280,
+                  overflowY: "auto",
+                  animation: "fadeUp 0.18s ease",
+                }}>
+                <button
+                  onClick={() => { setSelectedPackId(null); setPackMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 text-xs transition flex items-center gap-2"
+                  style={{
+                    background: selectedPackId === null ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
+                    color: selectedPackId === null ? S.primary : S.text,
+                  }}>
+                  <span>💬</span> General — no specific pack
+                </button>
+                {packs.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => { setSelectedPackId(p.id); setPackMenuOpen(false); }}
+                    className="w-full text-left px-4 py-2.5 text-xs transition flex items-center gap-2"
+                    style={{
+                      background: selectedPackId === p.id ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
+                      color: selectedPackId === p.id ? S.primary : S.text,
+                      borderTop: `1px solid ${S.border}`,
+                    }}>
+                    <span>📚</span>
+                    <span className="truncate">{p.title}</span>
+                  </button>
+                ))}
+                {packs.length === 0 && (
+                  <p className="px-4 py-3 text-xs" style={{ color: S.muted, borderTop: `1px solid ${S.border}` }}>
+                    No packs yet — create one to study with your tutor.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
