@@ -267,6 +267,11 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
                 {packs.length > 0 ? `${packs.length} pack${packs.length !== 1 ? "s" : ""} loaded` : "Ask me anything"}
               </p>
             </div>
+            <Link href="/voice-tutor" title="Voice Tutor"
+              className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0 transition"
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
+              🎤
+            </Link>
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 space-y-2 no-scrollbar">
