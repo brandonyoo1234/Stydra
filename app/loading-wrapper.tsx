@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
+import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -50,27 +51,15 @@ function useSpeechTutor(onTranscript: (text: string) => void) {
   }, []);
 
   const speak = useCallback((text: string) => {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    // Strip markdown symbols so they aren't read aloud
-    const clean = text.replace(/[*_`#>~]/g, "").replace(/\n+/g, " ").trim();
-    const utt = new SpeechSynthesisUtterance(clean);
-    utt.rate = 1.05;
-    utt.pitch = 1;
-    // Prefer a high-quality voice (neural/enhanced on macOS/iOS)
-    const voices = window.speechSynthesis.getVoices();
-    const preferred = voices.find((v) =>
-      /Samantha|Daniel|Karen|Moira|Rishi|Veena|Fiona/.test(v.name)
-    ) ?? voices.find((v) => v.lang.startsWith("en") && v.localService) ?? voices[0];
-    if (preferred) utt.voice = preferred;
-    utt.onstart = () => setSpeaking(true);
-    utt.onend = () => setSpeaking(false);
-    utt.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(utt);
+    speakText(text, {
+      onStart: () => setSpeaking(true),
+      onEnd: () => setSpeaking(false),
+      onError: () => setSpeaking(false),
+    });
   }, []);
 
   const stopSpeaking = useCallback(() => {
-    window.speechSynthesis?.cancel();
+    stopSpeakingFn();
     setSpeaking(false);
   }, []);
 

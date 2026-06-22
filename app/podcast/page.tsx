@@ -8,6 +8,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { pickBestVoice, loadVoices } from "@/lib/speech";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -35,17 +36,11 @@ export default function PodcastPage() {
   const [progress, setProgress] = useState(0);
   const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
 
-  // Pick the most natural-sounding English voice the device offers.
+  // Pick the most natural-sounding English voice the device offers
+  // (Edge Natural / Google / Apple Enhanced ranked first — all free).
   function pickVoice(): SpeechSynthesisVoice | null {
     if (typeof window === "undefined" || !window.speechSynthesis) return null;
-    const voices = window.speechSynthesis.getVoices();
-    return (
-      voices.find((v) => /en[-_]US/i.test(v.lang) && /natural|google|samantha|zoe|aaron/i.test(v.name)) ||
-      voices.find((v) => /en[-_]US/i.test(v.lang)) ||
-      voices.find((v) => v.lang.startsWith("en")) ||
-      voices[0] ||
-      null
-    );
+    return pickBestVoice(window.speechSynthesis.getVoices());
   }
 
   function speak(text: string) {
@@ -67,8 +62,10 @@ export default function PodcastPage() {
     setPlaying(true);
   }
 
-  // Stop any narration when leaving the page.
+  // Warm up the voice list so the first play picks the good voice, and
+  // stop any narration when leaving the page.
   useEffect(() => {
+    loadVoices();
     return () => { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); };
   }, []);
 

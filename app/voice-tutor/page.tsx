@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { speak as speakText } from "@/lib/speech";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -202,7 +203,6 @@ function VoiceTutorInner() {
   const lectureStartedRef = useRef(false);
 
   const recognitionRef = useRef<any>(null);
-  const synthRef = useRef<SpeechSynthesisUtterance | null>(null);
   const activeRef = useRef(false);
   const phaseRef = useRef<Phase>("idle");
 
@@ -272,30 +272,14 @@ Topics to cover: ${topics}. Begin the lecture now.`;
     setPhase("idle");
   }, []);
 
-  // Speak AI reply
+  // Speak AI reply with the best available free neural voice
   const speak = useCallback((text: string) => {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const clean = text.replace(/[*_`#>~]/g, "").replace(/\n+/g, " ").trim();
-    const utt = new SpeechSynthesisUtterance(clean);
-    utt.rate = 1.05;
-    utt.pitch = 1;
-    const voices = window.speechSynthesis.getVoices();
-    const preferred = voices.find((v) => /Samantha|Daniel|Karen|Moira/.test(v.name))
-      ?? voices.find((v) => v.lang.startsWith("en") && v.localService)
-      ?? voices[0];
-    if (preferred) utt.voice = preferred;
-    synthRef.current = utt;
-
-    utt.onstart = () => { setPhase("speaking"); setStatusText(isLectureMode ? "Speak anytime to ask a question or say 'next'" : "Tap orb or speak to interrupt"); };
-    utt.onend = () => {
-      if (activeRef.current) { startListening(); }
-    };
-    utt.onerror = () => {
-      if (activeRef.current) { startListening(); }
-    };
     setPhase("speaking");
-    window.speechSynthesis.speak(utt);
+    speakText(text, {
+      onStart: () => { setPhase("speaking"); setStatusText(isLectureMode ? "Speak anytime to ask a question or say 'next'" : "Tap orb or speak to interrupt"); },
+      onEnd: () => { if (activeRef.current) startListening(); },
+      onError: () => { if (activeRef.current) startListening(); },
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Send message to AI
