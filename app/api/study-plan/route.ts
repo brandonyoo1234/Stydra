@@ -17,7 +17,7 @@ export async function POST(req: Request) {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-6",
+        model: "claude-haiku-4-5-20251001",
         max_tokens: 1200,
         system: `You are a study coach. Create a practical, specific day-by-day study plan.
 Be direct and actionable. No filler. Each day should have clear tasks.
