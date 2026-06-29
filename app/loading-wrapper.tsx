@@ -20,27 +20,37 @@ function useSpeechTutor(onTranscript: (text: string) => void) {
   const recognitionRef = useRef<any>(null);
 
   const startListening = useCallback(() => {
-    type SRConstructor = new () => {
-      lang: string; interimResults: boolean; maxAlternatives: number;
-      onresult: ((e: { results: { [i: number]: { [i: number]: { transcript: string } } } }) => void) | null;
-      onend: (() => void) | null; onerror: (() => void) | null;
-      start(): void; stop(): void;
-    };
-    const w = window as typeof window & { SpeechRecognition?: SRConstructor; webkitSpeechRecognition?: SRConstructor };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = window as any;
     const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!SR) return;
     const rec = new SR();
     rec.lang = "en-US";
+    rec.continuous = false;
     rec.interimResults = false;
     rec.maxAlternatives = 1;
-    rec.onresult = (e) => {
-      const transcript = e.results[0][0].transcript;
-      onTranscript(transcript);
+
+    // Guard: one spoken utterance must produce exactly ONE message, even if
+    // the recognizer fires onresult more than once as it refines the text.
+    let sent = false;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rec.onresult = (e: any) => {
+      if (sent) return;
+      // Assemble the full final transcript across all segments.
+      let finalText = "";
+      for (let i = 0; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+      }
+      finalText = finalText.trim();
+      if (finalText) {
+        sent = true;
+        rec.stop();
+        onTranscript(finalText);
+      }
     };
     rec.onend = () => setListening(false);
     rec.onerror = () => setListening(false);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    recognitionRef.current = rec as any;
+    recognitionRef.current = rec;
     rec.start();
     setListening(true);
   }, [onTranscript]);
