@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
  * Lemon Squeezy webhook — keeps profiles.plan in sync with subscriptions.
  *
  * Setup (Lemon Squeezy dashboard → Settings → Webhooks):
- *   URL:    https://stydra.vercel.app/api/webhooks/lemonsqueezy
+ *   URL:    https://stydra.xyz/api/webhooks/lemonsqueezy
  *   Secret: same value as LEMONSQUEEZY_WEBHOOK_SECRET in the app env
  *   Events: subscription_created, subscription_updated, subscription_plan_changed,
  *           subscription_resumed, subscription_unpaused, subscription_expired
