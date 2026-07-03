@@ -16,8 +16,27 @@ const bricolage = Bricolage_Grotesque({
 });
 
 export const metadata: Metadata = {
-  title: "Stydra",
-  description: "The last study app you'll ever need.",
+  metadataBase: new URL("https://stydra.xyz"),
+  title: {
+    default: "Stydra — Stop re-reading. Start remembering.",
+    template: "%s · Stydra",
+  },
+  description:
+    "Paste your notes, a PDF or a YouTube lecture and get flashcards, quizzes, a study guide and an audio recap in seconds — with spaced repetition that makes it stick.",
+  openGraph: {
+    type: "website",
+    url: "https://stydra.xyz",
+    siteName: "Stydra",
+    title: "Stydra — Stop re-reading. Start remembering.",
+    description:
+      "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your material, and audio recaps.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Stydra — Stop re-reading. Start remembering.",
+    description:
+      "Turn your notes into flashcards, quizzes and study guides in seconds — and actually remember them on exam day.",
+  },
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

@@ -33,7 +33,6 @@ import {
   Microphone,
   Minus,
   NotePencil,
-  Plus,
   ShieldCheck,
   Target,
   Timer,
@@ -290,25 +289,6 @@ function ComparisonTable() {
         </table>
       </div>
       <p className="mt-3 text-xs" style={{ color: S.muted }}>Based on publicly listed features, June 2026.</p>
-    </div>
-  );
-}
-
-// ── FAQ ITEM ──────────────────────────────────────────────────────
-function FAQItem({ q, a }: { q: string; a: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div style={{ borderBottom: `1px solid ${S.border}` }}>
-      <button onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-4 py-5 text-left">
-        <span className="font-medium text-sm sm:text-base" style={{ color: S.text }}>{q}</span>
-        <Plus size={18} color="var(--primary)"
-          className="shrink-0 transition-transform duration-300"
-          style={{ transform: open ? "rotate(45deg)" : "none" }} />
-      </button>
-      <div style={{ maxHeight: open ? 400 : 0, opacity: open ? 1 : 0, overflow: "hidden", transition: "max-height 0.4s ease, opacity 0.3s ease" }}>
-        <p className="pb-5 pr-8 text-sm leading-relaxed" style={{ color: S.muted }}>{a}</p>
-      </div>
     </div>
   );
 }
@@ -709,6 +689,13 @@ export default function Home() {
   return (
     <div className="min-h-screen font-sans overflow-x-clip" style={{ background: S.bg, color: S.text }}>
 
+      {/* Keyboard users can jump straight past the nav */}
+      <a href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] rounded-full px-4 py-2 text-sm font-medium"
+        style={{ background: S.primary, color: S.primaryDark }}>
+        Skip to content
+      </a>
+
       {/* Scroll progress bar */}
       {!reduced && (
         <motion.div
@@ -749,7 +736,29 @@ export default function Home() {
       </nav>
 
       {/* Hero */}
-      <section className="relative z-10 mx-auto max-w-6xl px-6 pt-14 pb-16 sm:pt-24 sm:pb-20">
+      <section id="main" className="relative z-10 mx-auto max-w-6xl px-6 pt-14 pb-16 sm:pt-24 sm:pb-20">
+        {/* Layered atmosphere: dotted grid → aurora → radial key light */}
+        <div className="pointer-events-none absolute inset-0 -z-10 bg-grid" aria-hidden
+          style={{
+            maskImage: "radial-gradient(720px 480px at 30% 20%, #000 30%, transparent 75%)",
+            WebkitMaskImage: "radial-gradient(720px 480px at 30% 20%, #000 30%, transparent 75%)",
+          }} />
+        {!isMobile && (
+          <>
+            <div className="pointer-events-none absolute -z-10 rounded-full blur-3xl" aria-hidden
+              style={{
+                width: 520, height: 380, left: "-6%", top: "-12%",
+                background: "color-mix(in srgb, var(--primary) 13%, transparent)",
+                animation: "auroraDrift 26s ease-in-out infinite",
+              }} />
+            <div className="pointer-events-none absolute -z-10 rounded-full blur-3xl" aria-hidden
+              style={{
+                width: 460, height: 340, right: "-4%", top: "22%",
+                background: "color-mix(in srgb, var(--accent) 7%, transparent)",
+                animation: "auroraDrift 32s ease-in-out infinite reverse",
+              }} />
+          </>
+        )}
         <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden
           style={{ background: "radial-gradient(560px 420px at 18% 8%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%)" }} />
 
@@ -770,7 +779,7 @@ export default function Home() {
             </Reveal>
 
             <Reveal delay={150}>
-              <p className="mt-6 text-base sm:text-lg leading-relaxed max-w-[36rem]" style={{ color: S.muted }}>
+              <p className="mt-6 text-base sm:text-lg leading-relaxed max-w-[36rem] text-pretty" style={{ color: S.muted }}>
                 Paste your notes, a PDF or a YouTube lecture and watch flashcards, quizzes, a study guide
                 and an audio recap build in seconds. Stydra explains what you get wrong and schedules your
                 reviews — so it actually sticks for the exam.
@@ -954,7 +963,7 @@ export default function Home() {
 
           {/* Quiz tile */}
           <Reveal delay={120}>
-            <div className="rounded-2xl p-7 h-full" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2.5 mb-3">
                 <Brain size={20} weight="duotone" color="var(--primary)" />
                 <h3 className="text-base font-semibold" style={{ color: S.text }}>Quizzes that explain</h3>
@@ -962,12 +971,23 @@ export default function Home() {
               <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
                 Miss a question and the why is explained instantly — pulled from your own notes, not a generic answer.
               </p>
+              <div className="mt-5 space-y-2">
+                <div className="rounded-lg px-3 py-2 text-xs flex items-center justify-between"
+                  style={{ background: "color-mix(in srgb, #EF4444 10%, var(--bg))", border: "1px solid color-mix(in srgb, #EF4444 30%, transparent)", color: S.text }}>
+                  <span>B&#41; Mitochondria stores DNA</span>
+                  <span style={{ color: "color-mix(in srgb, #EF4444 75%, var(--text))" }}>✕</span>
+                </div>
+                <div className="rounded-lg px-3 py-2 text-xs leading-relaxed"
+                  style={{ background: TINT, border: `1px solid ${S.border}`, color: S.muted }}>
+                  <span style={{ color: S.primary, fontWeight: 600 }}>Why:</span> your notes say the nucleus stores DNA — mitochondria make ATP.
+                </div>
+              </div>
             </div>
           </Reveal>
 
           {/* Photo solver tile */}
           <Reveal delay={160}>
-            <div className="rounded-2xl p-7 h-full" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2.5 mb-3">
                 <Camera size={20} weight="duotone" color="var(--primary)" />
                 <h3 className="text-base font-semibold" style={{ color: S.text }}>Hint-first photo solver</h3>
@@ -975,12 +995,19 @@ export default function Home() {
               <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
                 Snap a problem and get a nudge before the answer — so you learn the method, not just the result.
               </p>
+              <div className="mt-5 rounded-lg p-3" style={{ background: S.bg, border: `1px dashed ${S.border}` }}>
+                <p className="font-mono text-xs" style={{ color: S.text }}>∫ 2x · eˣ² dx = ?</p>
+                <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                  style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
+                  💡 Hint: what&rsquo;s the derivative of x²?
+                </div>
+              </div>
             </div>
           </Reveal>
 
           {/* Audio recap tile */}
           <Reveal delay={200}>
-            <div className="rounded-2xl p-7 h-full" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2.5 mb-3">
                 <Headphones size={20} weight="duotone" color="var(--primary)" />
                 <h3 className="text-base font-semibold" style={{ color: S.text }}>Audio recaps</h3>
@@ -988,6 +1015,20 @@ export default function Home() {
               <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
                 Any pack becomes a 2-minute spoken recap. Review on the walk to class with your hands in your pockets.
               </p>
+              <div className="mt-5 rounded-lg px-3.5 py-3 flex items-center gap-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                <div className="h-7 w-7 rounded-full flex items-center justify-center shrink-0 text-[10px]"
+                  style={{ background: S.primary, color: S.primaryDark }}>▶</div>
+                <div className="flex items-center gap-[3px] flex-1 h-6" aria-hidden>
+                  {[0.5, 0.9, 0.6, 1, 0.7, 0.45, 0.85, 0.6, 0.95, 0.5, 0.75, 0.4, 0.9, 0.65, 0.8].map((h, i) => (
+                    <span key={i} className="w-[3px] rounded-full"
+                      style={{
+                        height: `${h * 100}%`, background: S.primary, opacity: 0.75, transformOrigin: "center",
+                        animation: `waveBar ${1.1 + (i % 5) * 0.18}s ease-in-out ${i * 0.09}s infinite`,
+                      }} />
+                  ))}
+                </div>
+                <span className="text-[11px] font-mono shrink-0" style={{ color: S.muted }}>2:04</span>
+              </div>
             </div>
           </Reveal>
 
@@ -1104,11 +1145,34 @@ export default function Home() {
             </h2>
           </div>
         </Reveal>
-        <div className="grid gap-px sm:grid-cols-2 rounded-2xl overflow-hidden" style={{ background: S.border }}>
-          {testimonials.map((t, i) => (
-            <Reveal key={t.name} delay={i * 70}>
-              <figure className="p-8 h-full" style={{ background: S.surface }}>
-                <blockquote className="text-base sm:text-lg leading-relaxed font-display" style={{ color: S.text }}>
+        {/* Featured quote + supporting three — hierarchy instead of a flat grid */}
+        <Reveal>
+          <figure className="relative rounded-2xl p-8 sm:p-12 mb-4 overflow-hidden"
+            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="pointer-events-none absolute inset-0" aria-hidden
+              style={{ background: "radial-gradient(480px 260px at 6% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%)" }} />
+            <span className="pointer-events-none absolute -top-7 left-6 font-display font-bold select-none" aria-hidden
+              style={{ fontSize: "9rem", lineHeight: 1, color: "color-mix(in srgb, var(--primary) 14%, transparent)" }}>&ldquo;</span>
+            <blockquote className="relative font-display text-xl sm:text-3xl font-medium leading-snug max-w-3xl text-balance" style={{ color: S.text }}>
+              {testimonials[0].quote}
+            </blockquote>
+            <figcaption className="relative mt-7 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
+                style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
+                {testimonials[0].name.charAt(0)}
+              </div>
+              <div>
+                <p className="text-sm font-semibold" style={{ color: S.text }}>{testimonials[0].name}</p>
+                <p className="text-xs" style={{ color: S.muted }}>{testimonials[0].role}</p>
+              </div>
+            </figcaption>
+          </figure>
+        </Reveal>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {testimonials.slice(1).map((t, i) => (
+            <Reveal key={t.name} delay={80 + i * 70}>
+              <figure className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <blockquote className="text-sm leading-relaxed flex-1" style={{ color: S.text }}>
                   &ldquo;{t.quote}&rdquo;
                 </blockquote>
                 <figcaption className="mt-6 flex items-center gap-3">
@@ -1149,17 +1213,22 @@ export default function Home() {
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>Most popular</div>
                 )}
-                <div className="flex items-baseline justify-between">
-                  <h3 className="text-base font-semibold" style={{ color: S.text }}>{p.name}</h3>
-                  {p.trial && (
-                    <span className="text-[11px] font-medium" style={{ color: S.primary }}>{p.trial}</span>
-                  )}
+                {/* Fixed-height header block so feature lists start at the same Y across cards */}
+                <div className="sm:min-h-[9.5rem]">
+                  <div className="flex items-baseline justify-between">
+                    <h3 className="text-base font-semibold" style={{ color: S.text }}>{p.name}</h3>
+                    {p.trial && (
+                      <span className="text-[11px] font-medium whitespace-nowrap" style={{ color: S.primary }}>{p.trial}</span>
+                    )}
+                  </div>
+                  <div className="mt-3 flex items-end gap-1.5">
+                    <span className="font-display text-4xl font-bold" style={{ color: p.highlight ? S.primary : S.text }}>{p.price}</span>
+                    <span className="text-sm mb-1 whitespace-nowrap" style={{ color: S.muted }}>
+                      {p.name === "Free" ? "forever" : "/ month"}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>{p.desc}</p>
                 </div>
-                <div className="mt-3 flex items-end gap-1.5">
-                  <span className="font-display text-4xl font-bold" style={{ color: p.highlight ? S.primary : S.text }}>{p.price}</span>
-                  <span className="text-sm mb-1" style={{ color: S.muted }}>/ {p.period}</span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>{p.desc}</p>
                 <ul className="mt-6 space-y-2.5 flex-1">
                   {p.features.map((f) => (
                     <li key={f} className="flex items-start gap-2.5 text-sm" style={{ color: S.accent }}>
@@ -1191,28 +1260,45 @@ export default function Home() {
         </Reveal>
       </section>
 
-      {/* FAQ */}
-      <section id="faq" className="relative z-10 mx-auto max-w-3xl px-6 py-20 sm:py-28 scroll-mt-20">
-        <Reveal>
-          <div className="mb-10">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>FAQ</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>Before you ask.</h2>
+      {/* FAQ — answers visible up front, no accordion to dig through */}
+      <section id="faq" className="relative z-10 mx-auto max-w-5xl px-6 py-20 sm:py-28 scroll-mt-20">
+        <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
+          <div className="lg:col-span-4">
+            <Reveal>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>FAQ</p>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>Before you ask.</h2>
+              <p className="mt-4 text-sm leading-relaxed" style={{ color: S.muted }}>
+                Something else on your mind?{" "}
+                <Link href="/feedback" className="underline underline-offset-2 transition hover:opacity-70" style={{ color: S.accent }}>
+                  Ask us directly
+                </Link>{" "}
+                — we read everything.
+              </p>
+            </Reveal>
           </div>
-        </Reveal>
-        <Reveal delay={80}>
-          <div style={{ borderTop: `1px solid ${S.border}` }}>
-            {faqs.map((f) => (
-              <FAQItem key={f.q} q={f.q} a={f.a} />
+          <div className="lg:col-span-8 grid gap-x-10 sm:grid-cols-2">
+            {faqs.map((f, i) => (
+              <Reveal key={f.q} delay={i * 60}>
+                <div className="py-6" style={{ borderTop: `1px solid ${S.border}` }}>
+                  <h3 className="text-sm sm:text-base font-semibold mb-2" style={{ color: S.text }}>{f.q}</h3>
+                  <p className="text-sm leading-relaxed" style={{ color: S.muted }}>{f.a}</p>
+                </div>
+              </Reveal>
             ))}
           </div>
-        </Reveal>
+        </div>
       </section>
 
       {/* Final CTA */}
       <section className="relative z-10 mx-auto max-w-6xl px-6 pb-24 pt-8">
         <Reveal>
-          <div className="rounded-3xl px-8 py-16 sm:px-16 sm:py-20 text-center relative overflow-hidden"
+          <div className="rounded-3xl px-8 py-16 sm:px-16 sm:py-20 text-center relative overflow-hidden grain"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="absolute inset-0 pointer-events-none bg-grid" aria-hidden
+              style={{
+                maskImage: "radial-gradient(600px 340px at 50% 0%, #000 20%, transparent 75%)",
+                WebkitMaskImage: "radial-gradient(600px 340px at 50% 0%, #000 20%, transparent 75%)",
+              }} />
             <div className="absolute inset-0 pointer-events-none" aria-hidden
               style={{ background: "radial-gradient(480px 280px at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)" }} />
             <div className="relative">
