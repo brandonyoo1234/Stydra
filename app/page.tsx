@@ -324,12 +324,12 @@ const plans = [
     // account and the webhook can set the plan automatically.
     name: "Pro", price: "$7.99", period: "per month", desc: "The full study system, for one exam season or all of them.", href: "/auth",
     features: ["10 packs per month", "25 flashcards per pack", "AI tutor on every page", "Quiz mode with explanations", "Deep-dive articles", "Friends & leaderboard", "Share packs publicly"],
-    cta: "Start free trial", highlight: true, trial: "3-day free trial",
+    cta: "Start free trial", highlight: true, trial: "1-day free trial",
   },
   {
     name: "Max", price: "$24.99", period: "per month", desc: "Zero limits, every feature, first in line.", href: "/auth",
     features: ["Everything in Pro — unlimited", "Unlimited packs & flashcards", "Audio recaps (exclusive)", "Premium voice, coming soon", "Priority AI generation", "First access to new features", "Priority support"],
-    cta: "Start free trial", highlight: false, trial: "5-day free trial",
+    cta: "Start free trial", highlight: false, trial: "2-day free trial",
   },
 ];
 
@@ -344,7 +344,7 @@ const faqs = [
   { q: "Is Stydra really free?", a: "Yes. The Free plan lets you create study packs with flashcards, step-by-step guides, quizzes, XP and streaks — no credit card, ever. You only upgrade if you want more packs and the advanced tools." },
   { q: "How is this different from Quizlet or Anki?", a: "Quizlet makes you build cards by hand and Anki has a brutal learning curve. Stydra generates everything from your notes in seconds — flashcards, guides, quizzes — with built-in spaced repetition, an AI tutor that knows your material, and an interface that actually feels good to use." },
   { q: "Will it work for my subject?", a: "Any subject. Paste your notes, upload a PDF, or drop a YouTube lecture link — biology, calculus, law, languages, history, you name it. If you can study it, Stydra can build a pack for it." },
-  { q: "Can I cancel anytime?", a: "Anytime, in one click, no questions asked. Pro starts with a 3-day free trial and Max with a 5-day free trial, so you can try everything before you pay." },
+  { q: "Can I cancel anytime?", a: "Anytime, in one click, no questions asked. Pro starts with a 1-day free trial and Max with a 2-day free trial, so you can try everything before you pay." },
   { q: "Is my data private?", a: "Your notes and packs belong to you. Everything is secured per-account and is never shared or sold." },
 ];
 
