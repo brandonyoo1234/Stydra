@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
 import { NavLogo } from "@/components/NavLogo";
@@ -158,7 +158,24 @@ function AppPreview() {
     { step: "03", title: "Impact on modern democracy", w: "85%" },
   ];
 
+  // Springy entrance shared by list items — gentle rise, no harsh pop
+  const itemSpring = {
+    initial: { opacity: 0, y: 12, scale: 0.985 },
+    animate: { opacity: 1, y: 0, scale: 1 },
+    transition: { type: "spring" as const, stiffness: 300, damping: 26, mass: 0.9 },
+  };
+  // Phase containers crossfade: old content slides out, new slides in (mode="wait"
+  // keeps them conditionally mounted — never two phases visible at once)
+  const phaseAnim = {
+    initial: { opacity: 0, y: 14 },
+    animate: { opacity: 1, y: 0, transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] as const } },
+    exit: { opacity: 0, y: -10, transition: { duration: 0.22, ease: "easeIn" as const } },
+  };
+
+  const statusLabel = phase <= 0 ? "ready" : phase === 1 ? "reading notes…" : "pack generated";
+
   return (
+    <MotionConfig reducedMotion="user">
     <div className="rounded-2xl relative overflow-hidden" style={{ background: S.surface, border: `1px solid ${S.border}`, height: "380px" }}>
       {/* Window chrome */}
       <div className="flex items-center gap-3 px-5 py-3.5" style={{ borderBottom: `1px solid ${S.border}` }}>
@@ -168,74 +185,87 @@ function AppPreview() {
           ))}
         </div>
         <span className="text-xs font-medium" style={{ color: S.muted }}>stydra — new pack</span>
-        <span className="ml-auto text-[11px] font-mono px-2 py-0.5 rounded-md transition-colors duration-500"
+        <span className="ml-auto text-[11px] font-mono px-2 py-0.5 rounded-md transition-colors duration-500 overflow-hidden"
           style={{ background: phase >= 2 ? TINT : "transparent", border: `1px solid ${phase >= 2 ? TINT_BORDER : S.border}`, color: phase >= 2 ? S.primary : S.muted }}>
-          {phase <= 0 ? "ready" : phase === 1 ? "reading notes…" : "pack generated"}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span key={statusLabel} className="inline-block"
+              initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}>
+              {statusLabel}
+            </motion.span>
+          </AnimatePresence>
         </span>
       </div>
 
-      {/* Phase 0–1: notes box */}
-      {phase < 2 && (
-        <div className="absolute inset-x-0 px-5 pt-4">
-          <div className="rounded-xl p-4" style={{ background: S.bg, border: `1px solid ${phase === 1 ? TINT_BORDER : S.border}`, transition: "border-color 0.5s" }}>
-            <p className="text-[11px] font-medium uppercase tracking-wider mb-2" style={{ color: S.muted }}>Your notes</p>
-            <p className="text-xs leading-relaxed" style={{ color: phase === 1 ? S.muted : S.text }}>
-              {phase === 0 ? "The French Revolution began in 1789 as a period of radical political and societal change in France…" : "Notes processed — building your pack"}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Phase 2: study guide steps */}
-      {phase === 2 && (
-        <div className="absolute inset-x-0 px-5 pt-4">
-          <div className="flex items-center gap-2 mb-3">
-            <ListChecks size={14} color="var(--primary)" />
-            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>Study guide</p>
-          </div>
-          <div className="space-y-2">
-            {steps.slice(0, stepCount).map((item, i) => (
-              <div key={i} className="rounded-xl p-3 flex gap-3 items-center"
-                style={{ background: S.bg, border: `1px solid ${S.border}`, animation: "popIn 0.3s ease both" }}>
-                <span className="text-xs font-bold shrink-0 font-mono" style={{ color: S.primary }}>{item.step}</span>
-                <div className="flex-1">
-                  <div className="h-1.5 rounded-full mb-1.5" style={{ background: S.border, width: item.w }}>
-                    <div className="h-1.5 rounded-full" style={{ width: "100%", background: S.primary, opacity: 0.5 }} />
-                  </div>
-                  <p className="text-xs" style={{ color: S.muted }}>{item.title}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Phase 3: flashcards */}
-      {phase === 3 && (
-        <div className="absolute inset-x-0 px-5 pt-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Brain size={14} color="var(--primary)" />
-            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>Flashcards · {cardCount}/4</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 mb-2">
-            {cards.slice(0, cardCount).map((card, i) => (
-              <div key={i} className="rounded-xl p-3"
-                style={{ background: S.bg, border: `1px solid ${S.border}`, animation: "popIn 0.3s ease both" }}>
-                <p className="text-xs font-medium mb-1" style={{ color: S.text }}>{card.q}</p>
-                <p className="text-xs" style={{ color: S.primary }}>{card.a}</p>
-              </div>
-            ))}
-          </div>
-          {cardCount >= 4 && (
-            <div className="rounded-xl p-3 flex items-center gap-2.5"
-              style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, animation: "popIn 0.3s ease both" }}>
-              <Check size={14} weight="bold" color="var(--primary)" />
-              <p className="text-xs" style={{ color: S.accent }}>Pack saved — quiz &amp; review schedule ready</p>
+      <AnimatePresence mode="wait" initial={false}>
+        {phase < 2 ? (
+          /* Phase 0–1: notes box */
+          <motion.div key="notes" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
+            <div className="rounded-xl p-4" style={{ background: S.bg, border: `1px solid ${phase === 1 ? TINT_BORDER : S.border}`, transition: "border-color 0.5s" }}>
+              <p className="text-[11px] font-medium uppercase tracking-wider mb-2" style={{ color: S.muted }}>Your notes</p>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.p key={phase === 0 ? "raw" : "processing"} className="text-xs leading-relaxed"
+                  style={{ color: phase === 1 ? S.muted : S.text }}
+                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                  {phase === 0 ? "The French Revolution began in 1789 as a period of radical political and societal change in France…" : "Notes processed — building your pack"}
+                </motion.p>
+              </AnimatePresence>
             </div>
-          )}
-        </div>
-      )}
+          </motion.div>
+        ) : phase === 2 ? (
+          /* Phase 2: study guide steps */
+          <motion.div key="guide" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
+            <div className="flex items-center gap-2 mb-3">
+              <ListChecks size={14} color="var(--primary)" />
+              <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>Study guide</p>
+            </div>
+            <div className="space-y-2">
+              {steps.slice(0, stepCount).map((item, i) => (
+                <motion.div key={i} className="rounded-xl p-3 flex gap-3 items-center"
+                  style={{ background: S.bg, border: `1px solid ${S.border}` }} {...itemSpring}>
+                  <span className="text-xs font-bold shrink-0 font-mono" style={{ color: S.primary }}>{item.step}</span>
+                  <div className="flex-1">
+                    <div className="h-1.5 rounded-full mb-1.5 overflow-hidden" style={{ background: S.border, width: item.w }}>
+                      <motion.div className="h-1.5 rounded-full" style={{ background: S.primary, opacity: 0.5, transformOrigin: "left" }}
+                        initial={{ scaleX: 0 }} animate={{ scaleX: 1 }}
+                        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.12 }} />
+                    </div>
+                    <p className="text-xs" style={{ color: S.muted }}>{item.title}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        ) : (
+          /* Phase 3: flashcards */
+          <motion.div key="cards" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
+            <div className="flex items-center gap-2 mb-3">
+              <Brain size={14} color="var(--primary)" />
+              <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>Flashcards · {cardCount}/4</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 mb-2">
+              {cards.slice(0, cardCount).map((card, i) => (
+                <motion.div key={i} className="rounded-xl p-3"
+                  style={{ background: S.bg, border: `1px solid ${S.border}` }} {...itemSpring}>
+                  <p className="text-xs font-medium mb-1" style={{ color: S.text }}>{card.q}</p>
+                  <p className="text-xs" style={{ color: S.primary }}>{card.a}</p>
+                </motion.div>
+              ))}
+            </div>
+            {cardCount >= 4 && (
+              <motion.div className="rounded-xl p-3 flex items-center gap-2.5"
+                style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}
+                initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: "spring", stiffness: 280, damping: 22 }}>
+                <Check size={14} weight="bold" color="var(--primary)" />
+                <p className="text-xs" style={{ color: S.accent }}>Pack saved — quiz &amp; review schedule ready</p>
+              </motion.div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }
 
