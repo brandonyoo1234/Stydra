@@ -11,7 +11,8 @@ import { ScrollStory } from "@/components/ScrollStory";
 import { ProgressRing } from "@/components/ProgressRing";
 import { getStreak } from "@/lib/streak";
 import { getReviewedToday } from "@/lib/daily";
-import { xpFromCards, getLevel } from "@/lib/gamification";
+import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
+import { StudyHeatmap } from "@/components/StudyHeatmap";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import {
   ArrowRight,
@@ -376,6 +377,7 @@ export default function Home() {
   const [packsCount, setPacksCount] = useState(0);
   const [totalCards, setTotalCards] = useState(0);
   const [lastPack, setLastPack] = useState<{ id: number; title: string; cards: number } | null>(null);
+  const [studiedDates, setStudiedDates] = useState<Set<string>>(new Set());
   const isMobile = useIsMobile();
   const scrolled = useScrolled();
 
@@ -387,16 +389,32 @@ export default function Home() {
   const parallaxOn = !isMobile && !reduced;
 
   useEffect(() => {
+    // Dev-only design preview: /?mockhome renders the logged-in home with sample
+    // data so the layout can be inspected without auth (stripped from prod builds).
+    if (process.env.NODE_ENV === "development" &&
+        typeof window !== "undefined" && new URLSearchParams(window.location.search).has("mockhome")) {
+      setLoggedIn(true); setUsername("Brandon"); setPlan("pro");
+      setStreak(12); setDueCount(16); setReviewedToday(4); setPacksCount(8); setTotalCards(214);
+      setLastPack({ id: 1, title: "Organic Chemistry — Ch. 4 Substitution", cards: 25 });
+      const ds = new Set<string>();
+      for (let i = 0; i < 84; i++) {
+        if (i < 3 || (i * 7) % 10 < 6) { const d = new Date(); d.setDate(d.getDate() - i); ds.add(d.toISOString().split("T")[0]); }
+      }
+      setStudiedDates(ds);
+      return;
+    }
+
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { setLoggedIn(false); return; }
       const uid = data.user.id;
       setUserId(uid);
       setUserEmail(data.user.email ?? null);
 
-      const [profileRes, packsRes, progressRes, streakVal] = await Promise.all([
+      const [profileRes, packsRes, progressRes, sessionsRes, streakVal] = await Promise.all([
         supabase.from("profiles").select("plan, username, customer_portal_url").eq("user_id", uid).single(),
         supabase.from("packs").select("id, title, flashcards, created_at").eq("user_id", uid).order("created_at", { ascending: false }),
         supabase.from("card_progress").select("next_review").eq("user_id", uid),
+        supabase.from("study_sessions").select("studied_at").eq("user_id", uid),
         getStreak(uid),
       ]);
 
@@ -412,6 +430,7 @@ export default function Home() {
 
       const today = new Date().toISOString().split("T")[0];
       setDueCount((progressRes.data ?? []).filter((c) => c.next_review && c.next_review <= today).length);
+      setStudiedDates(new Set((sessionsRes.data ?? []).map((s: { studied_at: string }) => s.studied_at)));
       setStreak(streakVal ?? 0);
       setReviewedToday(getReviewedToday());
       setLoggedIn(true);
@@ -427,6 +446,9 @@ export default function Home() {
   // Derived stats for the logged-in home
   const xp = xpFromCards(totalCards);
   const level = getLevel(xp);
+  const nextLevel = getNextLevel(xp);
+  const lvlProgress = levelProgress(xp);
+  const toNext = xpToNext(xp);
   const dailyGoal = Math.max(10, reviewedToday + dueCount);
   const goalProgress = Math.min(100, Math.round((reviewedToday / dailyGoal) * 100));
   const hour = new Date().getHours();
@@ -459,62 +481,54 @@ export default function Home() {
       { href: "/weak-spots", icon: Target, label: "Weak spots" },
       { href: "/solve", icon: Camera, label: "Photo solver" },
     ];
-    const statChips = [
-      { icon: Flame, label: `${streak}-day streak` },
-      { icon: CalendarCheck, label: `${dueCount} due today` },
-      { icon: Books, label: `${packsCount} pack${packsCount !== 1 ? "s" : ""}` },
-      { icon: Lightning, label: `${level.name} \u00b7 ${xp.toLocaleString()} XP` },
-    ];
-
     return (
       <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
-        <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+        <nav className="sticky top-0 z-40"
+          style={{
+            backdropFilter: scrolled ? "blur(16px)" : "none",
+            WebkitBackdropFilter: scrolled ? "blur(16px)" : "none",
+            background: scrolled ? "color-mix(in srgb, var(--bg) 82%, transparent)" : "transparent",
+            borderBottom: `1px solid ${scrolled ? S.border : "transparent"}`,
+            transition: "background 0.3s ease, border-color 0.3s ease",
+          }}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-3">
             <NavLogo size={36} />
             <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
           </div>
           <div className="flex items-center gap-3">
-            <div className="rounded-full px-3 py-1 text-xs font-medium"
+            <div className="hidden sm:block rounded-full px-3 py-1 text-xs font-medium"
               style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
               {plan === "free" ? "Free" : plan === "pro" ? "Pro" : "Max"}
             </div>
-            <Link href="/profile" className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
+            <Link href="/profile" className="hidden sm:block btn-ghost rounded-full px-4 py-2 text-sm font-medium"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>Profile</Link>
             <Link href="/settings" aria-label="Settings" className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>
               <GearSix size={16} />
             </Link>
             <button onClick={async () => { await supabase.auth.signOut(); setLoggedIn(false); }}
-              className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
+              className="btn-ghost rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>Sign out</button>
           </div>
+        </div>
         </nav>
 
-        <main className="mx-auto max-w-6xl px-6 pb-24 pt-4">
-          {/* Greeting + stat chips */}
-          <div className="flex flex-wrap items-end justify-between gap-5 mb-8">
-            <div>
-              <p className="text-sm mb-1.5" style={{ color: S.muted }}>{dateStr}</p>
-              <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight" style={{ color: S.text }}>
-                {greeting}{username ? `, ${username}` : ""}
-              </h1>
-            </div>
-            <div className="flex flex-wrap gap-2.5">
-              {statChips.map((c) => {
-                const Icon = c.icon;
-                return (
-                  <div key={c.label} className="flex items-center gap-2 rounded-full px-3.5 py-2"
-                    style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                    <Icon size={14} weight="duotone" color="var(--primary)" />
-                    <span className="text-xs font-medium" style={{ color: S.accent }}>{c.label}</span>
-                  </div>
-                );
-              })}
-            </div>
+        <main className="mx-auto max-w-6xl px-6 pb-24 pt-8">
+          {/* Greeting */}
+          <div className="mb-8">
+            <p className="text-sm mb-1.5" style={{ color: S.muted }}>{dateStr}</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight" style={{ color: S.text }}>
+              {greeting}{username ? `, ${username}` : ""}
+            </h1>
           </div>
 
+          {/* Action zone (left) + momentum rail (right) */}
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start mb-10">
+          <div className="min-w-0 flex flex-col gap-5">
+
           {/* Today hero */}
-          <div className="rounded-3xl p-7 sm:p-9 relative overflow-hidden mb-5"
+          <div className="rounded-3xl p-7 sm:p-9 relative overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${dueCount > 0 ? TINT_BORDER : S.border}` }}>
             <div className="pointer-events-none absolute inset-0" aria-hidden
               style={{ background: "radial-gradient(560px 300px at 8% 0%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 70%)" }} />
@@ -581,7 +595,7 @@ export default function Home() {
           {/* Continue studying */}
           {lastPack && (
             <Link href={`/pack/${lastPack.id}`}
-              className="group flex items-center gap-4 rounded-2xl p-4 sm:p-5 mb-8 transition-colors"
+              className="group flex items-center gap-4 rounded-2xl p-4 sm:p-5 transition-colors"
               style={{ background: S.surface, border: `1px solid ${S.border}` }}
               onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
               onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
@@ -601,8 +615,9 @@ export default function Home() {
           )}
 
           {/* Quick actions */}
-          <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.muted }}>Quick actions</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
+          <div>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4 mt-1" style={{ color: S.muted }}>Quick actions</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {quickActions.map((q) => {
               const Icon = q.icon;
               return (
@@ -620,6 +635,55 @@ export default function Home() {
               );
             })}
           </div>
+          </div>
+
+          </div>{/* end left column */}
+
+          {/* Momentum rail */}
+          <aside className="rounded-3xl p-6 flex flex-col gap-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.muted }}>Momentum</p>
+              <div className="flex items-baseline gap-2">
+                <span className="font-display text-5xl font-bold leading-none" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>
+                  {streak}
+                </span>
+                <span className="text-sm font-medium" style={{ color: S.muted }}>
+                  day streak {streak > 0 && <Flame size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs" style={{ color: S.muted }}>
+                {reviewedToday > 0 ? `${reviewedToday} card${reviewedToday !== 1 ? "s" : ""} reviewed today` : "Nothing reviewed yet today"}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {[[packsCount, `pack${packsCount !== 1 ? "s" : ""} built`], [totalCards, `card${totalCards !== 1 ? "s" : ""} created`]].map(([n, label]) => (
+                <div key={label as string} className="rounded-xl px-3.5 py-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                  <p className="font-display text-xl font-bold leading-tight" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>{n}</p>
+                  <p className="text-[11px] mt-0.5" style={{ color: S.muted }}>{label}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
+              <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>Study activity</p>
+              <StudyHeatmap studiedDates={studiedDates} weeks={12} />
+            </div>
+
+            <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-sm font-semibold" style={{ color: S.text }}>{level.emoji} {level.name}</span>
+                <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{xp.toLocaleString()} XP</span>
+              </div>
+              <div className="h-1.5 rounded-full overflow-hidden" style={{ background: S.border }}>
+                <div className="h-full rounded-full" style={{ width: `${lvlProgress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
+              </div>
+              <p className="mt-2 text-xs" style={{ color: S.muted }}>
+                {nextLevel ? <>{toNext.toLocaleString()} XP to {nextLevel.emoji} {nextLevel.name}</> : "Max level reached"}
+              </p>
+            </div>
+          </aside>
+          </div>{/* end action zone grid */}
 
           {/* Toolkit */}
           <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.muted }}>Your toolkit</p>
@@ -662,12 +726,12 @@ export default function Home() {
                 );
               }
               return (
-                <div key={item.href} className="rounded-2xl p-5 relative" style={{ background: S.surface, border: `1px solid ${S.border}`, opacity: 0.65 }}>
+                <div key={item.href} className="rounded-2xl p-5 relative" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                   <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
                     style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                     <Lock size={10} weight="bold" /> {badge}
                   </div>
-                  {inner}
+                  <div style={{ opacity: 0.55 }}>{inner}</div>
                   <a href={badge === "Pro" ? proCheckout : badge === "Max" && plan === "pro" ? (portalUrl ?? MANAGE_SUBSCRIPTION) : maxCheckout}
                     target="_blank" rel="noopener noreferrer"
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
