@@ -8,6 +8,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import { logStudySession } from "@/lib/streak";
 import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
 import { incrementReviewedToday } from "@/lib/daily";
+import { localDateKey } from "@/lib/dates";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 
@@ -530,7 +531,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   const [showInvite, setShowInvite] = useState(false);
 
   // ── Computed ────────────────────────────────────────────────────
-  const today = new Date().toISOString().split("T")[0];
+  const today = localDateKey();
 
   // Cards rated Hard → weak spots
   const hardCardPairs = flashcards

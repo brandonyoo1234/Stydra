@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
+import { localDateKey } from "@/lib/dates";
 import { NavLogo } from "@/components/NavLogo";
 import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
 
@@ -36,7 +37,7 @@ export default function ReviewPage() {
       }
       setUserId(userData.user.id);
 
-      const today = new Date().toISOString().split("T")[0];
+      const today = localDateKey();
       const [packsRes, progressRes] = await Promise.all([
         supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id),
         supabase.from("card_progress").select("*").eq("user_id", userData.user.id),

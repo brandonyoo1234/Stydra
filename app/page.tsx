@@ -12,6 +12,7 @@ import { ProgressRing } from "@/components/ProgressRing";
 import { getStreak } from "@/lib/streak";
 import { getReviewedToday } from "@/lib/daily";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
+import { localDateKey } from "@/lib/dates";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import {
@@ -398,7 +399,7 @@ export default function Home() {
       setLastPack({ id: 1, title: "Organic Chemistry — Ch. 4 Substitution", cards: 25 });
       const ds = new Set<string>();
       for (let i = 0; i < 84; i++) {
-        if (i < 3 || (i * 7) % 10 < 6) { const d = new Date(); d.setDate(d.getDate() - i); ds.add(d.toISOString().split("T")[0]); }
+        if (i < 3 || (i * 7) % 10 < 6) { const d = new Date(); d.setDate(d.getDate() - i); ds.add(localDateKey(d)); }
       }
       setStudiedDates(ds);
       return;
@@ -428,7 +429,7 @@ export default function Home() {
       setTotalCards(packs.reduce((n, p) => n + (p.flashcards?.length ?? 0), 0));
       if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: packs[0].flashcards?.length ?? 0 });
 
-      const today = new Date().toISOString().split("T")[0];
+      const today = localDateKey();
       setDueCount((progressRes.data ?? []).filter((c) => c.next_review && c.next_review <= today).length);
       setStudiedDates(new Set((sessionsRes.data ?? []).map((s: { studied_at: string }) => s.studied_at)));
       setStreak(streakVal ?? 0);

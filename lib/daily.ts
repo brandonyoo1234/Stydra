@@ -2,8 +2,10 @@
 // Used to drive the daily-goal ring. Resets automatically each day
 // because the storage key is date-stamped.
 
+import { localDateKey } from "@/lib/dates";
+
 export function todayKey(): string {
-  return new Date().toISOString().split("T")[0];
+  return localDateKey();
 }
 
 function key(): string {

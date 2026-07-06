@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { localDateKey } from "@/lib/dates";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -6,7 +7,7 @@ const supabase = createClient(
 );
 
 export async function logStudySession(userId: string) {
-  const today = new Date().toISOString().split("T")[0];
+  const today = localDateKey();
 
   // Check if already logged today
   const { data: existing } = await supabase
@@ -37,12 +38,12 @@ export async function getStreak(userId: string): Promise<number> {
   const today = new Date();
 
   for (let i = 0; i < data.length; i++) {
-    const sessionDate = new Date(data[i].studied_at);
+    // studied_at is stored as a plain YYYY-MM-DD string — compare it directly
+    // (round-tripping through Date would reinterpret it as UTC midnight)
+    const sessionStr = String(data[i].studied_at).slice(0, 10);
     const expectedDate = new Date(today);
     expectedDate.setDate(today.getDate() - i);
-
-    const sessionStr = sessionDate.toISOString().split("T")[0];
-    const expectedStr = expectedDate.toISOString().split("T")[0];
+    const expectedStr = localDateKey(expectedDate);
 
     if (sessionStr === expectedStr) {
       streak++;

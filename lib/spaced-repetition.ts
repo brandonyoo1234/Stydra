@@ -1,3 +1,5 @@
+import { localDateKey } from "@/lib/dates";
+
 export type Ease = "easy" | "medium" | "hard";
 
 export function getNextReviewDate(ease: Ease, reviewCount: number): string {
@@ -20,7 +22,7 @@ export function getNextReviewDate(ease: Ease, reviewCount: number): string {
   }
 
   today.setDate(today.getDate() + daysUntilReview);
-  return today.toISOString().split("T")[0];
+  return localDateKey(today);
 }
 
 export function getDaysUntilExam(examDate: string): number {

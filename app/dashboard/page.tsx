@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
 import { getStreak } from "@/lib/streak";
+import { localDateKey } from "@/lib/dates";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
@@ -144,7 +145,7 @@ export default function Dashboard() {
     return getReadinessScore(pack.flashcards.length, easy, medium);
   }
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = localDateKey();
 
   function getDueCount(packId: number) {
     return cardProgress.filter(

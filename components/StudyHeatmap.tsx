@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { localDateKey } from "@/lib/dates";
 
 /**
  * GitHub-style "don't break the chain" study calendar.
@@ -34,7 +35,7 @@ export function StudyHeatmap({
     for (let w = 0; w < weeks; w++) {
       const col: { date: Date; key: string; studied: boolean; future: boolean }[] = [];
       for (let d = 0; d < 7; d++) {
-        const key = cursor.toISOString().split("T")[0];
+        const key = localDateKey(cursor);
         const future = cursor > today;
         col.push({ date: new Date(cursor), key, studied: studiedDates.has(key), future });
         // Month label when a new month starts in the top row of a column.
