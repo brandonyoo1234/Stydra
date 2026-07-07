@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
+import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
 
 // ---------------------------------------------------------------------------
@@ -575,6 +576,14 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const loading = splash !== "done";
 
+  // PWA: register the service worker (offline fallback + immutable-asset cache).
+  // Production only — a SW in dev serves stale HMR chunks.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") return;
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js").catch(() => { /* unsupported/blocked — app works without it */ });
+  }, []);
+
   useEffect(() => {
     const exitTimer = setTimeout(() => setSplash("exit"), 750);
     const doneTimer = setTimeout(() => setSplash("done"), 1200);
@@ -615,6 +624,8 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {splash !== "show" && showSidebar && <MobileAISheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} />}
       {/* Mobile bottom nav */}
       {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
+      {/* Mobile install banner (self-hides on desktop, standalone, or after dismiss) */}
+      {splash === "done" && <InstallPrompt />}
       {/* Desktop: floating theme picker, top-right */}
       {splash !== "show" && loggedIn && (
         <div className="fixed top-4 z-50 hidden md:block"
