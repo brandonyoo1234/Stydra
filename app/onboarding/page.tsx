@@ -2,30 +2,15 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { DEMO_PACK } from "@/lib/demo-pack";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
-
-// A ready-made topic so new users can see a pack generate in seconds
-// without hunting for their own notes — the fastest path to the "aha".
-const SAMPLE_NOTES = `Photosynthesis is the process by which green plants, algae, and some bacteria convert light energy into chemical energy stored in glucose.
-
-It occurs mainly in the chloroplasts, which contain the pigment chlorophyll that absorbs light (mostly red and blue wavelengths, reflecting green).
-
-The overall equation: 6CO2 + 6H2O + light energy -> C6H12O6 + 6O2.
-
-There are two main stages:
-1. The light-dependent reactions, which occur in the thylakoid membranes. Light splits water (photolysis), releasing oxygen, and produces ATP and NADPH.
-2. The light-independent reactions (Calvin cycle), which occur in the stroma. They use ATP and NADPH to fix carbon dioxide into glucose.
-
-Key factors affecting the rate of photosynthesis: light intensity, carbon dioxide concentration, and temperature. Each can become the limiting factor.`;
-
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -34,6 +19,7 @@ export default function OnboardingPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(1);
+  const [openingDemo, setOpeningDemo] = useState(false);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -74,9 +60,29 @@ export default function OnboardingPage() {
     setStep(2);
   }
 
-  function startWithSample() {
-    try { sessionStorage.setItem("stydra-sample-notes", SAMPLE_NOTES); } catch {}
-    router.push("/upload");
+  // Instant activation: create a complete, ready-made pack and drop the user
+  // straight into it — flipping real flashcards in ~1s, no generation wait.
+  async function openDemoPack() {
+    if (!userId || openingDemo) return;
+    setOpeningDemo(true);
+    setError(null);
+    const { data, error: insErr } = await supabase
+      .from("packs")
+      .insert({
+        user_id: userId,
+        title: DEMO_PACK.title,
+        study_guide: DEMO_PACK.study_guide,
+        key_concepts: DEMO_PACK.key_concepts,
+        flashcards: DEMO_PACK.flashcards,
+      })
+      .select()
+      .single();
+    if (insErr || !data) {
+      setError("Couldn't open the sample pack. Try creating your own instead.");
+      setOpeningDemo(false);
+      return;
+    }
+    router.push(`/pack/${data.id}`);
   }
 
   if (step === 2) {
@@ -145,13 +151,17 @@ export default function OnboardingPage() {
           </div>
 
           <button
-            onClick={startWithSample}
-            className="w-full rounded-full py-3.5 text-sm font-medium transition flex items-center justify-center gap-2"
+            onClick={openDemoPack}
+            disabled={openingDemo || !userId}
+            className="w-full rounded-full py-3.5 text-sm font-medium transition flex items-center justify-center gap-2 disabled:opacity-50"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            ✨ See it work with a sample topic
+            {openingDemo ? "Opening sample pack…" : "✨ Study a ready-made pack now"}
           </button>
+          {error && (
+            <p className="mt-3 text-xs" style={{ color: "#F87171" }}>{error}</p>
+          )}
           <p className="mt-3 text-xs" style={{ color: S.muted }}>
-            No notes handy? We&rsquo;ll pre-fill a sample so you can watch a pack build in seconds.
+            No notes handy? Jump straight into a finished pack — real flashcards, quiz and study guide, ready to go.
           </p>
         </div>
       </div>
