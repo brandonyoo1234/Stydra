@@ -14,6 +14,7 @@ import { getReviewedToday } from "@/lib/daily";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
 import { localDateKey } from "@/lib/dates";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
+import UpgradeNudge from "@/components/UpgradeNudge";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import {
   ArrowRight,
@@ -637,6 +638,9 @@ export default function Home() {
             })}
           </div>
           </div>
+
+          {/* Contextual upgrade nudge — engaged free users only, dismissible */}
+          <UpgradeNudge plan={plan} packsCount={packsCount} checkoutUrl={proCheckout} />
 
           </div>{/* end left column */}
 

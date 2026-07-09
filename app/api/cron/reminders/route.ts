@@ -83,10 +83,13 @@ export async function GET(req: Request) {
   }
 
   // ── Profile prefs (opt-out + last-sent + name) ──
+  // Keyed by user_id: that's the column linking a profile row to auth.users.id
+  // (profiles.id is a separate auto-generated PK). Must match the auth uid we
+  // compare against below, or opt-outs and the once-per-day guard silently break.
   const { data: profiles } = await admin
     .from("profiles")
-    .select("id, username, reminders_enabled, last_reminder_sent");
-  const pmap = new Map((profiles || []).map((p) => [p.id, p]));
+    .select("user_id, username, reminders_enabled, last_reminder_sent");
+  const pmap = new Map((profiles || []).map((p) => [p.user_id, p]));
 
   const stats = {
     dryRun,
@@ -140,7 +143,7 @@ export async function GET(req: Request) {
     const result = await sendReminderEmail({ to: u.email, userId: u.id, username: prof.username, due, streak, subject });
     if (result === "sent") {
       stats.sent++;
-      await admin.from("profiles").update({ last_reminder_sent: new Date().toISOString() }).eq("id", u.id);
+      await admin.from("profiles").update({ last_reminder_sent: new Date().toISOString() }).eq("user_id", u.id);
     } else {
       stats.errors.push(`${u.id.slice(0, 8)}: ${result}`);
     }

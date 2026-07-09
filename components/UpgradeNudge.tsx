@@ -1,0 +1,95 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ArrowRight, X, Sparkle } from "@phosphor-icons/react";
+import { S } from "@/lib/theme-tokens";
+import type { Plan } from "@/lib/plan";
+
+const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
+// Re-surface at most once every 7 days after a dismiss, so it nudges without nagging.
+const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+
+type Props = {
+  plan: Plan;
+  packsCount: number;
+  checkoutUrl: string;
+  /** Free users who've built at least this many packs are engaged upgrade candidates. */
+  threshold?: number;
+};
+
+/**
+ * Contextual, dismissible upgrade prompt for engaged free users.
+ *
+ * Deliberately value-framed (what Pro unlocks) rather than a hard paywall or a
+ * fear-based "you hit your limit" wall — the product is pre-PMF, so the priority
+ * is keeping the core loop unblocked while surfacing Pro at a moment the user is
+ * clearly getting value (they've built several packs). Renders nothing for
+ * non-free plans, for users below the engagement threshold, or once dismissed.
+ */
+export default function UpgradeNudge({ plan, packsCount, checkoutUrl, threshold = 3 }: Props) {
+  const [hidden, setHidden] = useState(true);
+
+  useEffect(() => {
+    if (plan !== "free" || packsCount < threshold) return;
+    try {
+      const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
+      if (Date.now() - dismissedAt > SNOOZE_MS) setHidden(false);
+    } catch {
+      setHidden(false);
+    }
+  }, [plan, packsCount, threshold]);
+
+  function dismiss() {
+    setHidden(true);
+    try {
+      localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    } catch {
+      /* ignore quota/private-mode errors — worst case it re-shows next load */
+    }
+  }
+
+  if (hidden) return null;
+
+  return (
+    <div className="relative rounded-2xl p-5 sm:p-6 overflow-hidden"
+      style={{
+        background: "color-mix(in srgb, var(--primary) 8%, var(--surface))",
+        border: `1px solid color-mix(in srgb, var(--primary) 35%, transparent)`,
+      }}>
+      <div className="pointer-events-none absolute inset-0" aria-hidden
+        style={{ background: "radial-gradient(420px 200px at 100% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)" }} />
+      <button onClick={dismiss} aria-label="Dismiss"
+        className="absolute top-3 right-3 rounded-full p-1.5 transition-opacity opacity-60 hover:opacity-100"
+        style={{ color: S.muted }}>
+        <X size={15} weight="bold" />
+      </button>
+
+      <div className="relative flex items-start gap-4">
+        <div className="hidden sm:flex h-11 w-11 rounded-xl items-center justify-center shrink-0"
+          style={{ background: "color-mix(in srgb, var(--primary) 14%, transparent)", border: `1px solid color-mix(in srgb, var(--primary) 35%, transparent)` }}>
+          <Sparkle size={20} weight="fill" color="var(--primary)" />
+        </div>
+        <div className="flex-1 min-w-0 pr-6">
+          <h3 className="font-display text-lg font-bold tracking-tight" style={{ color: S.text }}>
+            You&rsquo;ve built {packsCount} packs — you&rsquo;re in a groove
+          </h3>
+          <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>
+            Pro unlocks the AI tutor on every page, deep-dive articles, quiz explanations,
+            25 flashcards per pack, and public sharing — everything to study faster.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <a href={checkoutUrl} target="_blank" rel="noopener noreferrer"
+              className="btn-glow inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              Upgrade to Pro — $7.99/mo <ArrowRight size={14} weight="bold" />
+            </a>
+            <button onClick={dismiss} className="text-sm font-medium transition hover:underline"
+              style={{ color: S.muted }}>
+              Maybe later
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

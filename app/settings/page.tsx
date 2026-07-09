@@ -39,6 +39,8 @@ export default function SettingsPage() {
   const [usernameMsg, setUsernameMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [plan, setPlan] = useState("free");
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
+  const [remindersEnabled, setRemindersEnabled] = useState(true);
+  const [savingReminders, setSavingReminders] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -55,6 +57,8 @@ export default function SettingsPage() {
         setAvatarUrl(profile.avatar_url ?? "");
         setPlan(profile.plan ?? "free");
         setPortalUrl(profile.customer_portal_url ?? null);
+        // Reminders default ON — only an explicit false (opt-out) turns it off.
+        setRemindersEnabled(profile.reminders_enabled !== false);
       }
       setLoading(false);
     }
@@ -72,6 +76,18 @@ export default function SettingsPage() {
       setEmailMsg({ type: "success", text: "Confirmation sent to your new email. Check your inbox!" });
     }
     setSavingEmail(false);
+  }
+
+  async function toggleReminders() {
+    const next = !remindersEnabled;
+    // Optimistic: flip immediately, revert on failure so the switch never lies.
+    setRemindersEnabled(next);
+    setSavingReminders(true);
+    const { error } = await supabase
+      .from("profiles")
+      .upsert({ user_id: userId, reminders_enabled: next });
+    if (error) setRemindersEnabled(!next);
+    setSavingReminders(false);
   }
 
   async function updatePassword() {
@@ -307,6 +323,40 @@ export default function SettingsPage() {
                 {passwordMsg.text}
               </p>
             )}
+          </div>
+        </div>
+
+        {/* Notifications */}
+        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+          <h2 className="font-semibold mb-4" style={{ color: S.text }}>Notifications</h2>
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium" style={{ color: S.text }}>Study reminders</p>
+              <p className="text-sm mt-0.5" style={{ color: S.muted }}>
+                A daily email when you have flashcards due — the nudge that keeps your streak alive.
+              </p>
+            </div>
+            <button
+              onClick={toggleReminders}
+              disabled={savingReminders}
+              role="switch"
+              aria-checked={remindersEnabled}
+              aria-label="Study reminder emails"
+              className="relative shrink-0 rounded-full transition disabled:opacity-60"
+              style={{
+                width: 46,
+                height: 28,
+                background: remindersEnabled ? S.primary : S.border,
+              }}>
+              <span
+                className="absolute top-1 rounded-full transition-all"
+                style={{
+                  width: 20,
+                  height: 20,
+                  left: remindersEnabled ? 22 : 4,
+                  background: remindersEnabled ? S.primaryDark : S.bg,
+                }} />
+            </button>
           </div>
         </div>
 
