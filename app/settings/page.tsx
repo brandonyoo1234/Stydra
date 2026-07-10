@@ -343,19 +343,22 @@ export default function SettingsPage() {
               role="switch"
               aria-checked={remindersEnabled}
               aria-label="Study reminder emails"
-              className="relative shrink-0 rounded-full transition disabled:opacity-60"
+              className="relative shrink-0 rounded-full disabled:opacity-60"
               style={{
                 width: 46,
                 height: 28,
                 background: remindersEnabled ? S.primary : S.border,
+                transition: "background-color 250ms ease",
               }}>
               <span
-                className="absolute top-1 rounded-full transition-all"
+                className="absolute top-1 left-1 rounded-full"
                 style={{
                   width: 20,
                   height: 20,
-                  left: remindersEnabled ? 22 : 4,
                   background: remindersEnabled ? S.primaryDark : S.bg,
+                  transform: remindersEnabled ? "translateX(18px)" : "translateX(0)",
+                  // Springy slide: slight overshoot on the knob, quick color fade.
+                  transition: "transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 200ms ease",
                 }} />
             </button>
           </div>
