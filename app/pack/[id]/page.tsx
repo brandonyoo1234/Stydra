@@ -763,29 +763,28 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 
         {!loading && pack && (
           <>
-            {/* ── Header ─────────────────────────────────────────── */}
-            <div className="flex items-start justify-between gap-3 mb-5">
-              <div className="flex-1 min-w-0">
-                {editMode ? (
-                  <input value={title} onChange={(e) => setTitle(e.target.value)}
-                    className="text-2xl sm:text-3xl font-semibold tracking-tight bg-transparent outline-none w-full pb-1"
-                    style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
-                ) : (
-                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight truncate">{title}</h1>
-                )}
-                <p className="text-sm mt-1" style={{ color: S.muted }}>
-                  {flashcards.length} flashcards ·{" "}
-                  {cardProgress.filter((p) => p.ease === "easy").length} easy ·{" "}
-                  {cardProgress.filter((p) => p.ease === "medium").length} medium ·{" "}
-                  <span style={{ color: hardCardPairs.length > 0 ? "#F87171" : S.muted }}>
-                    {hardCardPairs.length} hard
-                  </span>
-                </p>
-              </div>
-
-              <div className="flex gap-2 shrink-0 flex-wrap justify-end">
-                {editMode ? (
-                  <>
+            {/* ── Header: full-width title + stats, actions on their own row ── */}
+            <div className="mb-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  {editMode ? (
+                    <input value={title} onChange={(e) => setTitle(e.target.value)}
+                      className="font-display text-2xl sm:text-3xl font-bold tracking-tight bg-transparent outline-none w-full pb-1"
+                      style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
+                  ) : (
+                    <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight line-clamp-2 text-balance">{title}</h1>
+                  )}
+                  <p className="text-sm mt-2" style={{ color: S.muted }}>
+                    {flashcards.length} flashcards ·{" "}
+                    {cardProgress.filter((p) => p.ease === "easy").length} easy ·{" "}
+                    {cardProgress.filter((p) => p.ease === "medium").length} medium ·{" "}
+                    <span style={{ color: hardCardPairs.length > 0 ? "#F87171" : S.muted }}>
+                      {hardCardPairs.length} hard
+                    </span>
+                  </p>
+                </div>
+                {editMode && (
+                  <div className="flex gap-2 shrink-0">
                     <button onClick={() => setEditMode(false)}
                       className="rounded-full px-3 py-2 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>Cancel</button>
@@ -794,9 +793,12 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                       {saving ? "Saving..." : "Save"}
                     </button>
-                  </>
-                ) : (
-                  <>
+                  </div>
+                )}
+              </div>
+
+              {!editMode && (
+                <div className="flex gap-2 flex-wrap mt-4">
                     {flashcards.length > 0 && (
                       <button onClick={() => setStudyMode(true)}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
@@ -846,9 +848,8 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                         {sharing ? "..." : "Share"}
                       </button>
                     )}
-                  </>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* ── Smart action bar ───────────────────────────────── */}
