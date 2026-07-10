@@ -33,7 +33,7 @@ export async function GET(req: Request) {
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { error } = await admin.from("profiles").update({ reminders_enabled: false }).eq("id", userId);
+  const { error } = await admin.from("profiles").update({ reminders_enabled: false }).eq("user_id", userId);
   if (error) return page("Something went wrong", "Couldn't update your preferences. Try again later.");
 
   return page("Reminders off", "You won't get study reminder emails anymore.");
