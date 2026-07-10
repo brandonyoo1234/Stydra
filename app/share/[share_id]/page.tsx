@@ -13,17 +13,19 @@ import SharePackView from "./SharePackView";
  * need exactly this material). The OG image is generated in opengraph-image.tsx.
  */
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
-
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ share_id: string }>;
 }): Promise<Metadata> {
   const { share_id } = await params;
+  // Packs are owner-only under RLS, so the anon key can't see them — read with
+  // the service role (server-only; this never reaches the client).
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } }
+  );
   const { data } = await supabase
     .from("packs")
     .select("title, flashcards")
