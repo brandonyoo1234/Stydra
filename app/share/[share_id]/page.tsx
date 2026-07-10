@@ -21,9 +21,16 @@ export async function generateMetadata({
   const { share_id } = await params;
   // Packs are owner-only under RLS, so the anon key can't see them — read with
   // the service role (server-only; this never reaches the client).
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) {
+    return {
+      title: "Shared study pack — Stydra",
+      description: "Study shared flashcards free on Stydra.",
+    };
+  }
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    serviceKey,
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
   const { data } = await supabase
