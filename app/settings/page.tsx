@@ -85,7 +85,8 @@ export default function SettingsPage() {
     setSavingReminders(true);
     const { error } = await supabase
       .from("profiles")
-      .upsert({ user_id: userId, reminders_enabled: next });
+      .update({ reminders_enabled: next })
+      .eq("user_id", userId);
     if (error) setRemindersEnabled(!next);
     setSavingReminders(false);
   }
@@ -152,7 +153,7 @@ export default function SettingsPage() {
       return;
     }
 
-    await supabase.from("profiles").upsert({ user_id: userId, username: newUsername });
+    await supabase.from("profiles").update({ username: newUsername }).eq("user_id", userId);
     setUsername(newUsername);
     setUsernameMsg({ type: "success", text: "Username updated!" });
     setSavingUsername(false);
@@ -164,7 +165,7 @@ export default function SettingsPage() {
     await supabase.storage.from("avatars").upload(path, file, { upsert: true });
     const { data } = supabase.storage.from("avatars").getPublicUrl(path);
     const url = data.publicUrl;
-    await supabase.from("profiles").upsert({ user_id: userId, avatar_url: url });
+    await supabase.from("profiles").update({ avatar_url: url }).eq("user_id", userId);
     setAvatarUrl(url);
   }
 
