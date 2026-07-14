@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Bricolage_Grotesque, Noto_Sans_Sinhala } from "next/font/google";
+import { Geist, Bricolage_Grotesque, Noto_Sans_Sinhala, Noto_Sans_Devanagari, Noto_Sans_JP, Noto_Sans_SC } from "next/font/google";
 import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
 import { ThemeProvider } from "./theme-provider";
@@ -16,12 +16,31 @@ const bricolage = Bricolage_Grotesque({
   weight: ["400", "500", "600", "700", "800"],
 });
 
-// Sinhala glyphs — Geist/Bricolage don't cover them, so this is layered into
-// the body font stack (see globals.css) and rendered wherever Sinhala appears.
+// Non-Latin scripts Geist/Bricolage don't cover — layered into the body font
+// stack (see globals.css) so each language's glyphs render where they appear.
+// CJK fonts are huge, so preload is disabled (loaded on demand per unicode-range).
 const notoSinhala = Noto_Sans_Sinhala({
   variable: "--font-sinhala",
   subsets: ["sinhala"],
   weight: ["400", "500", "600", "700"],
+});
+
+const notoDevanagari = Noto_Sans_Devanagari({
+  variable: "--font-devanagari",
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const notoJP = Noto_Sans_JP({
+  variable: "--font-jp",
+  weight: ["400", "500", "600", "700"],
+  preload: false,
+});
+
+const notoSC = Noto_Sans_SC({
+  variable: "--font-sc",
+  weight: ["400", "500", "600", "700"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -62,7 +81,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} ${notoDevanagari.variable} ${notoJP.variable} ${notoSC.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Prevent flash of wrong theme — runs before React hydrates */}
         <script

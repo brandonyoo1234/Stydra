@@ -1,7 +1,7 @@
 // Central i18n config: the languages Stydra supports.
 // Add a new locale here + a dictionary in ./dictionaries and it flows everywhere.
 
-export const LOCALES = ["en", "es", "fr", "pt", "de", "si"] as const;
+export const LOCALES = ["en", "es", "fr", "pt", "de", "hi", "zh", "ja", "si"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "en";
@@ -13,6 +13,9 @@ export const LOCALE_NAMES: Record<Locale, string> = {
   fr: "Français",
   pt: "Português",
   de: "Deutsch",
+  hi: "हिन्दी",
+  zh: "中文",
+  ja: "日本語",
   si: "සිංහල",
 };
 
@@ -23,6 +26,9 @@ export const LOCALE_FLAGS: Record<Locale, string> = {
   fr: "🇫🇷",
   pt: "🇧🇷",
   de: "🇩🇪",
+  hi: "🇮🇳",
+  zh: "🇨🇳",
+  ja: "🇯🇵",
   si: "🇱🇰",
 };
 
@@ -39,6 +45,9 @@ export function detectLocale(navLang: string | null | undefined): Locale {
   if (lc.startsWith("fr")) return "fr";
   if (lc.startsWith("pt")) return "pt";
   if (lc.startsWith("de")) return "de";
+  if (lc.startsWith("hi")) return "hi";
+  if (lc.startsWith("zh")) return "zh";
+  if (lc.startsWith("ja")) return "ja";
   return DEFAULT_LOCALE;
 }
 

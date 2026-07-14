@@ -4,13 +4,16 @@ import es from "./dictionaries/es";
 import fr from "./dictionaries/fr";
 import pt from "./dictionaries/pt";
 import de from "./dictionaries/de";
+import hi from "./dictionaries/hi";
+import zh from "./dictionaries/zh";
+import ja from "./dictionaries/ja";
 import si from "./dictionaries/si";
 import { DEFAULT_LOCALE, type Locale } from "./config";
 
 export * from "./config";
 export type { Dictionary };
 
-const DICTIONARIES: Record<Locale, Dictionary> = { en, es, fr, pt, de, si };
+const DICTIONARIES: Record<Locale, Dictionary> = { en, es, fr, pt, de, hi, zh, ja, si };
 
 export function getDictionary(locale: Locale): Dictionary {
   return DICTIONARIES[locale] ?? en;
