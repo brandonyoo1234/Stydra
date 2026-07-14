@@ -7,7 +7,6 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
-import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
@@ -630,11 +629,10 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
       {/* Mobile install banner (self-hides on desktop, standalone, or after dismiss) */}
       {splash === "done" && <InstallPrompt />}
-      {/* Desktop: floating language + theme pickers, top-right */}
+      {/* Desktop: floating theme picker, top-right */}
       {splash !== "show" && loggedIn && (
-        <div className="fixed top-4 z-50 hidden md:flex items-center gap-2"
+        <div className="fixed top-4 z-50 hidden md:block"
           style={{ right: showSidebar ? (collapsed ? "64px" : "336px") : "16px" }}>
-          <LanguageSelector />
           <ThemePicker />
         </div>
       )}

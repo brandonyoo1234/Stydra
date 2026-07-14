@@ -2,11 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/app/language-provider";
-import { LOCALES, LOCALE_NAMES, LOCALE_FLAGS } from "@/lib/i18n";
+import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
+
+/** A small globe mark — signals "language" without relying on flag emojis. */
+function GlobeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden
+      stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3c2.6 2.6 3.6 5.9 3.6 9s-1 6.4-3.6 9c-2.6-2.6-3.6-5.9-3.6-9S9.4 5.6 12 3z" />
+    </svg>
+  );
+}
 
 /**
- * Compact language switcher. `variant="compact"` shows just the flag (for the
- * sidebar rail / landing nav); `variant="full"` shows flag + name (for settings).
+ * Language switcher. `variant="compact"` shows a globe + caret (for navs);
+ * `variant="full"` shows globe + current language name (for settings).
  */
 export default function LanguageSelector({
   variant = "compact",
@@ -47,12 +59,10 @@ export default function LanguageSelector({
         style={{
           background: "color-mix(in srgb, var(--primary) 8%, var(--bg))",
           border: "1px solid color-mix(in srgb, var(--primary) 18%, transparent)",
-          color: "var(--fg)",
+          color: "var(--text)",
         }}
       >
-        <span aria-hidden className="text-base leading-none">
-          {LOCALE_FLAGS[locale]}
-        </span>
+        <GlobeIcon />
         {variant === "full" && <span>{LOCALE_NAMES[locale]}</span>}
         <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden
           style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .18s" }}>
@@ -63,10 +73,10 @@ export default function LanguageSelector({
       {open && (
         <ul
           role="listbox"
-          className="absolute z-50 mt-2 min-w-[10rem] overflow-hidden rounded-2xl py-1 shadow-xl"
+          className="absolute z-50 mt-2 min-w-[9rem] overflow-hidden rounded-2xl py-1 shadow-xl"
           style={{
             [align === "end" ? "right" : "left"]: 0,
-            background: "var(--card)",
+            background: "var(--surface)",
             border: "1px solid color-mix(in srgb, var(--primary) 16%, transparent)",
           } as React.CSSProperties}
         >
@@ -86,10 +96,9 @@ export default function LanguageSelector({
                     l === locale
                       ? "color-mix(in srgb, var(--primary) 12%, transparent)"
                       : "transparent",
-                  color: "var(--fg)",
+                  color: "var(--text)",
                 }}
               >
-                <span aria-hidden className="text-base leading-none">{LOCALE_FLAGS[l]}</span>
                 <span className="flex-1">{LOCALE_NAMES[l]}</span>
                 {l === locale && (
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>

@@ -515,6 +515,7 @@ export default function Home() {
             </div>
             <Link href="/profile" className="hidden sm:block btn-ghost rounded-full px-4 py-2 text-sm font-medium"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.profile")}</Link>
+            <LanguageSelector />
             <Link href="/settings" aria-label="Settings" className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>
               <GearSix size={16} />
