@@ -7,6 +7,8 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
+import LanguageSelector from "@/components/LanguageSelector";
+import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
 
@@ -203,6 +205,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
   const [loading, setLoading] = useState(false);
   const [packs, setPacks] = useState<Pack[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const { locale } = useI18n();
 
   const handleTranscript = useCallback((text: string) => {
     sendMessageText(text);
@@ -234,7 +237,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ message: text, packs }),
+      body: JSON.stringify({ message: text, packs, language: locale }),
     });
     const data = await res.json();
     setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
@@ -362,6 +365,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
   const [packs, setPacks] = useState<Pack[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { locale } = useI18n();
 
   const handleTranscript = useCallback((text: string) => {
     sendMessageText(text);
@@ -398,7 +402,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ message: text, packs }),
+      body: JSON.stringify({ message: text, packs, language: locale }),
     });
     const data = await res.json();
     setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
@@ -626,10 +630,11 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
       {/* Mobile install banner (self-hides on desktop, standalone, or after dismiss) */}
       {splash === "done" && <InstallPrompt />}
-      {/* Desktop: floating theme picker, top-right */}
+      {/* Desktop: floating language + theme pickers, top-right */}
       {splash !== "show" && loggedIn && (
-        <div className="fixed top-4 z-50 hidden md:block"
+        <div className="fixed top-4 z-50 hidden md:flex items-center gap-2"
           style={{ right: showSidebar ? (collapsed ? "64px" : "336px") : "16px" }}>
+          <LanguageSelector />
           <ThemePicker />
         </div>
       )}

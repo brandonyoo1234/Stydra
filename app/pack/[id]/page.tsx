@@ -11,6 +11,7 @@ import { incrementReviewedToday } from "@/lib/daily";
 import { localDateKey } from "@/lib/dates";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -106,6 +107,7 @@ function StudyMode({
   onExit: () => void;
   modeLabel?: string;
 }) {
+  const { t } = useI18n();
   // Snapshot the deck at mount — prevents cards disappearing mid-session
   // when the parent recomputes filtered arrays after a rating update.
   const [flashcards] = useState<Flashcard[]>(initialFlashcards);
@@ -177,7 +179,7 @@ function StudyMode({
           <span className="text-xs font-medium" style={{ color: S.primary }}>{modeLabel}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{current + 1} / {total}</span>
         </div>
-        <span className="text-xs" style={{ color: S.muted }}>{completed.size}/{total} rated</span>
+        <span className="text-xs" style={{ color: S.muted }}>{t("pack.rated", { done: completed.size, total })}</span>
       </div>
 
       <div className="h-1 w-full" style={{ background: S.border }}>
@@ -190,36 +192,36 @@ function StudyMode({
           /* ── Session complete summary ───────────────────────────── */
           <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
             <div className="text-5xl mb-3">🎉</div>
-            <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>Session complete</h2>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>You reviewed all {total} cards. Here&rsquo;s how it went:</p>
+            <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.sessionComplete")}</h2>
+            <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.reviewedAll", { total })}</p>
             <div className="mt-6 grid grid-cols-3 gap-3">
               <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="text-2xl font-bold" style={{ color: S.primary }}>{tally.easy}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>Easy</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.easy")}</p>
               </div>
               <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p className="text-2xl font-bold" style={{ color: "#F59E0B" }}>{tally.medium}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>Medium</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.medium")}</p>
               </div>
               <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <p className="text-2xl font-bold" style={{ color: "#F87171" }}>{tally.hard}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>Hard</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.hard")}</p>
               </div>
             </div>
             {tally.hard + tally.medium > 0 ? (
               <p className="mt-5 text-sm" style={{ color: S.muted }}>
-                {tally.hard + tally.medium} card{tally.hard + tally.medium === 1 ? "" : "s"} to focus on next — spaced repetition will resurface them when they&rsquo;re due.
+                {tally.hard + tally.medium === 1 ? t("pack.focusNextOne") : t("pack.focusNext", { count: tally.hard + tally.medium })}
               </p>
             ) : (
-              <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>Perfect run — you knew every card. 🔥</p>
+              <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>{t("pack.perfectRun")}</p>
             )}
             <div className="mt-7 flex gap-3 justify-center">
               <button onClick={restart}
                 className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}>Study again</button>
+                style={{ background: S.primary, color: S.primaryDark }}>{t("pack.studyAgain")}</button>
               <button onClick={onExit}
                 className="rounded-full px-6 py-3 text-sm font-medium transition"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>Done</button>
+                style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.done")}</button>
             </div>
           </div>
         ) : (
@@ -231,15 +233,15 @@ function StudyMode({
                 style={{ border: `1px solid ${S.border}` }}>
                 <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden]"
                   style={{ background: S.surface }}>
-                  <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
+                  <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.question")}</span>
                   <p className="text-base sm:text-xl font-medium leading-relaxed text-center" style={{ color: S.text }}>{card.question}</p>
-                  <span className="text-xs text-center" style={{ color: S.muted }}>Tap to flip</span>
+                  <span className="text-xs text-center" style={{ color: S.muted }}>{t("pack.tapToFlip")}</span>
                 </div>
                 <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                  <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
+                  <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.answer")}</span>
                   <p className="text-base sm:text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>
-                  <span className="text-xs text-center" style={{ color: S.muted }}>Rate how well you knew this</span>
+                  <span className="text-xs text-center" style={{ color: S.muted }}>{t("pack.rateHowWell")}</span>
                 </div>
               </div>
             </button>
@@ -248,32 +250,32 @@ function StudyMode({
               <div className="flex gap-2 sm:gap-3 w-full max-w-xl">
                 <button onClick={() => handleRate("hard")}
                   className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-                  style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>Hard <span className="opacity-50 text-xs">1</span></button>
+                  style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")} <span className="opacity-50 text-xs">1</span></button>
                 <button onClick={() => handleRate("medium")}
                   className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-                  style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium <span className="opacity-50 text-xs">2</span></button>
+                  style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>{t("pack.medium")} <span className="opacity-50 text-xs">2</span></button>
                 <button onClick={() => handleRate("easy")}
                   className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>Easy <span className="opacity-50 text-xs">3</span></button>
+                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")} <span className="opacity-50 text-xs">3</span></button>
               </div>
             ) : (
               <div className="flex items-center gap-6 w-full max-w-xl justify-between">
                 <button onClick={goPrev} disabled={current === 0}
                   className="rounded-full px-5 py-3 text-sm font-medium transition disabled:opacity-30"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Prev</button>
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.prev")}</button>
                 {progress && (
                   <span className="text-xs" style={{ color: S.muted }}>
-                    Last: <span style={{ color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171" }}>{progress.ease}</span>
+                    {t("pack.last")} <span style={{ color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171" }}>{progress.ease === "easy" ? t("pack.easy") : progress.ease === "medium" ? t("pack.medium") : t("pack.hard")}</span>
                   </span>
                 )}
                 <button onClick={goNext} disabled={current === total - 1}
                   className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-30"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>Next →</button>
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.nextArrow")}</button>
               </div>
             )}
 
             <p className="text-xs text-center" style={{ color: S.muted }}>
-              {flipped ? "Press 1 · 2 · 3 to rate" : "← → to navigate · Space to flip"}
+              {flipped ? t("pack.rateKeys") : t("pack.navKeys")}
             </p>
           </>
         )}
@@ -294,6 +296,7 @@ function RecallMode({
   onRate: (index: number, ease: "easy" | "medium" | "hard") => void;
   onExit: () => void;
 }) {
+  const { locale, t } = useI18n();
   // Snapshot the deck at mount so index ↔ card_index stays stable for onRate.
   const [flashcards] = useState<Flashcard[]>(initialFlashcards);
   const [current, setCurrent] = useState(0);
@@ -322,7 +325,7 @@ function RecallMode({
       const res = await fetch("/api/grade", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ question: card.question, correctAnswer: card.answer, userAnswer: answer }),
+        body: JSON.stringify({ question: card.question, correctAnswer: card.answer, userAnswer: answer, language: locale }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -425,7 +428,7 @@ function RecallMode({
               }}
               disabled={!!result || grading}
               autoFocus
-              placeholder="Type what you remember — in your own words…"
+              placeholder={t("pack.recallPlaceholder")}
               className="mt-4 min-h-28 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none disabled:opacity-70"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
             />
@@ -440,7 +443,7 @@ function RecallMode({
                   </div>
                   <p className="mt-2 text-sm leading-relaxed" style={{ color: S.text }}>{result.feedback}</p>
                   <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${S.border}` }}>
-                    <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>Model answer</span>
+                    <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>{t("pack.modelAnswer")}</span>
                     <p className="mt-1 text-sm leading-relaxed" style={{ color: S.muted }}>{card.answer}</p>
                   </div>
                 </div>
@@ -452,18 +455,18 @@ function RecallMode({
                 <button onClick={check} disabled={!answer.trim() || grading}
                   className="btn-glow flex-1 rounded-full py-3.5 text-sm font-semibold transition disabled:opacity-50"
                   style={{ background: S.primary, color: S.primaryDark }}>
-                  {grading ? "Checking…" : "Check my answer"}
+                  {grading ? t("pack.checking") : t("pack.checkAnswer")}
                 </button>
               ) : (
                 <button onClick={next}
                   className="btn-glow flex-1 rounded-full py-3.5 text-sm font-semibold transition"
                   style={{ background: S.primary, color: S.primaryDark }}>
-                  {current < total - 1 ? "Next card →" : "See results →"}
+                  {current < total - 1 ? t("pack.nextCard") : t("pack.seeResults")}
                 </button>
               )}
             </div>
             <p className="mt-3 text-center text-xs" style={{ color: S.muted }}>
-              {result ? "⌘/Ctrl + Enter for next" : "Don't peek — ⌘/Ctrl + Enter to check"}
+              {result ? t("pack.cmdEnterNext") : t("pack.dontPeek")}
             </p>
           </div>
         )}
@@ -496,6 +499,7 @@ function StudyPlanText({ plan }: { plan: string }) {
 /* ── Main page ─────────────────────────────────────────────────── */
 export default function PackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { locale, t } = useI18n();
   const [pack, setPack] = useState<Pack | null>(null);
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
@@ -645,6 +649,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
         packTitle: title, examDate, daysLeft, totalCards: flashcards.length,
         hardCount, mediumCount, easyCount, unstudied,
         flashcards: flashcards.slice(0, 15),
+        language: locale,
       }),
     });
 
@@ -717,7 +722,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
           cardProgress={cardProgress}
           onRate={rateCard}
           onExit={() => setStudyMode(false)}
-          modeLabel="All cards"
+          modeLabel={t("pack.allCards")}
         />
       )}
       {recallMode && flashcards.length > 0 && (
@@ -733,7 +738,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
           cardProgress={remapProgress(weakSpotsPairs)}
           onRate={(sessionIdx, ease) => rateCard(weakSpotsPairs[sessionIdx].idx, ease)}
           onExit={() => setWeakSpotsMode(false)}
-          modeLabel={`🎯 Weak spots — ${weakSpotsPairs.length} cards`}
+          modeLabel={t("pack.weakSpotsLabel", { count: weakSpotsPairs.length })}
         />
       )}
       {dueMode && duePairs.length > 0 && (
@@ -742,7 +747,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
           cardProgress={remapProgress(duePairs)}
           onRate={(sessionIdx, ease) => rateCard(duePairs[sessionIdx].idx, ease)}
           onExit={() => setDueMode(false)}
-          modeLabel={`📅 Due today — ${duePairs.length} cards`}
+          modeLabel={t("pack.dueTodayLabel", { count: duePairs.length })}
         />
       )}
 
@@ -753,102 +758,105 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
         </Link>
         <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          ← My packs
+          {t("pack.myPacks")}
         </Link>
       </nav>
 
       <main className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
-        {loading && <p className="text-sm" style={{ color: S.muted }}>Loading pack...</p>}
-        {!loading && !pack && <p className="text-sm" style={{ color: S.muted }}>Pack not found.</p>}
+        {loading && <p className="text-sm" style={{ color: S.muted }}>{t("pack.loadingPack")}</p>}
+        {!loading && !pack && <p className="text-sm" style={{ color: S.muted }}>{t("pack.packNotFound")}</p>}
 
         {!loading && pack && (
           <>
-            {/* ── Header ─────────────────────────────────────────── */}
-            <div className="flex items-start justify-between gap-3 mb-5">
-              <div className="flex-1 min-w-0">
-                {editMode ? (
-                  <input value={title} onChange={(e) => setTitle(e.target.value)}
-                    className="text-2xl sm:text-3xl font-semibold tracking-tight bg-transparent outline-none w-full pb-1"
-                    style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
-                ) : (
-                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight truncate">{title}</h1>
-                )}
-                <p className="text-sm mt-1" style={{ color: S.muted }}>
-                  {flashcards.length} flashcards ·{" "}
-                  {cardProgress.filter((p) => p.ease === "easy").length} easy ·{" "}
-                  {cardProgress.filter((p) => p.ease === "medium").length} medium ·{" "}
-                  <span style={{ color: hardCardPairs.length > 0 ? "#F87171" : S.muted }}>
-                    {hardCardPairs.length} hard
-                  </span>
-                </p>
-              </div>
-
-              <div className="flex gap-2 shrink-0 flex-wrap justify-end">
-                {editMode ? (
-                  <>
+            {/* ── Header: full-width title + stats, actions on their own row ── */}
+            <div className="mb-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  {editMode ? (
+                    <input value={title} onChange={(e) => setTitle(e.target.value)}
+                      className="font-display text-2xl sm:text-3xl font-bold tracking-tight bg-transparent outline-none w-full pb-1"
+                      style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
+                  ) : (
+                    <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight line-clamp-2 text-balance">{title}</h1>
+                  )}
+                  <p className="text-sm mt-2" style={{ color: S.muted }}>
+                    {t("pack.statsLine", {
+                      cards: flashcards.length,
+                      easy: cardProgress.filter((p) => p.ease === "easy").length,
+                      medium: cardProgress.filter((p) => p.ease === "medium").length,
+                    })}
+                    <span style={{ color: hardCardPairs.length > 0 ? "#F87171" : S.muted }}>
+                      {t("pack.hardStat", { count: hardCardPairs.length })}
+                    </span>
+                  </p>
+                </div>
+                {editMode && (
+                  <div className="flex gap-2 shrink-0">
                     <button onClick={() => setEditMode(false)}
                       className="rounded-full px-3 py-2 text-sm font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>Cancel</button>
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("common.cancel")}</button>
                     <button onClick={saveEdits} disabled={saving}
                       className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {saving ? "Saving..." : "Save"}
+                      {saving ? t("pack.saving") : t("pack.save")}
                     </button>
-                  </>
-                ) : (
-                  <>
+                  </div>
+                )}
+              </div>
+
+              {!editMode && (
+                <div className="flex gap-2 flex-wrap mt-4">
                     {flashcards.length > 0 && (
                       <button onClick={() => setStudyMode(true)}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        Study
+                        {t("pack.study")}
                       </button>
                     )}
                     {flashcards.length > 0 && (
                       <button onClick={() => setRecallMode(true)}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                         style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
-                        ✍️ Recall
+                        ✍️ {t("pack.recall")}
                       </button>
                     )}
                     {flashcards.length > 0 && (
                       <Link href={`/voice-tutor?pack=${id}&mode=lecture`}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition flex items-center gap-1.5"
                         style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
-                        🎤 Study with Tutor
+                        🎤 {t("pack.studyWithTutor")}
                       </Link>
                     )}
                     <Link href={`/quiz/${id}`}
                       className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      Quiz
+                      {t("pack.quiz")}
                     </Link>
                     <button onClick={() => setEditMode(true)}
                       className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>Edit</button>
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.edit")}</button>
                     {isOwner && (
                       <button onClick={() => setShowInvite((v) => !v)}
                         className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        👥 {memberCount > 0 ? memberCount : "Invite"}
+                        👥 {memberCount > 0 ? memberCount : t("pack.invite")}
                       </button>
                     )}
                     {shareUrl ? (
                       <button onClick={copyLink}
                         className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        {copied ? "Copied!" : "Share"}
+                        {copied ? t("pack.copied") : t("pack.share")}
                       </button>
                     ) : (
                       <button onClick={generateShareLink} disabled={sharing}
                         className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50 hidden sm:block"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        {sharing ? "..." : "Share"}
+                        {sharing ? "..." : t("pack.share")}
                       </button>
                     )}
-                  </>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* ── Smart action bar ───────────────────────────────── */}
@@ -862,7 +870,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                       <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
                       <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
                     </span>
-                    {dueCardPairs.length} due for review
+                    {t("pack.dueForReview", { count: dueCardPairs.length })}
                   </button>
                 )}
                 {hardCardPairs.length > 0 && (

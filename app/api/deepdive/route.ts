@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -9,7 +10,8 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "deepdive");
   if (limited) return limited;
 
-  const { title, topics } = await req.json();
+  const { title, topics, language } = await req.json();
+  const langNote = languageInstruction(language);
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -41,7 +43,7 @@ Return ONLY the article in this exact JSON format, nothing else:
 {
   "title": "An engaging title for the article",
   "content": "The full article text with paragraphs separated by \\n\\n"
-}`,
+}${langNote ? `\n\n${langNote}` : ""}`,
         },
       ],
     }),

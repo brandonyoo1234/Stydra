@@ -9,6 +9,7 @@ import { ACHIEVEMENTS, isUnlocked, achievementProgress, unlockedCount, type Achi
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -34,7 +35,11 @@ function getLevel(xp: number) {
   return { ...level, next, progress, index };
 }
 
+const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
+
 export default function ProfilePage() {
+  const { t } = useI18n();
+  const lvlName = (i: number) => t(`profile.${LEVEL_KEYS[i] ?? "lvlCurious"}`);
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
   const [username, setUsername] = useState("");
@@ -162,15 +167,15 @@ export default function ProfilePage() {
         </Link>
         <div className="flex items-center gap-3">
           <Link href="/settings" className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>⚙️ Settings</Link>
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("profile.settings")}</Link>
           <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>My packs</Link>
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("profile.myPacks")}</Link>
         </div>
       </nav>
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         {loading ? (
-          <p className="text-sm" style={{ color: S.muted }}>Loading profile...</p>
+          <p className="text-sm" style={{ color: S.muted }}>{t("profile.loading")}</p>
         ) : (
           <>
             <div className="rounded-2xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -180,7 +185,7 @@ export default function ProfilePage() {
                 {avatarUrl ? <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" /> : "🎓"}
               </div>
               <p className="text-xs mb-3 cursor-pointer" style={{ color: S.muted }}
-                onClick={() => fileRef.current?.click()}>Click to change photo</p>
+                onClick={() => fileRef.current?.click()}>{t("profile.clickToChangePhoto")}</p>
               <input ref={fileRef} type="file" accept="image/*" className="hidden"
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadAvatar(file); }} />
 
@@ -189,24 +194,24 @@ export default function ProfilePage() {
                   <input type="text" value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && saveUsername()}
-                    placeholder="Enter username"
+                    placeholder={t("profile.enterUsername")}
                     className="rounded-full px-4 py-2 text-sm outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
                   <button onClick={saveUsername} disabled={saving}
                     className="rounded-full px-4 py-2 text-sm font-medium disabled:opacity-50"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {saving ? "Saving..." : "Save"}
+                    {saving ? t("profile.saving") : t("profile.save")}
                   </button>
                   <button onClick={() => setEditingUsername(false)}
                     className="rounded-full px-4 py-2 text-sm"
-                    style={{ border: `1px solid ${S.border}`, color: S.accent }}>Cancel</button>
+                    style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("common.cancel")}</button>
                 </div>
               ) : (
                 <div className="mt-2">
                   <h1 className="text-xl font-semibold" style={{ color: S.text }}>{displayName}</h1>
                   <button onClick={() => { setNewUsername(username); setEditingUsername(true); }}
                     className="mt-1 text-xs transition" style={{ color: S.muted }}>
-                    {username && username.trim() !== "" ? "Edit username" : "Set username"}
+                    {username && username.trim() !== "" ? t("profile.editUsername") : t("profile.setUsername")}
                   </button>
                 </div>
               )}
@@ -214,7 +219,7 @@ export default function ProfilePage() {
               <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
                 <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                  Level {level.index + 1} · {level.name}
+                  {t("profile.levelBadge", { n: level.index + 1, name: lvlName(level.index) })}
                 </div>
                 <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                   style={{
@@ -222,12 +227,12 @@ export default function ProfilePage() {
                     border: `1px solid ${plan === "max" ? "#6366F1" : plan === "pro" ? S.primary : S.border}`,
                     color: plan === "max" ? "#A5B4FC" : plan === "pro" ? S.primary : S.muted,
                   }}>
-                  {plan === "max" ? "⚡ Max" : plan === "pro" ? "✓ Pro" : "Free"}
+                  {plan === "max" ? t("profile.max") : plan === "pro" ? t("profile.pro") : t("profile.free")}
                 </div>
                 {streak > 0 && (
                   <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                     style={{ background: "#1A0F00", border: "1px solid #F59E0B", color: "#F59E0B" }}>
-                    🔥 {streak} day streak
+                    {t("profile.dayStreakBadge", { count: streak })}
                   </div>
                 )}
               </div>
@@ -235,7 +240,7 @@ export default function ProfilePage() {
               <div className="mt-6">
                 <div className="mb-1 flex justify-between text-xs" style={{ color: S.muted }}>
                   <span>{xp} XP</span>
-                  <span>{level.next ? `${level.next.min} XP to ${level.next.name}` : "Max level!"}</span>
+                  <span>{level.next ? t("profile.xpToNext", { xp: level.next.min, name: lvlName(level.index + 1) }) : t("profile.maxLevelShort")}</span>
                 </div>
                 <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
                   <div className="h-2 rounded-full transition-all" style={{ width: `${level.progress}%`, background: S.primary }} />
@@ -245,10 +250,10 @@ export default function ProfilePage() {
 
             <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
               {[
-                { value: packs, label: "Packs created" },
-                { value: totalCards, label: "Total flashcards" },
-                { value: xp, label: "Total XP" },
-                { value: `${streak}🔥`, label: "Day streak" },
+                { value: packs, label: t("profile.packsCreated") },
+                { value: totalCards, label: t("profile.totalFlashcards") },
+                { value: xp, label: t("profile.totalXp") },
+                { value: `${streak}🔥`, label: t("profile.dayStreak") },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center"
                   style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -259,13 +264,13 @@ export default function ProfilePage() {
             </div>
 
             <div className="mt-6 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <h2 className="font-semibold mb-4" style={{ color: S.text }}>Your levels</h2>
+              <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("profile.yourLevels")}</h2>
               <div className="space-y-3">
                 {LEVELS.map((l, i) => (
                   <div key={l.name} className="flex items-center gap-3">
                     <div className="h-3 w-3 rounded-full" style={{ background: xp >= l.min ? S.primary : S.border }} />
                     <span className="text-sm font-medium" style={{ color: xp >= l.min ? S.text : S.muted }}>
-                      Level {i + 1} · {l.name}
+                      {t("profile.levelBadge", { n: i + 1, name: lvlName(i) })}
                     </span>
                     <span className="ml-auto text-xs" style={{ color: S.muted }}>{l.min} XP</span>
                   </div>
@@ -280,10 +285,10 @@ export default function ProfilePage() {
               return (
                 <div className="mt-6 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                   <div className="flex items-center justify-between mb-4">
-                    <h2 className="font-semibold" style={{ color: S.text }}>Achievements</h2>
+                    <h2 className="font-semibold" style={{ color: S.text }}>{t("profile.achievements")}</h2>
                     <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      {unlocked}/{ACHIEVEMENTS.length} unlocked
+                      {t("profile.unlocked", { n: unlocked, total: ACHIEVEMENTS.length })}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -328,12 +333,10 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-between flex-wrap gap-4">
                   <div>
                     <h2 className="font-semibold" style={{ color: S.text }}>
-                      {plan === "pro" ? "Go Max" : "Upgrade your plan"}
+                      {plan === "pro" ? t("profile.goMax") : t("profile.upgradePlan")}
                     </h2>
                     <p className="text-sm mt-1" style={{ color: S.muted }}>
-                      {plan === "pro"
-                        ? "Switch from your customer portal — the unused part of your Pro month is credited automatically."
-                        : "Get more packs, flashcards, deep dives and priority AI."}
+                      {plan === "pro" ? t("profile.goMaxSub") : t("profile.upgradePlanSub")}
                     </p>
                   </div>
                   <div className="flex gap-3 flex-wrap">
@@ -343,13 +346,13 @@ export default function ProfilePage() {
                           target="_blank" rel="noopener noreferrer"
                           className="rounded-full px-5 py-2.5 text-sm transition"
                           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                          Upgrade to Pro — $7.99/mo
+                          {t("profile.upgradePro")}
                         </a>
                         <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId, email) : CHECKOUT_MAX}
                           target="_blank" rel="noopener noreferrer"
                           className="rounded-full px-5 py-2.5 text-sm font-medium transition"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                          Upgrade to Max — $24.99/mo
+                          {t("profile.upgradeMax")}
                         </a>
                       </>
                     ) : (
@@ -357,14 +360,14 @@ export default function ProfilePage() {
                         target="_blank" rel="noopener noreferrer"
                         className="rounded-full px-5 py-2.5 text-sm transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        Switch to Max — prorated
+                        {t("profile.switchMax")}
                       </a>
                     )}
                   </div>
                 </div>
                 <p className="text-xs mt-4" style={{ color: S.muted }}>
                   <a href={portalUrl ?? MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer"
-                    className="underline" style={{ color: S.muted }}>Manage subscription</a>
+                    className="underline" style={{ color: S.muted }}>{t("profile.manageSub")}</a>
                 </p>
               </div>
             )}
@@ -373,7 +376,7 @@ export default function ProfilePage() {
               <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }}
                 className="rounded-full px-6 py-2.5 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                Sign out
+                {t("profile.signOut")}
               </button>
             </div>
           </>

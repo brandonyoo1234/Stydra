@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { languageInstruction } from "@/lib/i18n/content-language";
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
@@ -11,7 +12,8 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "solve");
   if (limited) return limited;
   try {
-    const { imageBase64, mimeType } = await req.json();
+    const { imageBase64, mimeType, language } = await req.json();
+    const langNote = languageInstruction(language);
 
     // Validate before sending to Anthropic
     if (!imageBase64 || typeof imageBase64 !== "string") {
@@ -62,7 +64,7 @@ The hint should make them think, not just copy.
 Respond in this exact format:
 SUBJECT: [subject name]
 PROBLEM: [one sentence describing what the problem is asking]
-HINT: [your hint - be encouraging and guide their thinking]`,
+HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${langNote} Keep the labels "SUBJECT:", "PROBLEM:", "HINT:" in English exactly (they are parsed by the app), but write the text after each label in Sinhala.` : ""}`,
               },
             ],
           },
@@ -100,7 +102,7 @@ HINT: [your hint - be encouraging and guide their thinking]`,
 
 Show your full working. Explain each step clearly so the student understands WHY, not just WHAT the answer is.
 Be thorough but clear. Use numbered steps.
-End with the final answer clearly stated.`,
+End with the final answer clearly stated.${langNote ? `\n\n${langNote}` : ""}`,
               },
             ],
           },

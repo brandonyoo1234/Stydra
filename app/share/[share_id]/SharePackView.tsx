@@ -2,18 +2,13 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
-
-
 type Flashcard = { question: string; answer: string };
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
+type Gate = { title: string; cardCount: number };
 
 function FlashcardItem({ question, answer }: Flashcard) {
   const [flipped, setFlipped] = useState(false);
@@ -41,13 +36,22 @@ function FlashcardItem({ question, answer }: Flashcard) {
 
 export default function SharePackView({ share_id }: { share_id: string }) {
   const [pack, setPack] = useState<Pack | null>(null);
+  // Set when the pack exists but the visitor isn't signed in
+  const [gate, setGate] = useState<Gate | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     async function load() {
-      const { data } = await supabase.from("packs").select("*").eq("share_id", share_id).single();
-      setPack(data);
+      try {
+        // Packs are owner-only under RLS, so shared reads go through the API,
+        // which returns the full pack to any signed-in user.
+        const headers = await getAuthHeaders();
+        const res = await fetch(`/api/share/${share_id}`, { headers });
+        const body = await res.json();
+        if (res.ok && body.pack) setPack(body.pack);
+        else if (res.status === 401 && body.requiresAuth) setGate({ title: body.title, cardCount: body.cardCount });
+      } catch { /* network error → falls through to not-found copy */ }
       setLoading(false);
     }
     load();
@@ -75,13 +79,51 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>Loading pack...</p>}
 
-        {!loading && !pack && (
+        {!loading && !pack && !gate && (
           <div className="text-center mt-16">
             <p style={{ color: S.muted }}>This pack doesn&apos;t exist or has been removed.</p>
             <Link href="/" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               Go to Stydra
             </Link>
+          </div>
+        )}
+
+        {/* Signed-out gate: the pack exists — sign in (free) to view it */}
+        {!loading && gate && (
+          <div className="mt-12 rounded-3xl px-6 py-12 sm:px-12 text-center relative overflow-hidden"
+            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="pointer-events-none absolute inset-0" aria-hidden
+              style={{ background: "radial-gradient(420px 240px at 50% 0%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 70%)" }} />
+            <div className="relative">
+              <div className="mx-auto h-12 w-12 rounded-2xl flex items-center justify-center text-xl mb-5"
+                style={{ background: "color-mix(in srgb, var(--primary) 10%, transparent)", border: `1px solid ${S.border}` }} aria-hidden>
+                🔒
+              </div>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>Shared study pack</p>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-balance" style={{ color: S.text }}>
+                {gate.title}
+              </h1>
+              <p className="mt-2 text-sm" style={{ color: S.muted }}>
+                {gate.cardCount} flashcard{gate.cardCount === 1 ? "" : "s"} · shared with you on Stydra
+              </p>
+              <p className="mx-auto mt-5 max-w-sm text-sm leading-relaxed" style={{ color: S.muted }}>
+                Sign in to view this pack. A free account takes about 30 seconds — no card needed —
+                and you can study this pack and build your own.
+              </p>
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                <Link href={`/auth?redirect=/share/${share_id}`}
+                  className="btn-glow rounded-full px-7 py-3 text-sm"
+                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  Create free account
+                </Link>
+                <Link href={`/auth?redirect=/share/${share_id}`}
+                  className="btn-ghost rounded-full px-7 py-3 text-sm font-medium"
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                  Log in
+                </Link>
+              </div>
+            </div>
           </div>
         )}
 

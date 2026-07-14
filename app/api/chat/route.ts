@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -9,7 +10,7 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "chat");
   if (limited) return limited;
 
-  const { message, packs, history } = await req.json();
+  const { message, packs, history, language } = await req.json();
 
   const packsContext = packs?.length
     ? packs
@@ -62,7 +63,7 @@ RULES:
 - Never just give the answer — always make them work for it a little
 
 The student's study packs:
-${packsContext}`,
+${packsContext}${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
       messages,
     }),
   });

@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { motion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import { S } from "@/lib/theme-tokens";
+import { useI18n } from "@/app/language-provider";
 import {
   ClipboardText,
   Lightning,
@@ -32,6 +33,7 @@ const STEP_RANGES: { at: number[]; opacity: number[] }[] = [
 ];
 
 function StepItem({ progress, index }: { progress: MotionValue<number>; index: number }) {
+  const { t } = useI18n();
   const active = useTransform(progress, STEP_RANGES[index].at, STEP_RANGES[index].opacity);
   const Icon = STEPS[index].icon;
   return (
@@ -42,9 +44,9 @@ function StepItem({ progress, index }: { progress: MotionValue<number>; index: n
       <div>
         <div className="flex items-center gap-2 mb-1.5">
           <Icon size={17} weight="duotone" color="var(--primary)" />
-          <h3 className="text-lg font-semibold" style={{ color: S.text }}>{STEPS[index].title}</h3>
+          <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t(`landing.scrollStory.step${index + 1}Title`)}</h3>
         </div>
-        <p className="text-sm leading-relaxed max-w-[16rem]" style={{ color: S.muted }}>{STEPS[index].desc}</p>
+        <p className="text-sm leading-relaxed max-w-[16rem]" style={{ color: S.muted }}>{t(`landing.scrollStory.step${index + 1}Desc`)}</p>
       </div>
     </motion.div>
   );
@@ -85,6 +87,7 @@ function FlyingCard({
  * video scrubbed by the thumb. Desktop only — callers hide it on mobile.
  */
 export function ScrollStory() {
+  const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: wrapRef,
@@ -135,10 +138,10 @@ export function ScrollStory() {
             {/* Left rail */}
             <div className="col-span-4">
               <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>
-                How it works
+                {t("landing.how.eyebrow")}
               </p>
               <h2 className="font-display text-3xl xl:text-4xl font-bold leading-tight mb-4" style={{ color: S.text }}>
-                Watch your notes become a system.
+                {t("landing.scrollStory.title")}
               </h2>
               <div className="relative mt-2">
                 <div className="absolute left-[13px] top-4 bottom-4 w-px" style={{ background: S.border }} />
@@ -169,9 +172,9 @@ export function ScrollStory() {
                   <span className="text-xs font-medium" style={{ color: S.muted }}>stydra</span>
                   <div className="ml-auto relative h-5 w-44">
                     {[
-                      { o: st1, label: "reading your notes…" },
-                      { o: st2, label: "building your pack…" },
-                      { o: st3, label: "review scheduled ✓" },
+                      { o: st1, label: t("landing.scrollStory.reading") },
+                      { o: st2, label: t("landing.scrollStory.building") },
+                      { o: st3, label: t("landing.scrollStory.scheduled") },
                     ].map((s, i) => (
                       <motion.span key={i} style={{ opacity: s.o, color: i === 2 ? S.primary : S.muted }}
                         className="absolute inset-0 text-right text-[11px] font-mono leading-5">
@@ -185,7 +188,7 @@ export function ScrollStory() {
                 <motion.div style={{ opacity: notesOpacity, y: notesY, scale: notesScale, willChange: "transform" }}
                   className="absolute left-1/2 top-[16%] w-[340px] -translate-x-1/2">
                   <div className="rounded-2xl p-5 shadow-2xl" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                    <p className="text-[10px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>Your notes — bio_lecture_07.txt</p>
+                    <p className="text-[10px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("landing.scrollStory.notesFile")}</p>
                     {["w-full", "w-11/12", "w-full", "w-3/4", "w-5/6", "w-2/3"].map((w, i) => (
                       <div key={i} className={`h-2 ${w} rounded-full mb-2.5`} style={{ background: S.border }} />
                     ))}
@@ -202,15 +205,15 @@ export function ScrollStory() {
                   className="absolute right-[10%] top-[48%] flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl">
                   <span className="absolute inset-0 rounded-full" style={{ background: S.bg, border: `1px solid ${S.border}` }} />
                   <YoutubeLogo size={14} color="var(--primary)" className="relative" />
-                  <span className="relative text-xs font-medium" style={{ color: S.text }}>lecture recording</span>
+                  <span className="relative text-xs font-medium" style={{ color: S.text }}>{t("landing.scrollStory.chipYt")}</span>
                 </motion.div>
 
                 {/* ── Phase 2: flashcards fan out ── */}
                 {[
-                  { q: "What is the powerhouse of the cell?", a: "The mitochondrion" },
-                  { q: "Where does glycolysis happen?", a: "The cytoplasm" },
-                  { q: "Products of light reactions?", a: "ATP + NADPH" },
-                  { q: "What is chemiosmosis?", a: "H+ gradient drives ATP synthase" },
+                  { q: t("landing.scrollStory.c1q"), a: t("landing.scrollStory.c1a") },
+                  { q: t("landing.scrollStory.c2q"), a: t("landing.scrollStory.c2a") },
+                  { q: t("landing.scrollStory.c3q"), a: t("landing.scrollStory.c3a") },
+                  { q: t("landing.scrollStory.c4q"), a: t("landing.scrollStory.c4a") },
                 ].map((c, i) => (
                   <FlyingCard key={i} progress={progress} index={i} q={c.q} a={c.a} />
                 ))}
@@ -219,7 +222,7 @@ export function ScrollStory() {
                   className="absolute left-1/2 -ml-[150px] bottom-[9%] w-[300px] rounded-2xl p-4"
                 >
                   <span className="absolute inset-0 rounded-2xl" style={{ background: S.bg, border: `1px solid ${S.border}` }} />
-                  <p className="relative text-[10px] font-medium uppercase tracking-wider mb-2.5" style={{ color: S.primary }}>Study guide</p>
+                  <p className="relative text-[10px] font-medium uppercase tracking-wider mb-2.5" style={{ color: S.primary }}>{t("landing.scrollStory.studyGuide")}</p>
                   {[["01", "w-10/12"], ["02", "w-8/12"], ["03", "w-9/12"]].map(([n, w]) => (
                     <div key={n} className="relative flex items-center gap-3 mb-2">
                       <span className="text-[10px] font-mono font-bold" style={{ color: S.primary }}>{n}</span>
@@ -232,16 +235,16 @@ export function ScrollStory() {
                 <motion.div style={{ opacity: reviewO, x: reviewX, willChange: "transform" }}
                   className="absolute right-[7%] top-[24%] w-60 rounded-2xl p-4 shadow-2xl">
                   <span className="absolute inset-0 rounded-2xl" style={{ background: S.bg, border: `1px solid ${TINT_BORDER}` }} />
-                  <p className="relative text-[10px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>Due today</p>
-                  {[["Cell respiration", "8"], ["Photosynthesis", "5"], ["Enzymes", "3"]].map(([t, n]) => (
-                    <div key={t} className="relative flex items-center justify-between py-2" style={{ borderTop: `1px solid ${S.border}` }}>
-                      <span className="text-xs" style={{ color: S.text }}>{t}</span>
+                  <p className="relative text-[10px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("landing.scrollStory.dueToday")}</p>
+                  {[[t("landing.scrollStory.rev1"), "8"], [t("landing.scrollStory.rev2"), "5"], [t("landing.scrollStory.rev3"), "3"]].map(([label, n]) => (
+                    <div key={label} className="relative flex items-center justify-between py-2" style={{ borderTop: `1px solid ${S.border}` }}>
+                      <span className="text-xs" style={{ color: S.text }}>{label}</span>
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded" style={{ background: TINT, color: S.primary }}>{n}</span>
                     </div>
                   ))}
                   <div className="relative mt-3 rounded-lg py-2 text-center text-xs font-semibold"
                     style={{ background: S.primary, color: S.primaryDark }}>
-                    Review 16 cards
+                    {t("landing.scrollStory.reviewCards")}
                   </div>
                 </motion.div>
 
@@ -249,14 +252,14 @@ export function ScrollStory() {
                   className="absolute right-[12%] bottom-[14%] flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl">
                   <span className="absolute inset-0 rounded-full" style={{ background: S.bg, border: `1px solid ${S.border}` }} />
                   <Flame size={14} weight="fill" color="var(--primary)" className="relative" />
-                  <span className="relative text-xs font-medium" style={{ color: S.text }}>12-day streak</span>
+                  <span className="relative text-xs font-medium" style={{ color: S.text }}>{t("landing.scrollStory.streak12")}</span>
                 </motion.div>
 
                 <motion.div style={{ opacity: doneO, scale: doneScale }}
                   className="absolute left-[10%] bottom-[12%] flex items-center gap-2.5 rounded-2xl px-4 py-3 shadow-2xl">
                   <span className="absolute inset-0 rounded-2xl" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }} />
                   <Check size={16} weight="bold" color="var(--primary)" className="relative" />
-                  <span className="relative text-sm font-semibold" style={{ color: S.text }}>Exam-ready — nothing slips</span>
+                  <span className="relative text-sm font-semibold" style={{ color: S.text }}>{t("landing.scrollStory.examReady")}</span>
                 </motion.div>
               </div>
             </motion.div>

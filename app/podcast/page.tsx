@@ -8,6 +8,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 import { pickBestVoice, loadVoices } from "@/lib/speech";
 
 const supabase = createClient(
@@ -25,6 +26,7 @@ type Pack = {
 };
 
 export default function PodcastPage() {
+  const { t } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [plan, setPlan] = useState<string | null>(null);
   const [podcastsUsed, setPodcastsUsed] = useState(0);
@@ -45,7 +47,7 @@ export default function PodcastPage() {
 
   function speak(text: string) {
     if (typeof window === "undefined" || !window.speechSynthesis) {
-      setError("Your browser doesn't support audio playback.");
+      setError(t("podcast.noAudio"));
       return;
     }
     window.speechSynthesis.cancel();
@@ -103,7 +105,7 @@ export default function PodcastPage() {
 
   async function generateScript(pack: Pack) {
     if (podcastsUsed >= 7) {
-      setError("You've used all 7 podcast recaps for this month. Resets on the 1st!");
+      setError(t("podcast.limitReached"));
       return;
     }
 
@@ -180,23 +182,23 @@ export default function PodcastPage() {
         </Link>
         <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          My packs
+          {t("podcast.myPacks")}
         </Link>
       </nav>
 
       {plan !== "max" ? (
         <UpgradeWall
-          feature="Podcast Recap"
+          feature={t("podcast.wallFeature")}
           requiredPlan="max"
           currentPlan={(plan as "free" | "pro" | "max") ?? "free"}
-          description="Turn your study packs into audio recaps you can listen to while walking, commuting, or relaxing. Available exclusively on the Max plan — with premium human-like voice coming soon."
+          description={t("podcast.wallDesc")}
         />
       ) : (
         <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
           <div className="mb-8">
-            <h1 className="text-3xl font-semibold tracking-tight">Podcast Recap</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">{t("podcast.title")}</h1>
             <p className="mt-2" style={{ color: S.muted }}>
-              Turn any study pack into a 2-3 minute audio recap you can listen to anywhere.
+              {t("podcast.subtitle")}
             </p>
           </div>
 
@@ -204,11 +206,11 @@ export default function PodcastPage() {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <p className="text-sm font-medium" style={{ color: S.accent }}>
-                  Choose a pack to listen to:
+                  {t("podcast.choosePack")}
                 </p>
                 <div className="flex items-center gap-2">
                   <p className="text-xs" style={{ color: podcastsUsed >= 7 ? "#F87171" : S.muted }}>
-                    {podcastsUsed}/7 this month
+                    {t("podcast.usedThisMonth", { used: podcastsUsed })}
                   </p>
                   <div className="h-1.5 w-20 rounded-full" style={{ background: S.border }}>
                     <div className="h-1.5 rounded-full transition-all"
@@ -224,17 +226,17 @@ export default function PodcastPage() {
                 <div className="rounded-2xl p-4 mb-4"
                   style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                   <p className="text-sm" style={{ color: "#F87171" }}>
-                    You've used all 7 podcast recaps for this month. Resets on the 1st!
+                    {t("podcast.limitReached")}
                   </p>
                 </div>
               )}
 
               {packs.length === 0 && (
                 <div className="text-center mt-16">
-                  <p style={{ color: S.muted }}>No packs yet.</p>
+                  <p style={{ color: S.muted }}>{t("podcast.noPacks")}</p>
                   <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    Create a pack first
+                    {t("podcast.createPackFirst")}
                   </Link>
                 </div>
               )}
@@ -251,7 +253,7 @@ export default function PodcastPage() {
                     <div className="text-2xl mb-2">🎧</div>
                     <p className="font-semibold" style={{ color: S.text }}>{pack.title}</p>
                     <p className="text-xs mt-1" style={{ color: S.muted }}>
-                      {pack.flashcards.length} flashcards · ~2 min recap
+                      {t("podcast.packRecapMeta", { count: pack.flashcards.length })}
                     </p>
                   </button>
                 ))}
@@ -269,8 +271,8 @@ export default function PodcastPage() {
                 <div className="absolute inset-0 rounded-full animate-ping opacity-20"
                   style={{ background: S.primary }} />
               </div>
-              <p className="font-medium" style={{ color: S.text }}>Generating your podcast...</p>
-              <p className="text-sm mt-1" style={{ color: S.muted }}>Writing your recap script...</p>
+              <p className="font-medium" style={{ color: S.text }}>{t("podcast.generating")}</p>
+              <p className="text-sm mt-1" style={{ color: S.muted }}>{t("podcast.writingScript")}</p>
             </div>
           )}
 
@@ -279,7 +281,7 @@ export default function PodcastPage() {
               style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
               <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
               <button onClick={resetAll} className="mt-2 text-xs underline" style={{ color: S.muted }}>
-                Go back
+                {t("podcast.goBack")}
               </button>
             </div>
           )}
@@ -291,11 +293,11 @@ export default function PodcastPage() {
                   <div className="h-2 w-2 rounded-full animate-pulse"
                     style={{ background: playing ? S.primary : S.muted }} />
                   <p className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>
-                    {playing ? "Now playing" : "Paused"}
+                    {playing ? t("podcast.nowPlaying") : t("podcast.paused")}
                   </p>
                 </div>
                 <h2 className="text-xl font-semibold mt-1" style={{ color: S.text }}>{selectedPack.title}</h2>
-                <p className="text-sm mt-0.5" style={{ color: S.muted }}>Beta voice · ~2-3 min recap</p>
+                <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("podcast.betaVoiceMeta")}</p>
 
                 <div className="mt-4 h-1.5 w-full rounded-full" style={{ background: S.border }}>
                   <div className="h-1.5 rounded-full transition-all duration-300"
@@ -303,7 +305,7 @@ export default function PodcastPage() {
                 </div>
                 <div className="flex justify-between text-xs mt-1" style={{ color: S.muted }}>
                   <span>{progress}%</span>
-                  <span>~2-3 min</span>
+                  <span>{t("podcast.minRange")}</span>
                 </div>
 
                 <div className="mt-5 flex items-center gap-3">
@@ -324,7 +326,7 @@ export default function PodcastPage() {
                     style={{ border: `1px solid ${S.border}`, color: S.muted }}>↩</button>
                   <span className="ml-auto text-xs px-3 py-1.5 rounded-full"
                     style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                    🎧 Beta voice
+                    {t("podcast.betaVoiceChip")}
                   </span>
                 </div>
               </div>
@@ -334,12 +336,12 @@ export default function PodcastPage() {
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
                 <span className="text-lg shrink-0">🚧</span>
                 <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
-                  <span style={{ color: S.accent, fontWeight: 600 }}>Voice quality is in beta.</span> Right now recaps use your device&rsquo;s built-in voice. We&rsquo;re rolling out a premium, human-like AI voice soon — it&rsquo;ll only get better.
+                  <span style={{ color: S.accent, fontWeight: 600 }}>{t("podcast.betaTitle")}</span> {t("podcast.betaBody")}
                 </p>
               </div>
 
               <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                <p className="text-xs font-medium uppercase tracking-wide mb-3" style={{ color: S.muted }}>Script</p>
+                <p className="text-xs font-medium uppercase tracking-wide mb-3" style={{ color: S.muted }}>{t("podcast.scriptLabel")}</p>
                 <p className="text-sm leading-relaxed" style={{ color: S.text }}>{script}</p>
               </div>
 
@@ -347,12 +349,12 @@ export default function PodcastPage() {
                 <button onClick={resetAll}
                   className="flex-1 rounded-full py-3 text-sm font-medium transition"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  ← Choose another pack
+                  {t("podcast.chooseAnother")}
                 </button>
                 <Link href={`/pack/${selectedPack.id}`}
                   className="flex-1 rounded-full py-3 text-sm font-medium text-center transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Study this pack
+                  {t("podcast.studyThisPack")}
                 </Link>
               </div>
             </div>

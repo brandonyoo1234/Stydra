@@ -1,5 +1,6 @@
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceGenerateQuota } from "@/lib/rate-limit";
+import { languageInstruction } from "@/lib/i18n/content-language";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
 const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
@@ -74,6 +75,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const notes = body?.notes;
     const wantsStream = body?.stream === true;
+    const langInstruction = languageInstruction(body?.language);
 
     if (typeof notes !== "string" || notes.trim().length === 0) {
       return Response.json({ error: "Notes are required" }, { status: 400 });
@@ -87,7 +89,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const system = `${TEACHING_GUIDANCE}\n\n${wantsStream ? JSONL_CONTRACT : JSON_CONTRACT}`;
+    const system = `${TEACHING_GUIDANCE}\n\n${wantsStream ? JSONL_CONTRACT : JSON_CONTRACT}${langInstruction ? `\n\n${langInstruction}` : ""}`;
 
     const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",

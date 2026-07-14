@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Geist, Bricolage_Grotesque } from "next/font/google";
+import { Geist, Bricolage_Grotesque, Noto_Sans_Sinhala } from "next/font/google";
 import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
 import { ThemeProvider } from "./theme-provider";
+import { LanguageProvider } from "./language-provider";
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -13,6 +14,14 @@ const bricolage = Bricolage_Grotesque({
   variable: "--font-display",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
+});
+
+// Sinhala glyphs — Geist/Bricolage don't cover them, so this is layered into
+// the body font stack (see globals.css) and rendered wherever Sinhala appears.
+const notoSinhala = Noto_Sans_Sinhala({
+  variable: "--font-sinhala",
+  subsets: ["sinhala"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -53,12 +62,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geist.variable} ${bricolage.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Prevent flash of wrong theme — runs before React hydrates */}
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m={forest:"logo.png",ocean:"logo1.png",dusk:"logo2.png",ember:"logo3.png",arctic:"logo4.png"};var __l=__m[__t];if(__l){var __el=document.getElementById("app-favicon");if(__el){__el.href="/"+__l+"?v="+Date.now();}else{var __lk=document.createElement("link");__lk.id="app-favicon";__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__l;document.head.appendChild(__lk);}}}}catch(e){}`,
+          }}
+        />
+        {/* Set the saved language before hydration so text renders in the right script immediately */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var __lg=localStorage.getItem("stydra-lang");if(!__lg&&navigator.language&&navigator.language.toLowerCase().indexOf("si")===0){__lg="si";}if(__lg==="si"||__lg==="en"){document.documentElement.setAttribute("lang",__lg);document.documentElement.setAttribute("data-lang",__lg);}}catch(e){}`,
           }}
         />
         <link id="app-favicon" rel="icon" href="/logo.png" type="image/png" />
@@ -71,7 +86,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
-          <LoadingWrapper>{children}</LoadingWrapper>
+          <LanguageProvider>
+            <LoadingWrapper>{children}</LoadingWrapper>
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { DEMO_PACK } from "@/lib/demo-pack";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -14,6 +15,7 @@ const supabase = createClient(
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [username, setUsername] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -29,10 +31,10 @@ export default function OnboardingPage() {
   }, [router]);
 
   async function saveUsername() {
-    if (!username.trim()) { setError("Please enter a username."); return; }
-    if (username.length < 3) { setError("Username must be at least 3 characters."); return; }
-    if (username.length > 20) { setError("Username must be under 20 characters."); return; }
-    if (!/^[a-zA-Z0-9_]+$/.test(username)) { setError("Only letters, numbers and underscores allowed."); return; }
+    if (!username.trim()) { setError(t("onboarding.enterUsername")); return; }
+    if (username.length < 3) { setError(t("onboarding.usernameMin")); return; }
+    if (username.length > 20) { setError(t("onboarding.usernameMax")); return; }
+    if (!/^[a-zA-Z0-9_]+$/.test(username)) { setError(t("onboarding.usernameCharset")); return; }
 
     setSaving(true);
     setError(null);
@@ -45,7 +47,7 @@ export default function OnboardingPage() {
       .single();
 
     if (existing) {
-      setError("That username is already taken. Try another.");
+      setError(t("onboarding.usernameTaken"));
       setSaving(false);
       return;
     }
@@ -78,7 +80,7 @@ export default function OnboardingPage() {
       .select()
       .single();
     if (insErr || !data) {
-      setError("Couldn't open the sample pack. Try creating your own instead.");
+      setError(t("onboarding.demoFailed"));
       setOpeningDemo(false);
       return;
     }
@@ -104,27 +106,29 @@ export default function OnboardingPage() {
 
           <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 mb-4 text-xs font-medium"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-            ✓ Account created
+            ✓ {t("onboarding.accountCreated")}
           </div>
 
           <h1 className="text-3xl font-semibold tracking-tight mb-2" style={{ color: S.text }}>
-            You&rsquo;re in, <span style={{ color: S.primary }}>@{username}</span>.
+            {t("onboarding.youreIn", { name: "@@USERNAME@@" })
+              .split("@@USERNAME@@")
+              .map((part, i) => (i === 0 ? <span key={i}>{part}</span> : <span key={i}><span style={{ color: S.primary }}>@{username}</span>{part}</span>))}
           </h1>
           <p className="text-base mb-8" style={{ color: S.muted }}>
-            Paste your notes. Get flashcards, a study guide, quizzes, and a study plan — in seconds.
+            {t("onboarding.youreInSub")}
           </p>
 
           {/* What happens next */}
           <div className="rounded-2xl p-5 text-left mb-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <p className="text-xs font-semibold uppercase tracking-wide mb-4" style={{ color: S.muted }}>
-              What happens when you generate your first pack
+              {t("onboarding.whatHappens")}
             </p>
             <div className="space-y-4">
               {[
-                { icon: "🃏", title: "Flashcards generated", desc: "Smart cards that test understanding, not memorisation" },
-                { icon: "📖", title: "Step-by-step study guide", desc: "Breaks down the topic so it actually makes sense" },
-                { icon: "🧠", title: "Quiz with explanations", desc: "Get wrong answers explained using your own notes" },
-                { icon: "🎯", title: "Weak spots tracked", desc: "Stydra remembers what you struggle with and surfaces it" },
+                { icon: "🃏", title: t("onboarding.feat1Title"), desc: t("onboarding.feat1Desc") },
+                { icon: "📖", title: t("onboarding.feat2Title"), desc: t("onboarding.feat2Desc") },
+                { icon: "🧠", title: t("onboarding.feat3Title"), desc: t("onboarding.feat3Desc") },
+                { icon: "🎯", title: t("onboarding.feat4Title"), desc: t("onboarding.feat4Desc") },
               ].map((item) => (
                 <div key={item.title} className="flex items-start gap-3">
                   <span className="text-xl shrink-0 mt-0.5">{item.icon}</span>
@@ -141,12 +145,12 @@ export default function OnboardingPage() {
             onClick={() => router.push("/upload")}
             className="w-full rounded-full py-4 text-base font-medium transition"
             style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
-            Create my first study pack →
+            {t("onboarding.createFirst")}
           </button>
 
           <div className="my-4 flex items-center gap-3">
             <div className="h-px flex-1" style={{ background: S.border }} />
-            <span className="text-xs" style={{ color: S.muted }}>or</span>
+            <span className="text-xs" style={{ color: S.muted }}>{t("onboarding.or")}</span>
             <div className="h-px flex-1" style={{ background: S.border }} />
           </div>
 
@@ -155,13 +159,13 @@ export default function OnboardingPage() {
             disabled={openingDemo || !userId}
             className="w-full rounded-full py-3.5 text-sm font-medium transition flex items-center justify-center gap-2 disabled:opacity-50"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            {openingDemo ? "Opening sample pack…" : "✨ Study a ready-made pack now"}
+            {openingDemo ? t("onboarding.openingSample") : t("onboarding.studyReadyMade")}
           </button>
           {error && (
             <p className="mt-3 text-xs" style={{ color: "#F87171" }}>{error}</p>
           )}
           <p className="mt-3 text-xs" style={{ color: S.muted }}>
-            No notes handy? Jump straight into a finished pack — real flashcards, quiz and study guide, ready to go.
+            {t("onboarding.noNotesHint")}
           </p>
         </div>
       </div>
@@ -180,16 +184,16 @@ export default function OnboardingPage() {
         <div className="text-center mb-8">
           <div className="flex justify-center mb-2"><NavLogo size={56} /></div>
           <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
-            Choose your username
+            {t("onboarding.chooseUsername")}
           </h1>
           <p className="mt-2 text-sm" style={{ color: S.muted }}>
-            This is how friends will find you on Stydra. Just one quick step.
+            {t("onboarding.chooseUsernameSub")}
           </p>
         </div>
 
         <div className="rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           <label className="block text-sm font-medium mb-2" style={{ color: S.accent }}>
-            Username
+            {t("onboarding.username")}
           </label>
           <div className="flex items-center rounded-2xl overflow-hidden mb-2"
             style={{ background: S.bg, border: `1px solid ${S.border}` }}>
@@ -199,7 +203,7 @@ export default function OnboardingPage() {
               value={username}
               onChange={(e) => { setUsername(e.target.value.toLowerCase()); setError(null); }}
               onKeyDown={(e) => e.key === "Enter" && saveUsername()}
-              placeholder="yourusername"
+              placeholder={t("onboarding.usernamePlaceholder")}
               maxLength={20}
               className="flex-1 py-3 pr-4 text-sm bg-transparent outline-none"
               style={{ color: S.text }}
@@ -207,7 +211,7 @@ export default function OnboardingPage() {
             />
           </div>
           <p className="text-xs mb-6" style={{ color: S.muted }}>
-            Letters, numbers and underscores only. 3-20 characters.
+            {t("onboarding.usernameRule")}
           </p>
 
           {error && (
@@ -222,7 +226,7 @@ export default function OnboardingPage() {
             disabled={saving || !username.trim()}
             className="w-full rounded-full py-3.5 text-sm font-medium transition disabled:opacity-50"
             style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
-            {saving ? "Saving..." : "Continue →"}
+            {saving ? t("onboarding.saving") : t("onboarding.continue")}
           </button>
         </div>
       </div>

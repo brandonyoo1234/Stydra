@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -24,6 +25,7 @@ type Friend = {
 };
 
 export default function FriendsPage() {
+  const { t } = useI18n();
   const [userId, setUserId] = useState<string | null>(null);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -139,55 +141,55 @@ export default function FriendsPage() {
         <div className="flex items-center gap-3">
           <Link href="/leaderboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            🏆 Leaderboard
+            {t("friends.leaderboard")}
           </Link>
           <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            My packs
+            {t("friends.myPacks")}
           </Link>
         </div>
       </nav>
 
       {plan === "free" ? (
         <UpgradeWall
-          feature="Friends & Leaderboard"
+          feature={t("friends.wallFeature")}
           requiredPlan="pro"
-          description="Add friends, study together and compete on the XP leaderboard. Available on Pro and Max plans."
+          description={t("friends.wallDesc")}
         />
       ) : (
         <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
-          <h1 className="text-3xl font-semibold tracking-tight">Friends</h1>
-          <p className="mt-2" style={{ color: S.muted }}>Study together and see what your friends are learning.</p>
+          <h1 className="text-3xl font-semibold tracking-tight">{t("friends.title")}</h1>
+          <p className="mt-2" style={{ color: S.muted }}>{t("friends.subtitle")}</p>
 
           <div className="mt-8 flex gap-2">
             {([
-              { key: "friends", label: `Friends (${acceptedFriends.length})` },
-              { key: "requests", label: `Requests${pendingReceived.length > 0 ? ` (${pendingReceived.length})` : ""}` },
-              { key: "search", label: "Find friends" },
-            ] as const).map((t) => (
-              <button key={t.key} onClick={() => setTab(t.key)}
+              { key: "friends", label: t("friends.tabFriends", { count: acceptedFriends.length }) },
+              { key: "requests", label: pendingReceived.length > 0 ? t("friends.tabRequestsCount", { count: pendingReceived.length }) : t("friends.tabRequests") },
+              { key: "search", label: t("friends.findFriends") },
+            ] as const).map((tabItem) => (
+              <button key={tabItem.key} onClick={() => setTab(tabItem.key)}
                 className="rounded-full px-4 py-2 text-sm font-medium transition"
-                style={tab === t.key
+                style={tab === tabItem.key
                   ? { background: S.primary, color: S.primaryDark, fontWeight: 600 }
                   : { border: `1px solid ${S.border}`, color: S.accent }}>
-                {t.label}
+                {tabItem.label}
               </button>
             ))}
           </div>
 
           {loading ? (
-            <p className="mt-8 text-sm" style={{ color: S.muted }}>Loading...</p>
+            <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("friends.loading")}</p>
           ) : (
             <>
               {tab === "friends" && (
                 <div className="mt-6">
                   {acceptedFriends.length === 0 ? (
                     <div className="text-center mt-12">
-                      <p style={{ color: S.muted }}>No friends yet.</p>
+                      <p style={{ color: S.muted }}>{t("friends.noFriends")}</p>
                       <button onClick={() => setTab("search")}
                         className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        Find friends
+                        {t("friends.findFriends")}
                       </button>
                     </div>
                   ) : (
@@ -199,14 +201,14 @@ export default function FriendsPage() {
                             <Avatar url={f.avatar_url} name={f.username} />
                             <span className="font-medium" style={{ color: S.text }}>{f.username}</span>
                           </div>
-                          <HoverButton onClick={() => removeFriend(f.friend_row_id)} variant="danger">Remove</HoverButton>
+                          <HoverButton onClick={() => removeFriend(f.friend_row_id)} variant="danger">{t("friends.remove")}</HoverButton>
                         </div>
                       ))}
                     </div>
                   )}
                   {pendingSent.length > 0 && (
                     <div className="mt-8">
-                      <h2 className="text-sm font-medium mb-3" style={{ color: S.muted }}>Pending requests sent</h2>
+                      <h2 className="text-sm font-medium mb-3" style={{ color: S.muted }}>{t("friends.pendingSent")}</h2>
                       <div className="space-y-3">
                         {pendingSent.map((f) => (
                           <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
@@ -216,7 +218,7 @@ export default function FriendsPage() {
                               <span className="font-medium" style={{ color: S.text }}>{f.username}</span>
                             </div>
                             <span className="text-xs px-3 py-1.5 rounded-full"
-                              style={{ border: `1px solid ${S.border}`, color: S.muted }}>Pending</span>
+                              style={{ border: `1px solid ${S.border}`, color: S.muted }}>{t("friends.pending")}</span>
                           </div>
                         ))}
                       </div>
@@ -228,7 +230,7 @@ export default function FriendsPage() {
               {tab === "requests" && (
                 <div className="mt-6">
                   {pendingReceived.length === 0 ? (
-                    <p className="text-sm" style={{ color: S.muted }}>No pending requests.</p>
+                    <p className="text-sm" style={{ color: S.muted }}>{t("friends.noRequests")}</p>
                   ) : (
                     <div className="space-y-3">
                       {pendingReceived.map((f) => (
@@ -239,8 +241,8 @@ export default function FriendsPage() {
                             <span className="font-medium" style={{ color: S.text }}>{f.username}</span>
                           </div>
                           <div className="flex gap-2">
-                            <HoverButton onClick={() => acceptRequest(f.friend_row_id)} variant="primary">Accept</HoverButton>
-                            <HoverButton onClick={() => removeFriend(f.friend_row_id)} variant="danger">Decline</HoverButton>
+                            <HoverButton onClick={() => acceptRequest(f.friend_row_id)} variant="primary">{t("friends.accept")}</HoverButton>
+                            <HoverButton onClick={() => removeFriend(f.friend_row_id)} variant="danger">{t("friends.decline")}</HoverButton>
                           </div>
                         </div>
                       ))}
@@ -255,13 +257,13 @@ export default function FriendsPage() {
                     <input type="text" value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && searchUsers()}
-                      placeholder="Search by username..."
+                      placeholder={t("friends.searchPlaceholder")}
                       className="flex-1 rounded-full px-4 py-2.5 text-sm outline-none"
                       style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
                     <button onClick={searchUsers} disabled={searching}
                       className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-50"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {searching ? "Searching..." : "Search"}
+                      {searching ? t("friends.searching") : t("friends.search")}
                     </button>
                   </div>
                   <div className="mt-4 space-y-3">
@@ -277,10 +279,10 @@ export default function FriendsPage() {
                           {existingFriend ? (
                             <span className="text-xs px-3 py-1.5 rounded-full"
                               style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                              {existingFriend.status === "accepted" ? "Friends" : "Pending"}
+                              {existingFriend.status === "accepted" ? t("friends.friendsStatus") : t("friends.pending")}
                             </span>
                           ) : (
-                            <HoverButton onClick={() => sendRequest(user.user_id)} variant="primary">Add friend</HoverButton>
+                            <HoverButton onClick={() => sendRequest(user.user_id)} variant="primary">{t("friends.addFriend")}</HoverButton>
                           )}
                         </div>
                       );

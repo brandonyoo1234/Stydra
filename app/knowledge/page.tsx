@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -47,7 +48,11 @@ const ACCENT_COLORS = [
   { border: "#14B8A6", text: "#5EEAD4", bar: "#14B8A6", bg: "#0A1A18" },
 ];
 
+const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
+
 export default function KnowledgePage() {
+  const { t } = useI18n();
+  const lvlName = (i: number) => t(`profile.${LEVEL_KEYS[i] ?? "lvlCurious"}`);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCards, setTotalCards] = useState(0);
@@ -83,29 +88,29 @@ export default function KnowledgePage() {
         <div className="flex items-center gap-3">
           <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            My packs
+            {t("knowledge.myPacks")}
           </Link>
           <Link href="/profile" className="rounded-full px-4 py-2 text-sm font-medium transition"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            Profile
+            {t("knowledge.profile")}
           </Link>
         </div>
       </nav>
 
       <main className="mx-auto max-w-6xl px-6 pb-24 pt-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Everything I know</h1>
-        <p className="mt-2" style={{ color: S.muted }}>Your entire learning journey in one place.</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{t("knowledge.title")}</h1>
+        <p className="mt-2" style={{ color: S.muted }}>{t("knowledge.subtitle")}</p>
 
         {loading ? (
-          <p className="mt-8 text-sm" style={{ color: S.muted }}>Loading...</p>
+          <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("knowledge.loading")}</p>
         ) : (
           <>
             <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
               {[
-                { value: totalCards, label: "Concepts mastered" },
-                { value: packs.length, label: "Subjects studied" },
-                { value: xp, label: "Total XP earned" },
-                { value: level.index + 1, label: `Level · ${level.name}`, highlight: true },
+                { value: totalCards, label: t("knowledge.conceptsMastered") },
+                { value: packs.length, label: t("knowledge.subjectsStudied") },
+                { value: xp, label: t("knowledge.totalXpEarned") },
+                { value: level.index + 1, label: t("knowledge.levelStat", { name: lvlName(level.index) }), highlight: true },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center"
                   style={{
@@ -125,7 +130,7 @@ export default function KnowledgePage() {
             <div className="mt-6 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm font-medium" style={{ color: S.text }}>
-                  Progress to {level.next?.name ?? "Max level"}
+                  {t("knowledge.progressTo", { name: level.next ? lvlName(level.index + 1) : t("knowledge.maxLevel") })}
                 </span>
                 <span className="text-sm" style={{ color: S.muted }}>
                   {xp} / {level.next?.min ?? xp} XP
@@ -138,15 +143,15 @@ export default function KnowledgePage() {
 
             {packs.length === 0 ? (
               <div className="mt-16 text-center">
-                <p style={{ color: S.muted }}>No subjects yet — create your first pack to start building your knowledge map.</p>
+                <p style={{ color: S.muted }}>{t("knowledge.noSubjects")}</p>
                 <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Create first pack
+                  {t("knowledge.createFirstPack")}
                 </Link>
               </div>
             ) : (
               <>
-                <h2 className="mt-10 text-xl font-semibold">Your subjects</h2>
+                <h2 className="mt-10 text-xl font-semibold">{t("knowledge.yourSubjects")}</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {packs.map((pack, i) => {
                     const packXp = pack.flashcards.length * 10;
@@ -158,9 +163,9 @@ export default function KnowledgePage() {
                         style={{ background: accent.bg, border: `1px solid ${accent.border}` }}>
                         <div className="flex items-start justify-between">
                           <h3 className="font-semibold truncate pr-2" style={{ color: S.text }}>{pack.title}</h3>
-                          <span className="text-xs font-medium shrink-0" style={{ color: accent.text }}>{packLevel.name}</span>
+                          <span className="text-xs font-medium shrink-0" style={{ color: accent.text }}>{lvlName(packLevel.index)}</span>
                         </div>
-                        <p className="mt-1 text-sm" style={{ color: S.muted }}>{pack.flashcards.length} concepts</p>
+                        <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("knowledge.conceptsCount", { count: pack.flashcards.length })}</p>
                         <div className="mt-4 h-1.5 w-full rounded-full" style={{ background: S.border }}>
                           <div className="h-1.5 rounded-full" style={{ width: `${packLevel.progress}%`, background: accent.bar }} />
                         </div>
@@ -176,7 +181,7 @@ export default function KnowledgePage() {
                     onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                     onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
                     <span className="text-2xl mb-2" style={{ color: S.muted }}>+</span>
-                    <p className="text-sm font-medium" style={{ color: S.muted }}>Add new subject</p>
+                    <p className="text-sm font-medium" style={{ color: S.muted }}>{t("knowledge.addNewSubject")}</p>
                   </Link>
                 </div>
               </>
