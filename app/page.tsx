@@ -828,17 +828,17 @@ export default function Home() {
             <NavLogo size={32} />
             <span className="text-lg font-semibold tracking-tight font-display">Stydra</span>
           </div>
-          <div className="hidden md:flex items-center gap-7 text-sm" style={{ color: S.muted }}>
+          <div className="hidden xl:flex items-center gap-6 text-sm whitespace-nowrap" style={{ color: S.muted }}>
             <a href="#how" className="transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.howItWorks")}</a>
             <a href="#toolkit" className="transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.toolkit")}</a>
             <a href="#pricing" className="transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.pricing")}</a>
             <a href="#faq" className="transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.faq")}</a>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <LanguageSelector />
             <ThemePicker />
-            <Link href="/auth" className="hidden sm:block text-sm font-medium transition" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
-            <Link href="/auth" className="btn-glow rounded-full px-5 py-2.5 text-sm"
+            <Link href="/auth" className="hidden sm:block text-sm font-medium transition whitespace-nowrap" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
+            <Link href="/auth" className="btn-glow rounded-full px-5 py-2.5 text-sm whitespace-nowrap"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {t("landing.nav.getStarted")}
             </Link>
