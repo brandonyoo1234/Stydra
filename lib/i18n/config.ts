@@ -1,7 +1,7 @@
 // Central i18n config: the languages Stydra supports.
 // Add a new locale here + a dictionary in ./dictionaries and it flows everywhere.
 
-export const LOCALES = ["en", "si"] as const;
+export const LOCALES = ["en", "es", "fr", "pt", "de", "si"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "en";
@@ -9,12 +9,20 @@ export const DEFAULT_LOCALE: Locale = "en";
 // Human-readable names shown in the language selector (each in its own script).
 export const LOCALE_NAMES: Record<Locale, string> = {
   en: "English",
+  es: "Español",
+  fr: "Français",
+  pt: "Português",
+  de: "Deutsch",
   si: "සිංහල",
 };
 
-// Short flag/emblem for the compact toggle.
+// Short flag/emblem — no longer shown in the selector, kept for reference.
 export const LOCALE_FLAGS: Record<Locale, string> = {
   en: "🇬🇧",
+  es: "🇪🇸",
+  fr: "🇫🇷",
+  pt: "🇧🇷",
+  de: "🇩🇪",
   si: "🇱🇰",
 };
 
@@ -27,6 +35,10 @@ export function detectLocale(navLang: string | null | undefined): Locale {
   if (!navLang) return DEFAULT_LOCALE;
   const lc = navLang.toLowerCase();
   if (lc.startsWith("si")) return "si";
+  if (lc.startsWith("es")) return "es";
+  if (lc.startsWith("fr")) return "fr";
+  if (lc.startsWith("pt")) return "pt";
+  if (lc.startsWith("de")) return "de";
   return DEFAULT_LOCALE;
 }
 

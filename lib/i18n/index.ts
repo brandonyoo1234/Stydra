@@ -1,12 +1,16 @@
 // i18n resolver: pick a dictionary for a locale and resolve dot-path keys.
 import en, { type Dictionary } from "./dictionaries/en";
+import es from "./dictionaries/es";
+import fr from "./dictionaries/fr";
+import pt from "./dictionaries/pt";
+import de from "./dictionaries/de";
 import si from "./dictionaries/si";
 import { DEFAULT_LOCALE, type Locale } from "./config";
 
 export * from "./config";
 export type { Dictionary };
 
-const DICTIONARIES: Record<Locale, Dictionary> = { en, si };
+const DICTIONARIES: Record<Locale, Dictionary> = { en, es, fr, pt, de, si };
 
 export function getDictionary(locale: Locale): Dictionary {
   return DICTIONARIES[locale] ?? en;
