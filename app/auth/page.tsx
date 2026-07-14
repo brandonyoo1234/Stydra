@@ -5,8 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
 import { NavLogo } from "@/components/NavLogo";
+import LanguageSelector from "@/components/LanguageSelector";
+import { useI18n } from "@/app/language-provider";
 
 function AuthForm() {
+  const { t } = useI18n();
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -19,7 +22,7 @@ function AuthForm() {
 
   async function handleAuth(action: "login" | "signup") {
     if (!email || !password) {
-      setError("Please enter your email and password.");
+      setError(t("auth.missingFields"));
       return;
     }
     setLoading(action);
@@ -35,12 +38,12 @@ function AuthForm() {
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({ email, password });
       if (signUpError) throw signUpError;
       if (signUpData.user && !signUpData.user.email_confirmed_at) {
-        setMessage("Check your email to confirm your account.");
+        setMessage(t("auth.checkEmail"));
       } else {
         router.push("/onboarding");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : t("auth.genericError"));
     } finally {
       setLoading(null);
     }
@@ -60,20 +63,21 @@ function AuthForm() {
           <NavLogo size={40} />
           <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
         </Link>
+        <LanguageSelector />
       </nav>
 
       <main className="relative mx-auto max-w-md px-6 pb-24">
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
-          Welcome back
+          {t("auth.welcomeBack")}
         </h1>
         <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>
-          Sign in or create an account to start studying.
+          {t("auth.subtitle")}
         </p>
 
         <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
-              Email
+              {t("auth.email")}
             </label>
             <input
               id="email"
@@ -94,7 +98,7 @@ function AuthForm() {
 
          <div>
           <label htmlFor="password" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
-            Password
+            {t("auth.password")}
           </label>
           <div className="relative">
             <input
@@ -117,7 +121,7 @@ function AuthForm() {
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-sm transition"
               style={{ color: "var(--muted)" }}>
-              {showPassword ? "Hide" : "Show"}
+              {showPassword ? t("auth.hide") : t("auth.show")}
             </button>
           </div>
         </div>
@@ -130,7 +134,7 @@ function AuthForm() {
               className="btn-glow flex-1 rounded-full px-6 py-3 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
             >
-              {loading === "login" ? "Logging in..." : "Login"}
+              {loading === "login" ? t("auth.loggingIn") : t("auth.login")}
             </button>
             <button
               type="button"
@@ -139,20 +143,26 @@ function AuthForm() {
               className="flex-1 rounded-full px-6 py-3 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ border: "1px solid var(--primary)", color: "var(--primary)", background: "transparent" }}
             >
-              {loading === "signup" ? "Signing up..." : "Sign up"}
+              {loading === "signup" ? t("auth.signingUp") : t("auth.signup")}
             </button>
           </div>
 
           <p className="pt-3 text-center text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
-            By signing up, you agree to our{" "}
-            <Link href="/terms" className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
-              Terms of Service
-            </Link>{" "}
-            and{" "}
-            <Link href="/privacy" className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
-              Privacy Policy
-            </Link>
-            .
+            {t("auth.agree")
+              .split(/(\{terms\}|\{privacy\})/)
+              .map((part, i) =>
+                part === "{terms}" ? (
+                  <Link key={i} href="/terms" className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
+                    {t("auth.termsOfService")}
+                  </Link>
+                ) : part === "{privacy}" ? (
+                  <Link key={i} href="/privacy" className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
+                    {t("auth.privacyPolicy")}
+                  </Link>
+                ) : (
+                  <span key={i}>{part}</span>
+                ),
+              )}
           </p>
         </form>
 

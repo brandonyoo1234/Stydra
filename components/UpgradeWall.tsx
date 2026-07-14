@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
+import { useI18n } from "@/app/language-provider";
 import {
   CHECKOUT_PRO,
   CHECKOUT_MAX,
@@ -20,6 +21,7 @@ type Props = {
 };
 
 export default function UpgradeWall({ feature, requiredPlan, description, currentPlan = "free" }: Props) {
+  const { t } = useI18n();
   const [proLink, setProLink] = useState(CHECKOUT_PRO);
   const [maxLink, setMaxLink] = useState(CHECKOUT_MAX);
 
@@ -42,7 +44,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
       <div className="max-w-md w-full text-center">
         <div className="text-5xl mb-4">🔒</div>
         <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
-          {feature} is a {requiredPlan === "max" ? "Max" : "Pro"} feature
+          {t("upgradeWall.isFeature", { feature, plan: requiredPlan === "max" ? "Max" : "Pro" })}
         </h2>
         <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>{description}</p>
         <div className="mt-8 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -51,12 +53,10 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
               <a href={MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer"
                 className="block w-full rounded-full py-3 text-sm transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                Switch to Max — prorated
+                {t("upgradeWall.switchMax")}
               </a>
               <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
-                You&rsquo;re on Pro, so don&rsquo;t buy a second subscription — open your customer portal,
-                choose &ldquo;Change plan&rdquo; and pick Max. The unused part of your Pro month is
-                credited automatically.
+                {t("upgradeWall.proPortalBlurb")}
               </p>
             </div>
           ) : (
@@ -65,7 +65,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
                 <a href={proLink} target="_blank" rel="noopener noreferrer"
                   className="block w-full rounded-full py-3 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Upgrade to Pro — $7.99/mo
+                  {t("upgradeWall.upgradePro")}
                 </a>
               )}
               <a href={maxLink} target="_blank" rel="noopener noreferrer"
@@ -76,12 +76,12 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
                   border: requiredPlan === "max" ? "none" : `1px solid ${S.border}`,
                   fontWeight: requiredPlan === "max" ? 600 : 400,
                 }}>
-                Upgrade to Max — $24.99/mo
+                {t("upgradeWall.upgradeMax")}
               </a>
             </div>
           )}
         </div>
-        <Link href="/" className="mt-4 inline-block text-sm" style={{ color: S.muted }}>Back to home</Link>
+        <Link href="/" className="mt-4 inline-block text-sm" style={{ color: S.muted }}>{t("upgradeWall.backToHome")}</Link>
       </div>
     </div>
   );

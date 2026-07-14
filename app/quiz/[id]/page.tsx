@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -28,6 +29,7 @@ type Pack = {
 
 export default function QuizPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { locale, t } = useI18n();
   const [pack, setPack] = useState<Pack | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [current, setCurrent] = useState(0);
@@ -60,7 +62,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
     const response = await fetch("/api/quiz", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ flashcards: flashcardText, title: pack.title }),
+      body: JSON.stringify({ flashcards: flashcardText, title: pack.title, language: locale }),
     });
 
     const data = await response.json();
@@ -89,6 +91,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
           chosenAnswer: q.options[optionIndex],
           correctAnswer: q.options[q.correct],
           flashcards: pack.flashcards,
+          language: locale,
         }),
       });
       const data = await res.json();
@@ -122,12 +125,12 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
         </Link>
         <Link href={`/pack/${id}`} className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          ← Back to pack
+          {t("quiz.backToPack")}
         </Link>
       </nav>
 
       <main className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
-        {loading && <p className="text-sm" style={{ color: S.muted }}>Loading...</p>}
+        {loading && <p className="text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>}
 
         {/* Start screen */}
         {!loading && pack && questions.length === 0 && !generating && (
@@ -135,16 +138,16 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
             <div className="text-5xl mb-6">🧠</div>
             <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
             <p className="mt-3 text-lg" style={{ color: S.muted }}>
-              Quiz mode — test how much you actually know
+              {t("quiz.subtitle")}
             </p>
             <div className="mt-8 rounded-2xl p-6 text-left" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <h2 className="font-semibold mb-3" style={{ color: S.text }}>How it works</h2>
+              <h2 className="font-semibold mb-3" style={{ color: S.text }}>{t("quiz.howItWorks")}</h2>
               <ul className="space-y-2">
                 {[
-                  "10 multiple choice questions generated from your flashcards",
-                  "Pick the correct answer for each question",
-                  "See your score and earn XP at the end",
-                  "Review which questions you got wrong",
+                  t("quiz.hiw1"),
+                  t("quiz.hiw2"),
+                  t("quiz.hiw3"),
+                  t("quiz.hiw4"),
                 ].map((item) => (
                   <li key={item} className="flex items-center gap-2 text-sm" style={{ color: S.accent }}>
                     <span style={{ color: S.primary }}>✓</span> {item}
@@ -155,7 +158,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
             <button onClick={startQuiz}
               className="mt-8 rounded-full px-10 py-4 text-base font-medium transition"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
-              Start quiz →
+              {t("quiz.startQuiz")}
             </button>
           </div>
         )}
@@ -165,7 +168,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
           <div className="mt-16 text-center">
             <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-t-transparent"
               style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
-            <p className="text-sm" style={{ color: S.muted }}>Generating your quiz questions...</p>
+            <p className="text-sm" style={{ color: S.muted }}>{t("quiz.generating")}</p>
           </div>
         )}
 
@@ -176,10 +179,10 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
             <div className="mb-8">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-medium" style={{ color: S.muted }}>
-                  Question {current + 1} of {questions.length}
+                  {t("quiz.questionOf", { current: current + 1, total: questions.length })}
                 </span>
                 <span className="text-sm" style={{ color: S.primary }}>
-                  {answers.filter(a => a !== null).length} answered
+                  {t("quiz.answered", { count: answers.filter(a => a !== null).length })}
                 </span>
               </div>
               <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
@@ -191,7 +194,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
             {/* Question */}
             <div className="rounded-2xl p-8 mb-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <p className="text-xs font-medium uppercase tracking-wide mb-4" style={{ color: S.primary }}>
-                Question {current + 1}
+                {t("quiz.questionN", { n: current + 1 })}
               </p>
               <h2 className="text-xl font-semibold leading-relaxed" style={{ color: S.text }}>
                 {questions[current].question}
@@ -244,7 +247,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
                   <div className="flex items-center gap-3">
                     <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent shrink-0"
                       style={{ borderColor: "#F87171", borderTopColor: "transparent" }} />
-                    <p className="text-sm" style={{ color: S.muted }}>Explaining why...</p>
+                    <p className="text-sm" style={{ color: S.muted }}>{t("quiz.explaining")}</p>
                   </div>
                 ) : explanation ? (
                   <div className="flex gap-3">
@@ -260,7 +263,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
               <button onClick={handleNext} disabled={loadingExplanation}
                 className="w-full rounded-full py-4 text-base font-medium transition disabled:opacity-50"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
-                {current < questions.length - 1 ? "Next question →" : "See results →"}
+                {current < questions.length - 1 ? t("quiz.nextQuestion") : t("quiz.seeResults")}
               </button>
             )}
           </div>
@@ -275,19 +278,19 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
             <h1 className="text-4xl font-semibold tracking-tight" style={{ color: S.primary }}>
               {score}/{questions.length}
             </h1>
-            <p className="text-xl mt-2" style={{ color: S.text }}>{percentage}% correct</p>
+            <p className="text-xl mt-2" style={{ color: S.text }}>{t("quiz.percentCorrect", { percent: percentage })}</p>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              {percentage >= 80 ? "Excellent work! You really know this." : percentage >= 60 ? "Good job! Keep studying the ones you missed." : "Keep going — review the pack and try again!"}
+              {percentage >= 80 ? t("quiz.resultExcellent") : percentage >= 60 ? t("quiz.resultGood") : t("quiz.resultKeep")}
             </p>
 
             <div className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-              <span style={{ color: S.primary }}>+{xpEarned} XP earned</span>
+              <span style={{ color: S.primary }}>{t("quiz.xpEarned", { xp: xpEarned })}</span>
             </div>
 
             {/* Question review */}
             <div className="mt-10 text-left space-y-4">
-              <h2 className="text-lg font-semibold" style={{ color: S.text }}>Review</h2>
+              <h2 className="text-lg font-semibold" style={{ color: S.text }}>{t("quiz.review")}</h2>
               {questions.map((q, i) => {
                 const userAnswer = answers[i];
                 const isCorrect = userAnswer === q.correct;
@@ -302,11 +305,11 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
                       <div className="flex-1">
                         <p className="text-sm font-medium mb-2" style={{ color: S.text }}>{q.question}</p>
                         <p className="text-xs" style={{ color: isCorrect ? S.primary : "#F87171" }}>
-                          Your answer: {userAnswer !== null ? q.options[userAnswer] : "Not answered"}
+                          {t("quiz.yourAnswer", { answer: userAnswer !== null ? q.options[userAnswer] : t("quiz.notAnswered") })}
                         </p>
                         {!isCorrect && (
                           <p className="text-xs mt-1" style={{ color: S.accent }}>
-                            Correct: {q.options[q.correct]}
+                            {t("quiz.correctLabel", { answer: q.options[q.correct] })}
                           </p>
                         )}
                       </div>
@@ -320,12 +323,12 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
               <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); }}
                 className="rounded-full px-6 py-3 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                Retake quiz
+                {t("quiz.retakeQuiz")}
               </button>
               <Link href={`/pack/${id}`}
                 className="rounded-full px-6 py-3 text-sm font-medium transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                Back to pack
+                {t("quiz.backToPackBtn")}
               </Link>
             </div>
           </div>

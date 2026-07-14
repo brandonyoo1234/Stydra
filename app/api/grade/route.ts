@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { languageInstruction } from "@/lib/i18n/content-language";
 
 // Grades a student's free-recall (typed-from-memory) answer against the card's
 // model answer. Rewards understanding over exact wording — the core of active
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "grade");
   if (limited) return limited;
 
-  const { question, correctAnswer, userAnswer } = await req.json();
+  const { question, correctAnswer, userAnswer, language } = await req.json();
   if (typeof userAnswer !== "string" || userAnswer.trim().length === 0) {
     return NextResponse.json({ error: "No answer provided" }, { status: 400 });
   }
@@ -23,7 +24,7 @@ Return ONLY JSON, nothing else: {"verdict":"correct"|"partial"|"incorrect","feed
 - "correct": they got the core concept right (wording may differ).
 - "partial": right idea but missing a key piece, or one notable error.
 - "incorrect": wrong, off-topic, or they said they don't know.
-"feedback": ONE warm, specific sentence addressed to the student as "you". If wrong/partial, name exactly what was missing or off. If correct, affirm the key point they nailed. No preamble, no repeating the question.`;
+"feedback": ONE warm, specific sentence addressed to the student as "you". If wrong/partial, name exactly what was missing or off. If correct, affirm the key point they nailed. No preamble, no repeating the question. Keep the "verdict" value in English (correct/partial/incorrect); it is a machine key.${languageInstruction(language) ? `\n\n${languageInstruction(language)} This applies to the "feedback" text.` : ""}`;
 
   const userMessage = `Flashcard question: ${question}
 Correct answer: ${correctAnswer}

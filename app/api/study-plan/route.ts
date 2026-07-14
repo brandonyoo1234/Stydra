@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
+import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
   const { errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
   try {
-    const { packTitle, examDate, daysLeft, totalCards, hardCount, mediumCount, easyCount, unstudied, flashcards } =
+    const { packTitle, examDate, daysLeft, totalCards, hardCount, mediumCount, easyCount, unstudied, flashcards, language } =
       await req.json();
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
         system: `You are a study coach. Create a practical, specific day-by-day study plan.
 Be direct and actionable. No filler. Each day should have clear tasks.
 Format each day as: "Day N — [Date label]: [2-3 concrete tasks]"
-End with a short motivational note (1 sentence).`,
+End with a short motivational note (1 sentence).${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
         messages: [
           {
             role: "user",

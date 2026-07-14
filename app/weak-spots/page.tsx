@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -22,6 +23,7 @@ type CardProgress = {
 };
 
 export default function WeakSpotsPage() {
+  const { t } = useI18n();
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<SessionCard[]>([]);
@@ -87,15 +89,17 @@ export default function WeakSpotsPage() {
         style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
       <div className="relative">
         <div className="text-6xl mb-4">🎯</div>
-        <h1 className="text-2xl font-semibold tracking-tight">No weak spots right now</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("weakSpots.noWeakSpots")}</h1>
         <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
-          Every card you rate{" "}<span style={{ color: "#F87171" }}>Hard</span>{" "}while studying lands here automatically, so you can drill exactly what you keep missing. Nothing&rsquo;s tripping you up yet — keep it that way.
+          {t("weakSpots.noWeakSpotsSub")
+            .split(/(\{hard\})/)
+            .map((part, i) => (part === "{hard}" ? <span key={i} style={{ color: "#F87171" }}>{t("weakSpots.hard")}</span> : <span key={i}>{part}</span>))}
         </p>
         <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
           <Link href="/review" className="rounded-full px-6 py-3 text-sm font-semibold"
-            style={{ background: S.primary, color: S.primaryDark }}>Go to Daily Review</Link>
+            style={{ background: S.primary, color: S.primaryDark }}>{t("weakSpots.goToReview")}</Link>
           <Link href="/dashboard" className="rounded-full px-6 py-3 text-sm font-medium"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>Back to dashboard</Link>
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("weakSpots.backToDashboard")}</Link>
         </div>
       </div>
     </div>
@@ -109,7 +113,7 @@ export default function WeakSpotsPage() {
           <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Dashboard</Link>
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("review.dashboardNav")}</Link>
       </nav>
 
       <main className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
@@ -118,9 +122,9 @@ export default function WeakSpotsPage() {
             style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
             <span className="text-xl shrink-0">🎯</span>
             <div>
-              <p className="text-sm font-semibold" style={{ color: "#F87171" }}>Mistake Journal</p>
+              <p className="text-sm font-semibold" style={{ color: "#F87171" }}>{t("weakSpots.mistakeJournal")}</p>
               <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-                {queue.length} card{queue.length !== 1 ? "s" : ""} you&rsquo;ve marked Hard, pulled from every pack. Rate one Easy to retire it from here.
+                {t("weakSpots.journalSub", { count: queue.length })}
               </p>
             </div>
           </div>
@@ -129,11 +133,10 @@ export default function WeakSpotsPage() {
         <ReviewSession
           userId={userId}
           cards={queue}
-          title="Mistake Journal"
+          title={t("weakSpots.mistakeJournal")}
           completionEmoji="💪"
-          completionTitle="Weak spots crushed"
-          completionSubtitle={(rated, easy) =>
-            `You drilled ${rated} tough card${rated !== 1 ? "s" : ""} and retired ${easy} from your weak spots. That's where real progress happens.`}
+          completionTitle={t("weakSpots.crushed")}
+          completionSubtitle={(rated, easy) => t("weakSpots.crushedSub", { rated, easy })}
           empty={emptyState}
         />
       </main>

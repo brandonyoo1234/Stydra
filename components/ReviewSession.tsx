@@ -7,6 +7,7 @@ import { logStudySession } from "@/lib/streak";
 import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
 import { Confetti } from "@/components/Confetti";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -39,6 +40,7 @@ export function ReviewSession({
   completionSubtitle?: (rated: number, easy: number) => string;
   empty: ReactNode;
 }) {
+  const { t } = useI18n();
   const [current, setCurrent] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [ratedCount, setRatedCount] = useState(0);
@@ -110,21 +112,21 @@ export function ReviewSession({
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
               {completionSubtitle
                 ? completionSubtitle(ratedCount, easyCount)
-                : `You reviewed ${ratedCount} card${ratedCount !== 1 ? "s" : ""} and locked in ${easyCount}. 🔥`}
+                : t("review.completeSub", { rated: ratedCount, easy: easyCount })}
             </p>
             <div className="mt-6 grid grid-cols-2 gap-3 max-w-xs mx-auto">
               <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <p className="text-2xl font-bold" style={{ color: S.primary }}>{ratedCount}</p>
-                <p className="text-xs" style={{ color: S.muted }}>reviewed</p>
+                <p className="text-xs" style={{ color: S.muted }}>{t("review.reviewed")}</p>
               </div>
               <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <p className="text-2xl font-bold" style={{ color: S.primary }}>{easyCount}</p>
-                <p className="text-xs" style={{ color: S.muted }}>mastered</p>
+                <p className="text-xs" style={{ color: S.muted }}>{t("review.mastered")}</p>
               </div>
             </div>
             <a href="/dashboard" className="btn-glow mt-7 inline-flex rounded-full px-8 py-3.5 text-sm font-semibold"
               style={{ background: S.primary, color: S.primaryDark }}>
-              Back to dashboard →
+              {t("review.backToDashboardArrow")}
             </a>
           </div>
         </div>
@@ -140,7 +142,7 @@ export function ReviewSession({
           <div>
             <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
             <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-              from <span style={{ color: S.accent }}>{card.packTitle}</span>
+              {t("review.from")} <span style={{ color: S.accent }}>{card.packTitle}</span>
             </p>
           </div>
           <span className="text-sm font-medium" style={{ color: S.primary }}>{current + 1} / {total}</span>
@@ -156,15 +158,15 @@ export function ReviewSession({
         <div className={`relative h-72 sm:h-80 w-full rounded-3xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
           <div className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
+            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("review.question")}</span>
             <p className="text-xl sm:text-2xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
-            <span className="text-xs" style={{ color: S.muted }}>Tap or press Space to flip</span>
+            <span className="text-xs" style={{ color: S.muted }}>{t("review.flipHint")}</span>
           </div>
           <div className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
+            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("review.answer")}</span>
             <p className="text-lg sm:text-xl leading-relaxed" style={{ color: S.text }}>{card.answer}</p>
-            <span className="text-xs" style={{ color: S.muted }}>How well did you know it?</span>
+            <span className="text-xs" style={{ color: S.muted }}>{t("review.ratePrompt")}</span>
           </div>
         </div>
       </button>
@@ -175,27 +177,27 @@ export function ReviewSession({
           <div className="flex gap-3">
             <button onClick={() => rate("hard")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
               style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
-              Hard <span className="opacity-60 text-xs">1</span>
+              {t("review.hard")} <span className="opacity-60 text-xs">1</span>
             </button>
             <button onClick={() => rate("medium")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
               style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>
-              Medium <span className="opacity-60 text-xs">2</span>
+              {t("review.medium")} <span className="opacity-60 text-xs">2</span>
             </button>
             <button onClick={() => rate("easy")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-              Easy <span className="opacity-60 text-xs">3</span>
+              {t("review.easy")} <span className="opacity-60 text-xs">3</span>
             </button>
           </div>
         ) : (
           <button onClick={() => setFlipped(true)} className="w-full rounded-2xl py-4 text-sm font-semibold transition"
             style={{ background: S.primary, color: S.primaryDark }}>
-            Show answer
+            {t("review.showAnswer")}
           </button>
         )}
       </div>
 
       <p className="mt-5 text-center text-xs" style={{ color: S.muted }}>
-        {ratedCount} reviewed this session · {total - current - 1} left after this
+        {t("review.sessionFooter", { reviewed: ratedCount, left: total - current - 1 })}
       </p>
     </div>
   );

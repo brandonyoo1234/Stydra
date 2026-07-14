@@ -8,6 +8,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -29,6 +30,7 @@ type GenItem =
 type InputMode = "text" | "pdf" | "youtube";
 
 export default function UploadPage() {
+  const { locale, t } = useI18n();
   const [mode, setMode] = useState<InputMode>("text");
   const [notes, setNotes] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
@@ -164,7 +166,7 @@ export default function UploadPage() {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ notes, stream: true }),
+        body: JSON.stringify({ notes, stream: true, language: locale }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -262,17 +264,17 @@ export default function UploadPage() {
         {!hasContent && !streaming && (
           <>
             <div className="mb-8">
-              <h1 className="text-3xl font-semibold tracking-tight">Turn your notes into a study pack</h1>
+              <h1 className="text-3xl font-semibold tracking-tight">{t("upload.heading")}</h1>
               <p className="mt-2 text-sm" style={{ color: S.muted }}>
-                Flashcards, study guide, key concepts — generated in seconds.
+                {t("upload.headingSub")}
               </p>
             </div>
 
             <div className="flex gap-2 mb-6">
               {([
-                { key: "text", label: "📝 Paste notes" },
-                { key: "pdf", label: "📄 Upload PDF" },
-                { key: "youtube", label: "▶️ YouTube" },
+                { key: "text", label: t("upload.tabNotes") },
+                { key: "pdf", label: t("upload.tabPdf") },
+                { key: "youtube", label: t("upload.tabYoutube") },
               ] as const).map((m) => (
                 <button key={m.key} onClick={() => { setMode(m.key); setError(null); }}
                   className="rounded-full px-4 py-2 text-sm font-medium transition"
@@ -287,17 +289,17 @@ export default function UploadPage() {
             {mode === "text" && (
               <>
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Paste your lecture notes, textbook excerpts, or study material here..."
+                  placeholder={t("upload.notesPlaceholder")}
                   className="min-h-64 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
                 <div className="mt-3 flex items-center justify-between">
                   <p className="text-xs" style={{ color: S.muted }}>
-                    {notes.length > 0 ? `${notes.length} characters` : "Minimum ~200 characters for best results"}
+                    {notes.length > 0 ? t("upload.charCount", { n: notes.length }) : t("upload.minChars")}
                   </p>
                   <button onClick={handleGenerate} disabled={streaming || notes.trim().length < 50}
                     className="btn-glow rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    Generate study pack →
+                    {t("upload.generateBtn")}
                   </button>
                 </div>
               </>
@@ -322,8 +324,8 @@ export default function UploadPage() {
                     </>
                   ) : (
                     <>
-                      <p className="font-medium" style={{ color: S.text }}>Drop your PDF here</p>
-                      <p className="text-sm mt-1" style={{ color: S.muted }}>or click to browse</p>
+                      <p className="font-medium" style={{ color: S.text }}>{t("upload.dropPdf")}</p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>{t("upload.orBrowse")}</p>
                     </>
                   )}
                 </div>
@@ -333,7 +335,7 @@ export default function UploadPage() {
                   <button onClick={extractFromPdf} disabled={extracting}
                     className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {extracting ? "Extracting text..." : "Extract & generate pack →"}
+                    {extracting ? t("upload.extracting") : t("upload.extractGenerate")}
                   </button>
                 )}
               </div>
@@ -342,17 +344,17 @@ export default function UploadPage() {
             {mode === "youtube" && (
               <div>
                 <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                  <label className="block text-sm font-medium mb-2" style={{ color: S.accent }}>YouTube URL</label>
+                  <label className="block text-sm font-medium mb-2" style={{ color: S.accent }}>{t("upload.youtubeLabel")}</label>
                   <input type="text" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)}
-                    placeholder="https://www.youtube.com/watch?v=..."
+                    placeholder={t("upload.youtubePlaceholder")}
                     className="w-full rounded-xl px-4 py-3 text-sm outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
-                  <p className="mt-2 text-xs" style={{ color: S.muted }}>Works with videos that have captions/subtitles enabled.</p>
+                  <p className="mt-2 text-xs" style={{ color: S.muted }}>{t("upload.youtubeHint")}</p>
                 </div>
                 <button onClick={extractFromYoutube} disabled={extracting || !youtubeUrl.trim()}
                   className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  {extracting ? "Fetching transcript..." : "Extract & generate pack →"}
+                  {extracting ? t("upload.fetchingTranscript") : t("upload.extractGenerate")}
                 </button>
               </div>
             )}
@@ -400,7 +402,7 @@ export default function UploadPage() {
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
                   style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
                 <p className="text-sm" style={{ color: S.muted }}>
-                  {mode === "pdf" ? "Reading your PDF..." : "Fetching YouTube transcript..."}
+                  {mode === "pdf" ? t("upload.readingPdf") : t("upload.fetchingYoutube")}
                 </p>
               </div>
             )}
@@ -529,14 +531,14 @@ export default function UploadPage() {
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={3} />
                         <button onClick={() => { setEditingStep(null); saveEdits(); }}
                           className="rounded-full px-3 py-1 text-xs font-medium"
-                          style={{ background: S.primary, color: S.primaryDark }}>Save</button>
+                          style={{ background: S.primary, color: S.primaryDark }}>{t("upload.save")}</button>
                       </div>
                     ) : (
                       <div onClick={() => setEditingStep(i)} className="cursor-pointer">
                         <span className="text-xs font-medium" style={{ color: S.primary }}>Step {step.step}</span>
                         <p className="font-semibold mt-1" style={{ color: S.text }}>{step.heading}</p>
                         <p className="mt-1 text-sm" style={{ color: S.muted }}>{step.content}</p>
-                        <p className="mt-2 text-xs" style={{ color: S.border }}>Click to edit</p>
+                        <p className="mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</p>
                       </div>
                     )}
                   </div>
@@ -561,13 +563,13 @@ export default function UploadPage() {
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
                         <button onClick={() => { setEditingConcept(null); saveEdits(); }}
                           className="rounded-full px-3 py-1 text-xs font-medium"
-                          style={{ background: S.primary, color: S.primaryDark }}>Save</button>
+                          style={{ background: S.primary, color: S.primaryDark }}>{t("upload.save")}</button>
                       </div>
                     ) : (
                       <div onClick={() => setEditingConcept(i)} className="cursor-pointer">
                         <p className="font-semibold" style={{ color: S.text }}>{concept.term}</p>
                         <p className="mt-1 text-sm" style={{ color: S.muted }}>{concept.definition}</p>
-                        <p className="mt-2 text-xs" style={{ color: S.border }}>Click to edit</p>
+                        <p className="mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</p>
                       </div>
                     )}
                   </div>
@@ -576,7 +578,7 @@ export default function UploadPage() {
             </section>
 
             <section>
-              <h2 className="text-xl font-semibold mb-4">🃏 Flashcards</h2>
+              <h2 className="text-xl font-semibold mb-4">{t("upload.flashcardsHeading")}</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {flashcards.map((card, i) => (
                   <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
@@ -584,25 +586,25 @@ export default function UploadPage() {
                       <div className="space-y-2">
                         <textarea value={card.question}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
-                          placeholder="Question"
+                          placeholder={t("upload.question")}
                           className="w-full text-sm font-medium bg-transparent rounded-xl p-2 outline-none resize-none"
                           style={{ color: S.text, border: `1px solid ${S.border}` }} rows={2} />
                         <textarea value={card.answer}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], answer: e.target.value }; setFlashcards(u); }}
-                          placeholder="Answer"
+                          placeholder={t("upload.answer")}
                           className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
                         <button onClick={() => { setEditingCard(null); saveEdits(); }}
                           className="rounded-full px-3 py-1 text-xs font-medium"
-                          style={{ background: S.primary, color: S.primaryDark }}>Save</button>
+                          style={{ background: S.primary, color: S.primaryDark }}>{t("upload.save")}</button>
                       </div>
                     ) : (
                       <div onClick={() => setEditingCard(i)} className="cursor-pointer">
-                        <p className="text-xs font-medium uppercase tracking-wide mb-1" style={{ color: S.primary }}>Question</p>
+                        <p className="text-xs font-medium uppercase tracking-wide mb-1" style={{ color: S.primary }}>{t("upload.question")}</p>
                         <p className="text-sm font-medium" style={{ color: S.text }}>{card.question}</p>
-                        <p className="text-xs font-medium uppercase tracking-wide mt-3 mb-1" style={{ color: S.primary }}>Answer</p>
+                        <p className="text-xs font-medium uppercase tracking-wide mt-3 mb-1" style={{ color: S.primary }}>{t("upload.answer")}</p>
                         <p className="text-sm" style={{ color: S.muted }}>{card.answer}</p>
-                        <p className="mt-2 text-xs" style={{ color: S.border }}>Click to edit</p>
+                        <p className="mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</p>
                       </div>
                     )}
                   </div>

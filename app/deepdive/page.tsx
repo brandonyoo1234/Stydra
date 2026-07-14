@@ -8,6 +8,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -30,6 +31,7 @@ type Article = {
 };
 
 export default function DeepDivePage() {
+  const { locale, t } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [savedDives, setSavedDives] = useState<Article[]>([]);
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
@@ -72,7 +74,7 @@ export default function DeepDivePage() {
     const topics = pack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
     const response = await fetch("/api/deepdive", {
       method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ title: pack.title, topics }),
+      body: JSON.stringify({ title: pack.title, topics, language: locale }),
     });
     const data = await response.json();
     const newArticle: Article = { title: data.title, content: data.content, packTitle: pack.title, pack_id: pack.id };
@@ -95,7 +97,7 @@ export default function DeepDivePage() {
     const topics = selectedPack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
     const response = await fetch("/api/deepdive", {
       method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ title: selectedPack.title, topics }),
+      body: JSON.stringify({ title: selectedPack.title, topics, language: locale }),
     });
     const data = await response.json();
     const newArticle: Article = { title: data.title, content: data.content, packTitle: selectedPack.title, pack_id: selectedPack.id };
@@ -110,7 +112,7 @@ export default function DeepDivePage() {
 
   if (plan === null) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
-      <p className="text-sm" style={{ color: S.muted }}>Loading...</p>
+      <p className="text-sm" style={{ color: S.muted }}>{t("deepdive.loading")}</p>
     </div>
   );
 
@@ -123,31 +125,31 @@ export default function DeepDivePage() {
         </Link>
         <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          My packs
+          {t("deepdive.myPacks")}
         </Link>
       </nav>
 
       {plan === "free" ? (
         <UpgradeWall
-          feature="Deep Dives"
+          feature={t("deepdive.wallFeature")}
           requiredPlan="pro"
-          description="Get expert-level AI articles on any topic you've studied. Available on Pro and Max plans."
+          description={t("deepdive.wallDesc")}
         />
       ) : (
         <main className="mx-auto max-w-4xl px-6 pb-24 pt-8">
-          <h1 className="text-3xl font-semibold tracking-tight">Deep dive</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{t("deepdive.title")}</h1>
           <p className="mt-2" style={{ color: S.muted }}>
-            Go beyond the basics. Pick a subject and get a simple, expert-level explanation.
+            {t("deepdive.subtitle")}
           </p>
 
           {loadingPacks ? (
-            <p className="mt-8 text-sm" style={{ color: S.muted }}>Loading...</p>
+            <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("deepdive.loading")}</p>
           ) : packs.length === 0 ? (
             <div className="mt-16 text-center">
-              <p style={{ color: S.muted }}>No subjects yet — create a pack first.</p>
+              <p style={{ color: S.muted }}>{t("deepdive.noSubjects")}</p>
               <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                Create first pack
+                {t("deepdive.createFirstPack")}
               </Link>
             </div>
           ) : (
@@ -155,13 +157,13 @@ export default function DeepDivePage() {
               {!article && !loading && (
                 <>
                   <div className="mt-8 flex gap-2">
-                    {(["explore", "saved"] as const).map((t) => (
-                      <button key={t} onClick={() => setTab(t)}
+                    {(["explore", "saved"] as const).map((tabKey) => (
+                      <button key={tabKey} onClick={() => setTab(tabKey)}
                         className="rounded-full px-4 py-2 text-sm font-medium transition"
-                        style={tab === t
+                        style={tab === tabKey
                           ? { background: S.primary, color: S.primaryDark, fontWeight: 600 }
                           : { border: `1px solid ${S.border}`, color: S.accent }}>
-                        {t === "explore" ? "Explore subjects" : `Saved dives (${savedDives.length})`}
+                        {tabKey === "explore" ? t("deepdive.exploreSubjects") : t("deepdive.savedDives", { count: savedDives.length })}
                       </button>
                     ))}
                   </div>
@@ -177,9 +179,9 @@ export default function DeepDivePage() {
                             onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                             onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
                             <h3 className="font-semibold truncate" style={{ color: S.text }}>{pack.title}</h3>
-                            <p className="mt-1 text-sm" style={{ color: S.muted }}>{pack.flashcards.length} concepts</p>
+                            <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("deepdive.conceptsCount", { count: pack.flashcards.length })}</p>
                             <p className="mt-3 text-xs font-medium" style={{ color: S.primary }}>
-                              {alreadySaved ? "Read saved dive →" : "Deep dive →"}
+                              {alreadySaved ? t("deepdive.readSaved") : t("deepdive.deepDiveArrow")}
                             </p>
                           </button>
                         );
@@ -190,7 +192,7 @@ export default function DeepDivePage() {
                   {tab === "saved" && (
                     <div className="mt-6 space-y-4">
                       {savedDives.length === 0 ? (
-                        <p className="text-sm" style={{ color: S.muted }}>No saved dives yet.</p>
+                        <p className="text-sm" style={{ color: S.muted }}>{t("deepdive.noSaved")}</p>
                       ) : savedDives.map((dive) => (
                         <button key={dive.id}
                           onClick={() => { setArticle(dive); setSelectedPack(packs.find((p) => p.id === dive.pack_id) ?? null); }}
@@ -213,7 +215,7 @@ export default function DeepDivePage() {
                   <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-t-transparent"
                     style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
                   <p className="text-sm" style={{ color: S.muted }}>
-                    Writing your deep dive on <span className="font-medium" style={{ color: S.text }}>{selectedPack?.title}</span>...
+                    {t("deepdive.writing", { name: "@@N@@" }).split("@@N@@").map((part, i) => (i === 0 ? <span key={i}>{part}</span> : <span key={i}><span className="font-medium" style={{ color: S.text }}>{selectedPack?.title}</span>{part}</span>))}
                   </p>
                 </div>
               )}
@@ -222,7 +224,7 @@ export default function DeepDivePage() {
                 <div className="mt-10">
                   <button onClick={() => { setArticle(null); setSelectedPack(null); }}
                     className="mb-6 text-sm transition" style={{ color: S.muted }}>
-                    ← Back to subjects
+                    {t("deepdive.backToSubjects")}
                   </button>
                   <div className="rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                     <div className="mb-4 inline-block rounded-full px-3 py-1 text-xs font-medium"
@@ -239,12 +241,12 @@ export default function DeepDivePage() {
                       <button onClick={regenerate}
                         className="rounded-full px-4 py-2 text-sm font-medium transition"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        Regenerate
+                        {t("deepdive.regenerate")}
                       </button>
                       <Link href={`/pack/${selectedPack?.id}`}
                         className="rounded-full px-4 py-2 text-sm font-medium transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        Study flashcards →
+                        {t("deepdive.studyFlashcards")}
                       </Link>
                     </div>
                   </div>

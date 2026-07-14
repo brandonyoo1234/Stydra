@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import LanguageSelector from "@/components/LanguageSelector";
+import { useI18n } from "@/app/language-provider";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 
 const supabase = createClient(
@@ -17,6 +19,7 @@ const supabase = createClient(
 
 export default function SettingsPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
@@ -73,7 +76,7 @@ export default function SettingsPage() {
     if (error) {
       setEmailMsg({ type: "error", text: error.message });
     } else {
-      setEmailMsg({ type: "success", text: "Confirmation sent to your new email. Check your inbox!" });
+      setEmailMsg({ type: "success", text: t("settings.emailConfirmSent") });
     }
     setSavingEmail(false);
   }
@@ -92,11 +95,11 @@ export default function SettingsPage() {
   }
 
   async function updatePassword() {
-    if (!currentPassword) { setPasswordMsg({ type: "error", text: "Please enter your current password." }); return; }
-    if (!newPassword) { setPasswordMsg({ type: "error", text: "Please enter a new password." }); return; }
-    if (newPassword !== confirmPassword) { setPasswordMsg({ type: "error", text: "Passwords don't match." }); return; }
-    if (newPassword.length < 6) { setPasswordMsg({ type: "error", text: "Password must be at least 6 characters." }); return; }
-    if (currentPassword === newPassword) { setPasswordMsg({ type: "error", text: "New password must be different from current." }); return; }
+    if (!currentPassword) { setPasswordMsg({ type: "error", text: t("settings.enterCurrentPassword") }); return; }
+    if (!newPassword) { setPasswordMsg({ type: "error", text: t("settings.enterNewPassword") }); return; }
+    if (newPassword !== confirmPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordsNoMatch") }); return; }
+    if (newPassword.length < 6) { setPasswordMsg({ type: "error", text: t("settings.passwordMin") }); return; }
+    if (currentPassword === newPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordMustDiffer") }); return; }
 
     setSavingPassword(true);
     setPasswordMsg(null);
@@ -107,7 +110,7 @@ export default function SettingsPage() {
     });
 
     if (signInError) {
-      setPasswordMsg({ type: "error", text: "Current password is incorrect." });
+      setPasswordMsg({ type: "error", text: t("settings.currentPasswordWrong") });
       setSavingPassword(false);
       return;
     }
@@ -116,7 +119,7 @@ export default function SettingsPage() {
     if (error) {
       setPasswordMsg({ type: "error", text: error.message });
     } else {
-      setPasswordMsg({ type: "success", text: "Password updated successfully!" });
+      setPasswordMsg({ type: "success", text: t("settings.passwordUpdated") });
       setNewPassword("");
       setConfirmPassword("");
       setCurrentPassword("");
@@ -133,29 +136,29 @@ export default function SettingsPage() {
     if (error) {
       setPasswordMsg({ type: "error", text: error.message });
     } else {
-      setPasswordMsg({ type: "success", text: `Password reset email sent to ${email}. Check your inbox!` });
+      setPasswordMsg({ type: "success", text: t("settings.resetEmailSent", { email }) });
     }
   }
 
   async function updateUsername() {
     if (!newUsername.trim()) return;
-    if (newUsername.length < 3) { setUsernameMsg({ type: "error", text: "Username must be at least 3 characters." }); return; }
-    if (newUsername.length > 20) { setUsernameMsg({ type: "error", text: "Username must be under 20 characters." }); return; }
-    if (!/^[a-zA-Z0-9_]+$/.test(newUsername)) { setUsernameMsg({ type: "error", text: "Only letters, numbers and underscores." }); return; }
+    if (newUsername.length < 3) { setUsernameMsg({ type: "error", text: t("settings.usernameMin") }); return; }
+    if (newUsername.length > 20) { setUsernameMsg({ type: "error", text: t("settings.usernameMax") }); return; }
+    if (!/^[a-zA-Z0-9_]+$/.test(newUsername)) { setUsernameMsg({ type: "error", text: t("settings.usernameCharset") }); return; }
 
     setSavingUsername(true);
     setUsernameMsg(null);
 
     const { data: existing } = await supabase.from("profiles").select("username").eq("username", newUsername).neq("user_id", userId).single();
     if (existing) {
-      setUsernameMsg({ type: "error", text: "That username is already taken." });
+      setUsernameMsg({ type: "error", text: t("settings.usernameTaken") });
       setSavingUsername(false);
       return;
     }
 
     await supabase.from("profiles").update({ username: newUsername }).eq("user_id", userId);
     setUsername(newUsername);
-    setUsernameMsg({ type: "success", text: "Username updated!" });
+    setUsernameMsg({ type: "success", text: t("settings.usernameUpdated") });
     setSavingUsername(false);
   }
 
@@ -186,7 +189,7 @@ export default function SettingsPage() {
     });
     if (!res.ok) {
       setDeletingAccount(false);
-      setEmailMsg({ type: "error", text: "Couldn't delete your account. Please try again or contact support." });
+      setEmailMsg({ type: "error", text: t("settings.deleteFailed") });
       return;
     }
     await supabase.auth.signOut();
@@ -196,7 +199,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
-        <p className="text-sm" style={{ color: S.muted }}>Loading...</p>
+        <p className="text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>
       </div>
     );
   }
@@ -210,16 +213,25 @@ export default function SettingsPage() {
         </Link>
         <Link href="/profile" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          ← Profile
+          {t("settings.backToProfile")}
         </Link>
       </nav>
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8 space-y-6">
-        <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{t("settings.title")}</h1>
+
+        {/* Language */}
+        <div className="rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+          <div>
+            <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.language")}</h2>
+            <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("settings.languageHint")}</p>
+          </div>
+          <LanguageSelector variant="full" />
+        </div>
 
         {/* Profile */}
         <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-semibold mb-4" style={{ color: S.text }}>Profile</h2>
+          <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("settings.profile")}</h2>
 
           <div className="flex items-center gap-4 mb-6">
             <div className="h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl cursor-pointer"
@@ -231,15 +243,15 @@ export default function SettingsPage() {
               <button onClick={() => fileRef.current?.click()}
                 className="rounded-full px-4 py-2 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                Change photo
+                {t("settings.changePhoto")}
               </button>
-              <p className="text-xs mt-1" style={{ color: S.muted }}>JPG, PNG up to 5MB</p>
+              <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint")}</p>
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="hidden"
               onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadAvatar(file); }} />
           </div>
 
-          <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>Username</label>
+          <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.username")}</label>
           <div className="flex gap-2">
             <div className="flex items-center flex-1 rounded-xl overflow-hidden"
               style={{ background: S.bg, border: `1px solid ${S.border}` }}>
@@ -252,7 +264,7 @@ export default function SettingsPage() {
             <button onClick={updateUsername} disabled={savingUsername || newUsername === username}
               className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              {savingUsername ? "Saving..." : "Save"}
+              {savingUsername ? t("settings.saving") : t("settings.save")}
             </button>
           </div>
           {usernameMsg && (
@@ -264,9 +276,9 @@ export default function SettingsPage() {
 
         {/* Account */}
         <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-semibold mb-4" style={{ color: S.text }}>Account</h2>
+          <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("settings.account")}</h2>
 
-          <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>Email address</label>
+          <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.emailAddress")}</label>
           <div className="flex gap-2 mb-2">
             <input type="email" value={newEmail}
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
@@ -275,7 +287,7 @@ export default function SettingsPage() {
             <button onClick={updateEmail} disabled={savingEmail || newEmail === email}
               className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              {savingEmail ? "Saving..." : "Update"}
+              {savingEmail ? t("settings.saving") : t("settings.update")}
             </button>
           </div>
           {emailMsg && (
@@ -285,38 +297,38 @@ export default function SettingsPage() {
           )}
 
           <div className="mt-6 pt-6" style={{ borderTop: `1px solid ${S.border}` }}>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>Current password</label>
+            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.currentPassword")}</label>
             <input type="password" value={currentPassword}
               onChange={(e) => { setCurrentPassword(e.target.value); setPasswordMsg(null); }}
-              placeholder="Enter current password"
+              placeholder={t("settings.currentPasswordPlaceholder")}
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
 
-            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>New password</label>
+            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.newPassword")}</label>
             <input type="password" value={newPassword}
               onChange={(e) => { setNewPassword(e.target.value); setPasswordMsg(null); }}
-              placeholder="Enter new password"
+              placeholder={t("settings.newPasswordPlaceholder")}
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
 
-            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>Confirm new password</label>
+            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.confirmPassword")}</label>
             <div className="flex gap-2">
               <input type="password" value={confirmPassword}
                 onChange={(e) => { setConfirmPassword(e.target.value); setPasswordMsg(null); }}
-                placeholder="Confirm new password"
+                placeholder={t("settings.confirmPasswordPlaceholder")}
                 className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
               <button onClick={updatePassword} disabled={savingPassword || !newPassword || !currentPassword}
                 className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                {savingPassword ? "Saving..." : "Update"}
+                {savingPassword ? t("settings.saving") : t("settings.update")}
               </button>
             </div>
 
             <button onClick={forgotPassword}
               className="mt-3 text-xs transition hover:underline"
               style={{ color: S.muted }}>
-              Forgot your password? Send reset email →
+              {t("settings.forgotLink")}
             </button>
 
             {passwordMsg && (
@@ -329,12 +341,12 @@ export default function SettingsPage() {
 
         {/* Notifications */}
         <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-semibold mb-4" style={{ color: S.text }}>Notifications</h2>
+          <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("settings.notifications")}</h2>
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium" style={{ color: S.text }}>Study reminders</p>
+              <p className="text-sm font-medium" style={{ color: S.text }}>{t("settings.studyReminders")}</p>
               <p className="text-sm mt-0.5" style={{ color: S.muted }}>
-                A daily email when you have flashcards due — the nudge that keeps your streak alive.
+                {t("settings.studyRemindersHint")}
               </p>
             </div>
             <button
@@ -367,51 +379,49 @@ export default function SettingsPage() {
         {/* Subscription */}
         <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
-            <h2 className="font-semibold" style={{ color: S.text }}>Subscription</h2>
+            <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.subscription")}</h2>
             <span className="rounded-full px-3 py-1 text-xs font-medium"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-              {plan === "free" ? "Free plan" : plan === "pro" ? "Pro plan" : "Max plan"}
+              {plan === "free" ? t("settings.freePlan") : plan === "pro" ? t("settings.proPlan") : t("settings.maxPlan")}
             </span>
           </div>
 
           {plan === "free" ? (
             <>
               <p className="text-sm mb-4" style={{ color: S.muted }}>
-                Upgrade to unlock more packs, flashcards, deep dives and priority AI.
+                {t("settings.upgradeBlurb")}
               </p>
               <div className="flex flex-wrap gap-3">
                 <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId, email) : CHECKOUT_PRO}
                   target="_blank" rel="noopener noreferrer"
                   className="rounded-full px-5 py-2.5 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Upgrade to Pro — $7.99/mo
+                  {t("settings.upgradePro")}
                 </a>
                 <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId, email) : CHECKOUT_MAX}
                   target="_blank" rel="noopener noreferrer"
                   className="rounded-full px-5 py-2.5 text-sm font-medium transition"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  Upgrade to Max — $24.99/mo
+                  {t("settings.upgradeMax")}
                 </a>
               </div>
             </>
           ) : (
             <>
               <p className="text-sm mb-4" style={{ color: S.muted }}>
-                {plan === "pro"
-                  ? "You're on Pro. Switch to Max, update your card, or cancel from your billing portal — plan changes are prorated automatically."
-                  : "You're on Max — every feature unlocked. Manage your card or cancel anytime from your billing portal."}
+                {plan === "pro" ? t("settings.onPro") : t("settings.onMax")}
               </p>
               <div className="flex flex-wrap gap-3">
                 <a href={portalUrl ?? MANAGE_SUBSCRIPTION}
                   target="_blank" rel="noopener noreferrer"
                   className="rounded-full px-5 py-2.5 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Manage billing
+                  {t("settings.manageBilling")}
                 </a>
               </div>
               {!portalUrl && (
                 <p className="mt-3 text-xs" style={{ color: S.muted }}>
-                  On the billing page, enter the email you paid with to get a secure sign-in link.
+                  {t("settings.billingHint")}
                 </p>
               )}
             </>
@@ -421,45 +431,47 @@ export default function SettingsPage() {
         {/* Feedback */}
         <div className="rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           <div>
-            <h2 className="font-semibold" style={{ color: S.text }}>Have feedback?</h2>
-            <p className="text-sm mt-0.5" style={{ color: S.muted }}>Found a bug or want a feature? We read everything.</p>
+            <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.feedbackTitle")}</h2>
+            <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("settings.feedbackHint")}</p>
           </div>
           <Link href="/feedback" className="rounded-full px-5 py-2.5 text-sm font-medium transition shrink-0"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            Send feedback
+            {t("settings.sendFeedback")}
           </Link>
         </div>
 
         {/* Danger Zone */}
         <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
-          <h2 className="font-semibold mb-2" style={{ color: "#F87171" }}>Danger Zone</h2>
+          <h2 className="font-semibold mb-2" style={{ color: "#F87171" }}>{t("settings.dangerZone")}</h2>
           <p className="text-sm mb-4" style={{ color: S.muted }}>
-            Permanently delete your account and all your data. This cannot be undone.
+            {t("settings.dangerBlurb")}
           </p>
 
           {!showDeleteConfirm ? (
             <button onClick={() => setShowDeleteConfirm(true)}
               className="rounded-full px-5 py-2.5 text-sm font-medium transition"
               style={{ border: "1px solid #F87171", color: "#F87171" }}>
-              Delete my account
+              {t("settings.deleteMyAccount")}
             </button>
           ) : (
             <div className="space-y-3">
               <p className="text-sm" style={{ color: S.muted }}>
-                Before you go — anything we could&rsquo;ve done better? <span style={{ color: S.muted, opacity: 0.7 }}>(optional)</span>
+                {t("settings.leaveReasonPrompt")} <span style={{ color: S.muted, opacity: 0.7 }}>{t("settings.optional")}</span>
               </p>
               <textarea value={deleteReason}
                 onChange={(e) => setDeleteReason(e.target.value)}
-                placeholder="What made you leave?"
+                placeholder={t("settings.leaveReasonPlaceholder")}
                 rows={2}
                 className="w-full rounded-xl px-3 py-2.5 text-sm outline-none resize-none"
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
               <p className="text-sm font-medium pt-1" style={{ color: "#F87171" }}>
-                Type <span className="font-bold">DELETE</span> to confirm
+                {t("settings.typeDeletePrompt")
+                  .split(/(\{word\})/)
+                  .map((part, i) => (part === "{word}" ? <span key={i} className="font-bold">DELETE</span> : <span key={i}>{part}</span>))}
               </p>
               <input type="text" value={deleteInput}
                 onChange={(e) => setDeleteInput(e.target.value)}
-                placeholder="Type DELETE"
+                placeholder={t("settings.typeDeletePlaceholder")}
                 className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
                 style={{ background: S.bg, border: "1px solid #F87171", color: S.text }} />
               <div className="flex gap-3">
@@ -467,12 +479,12 @@ export default function SettingsPage() {
                   disabled={deleteInput !== "DELETE" || deletingAccount}
                   className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-40 transition"
                   style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
-                  {deletingAccount ? "Deleting..." : "Yes, delete everything"}
+                  {deletingAccount ? t("settings.deleting") : t("settings.confirmDelete")}
                 </button>
                 <button onClick={() => { setShowDeleteConfirm(false); setDeleteInput(""); }}
                   className="rounded-full px-5 py-2.5 text-sm font-medium transition"
                   style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                  Cancel
+                  {t("common.cancel")}
                 </button>
               </div>
             </div>

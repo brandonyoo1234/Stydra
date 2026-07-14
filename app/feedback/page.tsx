@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -12,13 +13,14 @@ const supabase = createClient(
 );
 
 const TYPES = [
-  { key: "idea", label: "💡 Idea" },
-  { key: "bug", label: "🐞 Bug" },
-  { key: "love", label: "💚 Love it" },
-  { key: "other", label: "💬 Other" },
+  { key: "idea", labelKey: "feedback.typeIdea" },
+  { key: "bug", labelKey: "feedback.typeBug" },
+  { key: "love", labelKey: "feedback.typeLove" },
+  { key: "other", labelKey: "feedback.typeOther" },
 ] as const;
 
 export default function FeedbackPage() {
+  const { t } = useI18n();
   const [type, setType] = useState<string>("idea");
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
@@ -37,7 +39,7 @@ export default function FeedbackPage() {
   }, []);
 
   async function submit() {
-    if (!message.trim()) { setError("Please write a message first."); return; }
+    if (!message.trim()) { setError(t("feedback.writeFirst")); return; }
     setSending(true);
     setError(null);
     const { error: insertError } = await supabase.from("feedback").insert({
@@ -49,8 +51,8 @@ export default function FeedbackPage() {
     if (insertError) {
       console.error("[feedback] insert failed:", insertError);
       const msg = /relation .*feedback.* does not exist|could not find the table/i.test(insertError.message)
-        ? "Feedback isn't set up yet on the server."
-        : `Couldn't send: ${insertError.message}`;
+        ? t("feedback.notSetUp")
+        : t("feedback.couldntSend", { msg: insertError.message });
       setError(msg);
       setSending(false);
       return;
@@ -68,7 +70,7 @@ export default function FeedbackPage() {
         </Link>
         <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          ← Back
+          {t("feedback.back")}
         </Link>
       </nav>
 
@@ -80,47 +82,47 @@ export default function FeedbackPage() {
               style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
             <div className="relative">
               <div className="text-5xl mb-4">🙌</div>
-              <h1 className="text-2xl font-semibold tracking-tight">Thank you</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{t("feedback.thankYou")}</h1>
               <p className="mt-2 text-sm max-w-sm mx-auto" style={{ color: S.muted }}>
-                Genuinely — every note shapes what we build next. We read all of it.
+                {t("feedback.thankYouSub")}
               </p>
               <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
                 <Link href="/dashboard" className="rounded-full px-6 py-3 text-sm font-semibold"
-                  style={{ background: S.primary, color: S.primaryDark }}>Back to studying</Link>
+                  style={{ background: S.primary, color: S.primaryDark }}>{t("feedback.backToStudying")}</Link>
                 <button onClick={() => { setSent(false); setMessage(""); }}
                   className="rounded-full px-6 py-3 text-sm font-medium"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>Send another</button>
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("feedback.sendAnother")}</button>
               </div>
             </div>
           </div>
         ) : (
           <>
-            <h1 className="text-3xl font-semibold tracking-tight font-display">Send us feedback</h1>
+            <h1 className="text-3xl font-semibold tracking-tight font-display">{t("feedback.title")}</h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              Found a bug, want a feature, or just have a thought? Tell us — it goes straight to the team.
+              {t("feedback.subtitle")}
             </p>
 
             <div className="mt-8 flex flex-wrap gap-2">
-              {TYPES.map((t) => (
-                <button key={t.key} onClick={() => setType(t.key)}
+              {TYPES.map((typeItem) => (
+                <button key={typeItem.key} onClick={() => setType(typeItem.key)}
                   className="rounded-full px-4 py-2 text-sm font-medium transition"
-                  style={type === t.key
+                  style={type === typeItem.key
                     ? { background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: `1px solid var(--primary)`, color: S.primary }
                     : { background: S.surface, border: `1px solid ${S.border}`, color: S.accent }}>
-                  {t.label}
+                  {t(typeItem.labelKey)}
                 </button>
               ))}
             </div>
 
             <textarea value={message} onChange={(e) => setMessage(e.target.value)}
-              placeholder="What's on your mind?"
+              placeholder={t("feedback.placeholder")}
               rows={6}
               className="mt-4 w-full rounded-2xl px-4 py-3 text-sm outline-none resize-none transition"
               style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
 
             {!userId && (
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                placeholder="Your email (optional, if you'd like a reply)"
+                placeholder={t("feedback.emailPlaceholder")}
                 className="mt-3 w-full rounded-2xl px-4 py-3 text-sm outline-none transition"
                 style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
             )}
@@ -133,7 +135,7 @@ export default function FeedbackPage() {
             <button onClick={submit} disabled={sending || !message.trim()}
               className="btn-glow mt-5 w-full rounded-full py-3.5 text-sm font-semibold transition disabled:opacity-50"
               style={{ background: S.primary, color: S.primaryDark }}>
-              {sending ? "Sending…" : "Send feedback"}
+              {sending ? t("feedback.sending") : t("feedback.send")}
             </button>
           </>
         )}

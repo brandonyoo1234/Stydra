@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -22,10 +23,12 @@ const LEVELS = [
   { name: "Master", min: 1500 },
 ];
 
+const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
+
 function getLevel(xp: number) {
   let level = LEVELS[0];
   for (const l of LEVELS) { if (xp >= l.min) level = l; }
-  return level;
+  return { ...level, index: LEVELS.indexOf(level) };
 }
 
 type LeaderboardEntry = {
@@ -38,6 +41,8 @@ type LeaderboardEntry = {
 };
 
 export default function LeaderboardPage() {
+  const { t } = useI18n();
+  const lvlName = (i: number) => t(`profile.${LEVEL_KEYS[i] ?? "lvlCurious"}`);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -118,31 +123,31 @@ export default function LeaderboardPage() {
         </Link>
         <Link href="/friends" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          Friends
+          {t("leaderboard.friends")}
         </Link>
       </nav>
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Leaderboard</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{t("leaderboard.title")}</h1>
         <p className="mt-2" style={{ color: S.muted }}>
-          You and your friends, ranked by XP.
+          {t("leaderboard.subtitle")}
         </p>
 
         {loading && (
-          <p className="mt-8 text-sm" style={{ color: S.muted }}>Loading leaderboard...</p>
+          <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("leaderboard.loading")}</p>
         )}
 
         {!loading && entries.length === 1 && (
           <div className="mt-16 text-center">
             <p className="text-4xl mb-4">👥</p>
-            <p className="font-medium" style={{ color: S.text }}>No friends yet</p>
+            <p className="font-medium" style={{ color: S.text }}>{t("leaderboard.noFriends")}</p>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              Add friends to see how you rank against each other.
+              {t("leaderboard.noFriendsSub")}
             </p>
             <Link href="/friends"
               className="mt-6 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              Find friends
+              {t("leaderboard.findFriends")}
             </Link>
           </div>
         )}
@@ -184,12 +189,12 @@ export default function LeaderboardPage() {
                       {entry.isYou && (
                         <span className="text-xs px-2 py-0.5 rounded-full shrink-0"
                           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                          You
+                          {t("leaderboard.you")}
                         </span>
                       )}
                     </div>
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-                      {level.name} · {entry.packs} pack{entry.packs !== 1 ? "s" : ""}
+                      {t("leaderboard.levelPacks", { level: lvlName(level.index), count: entry.packs })}
                     </p>
                   </div>
 
@@ -209,7 +214,7 @@ export default function LeaderboardPage() {
         {/* Weekly reset note */}
         {!loading && entries.length > 1 && (
           <p className="mt-8 text-center text-xs" style={{ color: S.muted }}>
-            XP is calculated from total flashcards studied · Add more friends to grow the leaderboard
+            {t("leaderboard.footer")}
           </p>
         )}
       </main>

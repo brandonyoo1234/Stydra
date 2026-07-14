@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -9,7 +10,7 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "quiz");
   if (limited) return limited;
 
-  const { flashcards, title } = await req.json();
+  const { flashcards, title, language } = await req.json();
 
   const system = `You are an expert exam writer. You craft multiple-choice questions that measure real understanding — the kind a sharp professor writes, not a trivia bot.
 
@@ -24,7 +25,7 @@ RULES YOU MUST FOLLOW:
 OUTPUT FORMAT:
 {"questions":[{"question":"Question text?","options":["Option A","Option B","Option C","Option D"],"correct":2}]}
 
-The "correct" field is the 0-based index of the correct option in the options array.`;
+The "correct" field is the 0-based index of the correct option in the options array.${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`;
 
   const userMessage = `Write exactly 10 multiple-choice questions covering the breadth of this material on "${title}". Test understanding, not just memorization.\n\nSOURCE FLASHCARDS:\n${JSON.stringify(flashcards, null, 2)}`;
 

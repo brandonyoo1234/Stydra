@@ -6,6 +6,8 @@ import { createClient } from "@supabase/supabase-js";
 import { AnimatePresence, MotionConfig, motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
+import LanguageSelector from "@/components/LanguageSelector";
+import { useI18n } from "@/app/language-provider";
 import { NavLogo } from "@/components/NavLogo";
 import { ScrollStory } from "@/components/ScrollStory";
 import { ProgressRing } from "@/components/ProgressRing";
@@ -120,6 +122,7 @@ function Reveal({
 
 // ── APP PREVIEW (live product demo, loops cleanly) ────────────────
 function AppPreview() {
+  const { t } = useI18n();
   const [phase, setPhase] = useState(0);
   const [stepCount, setStepCount] = useState(0);
   const [cardCount, setCardCount] = useState(0);
@@ -149,16 +152,16 @@ function AppPreview() {
   }, []);
 
   const cards = [
-    { q: "What triggered the Revolution?", a: "Financial crisis + inequality" },
-    { q: "When was the Bastille stormed?", a: "July 14, 1789" },
-    { q: "Who was Louis XVI?", a: "The last French king" },
-    { q: "What is the Tennis Court Oath?", a: "A pledge by the Third Estate" },
+    { q: t("landing.preview.c1q"), a: t("landing.preview.c1a") },
+    { q: t("landing.preview.c2q"), a: t("landing.preview.c2a") },
+    { q: t("landing.preview.c3q"), a: t("landing.preview.c3a") },
+    { q: t("landing.preview.c4q"), a: t("landing.preview.c4a") },
   ];
 
   const steps = [
-    { step: "01", title: "The causes of the French Revolution", w: "90%" },
-    { step: "02", title: "Key events: 1789–1799", w: "75%" },
-    { step: "03", title: "Impact on modern democracy", w: "85%" },
+    { step: "01", title: t("landing.preview.step1"), w: "90%" },
+    { step: "02", title: t("landing.preview.step2"), w: "75%" },
+    { step: "03", title: t("landing.preview.step3"), w: "85%" },
   ];
 
   // Springy entrance shared by list items — gentle rise, no harsh pop
@@ -175,7 +178,7 @@ function AppPreview() {
     exit: { opacity: 0, y: -10, transition: { duration: 0.22, ease: "easeIn" as const } },
   };
 
-  const statusLabel = phase <= 0 ? "ready" : phase === 1 ? "reading notes…" : "pack generated";
+  const statusLabel = phase <= 0 ? t("landing.preview.ready") : phase === 1 ? t("landing.preview.readingNotes") : t("landing.preview.packGenerated");
 
   return (
     <MotionConfig reducedMotion="user">
@@ -187,7 +190,7 @@ function AppPreview() {
             <span key={i} className="h-2.5 w-2.5 rounded-full" style={{ background: S.border }} />
           ))}
         </div>
-        <span className="text-xs font-medium" style={{ color: S.muted }}>stydra — new pack</span>
+        <span className="text-xs font-medium" style={{ color: S.muted }}>{t("landing.preview.newPack")}</span>
         <span className="ml-auto text-[11px] font-mono px-2 py-0.5 rounded-md transition-colors duration-500 overflow-hidden"
           style={{ background: phase >= 2 ? TINT : "transparent", border: `1px solid ${phase >= 2 ? TINT_BORDER : S.border}`, color: phase >= 2 ? S.primary : S.muted }}>
           <AnimatePresence mode="wait" initial={false}>
@@ -205,12 +208,12 @@ function AppPreview() {
           /* Phase 0–1: notes box */
           <motion.div key="notes" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
             <div className="rounded-xl p-4" style={{ background: S.bg, border: `1px solid ${phase === 1 ? TINT_BORDER : S.border}`, transition: "border-color 0.5s" }}>
-              <p className="text-[11px] font-medium uppercase tracking-wider mb-2" style={{ color: S.muted }}>Your notes</p>
+              <p className="text-[11px] font-medium uppercase tracking-wider mb-2" style={{ color: S.muted }}>{t("landing.preview.yourNotes")}</p>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.p key={phase === 0 ? "raw" : "processing"} className="text-xs leading-relaxed"
                   style={{ color: phase === 1 ? S.muted : S.text }}
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-                  {phase === 0 ? "The French Revolution began in 1789 as a period of radical political and societal change in France…" : "Notes processed — building your pack"}
+                  {phase === 0 ? t("landing.preview.notesSample") : t("landing.preview.notesProcessed")}
                 </motion.p>
               </AnimatePresence>
             </div>
@@ -220,7 +223,7 @@ function AppPreview() {
           <motion.div key="guide" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
             <div className="flex items-center gap-2 mb-3">
               <ListChecks size={14} color="var(--primary)" />
-              <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>Study guide</p>
+              <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>{t("landing.preview.studyGuide")}</p>
             </div>
             <div className="space-y-2">
               {steps.slice(0, stepCount).map((item, i) => (
@@ -244,7 +247,7 @@ function AppPreview() {
           <motion.div key="cards" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
             <div className="flex items-center gap-2 mb-3">
               <Brain size={14} color="var(--primary)" />
-              <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>Flashcards · {cardCount}/4</p>
+              <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>{t("landing.preview.flashcards")} · {cardCount}/4</p>
             </div>
             <div className="grid grid-cols-2 gap-2 mb-2">
               {cards.slice(0, cardCount).map((card, i) => (
@@ -261,7 +264,7 @@ function AppPreview() {
                 initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ type: "spring", stiffness: 280, damping: 22 }}>
                 <Check size={14} weight="bold" color="var(--primary)" />
-                <p className="text-xs" style={{ color: S.accent }}>Pack saved — quiz &amp; review schedule ready</p>
+                <p className="text-xs" style={{ color: S.accent }}>{t("landing.preview.packSaved")}</p>
               </motion.div>
             )}
           </motion.div>
@@ -274,17 +277,18 @@ function AppPreview() {
 
 // ── COMPARISON TABLE ──────────────────────────────────────────────
 function ComparisonTable() {
+  const { t } = useI18n();
   const rows: [string, boolean, boolean, boolean, boolean][] = [
-    ["Wrong-answer explanations", true, false, false, false],
-    ["AI tutor trained on your notes", true, false, false, false],
-    ["Weak-spots drilling", true, false, false, false],
-    ["Spaced repetition + due cards", true, false, true, false],
-    ["Personalised study plan", true, false, false, false],
-    ["AI study guide generation", true, true, false, false],
-    ["Photo problem solver", true, false, false, true],
-    ["Audio recaps", true, false, false, false],
-    ["Streaks, XP & leaderboard", true, false, false, false],
-    ["Free to start", true, true, true, true],
+    [t("landing.comparison.r1"), true, false, false, false],
+    [t("landing.comparison.r2"), true, false, false, false],
+    [t("landing.comparison.r3"), true, false, false, false],
+    [t("landing.comparison.r4"), true, false, true, false],
+    [t("landing.comparison.r5"), true, false, false, false],
+    [t("landing.comparison.r6"), true, true, false, false],
+    [t("landing.comparison.r7"), true, false, false, true],
+    [t("landing.comparison.r8"), true, false, false, false],
+    [t("landing.comparison.r9"), true, false, false, false],
+    [t("landing.comparison.r10"), true, true, true, true],
   ];
   const Cell = ({ on, hero }: { on: boolean; hero?: boolean }) => (
     <td className="px-4 py-3.5 text-center" style={hero ? { background: TINT } : undefined}>
@@ -301,7 +305,7 @@ function ComparisonTable() {
         <table className="w-full min-w-[560px]">
           <thead>
             <tr style={{ background: S.surface }}>
-              <th className="text-left px-4 py-4 text-xs font-medium uppercase tracking-wider" style={{ color: S.muted }}>Capability</th>
+              <th className="text-left px-4 py-4 text-xs font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("landing.comparison.capability")}</th>
               <th className="px-4 py-4 text-sm font-semibold" style={{ color: S.primary, background: TINT }}>Stydra</th>
               <th className="px-4 py-4 text-sm font-medium" style={{ color: S.muted }}>Turbo AI</th>
               <th className="px-4 py-4 text-sm font-medium" style={{ color: S.muted }}>Anki</th>
@@ -321,44 +325,46 @@ function ComparisonTable() {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs" style={{ color: S.muted }}>Based on publicly listed features, June 2026.</p>
+      <p className="mt-3 text-xs" style={{ color: S.muted }}>{t("landing.comparison.note")}</p>
     </div>
   );
 }
 
-const plans = [
+type TFn = (key: string, vars?: Record<string, string | number>) => string;
+
+const buildPlans = (t: TFn) => [
   {
-    name: "Free", price: "$0", period: "forever", desc: "Everything you need to try the system.", href: "/auth",
-    features: ["3 packs per month", "10 flashcards per pack", "Study guide + key concepts", "Spaced-repetition reviews", "Knowledge map, XP & streaks"],
-    cta: "Get started", highlight: false, trial: null,
+    name: t("landing.pricing.freeName"), price: "$0", period: t("landing.pricing.forever"), desc: t("landing.pricing.freeDesc"), href: "/auth",
+    features: [t("landing.pricing.freeF1"), t("landing.pricing.freeF2"), t("landing.pricing.freeF3"), t("landing.pricing.freeF4"), t("landing.pricing.freeF5")],
+    cta: t("landing.pricing.freeCta"), highlight: false, trial: null as string | null,
   },
   {
     // Signup first — upgrades happen in-app so the purchase is tied to the
     // account and the webhook can set the plan automatically.
-    name: "Pro", price: "$7.99", period: "per month", desc: "The full study system, for one exam season or all of them.", href: "/auth",
-    features: ["10 packs per month", "25 flashcards per pack", "AI tutor on every page", "Quiz mode with explanations", "Deep-dive articles", "Friends & leaderboard", "Share packs publicly"],
-    cta: "Start free trial", highlight: true, trial: "1-day free trial",
+    name: t("landing.pricing.proName"), price: "$7.99", period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"), href: "/auth",
+    features: [t("landing.pricing.proF1"), t("landing.pricing.proF2"), t("landing.pricing.proF3"), t("landing.pricing.proF4"), t("landing.pricing.proF5"), t("landing.pricing.proF6"), t("landing.pricing.proF7")],
+    cta: t("landing.pricing.proCta"), highlight: true, trial: t("landing.pricing.proTrial") as string | null,
   },
   {
-    name: "Max", price: "$24.99", period: "per month", desc: "Zero limits, every feature, first in line.", href: "/auth",
-    features: ["Everything in Pro — unlimited", "Unlimited packs & flashcards", "Audio recaps (exclusive)", "Premium voice, coming soon", "Priority AI generation", "First access to new features", "Priority support"],
-    cta: "Start free trial", highlight: false, trial: "2-day free trial",
+    name: t("landing.pricing.maxName"), price: "$24.99", period: t("landing.pricing.perMonth"), desc: t("landing.pricing.maxDesc"), href: "/auth",
+    features: [t("landing.pricing.maxF1"), t("landing.pricing.maxF2"), t("landing.pricing.maxF3"), t("landing.pricing.maxF4"), t("landing.pricing.maxF5"), t("landing.pricing.maxF6"), t("landing.pricing.maxF7")],
+    cta: t("landing.pricing.maxCta"), highlight: false, trial: t("landing.pricing.maxTrial") as string | null,
   },
 ];
 
-const testimonials = [
-  { name: "Maya R.", role: "Pre-med, sophomore", quote: "I went from cramming the night before to actually understanding the material. My orgo grade jumped a full letter." },
-  { name: "Devon K.", role: "CS major", quote: "The AI tutor knows my decks and quizzes me instead of just handing over answers. I haven't found anything else that does this." },
-  { name: "Priya S.", role: "High school senior", quote: "Snap a math problem, get a hint first. It made me actually think it through. Other apps just give you the answer." },
-  { name: "Liam T.", role: "Law student", quote: "I turned 80 pages of case notes into flashcards and an audio recap I listen to on the train. It feels illegal how good this is." },
+const buildTestimonials = (t: TFn) => [
+  { name: t("landing.testimonials.n1"), role: t("landing.testimonials.r1"), quote: t("landing.testimonials.q1") },
+  { name: t("landing.testimonials.n2"), role: t("landing.testimonials.r2"), quote: t("landing.testimonials.q2") },
+  { name: t("landing.testimonials.n3"), role: t("landing.testimonials.r3"), quote: t("landing.testimonials.q3") },
+  { name: t("landing.testimonials.n4"), role: t("landing.testimonials.r4"), quote: t("landing.testimonials.q4") },
 ];
 
-const faqs = [
-  { q: "Is Stydra really free?", a: "Yes. The Free plan lets you create study packs with flashcards, step-by-step guides, quizzes, XP and streaks — no credit card, ever. You only upgrade if you want more packs and the advanced tools." },
-  { q: "How is this different from Quizlet or Anki?", a: "Quizlet makes you build cards by hand and Anki has a brutal learning curve. Stydra generates everything from your notes in seconds — flashcards, guides, quizzes — with built-in spaced repetition, an AI tutor that knows your material, and an interface that actually feels good to use." },
-  { q: "Will it work for my subject?", a: "Any subject. Paste your notes, upload a PDF, or drop a YouTube lecture link — biology, calculus, law, languages, history, you name it. If you can study it, Stydra can build a pack for it." },
-  { q: "Can I cancel anytime?", a: "Anytime, in one click, no questions asked. Pro starts with a 1-day free trial and Max with a 2-day free trial, so you can try everything before you pay." },
-  { q: "Is my data private?", a: "Your notes and packs belong to you. Everything is secured per-account and is never shared or sold." },
+const buildFaqs = (t: TFn) => [
+  { q: t("landing.faq.q1"), a: t("landing.faq.a1") },
+  { q: t("landing.faq.q2"), a: t("landing.faq.a2") },
+  { q: t("landing.faq.q3"), a: t("landing.faq.a3") },
+  { q: t("landing.faq.q4"), a: t("landing.faq.a4") },
+  { q: t("landing.faq.q5"), a: t("landing.faq.a5") },
 ];
 
 const SUBJECTS = ["Biology", "Calculus", "Organic Chemistry", "World History", "Spanish", "Physics", "Psychology", "Economics", "Anatomy", "Statistics", "Law", "Computer Science", "Literature", "Neuroscience", "Philosophy", "Accounting", "MCAT prep", "Microbiology"];
@@ -366,6 +372,10 @@ const SUBJECTS = ["Biology", "Calculus", "Organic Chemistry", "World History", "
 type Plan = "free" | "pro" | "max";
 
 export default function Home() {
+  const { t, locale } = useI18n();
+  const plans = buildPlans(t);
+  const testimonials = buildTestimonials(t);
+  const faqs = buildFaqs(t);
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [plan, setPlan] = useState<Plan>("free");
   const [userId, setUserId] = useState<string | null>(null);
@@ -454,19 +464,19 @@ export default function Home() {
   const dailyGoal = Math.max(10, reviewedToday + dueCount);
   const goalProgress = Math.min(100, Math.round((reviewedToday / dailyGoal) * 100));
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const dateStr = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
+  const dateStr = new Date().toLocaleDateString(locale === "si" ? "si-LK" : "en-US", { weekday: "long", month: "long", day: "numeric" });
 
   // ── Logged-in home ───────────────────────────────────────────────
   const TOOLKIT = [
-    { href: "/dashboard", icon: Books, title: "My packs", desc: "Every pack you\u2019ve built, ready to review.", access: "free" },
-    { href: "/knowledge", icon: MapTrifold, title: "Knowledge map", desc: "Everything you\u2019ve learned, in one view.", access: "free" },
-    { href: "/notes", icon: Microphone, title: "Live notes", desc: "Record a lecture, get flashcards back.", access: "free" },
-    { href: "#ai-tutor", icon: ChatCircleDots, title: "AI tutor", desc: "A tutor that knows all your packs.", access: "pro" },
-    { href: "/deepdive", icon: Flask, title: "Deep dive", desc: "Expert-level articles on any topic.", access: "pro" },
-    { href: "/friends", icon: Users, title: "Friends", desc: "Study together, keep each other honest.", access: "pro" },
-    { href: "/leaderboard", icon: Trophy, title: "Leaderboard", desc: "Friendly competition, ranked by XP.", access: "pro" },
-    { href: "/podcast", icon: Headphones, title: "Podcast recap", desc: "Your notes as a 2-minute audio recap.", access: "max" },
+    { href: "/dashboard", icon: Books, title: t("home.tkPacksTitle"), desc: t("home.tkPacksDesc"), access: "free" },
+    { href: "/knowledge", icon: MapTrifold, title: t("home.tkKnowledgeTitle"), desc: t("home.tkKnowledgeDesc"), access: "free" },
+    { href: "/notes", icon: Microphone, title: t("home.tkNotesTitle"), desc: t("home.tkNotesDesc"), access: "free" },
+    { href: "#ai-tutor", icon: ChatCircleDots, title: t("home.tkTutorTitle"), desc: t("home.tkTutorDesc"), access: "pro" },
+    { href: "/deepdive", icon: Flask, title: t("home.tkDeepDiveTitle"), desc: t("home.tkDeepDiveDesc"), access: "pro" },
+    { href: "/friends", icon: Users, title: t("home.tkFriendsTitle"), desc: t("home.tkFriendsDesc"), access: "pro" },
+    { href: "/leaderboard", icon: Trophy, title: t("home.tkLeaderboardTitle"), desc: t("home.tkLeaderboardDesc"), access: "pro" },
+    { href: "/podcast", icon: Headphones, title: t("home.tkPodcastTitle"), desc: t("home.tkPodcastDesc"), access: "max" },
   ];
 
   function canAccess(access: string) {
@@ -478,10 +488,10 @@ export default function Home() {
 
   if (loggedIn) {
     const quickActions = [
-      { href: "/upload", icon: NotePencil, label: "New pack" },
-      { href: "/review", icon: Lightning, label: "Daily review" },
-      { href: "/weak-spots", icon: Target, label: "Weak spots" },
-      { href: "/solve", icon: Camera, label: "Photo solver" },
+      { href: "/upload", icon: NotePencil, label: t("home.qaNewPack") },
+      { href: "/review", icon: Lightning, label: t("home.qaDailyReview") },
+      { href: "/weak-spots", icon: Target, label: t("home.qaWeakSpots") },
+      { href: "/solve", icon: Camera, label: t("home.qaPhotoSolver") },
     ];
     return (
       <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -501,17 +511,17 @@ export default function Home() {
           <div className="flex items-center gap-3">
             <div className="hidden sm:block rounded-full px-3 py-1 text-xs font-medium"
               style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-              {plan === "free" ? "Free" : plan === "pro" ? "Pro" : "Max"}
+              {plan === "free" ? t("common.free") : plan === "pro" ? "Pro" : "Max"}
             </div>
             <Link href="/profile" className="hidden sm:block btn-ghost rounded-full px-4 py-2 text-sm font-medium"
-              style={{ border: `1px solid ${S.border}`, color: S.accent }}>Profile</Link>
+              style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.profile")}</Link>
             <Link href="/settings" aria-label="Settings" className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>
               <GearSix size={16} />
             </Link>
             <button onClick={async () => { await supabase.auth.signOut(); setLoggedIn(false); }}
               className="btn-ghost rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap"
-              style={{ border: `1px solid ${S.border}`, color: S.accent }}>Sign out</button>
+              style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.signOut")}</button>
           </div>
         </div>
         </nav>
@@ -536,47 +546,47 @@ export default function Home() {
               style={{ background: "radial-gradient(560px 300px at 8% 0%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 70%)" }} />
             <div className="relative grid lg:grid-cols-[1fr_auto] gap-8 items-center">
               <div>
-                <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>Today</p>
+                <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>{t("home.today")}</p>
                 <h2 className="font-display text-2xl sm:text-[2.1rem] font-bold leading-tight" style={{ color: S.text }}>
                   {dueCount > 0
-                    ? `${dueCount} card${dueCount !== 1 ? "s" : ""} ready for review`
+                    ? dueCount === 1 ? t("home.dueHeadingOne") : t("home.dueHeading", { count: dueCount })
                     : packsCount === 0
-                      ? "Build your first study pack"
-                      : "All clear \u2014 you\u2019re ahead"}
+                      ? t("home.firstPackHeading")
+                      : t("home.allClearHeading")}
                 </h2>
                 <p className="mt-3 text-sm sm:text-base max-w-md leading-relaxed" style={{ color: S.muted }}>
                   {dueCount > 0
                     ? streak > 0
-                      ? `Clear them to keep your ${streak}-day streak alive \u2014 it takes about ${Math.max(2, Math.ceil(dueCount / 6))} minutes.`
-                      : "Clear today\u2019s queue and start a new streak."
+                      ? t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
+                      : t("home.dueNoStreakSub")
                     : packsCount === 0
-                      ? "Paste your notes and watch Stydra turn them into flashcards, a guide and a quiz."
+                      ? t("home.firstPackSub")
                       : streak > 0
-                        ? "Nothing due right now. Come back tomorrow \u2014 or get ahead with a new pack."
-                        : "Nothing due. Study any pack today to light your streak."}
+                        ? t("home.aheadStreakSub")
+                        : t("home.aheadNoStreakSub")}
                 </p>
                 <div className="mt-6 flex flex-wrap gap-3">
                   {dueCount > 0 ? (
                     <>
                       <Link href="/review" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        Start review <ArrowRight size={15} weight="bold" />
+                        {t("home.startReview")} <ArrowRight size={15} weight="bold" />
                       </Link>
                       <Link href="/upload" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        + New pack
+                        {t("home.newPackPlus")}
                       </Link>
                     </>
                   ) : (
                     <>
                       <Link href="/upload" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        {packsCount === 0 ? "Create your first pack" : "+ New pack"} <ArrowRight size={15} weight="bold" />
+                        {packsCount === 0 ? t("home.createFirstPack") : t("home.newPackPlus")} <ArrowRight size={15} weight="bold" />
                       </Link>
                       {packsCount > 0 && (
                         <Link href="/dashboard" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                          Browse packs
+                          {t("home.browsePacks")}
                         </Link>
                       )}
                     </>
@@ -588,7 +598,7 @@ export default function Home() {
                   <p className="text-xl font-bold leading-tight" style={{ color: S.text }}>
                     {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{dailyGoal}</span>
                   </p>
-                  <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>reviewed today</p>
+                  <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>{t("home.reviewedToday")}</p>
                 </ProgressRing>
               </div>
             </div>
@@ -606,11 +616,11 @@ export default function Home() {
                 <Books size={20} weight="duotone" color="var(--primary)" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.muted }}>Continue studying</p>
+                <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("home.continueStudying")}</p>
                 <p className="text-sm sm:text-base font-semibold truncate" style={{ color: S.text }}>{lastPack.title}</p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <span className="hidden sm:block text-xs" style={{ color: S.muted }}>{lastPack.cards} cards</span>
+                <span className="hidden sm:block text-xs" style={{ color: S.muted }}>{t("home.cardsLabel", { count: lastPack.cards })}</span>
                 <ArrowRight size={16} color="var(--primary)" className="transition-transform group-hover:translate-x-0.5" />
               </div>
             </Link>
@@ -618,7 +628,7 @@ export default function Home() {
 
           {/* Quick actions */}
           <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4 mt-1" style={{ color: S.muted }}>Quick actions</p>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4 mt-1" style={{ color: S.muted }}>{t("home.quickActions")}</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {quickActions.map((q) => {
               const Icon = q.icon;
@@ -647,22 +657,22 @@ export default function Home() {
           {/* Momentum rail */}
           <aside className="rounded-3xl p-6 flex flex-col gap-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.muted }}>Momentum</p>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.muted }}>{t("home.momentum")}</p>
               <div className="flex items-baseline gap-2">
                 <span className="font-display text-5xl font-bold leading-none" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>
                   {streak}
                 </span>
                 <span className="text-sm font-medium" style={{ color: S.muted }}>
-                  day streak {streak > 0 && <Flame size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
+                  {t("home.dayStreak")} {streak > 0 && <Flame size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
                 </span>
               </div>
               <p className="mt-1.5 text-xs" style={{ color: S.muted }}>
-                {reviewedToday > 0 ? `${reviewedToday} card${reviewedToday !== 1 ? "s" : ""} reviewed today` : "Nothing reviewed yet today"}
+                {reviewedToday > 0 ? t("home.cardsReviewedToday", { count: reviewedToday }) : t("home.nothingReviewed")}
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              {[[packsCount, `pack${packsCount !== 1 ? "s" : ""} built`], [totalCards, `card${totalCards !== 1 ? "s" : ""} created`]].map(([n, label]) => (
+              {[[packsCount, t("home.packsBuilt")], [totalCards, t("home.cardsCreated")]].map(([n, label]) => (
                 <div key={label as string} className="rounded-xl px-3.5 py-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                   <p className="font-display text-xl font-bold leading-tight" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>{n}</p>
                   <p className="text-[11px] mt-0.5" style={{ color: S.muted }}>{label}</p>
@@ -671,7 +681,7 @@ export default function Home() {
             </div>
 
             <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
-              <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>Study activity</p>
+              <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("home.studyActivity")}</p>
               <StudyHeatmap studiedDates={studiedDates} weeks={12} />
             </div>
 
@@ -684,14 +694,14 @@ export default function Home() {
                 <div className="h-full rounded-full" style={{ width: `${lvlProgress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
               </div>
               <p className="mt-2 text-xs" style={{ color: S.muted }}>
-                {nextLevel ? <>{toNext.toLocaleString()} XP to {nextLevel.emoji} {nextLevel.name}</> : "Max level reached"}
+                {nextLevel ? t("home.xpToNext", { xp: toNext.toLocaleString(), level: `${nextLevel.emoji} ${nextLevel.name}` }) : t("home.maxLevel")}
               </p>
             </div>
           </aside>
           </div>{/* end action zone grid */}
 
           {/* Toolkit */}
-          <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.muted }}>Your toolkit</p>
+          <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.muted }}>{t("home.yourToolkit")}</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-10">
             {TOOLKIT.map((item) => {
               const accessible = canAccess(item.access);
@@ -741,7 +751,7 @@ export default function Home() {
                     target="_blank" rel="noopener noreferrer"
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {badge === "Max" && plan === "pro" ? "Switch to Max \u2014 prorated" : `Upgrade to ${badge}`} <ArrowRight size={11} weight="bold" />
+                    {badge === "Max" && plan === "pro" ? t("home.switchToMaxProrated") : t("home.upgradeTo", { badge: badge ?? "" })} <ArrowRight size={11} weight="bold" />
                   </a>
                 </div>
               );
@@ -753,30 +763,30 @@ export default function Home() {
             <div className="rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap"
               style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
               <div>
-                <p className="font-semibold" style={{ color: S.text }}>You&rsquo;re on the Free plan</p>
-                <p className="text-sm mt-0.5" style={{ color: S.muted }}>Unlock the AI tutor, deep dives, friends and audio recaps.</p>
+                <p className="font-semibold" style={{ color: S.text }}>{t("home.planBannerTitle")}</p>
+                <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("home.planBannerSub")}</p>
               </div>
               <div className="flex gap-3 flex-wrap">
                 <a href={proCheckout} target="_blank" rel="noopener noreferrer"
                   className="rounded-full px-4 py-2 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Upgrade to Pro
+                  {t("home.upgradePro")}
                 </a>
                 <a href={maxCheckout} target="_blank" rel="noopener noreferrer"
                   className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  Upgrade to Max
+                  {t("home.upgradeMax")}
                 </a>
               </div>
             </div>
           )}
           {plan === "pro" && (
             <p className="text-xs" style={{ color: S.muted }}>
-              On Pro · want unlimited?{" "}
+              {t("home.onProPrefix")}{" "}
               <a href={portalUrl ?? MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: S.accent }}>
-                Switch to Max from your customer portal
+                {t("home.onProLink")}
               </a>{" "}
-              — the unused part of your month is credited automatically.
+              {t("home.onProSuffix")}
             </p>
           )}
         </main>
@@ -818,17 +828,18 @@ export default function Home() {
             <span className="text-lg font-semibold tracking-tight font-display">Stydra</span>
           </div>
           <div className="hidden md:flex items-center gap-7 text-sm" style={{ color: S.muted }}>
-            <a href="#how" className="transition hover:opacity-70" style={{ color: S.accent }}>How it works</a>
-            <a href="#toolkit" className="transition hover:opacity-70" style={{ color: S.accent }}>Toolkit</a>
-            <a href="#pricing" className="transition hover:opacity-70" style={{ color: S.accent }}>Pricing</a>
-            <a href="#faq" className="transition hover:opacity-70" style={{ color: S.accent }}>FAQ</a>
+            <a href="#how" className="transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.howItWorks")}</a>
+            <a href="#toolkit" className="transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.toolkit")}</a>
+            <a href="#pricing" className="transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.pricing")}</a>
+            <a href="#faq" className="transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.faq")}</a>
           </div>
           <div className="flex items-center gap-3">
+            <LanguageSelector />
             <ThemePicker />
-            <Link href="/auth" className="hidden sm:block text-sm font-medium transition" style={{ color: S.accent }}>Log in</Link>
+            <Link href="/auth" className="hidden sm:block text-sm font-medium transition" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
             <Link href="/auth" className="btn-glow rounded-full px-5 py-2.5 text-sm"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              Get started
+              {t("landing.nav.getStarted")}
             </Link>
           </div>
         </div>
@@ -865,23 +876,21 @@ export default function Home() {
           <motion.div className="lg:col-span-7" style={parallaxOn ? { y: heroTextY } : undefined}>
             <Reveal>
               <p className="text-xs font-medium uppercase tracking-[0.2em] mb-6" style={{ color: S.primary }}>
-                The AI study workspace
+                {t("landing.hero.eyebrow")}
               </p>
             </Reveal>
 
             <Reveal delay={70}>
               <h1 className="font-display text-[2.75rem] leading-[1.02] sm:text-6xl lg:text-[4.5rem] font-bold" style={{ color: S.text }}>
-                Stop re-reading.
+                {t("landing.hero.titleLine1")}
                 <br />
-                Start <span className="text-gradient">remembering.</span>
+                {t("landing.hero.titleStart")}<span className="text-gradient">{t("landing.hero.titleHighlight")}</span>
               </h1>
             </Reveal>
 
             <Reveal delay={150}>
               <p className="mt-6 text-base sm:text-lg leading-relaxed max-w-[36rem] text-pretty" style={{ color: S.muted }}>
-                Paste your notes, a PDF or a YouTube lecture and watch flashcards, quizzes, a study guide
-                and an audio recap build in seconds. Stydra explains what you get wrong and schedules your
-                reviews — so it actually sticks for the exam.
+                {t("landing.hero.subtitle")}
               </p>
             </Reveal>
 
@@ -890,18 +899,18 @@ export default function Home() {
                 <Link href="/auth"
                   className="btn-glow inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Start free <ArrowRight size={17} weight="bold" />
+                  {t("landing.hero.ctaPrimary")} <ArrowRight size={17} weight="bold" />
                 </Link>
                 <a href="#how" className="btn-ghost inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base font-medium"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  See how it works
+                  {t("landing.hero.ctaSecondary")}
                 </a>
               </div>
             </Reveal>
 
             <Reveal delay={300}>
               <p className="mt-5 text-xs" style={{ color: S.muted }}>
-                Free plan · No card required · First pack in ~2 minutes
+                {t("landing.hero.reassurance")}
               </p>
             </Reveal>
           </motion.div>
@@ -915,12 +924,12 @@ export default function Home() {
                   <div className="absolute -top-4 -right-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
                     style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1s both" }}>
                     <Timer size={14} color="var(--primary)" />
-                    <p className="text-xs font-medium" style={{ color: S.text }}>~8s to generate</p>
+                    <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.generate")}</p>
                   </div>
                   <div className="absolute -bottom-4 -left-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
                     style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1.3s both" }}>
                     <Flame size={14} weight="fill" color="var(--primary)" />
-                    <p className="text-xs font-medium" style={{ color: S.text }}>12-day streak kept</p>
+                    <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.streak")}</p>
                   </div>
                 </>
               )}
@@ -957,20 +966,20 @@ export default function Home() {
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
           <div className="lg:col-span-4">
             <Reveal>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>How it works</p>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.how.eyebrow")}</p>
               <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-                From paste to exam-ready in three steps.
+                {t("landing.how.title")}
               </h2>
               <p className="mt-4 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
-                No deck-building, no setup, no learning curve. The system does the planning — you just show up and review.
+                {t("landing.how.desc")}
               </p>
             </Reveal>
           </div>
           <div className="lg:col-span-8">
             {[
-              { n: "01", icon: ClipboardText, title: "Paste anything", desc: "Lecture notes, textbook pages, a PDF, a YouTube lecture link. Stydra reads it all." },
-              { n: "02", icon: Lightning, title: "Your pack builds itself", desc: "A step-by-step study guide, key concepts and 20 flashcards — generated in about eight seconds." },
-              { n: "03", icon: CalendarCheck, title: "Review on schedule", desc: "Spaced repetition resurfaces each card right before you'd forget it. Daily review tells you exactly what's due." },
+              { n: "01", icon: ClipboardText, title: t("landing.how.step1Title"), desc: t("landing.how.step1Desc") },
+              { n: "02", icon: Lightning, title: t("landing.how.step2Title"), desc: t("landing.how.step2Desc") },
+              { n: "03", icon: CalendarCheck, title: t("landing.how.step3Title"), desc: t("landing.how.step3Desc") },
             ].map((s, i) => {
               const Icon = s.icon;
               return (
@@ -996,9 +1005,9 @@ export default function Home() {
       <section id="toolkit" className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20">
         <Reveal>
           <div className="max-w-2xl mb-12">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>The toolkit</p>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.toolkit.eyebrow")}</p>
             <h2 className="font-display text-3xl sm:text-5xl font-bold leading-tight" style={{ color: S.text }}>
-              Six tools. One system.<br />Built to make things stick.
+              {t("landing.toolkit.title")}
             </h2>
           </div>
         </Reveal>
@@ -1011,16 +1020,15 @@ export default function Home() {
               <div className="flex-1">
                 <div className="flex items-center gap-2.5 mb-3">
                   <Target size={20} weight="duotone" color="var(--primary)" />
-                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>Daily review that plans itself</h3>
+                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.reviewTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed max-w-sm" style={{ color: S.muted }}>
-                  Every card you rate is rescheduled with spaced repetition. Open the app and it tells you exactly
-                  which cards are due today — across every subject at once.
+                  {t("landing.toolkit.reviewDesc")}
                 </p>
               </div>
               {/* mini mock */}
               <div className="rounded-xl p-4 w-full sm:w-56 shrink-0" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>Due today</p>
+                <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("landing.toolkit.dueToday")}</p>
                 {[["Orgo Ch. 4", 8], ["Microecon", 5], ["Spanish vocab", 3]].map(([t, n]) => (
                   <div key={t as string} className="flex items-center justify-between py-2" style={{ borderTop: `1px solid ${S.border}` }}>
                     <span className="text-xs" style={{ color: S.text }}>{t}</span>
@@ -1028,7 +1036,7 @@ export default function Home() {
                   </div>
                 ))}
                 <div className="mt-3 rounded-lg py-2 text-center text-xs font-semibold" style={{ background: S.primary, color: S.primaryDark }}>
-                  Review 16 cards
+                  {t("landing.toolkit.reviewCards")}
                 </div>
               </div>
             </div>
@@ -1039,10 +1047,10 @@ export default function Home() {
             <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2.5 mb-3">
                 <ChatCircleDots size={20} weight="duotone" color="var(--primary)" />
-                <h3 className="text-lg font-semibold" style={{ color: S.text }}>A tutor that knows your notes</h3>
+                <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.tutorTitle")}</h3>
               </div>
               <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>
-                Not a generic chatbot — it reads your packs and quizzes you back instead of just handing over answers.
+                {t("landing.toolkit.tutorDesc")}
               </p>
               <div className="mt-auto space-y-3">
                 <div className="rounded-xl rounded-br-sm p-3 ml-6" style={{ background: TINT, border: `1px solid ${S.border}` }}>
@@ -1065,10 +1073,10 @@ export default function Home() {
             <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2.5 mb-3">
                 <Brain size={20} weight="duotone" color="var(--primary)" />
-                <h3 className="text-base font-semibold" style={{ color: S.text }}>Quizzes that explain</h3>
+                <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.quizTitle")}</h3>
               </div>
               <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
-                Miss a question and the why is explained instantly — pulled from your own notes, not a generic answer.
+                {t("landing.toolkit.quizDesc")}
               </p>
               <div className="mt-5 space-y-2">
                 <div className="rounded-lg px-3 py-2 text-xs flex items-center justify-between"
@@ -1089,10 +1097,10 @@ export default function Home() {
             <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2.5 mb-3">
                 <Camera size={20} weight="duotone" color="var(--primary)" />
-                <h3 className="text-base font-semibold" style={{ color: S.text }}>Hint-first photo solver</h3>
+                <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.solverTitle")}</h3>
               </div>
               <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
-                Snap a problem and get a nudge before the answer — so you learn the method, not just the result.
+                {t("landing.toolkit.solverDesc")}
               </p>
               <div className="mt-5 rounded-lg p-3" style={{ background: S.bg, border: `1px dashed ${S.border}` }}>
                 <p className="font-mono text-xs" style={{ color: S.text }}>∫ 2x · eˣ² dx = ?</p>
@@ -1109,10 +1117,10 @@ export default function Home() {
             <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2.5 mb-3">
                 <Headphones size={20} weight="duotone" color="var(--primary)" />
-                <h3 className="text-base font-semibold" style={{ color: S.text }}>Audio recaps</h3>
+                <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.audioTitle")}</h3>
               </div>
               <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
-                Any pack becomes a 2-minute spoken recap. Review on the walk to class with your hands in your pockets.
+                {t("landing.toolkit.audioDesc")}
               </p>
               <div className="mt-5 rounded-lg px-3.5 py-3 flex items-center gap-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <div className="h-7 w-7 rounded-full flex items-center justify-center shrink-0 text-[10px]"
@@ -1138,11 +1146,10 @@ export default function Home() {
               <div className="flex-1">
                 <div className="flex items-center gap-2.5 mb-3">
                   <Flame size={20} weight="duotone" color="var(--primary)" />
-                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>Streaks, XP and weak-spot drilling</h3>
+                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.weakspotsTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed max-w-md" style={{ color: S.muted }}>
-                  Every card you miss lands in your mistake journal so you drill exactly what trips you up.
-                  Streaks and a friend leaderboard keep you showing up daily.
+                  {t("landing.toolkit.weakspotsDesc")}
                 </p>
               </div>
               <div className="flex gap-2 shrink-0">
@@ -1165,13 +1172,12 @@ export default function Home() {
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
           <div className="lg:col-span-4">
             <Reveal>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>The difference</p>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.difference.eyebrow")}</p>
               <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-                Other apps generate. Stydra teaches.
+                {t("landing.difference.title")}
               </h2>
               <p className="mt-4 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
-                Dumping flashcards on you is the easy part. The hard part is making sure you remember them on exam day —
-                that&rsquo;s what the rest of the system is for.
+                {t("landing.difference.desc")}
               </p>
             </Reveal>
           </div>
@@ -1179,21 +1185,21 @@ export default function Home() {
             {[
               {
                 icon: ListChecks,
-                title: "Explains every wrong answer",
-                body: "Miss a quiz question and Stydra explains why — pulling from your own notes. You leave understanding it, not just knowing you were wrong.",
-                them: "Most apps mark you wrong and move on.",
+                title: t("landing.difference.row1Title"),
+                body: t("landing.difference.row1Body"),
+                them: t("landing.difference.row1Them"),
               },
               {
                 icon: Target,
-                title: "Remembers what you struggle with",
-                body: "Hard-rated cards are tracked and resurfaced. Overdue reviews appear automatically. You always know exactly what needs work.",
-                them: "Most apps show you the same deck every session.",
+                title: t("landing.difference.row2Title"),
+                body: t("landing.difference.row2Body"),
+                them: t("landing.difference.row2Them"),
               },
               {
                 icon: CalendarCheck,
-                title: "Plans your exam prep",
-                body: "Set your exam date and get a day-by-day schedule built around your actual progress and weak spots.",
-                them: "Most apps generate content and leave the planning to you.",
+                title: t("landing.difference.row3Title"),
+                body: t("landing.difference.row3Body"),
+                them: t("landing.difference.row3Them"),
               },
             ].map((row, i) => {
               const Icon = row.icon;
@@ -1225,9 +1231,9 @@ export default function Home() {
       <section className="relative z-10 mx-auto max-w-5xl px-6 py-20 sm:py-28">
         <Reveal>
           <div className="max-w-2xl mb-10">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>Side by side</p>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.comparison.eyebrow")}</p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-              The features that move your grade.
+              {t("landing.comparison.title")}
             </h2>
           </div>
         </Reveal>
@@ -1238,9 +1244,9 @@ export default function Home() {
       <section className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28">
         <Reveal>
           <div className="max-w-2xl mb-12">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>From students</p>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.testimonials.eyebrow")}</p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-              The old way of studying is over.
+              {t("landing.testimonials.title")}
             </h2>
           </div>
         </Reveal>
@@ -1294,8 +1300,8 @@ export default function Home() {
       <section id="pricing" className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20">
         <Reveal>
           <div className="text-center mb-4">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>Pricing</p>
-            <h2 className="font-display text-3xl sm:text-5xl font-bold text-balance" style={{ color: S.text }}>Start free. Upgrade when it earns it.</h2>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.pricing.eyebrow")}</p>
+            <h2 className="font-display text-3xl sm:text-5xl font-bold text-balance" style={{ color: S.text }}>{t("landing.pricing.title")}</h2>
           </div>
         </Reveal>
 
@@ -1310,7 +1316,7 @@ export default function Home() {
                 }}>
                 {p.highlight && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>Most popular</div>
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>{t("landing.pricing.mostPopular")}</div>
                 )}
                 {/* Fixed-height header block so feature lists start at the same Y across cards */}
                 <div className="sm:min-h-[9.5rem]">
@@ -1323,7 +1329,7 @@ export default function Home() {
                   <div className="mt-3 flex items-end gap-1.5">
                     <span className="font-display text-4xl font-bold" style={{ color: p.highlight ? S.primary : S.text }}>{p.price}</span>
                     <span className="text-sm mb-1 whitespace-nowrap" style={{ color: S.muted }}>
-                      {p.name === "Free" ? "forever" : "/ month"}
+                      {p.period}
                     </span>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>{p.desc}</p>
@@ -1351,9 +1357,8 @@ export default function Home() {
             style={{ border: `1px solid ${S.border}` }}>
             <ShieldCheck size={26} weight="duotone" color="var(--primary)" className="shrink-0" />
             <p className="text-sm leading-relaxed flex-1" style={{ color: S.muted }}>
-              <span style={{ color: S.text, fontWeight: 600 }}>Try it risk-free.</span>{" "}
-              Paid plans start with a free trial and you won&rsquo;t be charged until it ends. Cancel in one
-              click — no emails, no &ldquo;are you sure&rdquo; loops. No card needed for the Free plan.
+              <span style={{ color: S.text, fontWeight: 600 }}>{t("landing.pricing.riskTitle")}</span>{" "}
+              {t("landing.pricing.riskBody")}
             </p>
           </div>
         </Reveal>
@@ -1364,14 +1369,14 @@ export default function Home() {
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
           <div className="lg:col-span-4">
             <Reveal>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>FAQ</p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>Before you ask.</h2>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.faq.eyebrow")}</p>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>{t("landing.faq.title")}</h2>
               <p className="mt-4 text-sm leading-relaxed" style={{ color: S.muted }}>
-                Something else on your mind?{" "}
+                {t("landing.faq.askPrefix")}{" "}
                 <Link href="/feedback" className="underline underline-offset-2 transition hover:opacity-70" style={{ color: S.accent }}>
-                  Ask us directly
+                  {t("landing.faq.askLink")}
                 </Link>{" "}
-                — we read everything.
+                {t("landing.faq.askSuffix")}
               </p>
             </Reveal>
           </div>
@@ -1402,16 +1407,16 @@ export default function Home() {
               style={{ background: "radial-gradient(480px 280px at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)" }} />
             <div className="relative">
               <h2 className="font-display text-3xl sm:text-5xl font-bold leading-tight" style={{ color: S.text }}>
-                Make this your last<br />
-                <span className="text-gradient">cram week ever.</span>
+                {t("landing.finalCta.titleLine1")}<br />
+                <span className="text-gradient">{t("landing.finalCta.titleHighlight")}</span>
               </h2>
               <p className="mx-auto mt-5 max-w-md text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
-                Paste your notes and see your first pack in about two minutes. Free, no card.
+                {t("landing.finalCta.subtitle")}
               </p>
               <div className="mt-9">
                 <Link href="/auth" className="btn-glow inline-flex items-center gap-2 rounded-full px-9 py-4 text-base"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Start studying smarter <ArrowRight size={17} weight="bold" />
+                  {t("landing.finalCta.button")} <ArrowRight size={17} weight="bold" />
                 </Link>
               </div>
             </div>
@@ -1429,32 +1434,32 @@ export default function Home() {
                 <span className="text-base font-semibold tracking-tight font-display">Stydra</span>
               </div>
               <p className="text-sm max-w-xs leading-relaxed" style={{ color: S.muted }}>
-                The AI study workspace that turns your notes into a system — and makes it stick.
+                {t("landing.footer.tagline")}
               </p>
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider mb-4" style={{ color: S.muted }}>Product</p>
+              <p className="text-xs font-medium uppercase tracking-wider mb-4" style={{ color: S.muted }}>{t("landing.footer.product")}</p>
               <div className="space-y-2.5 text-sm">
-                <a href="#how" className="block transition hover:opacity-70" style={{ color: S.accent }}>How it works</a>
-                <a href="#toolkit" className="block transition hover:opacity-70" style={{ color: S.accent }}>Toolkit</a>
-                <a href="#pricing" className="block transition hover:opacity-70" style={{ color: S.accent }}>Pricing</a>
-                <a href="#faq" className="block transition hover:opacity-70" style={{ color: S.accent }}>FAQ</a>
-                <Link href="/feedback" className="block transition hover:opacity-70" style={{ color: S.accent }}>Feedback</Link>
+                <a href="#how" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.howItWorks")}</a>
+                <a href="#toolkit" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.toolkit")}</a>
+                <a href="#pricing" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.pricing")}</a>
+                <a href="#faq" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.faq")}</a>
+                <Link href="/feedback" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.footer.feedback")}</Link>
               </div>
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider mb-4" style={{ color: S.muted }}>Account &amp; legal</p>
+              <p className="text-xs font-medium uppercase tracking-wider mb-4" style={{ color: S.muted }}>{t("landing.footer.accountLegal")}</p>
               <div className="space-y-2.5 text-sm">
-                <Link href="/auth" className="block transition hover:opacity-70" style={{ color: S.accent }}>Log in</Link>
-                <Link href="/auth" className="block transition hover:opacity-70" style={{ color: S.accent }}>Get started</Link>
-                <Link href="/privacy" className="block transition hover:opacity-70" style={{ color: S.accent }}>Privacy</Link>
-                <Link href="/terms" className="block transition hover:opacity-70" style={{ color: S.accent }}>Terms</Link>
+                <Link href="/auth" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
+                <Link href="/auth" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.getStarted")}</Link>
+                <Link href="/privacy" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.footer.privacy")}</Link>
+                <Link href="/terms" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.footer.terms")}</Link>
               </div>
             </div>
           </div>
           <div className="mt-12 pt-6 flex items-center justify-between flex-wrap gap-3" style={{ borderTop: `1px solid ${S.border}` }}>
-            <p className="text-xs" style={{ color: S.muted }}>© 2026 Stydra. All rights reserved.</p>
-            <p className="text-xs" style={{ color: S.muted }}>Built for students who want to actually remember.</p>
+            <p className="text-xs" style={{ color: S.muted }}>{t("landing.footer.copyright")}</p>
+            <p className="text-xs" style={{ color: S.muted }}>{t("landing.footer.builtFor")}</p>
           </div>
         </div>
       </footer>

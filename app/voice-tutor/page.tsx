@@ -8,6 +8,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { speak as speakText } from "@/lib/speech";
+import { useI18n } from "@/app/language-provider";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -189,6 +190,7 @@ function VoiceTutorInner() {
   const searchParams = useSearchParams();
   const urlPackId = searchParams.get("pack");
   const isLectureMode = searchParams.get("mode") === "lecture";
+  const { locale, t } = useI18n();
 
   const [packs, setPacks] = useState<Pack[]>([]);
   const [selectedPackId, setSelectedPackId] = useState<number | null>(urlPackId ? Number(urlPackId) : null);
@@ -196,7 +198,7 @@ function VoiceTutorInner() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
   const [lastReply, setLastReply] = useState("");
-  const [statusText, setStatusText] = useState(isLectureMode ? "Starting lecture…" : "Tap the orb to start");
+  const [statusText, setStatusText] = useState(isLectureMode ? t("voiceTutor.startingLecture") : t("voiceTutor.tapToStart"));
   const [active, setActive] = useState(false);
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
   const [packMenuOpen, setPackMenuOpen] = useState(false);
@@ -276,7 +278,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
   const speak = useCallback((text: string) => {
     setPhase("speaking");
     speakText(text, {
-      onStart: () => { setPhase("speaking"); setStatusText(isLectureMode ? "Speak anytime to ask a question or say 'next'" : "Tap orb or speak to interrupt"); },
+      onStart: () => { setPhase("speaking"); setStatusText(isLectureMode ? t("voiceTutor.speakAnytime") : t("voiceTutor.tapToInterrupt")); },
       onEnd: () => { if (activeRef.current) startListening(); },
       onError: () => { if (activeRef.current) startListening(); },
     });
@@ -285,7 +287,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
   // Send message to AI
   const sendToAI = useCallback(async (userText: string) => {
     setPhase("thinking");
-    setStatusText("Thinking…");
+    setStatusText(t("voiceTutor.thinking"));
     setMessages((prev) => [...prev, { role: "user", content: userText }]);
     try {
       const headers = await getAuthHeaders();
@@ -297,16 +299,17 @@ Topics to cover: ${topics}. Begin the lecture now.`;
           packs: selectedPack ? [selectedPack] : [],
           voiceMode: true,
           lectureMode: isLectureMode,
+          language: locale,
         }),
       });
       const data = await res.json();
-      const reply = data.reply ?? "Sorry, I couldn't get a response.";
+      const reply = data.reply ?? t("voiceTutor.noResponse");
       setLastReply(reply);
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       speak(reply);
     } catch {
       setPhase("idle");
-      setStatusText("Something went wrong. Tap to try again.");
+      setStatusText(t("voiceTutor.wentWrong"));
     }
   }, [selectedPack, speak]);
 
@@ -314,7 +317,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
   const startListening = useCallback(() => {
     const w = window as any;
     const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    if (!SR) { setStatusText("Speech recognition not supported in this browser"); return; }
+    if (!SR) { setStatusText(t("voiceTutor.notSupported")); return; }
 
     const rec = new SR();
     rec.lang = "en-US";
@@ -324,7 +327,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
 
     rec.onstart = () => {
       setPhase("listening");
-      setStatusText("Listening…");
+      setStatusText(t("voiceTutor.listening"));
       setTranscript("");
     };
 
@@ -356,7 +359,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       if (e.error === "no-speech" && activeRef.current) {
         startListening();
       } else {
-        setStatusText("Mic error — tap to retry");
+        setStatusText(t("voiceTutor.micError"));
         setPhase("idle");
       }
     };
@@ -373,7 +376,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       window.speechSynthesis?.cancel();
       setActive(false);
       setPhase("idle");
-      setStatusText("Tap the orb to start");
+      setStatusText(t("voiceTutor.tapToStart"));
       setTranscript("");
     } else {
       setActive(true);
@@ -398,9 +401,9 @@ Topics to cover: ${topics}. Begin the lecture now.`;
         <AuroraBackground />
         <div className="relative z-10 text-center space-y-4 px-6">
           <div style={{ fontSize: 48 }}>🎓</div>
-          <h1 className="text-2xl font-bold font-display" style={{ color: S.text }}>Voice Tutor</h1>
-          <p style={{ color: S.muted }}>Voice Tutor is a Pro & Max feature.</p>
-          <Link href="/settings" className="inline-block rounded-full px-6 py-2.5 text-sm font-semibold btn-glow">Upgrade to Pro</Link>
+          <h1 className="text-2xl font-bold font-display" style={{ color: S.text }}>{t("voiceTutor.title")}</h1>
+          <p style={{ color: S.muted }}>{t("voiceTutor.proFeature")}</p>
+          <Link href="/settings" className="inline-block rounded-full px-6 py-2.5 text-sm font-semibold btn-glow">{t("voiceTutor.upgradePro")}</Link>
         </div>
       </div>
     );
@@ -469,7 +472,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
           <NavLogo size={32} />
         </Link>
         <h1 className="text-sm font-semibold font-display" style={{ color: S.muted }}>
-        {isLectureMode ? "📖 Lecture Mode" : "Voice Tutor"}
+        {isLectureMode ? t("voiceTutor.lectureMode") : t("voiceTutor.title")}
       </h1>
         <div style={{ width: 32 }} />
       </nav>
@@ -489,7 +492,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
             <span className="flex items-center gap-1.5 min-w-0">
               <span style={{ fontSize: 13 }}>{selectedPack ? "📚" : "💬"}</span>
               <span className="truncate" style={{ color: selectedPack ? S.text : S.muted }}>
-                {selectedPack ? selectedPack.title : "General — no specific pack"}
+                {selectedPack ? selectedPack.title : t("voiceTutor.generalPack")}
               </span>
             </span>
             <span style={{ color: S.muted, transition: "transform 0.2s", transform: packMenuOpen ? "rotate(180deg)" : "none" }}>▾</span>
@@ -576,7 +579,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
             color: active ? "#F87171" : S.primaryDark,
             border: active ? "1px solid color-mix(in srgb, #F87171 40%, transparent)" : "none",
           }}>
-          {active ? "End session" : "Start talking"}
+          {active ? t("voiceTutor.endSession") : t("voiceTutor.startTalking")}
         </button>
 
         {/* Last exchange */}
@@ -595,7 +598,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                   textAlign: m.role === "user" ? "right" : "left",
                 }}>
                 <p className="text-xs" style={{ color: S.muted, marginBottom: 2 }}>
-                  {m.role === "user" ? "You" : "Tutor"}
+                  {m.role === "user" ? t("leaderboard.you") : t("voiceTutor.tutorLabel")}
                 </p>
                 <p className="text-sm" style={{ color: S.text, lineHeight: 1.5 }}>{m.content}</p>
               </div>

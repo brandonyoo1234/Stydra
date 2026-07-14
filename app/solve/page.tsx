@@ -6,6 +6,7 @@ import { useState, useRef } from "react";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
@@ -82,6 +83,7 @@ function renderText(content: string) {
 }
 
 export default function SolvePage() {
+  const { locale, t } = useI18n();
   const [image, setImage] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>("image/jpeg");
   const [loading, setLoading] = useState(false);
@@ -106,7 +108,7 @@ export default function SolvePage() {
       setSubject(null);
       setProblem(null);
     } catch {
-      setError("Could not load image. Please try a different photo.");
+      setError(t("solve.loadError"));
     }
   }
 
@@ -122,7 +124,7 @@ export default function SolvePage() {
       const res = await fetch("/api/solve", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ imageBase64: image, mimeType }),
+        body: JSON.stringify({ imageBase64: image, mimeType, language: locale }),
       });
 
       const data = await res.json();
@@ -170,15 +172,15 @@ export default function SolvePage() {
         </Link>
         <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          My packs
+          {t("solve.myPacks")}
         </Link>
       </nav>
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-semibold tracking-tight">Problem Solver</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{t("solve.title")}</h1>
           <p className="mt-2" style={{ color: S.muted }}>
-            Upload a photo of any problem. Get a hint first — then reveal the full solution when you're ready.
+            {t("solve.subtitle")}
           </p>
         </div>
 
@@ -198,9 +200,9 @@ export default function SolvePage() {
               onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
               onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
               <div className="text-5xl mb-4">📸</div>
-              <p className="font-medium text-lg" style={{ color: S.text }}>Drop your photo here</p>
-              <p className="text-sm mt-1" style={{ color: S.muted }}>or click to browse your files</p>
-              <p className="text-xs mt-3" style={{ color: S.muted }}>Supports JPG, PNG, WEBP</p>
+              <p className="font-medium text-lg" style={{ color: S.text }}>{t("solve.dropPhoto")}</p>
+              <p className="text-sm mt-1" style={{ color: S.muted }}>{t("solve.orBrowse")}</p>
+              <p className="text-xs mt-3" style={{ color: S.muted }}>{t("solve.supports")}</p>
             </div>
 
             <input ref={fileRef} type="file" accept="image/*" className="hidden"
@@ -212,13 +214,13 @@ export default function SolvePage() {
                 onClick={() => cameraRef.current?.click()}
                 className="w-full rounded-2xl py-4 text-sm font-medium transition sm:hidden"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                📷 Take a photo with camera
+                {t("solve.takePhoto")}
             </button>
 
             <div className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <p className="text-sm font-medium mb-2" style={{ color: S.accent }}>Works with:</p>
+              <p className="text-sm font-medium mb-2" style={{ color: S.accent }}>{t("solve.worksWith")}</p>
               <div className="grid grid-cols-2 gap-2">
-                {["Math equations", "Science problems", "History questions", "Biology diagrams", "Chemistry formulas", "Essay prompts", "Physics problems", "Any subject"].map((s) => (
+                {[t("solve.w1"), t("solve.w2"), t("solve.w3"), t("solve.w4"), t("solve.w5"), t("solve.w6"), t("solve.w7"), t("solve.w8")].map((s) => (
                   <div key={s} className="flex items-center gap-2 text-sm" style={{ color: S.muted }}>
                     <span style={{ color: S.primary }}>✓</span> {s}
                   </div>
@@ -242,14 +244,14 @@ export default function SolvePage() {
                   <span className="flex items-center justify-center gap-2">
                     <span className="h-4 w-4 rounded-full border-2 border-t-transparent animate-spin"
                       style={{ borderColor: S.primaryDark, borderTopColor: "transparent" }} />
-                    Analyzing...
+                    {t("solve.analyzing")}
                   </span>
-                ) : "Analyze problem →"}
+                ) : t("solve.analyzeProblem")}
               </button>
               <button onClick={reset}
                 className="rounded-full px-5 py-3.5 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                ✕ Clear
+                {t("solve.clear")}
               </button>
             </div>
           </div>
@@ -285,11 +287,11 @@ export default function SolvePage() {
             <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2 mb-3">
                 <span className="text-xl">💡</span>
-                <h2 className="font-semibold" style={{ color: S.text }}>Your hint</h2>
+                <h2 className="font-semibold" style={{ color: S.text }}>{t("solve.yourHint")}</h2>
               </div>
               <p className="text-sm leading-relaxed" style={{ color: S.accent }}>{hint}</p>
               <p className="text-xs mt-3" style={{ color: S.muted }}>
-                Think about this first before revealing the solution.
+                {t("solve.thinkFirst")}
               </p>
             </div>
 
@@ -301,13 +303,13 @@ export default function SolvePage() {
                 style={{ border: `1px solid ${S.border}`, color: S.muted }}
                 onMouseEnter={(e) => { e.currentTarget.style.borderColor = S.primary; e.currentTarget.style.color = S.accent; }}
                 onMouseLeave={(e) => { e.currentTarget.style.borderColor = S.border; e.currentTarget.style.color = S.muted; }}>
-                👁 See full solution
+                {t("solve.seeSolution")}
               </button>
             ) : (
               <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center gap-2 mb-4">
                   <span className="text-xl">✅</span>
-                  <h2 className="font-semibold" style={{ color: S.text }}>Full solution</h2>
+                  <h2 className="font-semibold" style={{ color: S.text }}>{t("solve.fullSolution")}</h2>
                 </div>
                 {renderText(solution ?? "")}
               </div>
@@ -317,7 +319,7 @@ export default function SolvePage() {
             <button onClick={reset}
               className="w-full rounded-2xl py-3 text-sm font-medium transition"
               style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-              ↩ Try another problem
+              {t("solve.tryAnother")}
             </button>
           </div>
         )}

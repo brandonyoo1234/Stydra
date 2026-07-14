@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
+import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
   const { errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
-  const { question, chosenAnswer, correctAnswer, flashcards } = await req.json();
+  const { question, chosenAnswer, correctAnswer, flashcards, language } = await req.json();
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
     body: JSON.stringify({
       model: "claude-haiku-4-5-20251001",
       max_tokens: 200,
-      system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Reference the actual content from their notes. Don't start with "I" or repeat the question back. Just explain clearly and move on.`,
+      system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Reference the actual content from their notes. Don't start with "I" or repeat the question back. Just explain clearly and move on.${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
       messages: [
         {
           role: "user",
