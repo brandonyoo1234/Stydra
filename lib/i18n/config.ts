@@ -32,6 +32,25 @@ export const LOCALE_FLAGS: Record<Locale, string> = {
   si: "🇱🇰",
 };
 
+// BCP-47 tags for the Web Speech API (lecture capture in /notes, the voice
+// tutor). The API needs a region, not a bare language code, or Chrome quietly
+// falls back to the OS language and transcribes the wrong thing.
+const SPEECH_LANGS: Record<Locale, string> = {
+  en: "en-US",
+  es: "es-ES",
+  fr: "fr-FR",
+  pt: "pt-BR",
+  de: "de-DE",
+  hi: "hi-IN",
+  zh: "zh-CN",
+  ja: "ja-JP",
+  si: "si-LK",
+};
+
+export function speechLang(locale: Locale): string {
+  return SPEECH_LANGS[locale] ?? SPEECH_LANGS.en;
+}
+
 export function isLocale(value: string | null | undefined): value is Locale {
   return !!value && (LOCALES as readonly string[]).includes(value);
 }

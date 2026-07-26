@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, enforceSolveQuota } from "@/lib/rate-limit";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
@@ -8,6 +8,10 @@ const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
+
+  // Plan quota first — enforceRateLimit logs the usage row this counts.
+  const quotaExceeded = await enforceSolveQuota(req, user.id);
+  if (quotaExceeded) return quotaExceeded;
 
   const limited = await enforceRateLimit(req, user.id, "solve");
   if (limited) return limited;

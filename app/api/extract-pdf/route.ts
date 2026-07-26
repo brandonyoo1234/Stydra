@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { extractText } from "unpdf";
+import { MAX_PDF_BYTES, transcribeScannedPdf } from "@/lib/vision-extract";
+
+// A PDF exported from slides can legitimately be text-light, but under this
+// much text across the whole document it's a scan (or an image-only export) and
+// the text layer is useless.
+const MIN_USEFUL_CHARS = 200;
 
 export async function POST(req: Request) {
-  const { errorResponse } = await requireAuth(req);
+  const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
   try {
@@ -15,13 +22,57 @@ export async function POST(req: Request) {
     }
 
     const buffer = await file.arrayBuffer();
-    const { text } = await extractText(new Uint8Array(buffer), { mergePages: true });
 
-    if (!text || text.trim().length === 0) {
-      return NextResponse.json({ error: "Could not extract text from PDF. Make sure it contains selectable text." }, { status: 400 });
+    let text = "";
+    try {
+      const extracted = await extractText(new Uint8Array(buffer), { mergePages: true });
+      text = (extracted.text ?? "").trim();
+    } catch {
+      // Malformed or encrypted text layer — vision may still read the pages.
+      text = "";
     }
 
-    return NextResponse.json({ text });
+    if (text.length >= MIN_USEFUL_CHARS) {
+      return NextResponse.json({ text });
+    }
+
+    // --- Scanned PDF fallback: read the pages with vision. ---
+    // Costs roughly one vision call per page, so it's rate-limited and only
+    // reached when the free text-layer path produced nothing usable.
+    if (buffer.byteLength > MAX_PDF_BYTES) {
+      return NextResponse.json(
+        {
+          error: `This PDF has no selectable text, so we'd need to read it as images — but it's too large for that. Keep scans under ${Math.floor(MAX_PDF_BYTES / 1024 / 1024)} MB, or upload the pages as photos.`,
+        },
+        { status: 400 },
+      );
+    }
+
+    const limited = await enforceRateLimit(req, user.id, "extract");
+    if (limited) return limited;
+
+    const base64 = Buffer.from(buffer).toString("base64");
+    let visionText = "";
+    try {
+      visionText = await transcribeScannedPdf(base64);
+    } catch (err) {
+      console.error("[extract-pdf] vision fallback failed:", err);
+      return NextResponse.json(
+        { error: "This PDF has no selectable text and we couldn't read it as images. Please try again, or paste the text directly." },
+        { status: 502 },
+      );
+    }
+
+    if (visionText.length < 40) {
+      // Keep whatever the text layer gave us over nothing at all.
+      if (text.length > 0) return NextResponse.json({ text, scanned: true });
+      return NextResponse.json(
+        { error: "We couldn't find any readable text in that PDF. If it's a scan, try a clearer copy or paste the text directly." },
+        { status: 400 },
+      );
+    }
+
+    return NextResponse.json({ text: visionText, scanned: true });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Failed to extract PDF text" }, { status: 500 });

@@ -8,6 +8,22 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 
+/**
+ * Google sign-in is hidden until the provider is actually configured.
+ *
+ * A "Continue with Google" button that errors on every click is worse than no
+ * button at all — it breaks trust at the exact moment someone is signing up. So
+ * this ships OFF and is opt-in via env, rather than commented-out code somebody
+ * has to remember to restore.
+ *
+ * To turn it on: finish step 2 of HANDOFF-CONVERSION.md (create the OAuth client,
+ * put the real client ID + secret into Supabase), then set
+ * NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true in Vercel and redeploy. NEXT_PUBLIC_ vars
+ * are inlined at build time, so a redeploy is required — flipping the variable
+ * alone won't do it.
+ */
+const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
+
 function AuthForm() {
   const { t } = useI18n();
   const [showPassword, setShowPassword] = useState(false);
@@ -16,9 +32,34 @@ function AuthForm() {
   const redirect = searchParams.get("redirect");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState<"login" | "signup" | null>(null);
+  const [loading, setLoading] = useState<"login" | "signup" | "google" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  /**
+   * Google is the fast path: no password to invent and no email-confirmation
+   * round-trip, which is where most student signups were dropping off.
+   * Requires the Google provider to be enabled in the Supabase dashboard.
+   */
+  async function handleGoogle() {
+    setLoading("google");
+    setError(null);
+    setMessage(null);
+    try {
+      const target = redirect && redirect.startsWith("/") && !redirect.startsWith("//")
+        ? redirect
+        : "/";
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}${target}` },
+      });
+      if (oauthError) throw oauthError;
+      // On success the browser navigates to Google — no state to reset.
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("auth.genericError"));
+      setLoading(null);
+    }
+  }
 
   async function handleAuth(action: "login" | "signup") {
     if (!email || !password) {
@@ -40,7 +81,9 @@ function AuthForm() {
       if (signUpData.user && !signUpData.user.email_confirmed_at) {
         setMessage(t("auth.checkEmail"));
       } else {
-        router.push("/onboarding");
+        // Honour ?redirect= on signup too — a visitor arriving from /try has a
+        // pack waiting at /claim and must not be dumped on the generic flow.
+        router.push(redirect ?? "/onboarding");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.genericError"));
@@ -74,7 +117,36 @@ function AuthForm() {
           {t("auth.subtitle")}
         </p>
 
-        <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
+        {GOOGLE_AUTH_ENABLED && (
+          <>
+            <button
+              type="button"
+              disabled={loading !== null}
+              onClick={() => void handleGoogle()}
+              className="mt-8 flex w-full items-center justify-center gap-3 rounded-full px-6 py-3.5 text-sm font-semibold transition disabled:opacity-60 disabled:cursor-not-allowed"
+              style={{ background: "var(--text)", color: "var(--bg)" }}
+            >
+              {/* Google's mark keeps its brand colours on every theme, by design. */}
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden focusable="false">
+                <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.91c1.7-1.57 2.69-3.88 2.69-6.62Z" />
+                <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.91-2.26c-.81.54-1.84.86-3.05.86-2.34 0-4.32-1.58-5.03-3.71H.96v2.34A8.99 8.99 0 0 0 9 18Z" />
+                <path fill="#FBBC05" d="M3.97 10.71a5.41 5.41 0 0 1 0-3.42V4.95H.96a8.99 8.99 0 0 0 0 8.1l3.01-2.34Z" />
+                <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A8.99 8.99 0 0 0 .96 4.95l3.01 2.34C4.68 5.16 6.66 3.58 9 3.58Z" />
+              </svg>
+              {loading === "google" ? t("auth.loggingIn") : t("growth.auth.google")}
+            </button>
+
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1" style={{ background: "var(--border)" }} />
+              <span className="text-xs" style={{ color: "var(--muted)" }}>
+                {t("growth.auth.orEmail")}
+              </span>
+              <div className="h-px flex-1" style={{ background: "var(--border)" }} />
+            </div>
+          </>
+        )}
+
+        <form className={GOOGLE_AUTH_ENABLED ? "space-y-4" : "mt-8 space-y-4"} onSubmit={handleSubmit}>
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
               {t("auth.email")}

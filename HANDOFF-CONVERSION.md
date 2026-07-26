@@ -1,0 +1,262 @@
+# Handoff: the four dashboard steps
+
+Everything in the conversion work is code-complete, typechecked and building.
+
+**Status — updated 2026-07-27:**
+
+| Step | State |
+| --- | --- |
+| 1. `db/anon-try.sql` | ✅ **Done** — run and verified on the Stydra project |
+| 2. Google provider in Supabase | ❌ **Blocked on you** — see below, two real problems |
+| 3. Lemon Squeezy 7-day trial | ✅ **Done** (by you) |
+| 4. Env vars | ✅ **Done** — `ANON_IP_SALT` added to Production |
+
+**None of it is live yet.** All of this work is still uncommitted locally, so
+`/try`, `/claim`, `/vs/turbolearn` and the new upload routes don't exist in
+production until you deploy. The dashboard work above is prep that's now waiting
+on that deploy.
+
+---
+
+## 1. Run `db/anon-try.sql` in Supabase — ✅ DONE
+
+Run on project `mequqarkyuqtqfeqxiva` (Stydra) on 2026-07-27. Verified after the
+fact:
+
+| relname | rls_on | policies | indexes |
+| --- | --- | --- | --- |
+| `anon_try_usage` | `true` | 0 | 3 |
+
+0 policies with RLS on is the intended state — the publishable key can't read or
+write the table at all; only the service role reaches it, server-side. 3 indexes =
+the primary key plus the two the script creates.
+
+The statements were run compacted onto one line each (identical semantics, minus
+the SQL comments) because the dashboard's Monaco editor re-indents pasted
+multi-line SQL. `db/anon-try.sql` remains the source of truth and is idempotent,
+so re-running the file changes nothing.
+
+<details>
+<summary>Original instructions (kept for reference)</summary>
+
+### Run `db/anon-try.sql` in Supabase
+
+**Why:** `/try` is the no-signup demo — the highest-intent entry point on the site.
+It's the only unauthenticated route that spends Anthropic tokens, so it refuses to
+run until it can count attempts. No table → every visitor sees
+*"The demo is temporarily unavailable."*
+
+**Where:** Supabase dashboard → your project → **SQL Editor** → New query.
+
+**What:** paste the whole contents of [db/anon-try.sql](db/anon-try.sql) and Run.
+
+It's idempotent (`create table if not exists`), so running it twice is harmless.
+It creates `anon_try_usage` with RLS on and **no** policies — deliberate: only the
+server's service role touches it. It stores a salted SHA-256 hash of the IP, never
+a raw IP.
+
+**Verify:** open `https://stydra.xyz/try`, click *Use sample notes*, then *Build my
+flashcards*. You should get real flashcards, not the unavailable message.
+
+</details>
+
+---
+
+## 2. Enable the Google provider in Supabase Auth — ❌ BLOCKED
+
+**Why it matters:** [app/auth/page.tsx](app/auth/page.tsx) now leads with a
+"Continue with Google" button. Until the provider genuinely works, that button
+errors — worse than not having it.
+
+I got as far as the provider panel and stopped. Two separate problems, both needing
+you:
+
+### Blocker A — Google Cloud is locked out of your account
+
+`console.cloud.google.com` refuses to open. It redirects to an
+`enable-mfa` interstitial:
+
+> Google Cloud 액세스 차단됨 — as of 5 July 2026 Google Cloud enforces 2-Step
+> Verification (2SV/MFA). Enable it in your Google security settings.
+
+So no OAuth client can be created until you turn on 2-Step Verification for
+brandonyoo3147@gmail.com at
+[myaccount.google.com/security](https://myaccount.google.com/security). That's a
+security setting on your personal account and needs your password, so it isn't
+something I'll do for you. It can take a few minutes to propagate after enabling.
+
+### Blocker B — the provider already holds the wrong credentials
+
+The Google panel is **not** empty. It currently has:
+
+- **Client IDs:** `followup` — not a valid Google client ID at all (real ones look
+  like `1234…-….apps.googleusercontent.com`)
+- **Client Secret:** something is stored
+- **Enable Sign in with Google:** off
+
+Those are leftovers from your **Followup.ai** project — the Cloud Console opened
+straight into GCP project `followupai-500014`, which confirms it. They have to be
+replaced, not just toggled on. I deliberately did not flip the toggle: saving with
+that client ID would give you a live Google button that fails every sign-in.
+
+### One design call worth making
+
+Don't create Stydra's OAuth client inside the `followupai` GCP project. The consent
+screen shows the *project's* app name, so students clicking "Continue with Google"
+on Stydra would see "followupai wants access to your Google Account". Create a
+separate GCP project called Stydra so the consent screen matches the brand.
+
+### What to do, once 2SV is on
+
+1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) →
+   create a **new project** named `Stydra`. Make sure the project picker says
+   Stydra, not followupai.
+2. **APIs & Services → OAuth consent screen**: External, app name `Stydra`, your
+   support email. Basic email+profile scopes need no verification or billing.
+3. **Credentials → Create credentials → OAuth client ID → Web application.**
+4. Under *Authorised redirect URIs* add exactly:
+
+   ```
+   https://mequqarkyuqtqfeqxiva.supabase.co/auth/v1/callback
+   ```
+
+   (I read that off the provider panel, so it's the real value — no need to go
+   hunting for it.)
+5. Back in Supabase → **Authentication → Sign In / Providers → Google**: replace
+   `followup` in *Client IDs* with the new client ID, replace the *Client Secret*,
+   turn **Enable Sign in with Google** on, and Save.
+
+### Already done for you
+
+**URL Configuration is correct** — I checked, nothing to change:
+
+- Site URL: `https://stydra.xyz`
+- Redirect URLs: `https://stydra.xyz/**` and `http://localhost:3000/**`
+
+**Verify:** on `/auth`, click Continue with Google → you should land back on the
+dashboard signed in, and the consent screen should say Stydra.
+
+---
+
+## 3. Turn on the 7-day free trial in Lemon Squeezy — ✅ DONE (by you)
+
+Worth spot-checking once: open a checkout link in a private window and confirm it
+says the first 7 days are free. Instructions kept below for reference.
+
+**Why:** the pricing copy now promises a 7-day free trial on Pro and Max
+(`proTrial` / `maxTrial` in every dictionary). If the trial isn't configured, the
+site is making a promise checkout doesn't keep — the fastest way to lose trust at
+the exact moment someone was about to pay.
+
+**Where:** Lemon Squeezy dashboard → **Store → Products** → your Stydra product →
+edit each **variant**.
+
+Pro and Max are two variants of a single product. You can match them to the
+checkout links in [lib/checkout.ts](lib/checkout.ts):
+
+| Plan | Checkout link ends with |
+| --- | --- |
+| Pro | `863b1269-a3fc-429b-8c0d-90c2b0049fc5` |
+| Max | `45142fc4-e687-4842-aafb-43ed379d5d96` |
+
+**What, for each of the two variants:**
+1. Open the variant → **Pricing** section.
+2. Find **Has a free trial** (Lemon Squeezy labels it "Free trial" / "Include a
+   free trial period") and enable it.
+3. Set the trial length to **7 days**.
+4. Save. Repeat for the other variant.
+
+Leave everything else alone — price, interval, and the variant **names** must keep
+containing the words "Pro" and "Max". The webhook maps plans by matching those
+words in `variant_name`
+([app/api/webhooks/lemonsqueezy/route.ts:22](app/api/webhooks/lemonsqueezy/route.ts:22)),
+so renaming Pro to something like "Standard" would silently stop granting plans.
+
+**No code change needed on my side:** the webhook already treats `on_trial` as a
+live subscription and grants the paid plan
+([route.ts:82](app/api/webhooks/lemonsqueezy/route.ts:82)), and a trial that's
+cancelled before it converts comes through as `subscription_expired` → back to
+free. So trials work the moment you flip the switch.
+
+**Verify:** open a checkout link in a private window — it should say the first 7
+days are free and that you won't be charged today.
+
+---
+
+## 4. Set the missing environment variables in Vercel — ✅ DONE
+
+I compared every `process.env.*` read in the codebase against what's set. Current
+state (`npx vercel env ls`):
+
+**Already set in Production:** `ANTHROPIC_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
+`LEMONSQUEEZY_WEBHOOK_SECRET`, `SUPADATA_API_KEY`, `RESEND_API_KEY`,
+`REMINDERS_FROM`, `CRON_SECRET`, **`ANON_IP_SALT`** (added 2026-07-27).
+
+`ANON_IP_SALT` was generated with `openssl rand -hex 32` and added via
+`vercel env add` so it never passed through a browser field. Vercel stores it as
+Sensitive; nothing needs to read it back. It takes effect on your next deploy —
+until then `/api/try` uses the in-repo fallback salt.
+
+### Still open (optional)
+
+| Variable | Why | Priority |
+| --- | --- | --- |
+| `SUPABASE_SERVICE_ROLE_KEY` **for Preview** | Currently Production-only, so `/try` and share pages are dead on preview deployments. Only matters if you test on preview URLs. I left this alone deliberately — it means copying an existing secret around, which is yours to do. | Optional |
+| `NEXT_PUBLIC_APP_URL` | Only used for links in reminder emails ([lib/reminders.ts:17](lib/reminders.ts:17)), and it already falls back to `https://stydra.xyz`. Nothing to do. | Skip |
+| `REMINDERS_AI` | Optional flag for the reminders cron. Skip unless you're using it. | Skip |
+
+### Local development
+
+Your `.env.local` only has `ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`,
+`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. That's why
+`/try` returns 503 on localhost even after step 1 — it can't reach the metering
+table without the service key. Add `SUPABASE_SERVICE_ROLE_KEY` to `.env.local`
+(Supabase → Settings → API → `service_role`) if you want to test `/try` locally.
+**Never** put that key in any `NEXT_PUBLIC_*` variable or client component.
+
+---
+
+## Then deploy
+
+This is the real remaining gate. None of the new pages or routes exist in
+production yet — they're still uncommitted local changes. Commit, then:
+
+```bash
+npx vercel --prod
+```
+
+After that deploy, `/try` should work end to end in production: the table exists
+(step 1) and `SUPABASE_SERVICE_ROLE_KEY` is already set, so nothing else is
+missing.
+
+Google sign-in is already handled: the button is hidden behind
+`NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` in
+[app/auth/page.tsx](app/auth/page.tsx), so this deploy ships an auth page with no
+broken button on it. When step 2 is finally done, set that variable to `true` in
+Vercel and redeploy — `NEXT_PUBLIC_*` values are inlined at build time, so
+flipping it without a redeploy does nothing.
+
+---
+
+## Not in this checklist, on purpose
+
+These are the growth moves that need *you*, not code — I left them alone as you
+asked:
+
+- Posting in student subreddits / Discords where TurboLearn users complain
+- Getting the first handful of real users so the honest-proof section on the
+  landing page can eventually become real quotes (right now it argues the method,
+  because invented testimonials are both a legal risk and the first thing a
+  sceptical student spots)
+- Recording a 30-second screen capture of a pack being built, for the landing page
+
+## Translations — all 9 locales complete
+
+The new copy in the `growth`, `uploads` and `live` namespaces is now translated in
+every locale (si, es, fr, pt, de, hi, zh, ja), not just falling back to English. A
+parity check confirms 824/824 keys present in each, with `{n}`/`{count}`
+placeholders intact.
+
+`/vs/turbolearn` is deliberately still English-only — it targets English search
+intent, so translating it would work against the page's one job.

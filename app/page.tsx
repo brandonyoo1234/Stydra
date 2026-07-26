@@ -352,13 +352,6 @@ const buildPlans = (t: TFn) => [
   },
 ];
 
-const buildTestimonials = (t: TFn) => [
-  { name: t("landing.testimonials.n1"), role: t("landing.testimonials.r1"), quote: t("landing.testimonials.q1") },
-  { name: t("landing.testimonials.n2"), role: t("landing.testimonials.r2"), quote: t("landing.testimonials.q2") },
-  { name: t("landing.testimonials.n3"), role: t("landing.testimonials.r3"), quote: t("landing.testimonials.q3") },
-  { name: t("landing.testimonials.n4"), role: t("landing.testimonials.r4"), quote: t("landing.testimonials.q4") },
-];
-
 const buildFaqs = (t: TFn) => [
   { q: t("landing.faq.q1"), a: t("landing.faq.a1") },
   { q: t("landing.faq.q2"), a: t("landing.faq.a2") },
@@ -374,7 +367,6 @@ type Plan = "free" | "pro" | "max";
 export default function Home() {
   const { t, locale } = useI18n();
   const plans = buildPlans(t);
-  const testimonials = buildTestimonials(t);
   const faqs = buildFaqs(t);
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [plan, setPlan] = useState<Plan>("free");
@@ -1239,62 +1231,78 @@ export default function Home() {
           </div>
         </Reveal>
         <Reveal delay={100}><ComparisonTable /></Reveal>
+        {/* Internal link into the /vs page — it targets English search intent,
+            so the label stays English rather than going through the dicts. */}
+        {locale === "en" && (
+          <Reveal delay={160}>
+            <p className="mt-6 text-sm">
+              <Link href="/vs/turbolearn" className="underline underline-offset-4" style={{ color: S.primary }}>
+                Read the longer Stydra vs TurboLearn AI comparison →
+              </Link>
+            </p>
+          </Reveal>
+        )}
       </section>
 
-      {/* Testimonials */}
+      {/* Why it works — replaces the old testimonial wall. Stydra has no real
+          users to quote yet, and invented quotes are both a legal risk and the
+          first thing a sceptical student spots. The method is the proof. */}
       <section className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28">
         <Reveal>
           <div className="max-w-2xl mb-12">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.testimonials.eyebrow")}</p>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("growth.proof.eyebrow")}</p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-              {t("landing.testimonials.title")}
+              {t("growth.proof.title")}
             </h2>
           </div>
         </Reveal>
-        {/* Featured quote + supporting three — hierarchy instead of a flat grid */}
+        {/* Featured statement + supporting three — hierarchy instead of a flat grid */}
         <Reveal>
-          <figure className="relative rounded-2xl p-8 sm:p-12 mb-4 overflow-hidden"
+          <div className="relative rounded-2xl p-8 sm:p-12 mb-4 overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="pointer-events-none absolute inset-0" aria-hidden
               style={{ background: "radial-gradient(480px 260px at 6% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%)" }} />
-            <span className="pointer-events-none absolute -top-7 left-6 font-display font-bold select-none" aria-hidden
-              style={{ fontSize: "9rem", lineHeight: 1, color: "color-mix(in srgb, var(--primary) 14%, transparent)" }}>&ldquo;</span>
-            <blockquote className="relative font-display text-xl sm:text-3xl font-medium leading-snug max-w-3xl text-balance" style={{ color: S.text }}>
-              {testimonials[0].quote}
-            </blockquote>
-            <figcaption className="relative mt-7 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
+            <p className="relative font-display text-xl sm:text-3xl font-medium leading-snug max-w-3xl text-balance" style={{ color: S.text }}>
+              {t("growth.proof.statement")}
+            </p>
+            <div className="relative mt-7 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full flex items-center justify-center shrink-0"
                 style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                {testimonials[0].name.charAt(0)}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 3v18M5 8l7-5 7 5M5 8v8l7 5 7-5V8" />
+                </svg>
               </div>
               <div>
-                <p className="text-sm font-semibold" style={{ color: S.text }}>{testimonials[0].name}</p>
-                <p className="text-xs" style={{ color: S.muted }}>{testimonials[0].role}</p>
+                <p className="text-sm font-semibold" style={{ color: S.text }}>{t("growth.proof.attribution")}</p>
+                <p className="text-xs" style={{ color: S.muted }}>{t("growth.proof.attributionSub")}</p>
               </div>
-            </figcaption>
-          </figure>
+            </div>
+          </div>
         </Reveal>
         <div className="grid gap-4 sm:grid-cols-3">
-          {testimonials.slice(1).map((t, i) => (
-            <Reveal key={t.name} delay={80 + i * 70}>
-              <figure className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                <blockquote className="text-sm leading-relaxed flex-1" style={{ color: S.text }}>
-                  &ldquo;{t.quote}&rdquo;
-                </blockquote>
-                <figcaption className="mt-6 flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
-                    style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                    {t.name.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold" style={{ color: S.text }}>{t.name}</p>
-                    <p className="text-xs" style={{ color: S.muted }}>{t.role}</p>
-                  </div>
-                </figcaption>
-              </figure>
+          {[
+            { title: t("growth.proof.c1Title"), body: t("growth.proof.c1Body") },
+            { title: t("growth.proof.c2Title"), body: t("growth.proof.c2Body") },
+            { title: t("growth.proof.c3Title"), body: t("growth.proof.c3Body") },
+          ].map((card, i) => (
+            <Reveal key={card.title} delay={80 + i * 70}>
+              <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <p className="font-display text-base font-semibold mb-2" style={{ color: S.text }}>{card.title}</p>
+                <p className="text-sm leading-relaxed flex-1" style={{ color: S.muted }}>{card.body}</p>
+              </div>
             </Reveal>
           ))}
         </div>
+        {/* Saying "we're new" outright converts better than faking traction. */}
+        <Reveal delay={220}>
+          <div className="mt-8 rounded-2xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center gap-5"
+            style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
+            <p className="text-sm leading-relaxed flex-1" style={{ color: S.text }}>{t("growth.proof.honest")}</p>
+            <Link href="/try" className="btn-ghost rounded-full px-5 py-2.5 text-sm font-semibold shrink-0 text-center">
+              {t("growth.proof.honestCta")}
+            </Link>
+          </div>
+        </Reveal>
       </section>
 
       {/* Pricing */}

@@ -1,0 +1,59 @@
+import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-api";
+import { extractDocx, extractPptx, officeKind } from "@/lib/office-text";
+
+// Purely local parsing (ZIP + XML), no model call — so there's nothing to rate
+// limit here beyond the auth check and a size cap.
+const MAX_BYTES = 25 * 1024 * 1024;
+
+export async function POST(req: Request) {
+  const { errorResponse } = await requireAuth(req);
+  if (errorResponse) return errorResponse;
+
+  try {
+    const formData = await req.formData();
+    const file = formData.get("file") as File | null;
+    if (!file) {
+      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    }
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json(
+        { error: `That file is too large. Keep it under ${MAX_BYTES / 1024 / 1024} MB.` },
+        { status: 400 },
+      );
+    }
+
+    const kind = officeKind(file.type, file.name);
+    if (!kind) {
+      return NextResponse.json(
+        { error: "Unsupported file. Upload a .pptx or .docx (older .ppt/.doc files aren't supported — re-save them from PowerPoint or Word)." },
+        { status: 400 },
+      );
+    }
+
+    const buf = Buffer.from(await file.arrayBuffer());
+
+    let text: string;
+    try {
+      text = kind === "docx" ? extractDocx(buf) : extractPptx(buf);
+    } catch (err) {
+      console.error(`[extract-doc] ${kind} parse failed:`, err);
+      return NextResponse.json(
+        { error: "We couldn't read that file. If it was renamed from an older .ppt or .doc, open it and re-save as .pptx or .docx." },
+        { status: 400 },
+      );
+    }
+
+    if (text.trim().length < 40) {
+      return NextResponse.json(
+        { error: "There's almost no text in that file — if the slides are mostly images, screenshot them and upload as photos instead." },
+        { status: 400 },
+      );
+    }
+
+    return NextResponse.json({ text });
+  } catch (error) {
+    console.error("[extract-doc]", error);
+    return NextResponse.json({ error: "Failed to read that document" }, { status: 500 });
+  }
+}

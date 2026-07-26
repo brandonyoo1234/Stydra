@@ -29,12 +29,32 @@ type GenItem =
 
 type InputMode = "text" | "pdf" | "youtube";
 
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_PHOTOS = 5;
+
+// Browsers are inconsistent about the MIME type they report for Office files
+// (Windows especially often sends ""), so match on the extension too.
+const OFFICE_EXT = /\.(pptx|docx)$/i;
+
+function isDoc(f: File) {
+  return f.type === "application/pdf" || OFFICE_EXT.test(f.name);
+}
+
+/** Which extraction route handles this file. */
+function routeFor(f: File) {
+  if (f.type === "application/pdf") return "/api/extract-pdf";
+  if (OFFICE_EXT.test(f.name)) return "/api/extract-doc";
+  return "/api/extract-image";
+}
+
 export default function UploadPage() {
   const { locale, t } = useI18n();
   const [mode, setMode] = useState<InputMode>("text");
   const [notes, setNotes] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
-  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
+  // two go to different extraction routes.
+  const [docFiles, setDocFiles] = useState<File[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,21 +87,51 @@ export default function UploadPage() {
   }, []);
 
 
-  async function extractFromPdf() {
-    if (!pdfFile) return;
+  /** Validate a drop/browse selection before it becomes state. */
+  function acceptFiles(list: FileList | null) {
+    const picked = Array.from(list ?? []);
+    if (picked.length === 0) return;
+
+    const docs = picked.filter(isDoc);
+    const images = picked.filter((f) => IMAGE_TYPES.includes(f.type) && !isDoc(f));
+
+    if (docs.length > 0 && images.length > 0) {
+      setError(t("uploads.mixedTypes"));
+      return;
+    }
+    if (docs.length === 0 && images.length === 0) {
+      setError(t("uploads.unsupported"));
+      return;
+    }
+    if (images.length > MAX_PHOTOS) {
+      setError(t("uploads.tooMany", { n: MAX_PHOTOS }));
+      return;
+    }
+
+    setError(null);
+    // Merging several documents would have to happen server-side; take the first.
+    setDocFiles(docs.length > 0 ? [docs[0]] : images);
+  }
+
+  async function extractFromFiles() {
+    if (docFiles.length === 0) return;
     setExtracting(true);
     setError(null);
     try {
       const formData = new FormData();
-      formData.append("file", pdfFile);
+      for (const f of docFiles) formData.append("file", f);
       const authHdrs = await getAuthHeaders();
-      const res = await fetch("/api/extract-pdf", { method: "POST", headers: authHdrs, body: formData });
+      const res = await fetch(routeFor(docFiles[0]), {
+        method: "POST",
+        headers: authHdrs,
+        body: formData,
+      });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to extract PDF");
+      if (!res.ok) throw new Error(data.error ?? t("uploads.failed"));
       setNotes(data.text);
       setMode("text");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to extract PDF");
+      setError(err instanceof Error ? err.message : t("uploads.failed"));
     }
     setExtracting(false);
   }
@@ -132,13 +182,10 @@ export default function UploadPage() {
         .gte("created_at", thisMonth.toISOString());
       const used = usedThisMonth ?? 0;
 
+      // Only the free plan has a visible pack cap now — Pro and Max are
+      // unlimited, guarded server-side by the fair-use caps in lib/rate-limit.
       if (userPlan === "free" && used >= 3) {
-        setError("You've used all 3 free packs this month. Upgrade to Pro or Max for more — your existing packs are safe.");
-        return;
-      }
-
-      if (userPlan === "pro" && used >= 10) {
-        setError("You've reached your 10 packs for this month on Pro. Upgrade to Max for unlimited packs.");
+        setError("You've used all 3 free packs this month. Upgrade to Pro for unlimited packs — your existing packs are safe.");
         return;
       }
     }
@@ -254,7 +301,7 @@ export default function UploadPage() {
         </Link>
         <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-          My packs
+          {t("upload.myPacks")}
         </Link>
       </nav>
 
@@ -273,7 +320,7 @@ export default function UploadPage() {
             <div className="flex gap-2 mb-6">
               {([
                 { key: "text", label: t("upload.tabNotes") },
-                { key: "pdf", label: t("upload.tabPdf") },
+                { key: "pdf", label: t("uploads.tabFile") },
                 { key: "youtube", label: t("upload.tabYoutube") },
               ] as const).map((m) => (
                 <button key={m.key} onClick={() => { setMode(m.key); setError(null); }}
@@ -309,34 +356,40 @@ export default function UploadPage() {
               <div>
                 <div onClick={() => fileRef.current?.click()}
                   className="rounded-2xl p-12 text-center cursor-pointer transition"
-                  style={{ background: S.surface, border: `2px dashed ${pdfFile ? S.primary : S.border}` }}
+                  style={{ background: S.surface, border: `2px dashed ${docFiles.length > 0 ? S.primary : S.border}` }}
                   onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const file = e.dataTransfer.files[0];
-                    if (file?.type === "application/pdf") setPdfFile(file);
-                  }}>
-                  <div className="text-4xl mb-3">📄</div>
-                  {pdfFile ? (
+                  onDrop={(e) => { e.preventDefault(); acceptFiles(e.dataTransfer.files); }}>
+                  <div className="text-4xl mb-3">{docFiles[0]?.type.startsWith("image/") ? "🖼️" : "📄"}</div>
+                  {docFiles.length === 1 ? (
                     <>
-                      <p className="font-medium" style={{ color: S.primary }}>{pdfFile.name}</p>
-                      <p className="text-sm mt-1" style={{ color: S.muted }}>{(pdfFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                      <p className="font-medium" style={{ color: S.primary }}>{docFiles[0].name}</p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>{(docFiles[0].size / 1024 / 1024).toFixed(2)} MB</p>
+                    </>
+                  ) : docFiles.length > 1 ? (
+                    <>
+                      <p className="font-medium" style={{ color: S.primary }}>{t("uploads.selectedPhotos", { n: docFiles.length })}</p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>
+                        {(docFiles.reduce((sum, f) => sum + f.size, 0) / 1024 / 1024).toFixed(2)} MB
+                      </p>
                     </>
                   ) : (
                     <>
-                      <p className="font-medium" style={{ color: S.text }}>{t("upload.dropPdf")}</p>
-                      <p className="text-sm mt-1" style={{ color: S.muted }}>{t("upload.orBrowse")}</p>
+                      <p className="font-medium" style={{ color: S.text }}>{t("uploads.dropFile")}</p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>{t("uploads.browseHint")}</p>
                     </>
                   )}
                 </div>
-                <input ref={fileRef} type="file" accept=".pdf" className="hidden"
-                  onChange={(e) => { const file = e.target.files?.[0]; if (file) setPdfFile(file); }} />
-                {pdfFile && (
-                  <button onClick={extractFromPdf} disabled={extracting}
+                <input ref={fileRef} type="file" multiple accept=".pdf,.pptx,.docx,image/jpeg,image/png,image/webp"
+                  className="hidden" onChange={(e) => acceptFiles(e.target.files)} />
+                {docFiles.length > 0 && (
+                  <button onClick={extractFromFiles} disabled={extracting}
                     className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {extracting ? t("upload.extracting") : t("upload.extractGenerate")}
                   </button>
+                )}
+                {extracting && docFiles[0]?.type.startsWith("image/") && (
+                  <p className="mt-3 text-xs" style={{ color: S.muted }}>{t("uploads.readingPhotos")}</p>
                 )}
               </div>
             )}
@@ -507,7 +560,7 @@ export default function UploadPage() {
                   className="text-3xl font-semibold tracking-tight bg-transparent border-none outline-none w-full"
                   style={{ color: S.text }} />
               </div>
-              <button onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setPdfFile(null); setPackId(null); }}
+              <button onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); }}
                 className="rounded-full px-4 py-2 text-sm transition shrink-0 ml-4"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                 + New pack

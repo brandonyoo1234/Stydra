@@ -141,30 +141,22 @@ const en = {
       c4q: "What is chemiosmosis?", c4a: "H+ gradient drives ATP synthase",
     },
     comparison: {
-      eyebrow: "Side by side", title: "The features that move your grade.", note: "Based on publicly listed features, June 2026.",
+      eyebrow: "Side by side", title: "Where Stydra is actually different.",
+      note: "Compared on publicly listed features, July 2026. These tools ship changes constantly — check their own sites for the latest.",
       capability: "Capability",
-      r1: "Wrong-answer explanations",
-      r2: "AI tutor trained on your notes",
-      r3: "Weak-spots drilling",
-      r4: "Spaced repetition + due cards",
-      r5: "Personalised study plan",
-      r6: "AI study guide generation",
-      r7: "Photo problem solver",
-      r8: "Audio recaps",
-      r9: "Streaks, XP & leaderboard",
-      r10: "Free to start",
-    },
-    testimonials: {
-      eyebrow: "From students",
-      title: "The old way of studying is over.",
-      q1: "I went from cramming the night before to actually understanding the material. My orgo grade jumped a full letter.",
-      n1: "Maya R.", r1: "Pre-med, sophomore",
-      q2: "The AI tutor knows my decks and quizzes me instead of just handing over answers. I haven't found anything else that does this.",
-      n2: "Devon K.", r2: "CS major",
-      q3: "Snap a math problem, get a hint first. It made me actually think it through. Other apps just give you the answer.",
-      n3: "Priya S.", r3: "High school senior",
-      q4: "I turned 80 pages of case notes into flashcards and an audio recap I listen to on the train. It feels illegal how good this is.",
-      n4: "Liam T.", r4: "Law student",
+      // Rows 1-4 are honest parity: pretending competitors lack the basics
+      // reads as a lie and costs more trust than it wins. Rows 5-9 are the
+      // genuine differentiators, all of which are built in this repo.
+      r1: "Notes, flashcards & quizzes from your material",
+      r2: "Spaced repetition scheduling",
+      r3: "AI chat over your own notes",
+      r4: "Audio recap of your material",
+      r5: "Free-recall grading — type it from memory, AI marks it",
+      r6: "Explains why your wrong answer was wrong",
+      r7: "Weak-spots session built from cards you missed",
+      r8: "Photo problem solver that hints before it solves",
+      r9: "Live voice tutor conversation",
+      r10: "Study plan built from your exam dates",
     },
     pricing: {
       eyebrow: "Pricing",
@@ -175,10 +167,10 @@ const en = {
       riskTitle: "Try it risk-free.",
       riskBody: "Paid plans start with a free trial and you won't be charged until it ends. Cancel in one click — no emails, no “are you sure” loops. No card needed for the Free plan.",
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
-      freeF1: "3 packs per month", freeF2: "10 flashcards per pack", freeF3: "Study guide + key concepts", freeF4: "Spaced-repetition reviews", freeF5: "Knowledge map, XP & streaks",
-      proName: "Pro", proDesc: "The full study system, for one exam season or all of them.", proCta: "Start free trial", proTrial: "1-day free trial",
-      proF1: "10 packs per month", proF2: "25 flashcards per pack", proF3: "AI tutor on every page", proF4: "Quiz mode with explanations", proF5: "Deep-dive articles", proF6: "Friends & leaderboard", proF7: "Share packs publicly",
-      maxName: "Max", maxDesc: "Zero limits, every feature, first in line.", maxCta: "Start free trial", maxTrial: "2-day free trial",
+      freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes, study guide & key concepts", freeF4: "Spaced repetition, XP & streaks", freeF5: "Share packs with classmates",
+      proName: "Pro", proDesc: "The full study system, for one exam season or all of them.", proCta: "Start free trial", proTrial: "7-day free trial",
+      proF1: "Unlimited study packs", proF2: "25 flashcards per pack", proF3: "AI tutor on every page", proF4: "Quiz mode with explanations", proF5: "Deep-dive articles", proF6: "Live voice tutor", proF7: "Friends & leaderboard",
+      maxName: "Max", maxDesc: "Zero limits, every feature, first in line.", maxCta: "Start free trial", maxTrial: "7-day free trial",
       maxF1: "Everything in Pro — unlimited", maxF2: "Unlimited packs & flashcards", maxF3: "Audio recaps (exclusive)", maxF4: "Premium voice, coming soon", maxF5: "Priority AI generation", maxF6: "First access to new features", maxF7: "Priority support",
     },
     faq: {
@@ -192,9 +184,9 @@ const en = {
       q2: "How is this different from Quizlet or Anki?",
       a2: "Quizlet makes you build cards by hand and Anki has a brutal learning curve. Stydra generates everything from your notes in seconds — flashcards, guides, quizzes — with built-in spaced repetition, an AI tutor that knows your material, and an interface that actually feels good to use.",
       q3: "Will it work for my subject?",
-      a3: "Any subject. Paste your notes, upload a PDF, or drop a YouTube lecture link — biology, calculus, law, languages, history, you name it. If you can study it, Stydra can build a pack for it.",
+      a3: "Any subject. Paste your notes, upload a PDF or lecture slides, photograph a page of handwriting, or drop a YouTube lecture link — biology, calculus, law, languages, history, you name it. If you can study it, Stydra can build a pack for it.",
       q4: "Can I cancel anytime?",
-      a4: "Anytime, in one click, no questions asked. Pro starts with a 1-day free trial and Max with a 2-day free trial, so you can try everything before you pay.",
+      a4: "Anytime, in one click, no questions asked. Pro and Max both start with a 7-day free trial, so you can run a full study week before you pay anything.",
       q5: "Is my data private?",
       a5: "Your notes and packs belong to you. Everything is secured per-account and is never shared or sold.",
     },
@@ -246,6 +238,7 @@ const en = {
     privacyPolicy: "Privacy Policy",
   },
   upload: {
+    myPacks: "My packs",
     heading: "Turn your notes into a study pack",
     headingSub: "Flashcards, study guide, key concepts — generated in seconds.",
     tabNotes: "📝 Paste notes",
@@ -806,6 +799,88 @@ const en = {
     copied: "Copied!",
     dueForReview: "{count} due for review",
   },
+
+  // Live lecture capture hardening (auto-reconnect, transcript autosave).
+  // Optional namespace — see the note on `growth` below.
+  live: {
+    reconnecting: "Mic dropped — reconnecting, keep talking.",
+    micDenied: "Microphone access is blocked. Allow it from the icon in your browser's address bar, then start again.",
+    noMic: "We can't find a microphone. Check it's plugged in and not in use by another app.",
+    restored: "We recovered the transcript from your last session — it was saved on this device.",
+    discard: "Discard",
+    autosaved: "Saved on this device as you speak, so a refresh won't lose it.",
+  },
+
+  // Broadened file upload (photos of handwriting, scanned PDFs, slide decks and
+  // Word documents). Optional namespace — see the note on `growth` below.
+  uploads: {
+    tabFile: "📄 Upload file",
+    dropFile: "Drop a PDF, slides or photos here",
+    browseHint: "PDF, PowerPoint, Word, or photos of your notes — handwriting works",
+    selectedPhotos: "{n} photos selected",
+    readingPhotos: "Reading your photos — this takes a few seconds longer than text.",
+    mixedTypes: "Upload one document, or photos — not both at once.",
+    tooMany: "Up to {n} photos at a time.",
+    unsupported: "Unsupported file. Upload a PDF, .pptx, .docx, or a photo (JPG, PNG, WebP).",
+    failed: "Couldn't read that file.",
+  },
+
+  // Conversion-funnel surfaces added July 2026 (public /try demo, Google
+  // sign-in, honest-proof landing section). Grouped under one namespace and
+  // OPTIONAL in the Dictionary type below, so a locale can adopt these strings
+  // when translated without blocking the build — translate() already falls back
+  // to English per key.
+  growth: {
+    auth: {
+      google: "Continue with Google",
+      orEmail: "or use email",
+    },
+    try: {
+      eyebrow: "Free demo — no account",
+      heading: "Watch it turn your notes into flashcards.",
+      sub: "Paste anything you're studying and get real flashcards in seconds. No signup, no card. Create a free account afterwards if you want to keep them.",
+      label: "Your notes",
+      useSample: "Use sample notes",
+      placeholder: "Paste a few paragraphs — lecture notes, a textbook section, an article…",
+      cta: "Build my flashcards",
+      building: "Building…",
+      noAccount: "No account needed · 3 free demos a day",
+      tapToReveal: "Tap to reveal the answer",
+      buildingTitle: "Building your pack…",
+      writing: "writing…",
+      tooShort: "Add a bit more material — a paragraph or two works best.",
+      failed: "That didn't work. Please try again in a moment.",
+      createAccount: "Create a free account",
+      saveHeading: "Keep this pack — free.",
+      saveBody: "Create a free account and this pack lands in your library, with spaced repetition, quizzes and an AI tutor on top of it.",
+      saveCta: "Save my pack & keep studying",
+      again: "Try other notes",
+      footnote: "This demo writes 6 cards with a fast model. Inside the app, packs are built with a stronger one — more cards, plus a study guide and key concepts.",
+      login: "Log in",
+    },
+    claim: {
+      saving: "Saving your pack…",
+      savingSub: "One moment — putting it in your library.",
+      failed: "We couldn't save that pack.",
+      failedHeading: "That didn't save",
+      buildInstead: "Build a new pack",
+    },
+    proof: {
+      eyebrow: "Why it works",
+      title: "Reading your notes again isn't studying.",
+      statement: "Recognition feels like knowing. It isn't. The thing that reliably moves a grade is pulling the answer out of your own head, being told exactly where you went wrong, and meeting that same gap again a few days later. That loop is the whole product — everything else here exists to serve it.",
+      attribution: "The method — not a marketing claim",
+      attributionSub: "Retrieval practice and spaced repetition, built in",
+      c1Title: "Say it from memory",
+      c1Body: "Recall Mode makes you type the answer in your own words before you see it. The AI marks what you actually got right — no more nodding along to a card you flipped too fast.",
+      c2Title: "Find out why you were wrong",
+      c2Body: "Miss a quiz question and Stydra explains the specific misconception using your own material, not a generic definition.",
+      c3Title: "Meet your weak spots again",
+      c3Body: "Every rating feeds spaced repetition, so the cards you fumbled come back on schedule — and weak-spots sessions drill only those.",
+      honest: "Stydra is new, so you won't find invented five-star reviews on this page. Try it on your own notes and judge it yourself.",
+      honestCta: "Try it free — no account",
+    },
+  },
 } as const;
 
 export default en;
@@ -816,4 +891,15 @@ export default en;
 type DeepStringify<T> = {
   [K in keyof T]: T[K] extends string ? string : DeepStringify<T[K]>;
 };
-export type Dictionary = DeepStringify<typeof en>;
+
+// These namespaces are deliberately OPTIONAL (and partial all the way down):
+// they hold newer copy, and translate() falls back to English per key, so a
+// locale can translate them incrementally instead of all at once. Every other
+// namespace stays mandatory — a locale must cover the core app.
+type DeepPartialStringify<T> = {
+  [K in keyof T]?: T[K] extends string ? string : DeepPartialStringify<T[K]>;
+};
+type OptionalNamespace = "growth" | "uploads" | "live";
+export type Dictionary = DeepStringify<Omit<typeof en, OptionalNamespace>> & {
+  [K in OptionalNamespace]?: DeepPartialStringify<(typeof en)[K]>;
+};

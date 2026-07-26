@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -13,8 +13,18 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
 
-export default function OnboardingPage() {
+/** Only ever redirect to an in-app path — never to a caller-supplied origin. */
+function safeInternalPath(value: string | null): string | null {
+  if (!value) return null;
+  return value.startsWith("/") && !value.startsWith("//") ? value : null;
+}
+
+function Onboarding() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  // Set when the user arrives from /claim: they already have a pack waiting, so
+  // send them to it after the username step instead of the generic "what's next".
+  const next = safeInternalPath(searchParams.get("next"));
   const { t } = useI18n();
   const [username, setUsername] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
@@ -59,6 +69,10 @@ export default function OnboardingPage() {
     });
 
     setSaving(false);
+    if (next) {
+      router.replace(next);
+      return;
+    }
     setStep(2);
   }
 
@@ -231,5 +245,13 @@ export default function OnboardingPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense>
+      <Onboarding />
+    </Suspense>
   );
 }

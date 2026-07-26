@@ -9,6 +9,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { speak as speakText } from "@/lib/speech";
 import { useI18n } from "@/app/language-provider";
+import { speechLang } from "@/lib/i18n/config";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -320,7 +321,8 @@ Topics to cover: ${topics}. Begin the lecture now.`;
     if (!SR) { setStatusText(t("voiceTutor.notSupported")); return; }
 
     const rec = new SR();
-    rec.lang = "en-US";
+    // The tutor answers in the user's language, so it has to listen in it too.
+    rec.lang = speechLang(locale);
     rec.continuous = false;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
@@ -366,7 +368,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
 
     recognitionRef.current = rec;
     try { rec.start(); } catch { /* already started */ }
-  }, [sendToAI]);
+  }, [sendToAI, locale]);
 
   // Toggle session on/off
   const toggleSession = useCallback(() => {

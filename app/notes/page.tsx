@@ -4,14 +4,22 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { speechLang } from "@/lib/i18n/config";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
+
+// Transcript autosave, so a refresh mid-lecture isn't a lost lecture.
+const DRAFT_KEY = "stydra-live-transcript";
+// How long without a result before we assume the recognition session has
+// silently died and rebuild it.
+const STALL_MS = 15_000;
 
 
 export default function LiveNotesPage() {
@@ -29,69 +37,161 @@ export default function LiveNotesPage() {
   const [error, setError] = useState<string | null>(null);
   const [timer, setTimer] = useState(0);
   const [supported, setSupported] = useState(true);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [restored, setRestored] = useState(false);
   const recognitionRef = useRef<any>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const transcriptRef = useRef("");
+  // Intent to keep recording. State can't be read from the recognition event
+  // handlers — they close over the render they were created in — and reading a
+  // stale `recording` there is why auto-restart never fired.
+  const wantRecordingRef = useRef(false);
+  const watchdogRef = useRef<NodeJS.Timeout | null>(null);
+  const lastResultAtRef = useRef(0);
 
   useEffect(() => {
     if (!("webkitSpeechRecognition" in window) && !("SpeechRecognition" in window)) {
       setSupported(false);
     }
+    // A lecture is 50 minutes of unrepeatable audio; a refresh or a crashed tab
+    // must not take it with it.
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved && saved.trim().length > 0) {
+        transcriptRef.current = saved;
+        setTranscript(saved);
+        setRestored(true);
+      }
+    } catch {}
+    return () => {
+      wantRecordingRef.current = false;
+      recognitionRef.current?.abort?.();
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (watchdogRef.current) clearInterval(watchdogRef.current);
+    };
   }, []);
 
-  function startRecording() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-  if (!SpeechRecognition) return;
+  function persistDraft(text: string) {
+    try {
+      if (text.trim()) localStorage.setItem(DRAFT_KEY, text);
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+  }
 
-  const recognition = new SpeechRecognition();
-  recognition.continuous = true;
-  recognition.interimResults = true;
-  recognition.lang = "en-US";
+  /**
+   * Build and start a recognition session. Chrome ends a session on its own
+   * every minute or two (and on any pause in speech), so this gets called
+   * repeatedly for one continuous recording — everything here must be safe to
+   * run again.
+   */
+  function openRecognition() {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
 
-  recognition.onresult = (event: any) => {
-    let interim = "";
-    let final = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const result = event.results[i];
-      if (result.isFinal) {
-        final += result[0].transcript + " ";
-      } else {
-        interim += result[0].transcript;
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = speechLang(locale);
+
+    recognition.onresult = (event: any) => {
+      lastResultAtRef.current = Date.now();
+      setReconnecting(false);
+      let interim = "";
+      let final = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        if (result.isFinal) {
+          final += result[0].transcript + " ";
+        } else {
+          interim += result[0].transcript;
+        }
       }
+      if (final) {
+        transcriptRef.current += final;
+        setTranscript(transcriptRef.current);
+        persistDraft(transcriptRef.current);
+      }
+      setInterimTranscript(interim);
+    };
+
+    recognition.onerror = (event: any) => {
+      const code: string = event?.error ?? "";
+      // Only a permission problem is genuinely fatal. "no-speech" fires during
+      // any quiet stretch of a lecture, and "aborted"/"network" recover on
+      // restart — treating those as fatal is what used to end the recording
+      // silently a minute in.
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        setError(t("live.micDenied"));
+        stopRecording();
+        return;
+      }
+      if (code === "audio-capture") {
+        setError(t("live.noMic"));
+        stopRecording();
+        return;
+      }
+      // Anything else: onend fires next and the restart path handles it.
+      setReconnecting(true);
+    };
+
+    recognition.onend = () => {
+      if (!wantRecordingRef.current) return;
+      // Small delay: restarting synchronously inside onend throws in Safari.
+      setTimeout(() => {
+        if (!wantRecordingRef.current) return;
+        try {
+          recognition.start();
+        } catch {
+          // Already-started or dead instance — build a fresh one.
+          try { openRecognition(); } catch {}
+        }
+      }, 250);
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      // start() on an instance that's already running throws; harmless.
     }
-    if (final) {
-      transcriptRef.current += final;
-      setTranscript(transcriptRef.current);
-    }
-    setInterimTranscript(interim);
-  };
+    recognitionRef.current = recognition;
+  }
 
-  recognition.onerror = () => {
-    setError(t("notes.micError"));
-    stopRecording();
-  };
+  function startRecording() {
+    if (!supported) return;
+    wantRecordingRef.current = true;
+    lastResultAtRef.current = Date.now();
+    setRecording(true);
+    setError(null);
+    setRestored(false);
+    setReconnecting(false);
 
-  recognition.onend = () => {
-    if (recording) recognition.start();
-  };
+    openRecognition();
 
-  recognition.start();
-  recognitionRef.current = recognition;
-  setRecording(true);
-  setError(null);
+    timerRef.current = setInterval(() => setTimer((n) => n + 1), 1000);
 
-  timerRef.current = setInterval(() => {
-    setTimer((t) => t + 1);
-  }, 1000);
-}
+    // Chrome sometimes stops delivering results without firing onend or
+    // onerror — the mic light stays on and nothing gets transcribed. Nothing
+    // reports this, so poll for it and rebuild the session.
+    watchdogRef.current = setInterval(() => {
+      if (!wantRecordingRef.current) return;
+      if (Date.now() - lastResultAtRef.current < STALL_MS) return;
+      setReconnecting(true);
+      lastResultAtRef.current = Date.now();
+      try { recognitionRef.current?.abort?.(); } catch {}
+      openRecognition();
+    }, 5000);
+  }
 
   function stopRecording() {
-    recognitionRef.current?.stop();
+    wantRecordingRef.current = false; // set before stop(), or onend restarts it
+    try { recognitionRef.current?.stop?.(); } catch {}
     recognitionRef.current = null;
     setRecording(false);
+    setReconnecting(false);
     setInterimTranscript("");
     if (timerRef.current) clearInterval(timerRef.current);
+    if (watchdogRef.current) clearInterval(watchdogRef.current);
   }
 
   async function generateFromTranscript() {
@@ -100,9 +200,11 @@ export default function LiveNotesPage() {
     setError(null);
 
     try {
+      // /api/generate verifies the JWT — without these headers every request
+      // here came back 401 and the whole feature looked broken.
       const res = await fetch("/api/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes: transcript, language: locale }),
       });
 
@@ -125,6 +227,8 @@ export default function LiveNotesPage() {
         }).select().single();
         if (savedData) { setPackId(savedData.id); setSaved(true); }
       }
+      // The pack exists now — the local draft has served its purpose.
+      persistDraft("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     }
@@ -142,7 +246,9 @@ export default function LiveNotesPage() {
     setSaved(false);
     setPackId(null);
     setTimer(0);
+    setRestored(false);
     transcriptRef.current = "";
+    persistDraft("");
   }
 
   function formatTime(seconds: number) {
@@ -210,7 +316,9 @@ export default function LiveNotesPage() {
                   <p className="text-2xl font-semibold mb-1" style={{ color: S.primary }}>
                     {formatTime(timer)}
                   </p>
-                  <p className="text-sm mb-6" style={{ color: S.muted }}>{t("notes.recordingInProgress")}</p>
+                  <p className="text-sm mb-6" style={{ color: reconnecting ? "#F59E0B" : S.muted }}>
+                    {reconnecting ? t("live.reconnecting") : t("notes.recordingInProgress")}
+                  </p>
                   <button onClick={stopRecording}
                     className="rounded-full px-8 py-3.5 text-sm font-medium transition"
                     style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
@@ -234,6 +342,18 @@ export default function LiveNotesPage() {
               )}
             </div>
 
+            {/* Recovered draft notice */}
+            {restored && !recording && (
+              <div className="rounded-2xl px-5 py-4 mb-6 flex flex-wrap items-center gap-3"
+                style={{ background: "color-mix(in srgb, var(--primary) 10%, var(--bg))", border: "1px solid color-mix(in srgb, var(--primary) 25%, var(--bg))" }}>
+                <p className="text-sm flex-1" style={{ color: S.text }}>{t("live.restored")}</p>
+                <button onClick={reset} className="rounded-full px-4 py-2 text-xs font-medium"
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                  {t("live.discard")}
+                </button>
+              </div>
+            )}
+
             {/* Live transcript */}
             {(transcript || interimTranscript) && (
               <div className="rounded-2xl p-5 mb-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -244,6 +364,7 @@ export default function LiveNotesPage() {
                   {transcript}
                   <span style={{ color: S.muted }}>{interimTranscript}</span>
                 </p>
+                <p className="mt-4 text-xs" style={{ color: S.muted }}>{t("live.autosaved")}</p>
               </div>
             )}
 

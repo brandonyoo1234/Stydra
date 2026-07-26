@@ -83,10 +83,11 @@ export default function TermsPage() {
           <Section title="5. Subscriptions and Payments">
             <p>Stydra offers the following plans:</p>
             <div style={{ background: "#111D16", border: "1px solid #1E3028", borderRadius: 16, padding: "20px 24px", margin: "16px 0" }}>
-              <PlanRow name="Free" price="$0 / month" features="3 packs, 10 cards per pack, basic features" />
-              <PlanRow name="Pro" price="$7.99 / month" features="10 packs/month, 25 cards per pack, AI tutor, deep dives, sharing" />
+              <PlanRow name="Free" price="$0 / month" features="3 packs/month, 10 cards per pack, quizzes, sharing, 5 problem solves/month" />
+              <PlanRow name="Pro" price="$7.99 / month" features="Unlimited packs, 25 cards per pack, AI tutor, deep dives, 40 problem solves/month" />
               <PlanRow name="Max" price="$24.99 / month" features="Unlimited packs and cards, all Pro features, podcast generation (7/month)" last />
             </div>
+            <p><strong style={{ color: "#F0FDF4" }}>Fair use:</strong> &ldquo;Unlimited&rdquo; plans are subject to reasonable fair-use limits that protect the Service from automated or abusive use. These limits are set well above normal study activity, and ordinary use will not reach them. If you do hit one, you will see a clear message and the limit resets at the start of the next month — contact us if you genuinely need more.</p>
             <p>Payments are processed securely by <strong style={{ color: "#86EFAC" }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>
             <p><strong style={{ color: "#F0FDF4" }}>Billing:</strong> Subscriptions are billed monthly on a recurring basis starting from the date of purchase.</p>
             <p><strong style={{ color: "#F0FDF4" }}>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period. You will continue to have access to paid features until the period ends.</p>

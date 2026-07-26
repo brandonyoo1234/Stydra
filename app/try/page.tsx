@@ -1,0 +1,354 @@
+"use client";
+
+/**
+ * PUBLIC no-signup demo. The whole point: a stranger sees real flashcards built
+ * from their own notes BEFORE hitting an account wall. Every landing CTA used
+ * to go straight to /auth, which asked for trust the product hadn't earned yet.
+ *
+ * Generation goes through /api/try (Haiku, 6 cards, IP + global daily caps).
+ * The result is stashed via lib/pending-pack so /claim can save it to the
+ * account the visitor creates on the way out.
+ */
+
+import Link from "next/link";
+import { useState, useRef, useEffect } from "react";
+import { S } from "@/lib/theme-tokens";
+import { NavLogo } from "@/components/NavLogo";
+import LanguageSelector from "@/components/LanguageSelector";
+import { useI18n } from "@/app/language-provider";
+import { savePendingPack } from "@/lib/pending-pack";
+
+type Flashcard = { question: string; answer: string };
+type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
+
+const SAMPLE = `Photosynthesis converts light energy into chemical energy stored in glucose. It happens in two linked stages inside the chloroplast.
+
+The light-dependent reactions occur in the thylakoid membranes. Chlorophyll absorbs photons, which excite electrons and drive them along the electron transport chain. Water is split (photolysis), releasing oxygen as a by-product and replacing the lost electrons. The energy carried by those electrons pumps protons into the thylakoid space, creating a gradient. As protons flow back out through ATP synthase, ATP is made — this is chemiosmosis. NADP+ is reduced to NADPH.
+
+The Calvin cycle takes place in the stroma and does not need light directly. The enzyme RuBisCO fixes carbon dioxide onto a five-carbon sugar, RuBP. The resulting molecules are reduced using the ATP and NADPH from the light reactions to form G3P, some of which becomes glucose while the rest regenerates RuBP so the cycle can continue.
+
+Three factors can each become the limiting factor: light intensity, carbon dioxide concentration, and temperature. Whichever is in shortest supply caps the overall rate — increasing the others will not help until the limiting factor is addressed.`;
+
+function DemoCard({ card, index }: { card: Flashcard; index: number }) {
+  const { t } = useI18n();
+  const [flipped, setFlipped] = useState(false);
+  return (
+    <button
+      onClick={() => setFlipped((f) => !f)}
+      className="w-full text-left rounded-2xl p-5 transition"
+      style={{
+        background: S.surface,
+        border: `1px solid ${flipped ? S.primary : S.border}`,
+        animation: "splashRise 420ms cubic-bezier(0.16, 1, 0.3, 1) both",
+        animationDelay: `${Math.min(index * 70, 500)}ms`,
+      }}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <p className="text-sm font-medium leading-relaxed" style={{ color: S.text }}>
+          {card.question}
+        </p>
+        <span
+          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider"
+          style={{
+            background: "color-mix(in srgb, var(--primary) 12%, var(--bg))",
+            color: S.primary,
+          }}
+        >
+          {index + 1}
+        </span>
+      </div>
+      {flipped ? (
+        <p className="mt-3 text-sm leading-relaxed" style={{ color: S.accent }}>
+          {card.answer}
+        </p>
+      ) : (
+        <p className="mt-3 text-xs" style={{ color: S.muted }}>
+          {t("growth.try.tapToReveal")}
+        </p>
+      )}
+    </button>
+  );
+}
+
+export default function TryPage() {
+  const { locale, t } = useI18n();
+  const [notes, setNotes] = useState("");
+  const [streaming, setStreaming] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [limitReached, setLimitReached] = useState(false);
+  const [title, setTitle] = useState("");
+  const [cards, setCards] = useState<Flashcard[]>([]);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  // Once a pack exists, keep it available to /claim even if they wander off and
+  // come back through login rather than the button.
+  useEffect(() => {
+    if (done && title && cards.length > 0) savePendingPack({ title, flashcards: cards });
+  }, [done, title, cards]);
+
+  async function generate() {
+    if (notes.trim().length < 80) {
+      setError(t("growth.try.tooShort"));
+      return;
+    }
+    setError(null);
+    setLimitReached(false);
+    setCards([]);
+    setTitle("");
+    setDone(false);
+    setStreaming(true);
+
+    // Accumulate in locals — state is async and would go stale in the read loop.
+    const acc = { title: "", cards: [] as Flashcard[] };
+    const handleLine = (line: string) => {
+      const s = line.trim();
+      if (!s) return;
+      let obj: GenItem;
+      try {
+        obj = JSON.parse(s) as GenItem;
+      } catch {
+        return;
+      }
+      if (obj.t === "title") {
+        acc.title = obj.title;
+        setTitle(obj.title);
+      } else if (obj.t === "card") {
+        acc.cards.push({ question: obj.question, answer: obj.answer });
+        setCards([...acc.cards]);
+      }
+    };
+
+    try {
+      const res = await fetch("/api/try", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes, language: locale }),
+      });
+
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          limitReached?: boolean;
+        };
+        if (data.limitReached) setLimitReached(true);
+        throw new Error(data.error ?? t("growth.try.failed"));
+      }
+      if (!res.body) throw new Error(t("growth.try.failed"));
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { done: streamDone, value } = await reader.read();
+        if (streamDone) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const line of lines) handleLine(line);
+      }
+      if (buf.trim()) handleLine(buf);
+
+      if (acc.cards.length === 0) throw new Error(t("growth.try.failed"));
+      setDone(true);
+      requestAnimationFrame(() =>
+        resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("growth.try.failed"));
+    }
+    setStreaming(false);
+  }
+
+  const hasResult = cards.length > 0 || streaming;
+
+  return (
+    <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+      {/* Theme-tinted backdrop, matching the landing hero */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
+        aria-hidden
+        style={{
+          background:
+            "radial-gradient(560px 340px at 50% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%)",
+        }}
+      />
+
+      <nav className="relative mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-5">
+        <Link href="/" className="flex items-center gap-2">
+          <NavLogo size={38} />
+          <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
+        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageSelector />
+          <Link
+            href="/auth"
+            className="rounded-full px-4 py-2 text-sm font-medium transition"
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}
+          >
+            {t("growth.try.login")}
+          </Link>
+        </div>
+      </nav>
+
+      <main className="relative mx-auto max-w-3xl px-4 sm:px-6 pb-24">
+        <div className="pt-4 sm:pt-8">
+          <p
+            className="text-xs font-medium uppercase tracking-[0.2em] mb-3"
+            style={{ color: S.primary }}
+          >
+            {t("growth.try.eyebrow")}
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+            {t("growth.try.heading")}
+          </h1>
+          <p className="mt-3 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
+            {t("growth.try.sub")}
+          </p>
+        </div>
+
+        <div className="mt-8">
+          <div className="flex items-center justify-between mb-2">
+            <label
+              htmlFor="try-notes"
+              className="text-sm font-medium"
+              style={{ color: S.accent }}
+            >
+              {t("growth.try.label")}
+            </label>
+            <button
+              onClick={() => {
+                setNotes(SAMPLE);
+                setError(null);
+              }}
+              className="text-xs font-medium underline transition hover:opacity-70"
+              style={{ color: S.muted }}
+            >
+              {t("growth.try.useSample")}
+            </button>
+          </div>
+          <textarea
+            id="try-notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={9}
+            disabled={streaming}
+            placeholder={t("growth.try.placeholder")}
+            className="w-full rounded-2xl px-4 py-3 text-sm leading-relaxed outline-none transition-colors disabled:opacity-60"
+            style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
+          />
+          <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <button
+              onClick={() => void generate()}
+              disabled={streaming || notes.trim().length === 0}
+              className="btn-glow rounded-full px-7 py-3 text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+              style={{ background: S.primary, color: S.primaryDark }}
+            >
+              {streaming ? t("growth.try.building") : t("growth.try.cta")}
+            </button>
+            <p className="text-xs" style={{ color: S.muted }}>
+              {t("growth.try.noAccount")}
+            </p>
+          </div>
+        </div>
+
+        {error && (
+          <div
+            className="mt-6 rounded-2xl px-4 py-3 text-sm"
+            style={{
+              background: "color-mix(in srgb, #F87171 10%, var(--bg))",
+              border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
+              color: "#F87171",
+            }}
+          >
+            <p>{error}</p>
+            {limitReached && (
+              <Link
+                href="/auth"
+                className="mt-3 inline-flex rounded-full px-5 py-2 text-sm font-semibold"
+                style={{ background: S.primary, color: S.primaryDark }}
+              >
+                {t("growth.try.createAccount")}
+              </Link>
+            )}
+          </div>
+        )}
+
+        {hasResult && (
+          <div ref={resultRef} className="mt-12 scroll-mt-6">
+            <div className="flex items-baseline justify-between gap-4 mb-5">
+              <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight">
+                {title || t("growth.try.buildingTitle")}
+              </h2>
+              {streaming && (
+                <span className="text-xs shrink-0" style={{ color: S.primary }}>
+                  {t("growth.try.writing")}
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              {cards.map((card, i) => (
+                <DemoCard key={i} card={card} index={i} />
+              ))}
+              {streaming && (
+                <div
+                  className="skeleton rounded-2xl"
+                  style={{ height: 92, border: `1px solid ${S.border}` }}
+                />
+              )}
+            </div>
+
+            {done && (
+              <div
+                className="mt-8 rounded-2xl p-6 text-center"
+                style={{
+                  background: "color-mix(in srgb, var(--primary) 8%, var(--bg))",
+                  border: `1px solid color-mix(in srgb, var(--primary) 30%, var(--bg))`,
+                }}
+              >
+                <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight">
+                  {t("growth.try.saveHeading")}
+                </h3>
+                <p
+                  className="mt-2 text-sm leading-relaxed mx-auto max-w-md"
+                  style={{ color: S.muted }}
+                >
+                  {t("growth.try.saveBody")}
+                </p>
+                <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <Link
+                    href="/auth?redirect=/claim"
+                    className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
+                    style={{ background: S.primary, color: S.primaryDark }}
+                  >
+                    {t("growth.try.saveCta")}
+                  </Link>
+                  <button
+                    onClick={() => {
+                      setCards([]);
+                      setTitle("");
+                      setDone(false);
+                      setNotes("");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"
+                    style={{ border: `1px solid ${S.border}`, color: S.accent }}
+                  >
+                    {t("growth.try.again")}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {done && (
+          <p className="mt-8 text-center text-xs leading-relaxed" style={{ color: S.muted }}>
+            {t("growth.try.footnote")}
+          </p>
+        )}
+      </main>
+    </div>
+  );
+}
