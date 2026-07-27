@@ -682,6 +682,7 @@ const en = {
   },
   voiceTutor: {
     noPacksYet: "No packs yet — create one to study with your tutor.",
+    packPickerAria: "Choose which pack to study",
     generalNoPack: "General — no specific pack",
     title: "Voice Tutor",
     proFeature: "Voice Tutor is a Pro & Max feature.",

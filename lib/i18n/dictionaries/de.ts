@@ -613,6 +613,7 @@ const de: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "Noch keine Pakete — erstelle eines, um mit deinem Tutor zu lernen.",
+    packPickerAria: "Paket zum Lernen wählen",
     generalNoPack: "Allgemein — kein bestimmtes Paket",
     title: "Sprach-Tutor",
     proFeature: "Der Sprach-Tutor ist eine Pro- und Max-Funktion.",

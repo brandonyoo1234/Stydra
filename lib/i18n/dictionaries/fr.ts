@@ -613,6 +613,7 @@ const fr: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "Pas encore de packs — créez-en un pour étudier avec votre tuteur.",
+    packPickerAria: "Choisir le pack à réviser",
     generalNoPack: "Général — aucun pack précis",
     title: "Tuteur vocal",
     proFeature: "Le Tuteur vocal est une fonctionnalité Pro et Max.",

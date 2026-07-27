@@ -206,6 +206,22 @@ function VoiceTutorInner() {
   const [active, setActive] = useState(false);
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
   const [packMenuOpen, setPackMenuOpen] = useState(false);
+  const packMenuTriggerRef = useRef<HTMLButtonElement>(null);
+
+  // Same contract as the theme picker in the nav: Escape closes the menu and
+  // hands focus back to the trigger. The backdrop below it is a click target
+  // and nothing else, so without this the only way out of an open pack list is
+  // to tab through every pack in the account.
+  useEffect(() => {
+    if (!packMenuOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setPackMenuOpen(false);
+      packMenuTriggerRef.current?.focus();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [packMenuOpen]);
   const lectureStartedRef = useRef(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -548,7 +564,11 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       <div className="relative z-20 flex justify-center px-6 pt-2 pb-6">
         <div className="relative" style={{ width: "100%", maxWidth: 280 }}>
           <button
+            ref={packMenuTriggerRef}
             onClick={() => setPackMenuOpen((o) => !o)}
+            aria-haspopup="listbox"
+            aria-expanded={packMenuOpen}
+            aria-label={t("voiceTutor.packPickerAria")}
             className="w-full flex items-center justify-between gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all"
             style={{
               background: "color-mix(in srgb, var(--primary) 10%, var(--bg))",
@@ -567,9 +587,11 @@ Topics to cover: ${topics}. Begin the lecture now.`;
 
           {packMenuOpen && (
             <>
-              {/* Click-away backdrop */}
-              <div className="fixed inset-0" style={{ zIndex: 25 }} onClick={() => setPackMenuOpen(false)} />
+              {/* Click-away backdrop — mouse only; Escape is handled above. */}
+              <div className="fixed inset-0" style={{ zIndex: 25 }} onClick={() => setPackMenuOpen(false)} aria-hidden />
               <div
+                role="listbox"
+                aria-label={t("voiceTutor.packPickerAria")}
                 className="absolute left-0 right-0 mt-2 rounded-2xl overflow-hidden no-scrollbar"
                 style={{
                   zIndex: 30,
@@ -581,7 +603,9 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                   animation: "fadeUp 0.18s ease",
                 }}>
                 <button
-                  onClick={() => { setSelectedPackId(null); setPackMenuOpen(false); }}
+                  role="option"
+                  aria-selected={selectedPackId === null}
+                  onClick={() => { setSelectedPackId(null); setPackMenuOpen(false); packMenuTriggerRef.current?.focus(); }}
                   className="w-full text-left px-4 py-2.5 text-xs transition flex items-center gap-2"
                   style={{
                     background: selectedPackId === null ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
@@ -592,7 +616,9 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                 {packs.map((p) => (
                   <button
                     key={p.id}
-                    onClick={() => { setSelectedPackId(p.id); setPackMenuOpen(false); }}
+                    role="option"
+                    aria-selected={selectedPackId === p.id}
+                    onClick={() => { setSelectedPackId(p.id); setPackMenuOpen(false); packMenuTriggerRef.current?.focus(); }}
                     className="w-full text-left px-4 py-2.5 text-xs transition flex items-center gap-2"
                     style={{
                       background: selectedPackId === p.id ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",

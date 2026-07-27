@@ -613,6 +613,7 @@ const zh: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "还没有学习包 — 创建一个，和你的导师一起学习。",
+    packPickerAria: "选择要学习的学习包",
     generalNoPack: "通用 — 不指定学习包",
     title: "语音导师",
     proFeature: "语音导师是 Pro 和 Max 功能。",

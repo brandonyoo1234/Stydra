@@ -613,6 +613,7 @@ const ja: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "まだパックがありません — 1 つ作ってチューターと学びましょう。",
+    packPickerAria: "学習するパックを選ぶ",
     generalNoPack: "全般 — 特定のパックなし",
     title: "音声チューター",
     proFeature: "音声チューターは Pro と Max の機能です。",

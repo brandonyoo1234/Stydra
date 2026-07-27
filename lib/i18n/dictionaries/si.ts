@@ -613,6 +613,7 @@ const si: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "තවම පැකේජ නැහැ — ඔබේ ගුරුවරයා සමඟ ඉගෙන ගැනීමට එකක් සාදන්න.",
+    packPickerAria: "අධ්‍යයනය කරන පැකේජය තෝරන්න",
     generalNoPack: "සාමාන්‍ය — නිශ්චිත පැකේජයක් නැත",
     title: "හඬ ගුරු",
     proFeature: "හඬ ගුරු යනු Pro සහ Max විශේෂාංගයකි.",

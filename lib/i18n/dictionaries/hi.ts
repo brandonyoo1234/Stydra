@@ -613,6 +613,7 @@ const hi: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "अभी तक कोई पैक नहीं — अपने ट्यूटर के साथ पढ़ने के लिए एक बनाएँ.",
+    packPickerAria: "पढ़ने के लिए पैक चुनें",
     generalNoPack: "सामान्य — कोई खास पैक नहीं",
     title: "वॉइस ट्यूटर",
     proFeature: "वॉइस ट्यूटर एक Pro और Max फ़ीचर है।",

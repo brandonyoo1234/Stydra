@@ -20,7 +20,60 @@ import { Confetti } from "@/components/Confetti";
 import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import { useI18n } from "@/app/language-provider";
+import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 
+
+/**
+ * Streak milestone celebration.
+ *
+ * Its own component so `useFullscreenDialog` mounts with it — the hook reads
+ * the control that opened the dialog as it renders, and restores focus to it
+ * when it unmounts, neither of which it can do from a parent that outlives it.
+ *
+ * Nothing behind it is reachable while it is up, which is what makes it a
+ * dialog and not a banner: it covers the page, dismissing it was a mouse-only
+ * click on the backdrop, and focus stayed wherever the student left it —
+ * somewhere underneath.
+ */
+function MilestoneModal({ days, onClose }: { days: number; onClose: () => void }) {
+  const { t } = useI18n();
+  const dialogRef = useFullscreenDialog<HTMLDivElement>(onClose);
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-6"
+      style={{ background: "rgba(0,0,0,0.6)" }} onClick={onClose}>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("dashboard.milestoneTitle", { count: days })}
+        className="rounded-3xl p-8 max-w-sm w-full text-center relative overflow-hidden outline-none"
+        style={{ background: S.surface, border: `1px solid ${S.primary}` }}
+        onClick={(e) => e.stopPropagation()}>
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 25%, transparent), transparent 65%)" }} />
+        <div className="relative">
+          <div className="text-6xl mb-3">🔥</div>
+          <h2 className="text-2xl font-bold tracking-tight" style={{ color: S.text }}>
+            {t("dashboard.milestoneTitle", { count: days })}
+          </h2>
+          <p className="mt-2 text-sm" style={{ color: S.muted }}>
+            {days >= 100 ? t("dashboard.milestone100") :
+             days >= 30 ? t("dashboard.milestone30") :
+             days >= 7 ? t("dashboard.milestone7") :
+             t("dashboard.milestoneDefault")}
+          </p>
+          <button onClick={onClose}
+            className="btn-glow mt-6 w-full rounded-full py-3 text-sm font-semibold"
+            style={{ background: S.primary, color: S.primaryDark }}>
+            {t("dashboard.milestoneCta")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // Maps a LEVELS index to its key in the `profile` dictionary namespace.
 const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
@@ -307,34 +360,8 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Streak milestone celebration modal */}
       {milestone !== null && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center p-6"
-          style={{ background: "rgba(0,0,0,0.6)" }} onClick={() => setMilestone(null)}>
-          <div className="rounded-3xl p-8 max-w-sm w-full text-center relative overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${S.primary}` }}
-            onClick={(e) => e.stopPropagation()}>
-            <div className="absolute inset-0 pointer-events-none"
-              style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 25%, transparent), transparent 65%)" }} />
-            <div className="relative">
-              <div className="text-6xl mb-3">🔥</div>
-              <h2 className="text-2xl font-bold tracking-tight" style={{ color: S.text }}>
-                {t("dashboard.milestoneTitle", { count: milestone })}
-              </h2>
-              <p className="mt-2 text-sm" style={{ color: S.muted }}>
-                {milestone >= 100 ? t("dashboard.milestone100") :
-                 milestone >= 30 ? t("dashboard.milestone30") :
-                 milestone >= 7 ? t("dashboard.milestone7") :
-                 t("dashboard.milestoneDefault")}
-              </p>
-              <button onClick={() => setMilestone(null)}
-                className="btn-glow mt-6 w-full rounded-full py-3 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}>
-                {t("dashboard.milestoneCta")}
-              </button>
-            </div>
-          </div>
-        </div>
+        <MilestoneModal days={milestone} onClose={() => setMilestone(null)} />
       )}
 
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">

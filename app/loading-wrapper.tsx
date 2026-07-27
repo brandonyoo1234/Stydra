@@ -506,7 +506,14 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
 
   useEffect(() => {
     if (!open) return;
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape") onClose(); }
+    function onKey(e: KeyboardEvent) {
+      // Not mid-composition: there Escape cancels the character the IME is
+      // building and belongs to the input, and Japanese, Chinese and Hindi —
+      // three of the nine locales — are typed that way, so closing the sheet
+      // would throw away a half-written question on an ordinary keystroke.
+      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      onClose();
+    }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);

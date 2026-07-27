@@ -129,8 +129,12 @@ export default function FriendsPage() {
 
   async function removeFriend(friendRowId: number) {
     setActionError(null);
-    const { error } = await supabase.from("friends").delete().eq("id", friendRowId);
-    if (error) setActionError(t("friends.actionFailed"));
+    // A DELETE that removes nothing is a success too, and the row is one both
+    // people can see but only one policy may delete. Without this the button
+    // does nothing, says nothing, and the list reloads with the friend still
+    // in it — the dead UI the comment above is about.
+    const result = await supabase.from("friends").delete().eq("id", friendRowId).select("id");
+    if (wroteNothing(result)) setActionError(t("friends.actionFailed"));
     if (userId) await loadFriends(userId);
   }
 
