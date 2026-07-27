@@ -15,6 +15,7 @@ import {
   aiNotConfigured,
   unreadableBody,
 } from "@/lib/ai-error";
+import { displayText } from "@/lib/model-json";
 
 export async function POST(req: Request) {
   // Verify auth — userId comes from the verified token, never from the body
@@ -98,7 +99,7 @@ ${notes}`,
     }
 
     const scriptData = await scriptResponse.json();
-    const script = scriptData.content?.[0]?.text ?? "";
+    const script = displayText(scriptData.content?.[0]?.text) ?? "";
     if (!script) {
       await refundRateLimit(userId, "podcast");
       return aiEmptyResponse("podcast");

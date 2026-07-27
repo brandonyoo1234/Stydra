@@ -9,6 +9,7 @@ import {
   unreadableBody,
 } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
+import { displayText, objectFields } from "@/lib/model-json";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -83,20 +84,32 @@ Return ONLY the article in this exact JSON format, nothing else:
   }
 
   const data = await response.json();
-  const text = data.content?.[0]?.text ?? "";
+  const text = displayText(data.content?.[0]?.text);
   if (!text) {
     await refundRateLimit(user.id, "deepdive");
     return aiEmptyResponse("deepdive");
   }
 
+  // The client saves whatever comes back to the deepdives table and renders it.
+  // `JSON.parse` output used to be forwarded wholesale, so a `content` that
+  // arrived as an object was written to the database and then crashed the
+  // article view — on every visit, not just the first.
+  const fallbackTitle = `Deep dive: ${title}`;
   try {
     const clean = text.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(clean);
-    return NextResponse.json(parsed);
+    const parsed = objectFields(JSON.parse(clean));
+    const content = displayText(parsed?.content);
+    if (content) {
+      return NextResponse.json({
+        title: displayText(parsed?.title) ?? fallbackTitle,
+        content,
+      });
+    }
   } catch {
-    return NextResponse.json({
-      title: `Deep dive: ${title}`,
-      content: text,
-    });
+    // Not JSON. The prose below is still the article the student paid for.
   }
+
+  // The model wrote the piece but not the wrapper. `text` is a string that
+  // passed the empty check above, so it's readable as-is.
+  return NextResponse.json({ title: fallbackTitle, content: text });
 }

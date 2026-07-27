@@ -9,6 +9,7 @@ import {
   unreadableBody,
 } from "@/lib/ai-error";
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
+import { displayText } from "@/lib/model-json";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
 const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
@@ -199,9 +200,9 @@ export async function POST(request: Request) {
 
     // ── Non-streaming path (unchanged contract for existing callers) ──
     const data = await anthropicRes.json();
-    const content = data.content?.[0]?.text;
+    const content = displayText(data.content?.[0]?.text);
 
-    if (typeof content !== "string") {
+    if (content === null) {
       await refundRateLimit(user.id, "generate");
       return aiEmptyResponse("generate");
     }

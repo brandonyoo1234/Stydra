@@ -9,6 +9,7 @@ import {
   unreadableBody,
 } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
+import { displayText } from "@/lib/model-json";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -108,7 +109,7 @@ ${packsContext}${languageInstruction(language) ? `\n\n${languageInstruction(lang
   }
 
   const data = await response.json();
-  const text = data.content?.[0]?.text ?? "";
+  const text = displayText(data.content?.[0]?.text);
   if (!text) {
     await refundRateLimit(user.id, "chat");
     return aiEmptyResponse("chat");

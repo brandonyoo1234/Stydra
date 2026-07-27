@@ -9,6 +9,8 @@ import {
   unreadableBody,
 } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
+import { displayText } from "@/lib/model-json";
+import { coerceQuizQuestions } from "@/lib/quiz-shape";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -75,7 +77,7 @@ The "correct" field is the 0-based index of the correct option in the options ar
   }
 
   const data = await response.json();
-  const text = data.content?.[0]?.text ?? "";
+  const text = displayText(data.content?.[0]?.text);
   if (!text) {
     await refundRateLimit(user.id, "quiz");
     return aiEmptyResponse("quiz");
@@ -83,21 +85,21 @@ The "correct" field is the 0-based index of the correct option in the options ar
 
   try {
     const clean = text.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(clean);
+    const questions = coerceQuizQuestions(JSON.parse(clean).questions);
 
-    // Validate each question has 4 options and a valid correct index
-    const validated = {
-      questions: (parsed.questions ?? []).filter(
-        (q: { question: string; options: string[]; correct: number }) =>
-          q.options?.length === 4 &&
-          typeof q.correct === "number" &&
-          q.correct >= 0 &&
-          q.correct <= 3
-      ),
-    };
+    // Was: a 200 with `{ questions: [] }`, which the quiz screen shows as
+    // "couldn't generate" — accurate, but the attempt had already been
+    // counted against a cap the student can hit. Nothing generated, nothing
+    // charged.
+    if (questions.length === 0) {
+      await refundRateLimit(user.id, "quiz");
+      return aiEmptyResponse("quiz");
+    }
 
-    return NextResponse.json(validated);
+    return NextResponse.json({ questions });
   } catch {
-    return NextResponse.json({ questions: [] });
+    // The model answered with something that isn't JSON at all.
+    await refundRateLimit(user.id, "quiz");
+    return aiEmptyResponse("quiz");
   }
 }

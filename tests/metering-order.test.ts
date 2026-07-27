@@ -90,6 +90,17 @@ test("every route that spends money upstream can hand the attempt back", () => {
   assert.deepEqual(wrong, [], "these can fail after charging, with no refund");
 });
 
+test("no route trusts the model's reply to be text", () => {
+  // `data.content?.[0]?.text` is a field out of JSON.parse. Annotating it
+  // `: string` convinced TypeScript and nothing else; a non-string reaching
+  // React is a thrown error, not a bad render. displayText() is the check.
+  const wrong = routes()
+    .filter((r) => /content\?\.\[0\]\?\.text/.test(r.src))
+    .filter((r) => !r.src.includes("displayText("))
+    .map((r) => r.name);
+  assert.deepEqual(wrong, [], "these hand the model's reply straight to the client");
+});
+
 test("a refund never runs before the charge it undoes", () => {
   const wrong = metered()
     .filter((r) => r.src.includes("refundRateLimit("))

@@ -20,6 +20,11 @@
  * The types lived in nine files as nine identical inline declarations. They
  * live here now, next to the only code that decides what they actually mean.
  */
+import {
+  arrayItems as list,
+  displayText as text,
+  objectFields as fields,
+} from "@/lib/model-json";
 
 export type StudyStep = { step: number; heading: string; content: string };
 export type KeyConcept = { term: string; definition: string };
@@ -34,25 +39,6 @@ export type StudyPack = {
 
 /** A title has to fit a nav bar and a DB column. Truncated, never dropped. */
 const MAX_TITLE_CHARS = 200;
-
-/**
- * A non-empty display string, or null when there's nothing showable.
- *
- * Numbers are kept because a model answering "1859" is answering correctly.
- * Objects, arrays, booleans and null are not: there is no rendering of them
- * that helps a student, and `String({})` would put "[object Object]" on a
- * flashcard, which is worse than the card not existing.
- */
-function text(value: unknown): string | null {
-  if (typeof value === "string") return value.trim() || null;
-  if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  return null;
-}
-
-function fields(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  return value as Record<string, unknown>;
-}
 
 /** A card needs both halves — half a card can't be studied. */
 export function coerceCard(value: unknown): Flashcard | null {
@@ -95,10 +81,6 @@ export function coerceStep(value: unknown, index: number): StudyStep | null {
 
 export function coerceTitle(value: unknown, fallback: string): string {
   return text(value)?.slice(0, MAX_TITLE_CHARS) ?? fallback;
-}
-
-function list(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
 }
 
 export function coerceCards(value: unknown): Flashcard[] {

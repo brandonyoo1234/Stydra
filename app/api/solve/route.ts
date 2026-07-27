@@ -9,6 +9,7 @@ import {
   aiNotConfigured,
   unreadableBody,
 } from "@/lib/ai-error";
+import { displayText } from "@/lib/model-json";
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
@@ -121,11 +122,11 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
     }
 
     const hintData = await hintResponse.json();
-    if (!hintData.content?.[0]?.text) {
+    const hintText = displayText(hintData.content?.[0]?.text);
+    if (!hintText) {
       await refundRateLimit(user.id, "solve");
       return aiEmptyResponse("solve/hint");
     }
-    const hintText: string = hintData.content[0].text;
 
     // --- Solution call ---
     const solutionResponse = await fetch("https://api.anthropic.com/v1/messages", {
@@ -162,11 +163,11 @@ End with the final answer clearly stated.${langNote ? `\n\n${langNote}` : ""}`,
     }
 
     const solutionData = await solutionResponse.json();
-    if (!solutionData.content?.[0]?.text) {
+    const solutionText = displayText(solutionData.content?.[0]?.text);
+    if (!solutionText) {
       await refundRateLimit(user.id, "solve");
       return aiEmptyResponse("solve/solution");
     }
-    const solutionText: string = solutionData.content[0].text;
 
     return NextResponse.json({ hint: hintText, solution: solutionText });
   } catch (err) {

@@ -9,6 +9,7 @@ import {
   aiNotConfigured,
   unreadableBody,
 } from "@/lib/ai-error";
+import { displayText } from "@/lib/model-json";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -83,7 +84,8 @@ Be specific about which types of cards to focus on each day and how long to stud
     }
 
     const data = await response.json();
-    const plan: string = data.content?.[0]?.text ?? "";
+    // `: string` on a field out of JSON.parse is an assertion, not a check.
+    const plan = displayText(data.content?.[0]?.text);
     if (!plan) {
       await refundRateLimit(user.id, "study-plan");
       return aiEmptyResponse("study-plan");

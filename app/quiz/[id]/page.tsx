@@ -10,11 +10,7 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 
 
 
-type Question = {
-  question: string;
-  options: string[];
-  correct: number;
-};
+import type { QuizQuestion as Question } from "@/lib/quiz-shape";
 
 type Pack = {
   id: number;

@@ -9,6 +9,7 @@ import {
   aiNotConfigured,
   unreadableBody,
 } from "@/lib/ai-error";
+import { displayText } from "@/lib/model-json";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -73,7 +74,7 @@ Briefly explain why their answer was wrong and why the correct answer is right.`
   }
 
   const data = await response.json();
-  const explanation = data.content?.[0]?.text ?? "";
+  const explanation = displayText(data.content?.[0]?.text);
   if (!explanation) {
     await refundRateLimit(user.id, "quiz-explain");
     return aiEmptyResponse("quiz-explain");

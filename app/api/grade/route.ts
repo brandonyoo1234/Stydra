@@ -4,6 +4,7 @@ import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, MAX_MESSAGE_CHARS, MAX_CARD_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import { aiNotConfigured, unreadableBody } from "@/lib/ai-error";
+import { displayText } from "@/lib/model-json";
 
 // Grades a student's free-recall (typed-from-memory) answer against the card's
 // model answer. Rewards understanding over exact wording — the core of active
@@ -77,7 +78,7 @@ Grade the student's answer.`;
     }
 
     const data = await response.json();
-    const text: string = data.content?.[0]?.text ?? "";
+    const text = displayText(data.content?.[0]?.text) ?? "";
     const clean = text.replace(/```json|```/g, "").trim();
     const start = clean.indexOf("{");
     const end = clean.lastIndexOf("}");
@@ -85,7 +86,9 @@ Grade the student's answer.`;
     const verdict = ["correct", "partial", "incorrect"].includes(parsed.verdict)
       ? parsed.verdict
       : "partial";
-    return NextResponse.json({ verdict, feedback: parsed.feedback ?? "" });
+    // Feedback goes straight onto the recall screen. `?? ""` let anything
+    // non-null through, including an object, which React refuses to render.
+    return NextResponse.json({ verdict, feedback: displayText(parsed?.feedback) ?? "" });
   } catch {
     await refundRateLimit(user.id, "grade");
     return selfCheck();
