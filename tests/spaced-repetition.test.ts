@@ -10,6 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   getNextReviewDate,
+  gradeCard,
   getDaysUntilExam,
   getReadinessScore,
 } from "../lib/spaced-repetition";
@@ -107,4 +108,63 @@ test("readiness stays inside 0-100 when the counts disagree with the pack", () =
   assert.equal(getReadinessScore(4, 6, 2), 100);
   assert.equal(getReadinessScore(0, 5, 5), 0, "an empty pack is 0%, not divide-by-zero");
   assert.equal(getReadinessScore(-1, 5, 5), 0);
+});
+
+/**
+ * `gradeCard` is what the study screens actually call. The ladder above was
+ * right on its own terms and both callers used it wrong, so these are the cases
+ * that were broken in the app while every test on this page passed.
+ *
+ * `replay` grades one card through a sequence and reports the gap chosen before
+ * each review, which is the only part a student experiences.
+ */
+function replay(grades: readonly ("easy" | "medium" | "hard")[]): number[] {
+  let count = 0;
+  const gaps: number[] = [];
+  const day = (key: string) => Number(key.slice(-2));
+  for (const g of grades) {
+    // A fixed early-month date so a plain date-of-month subtraction is the gap.
+    const out = gradeCard(g, count, at(2026, 7, 1));
+    gaps.push(day(out.nextReview) - 1);
+    count = out.reviewCount;
+  }
+  return gaps;
+}
+
+test("a card rated for the first time starts on the first rung, not the second", () => {
+  // Both call sites incremented before scheduling, so rung 0 was unreachable
+  // and a new card marked easy vanished for a week. Three days is the interval
+  // that does the work: the forgetting curve is steepest right after learning.
+  assert.deepEqual(gradeCard("easy", 0, at(2026, 7, 1)), { reviewCount: 1, nextReview: "2026-07-04" });
+  assert.deepEqual(gradeCard("medium", 0, at(2026, 7, 1)), { reviewCount: 1, nextReview: "2026-07-02" });
+});
+
+test("recalling a card repeatedly walks up the ladder one rung at a time", () => {
+  assert.deepEqual(replay(["easy", "easy", "easy", "easy", "easy"]), [3, 7, 14, 30, 30]);
+  assert.deepEqual(replay(["medium", "medium", "medium", "medium"]), [1, 3, 7, 7]);
+});
+
+test("forgetting a card sends it back to the start of the ladder", () => {
+  // The bug: review_count only ever went up, so a lapse cost nothing. This card
+  // was learned over a month, forgotten, recalled once — and scheduled 30 days
+  // out, when what it needs is 3.
+  assert.deepEqual(
+    replay(["easy", "easy", "easy", "easy", "hard", "easy", "easy"]),
+    [3, 7, 14, 30, 1, 3, 7]
+  );
+});
+
+test("a card failed over and over is not a month away the moment it goes right", () => {
+  // The worst case the old arithmetic produced. Four failures walked the
+  // counter to 5, and the first correct answer bought a 30-day interval on the
+  // card the student had just proved they do not know.
+  assert.deepEqual(replay(["hard", "hard", "hard", "hard", "easy"]), [1, 1, 1, 1, 3]);
+});
+
+test("a lapse zeroes the stored count, and only a lapse does", () => {
+  assert.equal(gradeCard("hard", 9, at(2026, 7, 1)).reviewCount, 0);
+  assert.equal(gradeCard("medium", 9, at(2026, 7, 1)).reviewCount, 10);
+  assert.equal(gradeCard("easy", 9, at(2026, 7, 1)).reviewCount, 10);
+  // Hard always means tomorrow, however far up the ladder the card had climbed.
+  assert.equal(gradeCard("hard", 9, at(2026, 7, 1)).nextReview, "2026-07-02");
 });

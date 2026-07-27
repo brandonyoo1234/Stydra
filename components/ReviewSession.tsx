@@ -2,7 +2,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
-import { getNextReviewDate } from "@/lib/spaced-repetition";
+import { gradeCard } from "@/lib/spaced-repetition";
 import { logStudySession } from "@/lib/streak";
 import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
@@ -52,8 +52,7 @@ export function ReviewSession({
   const rate = useCallback(
     async (ease: "easy" | "medium" | "hard") => {
       if (!userId || !card) return;
-      const reviewCount = card.reviewCount + 1;
-      const nextReview = getNextReviewDate(ease, reviewCount);
+      const { reviewCount, nextReview } = gradeCard(ease, card.reviewCount);
 
       // The session carries on either way — interrupting a review over a
       // failed write would be worse than a stale schedule. But it gets said:

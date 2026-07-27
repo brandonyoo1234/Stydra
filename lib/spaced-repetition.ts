@@ -5,6 +5,12 @@ export type Ease = "easy" | "medium" | "hard";
 /**
  * When a card graded `ease` should next come up, as a local YYYY-MM-DD key.
  *
+ * `reviewCount` is how many times the card has already been recalled — rung 0
+ * is a card being scheduled for the very first time. Callers should go through
+ * `gradeCard` rather than calling this directly; getting that offset wrong is
+ * exactly what went wrong before, and `gradeCard` is where the convention is
+ * now stated once.
+ *
  * `now` is injectable so the schedule can be tested against a fixed clock
  * rather than whatever day the suite happens to run on.
  */
@@ -31,6 +37,45 @@ export function getNextReviewDate(ease: Ease, reviewCount: number, now: Date = n
   // doesn't shift the result — unlike adding milliseconds, which would.
   next.setDate(next.getDate() + daysUntilReview);
   return localDateKey(next);
+}
+
+/**
+ * What to store and when to show a card again, for a card just graded `ease`.
+ *
+ * `priorCount` is the card's `review_count` as it stands *before* this rating —
+ * 0 for a card being rated for the first time.
+ *
+ * Two rules live here, and neither of them survived at the call sites.
+ *
+ * The first is the ladder offset. `getNextReviewDate` counts rungs from 0, but
+ * both callers incremented the stored count and passed the new total, so every
+ * card started on rung 1 and rung 0 was unreachable. A brand-new card marked
+ * easy came back in a week instead of three days. That first interval is the
+ * one that matters most — the forgetting curve is steepest right after you
+ * learn something, which is the entire reason to review on day three.
+ *
+ * The second is the lapse reset. `review_count` only ever went up, including
+ * when you got the card wrong, so failing a card cost you nothing: hard today,
+ * easy tomorrow, next due in thirty days. A card failed four times running and
+ * then recalled once was scheduled a month out — the card the student is least
+ * likely to remember, given the longest interval in the system. Resetting the
+ * count on a lapse is the mechanism that makes an interval mean "how well you
+ * know this" instead of "how many times you have seen it".
+ *
+ * `review_count` is never shown to anyone, so it is free to mean precisely what
+ * the scheduler needs it to mean: consecutive successful recalls. Rows written
+ * before this fix carry inflated counts and will read as further along the
+ * ladder than they are, until their first lapse resets them.
+ */
+export function gradeCard(
+  ease: Ease,
+  priorCount: number,
+  now: Date = new Date()
+): { reviewCount: number; nextReview: string } {
+  return {
+    reviewCount: ease === "hard" ? 0 : priorCount + 1,
+    nextReview: getNextReviewDate(ease, priorCount, now),
+  };
 }
 
 /** Local midnight for a YYYY-MM-DD key, or null if it isn't one. */

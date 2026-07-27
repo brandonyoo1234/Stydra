@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, use } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
-import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
+import { gradeCard, getDaysUntilExam } from "@/lib/spaced-repetition";
 import { isShortcutBlocked } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
 import { localDateKey } from "@/lib/dates";
@@ -662,8 +662,7 @@ function PackScreen({ id }: { id: string }) {
   async function rateCard(cardIndex: number, ease: "easy" | "medium" | "hard") {
     if (!userId) return;
     const existing = cardProgress.find((p) => p.card_index === cardIndex);
-    const reviewCount = existing ? existing.review_count + 1 : 1;
-    const nextReview = getNextReviewDate(ease, reviewCount);
+    const { reviewCount, nextReview } = gradeCard(ease, existing?.review_count ?? 0);
 
     // The rating is applied to local state either way — interrupting a study
     // session over a failed write would be worse than a stale count. But it
