@@ -447,6 +447,8 @@ const pt: Dictionary = {
     emptyTime: "Leva cerca de 2 minutos",
     noMatch: "Nenhum pacote corresponde a",
     clearSearch: "Limpar busca",
+    loadIncomplete: 'Parte do seu progresso não carregou, então algumas barras de preparo podem aparecer baixas. Atualize para tentar de novo.',
+    loadFailed: 'Não conseguimos carregar seu painel. Verifique sua conexão e atualize.',
     examIn: "Prova em {count} dias",
     examInOne: "Prova em 1 dia",
     examPassed: "✓ Prova passou",

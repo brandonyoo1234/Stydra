@@ -447,6 +447,8 @@ const de: Dictionary = {
     emptyTime: "Dauert etwa 2 Minuten",
     noMatch: "Kein Paket passt zu",
     clearSearch: "Suche löschen",
+    loadIncomplete: 'Ein Teil deines Fortschritts wurde nicht geladen, daher können einige Bereitschaftsbalken zu niedrig sein. Lade neu, um es erneut zu versuchen.',
+    loadFailed: 'Wir konnten dein Dashboard nicht laden. Prüfe deine Verbindung und lade neu.',
     examIn: "Prüfung in {count} Tagen",
     examInOne: "Prüfung in 1 Tag",
     examPassed: "✓ Prüfung vorbei",

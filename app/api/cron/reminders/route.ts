@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { localDateKey, streakFromDays } from "@/lib/dates";
+import { fetchAllRows } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { saveProfile } from "@/lib/profile";
 
@@ -21,9 +22,6 @@ import { saveProfile } from "@/lib/profile";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** PostgREST caps a select at 1000 rows and says nothing about the rest. */
-const PAGE = 1000;
-
 /**
  * Read every row of a query, not the first thousand.
  *
@@ -31,18 +29,17 @@ const PAGE = 1000;
  * rows returns a truncated list with no error, so the opt-out map below would
  * simply not contain the people who unsubscribed — and they'd be emailed
  * again, indefinitely, with nothing anywhere to say why.
+ *
+ * Thin wrapper over the shared helper: this job would rather send a partial
+ * batch than none, so a failed page is logged and dropped here instead of
+ * propagated.
  */
 async function fetchAll<T>(
   build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>
 ): Promise<T[]> {
-  const out: T[] = [];
-  for (let page = 0; page < 200; page++) {
-    const { data, error } = await build(page * PAGE, page * PAGE + PAGE - 1);
-    if (error || !data) break;
-    out.push(...data);
-    if (data.length < PAGE) break;
-  }
-  return out;
+  const { rows, complete, error } = await fetchAllRows(build);
+  if (!complete) console.error("[cron/reminders] paged read was truncated:", error);
+  return rows;
 }
 
 /** Cards due per user, in one pass instead of a round trip per user. */

@@ -447,6 +447,8 @@ const es: Dictionary = {
     emptyTime: "Tarda unos 2 minutos",
     noMatch: "Ningún pack coincide con",
     clearSearch: "Borrar búsqueda",
+    loadIncomplete: 'Parte de tu progreso no se cargó, así que algunas barras de preparación pueden aparecer bajas. Actualiza para reintentar.',
+    loadFailed: 'No pudimos cargar tu panel. Revisa tu conexión y actualiza la página.',
     examIn: "Examen en {count} días",
     examInOne: "Examen en 1 día",
     examPassed: "✓ Examen pasado",

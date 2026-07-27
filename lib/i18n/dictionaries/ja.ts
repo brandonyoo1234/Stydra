@@ -447,6 +447,8 @@ const ja: Dictionary = {
     emptyTime: "約2分で終わります",
     noMatch: "一致するパックはありません：",
     clearSearch: "検索をクリア",
+    loadIncomplete: '進捗の一部を読み込めなかったため、習得度バーが低く表示されることがあります。再読み込みしてください。',
+    loadFailed: 'ダッシュボードを読み込めませんでした。接続を確認して再読み込みしてください。',
     examIn: "試験まであと{count}日",
     examInOne: "試験まであと1日",
     examPassed: "✓ 試験終了",

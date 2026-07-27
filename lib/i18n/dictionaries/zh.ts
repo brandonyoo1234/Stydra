@@ -447,6 +447,8 @@ const zh: Dictionary = {
     emptyTime: "大约需要 2 分钟",
     noMatch: "没有学习包匹配",
     clearSearch: "清除搜索",
+    loadIncomplete: '部分学习进度未能加载，因此一些掌握度进度条可能偏低。请刷新重试。',
+    loadFailed: '无法加载你的仪表板。请检查网络连接后刷新。',
     examIn: "距考试还有 {count} 天",
     examInOne: "距考试还有 1 天",
     examPassed: "✓ 考试已过",

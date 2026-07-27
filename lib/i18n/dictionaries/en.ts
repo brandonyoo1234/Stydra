@@ -467,6 +467,8 @@ const en = {
     // No search results
     noMatch: "No packs match",
     clearSearch: "Clear search",
+    loadIncomplete: "Some of your progress didn't load, so a few readiness bars may read low. Refresh to try again.",
+    loadFailed: "We couldn't load your dashboard. Check your connection and refresh.",
     // Pack card
     examIn: "Exam in {count} days",
     examInOne: "Exam in 1 day",

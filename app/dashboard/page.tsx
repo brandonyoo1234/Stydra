@@ -6,6 +6,7 @@ import { saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
+import { fetchAllRows } from "@/lib/paged";
 import { getStreak } from "@/lib/streak";
 import { localDateKey } from "@/lib/dates";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, LEVELS } from "@/lib/gamification";
@@ -52,6 +53,12 @@ export default function Dashboard() {
   const [settingExam, setSettingExam] = useState<number | null>(null);
   const [examInput, setExamInput] = useState("");
   const [examError, setExamError] = useState<number | null>(null);
+  // Set when a read came back incomplete. Rendering a smaller number as if it
+  // were the truth is worse than saying the page isn't showing everything.
+  // Holds the message KEY, not the message: translating inside the mount effect
+  // would put `t` in its dependencies and reload the whole dashboard every time
+  // the language changes.
+  const [loadError, setLoadError] = useState<"loadIncomplete" | "loadFailed" | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [hoveredExam, setHoveredExam] = useState<number | null>(null);
   const [sharedPacks, setSharedPacks] = useState<Pack[]>([]);
@@ -64,30 +71,59 @@ export default function Dashboard() {
 
   useEffect(() => {
     async function loadAll() {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!userData.user) {
+        // Used to return with `loading` still true, so a session read that
+        // failed left the dashboard spinning forever with no way out. The
+        // signed-out case is handled by the redirect in the layout; this is
+        // the failure case, and it needs to say something.
+        if (userError) {
+          console.error("[dashboard] couldn't read the session:", userError);
+          setLoadError("loadFailed");
+        }
+        setLoading(false);
+        return;
+      }
       setUserId(userData.user.id);
 
+      const uid = userData.user.id;
       const [packsRes, examRes, progressRes, membersRes, profileRes, sessionsRes, streakVal] = await Promise.all([
-        supabase.from("packs").select("*").eq("user_id", userData.user.id).order("created_at", { ascending: false }),
-        supabase.from("exam_dates").select("*").eq("user_id", userData.user.id),
-        supabase.from("card_progress").select("*").eq("user_id", userData.user.id),
-        supabase.from("pack_members").select("pack_id").eq("user_id", userData.user.id),
-        supabase.from("profiles").select("username").eq("user_id", userData.user.id).single(),
-        supabase.from("study_sessions").select("studied_at").eq("user_id", userData.user.id),
-        getStreak(userData.user.id),
+        supabase.from("packs").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
+        supabase.from("exam_dates").select("*").eq("user_id", uid),
+        // Paged: PostgREST caps a select at 1000 rows silently, and a student
+        // with about seventeen full packs is already past that. The cut-off
+        // rows read as "never studied", so every readiness bar under them was
+        // low — worst for the heaviest users, who are the paying ones.
+        fetchAllRows<CardProgress>((from, to) =>
+          supabase.from("card_progress").select("*").eq("user_id", uid).range(from, to)
+        ),
+        supabase.from("pack_members").select("pack_id").eq("user_id", uid),
+        // Not .single(): PostgREST answers that with PGRST116 for "more than
+        // one row" exactly as it does for "no rows", so a duplicate profile
+        // made the greeting fall back to the email local-part.
+        supabase.from("profiles").select("username").eq("user_id", uid),
+        fetchAllRows<{ studied_at: string }>((from, to) =>
+          supabase.from("study_sessions").select("studied_at").eq("user_id", uid).range(from, to)
+        ),
+        getStreak(uid),
       ]);
 
       setPacks(packsRes.data ?? []);
       setFiltered(packsRes.data ?? []);
       setExamDates(examRes.data ?? []);
-      setCardProgress(progressRes.data ?? []);
+      setCardProgress(progressRes.rows);
       setStreak(streakVal ?? 0);
-      const uname = profileRes.data?.username || userData.user.email?.split("@")[0] || "";
+      // A truncated progress read would render every readiness bar too low
+      // with nothing to say so. Say so.
+      if (!progressRes.complete) {
+        console.error("[dashboard] card progress read was incomplete:", progressRes.error);
+        setLoadError("loadIncomplete");
+      }
+      const uname = profileRes.data?.[0]?.username || userData.user.email?.split("@")[0] || "";
       setFirstName(uname.charAt(0).toUpperCase() + uname.slice(1));
 
       // Study activity calendar
-      setStudiedDates(new Set((sessionsRes.data ?? []).map((s: { studied_at: string }) => s.studied_at)));
+      setStudiedDates(new Set(sessionsRes.rows.map((s) => s.studied_at)));
 
       // Daily progress + milestone celebration
       setReviewedToday(getReviewedToday());
@@ -217,6 +253,20 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <Confetti fire={confetti} onDone={() => setConfetti(false)} />
+
+      {loadError && (
+        <div role="alert" className="fixed inset-x-0 top-0 z-[80] flex items-start justify-center px-4 pt-4">
+          <div className="flex max-w-md items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-lg" style={{
+            background: "color-mix(in srgb, #F87171 14%, var(--surface))",
+            border: "1px solid color-mix(in srgb, #F87171 45%, var(--surface))",
+            color: "#F87171",
+          }}>
+            <span className="flex-1">{t(`dashboard.${loadError}`)}</span>
+            <button onClick={() => setLoadError(null)} aria-label={t("common.close")}
+              className="shrink-0 font-medium opacity-70 transition hover:opacity-100">✕</button>
+          </div>
+        </div>
+      )}
 
       {/* Streak milestone celebration modal */}
       {milestone !== null && (

@@ -578,12 +578,16 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 
         const [progressRes, examRes, membersRes] = await Promise.all([
           supabase.from("card_progress").select("*").eq("user_id", userData.user.id).eq("pack_id", id),
-          supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", id).single(),
+          // Not .single(). PostgREST answers that with PGRST116 for "more than
+          // one row" as well as for "no rows", so a pack that ended up with two
+          // exam-date rows read as having none — the countdown and the study
+          // plan both vanished from the pack whose date was actually set.
+          supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", id),
           supabase.from("pack_members").select("id", { count: "exact" }).eq("pack_id", id),
         ]);
 
         setCardProgress(progressRes.data ?? []);
-        if (examRes.data) setExamDate(examRes.data.exam_date);
+        if (examRes.data?.[0]) setExamDate(examRes.data[0].exam_date);
         setMemberCount(membersRes.count ?? 0);
 
         // Determine ownership after pack data is available
