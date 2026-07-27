@@ -24,10 +24,14 @@ import { readSharedPack } from "@/lib/shared-pack";
  * feeds and should look like the same product.
  */
 
+// Forest, as literals: this renders in the OG image runtime with no document
+// and no CSS custom properties, and the card has no theme to read — whoever
+// pastes the link is not the person who picked one. tests/theme-contrast.test.ts
+// checks these four against the real palette.
 const BG = "#0A1510";
 const PRIMARY = "#10B981";
 const TEXT = "#F0FDF4";
-const MUTED = "#5B9572";
+const MUTED = "#629F7A";
 
 export const alt = "Stydra study pack";
 export const size = { width: 1200, height: 630 };

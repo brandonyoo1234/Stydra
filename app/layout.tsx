@@ -9,13 +9,19 @@ import { LanguageProvider } from "./language-provider";
 import { DEFAULT_LOCALE, LOCALES, STORAGE_KEY } from "@/lib/i18n/config";
 import { THEMES } from "@/lib/themes";
 
-// The pre-hydration script below swaps the favicon to match the saved theme,
-// and it needs that mapping as a literal because it runs before any module
-// does. Derived here rather than retyped inside the string: the hand-written
-// version was already a list of filenames with nothing checking it against
-// the themes it claimed to cover.
-const THEME_ICONS = Object.fromEntries(
-  Object.entries(THEMES).map(([name, t]) => [name, t.icon])
+// The pre-hydration script below swaps the favicon and the browser-chrome
+// colour to match the saved theme, and it needs that mapping as a literal
+// because it runs before any module does. Derived here rather than retyped
+// inside the string: the hand-written version was already a list of filenames
+// with nothing checking it against the themes it claimed to cover.
+//
+// [icon, background] per theme. The background is what `theme-color` paints:
+// the address bar on Android Chrome, the status bar area on an installed PWA,
+// and the window chrome on desktop Safari. It was pinned to forest's #0A1510,
+// so a student on ember got a dark green bar above a dark orange app on every
+// page — the one piece of the theme that never switched.
+const THEME_CHROME = Object.fromEntries(
+  Object.entries(THEMES).map(([name, t]) => [name, [t.icon, t.bg]])
 );
 
 const geist = Geist({
@@ -139,7 +145,7 @@ export default function RootLayout({
         {/* Prevent flash of wrong theme — runs before React hydrates */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m=${JSON.stringify(THEME_ICONS)};var __l=__m[__t];if(__l){var __el=document.getElementById("app-favicon");if(__el){__el.href="/"+__l+"?v="+__t;}else{var __lk=document.createElement("link");__lk.id="app-favicon";__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__l;document.head.appendChild(__lk);}}}}catch(e){}`,
+            __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m=${JSON.stringify(THEME_CHROME)};var __c=__m[__t];if(__c){var __el=document.getElementById("app-favicon");if(__el){__el.href="/"+__c[0]+"?v="+__t;}else{var __lk=document.createElement("link");__lk.id="app-favicon";__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__c[0];document.head.appendChild(__lk);}var __tc=document.getElementById("app-theme-color");if(__tc){__tc.content=__c[1];}}}}catch(e){}`,
           }}
         />
         {/*
@@ -193,7 +199,9 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="theme-color" content="#0A1510" />
+        {/* Overwritten by the theme script above, and by ThemeProvider on every
+            later switch. Forest is the default, hence its background here. */}
+        <meta id="app-theme-color" name="theme-color" content={THEMES.forest.bg} />
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>

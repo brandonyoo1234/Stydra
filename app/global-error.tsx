@@ -9,8 +9,12 @@
  * reasons we'd be here.
  *
  * Therefore: no imports beyond React, no CSS classes, no i18n, no theme vars.
- * Every colour is a literal matching the default (emerald) theme. This page's
- * only job is to never be blank.
+ * Every colour is a literal matching the default (forest) theme — deliberately
+ * a copy and not an import of lib/themes, because a module that fails to
+ * evaluate is one of the reasons we'd be rendering this. The copy is checked
+ * against the real palette in tests/theme-contrast.test.ts, which is how the
+ * body text here was found still carrying the pre-contrast-fix --muted.
+ * This page's only job is to never be blank.
  */
 
 import { useEffect } from "react";
@@ -71,7 +75,7 @@ export default function GlobalError({
             maxWidth: "24rem",
             fontSize: "0.875rem",
             lineHeight: 1.6,
-            color: "#5B9572",
+            color: "#629F7A",
           }}
         >
           Stydra hit an unexpected error while loading. Your packs and progress are saved on the
@@ -125,7 +129,7 @@ export default function GlobalError({
               marginTop: "2rem",
               fontSize: "11px",
               fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-              color: "#5B9572",
+              color: "#629F7A",
               opacity: 0.7,
             }}
           >

@@ -49,6 +49,20 @@ function applyFavicon(t: ThemeName) {
   } catch {}
 }
 
+/**
+ * Repaints the browser chrome — the Android Chrome address bar, an installed
+ * PWA's status bar, desktop Safari's window tint — with the theme's page
+ * colour. layout.tsx renders the tag and its pre-hydration script sets this
+ * for a saved theme; this is the same job for a theme picked mid-session,
+ * which otherwise kept whatever colour the page loaded with.
+ */
+function applyThemeColor(t: ThemeName) {
+  try {
+    const meta = document.getElementById("app-theme-color") as HTMLMetaElement | null;
+    if (meta) meta.content = THEMES[t].bg;
+  } catch {}
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeName>("forest");
 
@@ -61,6 +75,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setThemeState(saved);
         document.documentElement.setAttribute("data-theme", saved);
         applyFavicon(saved);
+        applyThemeColor(saved);
       }
     } catch {
       // localStorage not available (incognito, etc.)
@@ -71,6 +86,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState(t);
     document.documentElement.setAttribute("data-theme", t);
     applyFavicon(t);
+    applyThemeColor(t);
     try {
       localStorage.setItem("stydra-theme", t);
     } catch {}

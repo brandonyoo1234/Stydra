@@ -36,8 +36,16 @@ type Pack = {
   flashcards: { question: string; answer: string }[];
 };
 
+/**
+ * A subject card gets one of these by position, so a shelf of packs reads as a
+ * shelf rather than as six of the same card. The first one is the house
+ * colour and follows the theme; the other five are fixed, which is the point —
+ * they are a rotation, not a palette, and they have to stay distinguishable
+ * from each other and from the theme. All six clear 4.5:1 for --text and
+ * --muted in all five themes.
+ */
 const ACCENT_COLORS = [
-  { border: "#10B981", text: "#10B981", bar: "#10B981", bg: "color-mix(in srgb, var(--primary) 12%, var(--bg))" },
+  { border: "var(--primary)", text: "var(--primary)", bar: "var(--primary)", bg: "color-mix(in srgb, var(--primary) 12%, var(--bg))" },
   { border: "#3B82F6", text: "#60A5FA", bar: "#3B82F6", bg: "#0F1829" },
   { border: "#8B5CF6", text: "#A78BFA", bar: "#8B5CF6", bg: "#17102A" },
   { border: "#F59E0B", text: "#FCD34D", bar: "#F59E0B", bg: "#1A1508" },

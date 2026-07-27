@@ -69,6 +69,41 @@ const PROSE_TEXT_SHARE = (() => {
 
 const themeNames = Object.keys(THEMES) as ThemeName[];
 
+/**
+ * Two files paint forest by hand, and both have a good reason to.
+ *
+ * app/global-error.tsx replaces the root layout when the root layout itself
+ * throws, so it can assume neither globals.css nor any module it would import
+ * — a module that fails to evaluate is one of the reasons it is on screen.
+ *
+ * app/share/[share_id]/opengraph-image.tsx renders a PNG in the OG runtime,
+ * where there is no document, no custom properties, and no reader whose theme
+ * could be consulted anyway.
+ *
+ * So they hold copies, and copies drift: both were still carrying the --muted
+ * from before the contrast fix, a colour that no longer existed anywhere else
+ * in the app. Nothing catches that except a test that reads the files.
+ */
+test("the two files that hardcode forest still agree with forest", () => {
+  const forest = THEMES.forest;
+  for (const [file, tokens] of [
+    ["../app/global-error.tsx", ["bg", "text", "border", "primary", "muted"]],
+    ["../app/share/[share_id]/opengraph-image.tsx", ["bg", "primary", "text", "muted"]],
+  ] as const) {
+    const src = readFileSync(new URL(file, import.meta.url), "utf8");
+    const hexes = new Set(
+      [...src.matchAll(/#[0-9A-Fa-f]{6}\b/g)].map((m) => m[0].toUpperCase())
+    );
+    for (const token of tokens) {
+      const want = forest[token].toUpperCase();
+      assert.ok(
+        hexes.has(want),
+        `${file} no longer contains forest's ${token} (${want}). It holds ${[...hexes].join(", ")} — one of them is a stale copy of a colour that has since moved.`
+      );
+    }
+  }
+});
+
 for (const name of themeNames) {
   const theme = THEMES[name];
   const vars = cssVars(name);
