@@ -217,10 +217,18 @@ export default function SettingsPage() {
     if (deleteInput !== "DELETE") return;
     setDeletingAccount(true);
     // Capture the leaving reason before the account (and its rows) are gone.
+    // Best effort on purpose: someone who has typed DELETE and pressed the
+    // button is owed their deletion whatever happens to our churn notes, so a
+    // failure here must not stop what follows. But it is written with the
+    // user's own JWT under RLS, and supabase-js reports that as `{ error }`
+    // rather than throwing — so a missing insert policy would mean every
+    // reason ever given was dropped, with the only symptom being a table that
+    // stays empty and looks like nobody bothered to answer.
     if (deleteReason.trim()) {
-      await supabase.from("feedback").insert({
+      const { error } = await supabase.from("feedback").insert({
         user_id: userId, email, type: "deletion", message: deleteReason.trim(),
       });
+      if (error) console.error(`[settings] deletion feedback not saved: ${error.message}`);
     }
     // The actual auth account can only be removed server-side (service role).
     const { data: { session } } = await supabase.auth.getSession();

@@ -14,6 +14,7 @@
  * policy, so usage rows can't be tampered with to reset a count.
  */
 import { createClient } from "@supabase/supabase-js";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { NextResponse } from "next/server";
 import { planRank } from "@/lib/plan";
@@ -38,7 +39,7 @@ type Limit = { perMinute: number; perMonth: number };
 // plan, including Max). perMinute stops burst/script abuse.
 // Numbers tuned conservatively for free-tier budgets — bump them up once
 // revenue justifies paid Anthropic/ElevenLabs plans.
-const LIMITS: Record<RouteName, Limit> = {
+export const LIMITS: Record<RouteName, Limit> = {
   generate: { perMinute: 4, perMonth: 50 }, // study packs (Haiku, core feature)
   podcast: { perMinute: 3, perMonth: 30 }, // now free browser voice — only Haiku script cost
   solve: { perMinute: 4, perMonth: 40 }, // photo solver (Haiku vision)
@@ -139,67 +140,124 @@ async function planOf(token: string, userId: string): Promise<string | null> {
   }, "free");
 }
 
+/** What metering decided, and whether a usage row came of it. */
+export type Metered = {
+  verdict: "ok" | "burst" | "month";
+  /**
+   * True when this request was written to `api_usage`, so it will count
+   * against future checks. False both when the request was refused — a
+   * refusal costs nothing, by design — and when the write itself failed.
+   */
+  logged: boolean;
+};
+
+/**
+ * Count one request against the caller's allowance and say whether it may go
+ * ahead.
+ *
+ * Split out from `enforceRateLimit` so these paths can be tested without a
+ * database; the wrapper below only turns the verdict into an HTTP response.
+ *
+ * Every step still fails OPEN. That part is deliberate and stays: a limiter
+ * that breaks must not stop a paying customer working, and this app's only
+ * fail-closed meter is /api/try, which spends money with no account behind it
+ * (see lib/anon-quota).
+ *
+ * What changes is that it no longer fails SILENTLY, which is a different thing
+ * and is the one that could actually cost money. supabase-js does not throw on
+ * a query error — it resolves with `{ error }` — and all three results here
+ * used to be destructured without it. A count that failed came back `null`,
+ * `?? 0` read that as "no usage yet", and a log write that failed vanished
+ * without trace. So one wrong policy on `api_usage`, or the table not existing
+ * in an environment nobody has migrated, turned the limiter into a no-op that
+ * kept answering "under the limit" forever. Nothing in the product would look
+ * wrong. The bill would be the first sign.
+ *
+ * The two counts are independent, so a failure in the burst read doesn't skip
+ * the monthly one — the expensive cap is the monthly one, and it may well be
+ * readable when the other isn't.
+ */
+export async function meterRequest(
+  client: SupabaseClient,
+  userId: string,
+  route: RouteName
+): Promise<Metered> {
+  const limit = LIMITS[route];
+  const note = (what: string, error: PostgrestError) =>
+    console.error(`[rate-limit] ${what} for ${route} / ${userId}: ${error.message}`);
+
+  /** Requests on this route since `since`, or null if we couldn't find out. */
+  async function used(since: string): Promise<number | null> {
+    const { count, error } = await client
+      .from("api_usage")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("route", route)
+      .gte("created_at", since);
+    if (error) {
+      note("couldn't count usage", error);
+      return null;
+    }
+    return count ?? 0;
+  }
+
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
+  const recent = await used(new Date(Date.now() - 60_000).toISOString());
+  if (recent !== null && recent >= limit.perMinute) return { verdict: "burst", logged: false };
+
+  const month = await used(monthStart.toISOString());
+  if (month !== null && month >= limit.perMonth) return { verdict: "month", logged: false };
+
+  // Log the request so it counts toward future checks.
+  const { error } = await client.from("api_usage").insert({ user_id: userId, route });
+  if (error) {
+    note("couldn't log usage", error);
+    return { verdict: "ok", logged: false };
+  }
+  return { verdict: "ok", logged: true };
+}
+
 export async function enforceRateLimit(
   req: Request,
   userId: string,
   route: RouteName
 ): Promise<Response | null> {
-  const limit = LIMITS[route];
-  if (!limit) return null;
+  if (!LIMITS[route]) return null;
 
   const token = bearer(req);
   if (!token) return null; // auth already enforced upstream
 
+  let metered: Metered;
   try {
-    const supabase = callerClient(token);
-
-    const minuteAgo = new Date(Date.now() - 60_000).toISOString();
-    const monthStart = new Date();
-    monthStart.setDate(1);
-    monthStart.setHours(0, 0, 0, 0);
-
-    // Burst check
-    const { count: recent } = await supabase
-      .from("api_usage")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("route", route)
-      .gte("created_at", minuteAgo);
-
-    if ((recent ?? 0) >= limit.perMinute) {
-      return NextResponse.json(
-        {
-          error: "You're going a bit fast — wait a few seconds and try again.",
-          code: "rate_burst",
-        },
-        { status: 429 }
-      );
-    }
-
-    // Monthly fair-use check
-    const { count: month } = await supabase
-      .from("api_usage")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("route", route)
-      .gte("created_at", monthStart.toISOString());
-
-    if ((month ?? 0) >= limit.perMonth) {
-      return NextResponse.json(
-        {
-          error:
-            "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
-          code: "rate_month",
-        },
-        { status: 429 }
-      );
-    }
-
-    // Log the request so it counts toward future checks.
-    await supabase.from("api_usage").insert({ user_id: userId, route });
-  } catch {
+    metered = await meterRequest(callerClient(token), userId, route);
+  } catch (error) {
     // Fail open — a limiter error must never block a paying user's request.
+    console.error(`[rate-limit] metering ${route} for ${userId} threw`, error);
     return null;
+  }
+
+  if (metered.verdict === "burst") {
+    return NextResponse.json(
+      {
+        error: "You're going a bit fast — wait a few seconds and try again.",
+        code: "rate_burst",
+      },
+      { status: 429 }
+    );
+  }
+
+  if (metered.verdict === "month") {
+    return NextResponse.json(
+      {
+        error:
+          "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
+        code: "rate_month",
+      },
+      { status: 429 }
+    );
   }
 
   return null;
@@ -288,12 +346,23 @@ async function enforcePlanQuota(
     monthStart.setDate(1);
     monthStart.setHours(0, 0, 0, 0);
 
-    const { count } = await supabase
+    const { count, error: countError } = await supabase
       .from("api_usage")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .eq("route", route)
       .gte("created_at", monthStart.toISOString());
+
+    // Same rule `planOf` above already follows, applied to the other half of
+    // the sum: never charge a quota on a guess. Without the error, a failed
+    // count came back null, `?? 0` made it "nothing used this month", and the
+    // quota silently stopped existing.
+    if (countError) {
+      console.error(
+        `[rate-limit] couldn't count ${route} quota for ${userId}: ${countError.message}`
+      );
+      return null;
+    }
 
     if ((count ?? 0) >= quota) {
       // `code` is what clients branch on and translate; `error` is the English

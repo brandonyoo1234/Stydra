@@ -1,0 +1,180 @@
+/**
+ * What the fair-use limiter does when the database won't answer.
+ *
+ * The limiter exists for one reason: this app calls Anthropic and ElevenLabs on
+ * a budget that has no headroom in it. So the failure that matters isn't the
+ * limiter refusing someone it shouldn't — it's the limiter quietly ceasing to
+ * be a limiter. supabase-js resolves with `{ error }` instead of throwing, and
+ * every result in `meterRequest` used to be destructured without it: a count
+ * that failed read as null, `?? 0` turned that into "no usage yet", and a log
+ * write that failed left no trace at all. One wrong RLS policy on `api_usage`
+ * and every check answers "under the limit" forever, with nothing in the
+ * product looking wrong.
+ *
+ * Allowing the request in that state is the right call and is pinned here too —
+ * blocking a paying customer over our own outage is worse than one uncounted
+ * call. Saying nothing about it is not.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { meterRequest, LIMITS } from "../lib/rate-limit";
+
+const ERR = { message: "permission denied for table api_usage", details: "", hint: "", code: "42501" } as PostgrestError;
+
+const ROUTE = "generate" as const;
+const { perMinute, perMonth } = LIMITS[ROUTE];
+
+type Opts = {
+  /** Requests in the last minute, or an error instead of a number. */
+  recent?: number | PostgrestError;
+  /** Requests this month, or an error instead of a number. */
+  month?: number | PostgrestError;
+  insertError?: PostgrestError;
+};
+
+/**
+ * The two counting reads differ only in their `created_at` lower bound, and
+ * the limiter always asks for the burst window first, so they're told apart by
+ * order. Both are `head: true` counts, which resolve at the end of the chain
+ * rather than at a `.select()`.
+ */
+function fakeDb(o: Opts = {}) {
+  const seen = { tables: [] as string[], inserted: [] as unknown[], filters: [] as [string, unknown][][] };
+  let reads = 0;
+
+  const client = {
+    from(table: string) {
+      seen.tables.push(table);
+      return {
+        select() {
+          const answer = reads++ === 0 ? o.recent : o.month;
+          const filters: [string, unknown][] = [];
+          seen.filters.push(filters);
+          const settled =
+            typeof answer === "object" && answer !== null
+              ? { count: null, error: answer }
+              : { count: answer ?? 0, error: null };
+          const chain = {
+            eq(col: string, val: unknown) {
+              filters.push([col, val]);
+              return chain;
+            },
+            gte(col: string, val: unknown) {
+              filters.push([col, val]);
+              return chain;
+            },
+            then: (res: (v: unknown) => unknown) => Promise.resolve(settled).then(res),
+          };
+          return chain;
+        },
+        insert(row: unknown) {
+          seen.inserted.push(row);
+          return Promise.resolve({ error: o.insertError ?? null });
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+
+  return { client, seen };
+}
+
+/** Run something whose failure path is expected to log, and capture what it said. */
+async function logged<T>(fn: () => Promise<T>): Promise<{ value: T; lines: string[] }> {
+  const real = console.error;
+  const lines: string[] = [];
+  console.error = (...args: unknown[]) => lines.push(args.map(String).join(" "));
+  try {
+    return { value: await fn(), lines };
+  } finally {
+    console.error = real;
+  }
+}
+
+// ── the ordinary path ─────────────────────────────────────────────────────
+test("a request under both caps goes ahead and is counted", async () => {
+  const { client, seen } = fakeDb({ recent: 0, month: 0 });
+  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "ok", logged: true });
+  assert.deepEqual(seen.inserted, [{ user_id: "user-1", route: ROUTE }]);
+  assert.deepEqual(new Set(seen.tables), new Set(["api_usage"]));
+});
+
+test("the count is scoped to this user and this route", async () => {
+  // Without both filters the burst cap is shared across every route in the
+  // app, or across every account — either one refuses people who did nothing.
+  const { client, seen } = fakeDb({ recent: 0, month: 0 });
+  await meterRequest(client, "user-1", ROUTE);
+  for (const filters of seen.filters) {
+    assert.deepEqual(filters.slice(0, 2), [
+      ["user_id", "user-1"],
+      ["route", ROUTE],
+    ]);
+  }
+});
+
+// ── the caps still bite ───────────────────────────────────────────────────
+test("at the burst cap it refuses, and the refused request costs nothing", async () => {
+  const { client, seen } = fakeDb({ recent: perMinute, month: 0 });
+  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "burst", logged: false });
+  assert.deepEqual(seen.inserted, [], "a refusal must not spend an attempt");
+});
+
+test("at the monthly cap it refuses", async () => {
+  const { client, seen } = fakeDb({ recent: 0, month: perMonth });
+  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "month", logged: false });
+  assert.deepEqual(seen.inserted, []);
+});
+
+test("one under either cap still passes", async () => {
+  const { client } = fakeDb({ recent: perMinute - 1, month: perMonth - 1 });
+  assert.equal((await meterRequest(client, "user-1", ROUTE)).verdict, "ok");
+});
+
+// ── the failures that used to be invisible ────────────────────────────────
+test("a count that failed is not read as zero usage", async () => {
+  // The whole point. `?? 0` on a null count said "nothing used this month" for
+  // every request, so a broken policy on api_usage removed the limiter and
+  // left no evidence anywhere except the Anthropic invoice.
+  const { client } = fakeDb({ recent: ERR, month: ERR });
+  const { value, lines } = await logged(() => meterRequest(client, "user-1", ROUTE));
+
+  assert.equal(value.verdict, "ok", "fail open — an outage must not block a paying user");
+  assert.equal(lines.length, 2, "both counts failed, and both said so");
+  for (const line of lines) {
+    assert.match(line, /rate-limit/);
+    assert.match(line, /count/);
+    assert.match(line, /user-1/);
+    assert.match(line, new RegExp(ROUTE));
+    assert.match(line, /permission denied/, "the database's reason, not a generic one");
+  }
+});
+
+test("a failed burst count doesn't skip the monthly one", async () => {
+  // The monthly cap is the expensive one, and the two reads differ only by a
+  // date — whatever broke the first may well leave the second readable.
+  const { client } = fakeDb({ recent: ERR, month: perMonth });
+  const { value } = await logged(() => meterRequest(client, "user-1", ROUTE));
+  assert.equal(value.verdict, "month");
+});
+
+test("a request that couldn't be logged is allowed, and says so", async () => {
+  // This is the one that compounds: the request goes through, no row is
+  // written, so the next check counts the same number as this one did. Every
+  // request thereafter is under the limit because none of them ever land.
+  const { client, seen } = fakeDb({ recent: 0, month: 0, insertError: ERR });
+  const { value, lines } = await logged(() => meterRequest(client, "user-1", ROUTE));
+
+  assert.deepEqual(value, { verdict: "ok", logged: false });
+  assert.equal(seen.inserted.length, 1, "it tried");
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /couldn't log usage/);
+  assert.match(lines[0], /permission denied/);
+});
+
+test("nothing is logged when nothing failed", async () => {
+  // A limiter that cries wolf on every ordinary request is a limiter whose
+  // logs nobody reads, which is the same as not logging at all.
+  const { client } = fakeDb({ recent: 0, month: 0 });
+  const { lines } = await logged(() => meterRequest(client, "user-1", ROUTE));
+  assert.deepEqual(lines, []);
+});
