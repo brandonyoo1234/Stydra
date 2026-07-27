@@ -7,6 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { UserFacingError, userMessage } from "@/lib/user-error";
 import { speechLang } from "@/lib/i18n/config";
 import {
   createRecognition,
@@ -265,7 +266,7 @@ export default function LiveNotesPage() {
       });
 
       const r = await readApi<GeneratedPack>(res);
-      if (!r.ok) throw new Error(apiErrorMessage(r, t, "errors.failed"));
+      if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       const data = r.data;
 
       setTitle(data.title);
@@ -283,7 +284,8 @@ export default function LiveNotesPage() {
         setError(t("notes.notSaved"));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      console.error("[notes] generation failed:", err);
+      setError(userMessage(err, t("common.error")));
     }
 
     setGenerating(false);

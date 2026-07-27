@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { UserFacingError, userMessage } from "@/lib/user-error";
 import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
 import { readPlan } from "@/lib/profile";
@@ -152,13 +153,14 @@ export default function PodcastPage() {
         body: JSON.stringify({ notes, title: pack.title, language: locale }),
       });
       const r = await readApi<{ script: string }>(res);
-      if (!r.ok) throw new Error(apiErrorMessage(r, t, "errors.failed"));
+      if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       const data = r.data;
       setScript(data.script);
       setPodcastsUsed((prev) => prev + 1);
       speak(data.script);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      console.error("[podcast] script request failed:", err);
+      setError(userMessage(err, t("common.error")));
       setSelectedPack(null);
     }
     setGenerating(false);

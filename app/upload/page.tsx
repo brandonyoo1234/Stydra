@@ -10,6 +10,7 @@ import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { overUploadLimit } from "@/lib/upload-limits";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { UserFacingError, userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
 import {
@@ -149,11 +150,12 @@ export default function UploadPage() {
         body: formData,
       });
       const r = await readApi<{ text: string }>(res);
-      if (!r.ok) throw new Error(apiErrorMessage(r, t, "uploads.failed"));
+      if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "uploads.failed"));
       setNotes(r.data.text);
       setMode("text");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("uploads.failed"));
+      console.error("[upload] text extraction failed:", err);
+      setError(userMessage(err, t("uploads.failed")));
     }
     setExtracting(false);
   }
@@ -169,11 +171,12 @@ export default function UploadPage() {
         body: JSON.stringify({ url: youtubeUrl }),
       });
       const r = await readApi<{ text: string }>(res);
-      if (!r.ok) throw new Error(apiErrorMessage(r, t, "upload.errTranscript"));
+      if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "upload.errTranscript"));
       setNotes(r.data.text);
       setMode("text");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("upload.errTranscript"));
+      console.error("[upload] youtube transcript failed:", err);
+      setError(userMessage(err, t("upload.errTranscript")));
     }
     setExtracting(false);
   }
@@ -272,9 +275,9 @@ export default function UploadPage() {
           setStreaming(false);
           return;
         }
-        throw new Error(message);
+        throw new UserFacingError(message);
       }
-      if (!res.body) throw new Error(t("common.error"));
+      if (!res.body) throw new Error("200 with no body to read");
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -291,7 +294,7 @@ export default function UploadPage() {
       items.flush();
 
       if (acc.cards.length === 0 && acc.steps.length === 0) {
-        throw new Error(t("upload.errEmpty"));
+        throw new UserFacingError(t("upload.errEmpty"));
       }
 
       const finalTitle = acc.title || t("upload.untitledPack");
@@ -307,7 +310,13 @@ export default function UploadPage() {
           study_guide: acc.steps, key_concepts: acc.concepts, flashcards: acc.cards,
         }).select().single();
         if (saveError) {
-          setError(`${t("upload.errSaveFailed")} ${saveError.message}`);
+          // PostgREST's own sentence used to be appended to this one. It names
+          // the table and the policy that refused the write, it arrives in
+          // English in all nine locales, and the student reading it has just
+          // spent one of three monthly packs — none of that is theirs to debug.
+          // The banner it sets offers a retry, which is the part they can use.
+          console.error("[upload] pack save failed:", saveError);
+          setError(t("upload.errSaveFailed"));
         } else if (savedData) {
           setPackId(savedData.id);
           setSaved(true);
@@ -315,7 +324,8 @@ export default function UploadPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.error"));
+      console.error("[upload] generation failed:", err);
+      setError(userMessage(err, t("common.error")));
     }
     setStreaming(false);
   }
@@ -353,8 +363,10 @@ export default function UploadPage() {
     const { data: savedData, error: saveError } = await supabase.from("packs").insert({
       user_id: uid, title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards,
     }).select().single();
-    if (saveError) setError(`${t("upload.errSaveFailed")} ${saveError.message}`);
-    else if (savedData) { setPackId(savedData.id); setSaved(true); }
+    if (saveError) {
+      console.error("[upload] retry save failed:", saveError);
+      setError(t("upload.errSaveFailed"));
+    } else if (savedData) { setPackId(savedData.id); setSaved(true); }
     setRetrying(false);
   }
 

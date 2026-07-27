@@ -20,6 +20,7 @@ import { savePendingPack } from "@/lib/pending-pack";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { UserFacingError, userMessage } from "@/lib/user-error";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
@@ -130,23 +131,14 @@ export default function TryPage() {
     setStreaming(true);
 
     /**
-     * What the visitor is told, and whether an account gets them past it.
+     * Whether an account gets them past whatever went wrong.
      *
-     * `ours` starts true because almost everything below is: both daily caps,
-     * an outage, a model that wouldn't answer, a stream that stopped
-     * mid-flight. The one exception — a 400 about what they pasted — says so,
-     * and pushing a signup button at someone who was told to write more is
-     * noise.
-     *
-     * `message` is decided here rather than read off the thrown error, because
-     * not every throw below is ours to word. A dropped connection rejects
-     * `reader.read()` with a native TypeError, and passing `err.message`
-     * through put the browser's own "network error" on screen — untranslated,
-     * unexplained, and the last thing a stranger reads before leaving. The
-     * strings that are thrown are for the console.
+     * Starts true because almost everything below is ours: both daily caps, an
+     * outage, a model that wouldn't answer, a stream that stopped mid-flight.
+     * The one exception — a 400 about what they pasted — says so, and pushing a
+     * signup button at someone who was just told to write more is noise.
      */
     let ours = true;
-    let message = t("growth.try.failed");
 
     // Accumulate in locals — state is async and would go stale in the read loop.
     const acc = { title: "", cards: [] as Flashcard[] };
@@ -182,8 +174,7 @@ export default function TryPage() {
         const failure = await readApi(res);
         if (!failure.ok) {
           ours = failure.status !== 400;
-          message = apiErrorMessage(failure, t, "growth.try.failed");
-          throw new Error(`refused with ${failure.status}`);
+          throw new UserFacingError(apiErrorMessage(failure, t, "growth.try.failed"));
         }
         throw new Error(`${res.status} with a body that read as success`);
       }
@@ -213,7 +204,11 @@ export default function TryPage() {
       // The only record of a dropped stream: the visitor sees a sentence they
       // can act on, and nothing else here reaches a log.
       console.error("[try] generation failed:", err);
-      setError(message);
+      // Only a message we wrote reaches the screen. A dropped stream rejects
+      // `reader.read()` with a native TypeError, and putting its text up left a
+      // stranger reading the browser's own untranslated "network error" as the
+      // last thing this product ever said to them.
+      setError(userMessage(err, t("growth.try.failed")));
       setOfferAccount(ours);
     }
 

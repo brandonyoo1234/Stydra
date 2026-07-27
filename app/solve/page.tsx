@@ -8,6 +8,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { UserFacingError, userMessage } from "@/lib/user-error";
 
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
@@ -143,7 +144,7 @@ export default function SolvePage() {
           setUserId(data.user?.id ?? null);
           setUpsell(r.code === "quota_solve_free" ? "free" : "plan");
         }
-        throw new Error(apiErrorMessage(r, t, "errors.failed"));
+        throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       }
       const data = r.data;
 
@@ -164,7 +165,8 @@ export default function SolvePage() {
       setHint(hintLine || data.hint);
       setSolution(data.solution);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      console.error("[solve] hint request failed:", err);
+      setError(userMessage(err, t("common.error")));
     }
 
     setLoading(false);
