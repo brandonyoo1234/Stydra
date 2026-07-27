@@ -233,15 +233,27 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
     setInput("");
     setMessages((prev) => [...prev, { role: "user", content: text }]);
     setLoading(true);
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ message: text, packs, language: locale }),
-    });
-    const data = await res.json();
-    setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
-    setLoading(false);
-    speak(data.reply);
+    // try/finally is load-bearing: this function guards on `loading`, so if a
+    // network failure throws past setLoading(false) the tutor is stuck
+    // "thinking" and refuses every further message until the page is reloaded.
+    // Falling back to a reply also stops an empty assistant bubble appearing
+    // when the response carries an error instead of a reply (a 429, say).
+    let reply = "";
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        body: JSON.stringify({ message: text, packs, language: locale }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
+      reply = data.reply || data.error || t("tutor.failed");
+    } catch {
+      reply = t("tutor.failed");
+    } finally {
+      setLoading(false);
+    }
+    setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+    speak(reply);
   }
 
   function sendMessage() {
@@ -405,15 +417,27 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
     setInput("");
     setMessages((prev) => [...prev, { role: "user", content: text }]);
     setLoading(true);
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ message: text, packs, language: locale }),
-    });
-    const data = await res.json();
-    setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
-    setLoading(false);
-    speak(data.reply);
+    // try/finally is load-bearing: this function guards on `loading`, so if a
+    // network failure throws past setLoading(false) the tutor is stuck
+    // "thinking" and refuses every further message until the page is reloaded.
+    // Falling back to a reply also stops an empty assistant bubble appearing
+    // when the response carries an error instead of a reply (a 429, say).
+    let reply = "";
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        body: JSON.stringify({ message: text, packs, language: locale }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
+      reply = data.reply || data.error || t("tutor.failed");
+    } catch {
+      reply = t("tutor.failed");
+    } finally {
+      setLoading(false);
+    }
+    setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+    speak(reply);
   }
 
   function sendMessage() {

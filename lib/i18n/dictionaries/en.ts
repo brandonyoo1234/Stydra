@@ -84,6 +84,7 @@ const en = {
     askAnything: "Ask anything…",
     stopListening: "Stop listening",
     speakQuestion: "Speak your question",
+    failed: "Something went wrong reaching the tutor. Check your connection and ask again.",
   },
   landing: {
     skipToContent: "Skip to content",
@@ -616,6 +617,8 @@ const en = {
     usernameCharset: "Only letters, numbers and underscores.",
     usernameTaken: "That username is already taken.",
     usernameUpdated: "Username updated!",
+    usernameFailed: "Couldn’t save your username. Please try again.",
+    avatarFailed: "Couldn’t upload that picture. Please try again.",
     deleteFailed: "Couldn't delete your account. Please try again or contact support.",
   },
   voiceTutor: {
@@ -738,6 +741,7 @@ const en = {
     writing: "Writing your deep dive on {name}...",
     backToSubjects: "← Back to subjects",
     regenerate: "Regenerate",
+    failed: "Couldn’t write that deep dive. Please try again in a moment.",
     studyFlashcards: "Study flashcards →",
   },
   feedback: {
@@ -941,6 +945,7 @@ const en = {
     questionN: "Question {n}",
     explaining: "Explaining why...",
     explainFailed: "Couldn’t write an explanation this time. The correct answer is highlighted above.",
+    generateFailed: "Couldn’t build the quiz just now. Your flashcards are safe — try again in a moment.",
     nextQuestion: "Next question →",
     seeResults: "See results →",
     percentCorrect: "{percent}% correct",

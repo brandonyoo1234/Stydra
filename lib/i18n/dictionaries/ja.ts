@@ -80,6 +80,7 @@ const ja: Dictionary = {
     askAnything: "何でも聞いてください...",
     stopListening: "聞き取りを停止",
     speakQuestion: "質問を話す",
+    failed: "チューターに接続できませんでした。通信状況を確認してもう一度質問してください。",
   },
   landing: {
     skipToContent: "本文へスキップ",
@@ -569,6 +570,8 @@ const ja: Dictionary = {
     usernameCharset: "英字、数字、アンダースコアのみ。",
     usernameTaken: "そのユーザー名はすでに使われています。",
     usernameUpdated: "ユーザー名を更新しました！",
+    usernameFailed: "ユーザー名を保存できませんでした。もう一度お試しください。",
+    avatarFailed: "その画像をアップロードできませんでした。もう一度お試しください。",
     deleteFailed: "アカウントを削除できませんでした。もう一度試すか、サポートにお問い合わせください。",
   },
   voiceTutor: {
@@ -691,6 +694,7 @@ const ja: Dictionary = {
     writing: "{name}についての深掘りを作成中…",
     backToSubjects: "← 科目に戻る",
     regenerate: "再生成",
+    failed: "そのディープダイブを作成できませんでした。少し待ってからお試しください。",
     studyFlashcards: "フラッシュカードを学ぶ →",
   },
   feedback: {
@@ -893,6 +897,7 @@ const ja: Dictionary = {
     questionN: "問題 {n}",
     explaining: "理由を解説中…",
     explainFailed: "今回は解説を作成できませんでした。正解は上にハイライトされています。",
+    generateFailed: "今はクイズを作成できませんでした。カードは無事です——少し待ってもう一度お試しください。",
     nextQuestion: "次の問題 →",
     seeResults: "結果を見る →",
     percentCorrect: "{percent}% 正解",

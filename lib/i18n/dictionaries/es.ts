@@ -80,6 +80,7 @@ const es: Dictionary = {
     askAnything: "Pregunta lo que quieras...",
     stopListening: "Dejar de escuchar",
     speakQuestion: "Di tu pregunta",
+    failed: "Algo falló al contactar con el tutor. Comprueba tu conexión y pregunta otra vez.",
   },
   landing: {
     skipToContent: "Ir al contenido",
@@ -569,6 +570,8 @@ const es: Dictionary = {
     usernameCharset: "Solo letras, números y guiones bajos.",
     usernameTaken: "Ese nombre de usuario ya está en uso.",
     usernameUpdated: "¡Nombre de usuario actualizado!",
+    usernameFailed: "No se pudo guardar tu nombre de usuario. Inténtalo de nuevo.",
+    avatarFailed: "No se pudo subir esa imagen. Inténtalo de nuevo.",
     deleteFailed: "No se pudo eliminar tu cuenta. Inténtalo de nuevo o contacta con soporte.",
   },
   voiceTutor: {
@@ -691,6 +694,7 @@ const es: Dictionary = {
     writing: "Escribiendo tu profundización sobre {name}...",
     backToSubjects: "← Volver a los temas",
     regenerate: "Regenerar",
+    failed: "No se pudo escribir ese análisis. Inténtalo de nuevo en un momento.",
     studyFlashcards: "Estudiar tarjetas →",
   },
   feedback: {
@@ -893,6 +897,7 @@ const es: Dictionary = {
     questionN: "Pregunta {n}",
     explaining: "Explicando por qué...",
     explainFailed: "No se pudo escribir una explicación esta vez. La respuesta correcta está resaltada arriba.",
+    generateFailed: "No se pudo crear el cuestionario ahora mismo. Tus tarjetas están a salvo: inténtalo de nuevo en un momento.",
     nextQuestion: "Siguiente pregunta →",
     seeResults: "Ver resultados →",
     percentCorrect: "{percent}% correcto",

@@ -39,6 +39,9 @@ export default function SettingsPage() {
   const [emailMsg, setEmailMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [passwordMsg, setPasswordMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [usernameMsg, setUsernameMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  // Separate from usernameMsg so the message renders next to the avatar the
+  // user just picked, not under the username field further down.
+  const [avatarMsg, setAvatarMsg] = useState<string | null>(null);
   const [plan, setPlan] = useState("free");
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
@@ -150,27 +153,56 @@ export default function SettingsPage() {
     setSavingUsername(true);
     setUsernameMsg(null);
 
-    const { data: existing } = await supabase.from("profiles").select("username").eq("username", newUsername).neq("user_id", userId).single();
-    if (existing) {
-      setUsernameMsg({ type: "error", text: t("settings.usernameTaken") });
-      setSavingUsername(false);
-      return;
-    }
+    try {
+      const { data: existing } = await supabase.from("profiles").select("username").eq("username", newUsername).neq("user_id", userId).single();
+      if (existing) {
+        setUsernameMsg({ type: "error", text: t("settings.usernameTaken") });
+        return;
+      }
 
-    await supabase.from("profiles").update({ username: newUsername }).eq("user_id", userId);
-    setUsername(newUsername);
-    setUsernameMsg({ type: "success", text: t("settings.usernameUpdated") });
-    setSavingUsername(false);
+      // The write's error was previously discarded, so a failed update — a lost
+      // race on the unique index, RLS, offline — still reported success and the
+      // UI showed a username the database didn't have.
+      const { error } = await supabase.from("profiles").update({ username: newUsername }).eq("user_id", userId);
+      if (error) {
+        setUsernameMsg({ type: "error", text: t("settings.usernameFailed") });
+        return;
+      }
+      setUsername(newUsername);
+      setUsernameMsg({ type: "success", text: t("settings.usernameUpdated") });
+    } catch {
+      setUsernameMsg({ type: "error", text: t("settings.usernameFailed") });
+    } finally {
+      // Without this the Save button stays disabled until a reload if anything
+      // above throws.
+      setSavingUsername(false);
+    }
   }
 
   async function uploadAvatar(file: File) {
     const ext = file.name.split(".").pop();
     const path = `${userId}.${ext}`;
-    await supabase.storage.from("avatars").upload(path, file, { upsert: true });
-    const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-    const url = data.publicUrl;
-    await supabase.from("profiles").update({ avatar_url: url }).eq("user_id", userId);
-    setAvatarUrl(url);
+    try {
+      // getPublicUrl builds a URL from the path whether or not the object
+      // exists, so skipping this check saved a link to a file that isn't there
+      // and left the avatar permanently broken.
+      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      if (uploadError) {
+        setAvatarMsg(t("settings.avatarFailed"));
+        return;
+      }
+      const { data } = supabase.storage.from("avatars").getPublicUrl(path);
+      const url = data.publicUrl;
+      const { error } = await supabase.from("profiles").update({ avatar_url: url }).eq("user_id", userId);
+      if (error) {
+        setAvatarMsg(t("settings.avatarFailed"));
+        return;
+      }
+      setAvatarMsg(null);
+      setAvatarUrl(url);
+    } catch {
+      setAvatarMsg(t("settings.avatarFailed"));
+    }
   }
 
   async function deleteAccount() {
@@ -248,9 +280,10 @@ export default function SettingsPage() {
                 {t("settings.changePhoto")}
               </button>
               <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint")}</p>
+              {avatarMsg && <p className="text-xs mt-1" style={{ color: "#F87171" }}>{avatarMsg}</p>}
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadAvatar(file); }} />
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) { setAvatarMsg(null); void uploadAvatar(file); } }} />
           </div>
 
           <label htmlFor="settings-username" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.username")}</label>

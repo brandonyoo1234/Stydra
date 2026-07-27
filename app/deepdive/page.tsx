@@ -36,6 +36,7 @@ export default function DeepDivePage() {
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
   const [article, setArticle] = useState<Article | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [loadingPacks, setLoadingPacks] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [tab, setTab] = useState<"explore" | "saved">("explore");
@@ -66,24 +67,51 @@ export default function DeepDivePage() {
     load();
   }, []);
 
+  /**
+   * Writes a dive for `pack` and saves it. Shared by the first generation and
+   * by Regenerate, which had drifted into two near-identical copies of this.
+   *
+   * The title/content check before the insert is the important part: on an
+   * error response (a 429 from the fair-use limiter, say) `data.title` and
+   * `data.content` are both undefined, and the old code inserted that empty row
+   * into `deepdives` anyway — so the failure became a permanent blank article
+   * in the user's saved list, which Regenerate is then the only way out of.
+   */
+  async function runDeepDive(pack: Pack) {
+    setError(null); setArticle(null); setLoading(true);
+    const topics = pack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
+    try {
+      const response = await fetch("/api/deepdive", {
+        method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        body: JSON.stringify({ title: pack.title, topics, language: locale }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { title?: string; content?: string; error?: string };
+      if (!response.ok || !data.title || !data.content) {
+        setError(data.error ?? t("deepdive.failed"));
+        return;
+      }
+      const newArticle: Article = { title: data.title, content: data.content, packTitle: pack.title, pack_id: pack.id };
+      if (userId) {
+        const { data: saved } = await supabase.from("deepdives")
+          .insert({ user_id: userId, pack_id: pack.id, title: data.title, content: data.content })
+          .select().single();
+        if (saved) { newArticle.id = saved.id; setSavedDives((prev) => [newArticle, ...prev]); }
+      }
+      setArticle(newArticle);
+    } catch {
+      setError(t("deepdive.failed"));
+    } finally {
+      // Without this, a network failure left "Writing your deep dive…" on
+      // screen forever with no way back except a reload.
+      setLoading(false);
+    }
+  }
+
   async function generateDeepDive(pack: Pack) {
     const existing = savedDives.find((d) => d.pack_id === pack.id);
     if (existing) { setArticle(existing); setSelectedPack(pack); return; }
-    setSelectedPack(pack); setArticle(null); setLoading(true);
-    const topics = pack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
-    const response = await fetch("/api/deepdive", {
-      method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ title: pack.title, topics, language: locale }),
-    });
-    const data = await response.json();
-    const newArticle: Article = { title: data.title, content: data.content, packTitle: pack.title, pack_id: pack.id };
-    if (userId) {
-      const { data: saved } = await supabase.from("deepdives")
-        .insert({ user_id: userId, pack_id: pack.id, title: data.title, content: data.content })
-        .select().single();
-      if (saved) { newArticle.id = saved.id; setSavedDives((prev) => [newArticle, ...prev]); }
-    }
-    setArticle(newArticle); setLoading(false);
+    setSelectedPack(pack);
+    await runDeepDive(pack);
   }
 
   async function regenerate() {
@@ -92,21 +120,7 @@ export default function DeepDivePage() {
       await supabase.from("deepdives").delete().eq("id", article.id);
       setSavedDives((prev) => prev.filter((d) => d.id !== article.id));
     }
-    setArticle(null); setLoading(true);
-    const topics = selectedPack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
-    const response = await fetch("/api/deepdive", {
-      method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ title: selectedPack.title, topics, language: locale }),
-    });
-    const data = await response.json();
-    const newArticle: Article = { title: data.title, content: data.content, packTitle: selectedPack.title, pack_id: selectedPack.id };
-    if (userId) {
-      const { data: saved } = await supabase.from("deepdives")
-        .insert({ user_id: userId, pack_id: selectedPack.id, title: data.title, content: data.content })
-        .select().single();
-      if (saved) { newArticle.id = saved.id; setSavedDives((prev) => [newArticle, ...prev]); }
-    }
-    setArticle(newArticle); setLoading(false);
+    await runDeepDive(selectedPack);
   }
 
   if (plan === null) return (
@@ -153,6 +167,15 @@ export default function DeepDivePage() {
             </div>
           ) : (
             <>
+              {error && (
+                <div className="mt-8 rounded-2xl px-4 py-3 text-sm" style={{
+                  background: "color-mix(in srgb, #F87171 10%, var(--bg))",
+                  border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
+                  color: "#F87171",
+                }}>
+                  {error}
+                </div>
+              )}
               {!article && !loading && (
                 <>
                   <div className="mt-8 flex gap-2">

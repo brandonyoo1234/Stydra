@@ -80,6 +80,7 @@ const zh: Dictionary = {
     askAnything: "随便问点什么...",
     stopListening: "停止聆听",
     speakQuestion: "说出你的问题",
+    failed: "连接辅导助手时出错。请检查网络后重新提问。",
   },
   landing: {
     skipToContent: "跳到正文",
@@ -569,6 +570,8 @@ const zh: Dictionary = {
     usernameCharset: "仅限字母、数字和下划线。",
     usernameTaken: "该用户名已被占用。",
     usernameUpdated: "用户名已更新！",
+    usernameFailed: "用户名保存失败，请重试。",
+    avatarFailed: "图片上传失败，请重试。",
     deleteFailed: "无法删除你的账户。请重试或联系支持。",
   },
   voiceTutor: {
@@ -691,6 +694,7 @@ const zh: Dictionary = {
     writing: "正在撰写你关于 {name} 的深度阅读…",
     backToSubjects: "← 返回主题",
     regenerate: "重新生成",
+    failed: "无法生成这篇深度解读，请稍后重试。",
     studyFlashcards: "学习抽认卡 →",
   },
   feedback: {
@@ -893,6 +897,7 @@ const zh: Dictionary = {
     questionN: "第 {n} 题",
     explaining: "正在解释原因…",
     explainFailed: "这次无法生成解析。正确答案已在上方标出。",
+    generateFailed: "暂时无法生成测验。你的卡片没有丢失——请稍后再试。",
     nextQuestion: "下一题 →",
     seeResults: "查看结果 →",
     percentCorrect: "{percent}% 正确",

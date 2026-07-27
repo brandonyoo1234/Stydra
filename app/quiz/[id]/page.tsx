@@ -40,6 +40,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
   const [xpEarned, setXpEarned] = useState(0);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [loadingExplanation, setLoadingExplanation] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadPack() {
@@ -52,22 +53,39 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
 
   async function startQuiz() {
     if (!pack) return;
+    setGenError(null);
     setGenerating(true);
 
     const flashcardText = pack.flashcards
       .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
       .join("\n\n");
 
-    const response = await fetch("/api/quiz", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({ flashcards: flashcardText, title: pack.title, language: locale }),
-    });
-
-    const data = await response.json();
-    setQuestions(data.questions ?? []);
-    setAnswers(new Array(data.questions.length).fill(null));
-    setGenerating(false);
+    // try/catch/finally is load-bearing: `generating` hides the start screen,
+    // so anything thrown past setGenerating(false) leaves a spinner with no
+    // quiz and no way to retry. `data.questions.length` was itself one of
+    // those throws — on any error response questions is undefined, and
+    // reading .length of undefined killed the handler mid-flight.
+    try {
+      const response = await fetch("/api/quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        body: JSON.stringify({ flashcards: flashcardText, title: pack.title, language: locale }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        questions?: Question[];
+        error?: string;
+      };
+      if (!response.ok || !data.questions?.length) {
+        setGenError(data.error ?? t("quiz.generateFailed"));
+        return;
+      }
+      setQuestions(data.questions);
+      setAnswers(new Array(data.questions.length).fill(null));
+    } catch {
+      setGenError(t("quiz.generateFailed"));
+    } finally {
+      setGenerating(false);
+    }
   }
 
   async function handleAnswer(optionIndex: number) {
@@ -163,10 +181,19 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
                 ))}
               </ul>
             </div>
+            {genError && (
+              <p className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{
+                background: "color-mix(in srgb, #F87171 10%, var(--bg))",
+                border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
+                color: "#F87171",
+              }}>
+                {genError}
+              </p>
+            )}
             <button onClick={startQuiz}
               className="mt-8 rounded-full px-10 py-4 text-base font-medium transition"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
-              {t("quiz.startQuiz")}
+              {genError ? t("common.retry") : t("quiz.startQuiz")}
             </button>
           </div>
         )}

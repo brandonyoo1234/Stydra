@@ -80,6 +80,7 @@ const hi: Dictionary = {
     askAnything: "कुछ भी पूछें...",
     stopListening: "सुनना बंद करें",
     speakQuestion: "अपना प्रश्न बोलें",
+    failed: "ट्यूटर तक पहुँचने में कुछ गड़बड़ हो गई। अपना कनेक्शन जाँचें और फिर से पूछें।",
   },
   landing: {
     skipToContent: "सामग्री पर जाएँ",
@@ -569,6 +570,8 @@ const hi: Dictionary = {
     usernameCharset: "केवल अक्षर, अंक और अंडरस्कोर।",
     usernameTaken: "वह उपयोगकर्ता नाम पहले से लिया जा चुका है।",
     usernameUpdated: "उपयोगकर्ता नाम अपडेट हुआ!",
+    usernameFailed: "आपका यूज़रनेम सेव नहीं हो सका। कृपया फिर कोशिश करें।",
+    avatarFailed: "वह तस्वीर अपलोड नहीं हो सकी। कृपया फिर कोशिश करें।",
     deleteFailed: "आपका खाता नहीं हटाया जा सका। फिर से कोशिश करें या समर्थन से संपर्क करें।",
   },
   voiceTutor: {
@@ -691,6 +694,7 @@ const hi: Dictionary = {
     writing: "{name} पर आपका गहन अध्ययन लिखा जा रहा है...",
     backToSubjects: "← विषयों पर वापस",
     regenerate: "फिर से जनरेट करें",
+    failed: "वह डीप डाइव नहीं लिखी जा सकी। कृपया थोड़ी देर में फिर कोशिश करें।",
     studyFlashcards: "फ़्लैशकार्ड पढ़ें →",
   },
   feedback: {
@@ -893,6 +897,7 @@ const hi: Dictionary = {
     questionN: "प्रश्न {n}",
     explaining: "कारण समझाया जा रहा है...",
     explainFailed: "इस बार स्पष्टीकरण नहीं लिखा जा सका। सही उत्तर ऊपर हाइलाइट किया गया है।",
+    generateFailed: "अभी क्विज़ नहीं बन सका। आपके फ़्लैशकार्ड सुरक्षित हैं — थोड़ी देर में फिर कोशिश करें।",
     nextQuestion: "अगला प्रश्न →",
     seeResults: "परिणाम देखें →",
     percentCorrect: "{percent}% सही",

@@ -646,20 +646,29 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
     const easyCount = cardProgress.filter((p) => p.ease === "easy").length;
     const unstudied = flashcards.length - cardProgress.length;
 
-    const res = await fetch("/api/study-plan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-      body: JSON.stringify({
-        packTitle: title, examDate, daysLeft, totalCards: flashcards.length,
-        hardCount, mediumCount, easyCount, unstudied,
-        flashcards: flashcards.slice(0, 15),
-        language: locale,
-      }),
-    });
-
-    const data = await res.json();
-    setStudyPlan(data.plan ?? t("pack.planFailed"));
-    setGeneratingPlan(false);
+    // try/catch/finally is load-bearing: without it a network failure throws
+    // out of here with generatingPlan still true, so the spinner runs forever
+    // and the only button that could retry stays hidden behind it.
+    try {
+      const res = await fetch("/api/study-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          packTitle: title, examDate, daysLeft, totalCards: flashcards.length,
+          hardCount, mediumCount, easyCount, unstudied,
+          flashcards: flashcards.slice(0, 15),
+          language: locale,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { plan?: string; error?: string };
+      // Prefer the server's message over the generic one — a 429 from the
+      // fair-use limiter explains itself far better than "couldn't build a plan".
+      setStudyPlan(data.plan || data.error || t("pack.planFailed"));
+    } catch {
+      setStudyPlan(t("pack.planFailed"));
+    } finally {
+      setGeneratingPlan(false);
+    }
   }
 
   // ── Edit / share ────────────────────────────────────────────────
