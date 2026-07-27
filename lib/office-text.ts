@@ -14,6 +14,34 @@ import { inflateRawSync } from "node:zlib";
 const EOCD_SIG = 0x06054b50;
 const CEN_SIG = 0x02014b50;
 
+/**
+ * Ceiling on what one archive may inflate to, in total across every entry we
+ * touch.
+ *
+ * DEFLATE routinely hits 1000:1 on repetitive XML, so the route's 25 MB upload
+ * cap says nothing about how much memory this costs — a hand-built .docx whose
+ * document.xml is one long run of the same character expands to tens of
+ * gigabytes, and `inflateRawSync` would take the whole function down with it,
+ * synchronously, before anything got a chance to time out.
+ *
+ * 64 MB is far past any real document: the biggest lecture deck we've seen
+ * inflates to under 8 MB of XML, and the text that survives extraction has to
+ * fit MAX_NOTES_CHARS (80k) to be usable at all.
+ */
+const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Raised when an archive tries to inflate past that ceiling. Distinct from a
+ * parse failure so the route doesn't tell someone with a genuinely enormous
+ * document to re-save it from PowerPoint, which wouldn't help them at all.
+ */
+export class ArchiveTooLargeError extends Error {
+  constructor() {
+    super(`Archive inflates past the ${MAX_INFLATED_BYTES / 1024 / 1024} MB extraction limit`);
+    this.name = "ArchiveTooLargeError";
+  }
+}
+
 export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 export const PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
@@ -23,6 +51,10 @@ export const PPTX_MIME = "application/vnd.openxmlformats-officedocument.presenta
  * only want the slide XML.
  */
 function readZip(buf: Buffer): Map<string, () => Buffer> {
+  // Shared across every entry in this archive, not per entry: a bomb split over
+  // 200 slides is the same attack as one big slide.
+  let budget = MAX_INFLATED_BYTES;
+
   // The End of Central Directory record sits at the tail, after a comment of up
   // to 64KB. Scan backwards for its signature.
   let eocd = -1;
@@ -55,9 +87,25 @@ function readZip(buf: Buffer): Map<string, () => Buffer> {
       const lExtraLen = buf.readUInt16LE(localOffset + 28);
       const start = localOffset + 30 + lNameLen + lExtraLen;
       const raw = buf.subarray(start, start + compressedSize);
-      if (method === 0) return Buffer.from(raw); // stored
-      if (method === 8) return inflateRawSync(raw); // deflate
-      throw new Error(`Unsupported ZIP compression method ${method}`);
+      let out: Buffer;
+      if (method === 0) {
+        out = Buffer.from(raw); // stored — can't exceed the file itself
+      } else if (method === 8) {
+        // zlib throws ERR_BUFFER_TOO_LARGE the moment output passes the limit,
+        // so a bomb costs `budget` bytes rather than everything it wanted.
+        try {
+          out = inflateRawSync(raw, { maxOutputLength: budget });
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException)?.code === "ERR_BUFFER_TOO_LARGE") {
+            throw new ArchiveTooLargeError();
+          }
+          throw err;
+        }
+      } else {
+        throw new Error(`Unsupported ZIP compression method ${method}`);
+      }
+      budget -= out.length;
+      return out;
     });
 
     p += 46 + nameLen + extraLen + commentLen;
