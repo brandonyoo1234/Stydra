@@ -50,7 +50,7 @@ export default function LeaderboardPage() {
       // Get my friends
       const { data: friendRows } = await supabase
         .from("friends")
-        .select("*")
+        .select("user_id, friend_id")
         .eq("status", "accepted")
         .or(`user_id.eq.${myId},friend_id.eq.${myId}`);
 

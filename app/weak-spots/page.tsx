@@ -37,7 +37,9 @@ export default function WeakSpotsPage() {
       const [packsRes, progressRes] = await Promise.all([
         supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id),
         fetchAllRows<CardProgress>((from, to) =>
-          supabase.from("card_progress").select("*").eq("user_id", userData.user.id)
+          supabase.from("card_progress")
+            .select("pack_id, card_index, ease, review_count")
+            .eq("user_id", userData.user.id)
             .eq("ease", "hard").range(from, to)
         ),
       ]);

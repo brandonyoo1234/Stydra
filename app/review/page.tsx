@@ -43,7 +43,9 @@ export default function ReviewPage() {
         // at 1000 rows without saying so — the cards past the cut-off simply
         // weren't offered, and nothing anywhere reported a shorter session.
         fetchAllRows<CardProgress>((from, to) =>
-          supabase.from("card_progress").select("*").eq("user_id", userData.user.id).range(from, to)
+          supabase.from("card_progress")
+            .select("pack_id, card_index, ease, review_count, next_review")
+            .eq("user_id", userData.user.id).range(from, to)
         ),
       ]);
 

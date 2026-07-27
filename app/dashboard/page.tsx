@@ -97,7 +97,9 @@ export default function Dashboard() {
         // rows read as "never studied", so every readiness bar under them was
         // low — worst for the heaviest users, who are the paying ones.
         fetchAllRows<CardProgress>((from, to) =>
-          supabase.from("card_progress").select("*").eq("user_id", uid).range(from, to)
+          supabase.from("card_progress")
+            .select("pack_id, card_index, ease, next_review")
+            .eq("user_id", uid).range(from, to)
         ),
         supabase.from("pack_members").select("pack_id").eq("user_id", uid),
         // Not .single(): PostgREST answers that with PGRST116 for "more than
@@ -138,7 +140,10 @@ export default function Dashboard() {
       if (sharedIds.length > 0) {
         const { data: sharedData } = await supabase
           .from("packs")
-          .select("*")
+          // Same four columns as the owned-packs read above. These cards show a
+          // title and a card count; select("*") also fetched the study guide
+          // and the key concepts for every pack anyone has shared with you.
+          .select("id, title, created_at, flashcards")
           .in("id", sharedIds)
           .order("created_at", { ascending: false });
         setSharedPacks(sharedData ?? []);
