@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { localDateKey } from "@/lib/dates";
+import { localDateKey, streakFromDays } from "@/lib/dates";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
+import { saveProfile } from "@/lib/profile";
 
 /**
  * Daily re-engagement cron.
@@ -20,34 +21,64 @@ import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-async function dueCount(admin: SupabaseClient, userId: string, today: string): Promise<number> {
-  const { count } = await admin
-    .from("card_progress")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .lte("next_review", today);
-  return count || 0;
+/** PostgREST caps a select at 1000 rows and says nothing about the rest. */
+const PAGE = 1000;
+
+/**
+ * Read every row of a query, not the first thousand.
+ *
+ * The silent cap is the dangerous part: `select("*")` on a table past 1000
+ * rows returns a truncated list with no error, so the opt-out map below would
+ * simply not contain the people who unsubscribed — and they'd be emailed
+ * again, indefinitely, with nothing anywhere to say why.
+ */
+async function fetchAll<T>(
+  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let page = 0; page < 200; page++) {
+    const { data, error } = await build(page * PAGE, page * PAGE + PAGE - 1);
+    if (error || !data) break;
+    out.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return out;
 }
 
-// Server-side streak (mirrors lib/streak.ts but via the service-role client,
-// since the anon client would be blocked by RLS in this context).
-async function getStreak(admin: SupabaseClient, userId: string): Promise<number> {
-  const { data } = await admin
-    .from("study_sessions")
-    .select("studied_at")
-    .eq("user_id", userId)
-    .order("studied_at", { ascending: false });
-  if (!data || data.length === 0) return 0;
-  const today = new Date();
-  let streak = 0;
-  for (let i = 0; i < data.length; i++) {
-    const sessionStr = String(data[i].studied_at).slice(0, 10);
-    const expected = new Date(today);
-    expected.setDate(today.getDate() - i);
-    if (sessionStr === localDateKey(expected)) streak++;
-    else break;
+/** Cards due per user, in one pass instead of a round trip per user. */
+async function dueCounts(admin: SupabaseClient, today: string): Promise<Map<string, number>> {
+  const rows = await fetchAll<{ user_id: string }>((from, to) =>
+    admin.from("card_progress").select("user_id").lte("next_review", today).range(from, to)
+  );
+  const counts = new Map<string, number>();
+  for (const r of rows) counts.set(r.user_id, (counts.get(r.user_id) ?? 0) + 1);
+  return counts;
+}
+
+/**
+ * Streaks for the given users, using the same walk the app shows them.
+ *
+ * The hand-rolled walk this replaces compared the newest session against
+ * today, so anyone who hadn't studied *yet* today scored 0 — and then got an
+ * email whose entire subject line was about not breaking a streak it had just
+ * decided they didn't have. lib/dates.streakFromDays anchors on yesterday and
+ * is covered by tests/streak.test.ts.
+ */
+async function streaksFor(admin: SupabaseClient, userIds: string[]): Promise<Map<string, number>> {
+  const days = new Map<string, string[]>();
+  // Chunked so the id list can't outgrow the request URL.
+  for (let i = 0; i < userIds.length; i += 200) {
+    const chunk = userIds.slice(i, i + 200);
+    const rows = await fetchAll<{ user_id: string; studied_at: string }>((from, to) =>
+      admin.from("study_sessions").select("user_id, studied_at").in("user_id", chunk).range(from, to)
+    );
+    for (const r of rows) {
+      const list = days.get(r.user_id) ?? [];
+      list.push(String(r.studied_at).slice(0, 10));
+      days.set(r.user_id, list);
+    }
   }
-  return streak;
+  return new Map([...days].map(([id, list]) => [id, streakFromDays(list)]));
 }
 
 export async function GET(req: Request) {
@@ -86,10 +117,25 @@ export async function GET(req: Request) {
   // Keyed by user_id: that's the column linking a profile row to auth.users.id
   // (profiles.id is a separate auto-generated PK). Must match the auth uid we
   // compare against below, or opt-outs and the once-per-day guard silently break.
-  const { data: profiles } = await admin
-    .from("profiles")
-    .select("user_id, username, reminders_enabled, last_reminder_sent");
-  const pmap = new Map((profiles || []).map((p) => [p.user_id, p]));
+  const profiles = await fetchAll<{
+    user_id: string;
+    username?: string;
+    reminders_enabled?: boolean;
+    last_reminder_sent?: string;
+  }>((from, to) =>
+    admin
+      .from("profiles")
+      .select("user_id, username, reminders_enabled, last_reminder_sent")
+      .range(from, to)
+  );
+  const pmap = new Map(profiles.map((p) => [p.user_id, p]));
+
+  // Both read once, up front. Doing them inside the loop meant two round trips
+  // per user in the system — including everyone with nothing due — which is
+  // how a 60-second budget turns into a run that stops partway through and
+  // emails whichever prefix of users it got to.
+  const due = await dueCounts(admin, today);
+  const streaks = await streaksFor(admin, [...due.keys()]);
 
   const stats = {
     dryRun,
@@ -125,25 +171,31 @@ export async function GET(req: Request) {
       continue;
     }
 
-    const due = await dueCount(admin, u.id, today);
-    if (due <= 0) {
+    const dueToday = due.get(u.id) ?? 0;
+    if (dueToday <= 0) {
       stats.skippedNoDue++;
       continue;
     }
     stats.withDue++;
 
-    const streak = await getStreak(admin, u.id);
-    const subject = await buildSubject({ due, streak, username: prof.username });
+    const streak = streaks.get(u.id) ?? 0;
+    const subject = await buildSubject({ due: dueToday, streak, username: prof.username });
 
     if (dryRun) {
-      wouldEmail.push({ user: u.id.slice(0, 8), due, streak, subject });
+      wouldEmail.push({ user: u.id.slice(0, 8), due: dueToday, streak, subject });
       continue;
     }
 
-    const result = await sendReminderEmail({ to: u.email, userId: u.id, username: prof.username, due, streak, subject });
+    const result = await sendReminderEmail({ to: u.email, userId: u.id, username: prof.username, due: dueToday, streak, subject });
     if (result === "sent") {
       stats.sent++;
-      await admin.from("profiles").update({ last_reminder_sent: new Date().toISOString() }).eq("user_id", u.id);
+      // saveProfile, not a bare update: an UPDATE matching no rows is not an
+      // error, so a user without a profile row was marked as "sent" without
+      // anything being written — and got the same email on every run.
+      const { error: markError } = await saveProfile(admin, u.id, {
+        last_reminder_sent: new Date().toISOString(),
+      });
+      if (markError) stats.errors.push(`${u.id.slice(0, 8)}: mark ${markError.message}`);
     } else {
       stats.errors.push(`${u.id.slice(0, 8)}: ${result}`);
     }

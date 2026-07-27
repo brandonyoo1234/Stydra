@@ -155,12 +155,27 @@ export type SendArgs = ReminderCtx & { to: string; userId: string; subject: stri
 export async function sendReminderEmail(args: SendArgs): Promise<string> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return "dry-run";
-  const html = emailHtml(args, makeUnsubToken(args.userId));
+  const token = makeUnsubToken(args.userId);
+  const html = emailHtml(args, token);
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: FROM, to: args.to, subject: args.subject, html }),
+      body: JSON.stringify({
+        from: FROM,
+        to: args.to,
+        subject: args.subject,
+        html,
+        // Gmail and Yahoo require bulk senders to offer one-click unsubscribe,
+        // and both weigh it when deciding what lands in spam. Without these,
+        // the whole re-engagement feature quietly stops reaching anyone. The
+        // pair matters: List-Unsubscribe-Post is what tells the client it may
+        // POST the URL itself instead of opening it (RFC 8058).
+        headers: {
+          "List-Unsubscribe": `<${APP_URL}/api/reminders/unsubscribe?token=${token}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        },
+      }),
     });
     if (!res.ok) return `error:${res.status} ${(await res.text()).slice(0, 120)}`;
     return "sent";

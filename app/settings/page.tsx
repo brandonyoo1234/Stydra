@@ -87,10 +87,10 @@ export default function SettingsPage() {
     // Optimistic: flip immediately, revert on failure so the switch never lies.
     setRemindersEnabled(next);
     setSavingReminders(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ reminders_enabled: next })
-      .eq("user_id", userId);
+    // Update-only would report success and save nothing when the profile row
+    // isn't there yet — so the switch would read "off" while the emails kept
+    // arriving, which is the one thing an unsubscribe control must never do.
+    const { error } = await saveProfile(supabase, userId, { reminders_enabled: next });
     if (error) setRemindersEnabled(!next);
     setSavingReminders(false);
   }
