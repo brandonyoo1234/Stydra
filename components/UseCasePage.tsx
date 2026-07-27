@@ -1,0 +1,279 @@
+import Link from "next/link";
+import Image from "next/image";
+import { S } from "@/lib/theme-tokens";
+
+/**
+ * Shared layout for the non-branded search landing pages (`/pdf-to-flashcards`,
+ * `/youtube-to-notes`, `/free-flashcard-maker`).
+ *
+ * Those pages exist to catch intent that never types "Stydra" — someone
+ * searching "turn pdf into flashcards" has the exact problem this app solves
+ * but no idea it exists. The landing page can't rank for all of them at once:
+ * one page ranks for one primary intent, so each intent needs its own page
+ * with its own H1 and its own answer.
+ *
+ * They are deliberately English-only and hardcoded, for the same reason
+ * `/vs/turbolearn` is: they target English search strings, so translating them
+ * would mean nine locales of maintenance for zero extra traffic.
+ *
+ * Two rules for anything added through here:
+ *  - Every claim must be something the app actually does today. A landing page
+ *    that oversells is worse than no landing page — the visitor lands on /try,
+ *    finds it isn't true, and leaves for good.
+ *  - The FAQ text passed in is rendered visibly AND emitted as FAQPage
+ *    structured data from the same array, so the two can't drift. Google
+ *    penalises markup that doesn't match what's on the page.
+ */
+
+/** Public pages worth linking to from the bottom of every use-case page. */
+const SIBLINGS = [
+  { href: "/", label: "What Stydra is" },
+  { href: "/free-flashcard-maker", label: "Free flashcard maker" },
+  { href: "/pdf-to-flashcards", label: "PDF to flashcards" },
+  { href: "/youtube-to-notes", label: "YouTube lecture to notes" },
+  { href: "/vs/turbolearn", label: "Stydra vs TurboLearn AI" },
+];
+
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 25%, transparent)";
+
+export type UseCaseStep = { title: string; body: string };
+export type UseCaseFaq = { q: string; a: string };
+/**
+ * `plan` tags an output that isn't on the free plan. Set it — a "what you get"
+ * list that quietly includes paid features on a page whose headline says
+ * "free" is exactly the bait-and-switch these pages are supposed to avoid.
+ */
+export type UseCaseOutput = { text: string; plan?: "Pro" | "Max" };
+
+export type UseCaseContent = {
+  /** Canonical path, e.g. "/pdf-to-flashcards". */
+  path: string;
+  /** Small line above the H1. */
+  eyebrow: string;
+  h1: string;
+  /** One paragraph under the H1 — the promise, in plain language. */
+  intro: string;
+  steps: UseCaseStep[];
+  /** Bullets under "What you get". */
+  outputs: UseCaseOutput[];
+  /** Rendered as prose after the outputs — the "why this works" argument. */
+  why: { heading: string; body: string };
+  faqs: UseCaseFaq[];
+  cta: { heading: string; body: string };
+};
+
+/** FAQPage structured data built from the same array the page renders. */
+export function useCaseJsonLd(c: UseCaseContent) {
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        name: c.h1,
+        url: `https://stydra.xyz${c.path}`,
+        description: c.intro,
+        isPartOf: { "@type": "WebSite", name: "Stydra", url: "https://stydra.xyz" },
+      },
+      {
+        "@type": "HowTo",
+        name: c.h1,
+        step: c.steps.map((s, i) => ({
+          "@type": "HowToStep",
+          position: i + 1,
+          name: s.title,
+          text: s.body,
+        })),
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: c.faqs.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      },
+    ],
+  };
+}
+
+export default function UseCasePage({ content }: { content: UseCaseContent }) {
+  const c = content;
+  return (
+    <div style={{ background: S.bg, color: S.text, minHeight: "100vh" }}>
+      {/* Escaping `<` guards against HTML injection if copy ever contains
+          markup — same precaution as the landing page's JSON-LD. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(useCaseJsonLd(c)).replace(/</g, "\\u003c"),
+        }}
+      />
+
+      <nav style={{ borderBottom: `1px solid ${S.border}` }}>
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-5 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5 no-underline">
+            <Image src="/logo.png" alt="Stydra" width={32} height={32} style={{ borderRadius: 8 }} />
+            <span className="text-lg font-semibold" style={{ color: S.text }}>Stydra</span>
+          </Link>
+          <Link href="/try" className="text-sm font-medium no-underline" style={{ color: S.primary }}>
+            Try it free →
+          </Link>
+        </div>
+      </nav>
+
+      <main className="mx-auto max-w-3xl px-5 pb-24 pt-14 sm:px-6">
+        <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em]" style={{ color: S.primary }}>
+          {c.eyebrow}
+        </p>
+        <h1 className="font-display text-3xl font-bold leading-tight sm:text-4xl" style={{ color: S.text }}>
+          {c.h1}
+        </h1>
+        <p className="mt-5 text-base leading-relaxed" style={{ color: S.muted }}>
+          {c.intro}
+        </p>
+
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/try" className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
+            Try it on your own notes
+          </Link>
+          <Link href="/auth" className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
+            Create a free account
+          </Link>
+        </div>
+        <p className="mt-3 text-xs" style={{ color: S.muted }}>
+          No credit card. The demo doesn&apos;t even need an account.
+        </p>
+
+        <section className="mt-16">
+          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
+            How it works
+          </h2>
+          <ol className="mt-7 space-y-4">
+            {c.steps.map((s, i) => (
+              <li
+                key={s.title}
+                className="rounded-2xl p-6"
+                style={{ background: S.surface, border: `1px solid ${S.border}` }}
+              >
+                <div className="flex items-baseline gap-3">
+                  <span className="font-display text-sm font-bold" style={{ color: S.primary }}>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>
+                    {s.title}
+                  </h3>
+                </div>
+                <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+                  {s.body}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="mt-16">
+          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
+            What you get
+          </h2>
+          <ul className="mt-6 space-y-3">
+            {c.outputs.map((item) => (
+              <li
+                key={item.text}
+                className="flex items-start gap-3 text-sm leading-relaxed"
+                style={{ color: S.text }}
+              >
+                <span
+                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                  style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}
+                  aria-hidden
+                >
+                  ✓
+                </span>
+                <span>
+                  {item.text}
+                  {item.plan && (
+                    <span
+                      className="ml-2 whitespace-nowrap rounded-full px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide"
+                      style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}
+                    >
+                      {item.plan} plan
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {c.outputs.some((o) => o.plan) && (
+            <p className="mt-5 text-xs leading-relaxed" style={{ color: S.muted }}>
+              Everything without a tag is on the free plan. See{" "}
+              <Link href="/#pricing" className="no-underline" style={{ color: S.primary }}>
+                pricing
+              </Link>{" "}
+              for what the paid ones cost.
+            </p>
+          )}
+        </section>
+
+        <section className="mt-16 rounded-2xl p-6 sm:p-8" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
+          <h2 className="font-display text-xl font-bold" style={{ color: S.text }}>
+            {c.why.heading}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.text }}>
+            {c.why.body}
+          </p>
+        </section>
+
+        <section className="mt-16">
+          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
+            Questions
+          </h2>
+          <div className="mt-6 space-y-5">
+            {c.faqs.map((f) => (
+              <div key={f.q}>
+                <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>
+                  {f.q}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>
+                  {f.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section
+          className="mt-16 rounded-2xl p-6 sm:p-8"
+          style={{ background: S.surface, border: `1px solid ${S.border}` }}
+        >
+          <h2 className="font-display text-xl font-bold" style={{ color: S.text }}>
+            {c.cta.heading}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+            {c.cta.body}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/try" className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
+              Try the free demo
+            </Link>
+            <Link href="/#pricing" className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
+              See pricing
+            </Link>
+          </div>
+        </section>
+
+        {/* Internal links: these pages are entry points, so they have to offer a
+            next step other than the back button. The current page is filtered
+            out — a link to the page you're already on is dead weight for a
+            reader and a wasted crawl for a bot. */}
+        <nav className="mt-14 flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="More about Stydra">
+          {SIBLINGS.filter((l) => l.href !== c.path).map((l) => (
+            <Link key={l.href} href={l.href} className="no-underline" style={{ color: S.primary }}>
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+      </main>
+    </div>
+  );
+}

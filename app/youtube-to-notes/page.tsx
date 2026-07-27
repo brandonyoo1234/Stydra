@@ -1,0 +1,87 @@
+import type { Metadata } from "next";
+import UseCasePage, { type UseCaseContent } from "@/components/UseCasePage";
+
+/**
+ * Search-intent landing page: "youtube to notes", "summarise a lecture video",
+ * "turn a video into flashcards". See the header of components/UseCasePage.tsx
+ * for why these pages exist and the two rules for writing them.
+ */
+export const metadata: Metadata = {
+  title: "YouTube video to notes and flashcards",
+  description:
+    "Paste a YouTube link and get a study guide, key terms, flashcards and a quiz from the lecture — free, no credit card, no account needed to try it.",
+  alternates: { canonical: "/youtube-to-notes" },
+  openGraph: {
+    title: "YouTube video to notes and flashcards",
+    description:
+      "Paste a YouTube link and get notes, flashcards and a quiz from the lecture. Free, no credit card.",
+    url: "/youtube-to-notes",
+  },
+};
+
+const content: UseCaseContent = {
+  path: "/youtube-to-notes",
+  eyebrow: "YouTube → notes",
+  h1: "Turn a YouTube lecture into notes and flashcards",
+  intro:
+    "Paste the link. Stydra pulls the transcript, turns a two-hour lecture into an ordered study guide, and writes flashcards and a quiz from it. You get the content of the video in a form you can actually revise from — which watching it twice never gives you.",
+  steps: [
+    {
+      title: "Paste the video link",
+      body: "Any YouTube video that has captions — auto-generated ones count. Recorded lectures, conference talks, exam-board revision channels, a course playlist one video at a time. Nothing to install, and you don't need to download the video.",
+    },
+    {
+      title: "The transcript becomes structured notes",
+      body: "Not a wall of transcript. Stydra reorders it into numbered steps that follow the argument of the talk, lifts out the terms that got defined, and drops the filler — the bit where the lecturer talks about the room booking doesn't become a flashcard.",
+    },
+    {
+      title: "Revise from it, out loud if you want",
+      body: "Go straight into the deck, take the quiz, or open the voice tutor (a Pro feature) and talk the topic through with something that has the lecture in front of it. Explaining it back is how you find out which ten minutes you weren't following.",
+    },
+  ],
+  outputs: [
+    { text: "An ordered study guide of the lecture, step by step" },
+    { text: "Key terms with the definitions the lecturer actually gave" },
+    { text: "Flashcards covering the whole video, not just the intro" },
+    { text: "A quiz that explains what your wrong answer got confused with" },
+    { text: "Spaced repetition, so the deck resurfaces what you keep missing" },
+    { text: "A live voice tutor that knows the lecture's content", plan: "Pro" },
+    { text: "An audio recap — the ninety-minute video as a few minutes of review", plan: "Max" },
+  ],
+  why: {
+    heading: "Why re-watching at 2× doesn't stick",
+    body:
+      "A lecture is delivered at the speaker's pace, not yours, and following along feels like learning because it's effortless — the ideas arrive already assembled. Nothing about that requires you to retrieve anything, which is why you can watch a lecture twice and still stall on the first exam question about it. Converting the video into questions forces the retrieval that watching skips.",
+  },
+  faqs: [
+    {
+      q: "Does it work on any YouTube video?",
+      a: "It needs captions or a transcript to read. Almost all lecture, course and educational content has them, including auto-generated ones. A video with captions disabled can't be processed — in that case, paste your own notes on it instead.",
+    },
+    {
+      q: "How long a video can it handle?",
+      a: "Full-length lectures are the normal case. Very long videos get trimmed to what fits in one pack, so a three-hour recording is better split into the sections you actually need.",
+    },
+    {
+      q: "Do I have to download anything?",
+      a: "No. It runs in the browser, and works the same on a phone.",
+    },
+    {
+      q: "Is it free?",
+      a: "The demo needs no account and no card. A free account adds saving, spaced repetition and sharing, with three packs a month. Paid plans lift the cap.",
+    },
+    {
+      q: "Can I use my own recording instead of a YouTube link?",
+      a: "Yes — you can record a lecture in the app directly, or upload the slides and your notes. The output is the same kind of pack.",
+    },
+  ],
+  cta: {
+    heading: "Try it on the lecture you didn't follow",
+    body:
+      "Paste a chunk of anything you're studying into the demo and watch it become flashcards. No account, no card, nothing to cancel.",
+  },
+};
+
+export default function Page() {
+  return <UseCasePage content={content} />;
+}

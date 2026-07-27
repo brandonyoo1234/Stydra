@@ -1459,6 +1459,17 @@ export default function Home() {
                 <a href="#pricing" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.pricing")}</a>
                 <a href="#faq" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.faq")}</a>
                 <Link href="/feedback" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.footer.feedback")}</Link>
+                {/* Guides target English search intent, so — like the /vs link
+                    above — they stay English rather than going through the
+                    dictionaries. Linking them from the homepage is also how a
+                    crawler discovers them without relying on the sitemap. */}
+                {locale === "en" && (
+                  <>
+                    <Link href="/free-flashcard-maker" className="block transition hover:opacity-70" style={{ color: S.accent }}>Free flashcard maker</Link>
+                    <Link href="/pdf-to-flashcards" className="block transition hover:opacity-70" style={{ color: S.accent }}>PDF to flashcards</Link>
+                    <Link href="/youtube-to-notes" className="block transition hover:opacity-70" style={{ color: S.accent }}>YouTube to notes</Link>
+                  </>
+                )}
               </div>
             </div>
             <div>
