@@ -77,7 +77,13 @@ export default function Dashboard() {
         // failed left the dashboard spinning forever with no way out. The
         // signed-out case is handled by the redirect in the layout; this is
         // the failure case, and it needs to say something.
-        if (userError) {
+        // Not every error here is a failure: supabase-js answers "this browser
+        // has no session" with an AuthSessionMissingError, which is the normal
+        // signed-out case and is already handled by the layout's redirect.
+        // Treating it as an outage flashed "couldn't load your dashboard" at
+        // every signed-out visitor on the way to the sign-in page. A dropped
+        // connection is a different error, and still worth saying out loud.
+        if (userError && userError.name !== "AuthSessionMissingError") {
           console.error("[dashboard] couldn't read the session:", userError);
           setLoadError("loadFailed");
         }
