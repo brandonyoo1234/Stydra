@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
-  const { errorResponse } = await requireAuth(req);
+  const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
+
+  const limited = await enforceRateLimit(req, user.id, "study-plan");
+  if (limited) return limited;
 
   try {
     const { packTitle, examDate, daysLeft, totalCards, hardCount, mediumCount, easyCount, unstudied, flashcards, language } =

@@ -892,6 +892,7 @@ const zh: Dictionary = {
     answered: "已回答 {count} 道",
     questionN: "第 {n} 题",
     explaining: "正在解释原因…",
+    explainFailed: "这次无法生成解析。正确答案已在上方标出。",
     nextQuestion: "下一题 →",
     seeResults: "查看结果 →",
     percentCorrect: "{percent}% 正确",

@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
-  const { errorResponse } = await requireAuth(req);
+  const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
+
+  const limited = await enforceRateLimit(req, user.id, "quiz-explain");
+  if (limited) return limited;
 
   const { question, chosenAnswer, correctAnswer, flashcards, language } = await req.json();
 
@@ -35,7 +39,23 @@ Briefly explain why their answer was wrong and why the correct answer is right.`
     }),
   });
 
+  // Without this check an upstream failure returns 200 with an empty string,
+  // and the quiz silently shows no explanation at all — the user reads that as
+  // the feature being broken rather than as something to retry.
+  if (!response.ok) {
+    return NextResponse.json(
+      { error: "Couldn't write an explanation just now — try again in a moment." },
+      { status: 502 },
+    );
+  }
+
   const data = await response.json();
   const explanation = data.content?.[0]?.text ?? "";
+  if (!explanation) {
+    return NextResponse.json(
+      { error: "Couldn't write an explanation just now — try again in a moment." },
+      { status: 502 },
+    );
+  }
   return NextResponse.json({ explanation });
 }

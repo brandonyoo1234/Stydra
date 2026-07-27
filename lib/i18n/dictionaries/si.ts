@@ -892,6 +892,7 @@ const si: Dictionary = {
     answered: "{count}ක් පිළිතුරු දුන්නා",
     questionN: "ප්‍රශ්නය {n}",
     explaining: "හේතුව පැහැදිලි කරමින්...",
+    explainFailed: "මවාර පැහැදිලි කිරීමක් ලිවා දිය නොහැක. සිදු පිළිතුර ඉහතින් අනාවරණය කර ඇත.",
     nextQuestion: "ඊළඟ ප්‍රශ්නය →",
     seeResults: "ප්‍රතිඵල බලන්න →",
     percentCorrect: "{percent}% නිවැරදියි",

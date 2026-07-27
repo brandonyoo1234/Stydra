@@ -940,6 +940,7 @@ const en = {
     answered: "{count} answered",
     questionN: "Question {n}",
     explaining: "Explaining why...",
+    explainFailed: "Couldn’t write an explanation this time. The correct answer is highlighted above.",
     nextQuestion: "Next question →",
     seeResults: "See results →",
     percentCorrect: "{percent}% correct",

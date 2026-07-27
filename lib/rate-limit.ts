@@ -16,7 +16,18 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
-export type RouteName = "generate" | "podcast" | "solve" | "deepdive" | "quiz" | "chat" | "grade" | "extract";
+export type RouteName =
+  | "generate"
+  | "podcast"
+  | "solve"
+  | "deepdive"
+  | "quiz"
+  | "quiz-explain"
+  | "study-plan"
+  | "chat"
+  | "grade"
+  | "extract"
+  | "youtube";
 
 type Limit = { perMinute: number; perMonth: number };
 
@@ -34,8 +45,17 @@ const LIMITS: Record<RouteName, Limit> = {
   extract: { perMinute: 3, perMonth: 30 },
   deepdive: { perMinute: 4, perMonth: 40 },
   quiz: { perMinute: 6, perMonth: 80 },
+  // One Haiku call per wrong quiz answer. Generous because getting things wrong
+  // is the point of the feature — but not unbounded, which is what it was.
+  "quiz-explain": { perMinute: 15, perMonth: 600 },
+  // One call per pack per exam. Nobody legitimately plans 60 exams a month.
+  "study-plan": { perMinute: 3, perMonth: 60 },
   chat: { perMinute: 10, perMonth: 300 }, // AI tutor (Haiku — cheap, chatty)
   grade: { perMinute: 30, perMonth: 2000 }, // recall-mode answer grading (Haiku, one call per card)
+  // Transcript fetches. Costs no Anthropic tokens but burns the Supadata quota,
+  // which is a third-party plan with its own hard ceiling — running it dry
+  // breaks YouTube import for everyone, not just the user who did it.
+  youtube: { perMinute: 4, perMonth: 60 },
 };
 
 // Plan-based monthly pack quota. Counted from api_usage (generations), NOT

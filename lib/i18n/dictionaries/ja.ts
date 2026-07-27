@@ -892,6 +892,7 @@ const ja: Dictionary = {
     answered: "{count}問回答済み",
     questionN: "問題 {n}",
     explaining: "理由を解説中…",
+    explainFailed: "今回は解説を作成できませんでした。正解は上にハイライトされています。",
     nextQuestion: "次の問題 →",
     seeResults: "結果を見る →",
     percentCorrect: "{percent}% 正解",

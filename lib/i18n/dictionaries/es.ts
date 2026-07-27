@@ -892,6 +892,7 @@ const es: Dictionary = {
     answered: "{count} respondidas",
     questionN: "Pregunta {n}",
     explaining: "Explicando por qué...",
+    explainFailed: "No se pudo escribir una explicación esta vez. La respuesta correcta está resaltada arriba.",
     nextQuestion: "Siguiente pregunta →",
     seeResults: "Ver resultados →",
     percentCorrect: "{percent}% correcto",

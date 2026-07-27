@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { YoutubeTranscript } from "youtube-transcript";
 
 function extractVideoId(url: string): string | null {
@@ -90,8 +91,11 @@ async function fetchViaLibrary(url: string): Promise<string | null> {
 }
 
 export async function POST(req: Request) {
-  const { errorResponse } = await requireAuth(req);
+  const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
+
+  const limited = await enforceRateLimit(req, user.id, "youtube");
+  if (limited) return limited;
 
   const { url } = await req.json();
   if (!url) return NextResponse.json({ error: "No URL provided" }, { status: 400 });

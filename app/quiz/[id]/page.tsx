@@ -82,20 +82,29 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
     if (isWrong && pack) {
       setExplanation(null);
       setLoadingExplanation(true);
-      const res = await fetch("/api/quiz-explain", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({
-          question: q.question,
-          chosenAnswer: q.options[optionIndex],
-          correctAnswer: q.options[q.correct],
-          flashcards: pack.flashcards,
-          language: locale,
-        }),
-      });
-      const data = await res.json();
-      setExplanation(data.explanation ?? null);
-      setLoadingExplanation(false);
+      // try/finally is load-bearing: without it a network failure throws out of
+      // this handler with loadingExplanation still true, which leaves the
+      // spinner running AND the Next button disabled — the quiz becomes a dead
+      // end. Falling back to a message also avoids rendering an empty red box.
+      try {
+        const res = await fetch("/api/quiz-explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+          body: JSON.stringify({
+            question: q.question,
+            chosenAnswer: q.options[optionIndex],
+            correctAnswer: q.options[q.correct],
+            flashcards: pack.flashcards,
+            language: locale,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { explanation?: string };
+        setExplanation(data.explanation || t("quiz.explainFailed"));
+      } catch {
+        setExplanation(t("quiz.explainFailed"));
+      } finally {
+        setLoadingExplanation(false);
+      }
     }
   }
 

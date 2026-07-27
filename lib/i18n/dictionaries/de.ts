@@ -892,6 +892,7 @@ const de: Dictionary = {
     answered: "{count} beantwortet",
     questionN: "Frage {n}",
     explaining: "Erkläre warum...",
+    explainFailed: "Diesmal konnte keine Erklärung erstellt werden. Die richtige Antwort ist oben hervorgehoben.",
     nextQuestion: "Nächste Frage →",
     seeResults: "Ergebnisse ansehen →",
     percentCorrect: "{percent}% richtig",

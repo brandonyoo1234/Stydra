@@ -892,6 +892,7 @@ const hi: Dictionary = {
     answered: "{count} उत्तर दिए",
     questionN: "प्रश्न {n}",
     explaining: "कारण समझाया जा रहा है...",
+    explainFailed: "इस बार स्पष्टीकरण नहीं लिखा जा सका। सही उत्तर ऊपर हाइलाइट किया गया है।",
     nextQuestion: "अगला प्रश्न →",
     seeResults: "परिणाम देखें →",
     percentCorrect: "{percent}% सही",
