@@ -548,6 +548,15 @@ const en = {
     retry: "Try again",
     myPacks: "My packs",
     reference: "Reference",
+    // Failures the server never got to describe — the request died in transit,
+    // at the platform edge, or before a route ran. See lib/api-response.ts.
+    tooLarge: "That's too big to send in one go. Split it into smaller files — a chapter or a lecture each.",
+    timeout: "That took too long and timed out. Try a smaller file, or try again in a moment.",
+    busy: "Too many requests at once. Wait a minute and try again.",
+    serverDown: "Stydra couldn't be reached just then. Try again in a moment.",
+    offline: "You look offline. Check your connection and try again.",
+    // Last-resort fallback for a call that failed with nothing to say about it.
+    failed: "That didn't work. Please try again.",
   },
   settings: {
     title: "Settings",
@@ -1100,6 +1109,8 @@ const en = {
     tooMany: "Up to {n} photos at a time.",
     unsupported: "Unsupported file. Upload a PDF, .pptx, .docx, or a photo (JPG, PNG, WebP).",
     failed: "Couldn't read that file.",
+    tooBig: "That file is {size} and uploads are capped at {limit}. Split it into smaller files — a chapter or a lecture each — and you'll get better cards anyway.",
+    photosTooBig: "Those photos come to {size} and uploads are capped at {limit}. Send fewer at a time.",
   },
 
   // Conversion-funnel surfaces added July 2026 (public /try demo, Google

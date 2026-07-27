@@ -509,6 +509,12 @@ const de: Dictionary = {
     retry: "Erneut versuchen",
     myPacks: "Meine Pakete",
     reference: "Referenz",
+    tooLarge: "Das ist zu groß, um es auf einmal zu senden. Teile es in kleinere Dateien auf — je ein Kapitel oder eine Vorlesung.",
+    timeout: "Das hat zu lange gedauert und ist abgelaufen. Versuch eine kleinere Datei oder probier es gleich noch einmal.",
+    busy: "Zu viele Anfragen auf einmal. Warte eine Minute und versuch es noch einmal.",
+    serverDown: "Stydra war gerade nicht erreichbar. Versuch es gleich noch einmal.",
+    offline: "Du scheinst offline zu sein. Prüfe deine Verbindung und versuch es noch einmal.",
+    failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   },
   settings: {
     title: "Einstellungen",
@@ -1047,6 +1053,8 @@ const de: Dictionary = {
     tooMany: "Bis zu {n} Fotos auf einmal.",
     unsupported: "Nicht unterstützte Datei. Lade ein PDF, .pptx, .docx oder ein Foto (JPG, PNG, WebP) hoch.",
     failed: "Diese Datei konnte nicht gelesen werden.",
+    tooBig: "Diese Datei ist {size} groß, Uploads sind auf {limit} begrenzt. Teile sie in kleinere Dateien auf — je ein Kapitel oder eine Vorlesung — dann werden die Karten auch besser.",
+    photosTooBig: "Diese Fotos ergeben zusammen {size}, Uploads sind auf {limit} begrenzt. Schick weniger auf einmal.",
   },
 
   // Conversion-Funnel (öffentliche /try-Demo, Google-Login, ehrlicher Beleg).

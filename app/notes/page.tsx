@@ -6,6 +6,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { speechLang } from "@/lib/i18n/config";
 import {
   createRecognition,
@@ -207,8 +208,14 @@ export default function LiveNotesPage() {
         body: JSON.stringify({ notes: transcript, language: locale }),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to generate");
+      const r = await readApi<{
+        title: string;
+        study_guide?: { step: number; heading: string; content: string }[];
+        key_concepts?: { term: string; definition: string }[];
+        flashcards?: { question: string; answer: string }[];
+      }>(res);
+      if (!r.ok) throw new Error(apiErrorMessage(r, t, "errors.failed"));
+      const data = r.data;
 
       setTitle(data.title);
       setStudyGuide(data.study_guide ?? []);

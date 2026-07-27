@@ -15,6 +15,7 @@ import {
   type SpeechRecognitionEvent,
   type SpeechRecognitionErrorEvent,
 } from "@/lib/speech-recognition";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -317,8 +318,13 @@ function VoiceTutorInner() {
           language: localeRef.current,
         }),
       });
-      const data = await res.json();
-      const reply = data.reply ?? tRef.current("voiceTutor.noResponse");
+      // A failure here is spoken, not swallowed: the student is looking at an
+      // orb, not a console, and "the tutor went quiet" is indistinguishable
+      // from a hit rate limit unless we say so out loud.
+      const r = await readApi<{ reply?: string }>(res);
+      const reply = r.ok
+        ? r.data.reply ?? tRef.current("voiceTutor.noResponse")
+        : apiErrorMessage(r, tRef.current, "voiceTutor.wentWrong");
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       speak(reply);
     } catch {

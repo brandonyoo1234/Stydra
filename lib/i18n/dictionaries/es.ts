@@ -509,6 +509,12 @@ const es: Dictionary = {
     retry: "Reintentar",
     myPacks: "Mis paquetes",
     reference: "Referencia",
+    tooLarge: "Eso es demasiado grande para enviarlo de una vez. Divídelo en archivos más pequeños: un capítulo o una clase en cada uno.",
+    timeout: "Tardó demasiado y se agotó el tiempo. Prueba con un archivo más pequeño o inténtalo de nuevo en un momento.",
+    busy: "Demasiadas solicitudes a la vez. Espera un minuto e inténtalo de nuevo.",
+    serverDown: "No se pudo conectar con Stydra en ese momento. Inténtalo de nuevo en un momento.",
+    offline: "Parece que estás sin conexión. Revisa tu conexión e inténtalo de nuevo.",
+    failed: "Eso no funcionó. Inténtalo de nuevo.",
   },
   settings: {
     title: "Ajustes",
@@ -1047,6 +1053,8 @@ const es: Dictionary = {
     tooMany: "Hasta {n} fotos a la vez.",
     unsupported: "Archivo no compatible. Sube un PDF, .pptx, .docx o una foto (JPG, PNG, WebP).",
     failed: "No pudimos leer ese archivo.",
+    tooBig: "Ese archivo ocupa {size} y el límite de subida es {limit}. Divídelo en archivos más pequeños —un capítulo o una clase en cada uno— y además obtendrás mejores tarjetas.",
+    photosTooBig: "Esas fotos suman {size} y el límite de subida es {limit}. Envía menos de una vez.",
   },
 
   // Embudo de conversión (demo pública /try, acceso con Google, prueba honesta).

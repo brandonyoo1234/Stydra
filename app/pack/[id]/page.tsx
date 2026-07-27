@@ -10,6 +10,7 @@ import { localDateKey } from "@/lib/dates";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 
 
 type StudyStep = { step: number; heading: string; content: string };
@@ -324,12 +325,12 @@ function RecallMode({
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ question: card.question, correctAnswer: card.answer, userAnswer: answer, language: locale }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        verdict = (["correct", "partial", "incorrect"].includes(data.verdict) ? data.verdict : "partial") as Verdict;
-        feedback = data.feedback ?? "";
+      const r = await readApi<{ verdict?: string; feedback?: string }>(res);
+      if (r.ok) {
+        verdict = (["correct", "partial", "incorrect"].includes(r.data.verdict ?? "") ? r.data.verdict : "partial") as Verdict;
+        feedback = r.data.feedback ?? "";
       } else {
-        feedback = data.error ?? t("pack.gradeFailed");
+        feedback = apiErrorMessage(r, t, "pack.gradeFailed");
       }
     } catch {
       feedback = t("pack.gradeFailed");

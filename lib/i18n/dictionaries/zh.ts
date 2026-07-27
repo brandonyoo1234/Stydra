@@ -509,6 +509,12 @@ const zh: Dictionary = {
     retry: "重试",
     myPacks: "我的学习包",
     reference: "参考编号",
+    tooLarge: "内容太大，无法一次上传。请拆成更小的文件——每份一章或一节课。",
+    timeout: "耗时过长，已超时。换一个更小的文件，或稍后再试。",
+    busy: "同时请求过多。请等一分钟后再试。",
+    serverDown: "刚才连接不上 Stydra。请稍后再试。",
+    offline: "你似乎已离线。请检查网络连接后重试。",
+    failed: "没有成功。请再试一次。",
   },
   settings: {
     title: "设置",
@@ -1047,6 +1053,8 @@ const zh: Dictionary = {
     tooMany: "一次最多 {n} 张照片。",
     unsupported: "不支持这个文件。请上传 PDF、.pptx、.docx 或照片（JPG、PNG、WebP）。",
     failed: "读不了这个文件。",
+    tooBig: "该文件为 {size}，上传上限是 {limit}。请拆成更小的文件——每份一章或一节课——生成的卡片也会更好。",
+    photosTooBig: "这些照片共 {size}，上传上限是 {limit}。请一次少传几张。",
   },
 
   // 转化漏斗（公开的 /try 演示、Google 登录、诚实的说明）。

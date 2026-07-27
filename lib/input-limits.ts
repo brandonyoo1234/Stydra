@@ -48,6 +48,12 @@ export const MAX_HISTORY_TURNS = 20;
  *
  * Generous on purpose: a scanned lecture course legitimately runs to tens of
  * megabytes, and the vision path caps itself far lower anyway.
+ *
+ * Much larger than the browser-side ceiling in lib/upload-limits.ts, and that
+ * is not an oversight to reconcile. Vercel refuses a body over 4.5 MB before
+ * this route runs at all, so this number never applies to an upload from our
+ * own form — it's the backstop for a request that didn't come from one, and
+ * the limit that would still be doing the work on a host without an edge cap.
  */
 export const MAX_PDF_UPLOAD_BYTES = 40 * 1024 * 1024;
 

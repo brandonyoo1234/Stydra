@@ -6,6 +6,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
@@ -126,8 +127,9 @@ export default function SolvePage() {
         body: JSON.stringify({ imageBase64: image, mimeType, language: locale }),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to analyze");
+      const r = await readApi<{ hint: string; solution: string | null }>(res);
+      if (!r.ok) throw new Error(apiErrorMessage(r, t, "errors.failed"));
+      const data = r.data;
 
       // Parse hint response
       const hintLines = data.hint.split("\n");

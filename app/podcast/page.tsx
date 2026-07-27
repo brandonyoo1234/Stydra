@@ -7,6 +7,7 @@ import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { pickBestVoice, loadVoices } from "@/lib/speech";
 
 
@@ -123,8 +124,9 @@ export default function PodcastPage() {
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes, title: pack.title }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to generate");
+      const r = await readApi<{ script: string }>(res);
+      if (!r.ok) throw new Error(apiErrorMessage(r, t, "errors.failed"));
+      const data = r.data;
       setScript(data.script);
       setPodcastsUsed((prev) => prev + 1);
       speak(data.script);

@@ -509,6 +509,12 @@ const fr: Dictionary = {
     retry: "Réessayer",
     myPacks: "Mes paquets",
     reference: "Référence",
+    tooLarge: "C'est trop volumineux pour être envoyé en une fois. Découpe-le en fichiers plus petits — un chapitre ou un cours chacun.",
+    timeout: "Cela a pris trop de temps et le délai a expiré. Essaie un fichier plus petit, ou réessaie dans un instant.",
+    busy: "Trop de requêtes à la fois. Attends une minute et réessaie.",
+    serverDown: "Stydra était injoignable à cet instant. Réessaie dans un moment.",
+    offline: "Tu sembles hors ligne. Vérifie ta connexion et réessaie.",
+    failed: "Ça n'a pas marché. Réessaie.",
   },
   settings: {
     title: "Paramètres",
@@ -1047,6 +1053,8 @@ const fr: Dictionary = {
     tooMany: "Jusqu'à {n} photos à la fois.",
     unsupported: "Fichier non pris en charge. Importez un PDF, .pptx, .docx ou une photo (JPG, PNG, WebP).",
     failed: "Impossible de lire ce fichier.",
+    tooBig: "Ce fichier fait {size} et les envois sont limités à {limit}. Découpe-le en fichiers plus petits — un chapitre ou un cours chacun — tu auras de meilleures cartes en prime.",
+    photosTooBig: "Ces photos totalisent {size} et les envois sont limités à {limit}. Envoies-en moins à la fois.",
   },
 
   // Tunnel de conversion (démo publique /try, connexion Google, preuve honnête).

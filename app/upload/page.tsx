@@ -8,6 +8,8 @@ import { NavLogo } from "@/components/NavLogo";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
+import { overUploadLimit } from "@/lib/upload-limits";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 
 
 type StudyStep = { step: number; heading: string; content: string };
@@ -107,9 +109,19 @@ export default function UploadPage() {
       return;
     }
 
+    // Checked here, not on submit: the point is that the student finds out
+    // while they're still looking at the file picker, rather than after
+    // watching a progress bar climb to a 413 they can't act on.
+    const chosen = docs.length > 0 ? [docs[0]] : images;
+    const tooBig = overUploadLimit(chosen);
+    if (tooBig) {
+      setError(t(docs.length > 0 ? "uploads.tooBig" : "uploads.photosTooBig", tooBig));
+      return;
+    }
+
     setError(null);
     // Merging several documents would have to happen server-side; take the first.
-    setDocFiles(docs.length > 0 ? [docs[0]] : images);
+    setDocFiles(chosen);
   }
 
   async function extractFromFiles() {
@@ -125,9 +137,9 @@ export default function UploadPage() {
         headers: authHdrs,
         body: formData,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? t("uploads.failed"));
-      setNotes(data.text);
+      const r = await readApi<{ text: string }>(res);
+      if (!r.ok) throw new Error(apiErrorMessage(r, t, "uploads.failed"));
+      setNotes(r.data.text);
       setMode("text");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("uploads.failed"));
@@ -145,9 +157,9 @@ export default function UploadPage() {
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ url: youtubeUrl }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? t("upload.errTranscript"));
-      setNotes(data.text);
+      const r = await readApi<{ text: string }>(res);
+      if (!r.ok) throw new Error(apiErrorMessage(r, t, "upload.errTranscript"));
+      setNotes(r.data.text);
       setMode("text");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("upload.errTranscript"));

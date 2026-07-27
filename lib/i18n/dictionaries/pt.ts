@@ -509,6 +509,12 @@ const pt: Dictionary = {
     retry: "Tentar de novo",
     myPacks: "Os meus pacotes",
     reference: "Referência",
+    tooLarge: "Isso é grande demais para enviar de uma vez. Divida em arquivos menores — um capítulo ou uma aula em cada.",
+    timeout: "Demorou demais e o tempo esgotou. Tente um arquivo menor ou tente de novo em instantes.",
+    busy: "Muitas solicitações de uma vez. Espere um minuto e tente de novo.",
+    serverDown: "Não deu para acessar o Stydra agora. Tente de novo em instantes.",
+    offline: "Você parece estar offline. Verifique sua conexão e tente de novo.",
+    failed: "Isso não funcionou. Tente de novo.",
   },
   settings: {
     title: "Configurações",
@@ -1047,6 +1053,8 @@ const pt: Dictionary = {
     tooMany: "Até {n} fotos por vez.",
     unsupported: "Arquivo não suportado. Envie um PDF, .pptx, .docx ou uma foto (JPG, PNG, WebP).",
     failed: "Não conseguimos ler esse arquivo.",
+    tooBig: "Esse arquivo tem {size} e o limite de envio é {limit}. Divida em arquivos menores — um capítulo ou uma aula em cada — e os cartões ainda saem melhores.",
+    photosTooBig: "Essas fotos somam {size} e o limite de envio é {limit}. Envie menos por vez.",
   },
 
   // Funil de conversão (demo pública /try, login com Google, prova honesta).
