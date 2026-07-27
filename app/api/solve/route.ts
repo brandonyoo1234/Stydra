@@ -8,6 +8,8 @@ import {
   aiEmptyResponse,
   aiNotConfigured,
   unreadableBody,
+  anthropicFetch,
+  AI_DEADLINE_MS,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 
@@ -86,7 +88,7 @@ export async function POST(req: Request) {
     };
 
     // --- Hint call ---
-    const hintResponse = await fetch("https://api.anthropic.com/v1/messages", {
+    const hintResponse = await anthropicFetch("solve/hint", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -114,7 +116,7 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
           },
         ],
       }),
-    });
+    }, AI_DEADLINE_MS);
 
     if (!hintResponse.ok) {
       await refundRateLimit(user.id, "solve");
@@ -129,7 +131,7 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
     }
 
     // --- Solution call ---
-    const solutionResponse = await fetch("https://api.anthropic.com/v1/messages", {
+    const solutionResponse = await anthropicFetch("solve/solution", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -152,7 +154,7 @@ End with the final answer clearly stated.${langNote ? `\n\n${langNote}` : ""}`,
           },
         ],
       }),
-    });
+    }, AI_DEADLINE_MS);
 
     // The hint call's tokens are already spent here, and we're eating them.
     // The student sees an error and no hint, so they got nothing — charging

@@ -14,6 +14,8 @@ import {
   aiEmptyResponse,
   aiNotConfigured,
   unreadableBody,
+  anthropicFetch,
+  AI_DEADLINE_MS,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 import { languageInstruction } from "@/lib/i18n/content-language";
@@ -55,8 +57,8 @@ export async function POST(req: Request) {
 
   try {
     // Generate script with Claude
-    const scriptResponse = await fetch(
-      "https://api.anthropic.com/v1/messages",
+    const scriptResponse = await anthropicFetch(
+      "podcast",
       {
         method: "POST",
         headers: {
@@ -89,6 +91,7 @@ ${notes}${languageInstruction(language) ? `\n\n${languageInstruction(language)}`
           ],
         }),
       },
+      AI_DEADLINE_MS,
     );
 
     // Without these the route reads content[0].text off an error body and throws

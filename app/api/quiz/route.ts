@@ -7,6 +7,8 @@ import {
   aiEmptyResponse,
   aiNotConfigured,
   unreadableBody,
+  anthropicFetch,
+  AI_DEADLINE_MS,
 } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import { displayText } from "@/lib/model-json";
@@ -54,7 +56,7 @@ The "correct" field is the 0-based index of the correct option in the options ar
 
   const userMessage = `Write exactly 10 multiple-choice questions covering the breadth of this material on "${title}". Test understanding, not just memorization.\n\nSOURCE FLASHCARDS:\n${JSON.stringify(flashcards, null, 2)}`;
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await anthropicFetch("quiz", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -67,7 +69,7 @@ The "correct" field is the 0-based index of the correct option in the options ar
       system,
       messages: [{ role: "user", content: userMessage }],
     }),
-  });
+  }, AI_DEADLINE_MS);
 
   // The fallback below only rescues a bad parse. Without this the route reads
   // content[0].text off an error body and throws before reaching it.

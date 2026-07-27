@@ -8,6 +8,8 @@
  * gain — /api/generate still builds the pack with the better model afterwards.
  */
 
+import { anthropicFetch, AI_VISION_DEADLINE_MS } from "./ai-error";
+
 const MODEL = "claude-haiku-4-5-20251001";
 
 export const IMAGE_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
@@ -35,7 +37,7 @@ type Block =
   | { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } };
 
 async function transcribe(block: Block, maxTokens: number): Promise<string> {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
+  const res = await anthropicFetch("vision-extract", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -47,7 +49,7 @@ async function transcribe(block: Block, maxTokens: number): Promise<string> {
       max_tokens: maxTokens,
       messages: [{ role: "user", content: [block, { type: "text", text: PROMPT }] }],
     }),
-  });
+  }, AI_VISION_DEADLINE_MS);
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

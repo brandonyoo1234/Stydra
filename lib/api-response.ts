@@ -103,6 +103,10 @@ const CODE_KEYS: Record<string, string> = {
   ai_busy: "errors.aiBusy",
   ai_unavailable: "errors.aiUnavailable",
   ai_empty: "errors.aiEmpty",
+  // 504 — the model never answered inside the route's deadline. Shares the
+  // transport timeout string, because from the student's side it is the same
+  // event: it took too long, and a smaller input is the thing to change.
+  ai_timeout: "errors.timeout",
   // 403 — a Pro feature reached without a Pro plan. The UI blocks these before
   // a request happens, so this is a stale client or a direct caller.
   pro_required: "errors.proRequired",

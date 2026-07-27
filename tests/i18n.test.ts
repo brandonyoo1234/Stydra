@@ -135,6 +135,7 @@ const SENT_VARS: Record<string, string[]> = {
   ai_busy: [],
   ai_unavailable: [],
   ai_empty: [],
+  ai_timeout: [],
   server_error: [],
 };
 

@@ -19,6 +19,7 @@
  * burns a real person's demo. There's no exploit in it either — to move the
  * counter back you have to make requests that cost us nothing to begin with.
  */
+import { anthropicFetch, AI_DEADLINE_MS } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import {
   claimDemo,
@@ -112,7 +113,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "The demo is temporarily unavailable." }, { status: 503 });
     }
 
-    const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
+    const anthropicRes = await anthropicFetch("try", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -137,7 +138,10 @@ export async function POST(request: Request) {
           },
         ],
       }),
-    });
+      // Always streams, so the deadline only has to cover reaching the model.
+      // A visitor who has waited 45 seconds on a public demo without seeing a
+      // single character has already left; the refund below is the point.
+    }, AI_DEADLINE_MS, { until: "headers" });
 
     // Upstream refused before generating: no tokens billed, so no demo spent.
     // A stream that starts and then dies is a different case and stays counted.

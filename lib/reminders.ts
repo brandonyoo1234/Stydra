@@ -1,5 +1,7 @@
 import crypto from "crypto";
 
+import { anthropicFetch, AI_DEADLINE_MS } from "./ai-error";
+
 /**
  * Retention re-engagement helpers.
  *
@@ -76,7 +78,7 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key || process.env.REMINDERS_AI === "0") return fallbackSubject(ctx);
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
+    const res = await anthropicFetch("reminders", {
       method: "POST",
       headers: {
         "x-api-key": key,
@@ -97,7 +99,7 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
           },
         ],
       }),
-    });
+    }, AI_DEADLINE_MS);
     if (!res.ok) return fallbackSubject(ctx);
     const data = await res.json();
     const text = (data?.content?.[0]?.text || "").trim().replace(/^["']|["']$/g, "");

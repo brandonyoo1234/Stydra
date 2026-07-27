@@ -7,6 +7,8 @@ import {
   aiEmptyResponse,
   aiNotConfigured,
   unreadableBody,
+  anthropicFetch,
+  AI_GENERATE_DEADLINE_MS,
 } from "@/lib/ai-error";
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
 import { displayText } from "@/lib/model-json";
@@ -106,7 +108,7 @@ export async function POST(request: Request) {
   try {
     const system = `${TEACHING_GUIDANCE}\n\n${wantsStream ? JSONL_CONTRACT : JSON_CONTRACT}${langInstruction ? `\n\n${langInstruction}` : ""}`;
 
-    const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
+    const anthropicRes = await anthropicFetch("generate", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -127,7 +129,13 @@ export async function POST(request: Request) {
           },
         ],
       }),
-    });
+      // Deadline to the first byte, not to the last one, because the two
+      // callers want opposite things from the same route. /upload streams, so
+      // the body IS the wait and capping it would cut off a pack mid-write.
+      // /notes doesn't, and for a non-streaming request the provider holds the
+      // headers back until the whole generation is done — which is why this
+      // number is minutes rather than seconds even though it only guards TTFB.
+    }, AI_GENERATE_DEADLINE_MS, { until: "headers" });
 
     // Was: the provider's whole raw body forwarded to the browser under
     // `details`, with the provider's status. Both are ours to keep.

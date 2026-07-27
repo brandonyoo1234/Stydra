@@ -3,7 +3,12 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, MAX_MESSAGE_CHARS, MAX_CARD_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
-import { aiNotConfigured, unreadableBody } from "@/lib/ai-error";
+import {
+  aiNotConfigured,
+  unreadableBody,
+  anthropicFetch,
+  AI_DEADLINE_MS,
+} from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 
 // Grades a student's free-recall (typed-from-memory) answer against the card's
@@ -52,7 +57,7 @@ Student's answer: ${userAnswer}
 Grade the student's answer.`;
 
   try {
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
+    const response = await anthropicFetch("grade", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -65,7 +70,7 @@ Grade the student's answer.`;
         system,
         messages: [{ role: "user", content: userMessage }],
       }),
-    });
+    }, AI_DEADLINE_MS);
 
     // No `!response.ok` branch on purpose: the fallback below is the same
     // answer either way, and a student mid-session is better served by

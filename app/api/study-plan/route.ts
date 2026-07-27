@@ -8,6 +8,8 @@ import {
   aiEmptyResponse,
   aiNotConfigured,
   unreadableBody,
+  anthropicFetch,
+  AI_DEADLINE_MS,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
 
   try {
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
+    const response = await anthropicFetch("study-plan", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -80,7 +82,7 @@ Be specific about which types of cards to focus on each day and how long to stud
           },
         ],
       }),
-    });
+    }, AI_DEADLINE_MS);
 
     if (!response.ok) {
       await refundRateLimit(user.id, "study-plan");

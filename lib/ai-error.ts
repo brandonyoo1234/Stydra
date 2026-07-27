@@ -24,6 +24,99 @@ function isCapacity(status: number): boolean {
   return status === 429 || status === 503 || status === 529;
 }
 
+/** Where `anthropicFetch` reports a call that never came back. */
+const TIMED_OUT = 504;
+
+/**
+ * Deadlines, in tiers, sized from what the model is being asked to do.
+ *
+ * All three sit far above the slowest normal call in their tier. That is the
+ * point: they exist to end a hang, not to enforce a latency budget, and cutting
+ * off a slow-but-working generation would be a worse bug than the one they fix.
+ */
+
+/** Haiku on a bounded prompt — a few thousand output tokens at the very most. */
+export const AI_DEADLINE_MS = 45_000;
+
+/**
+ * Vision reading whole pages of a scan: the same work several times over, and
+ * the scanned-PDF path runs it across every page in one call.
+ */
+export const AI_VISION_DEADLINE_MS = 90_000;
+
+/**
+ * A whole pack from the strong model. Long because it has to be — see
+ * app/api/generate for why this one is measured to the first byte.
+ */
+export const AI_GENERATE_DEADLINE_MS = 120_000;
+
+/**
+ * Call the model with a deadline.
+ *
+ * Every route here used bare `fetch`, and Node's fetch has no total-request
+ * timeout — only per-connection header and body limits measured between
+ * packets. A connection that stalls therefore holds the function open until
+ * the *platform* kills it, and that is the expensive way to fail: the kill is
+ * abrupt, so the `refundRateLimit` call on the failure path never runs. The
+ * student loses a request from their monthly allowance for a call that
+ * produced nothing, which is the one thing the rest of this file exists to
+ * prevent.
+ *
+ * A timeout comes back as a 504 Response rather than an exception, so callers
+ * need no new branch: their existing `if (!res.ok)` already refunds and calls
+ * `aiUpstreamFailure`, which turns a 504 into `ai_timeout`.
+ *
+ * @param deadlineMs Sized per call site from that call's own workload — see
+ *   each caller. Deliberately generous: this is a guard against a hang, not a
+ *   latency budget, and cutting off a slow-but-working generation would be a
+ *   worse bug than the one it fixes.
+ * @param opts.until `"response"` (default) holds the deadline over the body
+ *   too, by buffering it here — right for the JSON calls, where the body is a
+ *   few KB and arrives with the headers. `"headers"` releases it once the
+ *   response starts, which is what a streaming caller needs: the long part is
+ *   the stream, and the student is already watching it arrive.
+ */
+export async function anthropicFetch(
+  route: string,
+  init: RequestInit,
+  deadlineMs: number,
+  opts: { until?: "response" | "headers" } = {}
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), deadlineMs);
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      ...init,
+      signal: controller.signal,
+    });
+    if (opts.until === "headers") return res;
+
+    // Buffered inside the deadline so a body that stops mid-transfer is caught
+    // too. The caller gets a Response it can still read normally.
+    //
+    // Rebuilt rather than passed through, and only the content type comes with
+    // it: `content-length` and `content-encoding` describe the wire, and undici
+    // has already undone both by the time these bytes are here. No caller reads
+    // any other header off an Anthropic response.
+    const buf = await res.arrayBuffer();
+    return new Response(buf, {
+      status: res.status,
+      headers: { "content-type": res.headers.get("content-type") ?? "application/json" },
+    });
+  } catch (err) {
+    // `aborted` distinguishes our own deadline from DNS failures, refused
+    // connections and TLS errors. Both are a 504 to the caller — neither is an
+    // answer — but only one of them is worth raising the deadline over.
+    const detail = controller.signal.aborted
+      ? `no response within ${deadlineMs}ms`
+      : `request failed: ${err instanceof Error ? err.message : String(err)}`;
+    console.error(`[${route}] anthropic ${detail}`);
+    return new Response(detail, { status: TIMED_OUT });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Log an upstream failure and build the client's response.
  *
@@ -36,6 +129,19 @@ function isCapacity(status: number): boolean {
 export async function aiUpstreamFailure(route: string, res: Response): Promise<NextResponse> {
   const detail = await res.text().catch(() => "<unreadable body>");
   console.error(`[${route}] anthropic ${res.status}:`, detail.slice(0, 500));
+
+  // Never reached the model, or never came back from it — see anthropicFetch.
+  // Worth its own message because "wait and retry" is true here and the fix
+  // ("try a smaller file") is something the student can actually act on.
+  if (res.status === TIMED_OUT) {
+    return NextResponse.json(
+      {
+        error: "That took too long and timed out. Try again in a moment.",
+        code: "ai_timeout",
+      },
+      { status: TIMED_OUT }
+    );
+  }
 
   if (isCapacity(res.status)) {
     return NextResponse.json(

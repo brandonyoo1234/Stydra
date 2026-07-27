@@ -8,6 +8,8 @@ import {
   aiEmptyResponse,
   aiNotConfigured,
   unreadableBody,
+  anthropicFetch,
+  AI_DEADLINE_MS,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
@@ -43,7 +45,7 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "quiz-explain");
   if (limited) return limited;
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await anthropicFetch("quiz-explain", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -68,7 +70,7 @@ Briefly explain why their answer was wrong and why the correct answer is right.`
         },
       ],
     }),
-  });
+  }, AI_DEADLINE_MS);
 
   // Without this check an upstream failure returns 200 with an empty string,
   // and the quiz silently shows no explanation at all — the user reads that as

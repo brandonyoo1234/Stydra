@@ -7,6 +7,8 @@ import {
   aiEmptyResponse,
   aiNotConfigured,
   unreadableBody,
+  anthropicFetch,
+  AI_DEADLINE_MS,
 } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import { arrayItems, displayText, objectFields } from "@/lib/model-json";
@@ -77,7 +79,7 @@ export async function POST(req: Request) {
     { role: "user", content: message },
   ];
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await anthropicFetch("chat", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -115,7 +117,7 @@ The student's study packs:
 ${packsContext}${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
       messages,
     }),
-  });
+  }, AI_DEADLINE_MS);
 
   if (!response.ok) {
     await refundRateLimit(user.id, "chat");

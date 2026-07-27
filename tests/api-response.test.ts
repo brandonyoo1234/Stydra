@@ -120,7 +120,14 @@ test("body is null when there wasn't one to parse", async () => {
 });
 
 test("every AI failure code produces a translated sentence, not a code", async () => {
-  for (const code of ["ai_busy", "ai_unavailable", "ai_empty", "server_error", "pro_required"]) {
+  for (const code of [
+    "ai_busy",
+    "ai_unavailable",
+    "ai_empty",
+    "ai_timeout",
+    "server_error",
+    "pro_required",
+  ]) {
     const r = await failure(json(503, { error: "English fallback", code }));
     const message = apiErrorMessage(r, tSi, "errors.failed");
     assert.notEqual(message, "English fallback", `${code} fell through to English`);
