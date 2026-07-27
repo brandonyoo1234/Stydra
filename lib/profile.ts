@@ -1,14 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { updateOrInsert } from "@/lib/upsert";
-import type { Plan } from "@/lib/plan";
-
-/** Plans weakest to strongest. Anything unrecognised sorts above Max — see readProfile. */
-const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, max: 2 };
-
-function planRank(plan: unknown): number {
-  if (typeof plan !== "string" || !plan) return -1;
-  return PLAN_RANK[plan] ?? Infinity;
-}
+import { planRank, type Plan } from "@/lib/plan";
 
 /**
  * Read a user's profile. The single sanctioned way to do it from the client.

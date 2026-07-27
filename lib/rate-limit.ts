@@ -15,6 +15,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { planRank } from "@/lib/plan";
 
 export type RouteName =
   | "generate"
@@ -99,13 +100,6 @@ function callerClient(token: string) {
       auth: { persistSession: false, autoRefreshToken: false },
     }
   );
-}
-
-/** Plans in order. Unknown names rank highest — see enforcePlanFeature. */
-const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, max: 2 };
-
-function planRank(plan: string): number {
-  return PLAN_RANK[plan] ?? Infinity;
 }
 
 /**
@@ -437,7 +431,7 @@ export async function enforcePlanFeature(
   // of everything until this table is updated.
   if (plan === null) return null;
   const required = FEATURE_PLAN[feature];
-  if (planRank(plan) >= PLAN_RANK[required]) return null;
+  if (planRank(plan) >= planRank(required)) return null;
 
   // The UI blocks these before a request is made, so this response is only
   // ever read by a stale client or a direct caller — but it still has to name

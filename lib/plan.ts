@@ -1,5 +1,29 @@
 export type Plan = "free" | "pro" | "max";
 
+/** Plans weakest to strongest. */
+const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, max: 2 };
+
+/**
+ * How strong a plan name is.
+ *
+ * Used for two things, both of which turn on the same ordering: deciding
+ * whether a plan clears a feature gate, and picking a winner when a user has
+ * duplicate profile rows. It lived in two files with two slightly different
+ * fallbacks, which is exactly the sort of pair that drifts.
+ *
+ * A name this file doesn't recognise ranks ABOVE max on purpose. If a tier is
+ * ever added above Max, its subscribers must not be locked out of everything
+ * until this table catches up — the failure to notice a new tier should cost
+ * us margin, not cost them what they paid for.
+ *
+ * A missing or empty plan ranks below free: that's an absence, not a tier, and
+ * it must lose to any real row sitting beside it.
+ */
+export function planRank(plan: unknown): number {
+  if (typeof plan !== "string" || !plan) return -1;
+  return PLAN_RANK[plan] ?? Infinity;
+}
+
 export const PLAN_LIMITS = {
   free: {
     maxPacks: 3,

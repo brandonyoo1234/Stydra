@@ -6,7 +6,10 @@
  * paid for, and every one of its branches is a money branch.
  */
 
-export type Plan = "free" | "pro" | "max";
+// Re-exported rather than redeclared: lib/plan.ts owns what a plan is, and two
+// identical unions in two files is one rename away from disagreeing.
+export type { Plan } from "@/lib/plan";
+import type { Plan } from "@/lib/plan";
 
 export type PlanDecision =
   /** Write this plan onto the profile. */
