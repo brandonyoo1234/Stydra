@@ -523,6 +523,7 @@ const zh: Dictionary = {
     aiBusy: "AI 目前已满负荷，请稍等一分钟后重试。",
     aiUnavailable: "暂时无法连接 AI，请稍后再试。",
     aiEmpty: "AI 没有返回内容。请再试一次 — 通常第二次就可以。",
+    proRequired: "这是 Pro 功能。升级后即可解锁。",
     fileTooLarge: "“{name}”太大了。请把文件控制在 {limit} 以内。",
     photoTooLarge: "这张照片太大了。请控制在 {limit} 以内 — 手机拍一页笔记通常远低于这个大小。",
     tooManyPhotos: "一次最多 {max} 张照片。",

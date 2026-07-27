@@ -77,6 +77,46 @@ export const PLAN_SOLVE_QUOTA: Record<string, number> = {
   max: Infinity,
 };
 
+/** Bearer token from the request, or null. Auth is enforced upstream. */
+function bearer(req: Request): string | null {
+  return req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null;
+}
+
+/** Supabase client authenticated as the caller, so RLS scopes it to their rows. */
+function callerClient(token: string) {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    }
+  );
+}
+
+/**
+ * The caller's plan, or null when the read itself failed.
+ *
+ * The distinction matters and used to be lost: supabase-js doesn't throw on a
+ * failed query, it returns `{ data: null, error }`. So a `?? "free"` on the
+ * data turned every outage into "everyone is on the free plan" — which for a
+ * gate means locking subscribers out of what they pay for, and for a quota
+ * means telling them they've used up three packs they never made. Null is the
+ * caller's cue to fail open.
+ *
+ * "No rows" is not a failure: an account with no profile row genuinely has no
+ * plan, and free is the correct reading of that.
+ */
+async function planOf(token: string, userId: string): Promise<string | null> {
+  const { data, error } = await callerClient(token)
+    .from("profiles")
+    .select("plan")
+    .eq("user_id", userId)
+    .single();
+  if (error) return error.code === "PGRST116" ? "free" : null;
+  return data?.plan ?? "free";
+}
+
 export async function enforceRateLimit(
   req: Request,
   userId: string,
@@ -85,19 +125,11 @@ export async function enforceRateLimit(
   const limit = LIMITS[route];
   if (!limit) return null;
 
-  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const token = bearer(req);
   if (!token) return null; // auth already enforced upstream
 
   try {
-    // Client authenticated as the caller so RLS scopes everything to their rows.
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-      {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-        auth: { persistSession: false, autoRefreshToken: false },
-      }
-    );
+    const supabase = callerClient(token);
 
     const minuteAgo = new Date(Date.now() - 60_000).toISOString();
     const monthStart = new Date();
@@ -164,25 +196,13 @@ async function enforcePlanQuota(
   quotas: Record<string, number>,
   describe: (plan: string, quota: number) => { error: string; code: string }
 ): Promise<Response | null> {
-  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const token = bearer(req);
   if (!token) return null;
 
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-      {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-        auth: { persistSession: false, autoRefreshToken: false },
-      }
-    );
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("plan")
-      .eq("user_id", userId)
-      .single();
-    const plan = profile?.plan ?? "free";
+    const supabase = callerClient(token);
+    const plan = await planOf(token, userId);
+    if (plan === null) return null; // couldn't read the plan — never charge a quota on a guess
     const quota = quotas[plan] ?? quotas.free;
     if (!isFinite(quota)) return null; // unlimited — fair-use cap handles it
 
@@ -246,5 +266,50 @@ export async function enforceSolveQuota(
           error: `You've reached this month's ${quota} problem solves on Pro. Upgrade to Max for unlimited.`,
           code: "quota_solve_plan",
         }
+  );
+}
+
+/**
+ * Features the plan gate is the whole product for: the tutor, deep dives,
+ * podcast recaps. Every one of them is already refused to free accounts by the
+ * UI — and only by the UI. The routes behind them asked for a valid token and
+ * nothing else, so anyone with a free account and a copy of their own JWT could
+ * spend our Anthropic budget on exactly the features being sold as the reason
+ * to pay. A paywall drawn only in the browser isn't one.
+ *
+ * Deliberately not applied to /api/quiz-explain. The pricing copy lists quiz
+ * explanations as Pro, but the quiz screen has never gated them, so free users
+ * have them today; turning that off is a pricing decision, not a bug fix.
+ */
+export type ProFeature = "tutor" | "deepdive" | "podcast";
+
+export async function enforceProFeature(
+  req: Request,
+  userId: string,
+  feature: ProFeature
+): Promise<Response | null> {
+  const token = bearer(req);
+  if (!token) return null;
+
+  try {
+    // Anything other than a confirmed free plan — including a plan we couldn't
+    // read — is allowed through. A Supabase hiccup must never lock a paying
+    // subscriber out of the thing they pay for, and the UI gate still stands,
+    // so the only requests reaching here are already off the normal path.
+    if ((await planOf(token, userId)) !== "free") return null;
+  } catch {
+    return null;
+  }
+
+  // One code for all three: the UI blocks these before a request is made, so
+  // this response is only ever read by a stale client or a direct caller, and
+  // "that's a Pro feature" is the whole of what either needs to know.
+  return NextResponse.json(
+    {
+      error: "That's a Pro feature. Upgrade to unlock it.",
+      code: "pro_required",
+      vars: { feature },
+    },
+    { status: 403 }
   );
 }

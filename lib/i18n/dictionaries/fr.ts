@@ -523,6 +523,7 @@ const fr: Dictionary = {
     aiBusy: "L'IA est à pleine capacité en ce moment. Attends une minute et réessaie.",
     aiUnavailable: "Impossible de joindre l'IA pour le moment. Réessaie dans un instant.",
     aiEmpty: "L'IA n'a rien renvoyé. Réessaie — ça marche généralement au deuxième essai.",
+    proRequired: "C'est une fonctionnalité Pro. Passe à Pro pour la débloquer.",
     fileTooLarge: "« {name} » est trop volumineux. Garde les fichiers sous {limit}.",
     photoTooLarge: "Cette photo est trop lourde. Garde-la sous {limit} — une photo de téléphone d'une page reste largement en dessous.",
     tooManyPhotos: "{max} photos à la fois maximum, s'il te plaît.",
