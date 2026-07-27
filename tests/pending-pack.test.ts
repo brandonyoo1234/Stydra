@@ -1,0 +1,163 @@
+/**
+ * The demo pack's trip through signup.
+ *
+ * A stranger pastes notes into /try, watches six flashcards appear, and is
+ * asked to make an account. Everything between that moment and their first
+ * logged-in screen runs through this module — and it runs on a value a browser
+ * has been holding, unattended, for up to a week. If the read is wrong the
+ * visitor doesn't see an error; they see an empty library, having been told
+ * their pack would be waiting. That is the most expensive way this product can
+ * fail, because it fails the one person who had already decided to try it.
+ */
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import {
+  savePendingPack,
+  readPendingPack,
+  clearPendingPack,
+  hasPendingPack,
+} from "../lib/pending-pack";
+
+const KEY = "stydra-pending-pack";
+const DAY = 24 * 60 * 60 * 1000;
+
+const CARDS = [
+  { question: "What splits water in photosynthesis?", answer: "Photolysis, in the thylakoid." },
+  { question: "Where does the Calvin cycle run?", answer: "The stroma." },
+];
+
+/** Node has no Web Storage, and the point here is what survives a round trip. */
+function installStorage(): Map<string, string> {
+  const store = new Map<string, string>();
+  const fake = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, String(v)),
+    removeItem: (k: string) => void store.delete(k),
+    clear: () => store.clear(),
+    key: (i: number) => [...store.keys()][i] ?? null,
+    get length() {
+      return store.size;
+    },
+  };
+  (globalThis as { localStorage?: unknown }).localStorage = fake;
+  return store;
+}
+
+let store = installStorage();
+beforeEach(() => {
+  store = installStorage();
+});
+
+/** Write a raw value the way a stale build or a corrupted browser might have. */
+function put(value: unknown) {
+  store.set(KEY, typeof value === "string" ? value : JSON.stringify(value));
+}
+
+// ── the ordinary trip ─────────────────────────────────────────────────────
+test("a pack written on /try is the pack /claim reads", () => {
+  savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
+  const read = readPendingPack();
+
+  assert.equal(read?.title, "Photosynthesis");
+  assert.deepEqual(read?.flashcards, CARDS);
+  assert.equal(hasPendingPack(), true);
+});
+
+test("clearing it means the next signup starts clean", () => {
+  savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
+  clearPendingPack();
+  assert.equal(readPendingPack(), null);
+  assert.equal(hasPendingPack(), false);
+});
+
+test("a pack with no cards is never written", () => {
+  // /try only offers the save panel once cards exist, but the write also runs
+  // from an effect — and an empty pack in storage would send a visitor to
+  // /claim to be told, on their first screen, that there was nothing to save.
+  savePendingPack({ title: "Photosynthesis", flashcards: [] });
+  savePendingPack({ title: "", flashcards: CARDS });
+  assert.equal(store.size, 0);
+});
+
+// ── age ───────────────────────────────────────────────────────────────────
+test("a pack from six days ago still comes through", () => {
+  put({ title: "Photosynthesis", flashcards: CARDS, savedAt: Date.now() - 6 * DAY });
+  assert.equal(readPendingPack()?.title, "Photosynthesis");
+});
+
+test("a pack from eight days ago is dropped, and dropped for good", () => {
+  // Someone who tried the demo last week and signs up today came for whatever
+  // brought them back, not to be handed notes they've forgotten pasting.
+  put({ title: "Photosynthesis", flashcards: CARDS, savedAt: Date.now() - 8 * DAY });
+  assert.equal(readPendingPack(), null);
+  assert.equal(store.has(KEY), false, "left behind, it would be re-judged on every read");
+});
+
+test("a pack with no timestamp is treated as stale, not as brand new", () => {
+  // It wasn't written by this code, so its age is unknown — and "unknown"
+  // must not win a seven-day argument by default.
+  put({ title: "Photosynthesis", flashcards: CARDS });
+  assert.equal(readPendingPack(), null);
+});
+
+// ── what a week in a browser can do to it ─────────────────────────────────
+test("half a card is dropped and the rest of the pack survives", () => {
+  // The shape check this replaced asked only whether flashcards was a
+  // non-empty array. A card missing its answer passed, /claim inserted it,
+  // and the new account's very first pack had a card that could never be
+  // studied — no error anywhere, just a blank back forever.
+  put({
+    title: "Photosynthesis",
+    flashcards: [CARDS[0], { question: "Where does the Calvin cycle run?" }, CARDS[1]],
+    savedAt: Date.now(),
+  });
+  assert.deepEqual(readPendingPack()?.flashcards, CARDS);
+});
+
+test("a card whose halves aren't text is dropped, not rendered", () => {
+  // `{question: {}}` reaching React is "Objects are not valid as a React
+  // child" — a white screen on the first page of a new account.
+  put({
+    title: "Photosynthesis",
+    flashcards: [{ question: {}, answer: [] }, CARDS[0]],
+    savedAt: Date.now(),
+  });
+  assert.deepEqual(readPendingPack()?.flashcards, [CARDS[0]]);
+});
+
+test("a pack whose every card is unusable is no pack at all", () => {
+  put({ title: "Photosynthesis", flashcards: [null, { question: "" }], savedAt: Date.now() });
+  assert.equal(readPendingPack(), null);
+});
+
+test("nothing in storage, and nothing that parses, both read as no pack", () => {
+  assert.equal(readPendingPack(), null);
+  put("{not json");
+  assert.equal(readPendingPack(), null);
+  put([1, 2, 3]);
+  assert.equal(readPendingPack(), null);
+  put("null");
+  assert.equal(readPendingPack(), null);
+});
+
+// ── storage refusing to work at all ───────────────────────────────────────
+test("private mode is a funnel that doesn't carry over, not one that breaks", () => {
+  // Safari in private browsing throws on setItem. Every entry point here is
+  // on the path a paying-customer-to-be is walking; none may throw.
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem() {
+      throw new Error("SecurityError");
+    },
+    setItem() {
+      throw new Error("QuotaExceededError");
+    },
+    removeItem() {
+      throw new Error("SecurityError");
+    },
+  };
+
+  assert.doesNotThrow(() => savePendingPack({ title: "Photosynthesis", flashcards: CARDS }));
+  assert.equal(readPendingPack(), null);
+  assert.equal(hasPendingPack(), false);
+  assert.doesNotThrow(() => clearPendingPack());
+});

@@ -6,9 +6,11 @@
  * localStorage (not sessionStorage) on purpose: the Google OAuth round-trip and
  * the email-confirmation link can both land in a new tab.
  */
+import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
+
 export type PendingPack = {
   title: string;
-  flashcards: { question: string; answer: string }[];
+  flashcards: Flashcard[];
   savedAt: number;
 };
 
@@ -25,23 +27,38 @@ export function savePendingPack(pack: Omit<PendingPack, "savedAt">): void {
   }
 }
 
+/**
+ * The pack /claim is about to insert, or null if there isn't a usable one.
+ *
+ * Coerced through the same functions the streaming parser uses, not merely
+ * shape-checked. What comes back is a JSON string a browser has been holding
+ * for up to a week: a quota-truncated write, a version of this app that stored
+ * a different shape, or an extension that rewrote the key all produce
+ * something `Array.isArray` is perfectly happy with. /claim inserts the result
+ * straight into `packs` and it becomes the first thing a new account ever
+ * shows — so a half-card is dropped here rather than rendered as a blank one
+ * forever, and a pack with nothing left in it is no pack at all.
+ */
 export function readPendingPack(): PendingPack | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as PendingPack;
-    if (
-      typeof parsed?.title !== "string" ||
-      !Array.isArray(parsed?.flashcards) ||
-      parsed.flashcards.length === 0
-    ) {
-      return null;
-    }
+    const parsed = JSON.parse(raw) as Partial<PendingPack>;
+
+    const title = coerceTitle(parsed?.title, "");
+    const flashcards = Array.isArray(parsed?.flashcards)
+      ? parsed.flashcards.map(coerceCard).filter((c): c is Flashcard => c !== null)
+      : [];
+    if (!title || flashcards.length === 0) return null;
+
+    // A missing timestamp is treated as stale rather than fresh: it means this
+    // wasn't written by the current savePendingPack, so its age is unknown and
+    // "unknown" is the one answer that shouldn't win a seven-day argument.
     if (typeof parsed.savedAt !== "number" || Date.now() - parsed.savedAt > MAX_AGE_MS) {
       clearPendingPack();
       return null;
     }
-    return parsed;
+    return { title, flashcards, savedAt: parsed.savedAt };
   } catch {
     return null;
   }

@@ -76,7 +76,6 @@ export default function TryPage() {
   const { locale, t } = useI18n();
   const [notes, setNotes] = useState("");
   const [streaming, setStreaming] = useState(false);
-  const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Whether the failure on screen is one an account would get past. Set from
   // the status rather than from a single code: a 400 is something the visitor
@@ -89,11 +88,31 @@ export default function TryPage() {
   const [cards, setCards] = useState<Flashcard[]>([]);
   const resultRef = useRef<HTMLDivElement>(null);
 
-  // Once a pack exists, keep it available to /claim even if they wander off and
-  // come back through login rather than the button.
+  /**
+   * A pack worth keeping: cards on screen and nothing still arriving.
+   *
+   * This used to be a `done` flag set only after a stream that finished
+   * cleanly. A connection that drops after six cards leaves six real cards the
+   * visitor watched appear one by one — and under `done` that visitor got an
+   * error, no signup panel anywhere on the page, and nothing written for
+   * /claim to find. The demo had worked, and the product both told them it
+   * hadn't and forgot what it made. Whether the last byte arrived is our
+   * problem; six cards is six cards.
+   */
+  const hasPack = !streaming && cards.length > 0;
+
+  // Kept available to /claim even if they wander off and come back through
+  // login rather than the button.
+  //
+  // The fallback title is `upload.untitledPack` rather than one of this page's
+  // own strings: a claimed demo pack lands in the same table, and shows up in
+  // the same library list, as everything /upload makes. One name for one thing.
+  // It only shows if the title line itself was malformed — the stream sends it
+  // before any card — but a blank row in a brand-new account is a bad first
+  // impression to leave to chance.
   useEffect(() => {
-    if (done && title && cards.length > 0) savePendingPack({ title, flashcards: cards });
-  }, [done, title, cards]);
+    if (hasPack) savePendingPack({ title: title || t("upload.untitledPack"), flashcards: cards });
+  }, [hasPack, title, cards, t]);
 
   async function generate() {
     if (notes.trim().length < 80) {
@@ -108,8 +127,26 @@ export default function TryPage() {
     setOfferAccount(false);
     setCards([]);
     setTitle("");
-    setDone(false);
     setStreaming(true);
+
+    /**
+     * What the visitor is told, and whether an account gets them past it.
+     *
+     * `ours` starts true because almost everything below is: both daily caps,
+     * an outage, a model that wouldn't answer, a stream that stopped
+     * mid-flight. The one exception — a 400 about what they pasted — says so,
+     * and pushing a signup button at someone who was told to write more is
+     * noise.
+     *
+     * `message` is decided here rather than read off the thrown error, because
+     * not every throw below is ours to word. A dropped connection rejects
+     * `reader.read()` with a native TypeError, and passing `err.message`
+     * through put the browser's own "network error" on screen — untranslated,
+     * unexplained, and the last thing a stranger reads before leaving. The
+     * strings that are thrown are for the console.
+     */
+    let ours = true;
+    let message = t("growth.try.failed");
 
     // Accumulate in locals — state is async and would go stale in the read loop.
     const acc = { title: "", cards: [] as Flashcard[] };
@@ -144,15 +181,13 @@ export default function TryPage() {
         // success that body is the stream this page exists to render.
         const failure = await readApi(res);
         if (!failure.ok) {
-          setOfferAccount(failure.status !== 400);
-          throw new Error(apiErrorMessage(failure, t, "growth.try.failed"));
+          ours = failure.status !== 400;
+          message = apiErrorMessage(failure, t, "growth.try.failed");
+          throw new Error(`refused with ${failure.status}`);
         }
-        throw new Error(t("growth.try.failed"));
+        throw new Error(`${res.status} with a body that read as success`);
       }
-      if (!res.body) {
-        setOfferAccount(true);
-        throw new Error(t("growth.try.failed"));
-      }
+      if (!res.body) throw new Error("200 with no body to read");
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -170,16 +205,16 @@ export default function TryPage() {
 
       // A stream that arrived and carried no usable card is our failure, not
       // theirs — same as any 5xx, and it gets the same way forward.
-      if (acc.cards.length === 0) {
-        setOfferAccount(true);
-        throw new Error(t("growth.try.failed"));
-      }
-      setDone(true);
+      if (acc.cards.length === 0) throw new Error("stream carried no usable card");
       requestAnimationFrame(() =>
         resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("growth.try.failed"));
+      // The only record of a dropped stream: the visitor sees a sentence they
+      // can act on, and nothing else here reaches a log.
+      console.error("[try] generation failed:", err);
+      setError(message);
+      setOfferAccount(ours);
     }
 
     setStreaming(false);
@@ -289,7 +324,13 @@ export default function TryPage() {
             }}
           >
             <p>{error}</p>
-            {offerAccount && (
+            {/*
+              Withheld when a pack survived, because the panel under the cards
+              is already making this offer with better words and the right
+              destination — this one goes to /auth, which doesn't claim the
+              pack, and a visitor takes the nearest button.
+            */}
+            {offerAccount && !hasPack && (
               <Link
                 href="/auth"
                 className="mt-3 inline-flex rounded-full px-5 py-2 text-sm font-semibold"
@@ -326,7 +367,7 @@ export default function TryPage() {
               )}
             </div>
 
-            {done && (
+            {hasPack && (
               <div
                 className="mt-8 rounded-2xl p-6 text-center"
                 style={{
@@ -355,7 +396,6 @@ export default function TryPage() {
                     onClick={() => {
                       setCards([]);
                       setTitle("");
-                      setDone(false);
                       setNotes("");
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
@@ -370,7 +410,7 @@ export default function TryPage() {
           </div>
         )}
 
-        {done && (
+        {hasPack && (
           <p className="mt-8 text-center text-xs leading-relaxed" style={{ color: S.muted }}>
             {t("growth.try.footnote")}
           </p>
