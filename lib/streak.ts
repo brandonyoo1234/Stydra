@@ -1,8 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { localDateKey, streakFromDays } from "@/lib/dates";
 
-/** PostgREST's "no rows" — a real answer from .single(), not a failure. */
-const NO_ROWS = "PGRST116";
 /** Postgres unique violation. */
 const DUPLICATE = "23505";
 
@@ -17,18 +15,21 @@ const DUPLICATE = "23505";
 export async function logStudySession(userId: string) {
   const today = localDateKey();
 
+  // A list read, not .single(): PostgREST fails .single() with PGRST116 for
+  // "more than one row" as well as for "no rows", so an existing duplicate
+  // read as "not logged yet" and this added a third.
   const { data: existing, error: readErr } = await supabase
     .from("study_sessions")
     .select("id")
     .eq("user_id", userId)
-    .eq("studied_at", today)
-    .single();
+    .eq("studied_at", today);
 
-  if (existing) return;
+  if (existing && existing.length > 0) return;
   // A read we don't trust isn't a reason to write a duplicate, and supabase-js
   // returns { data: null, error } rather than throwing — so an unchecked read
-  // looked exactly like "not logged yet".
-  if (readErr && readErr.code !== NO_ROWS) {
+  // looked exactly like "not logged yet". A list read has no "no rows" error to
+  // exempt: an empty result is data, so anything in `error` is a real failure.
+  if (readErr) {
     console.error("[streak] couldn't check today's session:", readErr);
     return;
   }

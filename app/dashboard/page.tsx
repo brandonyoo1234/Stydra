@@ -1,6 +1,8 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+// Aliased: this file already has a local saveExamDate for the UI flow.
+import { saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
@@ -120,14 +122,13 @@ export default function Dashboard() {
 
   async function saveExamDate(packId: number) {
     if (!examInput || !userId) return;
-    const existing = examDates.find((e) => e.pack_id === packId);
     setExamError(null);
     // The error was discarded, so the countdown appeared on the card and then
     // vanished on the next load — and the exam-reminder cron never knew about
-    // the date at all.
-    const { error } = existing
-      ? await supabase.from("exam_dates").update({ exam_date: examInput }).eq("pack_id", packId).eq("user_id", userId)
-      : await supabase.from("exam_dates").insert({ user_id: userId, pack_id: packId, exam_date: examInput });
+    // the date at all. Check-then-insert was the other half of that: two rows
+    // for one pack make the pack page's .single() read fail exactly as it does
+    // for no rows, so the date reads back as never set.
+    const { error } = await storeExamDate(supabase, userId, packId, examInput);
     if (error) {
       setExamError(packId);
       return;

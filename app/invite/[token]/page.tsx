@@ -68,14 +68,18 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           setLoading(false);
           return;
         }
-        // Check if already a member
+        // Check if already a member.
+        //
+        // A list read, not .single(): PostgREST answers .single() with an
+        // error for "no rows" AND for "more than one row", so a duplicate
+        // membership read as "not a member" and put the Join button back in
+        // front of someone who was already in — adding another duplicate.
         const { data: existing } = await supabase
           .from("pack_members")
           .select("id")
           .eq("pack_id", data.pack_id)
-          .eq("user_id", userData.user.id)
-          .single();
-        if (existing) setAlreadyMember(true);
+          .eq("user_id", userData.user.id);
+        if (existing && existing.length > 0) setAlreadyMember(true);
       }
 
       setLoading(false);
@@ -96,7 +100,11 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       user_id: userId,
       invited_by: null,
     });
-    if (joinErr && !joinErr.message.includes("duplicate")) {
+    // 23505 is the unique violation — they're already a member, which is a
+    // success from here. Matching the word "duplicate" in the message meant
+    // relying on wording Postgres is free to change, and every other kind of
+    // failure that happened to mention it was swallowed as success.
+    if (joinErr && joinErr.code !== "23505") {
       setError(t("common.error"));
       setJoining(false);
       return;

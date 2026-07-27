@@ -11,6 +11,7 @@ Everything in the conversion work is code-complete, typechecked and building.
 | 3. Lemon Squeezy 7-day trial | ✅ **Done** (by you) |
 | 4. Env vars | ✅ **Done** — `ANON_IP_SALT` added to Production |
 | 5. `db/profiles-unique.sql` | ❗ **Needs you** — one query, fixes subscriptions that silently don't apply |
+| 6. `db/one-row-per-key.sql` | ➕ **Optional** — same idea for exam dates and study days; hardening, not urgent |
 
 **None of it is live yet.** All of this work is still uncommitted locally, so
 `/try`, `/claim`, `/vs/turbolearn` and the new upload routes don't exist in
@@ -62,6 +63,35 @@ select user_id, count(*) from profiles group by user_id having count(*) > 1;
 **If it fails** with a unique-violation on `profiles_user_id_key`, the dedupe and
 the index ran out of order — re-run the file whole; the `begin`/`commit` keeps
 them together.
+
+---
+
+## 6. Run `db/one-row-per-key.sql` — ➕ OPTIONAL
+
+Same idea as step 5, for the two smaller tables that also store one row per key
+with nothing in the schema saying so: `exam_dates` (one date per user per pack)
+and `study_sessions` (one row per user per day).
+
+This one is **hardening, not a fix**. The app code no longer creates duplicates
+on its own, so the only remaining window is two tabs racing within the same
+instant. Run step 5 first — that one is a live bug; this one is insurance.
+
+Same place, same method: paste [db/one-row-per-key.sql](db/one-row-per-key.sql)
+into the SQL Editor and Run. Idempotent.
+
+**Verify:** both should come back with no rows.
+
+```sql
+select user_id, pack_id, count(*) from exam_dates group by user_id, pack_id having count(*) > 1;
+```
+
+```sql
+select user_id, studied_at, count(*) from study_sessions group by user_id, studied_at having count(*) > 1;
+```
+
+If either one *does* return rows before you run it, that's worth a look first —
+`exam_dates` has no "written at" column, so the file keeps the later exam date,
+which is a guess about what you meant rather than a record of it.
 
 ---
 

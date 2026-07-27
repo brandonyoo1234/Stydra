@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect, useCallback, use } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
+import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
 import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -628,11 +629,12 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   // ── Exam date (set from pack page) ──────────────────────────────
   async function saveExamDateHere() {
     if (!examInputHere || !userId) return;
-    const existing = examDate !== null;
-    const { error } = existing
-      ? await supabase.from("exam_dates").update({ exam_date: examInputHere })
-          .eq("user_id", userId).eq("pack_id", id)
-      : await supabase.from("exam_dates").insert({ user_id: userId, pack_id: parseInt(id), exam_date: examInputHere });
+    // Check-then-insert on a table with no unique constraint: two tabs, or a
+    // stale `examDate` in this one, and the user ends up with two rows. The
+    // read above is .single(), which PostgREST fails the same way for two rows
+    // as for none — so the date they just set reads back as never set, and the
+    // countdown and study plan both vanish.
+    const { error } = await saveExamDate(supabase, userId, parseInt(id), examInputHere);
     if (error) {
       // The countdown and the study plan both read this date, so showing it as
       // set when it wasn't stored means both quietly disappear on reload.
