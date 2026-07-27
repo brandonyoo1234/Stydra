@@ -717,6 +717,7 @@ const es: Dictionary = {
     wallFeature: "Profundizaciones",
     wallDesc: "Obtén artículos de IA de nivel experto sobre cualquier tema que hayas estudiado. Disponible en los planes Pro y Max.",
     title: "En profundidad",
+    notSaved: "No se pudo guardar este análisis en tu biblioteca. Puedes leerlo ahora, pero no seguirá aquí tras recargar.",
     subtitle: "Ve más allá de lo básico. Elige un tema y recibe una explicación sencilla de nivel experto.",
     noSubjects: "Aún no hay temas — crea un pack primero.",
     createFirstPack: "Crear primer pack",

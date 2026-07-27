@@ -43,6 +43,7 @@ export function ReviewSession({
   const [easyCount, setEasyCount] = useState(0);
   const [finished, setFinished] = useState(false);
   const [confetti, setConfetti] = useState(false);
+  const [writeError, setWriteError] = useState<string | null>(null);
 
   const total = cards.length;
   const card = cards[current];
@@ -53,12 +54,20 @@ export function ReviewSession({
       const reviewCount = card.reviewCount + 1;
       const nextReview = getNextReviewDate(ease, reviewCount);
 
-      await supabase
+      // The session carries on either way — interrupting a review over a
+      // failed write would be worse than a stale schedule. But it gets said:
+      // the whole point of rating a card is that the scheduler remembers, and
+      // a card that silently comes back tomorrow reads as spaced repetition
+      // not working. The pack screen's rating already reports this; this one,
+      // the daily review, is where most ratings actually happen.
+      const { error } = await supabase
         .from("card_progress")
         .update({ ease, review_count: reviewCount, next_review: nextReview })
         .eq("user_id", userId)
         .eq("pack_id", card.packId)
         .eq("card_index", card.cardIndex);
+      // Same sentence as the pack screen — the same thing went wrong.
+      setWriteError(error ? t("pack.progressNotSaved") : null);
 
       incrementReviewedToday(1);
       logStudySession(userId);
@@ -73,7 +82,7 @@ export function ReviewSession({
         setConfetti(true);
       }
     },
-    [userId, card, current, total]
+    [userId, card, current, total, t]
   );
 
   useEffect(() => {
@@ -148,6 +157,13 @@ export function ReviewSession({
             style={{ width: `${((current + 1) / total) * 100}%`, background: S.primary }} />
         </div>
       </div>
+
+      {writeError && (
+        <p role="status" className="mb-4 rounded-2xl px-4 py-3 text-sm"
+          style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.muted }}>
+          {writeError}
+        </p>
+      )}
 
       {/* Card */}
       <button type="button" onClick={() => setFlipped((f) => !f)} className="w-full [perspective:1200px] text-left">

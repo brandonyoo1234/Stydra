@@ -72,8 +72,11 @@ export default function DeepDivePage() {
    * `data.content` are both undefined, and the old code inserted that empty row
    * into `deepdives` anyway — so the failure became a permanent blank article
    * in the user's saved list, which Regenerate is then the only way out of.
+   *
+   * Returns whether a replacement article is safely in the database, which is
+   * the only condition under which Regenerate may delete the previous one.
    */
-  async function runDeepDive(pack: Pack) {
+  async function runDeepDive(pack: Pack): Promise<boolean> {
     setError(null); setArticle(null); setLoading(true);
     const topics = pack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
     try {
@@ -84,25 +87,38 @@ export default function DeepDivePage() {
       const r = await readApi<{ title?: string; content?: string }>(response);
       if (!r.ok) {
         setError(apiErrorMessage(r, t, "deepdive.failed"));
-        return;
+        return false;
       }
       const data = r.data;
       // A 200 missing either half is a truncated generation. Nothing useful to
       // report beyond "that didn't work" — and crucially, nothing gets saved.
       if (!data.title || !data.content) {
         setError(t("deepdive.failed"));
-        return;
+        return false;
       }
       const newArticle: Article = { title: data.title, content: data.content, packTitle: pack.title, pack_id: pack.id };
-      if (userId) {
-        const { data: saved } = await supabase.from("deepdives")
-          .insert({ user_id: userId, pack_id: pack.id, title: data.title, content: data.content })
-          .select().single();
-        if (saved) { newArticle.id = saved.id; setSavedDives((prev) => [newArticle, ...prev]); }
-      }
       setArticle(newArticle);
+      if (!userId) return false;
+
+      const { data: saved, error } = await supabase.from("deepdives")
+        .insert({ user_id: userId, pack_id: pack.id, title: data.title, content: data.content })
+        .select().single();
+      // The article stays on screen and stays readable — it just isn't in the
+      // library, and saying so is the difference between "read it now" and
+      // finding it gone after a reload with a Pro generation spent on it.
+      if (error || !saved) {
+        setError(t("deepdive.notSaved"));
+        return false;
+      }
+      // A new object, not a mutation: newArticle is already in state by now,
+      // and article.id is what Regenerate needs to find the row to replace.
+      const stored: Article = { ...newArticle, id: saved.id };
+      setArticle(stored);
+      setSavedDives((prev) => [stored, ...prev]);
+      return true;
     } catch {
       setError(t("deepdive.failed"));
+      return false;
     } finally {
       // Without this, a network failure left "Writing your deep dive…" on
       // screen forever with no way back except a reload.
@@ -119,11 +135,19 @@ export default function DeepDivePage() {
 
   async function regenerate() {
     if (!selectedPack) return;
-    if (article?.id) {
-      await supabase.from("deepdives").delete().eq("id", article.id);
-      setSavedDives((prev) => prev.filter((d) => d.id !== article.id));
-    }
-    await runDeepDive(selectedPack);
+
+    // Write the replacement BEFORE removing what's there. This used to delete
+    // first, so a regeneration that then failed — a 429 from the fair-use
+    // limiter is enough — took the article the student was reading with it,
+    // permanently, in exchange for one button press.
+    const previous = article;
+    const replaced = await runDeepDive(selectedPack);
+    if (!replaced || !previous?.id) return;
+
+    const { error } = await supabase.from("deepdives").delete().eq("id", previous.id);
+    // A delete that failed leaves the old dive in the database, so dropping it
+    // from the list here would only hide it until the next reload.
+    if (!error) setSavedDives((prev) => prev.filter((d) => d.id !== previous.id));
   }
 
   if (plan === null) return (
