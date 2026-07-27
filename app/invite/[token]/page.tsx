@@ -1,25 +1,41 @@
 "use client";
 
-import { supabase } from "@/lib/supabase";
+import { getAuthHeaders } from "@/lib/supabase";
 import Link from "next/link";
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, use, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
-import { coerceStoredPack, type Flashcard } from "@/lib/pack-shape";
+import { readApi } from "@/lib/api-response";
 
-
-/** The invite, after the embedded pack has been settled into one shape. */
+/**
+ * What /api/invite/[token] answers with.
+ *
+ * The page used to read `pack_invites` itself and embed `packs(...)` — which
+ * came back null under RLS for exactly the person an invite is for, because a
+ * pack is readable by its owner and its members and an invitee is neither yet.
+ * The invite loop has never worked from the outside. It's a server read now,
+ * and the count arrives already counted: the visitor is being shown a door, so
+ * they don't need the cards behind it.
+ */
 type InviteInfo = {
-  pack_id: number;
-  expires_at: string;
-  packs: {
-    title: string;
-    flashcards: Flashcard[];
-    user_id: string;
-  };
+  packId: number;
+  title: string;
+  cardCount: number;
+  isOwner: boolean;
+  alreadyMember: boolean;
 };
+
+/**
+ * 410 is an expired link, 404 is a bad one — and a 5xx is neither. Telling
+ * someone their link is invalid when the truth is our service key is missing
+ * sends them back to whoever invited them to argue about a link that's fine.
+ */
+const failureKey = (status: number) =>
+  status === 410 ? "invite.expiredLink"
+    : status >= 500 ? "common.error"
+      : "invite.invalidLink";
 
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
@@ -33,110 +49,70 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   // be a dependency of the load effect, so changing language mid-invite
   // refetched the invite and re-read the session to say the same thing again.
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [alreadyMember, setAlreadyMember] = useState(false);
-  const [isOwner, setIsOwner] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+
+  const authHeaders = useCallback(async () => {
+    const headers = await getAuthHeaders();
+    // One read for both jobs: the header is the session. Asking auth a second
+    // time to find out whether someone is signed in is a round trip for an
+    // answer already in hand.
+    setSignedIn(Boolean(headers.Authorization));
+    return headers;
+  }, []);
 
   useEffect(() => {
+    let cancelled = false;
     async function load() {
-      // Check auth
-      const { data: userData } = await supabase.auth.getUser();
-      if (userData.user) setUserId(userData.user.id);
+      const headers = await authHeaders();
+      // The token is a path segment, so it gets encoded rather than trusted to
+      // be URL-safe — it's whatever was in the address bar.
+      const res = await fetch(`/api/invite/${encodeURIComponent(token)}`, { headers });
+      const result = await readApi<InviteInfo>(res);
+      if (cancelled) return;
 
-      // Load invite + pack
-      const { data, error: inviteErr } = await supabase
-        .from("pack_invites")
-        .select("pack_id, expires_at, packs(title, flashcards, user_id)")
-        .eq("token", token)
-        .single();
-
-      if (inviteErr || !data) {
-        setErrorKey("invite.invalidLink");
-        setLoading(false);
-        return;
-      }
-
-      // Check expiry
-      if (new Date(data.expires_at) < new Date()) {
-        setErrorKey("invite.expiredLink");
-        setLoading(false);
-        return;
-      }
-
-      // An embedded row comes back as an object or as a one-element array
-      // depending on how PostgREST reads the relationship, and `flashcards` is
-      // jsonb holding whatever the model wrote the day the pack was made.
-      // Settle both here, so everything below is just a render.
-      const embedded = Array.isArray(data.packs) ? data.packs[0] : data.packs;
-      if (!embedded) {
-        // The invite outlived the pack it points at, or RLS hid the pack. Not
-        // a crash on `pack.title` — from the visitor's side it's a dead link.
-        setErrorKey("invite.invalidLink");
-        setLoading(false);
-        return;
-      }
-      const pack = coerceStoredPack(
-        embedded as { title: string; flashcards: unknown; user_id: string },
-      );
-      setInvite({ pack_id: data.pack_id, expires_at: data.expires_at, packs: pack });
-
-      if (userData.user) {
-        // Check if already owner
-        if (pack.user_id === userData.user.id) {
-          setIsOwner(true);
-          setLoading(false);
-          return;
-        }
-        // Check if already a member.
-        //
-        // A list read, not .single(): PostgREST answers .single() with an
-        // error for "no rows" AND for "more than one row", so a duplicate
-        // membership read as "not a member" and put the Join button back in
-        // front of someone who was already in — adding another duplicate.
-        const { data: existing } = await supabase
-          .from("pack_members")
-          .select("id")
-          .eq("pack_id", data.pack_id)
-          .eq("user_id", userData.user.id);
-        if (existing && existing.length > 0) setAlreadyMember(true);
-      }
-
+      if (!result.ok) setErrorKey(failureKey(result.status));
+      else setInvite(result.data);
       setLoading(false);
     }
     load();
-  }, [token]);
+    return () => {
+      cancelled = true;
+    };
+  }, [token, authHeaders]);
 
   async function joinPack() {
-    if (!userId) {
+    if (!signedIn) {
       // Send them to auth, come back after. The token is a URL segment, so it
       // gets encoded rather than pasted into the query string as-is.
       router.push(`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`);
       return;
     }
     if (!invite) return;
-    // Re-check on the click, not just on load. An invite page left open past
-    // its expiry still had a working Join button, and someone who signed in
-    // and came back had been away for exactly as long as that takes.
-    if (new Date(invite.expires_at) < new Date()) {
-      setErrorKey("invite.expiredLink");
-      return;
-    }
     setJoining(true);
-    const { error: joinErr } = await supabase.from("pack_members").insert({
-      pack_id: invite.pack_id,
-      user_id: userId,
-      invited_by: null,
+
+    // Expiry is re-checked by the route on the way in, not here: a page left
+    // open past its expiry had a working Join button, and the clock this
+    // decision hangs on shouldn't be the visitor's.
+    const res = await fetch(`/api/invite/${encodeURIComponent(token)}`, {
+      method: "POST",
+      headers: await authHeaders(),
     });
-    // 23505 is the unique violation — they're already a member, which is a
-    // success from here. Matching the word "duplicate" in the message meant
-    // relying on wording Postgres is free to change, and every other kind of
-    // failure that happened to mention it was swallowed as success.
-    if (joinErr && joinErr.code !== "23505") {
-      setErrorKey("common.error");
+    const result = await readApi<{ packId: number }>(res);
+
+    if (!result.ok) {
+      if (result.status === 401) {
+        // The session expired between load and click.
+        router.push(`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`);
+        return;
+      }
+      // A 404 here is treated like a server error rather than a bad link: the
+      // link resolved a moment ago on the load, so "invalid link" would be
+      // blaming the visitor for something that changed underneath them.
+      setErrorKey(result.status === 410 ? "invite.expiredLink" : "common.error");
       setJoining(false);
       return;
     }
-    router.push(`/pack/${invite.pack_id}`);
+    router.push(`/pack/${result.data.packId}`);
   }
 
   if (loading) {
@@ -154,7 +130,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           <NavLogo size={32} />
           <span className="text-lg font-semibold tracking-tight">Stydra</span>
         </Link>
-        {!userId && (
+        {!signedIn && (
           <Link href="/auth" className="text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
         )}
       </nav>
@@ -175,10 +151,10 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
             <div className="text-5xl mb-5">📚</div>
             <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>{t("invite.invitedToStudy")}</p>
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
-              {invite.packs.title}
+              {invite.title}
             </h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              {t("invite.meta", { count: invite.packs.flashcards.length })}
+              {t("invite.meta", { count: invite.cardCount })}
             </p>
 
             <div className="mt-8 rounded-2xl p-5 text-left space-y-3"
@@ -193,19 +169,19 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
               ))}
             </div>
 
-            {isOwner ? (
+            {invite.isOwner ? (
               <div className="mt-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.ownPack")}</p>
-                <Link href={`/pack/${invite.pack_id}`} className="mt-2 inline-flex text-sm underline" style={{ color: S.accent }}>
+                <Link href={`/pack/${invite.packId}`} className="mt-2 inline-flex text-sm underline" style={{ color: S.accent }}>
                   {t("invite.openPack")}
                 </Link>
               </div>
-            ) : alreadyMember ? (
+            ) : invite.alreadyMember ? (
               <div className="mt-6 space-y-3">
                 <div className="rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                   <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.alreadyAccess")}</p>
                 </div>
-                <Link href={`/pack/${invite.pack_id}`}
+                <Link href={`/pack/${invite.packId}`}
                   className="flex items-center justify-center rounded-full py-3.5 text-base font-semibold"
                   style={{ background: S.primary, color: S.primaryDark }}>
                   {t("invite.openPack")}
@@ -216,9 +192,9 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
                 <button onClick={joinPack} disabled={joining}
                   className="w-full rounded-full py-3.5 text-base font-semibold transition disabled:opacity-60"
                   style={{ background: S.primary, color: S.primaryDark }}>
-                  {joining ? t("invite.joining") : userId ? t("invite.joinPack") : t("invite.signInToJoin")}
+                  {joining ? t("invite.joining") : signedIn ? t("invite.joinPack") : t("invite.signInToJoin")}
                 </button>
-                {!userId && (
+                {!signedIn && (
                   <p className="text-xs text-center" style={{ color: S.muted }}>
                     {t("invite.redirectNote")}
                   </p>

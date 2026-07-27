@@ -12,6 +12,7 @@ Everything in the conversion work is code-complete, typechecked and building.
 | 4. Env vars | ✅ **Done** — `ANON_IP_SALT` added to Production |
 | 5. `db/profiles-unique.sql` | ❗ **Needs you** — one query, fixes subscriptions that silently don't apply |
 | 6. `db/one-row-per-key.sql` | ➕ **Optional** — same idea for exam dates and study days; hardening, not urgent |
+| 7. `db/invite-tokens.sql` | 🔒 **Needs you, after the deploy** — every invite token in the project is currently readable by anyone |
 
 **None of it is live yet.** All of this work is still uncommitted locally, so
 `/try`, `/claim`, `/vs/turbolearn` and the new upload routes don't exist in
@@ -92,6 +93,68 @@ select user_id, studied_at, count(*) from study_sessions group by user_id, studi
 If either one *does* return rows before you run it, that's worth a look first —
 `exam_dates` has no "written at" column, so the file keeps the later exam date,
 which is a guess about what you meant rather than a record of it.
+
+---
+
+## 7. Run `db/invite-tokens.sql` — 🔒 AFTER THE DEPLOY
+
+**Why:** I checked what the publishable key can read on the live project. That
+key ships inside the JavaScript bundle, so "what it can read" means "what any
+visitor can read". `packs` is properly locked down — it answers `[]`. But:
+
+```
+GET /rest/v1/pack_invites?select=*   →   every row, tokens included
+```
+
+Two rows today, both with a live token in them. Anyone can list every invite
+token in the project and walk into any pack that has ever been shared, without
+having been sent a link.
+
+The same query found the other half of the problem: the invite page embedded
+`packs(title, flashcards, user_id)` in that read, and the pack came back **null**
+— because a pack is readable by its owner and its members, and someone opening
+an invite is neither yet. So every invitee got a broken page. **The invite
+feature has never worked from the outside**, for anyone, since it was written.
+
+**What changed in the code:** invites are resolved on the server now
+([app/api/invite/[token]/route.ts](app/api/invite/[token]/route.ts)). The route
+looks the token up with the service key, hands the page a title and a card count
+— never the cards — and inserts the membership itself after checking the token.
+The browser never touches `pack_invites` again.
+
+That also closes a second hole nobody could see: the browser used to insert its
+own `pack_members` row, naming whatever `pack_id` it liked. The token was
+decoration. Nothing in the database ever asked where the invite came from.
+
+**Order matters.** Deploy first, run this second. Until the new bundle is live,
+the browser still reads `pack_invites` directly and this file will make it say
+"invalid link" instead — which is a change from a broken page to a different
+broken page, so nothing working regresses either way.
+
+**Where:** Supabase dashboard → SQL Editor → New query.
+**What:** paste [db/invite-tokens.sql](db/invite-tokens.sql) and Run. Idempotent.
+
+**Verify** — this should come back empty afterwards:
+
+```sql
+select policyname, cmd from pg_policies where tablename = 'pack_members' and cmd in ('INSERT', 'ALL');
+```
+
+And the leak itself, from a shell (fill in your own project URL and the
+publishable key from Vercel) — it should print `[]`:
+
+```bash
+curl -s "$SUPABASE_URL/rest/v1/pack_invites?select=token" -H "apikey: $PUBLISHABLE_KEY" -H "Authorization: Bearer $PUBLISHABLE_KEY"
+```
+
+**One thing to know:** the two tokens that are already out there stay valid.
+They're in the table, and this only stops *new* people discovering them. If you
+want them dead, delete the rows — you can, the new policy lets an owner delete
+their own invites:
+
+```sql
+delete from pack_invites where expires_at < now();
+```
 
 ---
 
