@@ -492,7 +492,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
 
       {/* Nav */}
       <nav className="relative z-10 flex items-center justify-between px-6 py-4">
-        <Link href="/dashboard" className="flex items-center gap-2">
+        <Link href="/dashboard" className="flex items-center gap-2" aria-label={t("nav.home")}>
           <NavLogo size={32} />
         </Link>
         <h1 className="text-sm font-semibold font-display" style={{ color: S.muted }}>
@@ -562,7 +562,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                 ))}
                 {packs.length === 0 && (
                   <p className="px-4 py-3 text-xs" style={{ color: S.muted, borderTop: `1px solid ${S.border}` }}>
-                    No packs yet — create one to study with your tutor.
+                    {t("voiceTutor.noPacksYet")}
                   </p>
                 )}
               </div>
@@ -575,7 +575,8 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-8 px-6 pb-16">
 
         {/* Orb */}
-        <button onClick={handleOrbClick} className="focus:outline-none" style={{ touchAction: "manipulation" }}>
+        <button onClick={handleOrbClick} className="focus:outline-none" style={{ touchAction: "manipulation" }}
+          aria-label={phase === "idle" ? t("voiceTutor.tapToStart") : t("voiceTutor.tapToInterrupt")}>
           <TutorOrb phase={phase} />
         </button>
 

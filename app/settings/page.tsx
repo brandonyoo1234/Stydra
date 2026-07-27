@@ -253,12 +253,12 @@ export default function SettingsPage() {
               onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadAvatar(file); }} />
           </div>
 
-          <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.username")}</label>
+          <label htmlFor="settings-username" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.username")}</label>
           <div className="flex gap-2">
             <div className="flex items-center flex-1 rounded-xl overflow-hidden"
               style={{ background: S.bg, border: `1px solid ${S.border}` }}>
               <span className="px-3 text-sm" style={{ color: S.muted }}>@</span>
-              <input type="text" value={newUsername}
+              <input type="text" id="settings-username" value={newUsername}
                 onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
                 className="flex-1 py-2.5 pr-3 text-sm bg-transparent outline-none"
                 style={{ color: S.text }} />
@@ -280,9 +280,9 @@ export default function SettingsPage() {
         <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("settings.account")}</h2>
 
-          <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.emailAddress")}</label>
+          <label htmlFor="settings-email" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.emailAddress")}</label>
           <div className="flex gap-2 mb-2">
-            <input type="email" value={newEmail}
+            <input type="email" id="settings-email" value={newEmail}
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
               className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />

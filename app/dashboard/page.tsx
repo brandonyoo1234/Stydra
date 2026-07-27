@@ -331,7 +331,7 @@ export default function Dashboard() {
                     <Link href="/upload"
                       className="rounded-full px-6 py-3 text-sm font-semibold transition"
                       style={{ background: S.primary, color: S.primaryDark }}>
-                      + New pack
+                      {t("dashboard.newPack")}
                     </Link>
                   )}
                   {weakCount > 0 && (
@@ -494,7 +494,7 @@ export default function Dashboard() {
             className="w-full rounded-2xl pl-11 pr-4 py-3 text-sm outline-none transition"
             style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
           {search && (
-            <button onClick={() => setSearch("")}
+            <button onClick={() => setSearch("")} aria-label={t("dashboard.clearSearch")}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-sm"
               style={{ color: S.muted }}>✕</button>
           )}
@@ -634,7 +634,7 @@ export default function Dashboard() {
                 <div className="pt-2" style={{ borderTop: `1px solid ${S.border}` }}>
                   {settingExam === pack.id ? (
                     <div className="flex gap-2">
-                      <input type="date" value={examInput}
+                      <input type="date" value={examInput} aria-label={t("common.examDate")}
                         onChange={(e) => setExamInput(e.target.value)}
                         className="flex-1 rounded-xl px-3 py-1.5 text-xs outline-none"
                         style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
@@ -643,7 +643,7 @@ export default function Dashboard() {
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                         {t("common.save")}
                       </button>
-                      <button onClick={() => setSettingExam(null)}
+                      <button onClick={() => setSettingExam(null)} aria-label={t("common.cancel")}
                         className="rounded-xl px-3 py-1.5 text-xs"
                         style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                         ✕

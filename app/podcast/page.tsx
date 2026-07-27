@@ -311,18 +311,18 @@ export default function PodcastPage() {
                   {!playing ? (
                     <button onClick={playScript}
                       className="rounded-full h-14 w-14 flex items-center justify-center text-2xl transition hover:scale-105"
-                      style={{ background: S.primary, color: S.primaryDark }}>▶</button>
+                      style={{ background: S.primary, color: S.primaryDark }} aria-label={t("podcast.play")}>▶</button>
                   ) : (
                     <button onClick={pauseScript}
                       className="rounded-full h-14 w-14 flex items-center justify-center text-2xl transition hover:scale-105"
-                      style={{ background: S.primary, color: S.primaryDark }}>⏸</button>
+                      style={{ background: S.primary, color: S.primaryDark }} aria-label={t("podcast.pause")}>⏸</button>
                   )}
                   <button onClick={stopScript}
                     className="rounded-full h-10 w-10 flex items-center justify-center text-lg transition"
-                    style={{ border: `1px solid ${S.border}`, color: S.muted }}>⏹</button>
+                    style={{ border: `1px solid ${S.border}`, color: S.muted }} aria-label={t("podcast.stop")}>⏹</button>
                   <button onClick={() => { stopScript(); setTimeout(playScript, 100); }}
                     className="rounded-full h-10 w-10 flex items-center justify-center text-lg transition"
-                    style={{ border: `1px solid ${S.border}`, color: S.muted }}>↩</button>
+                    style={{ border: `1px solid ${S.border}`, color: S.muted }} aria-label={t("podcast.restart")}>↩</button>
                   <span className="ml-auto text-xs px-3 py-1.5 rounded-full"
                     style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                     {t("podcast.betaVoiceChip")}

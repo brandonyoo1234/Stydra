@@ -1,5 +1,9 @@
 // Static fallback shown by the service worker when navigation fails offline.
-// No value as a search result — it only renders when the network is down.
+// Deliberately English-only and deliberately a server component: locale
+// dictionaries load as separate chunks over the network, which is exactly what
+// isn't available here. Translating this page would show English anyway, minus
+// the guarantee that it renders at all.
+// No value as a search result either — it only renders when the network is down.
 export const metadata = { title: "Offline", robots: { index: false, follow: false } };
 
 export default function OfflinePage() {

@@ -347,7 +347,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
                 style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
                 🎤
               </button>
-              <button onClick={sendMessage} disabled={loading || !input.trim()}
+              <button onClick={sendMessage} disabled={loading || !input.trim()} aria-label={t("common.send")}
                 className="rounded-xl px-3 py-2 text-xs font-medium disabled:opacity-50 transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>→</button>
             </div>
@@ -443,7 +443,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
           <div className="flex-1 mt-2">
             <p className="text-sm font-semibold" style={{ color: S.text }}>{t("tutor.title")}</p>
           </div>
-          <button onClick={onClose} className="mt-2 h-8 w-8 flex items-center justify-center rounded-full text-sm"
+          <button onClick={onClose} aria-label={t("common.close")} className="mt-2 h-8 w-8 flex items-center justify-center rounded-full text-sm"
             style={{ background: S.bg, color: S.muted }}>✕</button>
         </div>
 
@@ -519,7 +519,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
               style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
               🎤
             </button>
-            <button onClick={sendMessage} disabled={loading || !input.trim()}
+            <button onClick={sendMessage} disabled={loading || !input.trim()} aria-label={t("common.send")}
               className="rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50 transition"
               style={{ background: S.primary, color: S.primaryDark }}>→</button>
           </div>

@@ -795,7 +795,7 @@ export default function Home() {
       <a href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] rounded-full px-4 py-2 text-sm font-medium"
         style={{ background: S.primary, color: S.primaryDark }}>
-        Skip to content
+        {t("landing.skipToContent")}
       </a>
 
       {/* Scroll progress bar */}
@@ -1074,12 +1074,13 @@ export default function Home() {
               <div className="mt-5 space-y-2">
                 <div className="rounded-lg px-3 py-2 text-xs flex items-center justify-between"
                   style={{ background: "color-mix(in srgb, #EF4444 10%, var(--bg))", border: "1px solid color-mix(in srgb, #EF4444 30%, transparent)", color: S.text }}>
-                  <span>B&#41; Mitochondria stores DNA</span>
+                  <span>{t("landing.toolkit.demoWrong")}</span>
                   <span style={{ color: "color-mix(in srgb, #EF4444 75%, var(--text))" }}>✕</span>
                 </div>
                 <div className="rounded-lg px-3 py-2 text-xs leading-relaxed"
                   style={{ background: TINT, border: `1px solid ${S.border}`, color: S.muted }}>
-                  <span style={{ color: S.primary, fontWeight: 600 }}>Why:</span> your notes say the nucleus stores DNA — mitochondria make ATP.
+                  <span style={{ color: S.primary, fontWeight: 600 }}>{t("landing.toolkit.demoWhyLabel")}</span>{" "}
+                  {t("landing.toolkit.demoWhy")}
                 </div>
               </div>
             </div>
@@ -1099,7 +1100,7 @@ export default function Home() {
                 <p className="font-mono text-xs" style={{ color: S.text }}>∫ 2x · eˣ² dx = ?</p>
                 <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
                   style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                  💡 Hint: what&rsquo;s the derivative of x²?
+                  {t("landing.toolkit.demoHint")}
                 </div>
               </div>
             </div>

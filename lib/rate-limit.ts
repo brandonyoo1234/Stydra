@@ -174,7 +174,12 @@ async function enforcePlanQuota(
       .gte("created_at", monthStart.toISOString());
 
     if ((count ?? 0) >= quota) {
-      return NextResponse.json({ error: message(plan, quota) }, { status: 403 });
+      // `code` is what clients branch on. `error` is a human-readable fallback
+      // in English — never match on its text, it gets translated client-side.
+      return NextResponse.json(
+        { error: message(plan, quota), code: plan === "free" ? "quota_free" : "quota_plan" },
+        { status: 403 }
+      );
     }
   } catch {
     return null; // fail open — never block a paying user on a limiter error

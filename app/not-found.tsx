@@ -1,7 +1,12 @@
-import Link from "next/link";
+"use client";
 
-// Server component — uses CSS variables directly so it follows the active theme.
+import Link from "next/link";
+import { useI18n } from "@/app/language-provider";
+
+// Client component so the copy follows the reader's language. Colours come from
+// CSS variables directly so it also follows the active theme.
 export default function NotFound() {
+  const { t } = useI18n();
   return (
     <div
       className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
@@ -18,11 +23,10 @@ export default function NotFound() {
         404
       </p>
       <h1 className="font-display text-2xl sm:text-3xl font-bold mt-2" style={{ color: "var(--text)" }}>
-        This page didn&rsquo;t stick.
+        {t("notFound.title")}
       </h1>
       <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
-        The page you&rsquo;re looking for doesn&rsquo;t exist or has moved. Your packs are safe — head back and
-        keep studying.
+        {t("notFound.body")}
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link
@@ -30,14 +34,14 @@ export default function NotFound() {
           className="btn-glow rounded-full px-6 py-3 text-sm"
           style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
         >
-          Back to home
+          {t("notFound.backHome")}
         </Link>
         <Link
           href="/dashboard"
           className="btn-ghost rounded-full px-6 py-3 text-sm font-medium"
           style={{ border: "1px solid var(--border)", color: "var(--accent)" }}
         >
-          My packs
+          {t("notFound.myPacks")}
         </Link>
       </div>
     </div>

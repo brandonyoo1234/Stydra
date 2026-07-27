@@ -57,6 +57,10 @@ export default function UploadPage() {
   const [streaming, setStreaming] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Which quota (if any) the last error was about. Kept separate from `error`
+  // so the upgrade CTAs never depend on matching English message text — that
+  // broke the moment the message became translatable.
+  const [quota, setQuota] = useState<"free" | "plan" | null>(null);
   const [saved, setSaved] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -146,18 +150,19 @@ export default function UploadPage() {
         body: JSON.stringify({ url: youtubeUrl }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to extract transcript");
+      if (!res.ok) throw new Error(data.error ?? t("upload.errTranscript"));
       setNotes(data.text);
       setMode("text");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to extract transcript");
+      setError(err instanceof Error ? err.message : t("upload.errTranscript"));
     }
     setExtracting(false);
   }
 
   async function handleGenerate() {
-    if (!notes.trim()) { setError("Please add your content first."); return; }
+    if (!notes.trim()) { setError(t("upload.errNoContent")); setQuota(null); return; }
     setError(null);
+    setQuota(null);
 
     // Resolve the user from the session (reads local storage — the same
     // reliable source the API calls use). getUser() makes a network round-trip
@@ -184,7 +189,8 @@ export default function UploadPage() {
       // Only the free plan has a visible pack cap now — Pro and Max are
       // unlimited, guarded server-side by the fair-use caps in lib/rate-limit.
       if (userPlan === "free" && used >= 3) {
-        setError("You've used all 3 free packs this month. Upgrade to Pro for unlimited packs — your existing packs are safe.");
+        setError(t("upload.errQuotaFree"));
+        setQuota("free");
         return;
       }
     }
@@ -215,10 +221,14 @@ export default function UploadPage() {
         body: JSON.stringify({ notes, stream: true, language: locale }),
       });
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error((data as { error?: string }).error ?? "Failed to generate");
+        const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+        // The server reports quota refusals with a code; translate those rather
+        // than showing its English text.
+        if (data.code === "quota_free") { setError(t("upload.errQuotaFree")); setQuota("free"); setStreaming(false); return; }
+        if (data.code === "quota_plan") { setError(data.error ?? t("common.error")); setQuota("plan"); setStreaming(false); return; }
+        throw new Error(data.error ?? t("common.error"));
       }
-      if (!res.body) throw new Error("No response stream received.");
+      if (!res.body) throw new Error(t("common.error"));
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -234,23 +244,23 @@ export default function UploadPage() {
       if (buf.trim()) handleLine(buf);
 
       if (acc.cards.length === 0 && acc.steps.length === 0) {
-        throw new Error("Generation didn't return any content. Please try again.");
+        throw new Error(t("upload.errEmpty"));
       }
 
-      const finalTitle = acc.title || "Study Pack";
+      const finalTitle = acc.title || t("upload.untitledPack");
       setTitle(finalTitle);
 
       // Persist using the session-derived uid, so the save never silently skips
       // because auth state hadn't resolved yet.
       if (!uid) {
-        setError("You appear to be signed out, so this pack couldn't be saved. Please sign in and try again.");
+        setError(t("upload.errSignedOutSave"));
       } else {
         const { data: savedData, error: saveError } = await supabase.from("packs").insert({
           user_id: uid, title: finalTitle,
           study_guide: acc.steps, key_concepts: acc.concepts, flashcards: acc.cards,
         }).select().single();
         if (saveError) {
-          setError(`Your pack was generated but couldn't be saved: ${saveError.message}`);
+          setError(`${t("upload.errSaveFailed")} ${saveError.message}`);
         } else if (savedData) {
           setPackId(savedData.id);
           setSaved(true);
@@ -258,7 +268,7 @@ export default function UploadPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : t("common.error"));
     }
     setStreaming(false);
   }
@@ -277,14 +287,14 @@ export default function UploadPage() {
     const { data: { session } } = await supabase.auth.getSession();
     const uid = session?.user?.id;
     if (!uid) {
-      setError("You're signed out — please sign in again, then retry.");
+      setError(t("upload.errSignedOutRetry"));
       setRetrying(false);
       return;
     }
     const { data: savedData, error: saveError } = await supabase.from("packs").insert({
       user_id: uid, title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards,
     }).select().single();
-    if (saveError) setError(`Couldn't save: ${saveError.message}`);
+    if (saveError) setError(`${t("upload.errSaveFailed")} ${saveError.message}`);
     else if (savedData) { setPackId(savedData.id); setSaved(true); }
     setRetrying(false);
   }
@@ -416,33 +426,33 @@ export default function UploadPage() {
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
                 {/* Free user at their monthly limit → checkout links */}
-                {error.includes("3 free packs") && (
+                {quota === "free" && (
                   <div className="mt-3 flex gap-2 flex-wrap">
                     <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId) : CHECKOUT_PRO}
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full px-4 py-2 text-xs"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      Upgrade to Pro
+                      {t("common.upgradePro")}
                     </a>
                     <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId) : CHECKOUT_MAX}
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full px-4 py-2 text-xs font-medium"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      Upgrade to Max
+                      {t("common.upgradeMax")}
                     </a>
                   </div>
                 )}
                 {/* Pro user at their limit → prorated switch, not a second subscription */}
-                {error.includes("on Pro") && (
+                {quota === "plan" && (
                   <div className="mt-3 flex items-center gap-2 flex-wrap">
                     <a href={MANAGE_SUBSCRIPTION}
                       target="_blank" rel="noopener noreferrer"
                       className="rounded-full px-4 py-2 text-xs"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      Switch to Max — prorated
+                      {t("upload.switchToMax")}
                     </a>
                     <span className="text-xs" style={{ color: S.muted }}>
-                      Change plan in your customer portal; unused Pro time is credited.
+                      {t("upload.switchToMaxHint")}
                     </span>
                   </div>
                 )}
@@ -476,12 +486,12 @@ export default function UploadPage() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold" style={{ color: S.text }}>
                     {flashcards.length > 0
-                      ? "Writing your flashcards…"
+                      ? t("upload.streamCards")
                       : keyConcepts.length > 0
-                        ? "Pulling out the key concepts…"
+                        ? t("upload.streamConcepts")
                         : studyGuide.length > 0
-                          ? "Building your study guide…"
-                          : "Reading your material…"}
+                          ? t("upload.streamGuide")
+                          : t("upload.streamReading")}
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: S.muted }}>
                     {studyGuide.length} steps · {keyConcepts.length} concepts · {flashcards.length} cards so far
@@ -502,27 +512,27 @@ export default function UploadPage() {
                   <div className="flex items-center gap-3 mb-1">
                     <span className="text-2xl">🎉</span>
                     <h2 className="text-lg font-semibold" style={{ color: S.text }}>
-                      Your study pack is ready
+                      {t("upload.readyTitle")}
                     </h2>
                   </div>
                   <p className="text-sm mb-5 ml-9" style={{ color: S.muted }}>
-                    <span style={{ color: S.primary }}>{flashcards.length} flashcards</span>
+                    <span style={{ color: S.primary }}>{t("upload.readyCards", { count: flashcards.length })}</span>
                     {" · "}
-                    <span style={{ color: S.primary }}>{studyGuide.length} study steps</span>
+                    <span style={{ color: S.primary }}>{t("upload.readySteps", { count: studyGuide.length })}</span>
                     {" · "}
-                    <span style={{ color: S.primary }}>{keyConcepts.length} key concepts</span>
+                    <span style={{ color: S.primary }}>{t("upload.readyConcepts", { count: keyConcepts.length })}</span>
                   </p>
 
                   <div className="flex gap-3 flex-wrap ml-9">
                     <Link href={`/pack/${packId}`}
                       className="btn-glow rounded-full px-5 py-2.5 text-sm font-semibold transition"
                       style={{ background: S.primary, color: S.primaryDark }}>
-                      Start studying →
+                      {t("pack.startStudying")} →
                     </Link>
                     <Link href={`/quiz/${packId}`}
                       className="rounded-full px-5 py-2.5 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      Take a quiz
+                      {t("upload.takeQuiz")}
                     </Link>
                   </div>
                 </div>
@@ -538,15 +548,15 @@ export default function UploadPage() {
                   <span className="text-xl shrink-0">⚠️</span>
                   <div className="flex-1">
                     <p className="text-sm font-semibold" style={{ color: "#F87171" }}>
-                      This pack isn&rsquo;t saved yet
+                      {t("upload.notSavedTitle")}
                     </p>
                     <p className="text-xs mt-1" style={{ color: S.muted }}>
-                      {error ?? "It generated fine but didn't save to My Packs. Your pack is still here — tap retry to save it."}
+                      {error ?? t("upload.notSavedBody")}
                     </p>
                     <button onClick={retrySave} disabled={retrying}
                       className="mt-3 rounded-full px-4 py-2 text-xs font-semibold transition disabled:opacity-60"
                       style={{ background: S.primary, color: S.primaryDark }}>
-                      {retrying ? "Saving..." : "Retry save"}
+                      {retrying ? t("common.saving") : t("upload.retrySave")}
                     </button>
                   </div>
                 </div>
@@ -555,14 +565,14 @@ export default function UploadPage() {
 
             <div className="flex items-center justify-between mb-8">
               <div>
-                <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveEdits}
+                <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveEdits} aria-label={t("common.packTitle")}
                   className="text-3xl font-semibold tracking-tight bg-transparent border-none outline-none w-full"
                   style={{ color: S.text }} />
               </div>
               <button onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); }}
                 className="rounded-full px-4 py-2 text-sm transition shrink-0 ml-4"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                + New pack
+                {t("dashboard.newPack")}
               </button>
             </div>
 
@@ -573,11 +583,11 @@ export default function UploadPage() {
                   <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
                     {editingStep === i ? (
                       <div className="space-y-2">
-                        <input value={step.heading}
+                        <input value={step.heading} aria-label={t("common.stepHeading")}
                           onChange={(e) => { const u = [...studyGuide]; u[i] = { ...u[i], heading: e.target.value }; setStudyGuide(u); }}
                           className="w-full font-semibold bg-transparent outline-none pb-1"
                           style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
-                        <textarea value={step.content}
+                        <textarea value={step.content} aria-label={t("common.stepContent")}
                           onChange={(e) => { const u = [...studyGuide]; u[i] = { ...u[i], content: e.target.value }; setStudyGuide(u); }}
                           className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={3} />
@@ -610,11 +620,11 @@ export default function UploadPage() {
                   <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
                     {editingConcept === i ? (
                       <div className="space-y-2">
-                        <input value={concept.term}
+                        <input value={concept.term} aria-label={t("common.conceptTerm")}
                           onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], term: e.target.value }; setKeyConcepts(u); }}
                           className="w-full font-semibold bg-transparent outline-none pb-1"
                           style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
-                        <textarea value={concept.definition}
+                        <textarea value={concept.definition} aria-label={t("common.conceptDefinition")}
                           onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], definition: e.target.value }; setKeyConcepts(u); }}
                           className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
@@ -675,7 +685,7 @@ export default function UploadPage() {
                 <Link href={`/pack/${packId}`}
                   className="btn-glow rounded-full px-8 py-3.5 text-base font-semibold"
                   style={{ background: S.primary, color: S.primaryDark }}>
-                  Start studying →
+                  {t("pack.startStudying")} →
                 </Link>
               </div>
             )}

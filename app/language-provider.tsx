@@ -15,7 +15,7 @@ import {
 type I18nCtx = {
   locale: Locale;
   setLocale: (l: Locale) => void;
-  /** Translate a dot-path key, e.g. t("landing.hero.title") */
+  /** Translate a dot-path key, e.g. t("landing.hero.subtitle") */
   t: (key: string, vars?: Record<string, string | number>) => string;
   ready: boolean;
 };

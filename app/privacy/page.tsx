@@ -73,7 +73,7 @@ const PRIVACY_HTML = `
 <div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated June 07, 2026</span></span></strong></span></div>
 <div style="line-height: 1.5;"><span data-custom-class="body_text">This Privacy Notice for Stydra ("we," "us," or "our"), describes how and why we might access, collect, store, use, and/or share ("process") your personal information when you use our services ("Services"), including when you:</span></div>
 <ul>
-<li data-custom-class="body_text">Visit our website at <a target="_blank" data-custom-class="link" href="https://stydra.xyz">https://stydra.xyz</a> or any website of ours that links to this Privacy Notice</li>
+<li data-custom-class="body_text">Visit our website at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz">https://stydra.xyz</a> or any website of ours that links to this Privacy Notice</li>
 <li data-custom-class="body_text">Engage with us in other related ways, including any marketing or events</li>
 </ul>
 <div style="line-height: 1.5;"><span data-custom-class="body_text"><strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <button type="button" class="copy-email" style="background:none;border:none;padding:0;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font:inherit;">brandonyoo3147@gmail.com</button>.</span></div>
@@ -109,7 +109,7 @@ const PRIVACY_HTML = `
 <li data-custom-class="body_text">contact or authentication data</li>
 </ul>
 <p data-custom-class="body_text"><strong>Sensitive Information.</strong> We do not process sensitive information.</p>
-<p data-custom-class="body_text"><strong>Payment Data.</strong> We may collect data necessary to process your payment if you choose to make purchases. All payment data is handled and stored by Lemon Squeezy. You may find their privacy notice here: <a target="_blank" data-custom-class="link" href="https://www.lemonsqueezy.com/privacy">https://www.lemonsqueezy.com/privacy</a>.</p>
+<p data-custom-class="body_text"><strong>Payment Data.</strong> We may collect data necessary to process your payment if you choose to make purchases. All payment data is handled and stored by Lemon Squeezy. You may find their privacy notice here: <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://www.lemonsqueezy.com/privacy">https://www.lemonsqueezy.com/privacy</a>.</p>
 <p data-custom-class="body_text">All personal information that you provide to us must be true, complete, and accurate, and you must notify us of any changes to such personal information.</p>
 </div>
 
@@ -237,7 +237,7 @@ const PRIVACY_HTML = `
 <li data-custom-class="body_text"><strong>Right to opt out</strong> of the processing of your personal data if it is used for targeted advertising, the sale of personal data, or profiling</li>
 </ul>
 <h3 data-custom-class="heading_2">How to Exercise Your Rights</h3>
-<p data-custom-class="body_text">To exercise these rights, you can email us at <button type="button" class="copy-email" style="background:none;border:none;padding:0;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font:inherit;">brandonyoo3147@gmail.com</button>, manage your data in your account settings (login required at <a target="_blank" data-custom-class="link" href="https://stydra.xyz/auth">stydra.xyz/auth</a>), or refer to the contact details at the bottom of this document.</p>
+<p data-custom-class="body_text">To exercise these rights, you can email us at <button type="button" class="copy-email" style="background:none;border:none;padding:0;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font:inherit;">brandonyoo3147@gmail.com</button>, manage your data in your account settings (login required at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/auth">stydra.xyz/auth</a>), or refer to the contact details at the bottom of this document.</p>
 <h3 data-custom-class="heading_2">Request Verification</h3>
 <p data-custom-class="body_text">Upon receiving your request, we will need to verify your identity to determine you are the same person about whom we have the information in our system.</p>
 <h3 data-custom-class="heading_2">Appeals</h3>
@@ -264,7 +264,7 @@ const PRIVACY_HTML = `
 </div>
 
 <div id="request"><strong><span data-custom-class="heading_1"><h2>16. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</h2></span></strong>
-<p data-custom-class="body_text">Based on the applicable laws of your country or state of residence in the US, you may have the right to request access to the personal information we collect from you, details about how we have processed it, correct inaccuracies, or delete your personal information. You may also have the right to withdraw your consent to our processing of your personal information. To request to review, update, or delete your personal information, please visit: <a target="_blank" data-custom-class="link" href="https://stydra.xyz/settings">https://stydra.xyz/settings</a>.</p>
+<p data-custom-class="body_text">Based on the applicable laws of your country or state of residence in the US, you may have the right to request access to the personal information we collect from you, details about how we have processed it, correct inaccuracies, or delete your personal information. You may also have the right to withdraw your consent to our processing of your personal information. To request to review, update, or delete your personal information, please visit: <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/settings">https://stydra.xyz/settings</a>.</p>
 </div>
 </div>
 `;

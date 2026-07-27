@@ -313,10 +313,10 @@ function RecallMode({
 
   const verdictStyle = (v: Verdict) =>
     v === "correct"
-      ? { color: S.primary, label: "Correct", icon: "✓", tint: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: S.primary }
+      ? { color: S.primary, label: t("pack.correct"), icon: "✓", tint: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: S.primary }
       : v === "partial"
-        ? { color: "#F59E0B", label: "Almost there", icon: "≈", tint: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "#F59E0B" }
-        : { color: "#F87171", label: "Not quite", icon: "✗", tint: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "#F87171" };
+        ? { color: "#F59E0B", label: t("pack.almostThere"), icon: "≈", tint: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "#F59E0B" }
+        : { color: "#F87171", label: t("pack.notQuite"), icon: "✗", tint: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "#F87171" };
 
   async function check() {
     if (!answer.trim() || grading || result) return;
@@ -334,10 +334,10 @@ function RecallMode({
         verdict = (["correct", "partial", "incorrect"].includes(data.verdict) ? data.verdict : "partial") as Verdict;
         feedback = data.feedback ?? "";
       } else {
-        feedback = data.error ?? "Couldn't grade that — compare with the model answer below.";
+        feedback = data.error ?? t("pack.gradeFailed");
       }
     } catch {
-      feedback = "Couldn't grade that — compare with the model answer below.";
+      feedback = t("pack.gradeFailed");
     }
     setResult({ verdict, feedback });
     setTally((t) => ({ ...t, [verdict]: t[verdict] + 1 }));
@@ -658,7 +658,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
     });
 
     const data = await res.json();
-    setStudyPlan(data.plan ?? "Could not generate plan. Please try again.");
+    setStudyPlan(data.plan ?? t("pack.planFailed"));
     setGeneratingPlan(false);
   }
 
@@ -777,7 +777,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   {editMode ? (
-                    <input value={title} onChange={(e) => setTitle(e.target.value)}
+                    <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("common.packTitle")}
                       className="font-display text-2xl sm:text-3xl font-bold tracking-tight bg-transparent outline-none w-full pb-1"
                       style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
                   ) : (
@@ -954,11 +954,11 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                     <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                       {editMode ? (
                         <div className="space-y-2">
-                          <input value={step.heading}
+                          <input value={step.heading} aria-label={t("common.stepHeading")}
                             onChange={(e) => { const u = [...studyGuide]; u[i] = { ...u[i], heading: e.target.value }; setStudyGuide(u); }}
                             className="w-full font-semibold bg-transparent outline-none pb-1"
                             style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
-                          <textarea value={step.content}
+                          <textarea value={step.content} aria-label={t("common.stepContent")}
                             onChange={(e) => { const u = [...studyGuide]; u[i] = { ...u[i], content: e.target.value }; setStudyGuide(u); }}
                             className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
                             style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={3} />
@@ -985,11 +985,11 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                     <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                       {editMode ? (
                         <div className="space-y-2">
-                          <input value={concept.term}
+                          <input value={concept.term} aria-label={t("common.conceptTerm")}
                             onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], term: e.target.value }; setKeyConcepts(u); }}
                             className="w-full font-semibold bg-transparent outline-none pb-1"
                             style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
-                          <textarea value={concept.definition}
+                          <textarea value={concept.definition} aria-label={t("common.conceptDefinition")}
                             onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], definition: e.target.value }; setKeyConcepts(u); }}
                             className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
                             style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
@@ -1010,18 +1010,18 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
             {flashcards.length > 0 && (
               <section>
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-xl font-semibold">🃏 Flashcards</h2>
+                  <h2 className="text-xl font-semibold">🃏 {t("pack.flashcards")}</h2>
                   {!editMode && (
                     <div className="flex gap-2">
                     <button onClick={() => setRecallMode(true)}
                       className="rounded-full px-4 py-1.5 text-xs font-medium transition"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      ✍️ Recall
+                      ✍️ {t("pack.recall")}
                     </button>
                     <button onClick={() => setStudyMode(true)}
                       className="rounded-full px-4 py-1.5 text-xs font-medium transition"
                       style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
-                      Study mode →
+                      {t("pack.studyMode")} →
                     </button>
                     </div>
                   )}
@@ -1061,16 +1061,16 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h2 className="text-xl font-semibold">📋 Study plan</h2>
+                    <h2 className="text-xl font-semibold">📋 {t("pack.studyPlan")}</h2>
                     <p className="text-sm mt-0.5" style={{ color: S.muted }}>
-                      AI-generated day-by-day schedule based on your progress
+                      {t("pack.studyPlanBlurb")}
                     </p>
                   </div>
                   {examDate && !settingExamHere && (
                     <button onClick={() => { setSettingExamHere(true); setExamInputHere(examDate); }}
                       className="text-xs transition"
                       style={{ color: S.muted }}>
-                      ✏️ Change date
+                      ✏️ {t("pack.changeDate")}
                     </button>
                   )}
                 </div>
@@ -1080,19 +1080,19 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                   <button onClick={() => setSettingExamHere(true)}
                     className="flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-medium transition"
                     style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                    📅 Set exam date to get your study plan
+                    📅 {t("pack.setExamPrompt")}
                   </button>
                 )}
 
                 {settingExamHere && (
                   <div className="flex gap-2 mb-4">
-                    <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)}
+                    <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)} aria-label={t("common.examDate")}
                       className="flex-1 rounded-xl px-3 py-2 text-sm outline-none"
                       style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
                     <button onClick={saveExamDateHere}
                       className="rounded-xl px-4 py-2 text-sm font-medium"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>Save</button>
-                    <button onClick={() => setSettingExamHere(false)}
+                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>{t("common.save")}</button>
+                    <button onClick={() => setSettingExamHere(false)} aria-label={t("common.cancel")}
                       className="rounded-xl px-3 py-2 text-sm"
                       style={{ border: `1px solid ${S.border}`, color: S.muted }}>✕</button>
                   </div>
@@ -1110,20 +1110,26 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                             color: isUrgent ? "#F59E0B" : S.primary,
                           }}>
                           {isUrgent ? "⚠️" : "📅"}{" "}
-                          {daysLeft === 0 ? "Exam is today!" : daysLeft !== null && daysLeft < 0 ? "Exam passed" : `${daysLeft} days until exam`}
+                          {daysLeft === 0
+                            ? t("pack.examToday")
+                            : daysLeft !== null && daysLeft < 0
+                              ? t("pack.examPassed")
+                              : daysLeft === 1
+                                ? t("pack.daysUntilExamOne")
+                                : t("pack.daysUntilExam", { count: daysLeft ?? 0 })}
                         </div>
                       </div>
                       {!studyPlan && !generatingPlan && (
                         <button onClick={generateStudyPlan}
                           className="rounded-full px-4 py-2 text-sm font-medium transition"
                           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                          Generate plan →
+                          {t("pack.generatePlan")} →
                         </button>
                       )}
                       {studyPlan && (
                         <button onClick={() => setShowPlan((v) => !v)}
                           className="text-xs transition" style={{ color: S.muted }}>
-                          {showPlan ? "Hide" : "Show plan"}
+                          {showPlan ? t("pack.hidePlan") : t("pack.showPlan")}
                         </button>
                       )}
                     </div>
@@ -1131,10 +1137,10 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                     {/* Progress summary */}
                     <div className="grid grid-cols-4 gap-3 mb-4">
                       {[
-                        { label: "Easy", count: cardProgress.filter((p) => p.ease === "easy").length, color: S.primary },
-                        { label: "Medium", count: cardProgress.filter((p) => p.ease === "medium").length, color: "#F59E0B" },
-                        { label: "Hard", count: hardCardPairs.length, color: "#F87171" },
-                        { label: "Unseen", count: flashcards.length - cardProgress.length, color: S.muted },
+                        { label: t("pack.easy"), count: cardProgress.filter((p) => p.ease === "easy").length, color: S.primary },
+                        { label: t("pack.medium"), count: cardProgress.filter((p) => p.ease === "medium").length, color: "#F59E0B" },
+                        { label: t("pack.hard"), count: hardCardPairs.length, color: "#F87171" },
+                        { label: t("pack.unseen"), count: flashcards.length - cardProgress.length, color: S.muted },
                       ].map(({ label, count, color }) => (
                         <div key={label} className="rounded-xl p-3 text-center" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                           <p className="text-lg font-bold" style={{ color }}>{count}</p>
