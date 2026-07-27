@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import en from "@/lib/i18n/dictionaries/en";
 
 /**
  * `/try` is a client component, so it can't export `metadata` itself. This
@@ -28,6 +29,71 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * Structured data. It lives here rather than in page.tsx for the same reason the
+ * metadata does — the page is a client component.
+ *
+ * Three nodes, and deliberately only three:
+ *
+ * - `WebPage` names what this URL is and ties it to the site, so /try isn't read
+ *   as a loose duplicate of the homepage. Its description comes from the
+ *   dictionary rather than being retyped, so markup can't drift from the copy a
+ *   crawler actually renders (the locale switch is client-side, so English is
+ *   what gets crawled).
+ * - `BreadcrumbList` is the one node here that still earns a visible SERP
+ *   change: Google replaces the raw URL with the trail.
+ * - `SoftwareApplication` carries the free `Offer`. This is the page whose whole
+ *   pitch is "no card, no signup", and price 0 is the machine-readable form of
+ *   exactly that.
+ *
+ * No `FAQPage` and no `HowTo`, though both would have been easy to write. /try
+ * has no visible Q&A — marking up questions that aren't on the page is the
+ * mismatch Google penalises — and HowTo rich results were retired in 2023, so it
+ * would be markup that renders nothing and still has to be kept true.
+ */
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      name: "Try Stydra free — flashcards from your notes, no signup",
+      url: "https://stydra.xyz/try",
+      description: en.growth.try.sub,
+      isPartOf: { "@type": "WebSite", name: "Stydra", url: "https://stydra.xyz" },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Stydra", item: "https://stydra.xyz" },
+        { "@type": "ListItem", position: 2, name: "Try it free", item: "https://stydra.xyz/try" },
+      ],
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Stydra",
+      url: "https://stydra.xyz",
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Web",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+        description: "Free demo — no account and no card required.",
+      },
+    },
+  ],
+};
+
 export default function TryLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      {/* Escaping `<` guards against HTML injection if dictionary copy ever
+          contains markup — same precaution as the landing page's JSON-LD. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+      {children}
+    </>
+  );
 }
