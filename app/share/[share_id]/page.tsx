@@ -39,6 +39,10 @@ export async function generateMetadata({
     return {
       title: neutral,
       description: blurb,
+      // See the note in app/robots.ts: crawlers must be able to FETCH this
+      // page — that is what renders the preview in a group chat — but they
+      // must not index a page whose body is a sign-in wall.
+      robots: { index: false, follow: true },
       alternates: { canonical: `/share/${share_id}` },
       openGraph: { title: neutral, description: blurb, siteName: "Stydra" },
       twitter: { card: "summary_large_image", title: neutral, description: blurb },
@@ -57,6 +61,10 @@ export async function generateMetadata({
     return {
       title: gone,
       description: pitch,
+      // See the note in app/robots.ts: crawlers must be able to FETCH this
+      // page — that is what renders the preview in a group chat — but they
+      // must not index a page whose body is a sign-in wall.
+      robots: { index: false, follow: true },
       alternates: { canonical: `/share/${share_id}` },
       openGraph: { title: gone, description: pitch, siteName: "Stydra" },
       twitter: { card: "summary_large_image", title: gone, description: pitch },
@@ -70,6 +78,8 @@ export async function generateMetadata({
   return {
     title,
     description,
+    // Not indexed, for the reason given on the branches above.
+    robots: { index: false, follow: true },
     alternates: { canonical: `/share/${share_id}` },
     openGraph: { title, description, type: "article", siteName: "Stydra" },
     twitter: { card: "summary_large_image", title, description },
