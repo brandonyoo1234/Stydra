@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
+import { useSingleFlight } from "@/lib/single-flight";
 
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
@@ -119,7 +120,11 @@ export default function SolvePage() {
     }
   }
 
-  async function analyze() {
+  // One at a time — see lib/single-flight.ts. `loading` disables the button a
+  // render after the click, which a double-tap fits through.
+  const analyze = useSingleFlight(runAnalyze);
+
+  async function runAnalyze() {
     if (!image) return;
     setLoading(true);
     setError(null);

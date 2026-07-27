@@ -21,6 +21,7 @@ import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
+import { useSingleFlight } from "@/lib/single-flight";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
@@ -115,7 +116,12 @@ export default function TryPage() {
     if (hasPack) savePendingPack({ title: title || t("upload.untitledPack"), flashcards: cards });
   }, [hasPack, title, cards, t]);
 
-  async function generate() {
+  // One at a time — see lib/single-flight.ts. This one is uncapped per
+  // visitor beyond the daily limit, so a double-tap spends two of the demo's
+  // shared daily budget on one stranger.
+  const generate = useSingleFlight(runGenerate);
+
+  async function runGenerate() {
     if (notes.trim().length < 80) {
       setError(t("growth.try.tooShort"));
       // Clears too: this branch returns before the reset below, so a visitor

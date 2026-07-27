@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
+import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
 import {
   createRecognition,
@@ -116,7 +117,10 @@ export default function LiveNotesPage() {
     return true;
   }
 
-  async function retrySave() {
+  // Guarded: two clicks here means two identical packs saved.
+  const retrySave = useSingleFlight(runRetrySave);
+
+  async function runRetrySave() {
     setSavingPack(true);
     setError(null);
     const stored = await savePack({
@@ -251,7 +255,12 @@ export default function LiveNotesPage() {
     if (watchdogRef.current) clearInterval(watchdogRef.current);
   }
 
-  async function generateFromTranscript() {
+  // One at a time — see lib/single-flight.ts. A lecture can't be recorded
+  // twice, so a duplicate run costs a pack against the monthly cap and leaves
+  // two copies of the only transcript the student has.
+  const generateFromTranscript = useSingleFlight(runGenerateFromTranscript);
+
+  async function runGenerateFromTranscript() {
     if (!transcript.trim()) { setError(t("notes.noTranscript")); return; }
     setGenerating(true);
     setError(null);

@@ -10,6 +10,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
+import { useSingleFlight } from "@/lib/single-flight";
 import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
 import { readPlan } from "@/lib/profile";
@@ -126,7 +127,14 @@ export default function PodcastPage() {
     load();
   }, [reloadKey]);
 
-  async function generateScript(pack: Pack) {
+  /**
+   * One at a time — see lib/single-flight.ts. Two overlapping runs here also
+   * race each other onto the screen: each sets `selectedPack`, so the second
+   * click's title ends up above the first click's script.
+   */
+  const generateScript = useSingleFlight(runGenerateScript);
+
+  async function runGenerateScript(pack: Pack) {
     if (podcastsUsed >= 7) {
       setError(t("podcast.limitReached"));
       return;

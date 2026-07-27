@@ -11,6 +11,7 @@ import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { overUploadLimit } from "@/lib/upload-limits";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
+import { useSingleFlight } from "@/lib/single-flight";
 import { readPlan } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
 import {
@@ -181,7 +182,15 @@ export default function UploadPage() {
     setExtracting(false);
   }
 
-  async function handleGenerate() {
+  /**
+   * Guarded, because this one's window is wide: the quota check below awaits a
+   * session read, a plan read and a count query before `streaming` disables
+   * the button, and nothing on screen changes in the meantime. See
+   * lib/single-flight.ts.
+   */
+  const handleGenerate = useSingleFlight(runGenerate);
+
+  async function runGenerate() {
     if (!notes.trim()) { setError(t("upload.errNoContent")); setQuota(null); return; }
     setError(null);
     setQuota(null);
@@ -350,7 +359,11 @@ export default function UploadPage() {
   // Re-attempt saving the currently-shown pack (used by the "couldn't save"
   // banner). Resolves the user from the session every time so it works even
   // if the original save was skipped.
-  async function retrySave() {
+  // Guarded: this inserts a pack, and twice means two identical packs in a
+  // library the student then has to tidy up themselves.
+  const retrySave = useSingleFlight(runRetrySave);
+
+  async function runRetrySave() {
     setRetrying(true);
     setError(null);
     const { data: { session } } = await supabase.auth.getSession();
