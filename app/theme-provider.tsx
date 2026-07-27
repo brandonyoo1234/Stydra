@@ -22,7 +22,12 @@ const ThemeContext = createContext<ThemeCtx>({
  */
 function applyFavicon(t: ThemeName) {
   try {
-    const logo = `/${THEMES[t].logo}?v=${Date.now()}`;
+    // Tagged with the theme, not the clock. Each theme already has its own
+    // file, so the tag only has to change when the theme does — with a
+    // timestamp every single page load issued a URL nothing had ever seen,
+    // which meant a fresh download every time and, behind the service worker,
+    // another cached copy of the same PNG.
+    const logo = `/${THEMES[t].logo}?v=${t}`;
     const existing = document.getElementById("app-favicon") as HTMLLinkElement | null;
     if (existing) {
       existing.href = logo;
