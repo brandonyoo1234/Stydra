@@ -105,6 +105,7 @@ const CODE_KEYS: Record<string, string> = {
   // 403 — a Pro feature reached without a Pro plan. The UI blocks these before
   // a request happens, so this is a stale client or a direct caller.
   pro_required: "errors.proRequired",
+  max_required: "errors.maxRequired",
   // Anything we didn't foresee. Reuses the transport string a bare 500 would
   // have produced, so a route that says nothing and one that says "server
   // error" read identically.

@@ -524,6 +524,7 @@ const es: Dictionary = {
     aiUnavailable: "No hemos podido contactar con la IA ahora mismo. Inténtalo de nuevo en un momento.",
     aiEmpty: "La IA no ha devuelto nada. Prueba otra vez — normalmente funciona al segundo intento.",
     proRequired: "Eso es una función Pro. Mejora tu plan para desbloquearla.",
+    maxRequired: "Eso es una función Max. Mejora tu plan para desbloquearla.",
     fileTooLarge: "«{name}» es demasiado grande. Que los archivos no pasen de {limit}.",
     photoTooLarge: "Esa foto es demasiado grande. Que no pase de {limit}: una foto normal de móvil de una página se queda muy por debajo.",
     tooManyPhotos: "Hasta {max} fotos a la vez, por favor.",

@@ -524,6 +524,7 @@ const de: Dictionary = {
     aiUnavailable: "Die KI war gerade nicht erreichbar. Versuch es gleich noch mal.",
     aiEmpty: "Die KI hat nichts zurückgegeben. Versuch es noch einmal — beim zweiten Mal klappt es meistens.",
     proRequired: "Das ist eine Pro-Funktion. Upgrade, um sie freizuschalten.",
+    maxRequired: "Das ist eine Max-Funktion. Upgrade, um sie freizuschalten.",
     fileTooLarge: "„{name}“ ist zu groß. Halte Dateien unter {limit}.",
     photoTooLarge: "Dieses Foto ist zu groß. Halte es unter {limit} — ein normales Handyfoto einer Seite liegt deutlich darunter.",
     tooManyPhotos: "Bitte höchstens {max} Fotos auf einmal.",

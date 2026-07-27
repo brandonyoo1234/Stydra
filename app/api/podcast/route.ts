@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforceProFeature } from "@/lib/rate-limit";
+import { enforceRateLimit, enforcePlanFeature } from "@/lib/rate-limit";
 import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 
 export async function POST(req: Request) {
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   if (errorResponse) return errorResponse;
   const userId = user.id;
 
-  const gated = await enforceProFeature(req, userId, "podcast");
+  const gated = await enforcePlanFeature(req, userId, "podcast");
   if (gated) return gated;
 
   const limited = await enforceRateLimit(req, userId, "podcast");

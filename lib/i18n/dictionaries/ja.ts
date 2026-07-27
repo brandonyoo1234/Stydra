@@ -524,6 +524,7 @@ const ja: Dictionary = {
     aiUnavailable: "今は AI に接続できませんでした。少し待ってからもう一度お試しください。",
     aiEmpty: "AI から何も返ってきませんでした。もう一度お試しください — 二度目でうまくいくことがほとんどです。",
     proRequired: "これは Pro の機能です。アップグレードすると使えます。",
+    maxRequired: "これは Max の機能です。アップグレードすると使えます。",
     fileTooLarge: "「{name}」は大きすぎます。ファイルは {limit} 以内にしてください。",
     photoTooLarge: "その写真は大きすぎます。{limit} 以内にしてください — 1 ページをスマホで撮った写真なら十分収まります。",
     tooManyPhotos: "一度に送れる写真は {max} 枚までです。",

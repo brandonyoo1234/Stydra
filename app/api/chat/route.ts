@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforceProFeature } from "@/lib/rate-limit";
+import { enforceRateLimit, enforcePlanFeature } from "@/lib/rate-limit";
 import { checkText, checkCards, MAX_MESSAGE_CHARS, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
@@ -10,7 +10,7 @@ export async function POST(req: Request) {
 
   // The tutor is the headline Pro feature. Checked before the limiter so a free
   // account's blocked request doesn't consume a usage row.
-  const gated = await enforceProFeature(req, user.id, "tutor");
+  const gated = await enforcePlanFeature(req, user.id, "tutor");
   if (gated) return gated;
 
   const limited = await enforceRateLimit(req, user.id, "chat");

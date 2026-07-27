@@ -575,6 +575,7 @@ const en = {
     aiUnavailable: "Couldn’t reach the AI just now. Try again in a moment.",
     aiEmpty: "The AI came back empty. Try that once more — it usually works on a second go.",
     proRequired: "That’s a Pro feature. Upgrade to unlock it.",
+    maxRequired: "That’s a Max feature. Upgrade to unlock it.",
     fileTooLarge: "“{name}” is too large. Keep files under {limit}.",
     photoTooLarge:
       "That photo is too large. Keep it under {limit} — a normal phone photo of one page is well within that.",

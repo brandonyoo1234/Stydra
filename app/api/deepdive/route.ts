@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforceProFeature } from "@/lib/rate-limit";
+import { enforceRateLimit, enforcePlanFeature } from "@/lib/rate-limit";
 import { checkText, MAX_TOPICS_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
@@ -8,7 +8,7 @@ export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
-  const gated = await enforceProFeature(req, user.id, "deepdive");
+  const gated = await enforcePlanFeature(req, user.id, "deepdive");
   if (gated) return gated;
 
   const limited = await enforceRateLimit(req, user.id, "deepdive");

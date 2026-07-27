@@ -46,7 +46,7 @@ const server: Server = createServer((req, res) => {
 });
 
 type Limiter = typeof import("../lib/rate-limit");
-let enforceProFeature: Limiter["enforceProFeature"];
+let enforcePlanFeature: Limiter["enforcePlanFeature"];
 let enforceGenerateQuota: Limiter["enforceGenerateQuota"];
 let enforceSolveQuota: Limiter["enforceSolveQuota"];
 
@@ -56,7 +56,7 @@ before(async () => {
   // Set before the import: the module reads these when it builds a client.
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "stub-key";
-  ({ enforceProFeature, enforceGenerateQuota, enforceSolveQuota } = await import("../lib/rate-limit"));
+  ({ enforcePlanFeature, enforceGenerateQuota, enforceSolveQuota } = await import("../lib/rate-limit"));
 });
 
 after(() => server.close());
@@ -75,7 +75,7 @@ function reset() {
 
 test("a free account is refused a Pro feature", async () => {
   reset();
-  const res = await enforceProFeature(withToken(), "user-1", "tutor");
+  const res = await enforcePlanFeature(withToken(), "user-1", "tutor");
   assert.equal(res?.status, 403);
   const body = await res!.json();
   assert.equal(body.code, "pro_required");
@@ -85,7 +85,7 @@ test("a free account is refused a Pro feature", async () => {
 
 test("the plan is read as the caller, scoped to their own row", async () => {
   reset();
-  await enforceProFeature(withToken(), "user-1", "tutor");
+  await enforcePlanFeature(withToken(), "user-1", "tutor");
   assert.match(lastPath, /profiles/);
   assert.match(lastPath, /plan/);
   assert.match(lastPath, /user-1/);
@@ -97,32 +97,67 @@ test("paying plans pass through", async () => {
   for (const paid of ["pro", "max"]) {
     reset();
     plan = paid;
-    assert.equal(await enforceProFeature(withToken(), "user-1", "deepdive"), null);
+    assert.equal(await enforcePlanFeature(withToken(), "user-1", "deepdive"), null);
   }
+});
+
+test("a Max-only feature is refused to Pro, not just to free", async () => {
+  // /podcast walls at plan !== "max" and Max is priced on audio recaps being
+  // exclusive to it. A free/paid gate handed the $24.99 feature to $7.99.
+  reset();
+  plan = "pro";
+  const res = await enforcePlanFeature(withToken(), "user-1", "podcast");
+  assert.equal(res?.status, 403);
+  const body = await res!.json();
+  assert.equal(body.code, "max_required");
+  assert.match(body.error, /Max/);
+  assert.doesNotMatch(body.error, /Pro/, "telling a Pro subscriber to upgrade to Pro helps nobody");
+
+  reset();
+  plan = "max";
+  assert.equal(await enforcePlanFeature(withToken(), "user-1", "podcast"), null);
+});
+
+test("Pro features stay available to Max", async () => {
+  // The ordering has to run both ways: a higher tier is never refused a
+  // lower tier's feature.
+  reset();
+  plan = "max";
+  for (const feature of ["tutor", "deepdive"] as const) {
+    assert.equal(await enforcePlanFeature(withToken(), "user-1", feature), null);
+  }
+});
+
+test("a plan name we don't recognise is let through, not locked out", async () => {
+  // Adding a tier above Max shouldn't take every feature away from the people
+  // on it until the rank table catches up.
+  reset();
+  plan = "ultra";
+  assert.equal(await enforcePlanFeature(withToken(), "user-1", "podcast"), null);
 });
 
 test("a profile row with no plan reads as free", async () => {
   reset();
   plan = null;
-  assert.equal((await enforceProFeature(withToken(), "user-1", "podcast"))?.status, 403);
+  assert.equal((await enforcePlanFeature(withToken(), "user-1", "podcast"))?.status, 403);
 });
 
 test("no profile row at all reads as free, not as an outage", async () => {
   reset();
   mode = "no-rows";
-  assert.equal((await enforceProFeature(withToken(), "user-1", "tutor"))?.status, 403);
+  assert.equal((await enforcePlanFeature(withToken(), "user-1", "tutor"))?.status, 403);
 });
 
 test("an unreadable plan fails open rather than locking a subscriber out", async () => {
   reset();
   mode = "outage";
-  assert.equal(await enforceProFeature(withToken(), "user-1", "tutor"), null);
+  assert.equal(await enforcePlanFeature(withToken(), "user-1", "tutor"), null);
 });
 
 test("a request with no bearer token is left to requireAuth", async () => {
   reset();
   const anonymous = new Request("http://localhost/api/chat", { method: "POST" });
-  assert.equal(await enforceProFeature(anonymous, "user-1", "tutor"), null);
+  assert.equal(await enforcePlanFeature(anonymous, "user-1", "tutor"), null);
 });
 
 test("the free pack quota applies at the limit, not before", async () => {

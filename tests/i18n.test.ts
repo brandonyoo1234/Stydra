@@ -114,6 +114,7 @@ const SENT_VARS: Record<string, string[]> = {
   quota_solve_free: ["quota"],
   quota_solve_plan: ["quota"],
   pro_required: ["feature"],
+  max_required: ["feature"],
   rate_burst: [],
   rate_month: [],
   file_too_large: ["name", "limit"],

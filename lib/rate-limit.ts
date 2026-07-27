@@ -284,35 +284,55 @@ export async function enforceSolveQuota(
  * them for Pro; the table was what was wrong, and it's been fixed. This is the
  * cheapest route in the app — Haiku, 200 tokens — so it costs little to give.
  */
-export type ProFeature = "tutor" | "deepdive" | "podcast";
+export type GatedFeature = "tutor" | "deepdive" | "podcast";
 
-export async function enforceProFeature(
+/**
+ * The plan each feature is sold on — it has to match what the UI shows.
+ * /podcast puts up an UpgradeWall at `plan !== "max"` and Max is priced on
+ * audio recaps being exclusive to it, so a free/paid split isn't the gate:
+ * it let a Pro subscriber call the route directly and take the $24.99
+ * feature on a $7.99 plan.
+ */
+const FEATURE_PLAN: Record<GatedFeature, "pro" | "max"> = {
+  tutor: "pro",
+  deepdive: "pro",
+  podcast: "max",
+};
+
+/** Plans in order. Unknown names rank highest — see below. */
+const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, max: 2 };
+
+export async function enforcePlanFeature(
   req: Request,
   userId: string,
-  feature: ProFeature
+  feature: GatedFeature
 ): Promise<Response | null> {
   const token = bearer(req);
   if (!token) return null;
 
+  let plan: string | null;
   try {
-    // Anything other than a confirmed free plan — including a plan we couldn't
-    // read — is allowed through. A Supabase hiccup must never lock a paying
-    // subscriber out of the thing they pay for, and the UI gate still stands,
-    // so the only requests reaching here are already off the normal path.
-    if ((await planOf(token, userId)) !== "free") return null;
+    plan = await planOf(token, userId);
   } catch {
     return null;
   }
+  // A plan we couldn't read is allowed through. A Supabase hiccup must never
+  // lock a paying subscriber out of the thing they pay for, and the UI gate
+  // still stands, so the only requests reaching here are already off the
+  // normal path. A plan name we don't recognise is allowed through for the
+  // same reason: adding a tier above Max shouldn't lock its subscribers out
+  // of everything until this table is updated.
+  if (plan === null) return null;
+  const required = FEATURE_PLAN[feature];
+  if ((PLAN_RANK[plan] ?? Infinity) >= PLAN_RANK[required]) return null;
 
-  // One code for all three: the UI blocks these before a request is made, so
-  // this response is only ever read by a stale client or a direct caller, and
-  // "that's a Pro feature" is the whole of what either needs to know.
+  // The UI blocks these before a request is made, so this response is only
+  // ever read by a stale client or a direct caller — but it still has to name
+  // the right plan. "That's a Pro feature" is no help to a Pro subscriber.
   return NextResponse.json(
-    {
-      error: "That's a Pro feature. Upgrade to unlock it.",
-      code: "pro_required",
-      vars: { feature },
-    },
+    required === "max"
+      ? { error: "That's a Max feature. Upgrade to unlock it.", code: "max_required", vars: { feature } }
+      : { error: "That's a Pro feature. Upgrade to unlock it.", code: "pro_required", vars: { feature } },
     { status: 403 }
   );
 }
