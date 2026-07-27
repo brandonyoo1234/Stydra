@@ -8,13 +8,8 @@ import { NavLogo } from "@/components/NavLogo";
 import { DEMO_PACK } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
 import { isUsernameTaken, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
+import { safeInternalPath } from "@/lib/safe-path";
 
-
-/** Only ever redirect to an in-app path — never to a caller-supplied origin. */
-function safeInternalPath(value: string | null): string | null {
-  if (!value) return null;
-  return value.startsWith("/") && !value.startsWith("//") ? value : null;
-}
 
 function Onboarding() {
   const router = useRouter();

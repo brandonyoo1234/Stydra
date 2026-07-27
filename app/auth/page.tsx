@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
+import { safeInternalPath } from "@/lib/safe-path";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -29,7 +30,10 @@ function AuthForm() {
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect");
+  // Vetted once, here. Every navigation below uses this and never the raw
+  // param — an absolute URL in ?redirect= makes our own sign-in page hand the
+  // visitor to somebody else the instant their credentials go through.
+  const redirect = safeInternalPath(searchParams.get("redirect"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState<"login" | "signup" | "google" | null>(null);
@@ -46,12 +50,9 @@ function AuthForm() {
     setError(null);
     setMessage(null);
     try {
-      const target = redirect && redirect.startsWith("/") && !redirect.startsWith("//")
-        ? redirect
-        : "/";
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}${target}` },
+        options: { redirectTo: `${window.location.origin}${redirect ?? "/"}` },
       });
       if (oauthError) throw oauthError;
       // On success the browser navigates to Google — no state to reset.
