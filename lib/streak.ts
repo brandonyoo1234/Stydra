@@ -1,5 +1,13 @@
-import { supabase } from "@/lib/supabase";
+import { loadSupabase } from "@/lib/supabase-lazy";
 import { localDateKey, streakFromDays } from "@/lib/dates";
+
+/**
+ * Loaded on demand rather than imported, because the landing page calls
+ * `getStreak` and nothing else here. A static import would have put the whole
+ * auth SDK back on the critical path of the marketing page through the side
+ * door — see lib/supabase-lazy. The four signed-in callers already hold the
+ * module, so for them this resolves from cache.
+ */
 
 /** Postgres unique violation. */
 const DUPLICATE = "23505";
@@ -13,6 +21,7 @@ const DUPLICATE = "23505";
  * nothing anywhere to say so.
  */
 export async function logStudySession(userId: string) {
+  const supabase = await loadSupabase();
   const today = localDateKey();
 
   // A list read, not .single(): PostgREST fails .single() with PGRST116 for
@@ -45,6 +54,7 @@ export async function logStudySession(userId: string) {
 }
 
 export async function getStreak(userId: string): Promise<number> {
+  const supabase = await loadSupabase();
   const { data, error } = await supabase
     .from("study_sessions")
     .select("studied_at")

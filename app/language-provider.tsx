@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
+import { loadSupabase } from "@/lib/supabase-lazy";
 import { readProfile, saveProfile } from "@/lib/profile";
 import {
   DEFAULT_LOCALE,
@@ -64,6 +64,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
       // Cross-device preference: profiles.language wins if it differs.
       try {
+        // After the dictionary is applied, deliberately: this is a
+        // cross-device refinement, and the page must not wait on an auth SDK
+        // to render in the language localStorage already told us to use.
+        const supabase = await loadSupabase();
         const { data: userData } = await supabase.auth.getUser();
         if (!userData.user) return;
         const { row: profile } = await readProfile<{ language?: string }>(
@@ -115,6 +119,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // not an error, so a user whose profile row didn't exist yet had their
       // language reset on every new device, with nothing reporting a failure.
       try {
+        const supabase = await loadSupabase();
         const { data: userData } = await supabase.auth.getUser();
         if (!userData.user) return;
         await saveProfile(supabase, userData.user.id, { language: l });

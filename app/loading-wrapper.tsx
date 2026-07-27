@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { supabase, getAuthHeaders } from "@/lib/supabase";
+import { loadSupabase, loadAuthHeaders } from "@/lib/supabase-lazy";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
 import { useI18n } from "@/app/language-provider";
@@ -296,6 +296,7 @@ function useAITutor() {
 
   useEffect(() => {
     async function loadPacks() {
+      const supabase = await loadSupabase();
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
       // Belt and braces with LoadingWrapper's mount gate: a tutor that has read
@@ -332,7 +333,7 @@ function useAITutor() {
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        headers: { "Content-Type": "application/json", ...(await loadAuthHeaders()) },
         // Only send what the route actually puts in the prompt: it uses 15
         // cards per pack. Shipping the user's entire library on every single
         // turn was hundreds of KB of upload and input tokens per message, all
@@ -768,19 +769,32 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     // over one dropped request. getSession reads the stored session and
     // refreshes it if it has expired, which is the question actually being
     // asked: does this browser hold a session.
-    supabase.auth.getSession().then(async ({ data }) => {
+    //
+    // Awaited rather than statically imported: this wrapper is in the root
+    // layout, so a static import puts the auth SDK in front of first paint on
+    // the marketing pages too — for visitors who by definition have no session.
+    // The extra module fetch costs nothing on the signed-in screens, which pull
+    // the same client into their own route bundle anyway.
+    let unsubscribe = () => {};
+    let gone = false;
+    void loadSupabase().then(async (supabase) => {
+      const { data } = await supabase.auth.getSession();
       const user = data.session?.user;
       setAuth(user ? "in" : "out");
       if (user) {
         setPlan((await readPlan(supabase, user.id)) ?? "free");
       }
-    });
-    // Signing out, or a refresh token that expired while a tab sat open, has to
-    // move the gate too — otherwise the shell keeps showing Pro chrome to
-    // someone the database stopped recognising an hour ago.
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuth(session?.user ? "in" : "out");
-      if (!session?.user) setPlan("free");
+      // Signing out, or a refresh token that expired while a tab sat open, has
+      // to move the gate too — otherwise the shell keeps showing Pro chrome to
+      // someone the database stopped recognising an hour ago.
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        setAuth(session?.user ? "in" : "out");
+        if (!session?.user) setPlan("free");
+      });
+      unsubscribe = () => sub.subscription.unsubscribe();
+      // Unmounted while the module was in flight: the cleanup below has already
+      // run and would otherwise leave this listener attached for good.
+      if (gone) unsubscribe();
     });
     const handleOpen = () => {
       setCollapsed(false);
@@ -790,7 +804,8 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     return () => {
       clearTimeout(exitTimer);
       clearTimeout(doneTimer);
-      sub.subscription.unsubscribe();
+      gone = true;
+      unsubscribe();
       window.removeEventListener("open-ai-tutor", handleOpen);
     };
     // skipSplash is derived from the pathname, which can't change without a

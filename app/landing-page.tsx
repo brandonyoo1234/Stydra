@@ -1,6 +1,6 @@
 "use client";
 
-import { supabase } from "@/lib/supabase";
+import { loadSupabase } from "@/lib/supabase-lazy";
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { AnimatePresence, MotionConfig, motion, useScroll, useTransform, useReducedMotion } from "motion/react";
@@ -394,7 +394,12 @@ export default function Home() {
       return;
     }
 
-    supabase.auth.getUser().then(async ({ data }) => {
+    // Awaited, not statically imported. This is the page a first-time visitor
+    // from search or an ad lands on, and it used to spend 60 KB over the wire
+    // on an auth SDK before it could become interactive — to establish that
+    // the visitor has no account.
+    void loadSupabase().then(async (supabase) => {
+      const { data } = await supabase.auth.getUser();
       if (!data.user) { setLoggedIn(false); return; }
       const uid = data.user.id;
       setUserId(uid);
@@ -532,7 +537,7 @@ export default function Home() {
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>
               <GearSix size={16} />
             </Link>
-            <button onClick={async () => { await supabase.auth.signOut(); setLoggedIn(false); }}
+            <button onClick={async () => { await (await loadSupabase()).auth.signOut(); setLoggedIn(false); }}
               className="btn-ghost rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.signOut")}</button>
           </div>
