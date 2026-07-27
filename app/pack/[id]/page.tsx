@@ -14,6 +14,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { wroteNothing } from "@/lib/wrote";
 import {
   coerceConcepts,
   coerceSteps,
@@ -110,13 +111,13 @@ function StudyMode({
   cardProgress: initialProgress,
   onRate,
   onExit,
-  modeLabel = "Study mode",
+  modeLabel,
 }: {
   flashcards: Flashcard[];
   cardProgress: CardProgress[];
   onRate: (index: number, ease: "easy" | "medium" | "hard") => void;
   onExit: () => void;
-  modeLabel?: string;
+  modeLabel: string;
 }) {
   const { t } = useI18n();
   // Snapshot the deck at mount — prevents cards disappearing mid-session
@@ -189,7 +190,7 @@ function StudyMode({
     <div className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
         <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Exit</button>
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
           <span className="text-xs font-medium" style={{ color: S.primary }}>{modeLabel}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{current + 1} / {total}</span>
@@ -380,9 +381,9 @@ function RecallMode({
     <div className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
         <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>← Exit</button>
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
-          <span className="text-xs font-medium" style={{ color: S.primary }}>✍️ Recall mode</span>
+          <span className="text-xs font-medium" style={{ color: S.primary }}>✍️ {t("pack.recallMode")}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{Math.min(current + 1, total)} / {total}</span>
         </div>
         <span className="text-xs font-medium" style={{ color: S.primary }}>{tally.correct} ✓</span>
@@ -757,10 +758,16 @@ function PackScreen({ id }: { id: string }) {
       // user back to the saved copy and their rewritten cards would be gone
       // with no way to recover them. The old code closed the editor
       // unconditionally and reported nothing.
-      const { error } = await supabase.from("packs")
+      //
+      // `wroteNothing` rather than a bare error check, because this screen is
+      // also reachable by someone a pack was shared with: their update matches
+      // zero rows under row-level security, which is a success with an empty
+      // result, and the editor would close over work that was never saved.
+      const result = await supabase.from("packs")
         .update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards })
-        .eq("id", id);
-      if (error) {
+        .eq("id", id)
+        .select("id");
+      if (wroteNothing(result)) {
         setWriteError(t("pack.saveFailed"));
         return;
       }
@@ -781,8 +788,11 @@ function PackScreen({ id }: { id: string }) {
       // shareId is generated locally, so showing the URL without checking the
       // write handed out links to /share/<id> that nothing resolves — the
       // recipient saw "pack not found" and the sharer had no idea why.
-      const { error } = await supabase.from("packs").update({ share_id: shareId }).eq("id", pack.id);
-      if (error) {
+      const result = await supabase.from("packs")
+        .update({ share_id: shareId })
+        .eq("id", pack.id)
+        .select("id");
+      if (wroteNothing(result)) {
         setWriteError(t("pack.shareFailed"));
         return;
       }
@@ -987,28 +997,35 @@ function PackScreen({ id }: { id: string }) {
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                       {t("pack.quiz")}
                     </Link>
-                    <button onClick={() => setEditMode(true)}
-                      className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.edit")}</button>
+                    {/* Owner-only. This screen is reachable by anyone a pack
+                        was shared with — the dashboard links their shared packs
+                        straight here — and rewriting or sharing someone else's
+                        pack is not theirs to do. Studying it is; every control
+                        above this line stays. */}
                     {isOwner && (
-                      <button onClick={() => setShowInvite((v) => !v)}
-                        className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
-                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        👥 {memberCount > 0 ? memberCount : t("pack.invite")}
-                      </button>
-                    )}
-                    {shareUrl ? (
-                      <button onClick={copyLink}
-                        className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
-                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        {copied ? t("pack.copied") : t("pack.share")}
-                      </button>
-                    ) : (
-                      <button onClick={generateShareLink} disabled={sharing}
-                        className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50 hidden sm:block"
-                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        {sharing ? "..." : t("pack.share")}
-                      </button>
+                      <>
+                        <button onClick={() => setEditMode(true)}
+                          className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
+                          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.edit")}</button>
+                        <button onClick={() => setShowInvite((v) => !v)}
+                          className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
+                          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                          👥 {memberCount > 0 ? memberCount : t("pack.invite")}
+                        </button>
+                        {shareUrl ? (
+                          <button onClick={copyLink}
+                            className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
+                            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                            {copied ? t("pack.copied") : t("pack.share")}
+                          </button>
+                        ) : (
+                          <button onClick={generateShareLink} disabled={sharing}
+                            className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50 hidden sm:block"
+                            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                            {sharing ? "..." : t("pack.share")}
+                          </button>
+                        )}
+                      </>
                     )}
                 </div>
               )}
@@ -1032,7 +1049,7 @@ function PackScreen({ id }: { id: string }) {
                   <button onClick={() => { setWeakSpotsPairs([...hardCardPairs]); setWeakSpotsMode(true); }}
                     className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
                     style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
-                    🎯 Weak spots ({hardCardPairs.length})
+                    🎯 {t("pack.weakSpotsCount", { count: hardCardPairs.length })}
                   </button>
                 )}
               </div>
@@ -1099,7 +1116,7 @@ function PackScreen({ id }: { id: string }) {
             {/* ── Study Guide ────────────────────────────────────── */}
             {studyGuide.length > 0 && (
               <section className="mb-10">
-                <h2 className="text-xl font-semibold mb-4">📖 Step by step breakdown</h2>
+                <h2 className="text-xl font-semibold mb-4">📖 {t("pack.stepByStep")}</h2>
                 <div className="space-y-3">
                   {studyGuide.map((step, i) => (
                     <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -1130,7 +1147,7 @@ function PackScreen({ id }: { id: string }) {
             {/* ── Key Concepts ───────────────────────────────────── */}
             {keyConcepts.length > 0 && (
               <section className="mb-10">
-                <h2 className="text-xl font-semibold mb-4">🔑 Key concepts</h2>
+                <h2 className="text-xl font-semibold mb-4">🔑 {t("pack.concepts")}</h2>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {keyConcepts.map((concept, i) => (
                     <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>

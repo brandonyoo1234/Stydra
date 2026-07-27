@@ -11,6 +11,7 @@ import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { overUploadLimit } from "@/lib/upload-limits";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
+import { wroteNothing } from "@/lib/wrote";
 import {
   coerceCard,
   coerceConcept,
@@ -326,10 +327,11 @@ export default function UploadPage() {
   async function saveEdits() {
     if (!packId) return;
     try {
-      const { error: updateError } = await supabase.from("packs")
+      const result = await supabase.from("packs")
         .update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards })
-        .eq("id", packId);
-      if (updateError) setError(t("upload.editSaveFailed"));
+        .eq("id", packId)
+        .select("id");
+      if (wroteNothing(result)) setError(t("upload.editSaveFailed"));
     } catch {
       setError(t("upload.editSaveFailed"));
     }

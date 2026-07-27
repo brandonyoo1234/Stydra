@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readPlan, readProfiles } from "@/lib/profile";
+import { wroteNothing } from "@/lib/wrote";
 
 
 
@@ -116,8 +117,13 @@ export default function FriendsPage() {
 
   async function acceptRequest(friendRowId: number) {
     setActionError(null);
-    const { error } = await supabase.from("friends").update({ status: "accepted" }).eq("id", friendRowId);
-    if (error) setActionError(t("friends.actionFailed"));
+    // The row was listed by a read that the accepting user is the recipient of,
+    // but between the two the request can be withdrawn — and an UPDATE that
+    // matches nothing succeeds, so the button appeared to work and the pair
+    // stayed strangers.
+    const result = await supabase.from("friends")
+      .update({ status: "accepted" }).eq("id", friendRowId).select("id");
+    if (wroteNothing(result)) setActionError(t("friends.actionFailed"));
     if (userId) await loadFriends(userId);
   }
 

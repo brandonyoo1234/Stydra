@@ -1,4 +1,5 @@
 import { adminClient } from "@/lib/supabase-admin";
+import { saveProfile } from "@/lib/profile";
 import { makeUnsubToken, verifyUnsubToken } from "@/lib/reminders";
 
 /**
@@ -67,7 +68,12 @@ export async function POST(req: Request) {
   const admin = adminClient("unsubscribe");
   if (!admin) return page("Unavailable", "Reminders aren't configured right now.");
 
-  const { error } = await admin.from("profiles").update({ reminders_enabled: false }).eq("user_id", userId);
+  // saveProfile, not a bare update, for the same reason the reminder cron uses
+  // it: an UPDATE matching no rows is not an error. A user who was emailed
+  // before ever opening settings has no profile row, so the bare update wrote
+  // nothing, returned success, and this page said "Reminders off" while the
+  // next send went out exactly as before. Unsubscribing has to actually take.
+  const { error } = await saveProfile(admin, userId, { reminders_enabled: false });
   if (error) {
     console.error(`[unsubscribe] failed for ${userId}: ${error.message}`);
     return page("Something went wrong", "Couldn't update your preferences. Try again later.");
