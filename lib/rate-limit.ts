@@ -277,9 +277,12 @@ export async function enforceSolveQuota(
  * spend our Anthropic budget on exactly the features being sold as the reason
  * to pay. A paywall drawn only in the browser isn't one.
  *
- * Deliberately not applied to /api/quiz-explain. The pricing copy lists quiz
- * explanations as Pro, but the quiz screen has never gated them, so free users
- * have them today; turning that off is a pricing decision, not a bug fix.
+ * Deliberately not applied to /api/quiz-explain. Quiz explanations are free and
+ * meant to be: the comparison page's FAQ promises them to free accounts by name,
+ * the quiz screen has never gated them, and a free tier that's a real product
+ * rather than a trial is the whole positioning. The pricing table used to claim
+ * them for Pro; the table was what was wrong, and it's been fixed. This is the
+ * cheapest route in the app — Haiku, 200 tokens — so it costs little to give.
  */
 export type ProFeature = "tutor" | "deepdive" | "podcast";
 

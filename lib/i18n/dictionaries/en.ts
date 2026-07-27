@@ -42,7 +42,7 @@ const en = {
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {
     heading: "You’ve built {count} packs — you’re in a groove",
-    body: "Pro unlocks the AI tutor on every page, deep-dive articles, quiz explanations, 25 flashcards per pack, and public sharing — everything to study faster.",
+    body: "Pro unlocks the AI tutor on every page, deep-dive articles, the live voice tutor, 25 flashcards per pack, and unlimited packs — everything to study faster.",
     cta: "Upgrade to Pro — $7.99/mo",
     later: "Maybe later",
   },
@@ -222,9 +222,9 @@ const en = {
       riskTitle: "Try it risk-free.",
       riskBody: "Paid plans start with a free trial and you won't be charged until it ends. Cancel in one click — no emails, no “are you sure” loops. No card needed for the Free plan.",
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
-      freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes, study guide & key concepts", freeF4: "Spaced repetition, XP & streaks", freeF5: "Share packs with classmates",
+      freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition, XP & streaks", freeF5: "Share packs with classmates",
       proName: "Pro", proDesc: "The full study system, for one exam season or all of them.", proCta: "Start free trial", proTrial: "7-day free trial",
-      proF1: "Unlimited study packs", proF2: "25 flashcards per pack", proF3: "AI tutor on every page", proF4: "Quiz mode with explanations", proF5: "Deep-dive articles", proF6: "Live voice tutor", proF7: "Friends & leaderboard",
+      proF1: "Unlimited study packs", proF2: "25 flashcards per pack", proF3: "AI tutor on every page", proF4: "40 photo problem solves a month", proF5: "Deep-dive articles", proF6: "Live voice tutor", proF7: "Friends & leaderboard",
       maxName: "Max", maxDesc: "Zero limits, every feature, first in line.", maxCta: "Start free trial", maxTrial: "7-day free trial",
       maxF1: "Everything in Pro — unlimited", maxF2: "Unlimited packs & flashcards", maxF3: "Audio recaps (exclusive)", maxF4: "Premium voice, coming soon", maxF5: "Priority AI generation", maxF6: "First access to new features", maxF7: "Priority support",
     },
