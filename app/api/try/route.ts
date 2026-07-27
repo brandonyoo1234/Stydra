@@ -234,6 +234,9 @@ export async function POST(request: Request) {
       },
     });
   } catch {
-    return Response.json({ error: "Something went wrong — please try again." }, { status: 500 });
+    return Response.json(
+      { error: "Something went wrong — please try again.", code: "server_error" },
+      { status: 500 }
+    );
   }
 }

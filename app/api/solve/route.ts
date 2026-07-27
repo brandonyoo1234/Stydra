@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceSolveQuota } from "@/lib/rate-limit";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import { MAX_IMAGE_BYTES } from "@/lib/vision-extract";
+import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
@@ -95,15 +96,11 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
       }),
     });
 
-    if (!hintResponse.ok) {
-      const err = await hintResponse.json().catch(() => ({}));
-      const msg = (err as { error?: { message?: string } })?.error?.message ?? `API error ${hintResponse.status}`;
-      return NextResponse.json({ error: msg }, { status: 500 });
-    }
+    if (!hintResponse.ok) return aiUpstreamFailure("solve/hint", hintResponse);
 
     const hintData = await hintResponse.json();
     if (!hintData.content?.[0]?.text) {
-      return NextResponse.json({ error: "No response from AI. Please try again." }, { status: 500 });
+      return aiEmptyResponse("solve/hint");
     }
     const hintText: string = hintData.content[0].text;
 
@@ -133,15 +130,11 @@ End with the final answer clearly stated.${langNote ? `\n\n${langNote}` : ""}`,
       }),
     });
 
-    if (!solutionResponse.ok) {
-      const err = await solutionResponse.json().catch(() => ({}));
-      const msg = (err as { error?: { message?: string } })?.error?.message ?? `API error ${solutionResponse.status}`;
-      return NextResponse.json({ error: msg }, { status: 500 });
-    }
+    if (!solutionResponse.ok) return aiUpstreamFailure("solve/solution", solutionResponse);
 
     const solutionData = await solutionResponse.json();
     if (!solutionData.content?.[0]?.text) {
-      return NextResponse.json({ error: "No solution returned. Please try again." }, { status: 500 });
+      return aiEmptyResponse("solve/solution");
     }
     const solutionText: string = solutionData.content[0].text;
 
@@ -149,7 +142,7 @@ End with the final answer clearly stated.${langNote ? `\n\n${langNote}` : ""}`,
   } catch (err) {
     console.error("[solve] unexpected error:", err);
     return NextResponse.json(
-      { error: "Unexpected server error. Please try again." },
+      { error: "Unexpected server error. Please try again.", code: "server_error" },
       { status: 500 },
     );
   }

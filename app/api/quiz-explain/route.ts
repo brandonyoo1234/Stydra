@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { checkText, checkCards, MAX_CARD_TEXT_CHARS, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
+import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -48,20 +49,10 @@ Briefly explain why their answer was wrong and why the correct answer is right.`
   // Without this check an upstream failure returns 200 with an empty string,
   // and the quiz silently shows no explanation at all — the user reads that as
   // the feature being broken rather than as something to retry.
-  if (!response.ok) {
-    return NextResponse.json(
-      { error: "Couldn't write an explanation just now — try again in a moment." },
-      { status: 502 },
-    );
-  }
+  if (!response.ok) return aiUpstreamFailure("quiz-explain", response);
 
   const data = await response.json();
   const explanation = data.content?.[0]?.text ?? "";
-  if (!explanation) {
-    return NextResponse.json(
-      { error: "Couldn't write an explanation just now — try again in a moment." },
-      { status: 502 },
-    );
-  }
+  if (!explanation) return aiEmptyResponse("quiz-explain");
   return NextResponse.json({ explanation });
 }

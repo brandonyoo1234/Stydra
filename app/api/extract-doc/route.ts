@@ -82,6 +82,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ text });
   } catch (error) {
     console.error("[extract-doc]", error);
-    return NextResponse.json({ error: "Failed to read that document" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to read that document", code: "server_error" },
+      { status: 500 }
+    );
   }
 }

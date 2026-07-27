@@ -569,6 +569,11 @@ const en = {
     rateBurst: "You're going a bit fast — wait a few seconds and try again.",
     rateMonth:
       "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
+    // The AI call itself failed. Deliberately says nothing about the provider
+    // or our account with it — see lib/ai-error.ts.
+    aiBusy: "The AI is at capacity right now. Give it a minute and try again.",
+    aiUnavailable: "Couldn’t reach the AI just now. Try again in a moment.",
+    aiEmpty: "The AI came back empty. Try that once more — it usually works on a second go.",
     fileTooLarge: "“{name}” is too large. Keep files under {limit}.",
     photoTooLarge:
       "That photo is too large. Keep it under {limit} — a normal phone photo of one page is well within that.",

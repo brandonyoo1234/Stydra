@@ -100,6 +100,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ text: visionText, scanned: true });
   } catch (error) {
     console.error(error);
-    return NextResponse.json({ error: "Failed to extract PDF text" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to extract PDF text", code: "server_error" },
+      { status: 500 }
+    );
   }
 }

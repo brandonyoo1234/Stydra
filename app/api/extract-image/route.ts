@@ -82,6 +82,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ text });
   } catch (error) {
     console.error("[extract-image]", error);
-    return NextResponse.json({ error: "Failed to read that image" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to read that image", code: "server_error" },
+      { status: 500 }
+    );
   }
 }

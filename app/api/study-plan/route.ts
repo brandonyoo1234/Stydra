@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { checkCards, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
+import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -58,19 +59,17 @@ Be specific about which types of cards to focus on each day and how long to stud
       }),
     });
 
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      return NextResponse.json(
-        { error: (err as { error?: { message?: string } })?.error?.message ?? "AI error" },
-        { status: 500 },
-      );
-    }
+    if (!response.ok) return aiUpstreamFailure("study-plan", response);
 
     const data = await response.json();
     const plan: string = data.content?.[0]?.text ?? "";
+    if (!plan) return aiEmptyResponse("study-plan");
     return NextResponse.json({ plan });
   } catch (err) {
     console.error("[study-plan]", err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Server error", code: "server_error" },
+      { status: 500 }
+    );
   }
 }

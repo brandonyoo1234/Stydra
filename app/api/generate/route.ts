@@ -2,6 +2,7 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceGenerateQuota } from "@/lib/rate-limit";
 import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
+import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
 const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
@@ -84,7 +85,9 @@ export async function POST(request: Request) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
       return Response.json(
-        { error: "Anthropic API key is not configured" },
+        // Names nothing about the provider to the caller: this is an operator
+        // problem and the student can only be told the server is down.
+        { error: "The generator is not configured.", code: "server_error" },
         { status: 500 }
       );
     }
@@ -114,13 +117,9 @@ export async function POST(request: Request) {
       }),
     });
 
-    if (!anthropicRes.ok) {
-      const errorText = await anthropicRes.text();
-      return Response.json(
-        { error: "Failed to generate", details: errorText },
-        { status: anthropicRes.status }
-      );
-    }
+    // Was: the provider's whole raw body forwarded to the browser under
+    // `details`, with the provider's status. Both are ours to keep.
+    if (!anthropicRes.ok) return aiUpstreamFailure("generate", anthropicRes);
 
     // ── Streaming path: re-emit the model's JSONL text deltas as a plain stream ──
     if (wantsStream && anthropicRes.body) {
@@ -180,12 +179,7 @@ export async function POST(request: Request) {
     const data = await anthropicRes.json();
     const content = data.content?.[0]?.text;
 
-    if (typeof content !== "string") {
-      return Response.json(
-        { error: "Unexpected response from Anthropic API" },
-        { status: 500 }
-      );
-    }
+    if (typeof content !== "string") return aiEmptyResponse("generate");
 
     // Robustly extract the JSON object even if the model adds stray prose/fences.
     const fenced = content.replace(/```json|```/g, "").trim();
@@ -201,9 +195,14 @@ export async function POST(request: Request) {
       flashcards: parsed.flashcards ?? [],
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Something went wrong";
-    return Response.json({ error: message }, { status: 500 });
+    // The thrown message is ours — a JSON.parse failure, a fetch abort, a stack
+    // from a dependency. Logged, never shipped: the client gets a code it can
+    // translate and nothing about our internals.
+    console.error("[generate] unexpected error:", error);
+    return Response.json(
+      { error: "Something went wrong generating your pack.", code: "server_error" },
+      { status: 500 }
+    );
   }
 }
 

@@ -97,6 +97,15 @@ const CODE_KEYS: Record<string, string> = {
   // 429 — fair use. Everyday friction rather than a paywall.
   rate_burst: "errors.rateBurst",
   rate_month: "errors.rateMonth",
+  // 5xx — the AI call itself. See lib/ai-error.ts for why these are generic:
+  // the provider's own wording describes our account, not the student's work.
+  ai_busy: "errors.aiBusy",
+  ai_unavailable: "errors.aiUnavailable",
+  ai_empty: "errors.aiEmpty",
+  // Anything we didn't foresee. Reuses the transport string a bare 500 would
+  // have produced, so a route that says nothing and one that says "server
+  // error" read identically.
+  server_error: "errors.serverDown",
   // 4xx from the upload funnel.
   file_too_large: "errors.fileTooLarge",
   photo_too_large: "errors.photoTooLarge",
