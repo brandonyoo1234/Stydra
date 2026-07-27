@@ -34,6 +34,27 @@ const SIBLINGS = [
   { href: "/vs/turbolearn", label: "Stydra vs TurboLearn AI" },
 ];
 
+/**
+ * Internal links for the bottom of any landing page, including `/vs/turbolearn`,
+ * which doesn't use this layout but belongs to the same cluster. Exported rather
+ * than duplicated so a page added to SIBLINGS is linked from every sibling at
+ * once — a one-way link list is how these pages quietly stop being crawled.
+ *
+ * `currentPath` is filtered out: a link to the page you're already on is dead
+ * weight for a reader and a wasted crawl for a bot.
+ */
+export function SiblingLinks({ currentPath }: { currentPath: string }) {
+  return (
+    <nav className="mt-14 flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="More about Stydra">
+      {SIBLINGS.filter((l) => l.href !== currentPath).map((l) => (
+        <Link key={l.href} href={l.href} className="no-underline" style={{ color: S.primary }}>
+          {l.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 25%, transparent)";
 
@@ -263,16 +284,8 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
         </section>
 
         {/* Internal links: these pages are entry points, so they have to offer a
-            next step other than the back button. The current page is filtered
-            out — a link to the page you're already on is dead weight for a
-            reader and a wasted crawl for a bot. */}
-        <nav className="mt-14 flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="More about Stydra">
-          {SIBLINGS.filter((l) => l.href !== c.path).map((l) => (
-            <Link key={l.href} href={l.href} className="no-underline" style={{ color: S.primary }}>
-              {l.label}
-            </Link>
-          ))}
-        </nav>
+            next step other than the back button. */}
+        <SiblingLinks currentPath={c.path} />
       </main>
     </div>
   );

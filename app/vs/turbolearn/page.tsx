@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { S } from "@/lib/theme-tokens";
+import { SiblingLinks } from "@/components/UseCasePage";
 
 /**
  * Deliberately English-only and hardcoded — this page exists to catch English
@@ -69,9 +70,70 @@ const DIFFERENT: { title: string; body: string }[] = [
   },
 ];
 
+// The questions someone actually types after "turbolearn alternative": what it
+// costs, whether their existing material moves over, and whether this page can
+// be trusted at all. Rendered visibly AND emitted as FAQPage below from this
+// same array — Google penalises markup that doesn't match the page, and two
+// copies of the same text is exactly how that drift starts.
+const QA: { q: string; a: string }[] = [
+  {
+    q: "Is Stydra free?",
+    a: "There is a free plan, and it isn't a trial — it doesn't expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, the AI chat on your own material, and five photo-solver questions a month. Deep dives, the live voice tutor and study groups are on Pro; the audio recap of your notes is on Max. The demo needs no account at all.",
+  },
+  {
+    q: "Can I move my TurboLearn notes into Stydra?",
+    a: "Not directly — there's no importer between the two. What you do instead is re-upload the source material: the PDF, slide deck, lecture recording or notes you made the original from. That takes a couple of minutes per subject and gives you a cleaner pack than a converted one would.",
+  },
+  {
+    q: "What does Stydra do that TurboLearn doesn't?",
+    a: "The short version: Stydra tests you rather than only producing material. Recall Mode makes you type the answer from memory and grades what you wrote, wrong quiz answers come back with an explanation of the specific misconception, a weak-spots pool builds sessions from just the cards you keep missing, the photo solver hints before it solves, and a study plan works backwards from your exam date.",
+  },
+  {
+    q: "Is Stydra affiliated with TurboLearn AI?",
+    a: "No. We make Stydra, TurboLearn is a separate company, and there is no partnership between them. Nothing on this page is written or approved by TurboLearn — it's our reading of their public product pages as of July 2026, and we'll correct anything that's out of date if you tell us.",
+  },
+  {
+    q: "Which one should I actually pick?",
+    a: "If your problem is that turning lectures into usable notes takes you too long, both tools solve it and you should pick on price and interface. If your problem is that you revise for hours and still blank in the exam, that's a testing problem rather than a materials problem, and it's the one Stydra is built around. Try the free demo on a topic you already studied and see whether you can actually recall it.",
+  },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      name: "Stydra vs TurboLearn AI",
+      url: "https://stydra.xyz/vs/turbolearn",
+      description: metadata.description,
+      datePublished: "2026-07-01",
+      isPartOf: { "@type": "WebSite", name: "Stydra", url: "https://stydra.xyz" },
+      about: [
+        { "@type": "SoftwareApplication", name: "Stydra", applicationCategory: "EducationalApplication" },
+        { "@type": "SoftwareApplication", name: "TurboLearn AI", applicationCategory: "EducationalApplication" },
+      ],
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: QA.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    },
+  ],
+};
+
 export default function VsTurbolearnPage() {
   return (
     <div style={{ background: S.bg, color: S.text, minHeight: "100vh" }}>
+      {/* Escaping `<` guards against HTML injection if copy ever contains
+          markup — same precaution as the landing page's JSON-LD. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+
       <nav style={{ borderBottom: `1px solid ${S.border}` }}>
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-5">
           <Link href="/" className="flex items-center gap-2.5 no-underline">
@@ -179,6 +241,24 @@ export default function VsTurbolearnPage() {
           </div>
         </section>
 
+        <section className="mt-16">
+          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
+            Questions
+          </h2>
+          <div className="mt-6 space-y-5">
+            {QA.map((f) => (
+              <div key={f.q}>
+                <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>
+                  {f.q}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>
+                  {f.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section className="mt-16 rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           <h2 className="font-display text-xl font-bold" style={{ color: S.text }}>
             See it on your own notes
@@ -206,6 +286,8 @@ export default function VsTurbolearnPage() {
           <a href="mailto:brandonyoo3147@gmail.com" style={{ color: S.primary }}>brandonyoo3147@gmail.com</a>{" "}
           and we&apos;ll correct it.
         </p>
+
+        <SiblingLinks currentPath="/vs/turbolearn" />
       </main>
     </div>
   );
