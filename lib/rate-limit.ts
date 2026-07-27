@@ -114,7 +114,10 @@ export async function enforceRateLimit(
 
     if ((recent ?? 0) >= limit.perMinute) {
       return NextResponse.json(
-        { error: "You're going a bit fast — wait a few seconds and try again." },
+        {
+          error: "You're going a bit fast — wait a few seconds and try again.",
+          code: "rate_burst",
+        },
         { status: 429 }
       );
     }
@@ -132,6 +135,7 @@ export async function enforceRateLimit(
         {
           error:
             "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
+          code: "rate_month",
         },
         { status: 429 }
       );
@@ -158,7 +162,7 @@ async function enforcePlanQuota(
   userId: string,
   route: RouteName,
   quotas: Record<string, number>,
-  message: (plan: string, quota: number) => string
+  describe: (plan: string, quota: number) => { error: string; code: string }
 ): Promise<Response | null> {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return null;
@@ -194,12 +198,12 @@ async function enforcePlanQuota(
       .gte("created_at", monthStart.toISOString());
 
     if ((count ?? 0) >= quota) {
-      // `code` is what clients branch on. `error` is a human-readable fallback
-      // in English — never match on its text, it gets translated client-side.
-      return NextResponse.json(
-        { error: message(plan, quota), code: plan === "free" ? "quota_free" : "quota_plan" },
-        { status: 403 }
-      );
+      // `code` is what clients branch on and translate; `error` is the English
+      // fallback for a caller that isn't our UI. Never match on `error`'s text.
+      // `vars` carries the numbers the sentence needs, so the translated string
+      // can say "all 5 free solves" without the client hardcoding 5.
+      const { error, code } = describe(plan, quota);
+      return NextResponse.json({ error, code, vars: { quota } }, { status: 403 });
     }
   } catch {
     return null; // fail open — never block a paying user on a limiter error
@@ -210,14 +214,19 @@ async function enforcePlanQuota(
 
 /**
  * Monthly study-pack quota: free 3, Pro and Max unlimited (fair-use capped).
+ *
+ * Only the free plan has a finite pack quota, and enforcePlanQuota returns early
+ * on an infinite one — so this branch is reachable on the free plan alone, and
+ * there is no paid-plan code to emit.
  */
 export async function enforceGenerateQuota(
   req: Request,
   userId: string
 ): Promise<Response | null> {
-  return enforcePlanQuota(req, userId, "generate", PLAN_PACK_QUOTA, () =>
-    "You've used all 3 free packs this month. Upgrade to Pro for unlimited packs — and don't worry, your existing packs are safe."
-  );
+  return enforcePlanQuota(req, userId, "generate", PLAN_PACK_QUOTA, (_plan, quota) => ({
+    error: `You've used all ${quota} free packs this month. Upgrade to Pro for unlimited packs — and don't worry, your existing packs are safe.`,
+    code: "quota_packs_free",
+  }));
 }
 
 /**
@@ -229,7 +238,13 @@ export async function enforceSolveQuota(
 ): Promise<Response | null> {
   return enforcePlanQuota(req, userId, "solve", PLAN_SOLVE_QUOTA, (plan, quota) =>
     plan === "free"
-      ? `You've used all ${quota} free problem solves this month. Upgrade to Pro for 40 a month — your packs and progress stay exactly as they are.`
-      : `You've reached this month's ${quota} problem solves on Pro. Upgrade to Max for unlimited.`
+      ? {
+          error: `You've used all ${quota} free problem solves this month. Upgrade to Pro for 40 a month — your packs and progress stay exactly as they are.`,
+          code: "quota_solve_free",
+        }
+      : {
+          error: `You've reached this month's ${quota} problem solves on Pro. Upgrade to Max for unlimited.`,
+          code: "quota_solve_plan",
+        }
   );
 }

@@ -21,7 +21,11 @@ export async function POST(req: Request) {
     }
     if (file.size > MAX_BYTES) {
       return NextResponse.json(
-        { error: `That file is too large. Keep it under ${MAX_BYTES / 1024 / 1024} MB.` },
+        {
+          error: `That file is too large. Keep it under ${MAX_BYTES / 1024 / 1024} MB.`,
+          code: "file_too_large",
+          vars: { name: file.name, limit: `${MAX_BYTES / 1024 / 1024} MB` },
+        },
         { status: 400 },
       );
     }
@@ -29,7 +33,11 @@ export async function POST(req: Request) {
     const kind = officeKind(file.type, file.name);
     if (!kind) {
       return NextResponse.json(
-        { error: "Unsupported file. Upload a .pptx or .docx (older .ppt/.doc files aren't supported — re-save them from PowerPoint or Word)." },
+        {
+          error:
+            "Unsupported file. Upload a .pptx or .docx (older .ppt/.doc files aren't supported — re-save them from PowerPoint or Word).",
+          code: "unsupported_doc",
+        },
         { status: 400 },
       );
     }
@@ -48,7 +56,11 @@ export async function POST(req: Request) {
       }
       console.error(`[extract-doc] ${kind} parse failed:`, err);
       return NextResponse.json(
-        { error: "We couldn't read that file. If it was renamed from an older .ppt or .doc, open it and re-save as .pptx or .docx." },
+        {
+          error:
+            "We couldn't read that file. If it was renamed from an older .ppt or .doc, open it and re-save as .pptx or .docx.",
+          code: "doc_unreadable",
+        },
         { status: 400 },
       );
     }
@@ -58,7 +70,11 @@ export async function POST(req: Request) {
 
     if (text.trim().length < 40) {
       return NextResponse.json(
-        { error: "There's almost no text in that file — if the slides are mostly images, screenshot them and upload as photos instead." },
+        {
+          error:
+            "There's almost no text in that file — if the slides are mostly images, screenshot them and upload as photos instead.",
+          code: "doc_no_text",
+        },
         { status: 400 },
       );
     }

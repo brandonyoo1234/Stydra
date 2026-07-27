@@ -28,6 +28,8 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error: `That PDF is ${Math.round(file.size / 1024 / 1024)} MB — too large to read in one go. Split it by chapter, or upload the pages you're actually studying.`,
+          code: "pdf_too_large",
+          vars: { size: `${Math.round(file.size / 1024 / 1024)} MB` },
         },
         { status: 413 },
       );
@@ -56,6 +58,8 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error: `This PDF has no selectable text, so we'd need to read it as images — but it's too large for that. Keep scans under ${Math.floor(MAX_PDF_BYTES / 1024 / 1024)} MB, or upload the pages as photos.`,
+          code: "pdf_scan_too_large",
+          vars: { limit: `${Math.floor(MAX_PDF_BYTES / 1024 / 1024)} MB` },
         },
         { status: 400 },
       );
@@ -71,7 +75,11 @@ export async function POST(req: Request) {
     } catch (err) {
       console.error("[extract-pdf] vision fallback failed:", err);
       return NextResponse.json(
-        { error: "This PDF has no selectable text and we couldn't read it as images. Please try again, or paste the text directly." },
+        {
+          error:
+            "This PDF has no selectable text and we couldn't read it as images. Please try again, or paste the text directly.",
+          code: "pdf_unreadable",
+        },
         { status: 502 },
       );
     }
@@ -80,7 +88,11 @@ export async function POST(req: Request) {
       // Keep whatever the text layer gave us over nothing at all.
       if (text.length > 0) return NextResponse.json({ text, scanned: true });
       return NextResponse.json(
-        { error: "We couldn't find any readable text in that PDF. If it's a scan, try a clearer copy or paste the text directly." },
+        {
+          error:
+            "We couldn't find any readable text in that PDF. If it's a scan, try a clearer copy or paste the text directly.",
+          code: "pdf_no_text",
+        },
         { status: 400 },
       );
     }

@@ -557,6 +557,40 @@ const en = {
     offline: "You look offline. Check your connection and try again.",
     // Last-resort fallback for a call that failed with nothing to say about it.
     failed: "That didn't work. Please try again.",
+    // Failures the server DID describe, matched by the `code` it sends — see
+    // CODE_KEYS in lib/api-response.ts. The English here restates the route's
+    // own sentence; the point of the key is that the other eight locales don't
+    // have to read English at the moments that matter most.
+    quotaSolveFree:
+      "You've used all {quota} free problem solves this month. Upgrade to Pro for 40 a month — your packs and progress stay exactly as they are.",
+    quotaSolvePlan:
+      "You've reached this month's {quota} problem solves on Pro. Upgrade to Max for unlimited.",
+    rateBurst: "You're going a bit fast — wait a few seconds and try again.",
+    rateMonth:
+      "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
+    fileTooLarge: "“{name}” is too large. Keep files under {limit}.",
+    photoTooLarge:
+      "That photo is too large. Keep it under {limit} — a normal phone photo of one page is well within that.",
+    tooManyPhotos: "Up to {max} photos at a time, please.",
+    unsupportedImage: "Unsupported image format: {format}. Please use JPG, PNG or WebP.",
+    unsupportedDoc:
+      "Unsupported file. Upload a .pptx or .docx — older .ppt and .doc files aren't supported, so re-save them from PowerPoint or Word.",
+    photoUnreadable:
+      "We couldn't read enough text from that photo. Try better lighting, or get closer to the page.",
+    pdfTooLarge:
+      "That PDF is {size} — too large to read in one go. Split it by chapter, or upload the pages you're actually studying.",
+    pdfScanTooLarge:
+      "This PDF has no selectable text, so we'd need to read it as images — but it's too large for that. Keep scans under {limit}, or upload the pages as photos.",
+    pdfNoText:
+      "We couldn't find any readable text in that PDF. If it's a scan, try a clearer copy or paste the text directly.",
+    pdfUnreadable:
+      "This PDF has no selectable text and we couldn't read it as images. Please try again, or paste the text directly.",
+    docUnreadable:
+      "We couldn't read that file. If it was renamed from an older .ppt or .doc, open it and re-save as .pptx or .docx.",
+    docNoText:
+      "There's almost no text in that file — if the slides are mostly images, screenshot them and upload as photos instead.",
+    transcriptFailed:
+      "Couldn't fetch the transcript. The video may be private, have captions disabled, or YouTube may be rate limiting. Try another video, or paste the transcript manually.",
   },
   settings: {
     title: "Settings",

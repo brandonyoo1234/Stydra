@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
-import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { overUploadLimit } from "@/lib/upload-limits";
@@ -58,7 +58,9 @@ export default function UploadPage() {
   // Which quota (if any) the last error was about. Kept separate from `error`
   // so the upgrade CTAs never depend on matching English message text — that
   // broke the moment the message became translatable.
-  const [quota, setQuota] = useState<"free" | "plan" | null>(null);
+  // Only "free": Pro and Max have no finite pack quota, so the server can never
+  // refuse a paid plan here — see PLAN_PACK_QUOTA in lib/rate-limit.ts.
+  const [quota, setQuota] = useState<"free" | null>(null);
   const [saved, setSaved] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -227,12 +229,20 @@ export default function UploadPage() {
         body: JSON.stringify({ notes, stream: true, language: locale }),
       });
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-        // The server reports quota refusals with a code; translate those rather
-        // than showing its English text.
-        if (data.code === "quota_free") { setError(t("upload.errQuotaFree")); setQuota("free"); setStreaming(false); return; }
-        if (data.code === "quota_plan") { setError(data.error ?? t("common.error")); setQuota("plan"); setStreaming(false); return; }
-        throw new Error(data.error ?? t("common.error"));
+        // Streaming route, so the success path owns res.body and only the
+        // failure path can read a JSON body.
+        const r = await readApi<unknown>(res);
+        const message = r.ok ? t("common.error") : apiErrorMessage(r, t, "common.error");
+        // Only a spent pack quota gets the upgrade CTA. A rate-limit refusal
+        // also arrives as a translated message here, but upgrading wouldn't
+        // lift it, so offering the upsell would be a lie.
+        if (!r.ok && r.code === "quota_packs_free") {
+          setError(message);
+          setQuota("free");
+          setStreaming(false);
+          return;
+        }
+        throw new Error(message);
       }
       if (!res.body) throw new Error(t("common.error"));
 
@@ -446,37 +456,7 @@ export default function UploadPage() {
               <div className="mt-4 rounded-2xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
-                {/* Free user at their monthly limit → checkout links */}
-                {quota === "free" && (
-                  <div className="mt-3 flex gap-2 flex-wrap">
-                    <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId) : CHECKOUT_PRO}
-                      target="_blank" rel="noopener noreferrer"
-                      className="rounded-full px-4 py-2 text-xs"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {t("common.upgradePro")}
-                    </a>
-                    <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId) : CHECKOUT_MAX}
-                      target="_blank" rel="noopener noreferrer"
-                      className="rounded-full px-4 py-2 text-xs font-medium"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      {t("common.upgradeMax")}
-                    </a>
-                  </div>
-                )}
-                {/* Pro user at their limit → prorated switch, not a second subscription */}
-                {quota === "plan" && (
-                  <div className="mt-3 flex items-center gap-2 flex-wrap">
-                    <a href={MANAGE_SUBSCRIPTION}
-                      target="_blank" rel="noopener noreferrer"
-                      className="rounded-full px-4 py-2 text-xs"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {t("upload.switchToMax")}
-                    </a>
-                    <span className="text-xs" style={{ color: S.muted }}>
-                      {t("upload.switchToMaxHint")}
-                    </span>
-                  </div>
-                )}
+                {quota && <UpgradePrompt kind={quota} userId={userId} />}
               </div>
             )}
 

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState, useRef } from "react";
-import { getAuthHeaders } from "@/lib/supabase";
+import { getAuthHeaders, supabase } from "@/lib/supabase";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
@@ -93,6 +94,11 @@ export default function SolvePage() {
   const [error, setError] = useState<string | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Set only when the solve quota is what failed, so the error banner can offer
+  // the upgrade the message talks about. Free users used to be told "Upgrade to
+  // Pro for 40 a month" on a screen with nothing to click.
+  const [upsell, setUpsell] = useState<"free" | "plan" | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
@@ -116,6 +122,7 @@ export default function SolvePage() {
     if (!image) return;
     setLoading(true);
     setError(null);
+    setUpsell(null);
     setHint(null);
     setSolution(null);
     setShowSolution(false);
@@ -128,7 +135,16 @@ export default function SolvePage() {
       });
 
       const r = await readApi<{ hint: string; solution: string | null }>(res);
-      if (!r.ok) throw new Error(apiErrorMessage(r, t, "errors.failed"));
+      if (!r.ok) {
+        if (r.code === "quota_solve_free" || r.code === "quota_solve_plan") {
+          // Looked up here rather than on mount: the checkout link needs the id
+          // to attribute the purchase, and this is the only branch that uses it.
+          const { data } = await supabase.auth.getUser();
+          setUserId(data.user?.id ?? null);
+          setUpsell(r.code === "quota_solve_free" ? "free" : "plan");
+        }
+        throw new Error(apiErrorMessage(r, t, "errors.failed"));
+      }
       const data = r.data;
 
       // Parse hint response
@@ -160,6 +176,7 @@ export default function SolvePage() {
     setSolution(null);
     setShowSolution(false);
     setError(null);
+    setUpsell(null);
     setSubject(null);
     setProblem(null);
   }
@@ -263,6 +280,7 @@ export default function SolvePage() {
           <div className="mt-4 rounded-2xl px-4 py-3"
             style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
+            {upsell && <UpgradePrompt kind={upsell} userId={userId} />}
           </div>
         )}
 

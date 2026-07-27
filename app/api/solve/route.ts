@@ -32,13 +32,19 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error: `That photo is too large. Keep it under ${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB — a normal phone photo of one page is well within that.`,
+          code: "photo_too_large",
+          vars: { limit: `${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB` },
         },
         { status: 413 },
       );
     }
     if (!SUPPORTED_MIME.includes(mimeType)) {
       return NextResponse.json(
-        { error: `Unsupported image format: ${mimeType}. Please use JPG, PNG, or WebP.` },
+        {
+          error: `Unsupported image format: ${mimeType}. Please use JPG, PNG, or WebP.`,
+          code: "unsupported_image",
+          vars: { format: String(mimeType || "unknown") },
+        },
         { status: 400 },
       );
     }

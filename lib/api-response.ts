@@ -9,19 +9,32 @@
  * which is the one screen we cannot afford to look broken on.
  *
  * `readApi` never throws. `apiErrorMessage` turns a failure into something worth
- * reading, preferring the server's own message and falling back to a translated
- * string keyed off the status code.
+ * reading — translated where the route named the failure with a `code`, and
+ * falling back through the server's own sentence to a string keyed off the
+ * status code.
  */
 
 export type ApiFailure = {
   status: number;
   /** The server's `error` field, when it sent one. English — see below. */
   error: string | null;
-  /** Machine-readable code (e.g. "quota_free"). Branch on this, never on `error`. */
+  /** Machine-readable code (e.g. "quota_packs_free"). Branch on this, never on `error`. */
   code?: string;
+  /** Interpolation values for the code's translated message (e.g. `{ quota: 5 }`). */
+  vars?: Record<string, string | number>;
 };
 
 export type ApiResult<T> = { ok: true; data: T } | ({ ok: false } & ApiFailure);
+
+/** Keeps a hostile or malformed `vars` object from reaching `t()`. */
+function readVars(value: unknown): Record<string, string | number> | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const out: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (typeof v === "string" || typeof v === "number") out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
 
 export async function readApi<T>(res: Response): Promise<ApiResult<T>> {
   let body: unknown;
@@ -38,14 +51,58 @@ export async function readApi<T>(res: Response): Promise<ApiResult<T>> {
     return { ok: true, data: body as T };
   }
 
-  const obj = (body ?? {}) as { error?: unknown; code?: unknown };
+  const obj = (body ?? {}) as { error?: unknown; code?: unknown; vars?: unknown };
   return {
     ok: false,
     status: res.status,
     error: typeof obj.error === "string" ? obj.error : null,
     code: typeof obj.code === "string" ? obj.code : undefined,
+    vars: readVars(obj.vars),
   };
 }
+
+/**
+ * The failures a student actually meets, keyed by the code the route sends.
+ *
+ * Every route also sends an English `error` sentence, and for a long time that
+ * sentence was what got shown. That is wrong for most of this app's users: the
+ * UI ships in nine languages, and the two moments where the wrong language costs
+ * the most are exactly the ones the server owns — the upgrade prompt when a free
+ * quota runs out, and the upload failures at the top of the funnel.
+ *
+ * So a known code wins over the server's sentence. The English strings behind
+ * these keys are deliberately the same sentences the routes send, which means
+ * each one is written down twice; the server copy stays because it's all a
+ * non-browser caller (curl, a future mobile client) ever gets.
+ *
+ * Adding a code here without adding the route that sends it is harmless — an
+ * unrecognised code just falls through to the server's sentence.
+ */
+const CODE_KEYS: Record<string, string> = {
+  // 403 — plan quota spent. The conversion moment; these have to be readable.
+  // The packs one reuses /upload's existing key rather than adding a second
+  // translation of the same sentence.
+  quota_packs_free: "upload.errQuotaFree",
+  quota_solve_free: "errors.quotaSolveFree",
+  quota_solve_plan: "errors.quotaSolvePlan",
+  // 429 — fair use. Everyday friction rather than a paywall.
+  rate_burst: "errors.rateBurst",
+  rate_month: "errors.rateMonth",
+  // 4xx from the upload funnel.
+  file_too_large: "errors.fileTooLarge",
+  photo_too_large: "errors.photoTooLarge",
+  too_many_photos: "errors.tooManyPhotos",
+  unsupported_image: "errors.unsupportedImage",
+  unsupported_doc: "errors.unsupportedDoc",
+  photo_unreadable: "errors.photoUnreadable",
+  pdf_too_large: "errors.pdfTooLarge",
+  pdf_scan_too_large: "errors.pdfScanTooLarge",
+  pdf_no_text: "errors.pdfNoText",
+  pdf_unreadable: "errors.pdfUnreadable",
+  doc_unreadable: "errors.docUnreadable",
+  doc_no_text: "errors.docNoText",
+  transcript_failed: "errors.transcriptFailed",
+};
 
 /**
  * i18n key for a failure the server didn't describe, or null when the status
@@ -63,20 +120,25 @@ function transportKey(status: number): string | null {
 /**
  * The message to show for a failed call.
  *
- * Order matters: the server's own message wins when there is one, because it's
- * specific ("that PDF is 60 MB…") in a way a status code can't be. Note that
- * server messages are still English-only across the app — a broader fix than
- * this module — so the translated fallbacks below are the *better* string for
- * a non-English student wherever they apply.
+ * Order of preference:
+ *   1. A recognised `code` — translated, and the specifics the English sentence
+ *      carried ("that PDF is 60 MB") come back through `vars`, so nothing is
+ *      lost by preferring it.
+ *   2. The server's own `error` sentence. English, but specific, and better than
+ *      a generic string for any failure we haven't given a code to yet.
+ *   3. What the status code implies — a 504 is a timeout whatever the route was.
+ *   4. The caller's own fallback.
  *
  * @param fallbackKey i18n key for "this particular thing didn't work", used
- *   when neither the server nor the status code offers anything.
+ *   when nothing above applies.
  */
 export function apiErrorMessage(
   failure: ApiFailure,
   t: (key: string, vars?: Record<string, string | number>) => string,
   fallbackKey: string
 ): string {
+  const codeKey = failure.code ? CODE_KEYS[failure.code] : undefined;
+  if (codeKey) return t(codeKey, failure.vars);
   if (failure.error) return failure.error;
   const key = transportKey(failure.status);
   return t(key ?? fallbackKey);

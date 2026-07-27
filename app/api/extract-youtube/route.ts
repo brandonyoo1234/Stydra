@@ -128,7 +128,11 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json(
-    { error: "Couldn't fetch the transcript. The video may be private, have captions disabled, or YouTube is rate limiting. Try another video or paste the transcript manually." },
+    {
+      error:
+        "Couldn't fetch the transcript. The video may be private, have captions disabled, or YouTube is rate limiting. Try another video or paste the transcript manually.",
+      code: "transcript_failed",
+    },
     { status: 400 }
   );
 }

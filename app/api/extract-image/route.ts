@@ -22,19 +22,30 @@ export async function POST(req: Request) {
     // One vision call per page is the cost model, so cap how many pages a
     // single request can queue up.
     if (files.length > 5) {
-      return NextResponse.json({ error: "Up to 5 photos at a time, please." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Up to 5 photos at a time, please.", code: "too_many_photos", vars: { max: 5 } },
+        { status: 400 },
+      );
     }
 
     for (const file of files) {
       if (!IMAGE_MIME.includes(file.type as (typeof IMAGE_MIME)[number])) {
         return NextResponse.json(
-          { error: `Unsupported image format: ${file.type || "unknown"}. Please use JPG, PNG or WebP.` },
+          {
+            error: `Unsupported image format: ${file.type || "unknown"}. Please use JPG, PNG or WebP.`,
+            code: "unsupported_image",
+            vars: { format: file.type || "unknown" },
+          },
           { status: 400 },
         );
       }
       if (file.size > MAX_IMAGE_BYTES) {
         return NextResponse.json(
-          { error: `"${file.name}" is too large. Keep photos under ${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB.` },
+          {
+            error: `"${file.name}" is too large. Keep photos under ${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB.`,
+            code: "file_too_large",
+            vars: { name: file.name, limit: `${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB` },
+          },
           { status: 400 },
         );
       }
@@ -59,7 +70,11 @@ export async function POST(req: Request) {
     const text = parts.join("\n\n").trim();
     if (text.length < 40) {
       return NextResponse.json(
-        { error: "We couldn't read enough text from that photo. Try better lighting, or get closer to the page." },
+        {
+          error:
+            "We couldn't read enough text from that photo. Try better lighting, or get closer to the page.",
+          code: "photo_unreadable",
+        },
         { status: 400 },
       );
     }
