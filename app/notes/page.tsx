@@ -19,6 +19,13 @@ import {
 
 // Transcript autosave, so a refresh mid-lecture isn't a lost lecture.
 const DRAFT_KEY = "stydra-live-transcript";
+
+type GeneratedPack = {
+  title: string;
+  study_guide?: { step: number; heading: string; content: string }[];
+  key_concepts?: { term: string; definition: string }[];
+  flashcards?: { question: string; answer: string }[];
+};
 // How long without a result before we assume the recognition session has
 // silently died and rebuild it.
 const STALL_MS = 15_000;
@@ -31,6 +38,7 @@ export default function LiveNotesPage() {
   const [interimTranscript, setInterimTranscript] = useState("");
   const [generating, setGenerating] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savingPack, setSavingPack] = useState(false);
   const [packId, setPackId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [studyGuide, setStudyGuide] = useState<{ step: number; heading: string; content: string }[]>([]);
@@ -72,6 +80,53 @@ export default function LiveNotesPage() {
       if (watchdogRef.current) clearInterval(watchdogRef.current);
     };
   }, []);
+
+  /**
+   * Put a generated pack in the library, and report whether it landed.
+   *
+   * Separate from generation so a failed save can be retried on its own. The
+   * pack is already in state by then — only the insert failed — and making the
+   * student regenerate would spend another pack from their quota to fix a
+   * problem that isn't theirs.
+   */
+  async function savePack(pack: GeneratedPack): Promise<boolean> {
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) return false;
+
+    const { data: savedData, error } = await supabase
+      .from("packs")
+      .insert({
+        user_id: userData.user.id,
+        title: pack.title,
+        study_guide: pack.study_guide,
+        key_concepts: pack.key_concepts,
+        flashcards: pack.flashcards,
+      })
+      .select()
+      .single();
+
+    // supabase-js returns { data: null, error } rather than throwing, so this
+    // used to read as "no row came back" and fall through silently.
+    if (error || !savedData) return false;
+
+    setPackId(savedData.id);
+    setSaved(true);
+    return true;
+  }
+
+  async function retrySave() {
+    setSavingPack(true);
+    setError(null);
+    const stored = await savePack({
+      title,
+      study_guide: studyGuide,
+      key_concepts: keyConcepts,
+      flashcards,
+    });
+    if (stored) persistDraft("");
+    else setError(t("notes.notSaved"));
+    setSavingPack(false);
+  }
 
   function persistDraft(text: string) {
     try {
@@ -208,12 +263,7 @@ export default function LiveNotesPage() {
         body: JSON.stringify({ notes: transcript, language: locale }),
       });
 
-      const r = await readApi<{
-        title: string;
-        study_guide?: { step: number; heading: string; content: string }[];
-        key_concepts?: { term: string; definition: string }[];
-        flashcards?: { question: string; answer: string }[];
-      }>(res);
+      const r = await readApi<GeneratedPack>(res);
       if (!r.ok) throw new Error(apiErrorMessage(r, t, "errors.failed"));
       const data = r.data;
 
@@ -222,19 +272,15 @@ export default function LiveNotesPage() {
       setKeyConcepts(data.key_concepts ?? []);
       setFlashcards(data.flashcards ?? []);
 
-      const { data: userData } = await supabase.auth.getUser();
-      if (userData.user) {
-        const { data: savedData } = await supabase.from("packs").insert({
-          user_id: userData.user.id,
-          title: data.title,
-          study_guide: data.study_guide,
-          key_concepts: data.key_concepts,
-          flashcards: data.flashcards,
-        }).select().single();
-        if (savedData) { setPackId(savedData.id); setSaved(true); }
+      if (await savePack(data)) {
+        // The pack is in the library now — the draft has served its purpose.
+        persistDraft("");
+      } else {
+        // A lecture can't be recorded twice. Until the pack is actually in the
+        // database the draft is the only copy of it, so it stays, and the
+        // student is told rather than left looking at a pack that isn't saved.
+        setError(t("notes.notSaved"));
       }
-      // The pack exists now — the local draft has served its purpose.
-      persistDraft("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     }
@@ -415,6 +461,13 @@ export default function LiveNotesPage() {
                 )}
               </div>
               <div className="flex gap-2">
+                {!saved && (
+                  <button onClick={retrySave} disabled={savingPack}
+                    className="rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-60"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {savingPack ? t("notes.saving") : t("notes.saveAgain")}
+                  </button>
+                )}
                 {packId && (
                   <Link href={`/pack/${packId}`}
                     className="rounded-full px-4 py-2 text-sm font-medium transition"
