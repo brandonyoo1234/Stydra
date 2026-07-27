@@ -4,6 +4,9 @@ import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
 import { ThemeProvider } from "./theme-provider";
 import { LanguageProvider } from "./language-provider";
+// Imported from ./config, not the i18n barrel, so the server layout doesn't
+// pull the English dictionary in just to read a list of locale codes.
+import { DEFAULT_LOCALE, LOCALES, STORAGE_KEY } from "@/lib/i18n/config";
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -89,10 +92,22 @@ export default function RootLayout({
             __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m={forest:"logo.png",ocean:"logo1.png",dusk:"logo2.png",ember:"logo3.png",arctic:"logo4.png"};var __l=__m[__t];if(__l){var __el=document.getElementById("app-favicon");if(__el){__el.href="/"+__l+"?v="+Date.now();}else{var __lk=document.createElement("link");__lk.id="app-favicon";__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__l;document.head.appendChild(__lk);}}}}catch(e){}`,
           }}
         />
-        {/* Set the saved language before hydration so text renders in the right script immediately */}
+        {/*
+          Set the saved language before hydration so text renders in the right
+          script immediately. This matters most for Chinese: the default body
+          font stack lists --font-jp ahead of --font-sc, and only the
+          html[data-lang="zh"] rule flips that order. Without this running
+          pre-hydration, a Chinese reader sees Japanese glyph forms for shared
+          Han characters on first paint.
+
+          The locale list is interpolated from lib/i18n/config so it cannot go
+          stale — the previous hand-written version still only knew about "si"
+          and "en" long after seven more languages shipped. The prefix matching
+          mirrors detectLocale() in that same file.
+        */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var __lg=localStorage.getItem("stydra-lang");if(!__lg&&navigator.language&&navigator.language.toLowerCase().indexOf("si")===0){__lg="si";}if(__lg==="si"||__lg==="en"){document.documentElement.setAttribute("lang",__lg);document.documentElement.setAttribute("data-lang",__lg);}}catch(e){}`,
+            __html: `try{var L=${JSON.stringify(LOCALES)};var g=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});if(L.indexOf(g)<0){var n=(navigator.language||"").toLowerCase();g=${JSON.stringify(DEFAULT_LOCALE)};for(var i=0;i<L.length;i++){if(n.indexOf(L[i])===0){g=L[i];break;}}}document.documentElement.setAttribute("lang",g);document.documentElement.setAttribute("data-lang",g);}catch(e){}`,
           }}
         />
         <link id="app-favicon" rel="icon" href="/logo.png" type="image/png" />
