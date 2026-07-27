@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { extractText } from "unpdf";
 import { MAX_PDF_BYTES, transcribeScannedPdf } from "@/lib/vision-extract";
+import { MAX_PDF_UPLOAD_BYTES, checkExtracted } from "@/lib/input-limits";
 
 // A PDF exported from slides can legitimately be text-light, but under this
 // much text across the whole document it's a scan (or an image-only export) and
@@ -20,6 +21,17 @@ export async function POST(req: Request) {
     if (!file) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
+    // Before arrayBuffer(), not after: the only other size check on this route
+    // guards the vision branch, which is reached once the whole upload has
+    // already been buffered and handed to unpdf.
+    if (file.size > MAX_PDF_UPLOAD_BYTES) {
+      return NextResponse.json(
+        {
+          error: `That PDF is ${Math.round(file.size / 1024 / 1024)} MB — too large to read in one go. Split it by chapter, or upload the pages you're actually studying.`,
+        },
+        { status: 413 },
+      );
+    }
 
     const buffer = await file.arrayBuffer();
 
@@ -33,7 +45,8 @@ export async function POST(req: Request) {
     }
 
     if (text.length >= MIN_USEFUL_CHARS) {
-      return NextResponse.json({ text });
+      const tooMuch = checkExtracted(text);
+      return tooMuch ?? NextResponse.json({ text });
     }
 
     // --- Scanned PDF fallback: read the pages with vision. ---

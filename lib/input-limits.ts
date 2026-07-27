@@ -40,6 +40,42 @@ export const MAX_CARD_TEXT_CHARS = 4_000;
 export const MAX_HISTORY_TURNS = 20;
 
 /**
+ * Ceiling on an uploaded PDF, checked against `file.size` BEFORE the body is
+ * buffered. /api/extract-pdf used to check a size only on its scanned-PDF
+ * branch, which is reached after `arrayBuffer()` and a full unpdf parse have
+ * already happened — so an arbitrarily large upload was read into memory and
+ * parsed before anything looked at how big it was.
+ *
+ * Generous on purpose: a scanned lecture course legitimately runs to tens of
+ * megabytes, and the vision path caps itself far lower anyway.
+ */
+export const MAX_PDF_UPLOAD_BYTES = 40 * 1024 * 1024;
+
+/**
+ * Ceiling on the text an extraction route hands back to the browser.
+ *
+ * Deliberately several times MAX_NOTES_CHARS rather than equal to it: extracted
+ * text lands in an editable textarea, and someone with a 90k-character deck
+ * should get the chance to trim it into a pack rather than be refused at upload
+ * time. Past this the textarea itself stops being usable and splitting the file
+ * is the only real answer, so say so here rather than after another round trip.
+ */
+export const MAX_EXTRACTED_CHARS = MAX_NOTES_CHARS * 5;
+
+/** Shared by every extraction route, so they can't drift on the message. */
+export function checkExtracted(text: string): NextResponse | null {
+  if (text.length <= MAX_EXTRACTED_CHARS) return null;
+  return NextResponse.json(
+    {
+      error: `That file has about ${approx(
+        text.length
+      )} characters of text in it — too much for one study pack. Split it into smaller files (a chapter or a lecture each) and you'll get better cards anyway.`,
+    },
+    { status: 413 }
+  );
+}
+
+/**
  * Rejects `value` if it isn't a non-empty string within `max` characters.
  * Returns null when it's fine, so call sites read:
  *
