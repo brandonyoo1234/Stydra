@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { saveProfile } from "@/lib/profile";
+import { planForSubscriptionEvent, type Plan } from "@/lib/subscription";
 
 /**
  * Lemon Squeezy webhook — keeps profiles.plan in sync with subscriptions.
@@ -18,14 +19,12 @@ import { saveProfile } from "@/lib/profile";
  *
  * The buyer is identified by checkout custom data (checkout[custom][user_id]),
  * which every in-app upgrade link attaches via checkoutWithUser().
+ *
+ * The plan is matched from the variant NAME (lib/subscription.ts), so a Lemon
+ * Squeezy variant must keep "Pro" or "Max" in its name. If one is renamed past
+ * that, deliveries start failing loudly in the webhook log rather than quietly
+ * leaving paying customers on the free tier.
  */
-
-function getPlanFromVariant(variantName: string): "pro" | "max" | null {
-  const v = variantName.toLowerCase();
-  if (v.includes("max")) return "max";
-  if (v.includes("pro")) return "pro";
-  return null;
-}
 
 export async function POST(req: Request) {
   const secret = process.env.LEMONSQUEEZY_WEBHOOK_SECRET;
@@ -60,8 +59,10 @@ export async function POST(req: Request) {
   // Each subscription carries its own pre-authenticated management portal URL.
   const portalUrl = payload.data?.attributes?.urls?.customer_portal ?? null;
 
+  const decision = planForSubscriptionEvent(event, status, variantName);
+
   // Only subscription events matter here
-  if (!event.startsWith("subscription_")) {
+  if (decision.kind === "ignore") {
     return NextResponse.json({ ok: true, skipped: event });
   }
 
@@ -72,24 +73,28 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, unmatched: true });
   }
 
-  // Decide the new plan
-  let newPlan: "free" | "pro" | "max" | null = null;
-  if (event === "subscription_expired") {
-    // Subscription fully ended (after cancellation grace period) — downgrade.
-    newPlan = "free";
-  } else if (event === "subscription_cancelled") {
-    // Cancelled but paid through the period — keep access until it expires.
-    newPlan = null;
-  } else if (["active", "on_trial", "past_due"].includes(status)) {
-    // created / updated / plan_changed / resumed / unpaused with a live status
-    newPlan = getPlanFromVariant(variantName);
-  } else if (["expired", "unpaid"].includes(status)) {
-    newPlan = "free";
+  // A live subscription that maps to no plan is someone paying for nothing.
+  // The variant name is the store's display text, editable in a dashboard this
+  // code never sees, so renaming a variant to anything without "pro" or "max"
+  // in it — say "Stydra Premium" — used to make every purchase silently do
+  // nothing. Answering 200 meant Lemon Squeezy neither retried nor flagged it,
+  // so the customer got free-tier limits and nobody found out. The 500 puts it
+  // in the dashboard's failed-deliveries list, and the retries are harmless:
+  // they succeed the moment the variant name is fixed.
+  if (decision.kind === "unmapped") {
+    console.error(
+      `[ls-webhook] ${event}: PAID BUT NOT UPGRADED — user ${userId}, status ${status}, ` +
+        `variant "${decision.variantName}" doesn't contain "pro" or "max"`
+    );
+    return NextResponse.json({ error: "Unrecognized plan variant" }, { status: 500 });
   }
 
-  if (!newPlan) {
+  if (decision.kind === "keep") {
+    console.log(`[ls-webhook] ${event}: no plan change — ${decision.reason}`);
     return NextResponse.json({ ok: true, noChange: true, event, status });
   }
+
+  const newPlan = decision.plan;
 
   const admin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -99,7 +104,7 @@ export async function POST(req: Request) {
 
   // Store the per-user portal URL alongside the plan (skip clearing it on
   // downgrade so a churned user can still reach billing history).
-  const fields: { plan: "free" | "pro" | "max"; customer_portal_url?: string } = { plan: newPlan };
+  const fields: { plan: Plan; customer_portal_url?: string } = { plan: newPlan };
   if (portalUrl) fields.customer_portal_url = portalUrl;
 
   // Update the existing profile, or create one if it's missing — so a purchase
