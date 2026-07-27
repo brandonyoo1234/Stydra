@@ -80,7 +80,9 @@ export default function ProfilePage() {
 
       }
 
-      const { data: packsData } = await supabase.from("packs").select("*").eq("user_id", uid);
+      // This only counts packs and sums card counts, so it asks for the one
+      // column it measures rather than every pack in full.
+      const { data: packsData } = await supabase.from("packs").select("flashcards").eq("user_id", uid);
       const packList = packsData ?? [];
       setPacks(packList.length);
       const cards = packList.reduce((acc: number, p: { flashcards: unknown[] }) => acc + p.flashcards.length, 0);

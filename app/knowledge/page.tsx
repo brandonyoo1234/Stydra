@@ -58,7 +58,9 @@ export default function KnowledgePage() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
       const { data } = await supabase
-        .from("packs").select("*")
+        // Only what this page reads — study_guide and key_concepts are the
+        // biggest fields on the row and neither is rendered here.
+        .from("packs").select("id, title, created_at, flashcards")
         .eq("user_id", userData.user.id)
         .order("created_at", { ascending: false });
       const packList = data ?? [];

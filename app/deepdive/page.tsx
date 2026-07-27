@@ -47,7 +47,9 @@ export default function DeepDivePage() {
 
       setPlan((await readPlan(supabase, userData.user.id)) ?? "free");
 
-      const { data: packsData } = await supabase.from("packs").select("*")
+      // Not select("*"): the pack picker needs a title and a card count, not
+      // the study guide and key concepts for every pack the user owns.
+      const { data: packsData } = await supabase.from("packs").select("id, title, flashcards")
         .eq("user_id", userData.user.id).order("created_at", { ascending: false });
       setPacks(packsData ?? []);
       const { data: divesData } = await supabase.from("deepdives").select("*")
