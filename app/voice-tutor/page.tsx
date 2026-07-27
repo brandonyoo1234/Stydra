@@ -16,6 +16,7 @@ import {
   type SpeechRecognitionErrorEvent,
 } from "@/lib/speech-recognition";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { readPlan } from "@/lib/profile";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -261,8 +262,7 @@ function VoiceTutorInner() {
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.replace("/auth"); return; }
-      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", data.user.id).single();
-      const p = profile?.plan ?? "free";
+      const p = (await readPlan(supabase, data.user.id)) ?? "free";
       setPlan(p);
       if (p === "free") return;
       const { data: packsData } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", data.user.id).order("created_at", { ascending: false });

@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import { saveProfile } from "@/lib/profile";
+import { readProfile, saveProfile } from "@/lib/profile";
 import {
   DEFAULT_LOCALE,
   STORAGE_KEY,
@@ -66,11 +66,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       try {
         const { data: userData } = await supabase.auth.getUser();
         if (!userData.user) return;
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("language")
-          .eq("user_id", userData.user.id)
-          .single();
+        const { row: profile } = await readProfile<{ language?: string }>(
+          supabase, userData.user.id, "language");
         const remote = profile?.language;
         if (isLocale(remote) && remote !== chosen) {
           await loadDictionary(remote);

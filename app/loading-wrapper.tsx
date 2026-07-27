@@ -10,6 +10,7 @@ import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { readPlan } from "@/lib/profile";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -275,8 +276,9 @@ function useAITutor() {
       // your packs is the Pro pitch, and this is the request that would put a
       // free account's whole library into a paid prompt. Cheap to check here,
       // and it survives whatever the render condition becomes later.
-      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", userData.user.id).single();
-      if ((profile?.plan ?? "free") === "free") return;
+      // Not .single() — that reads a duplicated profile as no profile, which
+      // here would refuse a paying subscriber the tutor they pay for.
+      if ((await readPlan(supabase, userData.user.id)) === "free") return;
       const { data } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
       setPacks(data ?? []);
     }
@@ -680,8 +682,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     supabase.auth.getUser().then(async ({ data }) => {
       setLoggedIn(!!data.user);
       if (data.user) {
-        const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", data.user.id).single();
-        setPlan(profile?.plan ?? "free");
+        setPlan((await readPlan(supabase, data.user.id)) ?? "free");
       }
     });
     const handleOpen = () => {

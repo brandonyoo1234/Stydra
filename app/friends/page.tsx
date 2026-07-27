@@ -7,6 +7,7 @@ import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { readPlan, readProfile } from "@/lib/profile";
 
 
 
@@ -37,8 +38,7 @@ export default function FriendsPage() {
       if (!userData.user) return;
       setUserId(userData.user.id);
 
-      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", userData.user.id).single();
-      setPlan(profile?.plan ?? "free");
+      setPlan((await readPlan(supabase, userData.user.id)) ?? "free");
 
       await loadFriends(userData.user.id);
       setLoading(false);
@@ -53,7 +53,8 @@ export default function FriendsPage() {
     for (const row of rows) {
       const isSender = row.user_id === uid;
       const otherId = isSender ? row.friend_id : row.user_id;
-      const { data: profile } = await supabase.from("profiles").select("username, avatar_url").eq("user_id", otherId).single();
+      const { row: profile } = await readProfile<{ username?: string; avatar_url?: string }>(
+        supabase, otherId, "username, avatar_url");
       enriched.push({
         id: otherId,
         username: profile?.username || "No username set",

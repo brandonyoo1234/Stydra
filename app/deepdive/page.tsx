@@ -8,6 +8,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { readPlan } from "@/lib/profile";
 
 
 
@@ -44,8 +45,7 @@ export default function DeepDivePage() {
       if (!userData.user) return;
       setUserId(userData.user.id);
 
-      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", userData.user.id).single();
-      setPlan(profile?.plan ?? "free");
+      setPlan((await readPlan(supabase, userData.user.id)) ?? "free");
 
       const { data: packsData } = await supabase.from("packs").select("*")
         .eq("user_id", userData.user.id).order("created_at", { ascending: false });

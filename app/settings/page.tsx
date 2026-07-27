@@ -1,7 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
-import { saveProfile } from "@/lib/profile";
+import { readProfile, saveProfile } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -52,7 +52,13 @@ export default function SettingsPage() {
       setUserId(userData.user.id);
       setEmail(userData.user.email ?? "");
       setNewEmail(userData.user.email ?? "");
-      const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", userData.user.id).single();
+      const { row: profile } = await readProfile<{
+        username?: string | null;
+        avatar_url?: string | null;
+        plan?: string | null;
+        customer_portal_url?: string | null;
+        reminders_enabled?: boolean | null;
+      }>(supabase, userData.user.id);
       if (profile) {
         setUsername(profile.username ?? "");
         setNewUsername(profile.username ?? "");
@@ -151,8 +157,11 @@ export default function SettingsPage() {
     setUsernameMsg(null);
 
     try {
-      const { data: existing } = await supabase.from("profiles").select("username").eq("username", newUsername).neq("user_id", userId).single();
-      if (existing) {
+      // A list read: .single() fails for two matching rows as well as none, so
+      // a name already taken twice reported as available and the save then died
+      // on the unique index with a message nobody could act on.
+      const { data: existing } = await supabase.from("profiles").select("username").eq("username", newUsername).neq("user_id", userId);
+      if (existing && existing.length > 0) {
         setUsernameMsg({ type: "error", text: t("settings.usernameTaken") });
         return;
       }

@@ -1,5 +1,64 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { updateOrInsert } from "@/lib/upsert";
+import type { Plan } from "@/lib/plan";
+
+/** Plans weakest to strongest. Anything unrecognised sorts above Max — see readProfile. */
+const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, max: 2 };
+
+function planRank(plan: unknown): number {
+  if (typeof plan !== "string" || !plan) return -1;
+  return PLAN_RANK[plan] ?? Infinity;
+}
+
+/**
+ * Read a user's profile. The single sanctioned way to do it from the client.
+ *
+ * Deliberately not .single(). PostgREST answers .single() with PGRST116 for
+ * "more than one row" exactly as it does for "no rows", so every screen that
+ * used it read a user with duplicate profile rows as having no profile at all
+ * — which for a plan check means showing a paying subscriber the upgrade wall
+ * for the features they bought, on every screen at once, with nothing logged.
+ *
+ * When there are duplicates the strongest plan wins. A paid row is evidence of
+ * a purchase; a free row sitting next to it is not evidence of a refund. An
+ * unrecognised plan name outranks Max for the same reason: a tier added later
+ * should not lock its subscribers out until this file learns about it.
+ *
+ * `columns` must include `plan` for that ordering to mean anything; when it
+ * doesn't, any row will do and the order is arbitrary.
+ *
+ * A null row with a null error means the user genuinely has no profile yet.
+ */
+export async function readProfile<T extends Record<string, unknown>>(
+  client: SupabaseClient,
+  userId: string,
+  columns = "*"
+): Promise<{ row: T | null; error: PostgrestError | null }> {
+  const { data, error } = await client.from("profiles").select(columns).eq("user_id", userId);
+  if (error) return { row: null, error };
+
+  const rows = (data ?? []) as unknown as T[];
+  if (rows.length === 0) return { row: null, error: null };
+
+  return {
+    row: rows.reduce((best, row) => (planRank(row.plan) > planRank(best.plan) ? row : best)),
+    error: null,
+  };
+}
+
+/**
+ * The user's plan, defaulting to free. Null only when the read itself failed —
+ * which callers should treat as "unknown", never as "free". Locking someone out
+ * of what they pay for because a query timed out is the worse mistake.
+ */
+export async function readPlan(
+  client: SupabaseClient,
+  userId: string
+): Promise<Plan | null> {
+  const { row, error } = await readProfile<{ plan?: string }>(client, userId, "plan");
+  if (error) return null;
+  return (row?.plan as Plan) || "free";
+}
 
 /**
  * Write fields onto a user's profile, creating the row if it isn't there yet.

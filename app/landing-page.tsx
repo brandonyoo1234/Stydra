@@ -18,6 +18,7 @@ import { localDateKey } from "@/lib/dates";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import UpgradeNudge from "@/components/UpgradeNudge";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { readProfile } from "@/lib/profile";
 import {
   ArrowRight,
   Brain,
@@ -411,16 +412,17 @@ export default function Home() {
       setUserEmail(data.user.email ?? null);
 
       const [profileRes, packsRes, progressRes, sessionsRes, streakVal] = await Promise.all([
-        supabase.from("profiles").select("plan, username, customer_portal_url").eq("user_id", uid).single(),
+        readProfile<{ plan?: string; username?: string; customer_portal_url?: string }>(
+          supabase, uid, "plan, username, customer_portal_url"),
         supabase.from("packs").select("id, title, flashcards, created_at").eq("user_id", uid).order("created_at", { ascending: false }),
         supabase.from("card_progress").select("next_review").eq("user_id", uid),
         supabase.from("study_sessions").select("studied_at").eq("user_id", uid),
         getStreak(uid),
       ]);
 
-      setPlan((profileRes.data?.plan as Plan) ?? "free");
-      setPortalUrl(profileRes.data?.customer_portal_url ?? null);
-      const uname: string = profileRes.data?.username || "";
+      setPlan((profileRes.row?.plan as Plan) ?? "free");
+      setPortalUrl(profileRes.row?.customer_portal_url ?? null);
+      const uname: string = profileRes.row?.username || "";
       setUsername(uname ? uname.charAt(0).toUpperCase() + uname.slice(1) : "");
 
       const packs = packsRes.data ?? [];

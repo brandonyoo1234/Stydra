@@ -10,6 +10,7 @@ import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { overUploadLimit } from "@/lib/upload-limits";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { readPlan } from "@/lib/profile";
 
 
 type StudyStep = { step: number; heading: string; content: string };
@@ -180,8 +181,7 @@ export default function UploadPage() {
     const { data: { session } } = await supabase.auth.getSession();
     const uid = session?.user?.id ?? userId ?? null;
     if (uid) {
-      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", uid).single();
-      const userPlan = profile?.plan ?? "free";
+      const userPlan = (await readPlan(supabase, uid)) ?? "free";
 
       // Count generations this month from api_usage (not current packs), so the
       // quota can't be reset by deleting packs — matches the server's check.

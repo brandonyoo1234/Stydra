@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { pickBestVoice, loadVoices } from "@/lib/speech";
+import { readPlan } from "@/lib/profile";
 
 
 
@@ -71,12 +72,7 @@ export default function PodcastPage() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("plan")
-        .eq("user_id", userData.user.id)
-        .single();
-      setPlan(profile?.plan ?? "free");
+      setPlan((await readPlan(supabase, userData.user.id)) ?? "free");
 
       const thisMonth = new Date();
       thisMonth.setDate(1);
