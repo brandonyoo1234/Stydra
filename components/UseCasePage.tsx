@@ -45,12 +45,54 @@ const SIBLINGS = [
  */
 export function SiblingLinks({ currentPath }: { currentPath: string }) {
   return (
-    <nav className="mt-14 flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="More about Stydra">
+    // `py-1.5` on each link with no row gap: a 20px-tall link is a poor thumb
+    // target, and the padding turns each one into a 32px row that still can't
+    // overlap its neighbour above. Spacing, not padding, because overlapping hit
+    // areas would mean a thumb aimed at one row landing on another.
+    <nav className="mt-14 flex flex-wrap gap-x-6 text-sm" aria-label="More about Stydra">
       {SIBLINGS.filter((l) => l.href !== currentPath).map((l) => (
-        <Link key={l.href} href={l.href} className="no-underline" style={{ color: S.primary }}>
+        <Link key={l.href} href={l.href} className="py-1.5 no-underline" style={{ color: S.primary }}>
           {l.label}
         </Link>
       ))}
+    </nav>
+  );
+}
+
+/**
+ * The header on every marketing page outside the app.
+ *
+ * Extracted because it had been copied verbatim into app/vs/turbolearn/page.tsx
+ * and the copies had already drifted apart on their gutter. A nav is the last
+ * thing you want two of: a fix to the one link that asks for the sale lands on
+ * one page, not the other, and nothing says so.
+ *
+ * The padding on the two links is hit area, not spacing. At phone width "Try it
+ * free" was an 80x20 target — the single conversion action these pages exist to
+ * offer, at under half the 44px both mobile platforms ask for and under WCAG
+ * 2.2's 24px floor in the vertical. Both links are now 44px tall, and the row's
+ * own padding drops from `py-5` to `py-3.5` to absorb it, so the bar is the same
+ * height and everything in it sits on the same pixel it did before; the only
+ * thing that changed is how much of it you can hit.
+ */
+export function MarketingNav() {
+  return (
+    <nav style={{ borderBottom: `1px solid ${S.border}` }}>
+      <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3.5 sm:px-6">
+        <Link href="/" className="flex items-center gap-2.5 py-1.5 no-underline">
+          <Image src="/logo.png" alt="Stydra" width={32} height={32} style={{ borderRadius: 8 }} />
+          <span className="text-lg font-semibold" style={{ color: S.text }}>Stydra</span>
+        </Link>
+        {/* `-mr-3` puts the added padding back into the container's gutter, so
+            the label stays flush with the body copy below it. */}
+        <Link
+          href="/try"
+          className="-mr-3 px-3 py-3 text-sm font-medium no-underline"
+          style={{ color: S.primary }}
+        >
+          Try it free →
+        </Link>
+      </div>
     </nav>
   );
 }
@@ -131,17 +173,7 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
         }}
       />
 
-      <nav style={{ borderBottom: `1px solid ${S.border}` }}>
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-5 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 no-underline">
-            <Image src="/logo.png" alt="Stydra" width={32} height={32} style={{ borderRadius: 8 }} />
-            <span className="text-lg font-semibold" style={{ color: S.text }}>Stydra</span>
-          </Link>
-          <Link href="/try" className="text-sm font-medium no-underline" style={{ color: S.primary }}>
-            Try it free →
-          </Link>
-        </div>
-      </nav>
+      <MarketingNav />
 
       <main className="mx-auto max-w-3xl px-5 pb-24 pt-14 sm:px-6">
         <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em]" style={{ color: S.primary }}>

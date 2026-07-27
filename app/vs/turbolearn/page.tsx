@@ -1,7 +1,6 @@
 import Link from "next/link";
-import Image from "next/image";
 import { S } from "@/lib/theme-tokens";
-import { SiblingLinks } from "@/components/UseCasePage";
+import { MarketingNav, SiblingLinks } from "@/components/UseCasePage";
 
 /**
  * Deliberately English-only and hardcoded — this page exists to catch English
@@ -141,19 +140,9 @@ export default function VsTurbolearnPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
-      <nav style={{ borderBottom: `1px solid ${S.border}` }}>
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-5">
-          <Link href="/" className="flex items-center gap-2.5 no-underline">
-            <Image src="/logo.png" alt="Stydra" width={32} height={32} style={{ borderRadius: 8 }} />
-            <span className="text-lg font-semibold" style={{ color: S.text }}>Stydra</span>
-          </Link>
-          <Link href="/try" className="text-sm font-medium no-underline" style={{ color: S.primary }}>
-            Try it free →
-          </Link>
-        </div>
-      </nav>
+      <MarketingNav />
 
-      <main className="mx-auto max-w-3xl px-6 pb-24 pt-14">
+      <main className="mx-auto max-w-3xl px-5 pb-24 pt-14 sm:px-6">
         <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em]" style={{ color: S.primary }}>
           Comparison · July 2026
         </p>
