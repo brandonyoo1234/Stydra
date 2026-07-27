@@ -348,12 +348,15 @@ export default function UploadPage() {
                   placeholder={t("upload.notesPlaceholder")}
                   className="min-h-64 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
-                <div className="mt-3 flex items-center justify-between">
+                {/* Stacked on phones: side by side, the primary CTA in this app
+                    got squeezed into two wrapped lines at 375px, and longer
+                    translations of the label make it worse. */}
+                <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
                   <p className="text-xs" style={{ color: S.muted }}>
                     {notes.length > 0 ? t("upload.charCount", { n: notes.length }) : t("upload.minChars")}
                   </p>
                   <button onClick={handleGenerate} disabled={streaming || notes.trim().length < 50}
-                    className="btn-glow rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
+                    className="btn-glow w-full sm:w-auto rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {t("upload.generateBtn")}
                   </button>

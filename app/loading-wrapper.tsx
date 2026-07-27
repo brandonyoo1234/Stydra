@@ -584,9 +584,35 @@ function BottomNav({
   );
 }
 
+/**
+ * Public pages a visitor can land on before they've ever signed in. The splash
+ * is skipped here — see the comment where it's read.
+ */
+function isMarketingRoute(pathname: string) {
+  return (
+    pathname === "/" ||
+    pathname === "/try" ||
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
+    pathname.startsWith("/vs/") ||
+    pathname.startsWith("/share/")
+  );
+}
+
 export default function LoadingWrapper({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  // The splash is a brand moment worth having inside the app, but on a public
+  // page it is pure cost: it holds the content at opacity 0 for 750ms, and a
+  // browser doesn't count opacity-0 content as painted. So it pushes FCP and LCP
+  // out by the full splash duration on exactly the pages where a first-time
+  // visitor from search or an ad decides whether to stay. Start those at "done".
+  //
+  // Read once as the initial state rather than in an effect: the wrapper doesn't
+  // remount on client-side navigation, so the splash only ever runs on a hard
+  // load anyway, and this keeps the marketing pages from flashing it first.
+  const skipSplash = isMarketingRoute(pathname);
   // Splash phases: "show" (full splash) → "exit" (crossfade out) → "done" (unmounted)
-  const [splash, setSplash] = useState<"show" | "exit" | "done">("show");
+  const [splash, setSplash] = useState<"show" | "exit" | "done">(skipSplash ? "done" : "show");
   const [loggedIn, setLoggedIn] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [plan, setPlan] = useState("free");
@@ -602,8 +628,8 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   }, []);
 
   useEffect(() => {
-    const exitTimer = setTimeout(() => setSplash("exit"), 750);
-    const doneTimer = setTimeout(() => setSplash("done"), 1200);
+    const exitTimer = skipSplash ? undefined : setTimeout(() => setSplash("exit"), 750);
+    const doneTimer = skipSplash ? undefined : setTimeout(() => setSplash("done"), 1200);
     supabase.auth.getUser().then(async ({ data }) => {
       setLoggedIn(!!data.user);
       if (data.user) {
@@ -617,6 +643,9 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     };
     window.addEventListener("open-ai-tutor", handleOpen);
     return () => { clearTimeout(exitTimer); clearTimeout(doneTimer); window.removeEventListener("open-ai-tutor", handleOpen); };
+    // skipSplash is derived from the pathname, which can't change without a
+    // remount of this wrapper — reading it once is the intent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const showSidebar = loggedIn && plan !== "free";

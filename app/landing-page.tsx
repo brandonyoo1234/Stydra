@@ -815,10 +815,14 @@ export default function Home() {
           borderBottom: `1px solid ${scrolled ? S.border : "transparent"}`,
           transition: "background 0.3s ease, border-color 0.3s ease",
         }}>
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        {/* px-4 below sm: at 375px the brand + language + theme + CTA row added up
+            to exactly the viewport width, so the wordmark was being clipped to
+            "Styd". The narrower gutter plus dropping the wordmark under 420px
+            leaves real slack instead of relying on the row fitting to the pixel. */}
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4">
           <div className="flex items-center gap-2.5">
             <NavLogo size={32} />
-            <span className="text-lg font-semibold tracking-tight font-display">Stydra</span>
+            <span className="hidden min-[420px]:block text-lg font-semibold tracking-tight font-display">Stydra</span>
           </div>
           <div className="hidden xl:flex items-center gap-6 text-sm whitespace-nowrap" style={{ color: S.muted }}>
             <a href="#how" className="transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.howItWorks")}</a>
