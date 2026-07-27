@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -25,6 +26,7 @@ type InviteInfo = {
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const router = useRouter();
+  const { t } = useI18n();
 
   const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,14 +50,14 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
         .single();
 
       if (inviteErr || !data) {
-        setError("This invite link is invalid or has expired.");
+        setError(t("invite.invalidLink"));
         setLoading(false);
         return;
       }
 
       // Check expiry
       if (new Date(data.expires_at) < new Date()) {
-        setError("This invite link has expired.");
+        setError(t("invite.expiredLink"));
         setLoading(false);
         return;
       }
@@ -83,7 +85,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       setLoading(false);
     }
     load();
-  }, [token]);
+  }, [token, t]);
 
   async function joinPack() {
     if (!userId) {
@@ -99,7 +101,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       invited_by: null,
     });
     if (joinErr && !joinErr.message.includes("duplicate")) {
-      setError("Something went wrong. Please try again.");
+      setError(t("common.error"));
       setJoining(false);
       return;
     }
@@ -122,7 +124,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           <span className="text-lg font-semibold tracking-tight">Stydra</span>
         </Link>
         {!userId && (
-          <Link href="/auth" className="text-sm font-medium" style={{ color: S.accent }}>Sign in</Link>
+          <Link href="/auth" className="text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
         )}
       </nav>
 
@@ -130,11 +132,11 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
         {error ? (
           <div className="text-center mt-16">
             <div className="text-5xl mb-5">🔗</div>
-            <h1 className="text-2xl font-semibold" style={{ color: S.text }}>Invalid invite</h1>
+            <h1 className="text-2xl font-semibold" style={{ color: S.text }}>{t("invite.invalidTitle")}</h1>
             <p className="mt-3 text-sm" style={{ color: S.muted }}>{error}</p>
             <Link href="/dashboard" className="mt-8 inline-flex rounded-full px-6 py-3 text-sm font-medium"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              Go to dashboard
+              {t("invite.goToDashboard")}
             </Link>
           </div>
         ) : invite ? (() => {
@@ -142,46 +144,42 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           return (
           <div className="text-center mt-8">
             <div className="text-5xl mb-5">📚</div>
-            <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>You&rsquo;ve been invited to study</p>
+            <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>{t("invite.invitedToStudy")}</p>
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
               {pack.title}
             </h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              {pack.flashcards.length} flashcards · study guide · AI quiz included
+              {t("invite.meta", { count: pack.flashcards.length })}
             </p>
 
             <div className="mt-8 rounded-2xl p-5 text-left space-y-3"
               style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <p className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>What you get</p>
-              {[
-                "Full access to all flashcards and study guide",
-                "Your own spaced repetition progress — tracked separately",
-                "AI quiz mode on this pack",
-                "Synced if the owner updates the pack",
-              ].map((item) => (
-                <div key={item} className="flex items-start gap-3 text-sm" style={{ color: S.accent }}>
+              <p className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>{t("invite.whatYouGet")}</p>
+              {["perkAccess", "perkProgress", "perkQuiz", "perkSync"].map((key) => (
+                // `key` not `t` — the i18n `t` is in scope here and must not be shadowed.
+                <div key={key} className="flex items-start gap-3 text-sm" style={{ color: S.accent }}>
                   <span style={{ color: S.primary, marginTop: 1 }}>✓</span>
-                  {item}
+                  {t(`invite.${key}`)}
                 </div>
               ))}
             </div>
 
             {isOwner ? (
               <div className="mt-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                <p className="text-sm font-medium" style={{ color: S.primary }}>This is your own pack</p>
+                <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.ownPack")}</p>
                 <Link href={`/pack/${invite.pack_id}`} className="mt-2 inline-flex text-sm underline" style={{ color: S.accent }}>
-                  Open pack →
+                  {t("invite.openPack")}
                 </Link>
               </div>
             ) : alreadyMember ? (
               <div className="mt-6 space-y-3">
                 <div className="rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                  <p className="text-sm font-medium" style={{ color: S.primary }}>You already have access to this pack</p>
+                  <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.alreadyAccess")}</p>
                 </div>
                 <Link href={`/pack/${invite.pack_id}`}
                   className="flex items-center justify-center rounded-full py-3.5 text-base font-semibold"
                   style={{ background: S.primary, color: S.primaryDark }}>
-                  Open pack →
+                  {t("invite.openPack")}
                 </Link>
               </div>
             ) : (
@@ -189,11 +187,11 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
                 <button onClick={joinPack} disabled={joining}
                   className="w-full rounded-full py-3.5 text-base font-semibold transition disabled:opacity-60"
                   style={{ background: S.primary, color: S.primaryDark }}>
-                  {joining ? "Joining..." : userId ? "Join pack" : "Sign in to join"}
+                  {joining ? t("invite.joining") : userId ? t("invite.joinPack") : t("invite.signInToJoin")}
                 </button>
                 {!userId && (
                   <p className="text-xs text-center" style={{ color: S.muted }}>
-                    You&rsquo;ll be redirected back here after signing in
+                    {t("invite.redirectNote")}
                   </p>
                 )}
               </div>

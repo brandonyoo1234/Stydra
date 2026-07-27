@@ -409,6 +409,28 @@ const en = {
     ember: "Ember",
     arctic: "Arctic",
   },
+  // Pack invite landing page. A viral surface — this is the first Stydra screen
+  // a friend of an existing user ever sees, so it must speak their language.
+  invite: {
+    invalidTitle: "Invalid invite",
+    invalidLink: "This invite link is invalid or has expired.",
+    expiredLink: "This invite link has expired.",
+    goToDashboard: "Go to dashboard",
+    invitedToStudy: "You’ve been invited to study",
+    meta: "{count} flashcards · study guide · AI quiz included",
+    whatYouGet: "What you get",
+    perkAccess: "Full access to all flashcards and study guide",
+    perkProgress: "Your own spaced repetition progress — tracked separately",
+    perkQuiz: "AI quiz mode on this pack",
+    perkSync: "Synced if the owner updates the pack",
+    ownPack: "This is your own pack",
+    openPack: "Open pack →",
+    alreadyAccess: "You already have access to this pack",
+    joining: "Joining…",
+    joinPack: "Join pack",
+    signInToJoin: "Sign in to join",
+    redirectNote: "You’ll be redirected back here after signing in",
+  },
   // Route-level error boundary (app/error.tsx). Kept tiny and self-contained:
   // this copy has to work when the rest of the page tree has already failed.
   errors: {
