@@ -13,6 +13,7 @@ import { createRecognition, type SpeechRecognitionLike } from "@/lib/speech-reco
 import { speechLang } from "@/lib/i18n";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
+import { coerceStoredPacks } from "@/lib/pack-shape";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -305,7 +306,7 @@ function useAITutor() {
       // here would refuse a paying subscriber the tutor they pay for.
       if ((await readPlan(supabase, userData.user.id)) === "free") return;
       const { data } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
-      setPacks(data ?? []);
+      setPacks(coerceStoredPacks(data));
     }
     loadPacks();
   }, []);

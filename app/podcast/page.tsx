@@ -11,6 +11,7 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
 import { readPlan } from "@/lib/profile";
+import { coerceConcepts, coerceSteps, coerceStoredCards } from "@/lib/pack-shape";
 
 
 
@@ -90,7 +91,17 @@ export default function PodcastPage() {
         .select("id, title, study_guide, key_concepts, flashcards")
         .eq("user_id", userData.user.id)
         .order("created_at", { ascending: false });
-      setPacks(data ?? []);
+      // All three of these are jsonb holding model output, and all three are
+      // flattened into the recap script below. Checked on the way in for the
+      // same reason the study screen checks them.
+      setPacks(
+        (data ?? []).map((p) => ({
+          ...p,
+          study_guide: coerceSteps(p.study_guide),
+          key_concepts: coerceConcepts(p.key_concepts),
+          flashcards: coerceStoredCards(p.flashcards),
+        })),
+      );
     }
     load();
   }, []);

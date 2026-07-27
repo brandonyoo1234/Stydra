@@ -21,6 +21,7 @@ import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } fro
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { readProfile } from "@/lib/profile";
 import { fetchAllRows } from "@/lib/paged";
+import { storedCardCount } from "@/lib/pack-shape";
 import {
   ArrowRight,
   Brain,
@@ -422,8 +423,8 @@ export default function Home() {
 
       const packs = packsRes.data ?? [];
       setPacksCount(packs.length);
-      setTotalCards(packs.reduce((n, p) => n + (p.flashcards?.length ?? 0), 0));
-      if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: packs[0].flashcards?.length ?? 0 });
+      setTotalCards(packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0));
+      if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });
 
       const today = localDateKey();
       setDueCount(progressRes.rows.filter((c) => c.next_review && c.next_review <= today).length);

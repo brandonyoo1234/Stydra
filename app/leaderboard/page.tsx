@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { storedCardCount } from "@/lib/pack-shape";
 
 
 
@@ -79,7 +80,7 @@ export default function LeaderboardPage() {
       const leaderboard: LeaderboardEntry[] = allIds.map((uid) => {
         const profile = profileList.find((p) => p.user_id === uid);
         const userPacks = packList.filter((p) => p.user_id === uid);
-        const totalCards = userPacks.reduce((acc, p) => acc + (p.flashcards?.length ?? 0), 0);
+        const totalCards = userPacks.reduce((acc, p) => acc + storedCardCount(p.flashcards), 0);
         const xp = totalCards * 10;
 
         return {

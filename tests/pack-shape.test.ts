@@ -17,7 +17,10 @@ import {
   coerceStep,
   coerceSteps,
   coerceStoredCards,
+  coerceStoredPack,
+  coerceStoredPacks,
   coerceTitle,
+  storedCardCount,
   isEmptyPack,
 } from "../lib/pack-shape";
 
@@ -176,4 +179,43 @@ test("stored cards survive a row that isn't a card at all", () => {
     { question: "", answer: "" },
     { question: "", answer: "" },
   ]);
+});
+
+test("a stored pack keeps its other columns and gains real cards", () => {
+  const row = { id: 7, title: "Photosynthesis", created_at: "2026-01-01", flashcards: null };
+  const pack = coerceStoredPack(row);
+  assert.equal(pack.id, 7);
+  assert.equal(pack.title, "Photosynthesis");
+  assert.equal(pack.created_at, "2026-01-01");
+  // The bug this closes: `null.length` on a card count is a thrown TypeError,
+  // and it takes the screen listing the pack down with it.
+  assert.deepEqual(pack.flashcards, []);
+  assert.equal(pack.flashcards.length, 0);
+});
+
+test("a list read that failed is no packs, not a crash", () => {
+  assert.deepEqual(coerceStoredPacks(null), []);
+  assert.deepEqual(coerceStoredPacks(undefined), []);
+});
+
+test("a list read coerces every row, not just the broken one", () => {
+  const packs = coerceStoredPacks([
+    { id: 1, flashcards: [{ question: "a", answer: "1" }] },
+    { id: 2, flashcards: "[]" },
+    { id: 3, flashcards: [{ question: "c", answer: "3" }, null] },
+  ]);
+  assert.deepEqual(packs[0].flashcards, [{ question: "a", answer: "1" }]);
+  assert.deepEqual(packs[1].flashcards, []);
+  assert.equal(packs[2].flashcards.length, 2);
+  assert.deepEqual(packs[2].flashcards[1], { question: "", answer: "" });
+});
+
+test("counting cards doesn't measure something that isn't a list", () => {
+  assert.equal(storedCardCount([{ question: "a", answer: "1" }, {}]), 2);
+  assert.equal(storedCardCount([]), 0);
+  assert.equal(storedCardCount(null), 0);
+  assert.equal(storedCardCount(undefined), 0);
+  // The one a bare `.length` gets wrong rather than throwing: a JSON string
+  // would have reported its characters as a card count.
+  assert.equal(storedCardCount('[{"question":"a","answer":"1"}]'), 0);
 });

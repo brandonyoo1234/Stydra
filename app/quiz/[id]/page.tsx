@@ -7,6 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { coerceStoredPack } from "@/lib/pack-shape";
 
 
 
@@ -52,7 +53,9 @@ function QuizScreen({ id }: { id: string }) {
         .select("id, title, flashcards")
         .eq("id", id)
         .single();
-      if (data) setPack(data);
+      // The quiz is built by joining every card into one prompt, so a row
+      // whose cards aren't cards throws before the quiz starts.
+      if (data) setPack(coerceStoredPack(data));
       setLoading(false);
     }
     loadPack();

@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { coerceStoredPacks } from "@/lib/pack-shape";
 
 
 
@@ -63,7 +64,7 @@ export default function KnowledgePage() {
         .from("packs").select("id, title, created_at, flashcards")
         .eq("user_id", userData.user.id)
         .order("created_at", { ascending: false });
-      const packList = data ?? [];
+      const packList = coerceStoredPacks(data);
       setPacks(packList);
       const cards = packList.reduce((acc: number, p: Pack) => acc + p.flashcards.length, 0);
       setTotalCards(cards);

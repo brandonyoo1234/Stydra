@@ -7,14 +7,16 @@ import { useRouter } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { coerceStoredPack, type Flashcard } from "@/lib/pack-shape";
 
 
+/** The invite, after the embedded pack has been settled into one shape. */
 type InviteInfo = {
   pack_id: number;
   expires_at: string;
   packs: {
     title: string;
-    flashcards: { question: string; answer: string }[];
+    flashcards: Flashcard[];
     user_id: string;
   };
 };
@@ -27,7 +29,10 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // The key, not the sentence. Holding the translated string meant `t` had to
+  // be a dependency of the load effect, so changing language mid-invite
+  // refetched the invite and re-read the session to say the same thing again.
+  const [errorKey, setErrorKey] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [alreadyMember, setAlreadyMember] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
@@ -46,22 +51,36 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
         .single();
 
       if (inviteErr || !data) {
-        setError(t("invite.invalidLink"));
+        setErrorKey("invite.invalidLink");
         setLoading(false);
         return;
       }
 
       // Check expiry
       if (new Date(data.expires_at) < new Date()) {
-        setError(t("invite.expiredLink"));
+        setErrorKey("invite.expiredLink");
         setLoading(false);
         return;
       }
 
-      setInvite(data as unknown as InviteInfo);
+      // An embedded row comes back as an object or as a one-element array
+      // depending on how PostgREST reads the relationship, and `flashcards` is
+      // jsonb holding whatever the model wrote the day the pack was made.
+      // Settle both here, so everything below is just a render.
+      const embedded = Array.isArray(data.packs) ? data.packs[0] : data.packs;
+      if (!embedded) {
+        // The invite outlived the pack it points at, or RLS hid the pack. Not
+        // a crash on `pack.title` — from the visitor's side it's a dead link.
+        setErrorKey("invite.invalidLink");
+        setLoading(false);
+        return;
+      }
+      const pack = coerceStoredPack(
+        embedded as { title: string; flashcards: unknown; user_id: string },
+      );
+      setInvite({ pack_id: data.pack_id, expires_at: data.expires_at, packs: pack });
 
       if (userData.user) {
-        const pack = (Array.isArray(data.packs) ? data.packs[0] : data.packs) as InviteInfo["packs"];
         // Check if already owner
         if (pack.user_id === userData.user.id) {
           setIsOwner(true);
@@ -85,7 +104,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       setLoading(false);
     }
     load();
-  }, [token, t]);
+  }, [token]);
 
   async function joinPack() {
     if (!userId) {
@@ -99,7 +118,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
     // its expiry still had a working Join button, and someone who signed in
     // and came back had been away for exactly as long as that takes.
     if (new Date(invite.expires_at) < new Date()) {
-      setError(t("invite.expiredLink"));
+      setErrorKey("invite.expiredLink");
       return;
     }
     setJoining(true);
@@ -113,7 +132,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
     // relying on wording Postgres is free to change, and every other kind of
     // failure that happened to mention it was swallowed as success.
     if (joinErr && joinErr.code !== "23505") {
-      setError(t("common.error"));
+      setErrorKey("common.error");
       setJoining(false);
       return;
     }
@@ -141,27 +160,25 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       </nav>
 
       <main className="mx-auto max-w-lg px-6 pb-24 pt-8">
-        {error ? (
+        {errorKey ? (
           <div className="text-center mt-16">
             <div className="text-5xl mb-5">🔗</div>
             <h1 className="text-2xl font-semibold" style={{ color: S.text }}>{t("invite.invalidTitle")}</h1>
-            <p className="mt-3 text-sm" style={{ color: S.muted }}>{error}</p>
+            <p className="mt-3 text-sm" style={{ color: S.muted }}>{t(errorKey)}</p>
             <Link href="/dashboard" className="mt-8 inline-flex rounded-full px-6 py-3 text-sm font-medium"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {t("invite.goToDashboard")}
             </Link>
           </div>
-        ) : invite ? (() => {
-          const pack = (Array.isArray(invite.packs) ? invite.packs[0] : invite.packs) as InviteInfo["packs"];
-          return (
+        ) : invite ? (
           <div className="text-center mt-8">
             <div className="text-5xl mb-5">📚</div>
             <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>{t("invite.invitedToStudy")}</p>
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
-              {pack.title}
+              {invite.packs.title}
             </h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              {t("invite.meta", { count: pack.flashcards.length })}
+              {t("invite.meta", { count: invite.packs.flashcards.length })}
             </p>
 
             <div className="mt-8 rounded-2xl p-5 text-left space-y-3"
@@ -209,8 +226,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
               </div>
             )}
           </div>
-          );
-        })() : null}
+        ) : null}
       </main>
     </div>
   );

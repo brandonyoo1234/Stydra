@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
 import { fetchAllRows } from "@/lib/paged";
+import { coerceStoredPacks } from "@/lib/pack-shape";
 import { getStreak } from "@/lib/streak";
 import { localDateKey } from "@/lib/dates";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, LEVELS } from "@/lib/gamification";
@@ -112,7 +113,7 @@ export default function Dashboard() {
         getStreak(uid),
       ]);
 
-      setPacks(packsRes.data ?? []);
+      setPacks(coerceStoredPacks(packsRes.data));
       setExamDates(examRes.data ?? []);
       setCardProgress(progressRes.rows);
       setStreak(streakVal ?? 0);
@@ -146,7 +147,7 @@ export default function Dashboard() {
           .select("id, title, created_at, flashcards")
           .in("id", sharedIds)
           .order("created_at", { ascending: false });
-        setSharedPacks(sharedData ?? []);
+        setSharedPacks(coerceStoredPacks(sharedData));
       }
 
       setLoading(false);
@@ -205,7 +206,7 @@ export default function Dashboard() {
   const totalDue = packs.reduce((sum, p) => sum + getDueCount(p.id), 0);
 
   // Gamification — XP from total flashcards, level + progress
-  const totalCards = packs.reduce((sum, p) => sum + (p.flashcards?.length ?? 0), 0);
+  const totalCards = packs.reduce((sum, p) => sum + p.flashcards.length, 0);
   const xp = xpFromCards(totalCards);
   const level = getLevel(xp);
   const nextLevel = getNextLevel(xp);

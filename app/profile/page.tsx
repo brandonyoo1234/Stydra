@@ -10,6 +10,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import { useI18n } from "@/app/language-provider";
+import { storedCardCount } from "@/lib/pack-shape";
 
 
 
@@ -85,7 +86,7 @@ export default function ProfilePage() {
       const { data: packsData } = await supabase.from("packs").select("flashcards").eq("user_id", uid);
       const packList = packsData ?? [];
       setPacks(packList.length);
-      const cards = packList.reduce((acc: number, p: { flashcards: unknown[] }) => acc + p.flashcards.length, 0);
+      const cards = packList.reduce((acc: number, p: { flashcards: unknown }) => acc + storedCardCount(p.flashcards), 0);
       setTotalCards(cards);
       setXp(cards * 10);
 

@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
+import { coerceStoredPacks } from "@/lib/pack-shape";
 
 
 
@@ -51,7 +52,7 @@ export default function DeepDivePage() {
       // the study guide and key concepts for every pack the user owns.
       const { data: packsData } = await supabase.from("packs").select("id, title, flashcards")
         .eq("user_id", userData.user.id).order("created_at", { ascending: false });
-      setPacks(packsData ?? []);
+      setPacks(coerceStoredPacks(packsData));
       const { data: divesData } = await supabase.from("deepdives").select("*")
         .eq("user_id", userData.user.id).order("created_at", { ascending: false });
       const dives = (divesData ?? []).map((d) => ({

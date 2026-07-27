@@ -17,6 +17,7 @@ import {
 } from "@/lib/speech-recognition";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
+import { coerceStoredPacks } from "@/lib/pack-shape";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -267,7 +268,7 @@ function VoiceTutorInner() {
       setPlan(p);
       if (p === "free") return;
       const { data: packsData } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", data.user.id).order("created_at", { ascending: false });
-      setPacks(packsData ?? []);
+      setPacks(coerceStoredPacks(packsData));
     });
   }, [router]);
 

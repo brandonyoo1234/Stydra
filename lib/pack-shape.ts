@@ -111,6 +111,47 @@ export function coerceStoredCards(value: unknown): Flashcard[] {
   });
 }
 
+/**
+ * A pack row as it came back from the database, with its cards normalised.
+ *
+ * The study screen has done this since malformed model output was found taking
+ * it down. Eleven other screens read the same jsonb column and didn't: they
+ * took `pack.flashcards` straight off the row and called `.length` on it for a
+ * card count, or `.slice(0, 8).map(...)` to build a prompt. A row where that
+ * column isn't a list of well-formed cards — a pack made before the generator
+ * validated its own output — takes the whole screen with it.
+ *
+ * Several call sites had grown a private `?.length ?? 0` instead, which is how
+ * the dashboard's card total survived a row that crashed the card count two
+ * lines below it. One row, one answer: coerce where it leaves the database.
+ */
+export function coerceStoredPack<T extends { flashcards?: unknown }>(
+  row: T,
+): T & { flashcards: Flashcard[] } {
+  return { ...row, flashcards: coerceStoredCards(row.flashcards) } as T & {
+    flashcards: Flashcard[];
+  };
+}
+
+/** Every pack of a list read, cards normalised. A failed read is no packs. */
+export function coerceStoredPacks<T extends { flashcards?: unknown }>(
+  rows: readonly T[] | null | undefined,
+): (T & { flashcards: Flashcard[] })[] {
+  return (rows ?? []).map(coerceStoredPack);
+}
+
+/**
+ * How many cards a stored pack has, without building them.
+ *
+ * For the screens that only count — a profile's total, a leaderboard's XP —
+ * where coercing every card of every pack of every friend is work nobody sees.
+ * A row that isn't a list of cards has no cards, which is the honest answer;
+ * `.length` on the raw column would have reported a stray string's characters.
+ */
+export function storedCardCount(value: unknown): number {
+  return list(value).length;
+}
+
 export function coerceConcepts(value: unknown): KeyConcept[] {
   return list(value)
     .map(coerceConcept)
