@@ -10,6 +10,12 @@ import { NavLogo } from "@/components/NavLogo";
 import { speak as speakText } from "@/lib/speech";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
+import {
+  createRecognition,
+  type SpeechRecognitionLike,
+  type SpeechRecognitionEvent,
+  type SpeechRecognitionErrorEvent,
+} from "@/lib/speech-recognition";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -204,7 +210,7 @@ function VoiceTutorInner() {
   const [packMenuOpen, setPackMenuOpen] = useState(false);
   const lectureStartedRef = useRef(false);
 
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const activeRef = useRef(false);
   const phaseRef = useRef<Phase>("idle");
   // `speak`/`sendToAI` are intentionally stable ([] deps) because the speech
@@ -272,23 +278,6 @@ function VoiceTutorInner() {
     });
   }, [router]);
 
-  // Auto-start lecture when pack loads
-  useEffect(() => {
-    if (!isLectureMode || lectureStartedRef.current || packs.length === 0) return;
-    const pack = packs.find((p) => p.id === Number(urlPackId));
-    if (!pack) return;
-    lectureStartedRef.current = true;
-    setActive(true);
-    // Build lecture intro message
-    const topics = pack.flashcards.slice(0, 8).map((c) => c.question).join(", ");
-    const lecturePrompt = `You are giving a friendly, conversational voice lecture on "${pack.title}".
-Start the lecture now. Introduce the topic warmly, then teach the first concept clearly.
-After each concept, pause with "Go ahead and ask me anything, or say 'next' to continue."
-Keep each section short — 3-4 sentences max — since this is a real-time voice conversation.
-Topics to cover: ${topics}. Begin the lecture now.`;
-    sendToAI(lecturePrompt);
-  }, [packs]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const selectedPack = packs.find((p) => p.id === selectedPackId) ?? null;
   // `selectedPack` is derived, so it gets a fresh identity on every render.
   // Listing it as a dep made `sendToAI` — and therefore `startListening`,
@@ -298,15 +287,26 @@ Topics to cover: ${topics}. Begin the lecture now.`;
   const selectedPackRef = useRef(selectedPack);
   useEffect(() => { selectedPackRef.current = selectedPack; }, [selectedPack]);
 
+  // speak → startListening → sendToAI → speak is a real cycle, not an accident
+  // of ordering: the tutor speaks, then listens, then answers, then speaks
+  // again. Each callback therefore referenced one declared below it, and React
+  // Compiler responded by refusing to optimise this component at all — the
+  // heaviest screen in the app, re-rendering on every interim speech result.
+  //
+  // Breaking the cycle at one point is enough. `speak` and `startListening`'s
+  // own restart path go through this ref; everything else can then be declared
+  // in call order.
+  const startListeningRef = useRef<() => void>(() => {});
+
   // Speak AI reply with the best available free neural voice
   const speak = useCallback((text: string) => {
     setPhase("speaking");
     speakText(text, {
       onStart: () => { setPhase("speaking"); setStatusText(lectureModeRef.current ? tRef.current("voiceTutor.speakAnytime") : tRef.current("voiceTutor.tapToInterrupt")); },
-      onEnd: () => { if (activeRef.current) startListening(); },
-      onError: () => { if (activeRef.current) startListening(); },
+      onEnd: () => { if (activeRef.current) startListeningRef.current(); },
+      onError: () => { if (activeRef.current) startListeningRef.current(); },
     });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // Send message to AI
   const sendToAI = useCallback(async (userText: string) => {
@@ -336,13 +336,32 @@ Topics to cover: ${topics}. Begin the lecture now.`;
     }
   }, [speak]);
 
+  // Auto-start lecture when the pack arrives. Lives below `sendToAI` rather
+  // than up with the other mount effects because it calls it — reading a
+  // `const` declared further down happens to work for a callback fired later,
+  // but it's the same hoisting hazard the compiler flags, and one reorder away
+  // from a TDZ crash on the first render.
+  useEffect(() => {
+    if (!isLectureMode || lectureStartedRef.current || packs.length === 0) return;
+    const pack = packs.find((p) => p.id === Number(urlPackId));
+    if (!pack) return;
+    lectureStartedRef.current = true;
+    setActive(true);
+    // Build lecture intro message
+    const topics = pack.flashcards.slice(0, 8).map((c) => c.question).join(", ");
+    const lecturePrompt = `You are giving a friendly, conversational voice lecture on "${pack.title}".
+Start the lecture now. Introduce the topic warmly, then teach the first concept clearly.
+After each concept, pause with "Go ahead and ask me anything, or say 'next' to continue."
+Keep each section short — 3-4 sentences max — since this is a real-time voice conversation.
+Topics to cover: ${topics}. Begin the lecture now.`;
+    sendToAI(lecturePrompt);
+  }, [packs]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Start continuous listening
   const startListening = useCallback(() => {
-    const w = window as any;
-    const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    if (!SR) { setStatusText(tRef.current("voiceTutor.notSupported")); return; }
+    const rec = createRecognition();
+    if (!rec) { setStatusText(tRef.current("voiceTutor.notSupported")); return; }
 
-    const rec = new SR();
     // The tutor answers in the user's language, so it has to listen in it too.
     rec.lang = speechLang(locale);
     rec.continuous = false;
@@ -355,7 +374,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       setTranscript("");
     };
 
-    rec.onresult = (e: any) => {
+    rec.onresult = (e: SpeechRecognitionEvent) => {
       const isFinal = e.results[e.results.length - 1].isFinal;
       const text = e.results[e.results.length - 1][0].transcript;
       setTranscript(text);
@@ -375,13 +394,13 @@ Topics to cover: ${topics}. Begin the lecture now.`;
     rec.onend = () => {
       if (activeRef.current && phaseRef.current === "listening") {
         // Restart if no result came in
-        startListening();
+        startListeningRef.current();
       }
     };
 
-    rec.onerror = (e: any) => {
+    rec.onerror = (e: SpeechRecognitionErrorEvent) => {
       if (e.error === "no-speech" && activeRef.current) {
-        startListening();
+        startListeningRef.current();
       } else {
         setStatusText(tRef.current("voiceTutor.micError"));
         setPhase("idle");
@@ -391,6 +410,8 @@ Topics to cover: ${topics}. Begin the lecture now.`;
     recognitionRef.current = rec;
     try { rec.start(); } catch { /* already started */ }
   }, [sendToAI, locale]);
+
+  useEffect(() => { startListeningRef.current = startListening; }, [startListening]);
 
   // Toggle session on/off
   const toggleSession = useCallback(() => {

@@ -13,6 +13,30 @@ const ThemeContext = createContext<ThemeCtx>({
   setTheme: () => {},
 });
 
+/**
+ * Swaps the favicon to the active theme's logo. Module scope, not a closure
+ * inside ThemeProvider: it touches nothing from the component, and as a nested
+ * function declaration it was being read by the mount effect above its own
+ * declaration — legal by hoisting, but a temporal-dead-zone crash one reorder
+ * away, and enough for React Compiler to flag the component.
+ */
+function applyFavicon(t: ThemeName) {
+  try {
+    const logo = `/${THEMES[t].logo}?v=${Date.now()}`;
+    const existing = document.getElementById("app-favicon") as HTMLLinkElement | null;
+    if (existing) {
+      existing.href = logo;
+    } else {
+      const link = document.createElement("link");
+      link.id = "app-favicon";
+      link.rel = "icon";
+      link.type = "image/png";
+      link.href = logo;
+      document.head.appendChild(link);
+    }
+  } catch {}
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeName>("forest");
 
@@ -29,23 +53,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       // localStorage not available (incognito, etc.)
     }
   }, []);
-
-  function applyFavicon(t: ThemeName) {
-    try {
-      const logo = `/${THEMES[t].logo}?v=${Date.now()}`;
-      const existing = document.getElementById("app-favicon") as HTMLLinkElement | null;
-      if (existing) {
-        existing.href = logo;
-      } else {
-        const link = document.createElement("link");
-        link.id = "app-favicon";
-        link.rel = "icon";
-        link.type = "image/png";
-        link.href = logo;
-        document.head.appendChild(link);
-      }
-    } catch {}
-  }
 
   function setTheme(t: ThemeName) {
     setThemeState(t);

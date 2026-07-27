@@ -8,6 +8,13 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
+import {
+  createRecognition,
+  speechRecognitionSupported,
+  type SpeechRecognitionLike,
+  type SpeechRecognitionEvent,
+  type SpeechRecognitionErrorEvent,
+} from "@/lib/speech-recognition";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -38,7 +45,7 @@ export default function LiveNotesPage() {
   const [supported, setSupported] = useState(true);
   const [reconnecting, setReconnecting] = useState(false);
   const [restored, setRestored] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const transcriptRef = useRef("");
   // Intent to keep recording. State can't be read from the recognition event
@@ -49,7 +56,7 @@ export default function LiveNotesPage() {
   const lastResultAtRef = useRef(0);
 
   useEffect(() => {
-    if (!("webkitSpeechRecognition" in window) && !("SpeechRecognition" in window)) {
+    if (!speechRecognitionSupported()) {
       setSupported(false);
     }
     // A lecture is 50 minutes of unrepeatable audio; a refresh or a crashed tab
@@ -84,16 +91,14 @@ export default function LiveNotesPage() {
    * run again.
    */
   function openRecognition() {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
+    const recognition = createRecognition();
+    if (!recognition) return;
 
-    const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = speechLang(locale);
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: SpeechRecognitionEvent) => {
       lastResultAtRef.current = Date.now();
       setReconnecting(false);
       let interim = "";
@@ -114,8 +119,8 @@ export default function LiveNotesPage() {
       setInterimTranscript(interim);
     };
 
-    recognition.onerror = (event: any) => {
-      const code: string = event?.error ?? "";
+    recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+      const code = event?.error ?? "";
       // Only a permission problem is genuinely fatal. "no-speech" fires during
       // any quiet stretch of a lecture, and "aborted"/"network" recover on
       // restart — treating those as fatal is what used to end the recording
