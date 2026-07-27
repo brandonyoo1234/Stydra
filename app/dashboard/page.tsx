@@ -53,6 +53,7 @@ export default function Dashboard() {
   const [cardProgress, setCardProgress] = useState<CardProgress[]>([]);
   const [settingExam, setSettingExam] = useState<number | null>(null);
   const [examInput, setExamInput] = useState("");
+  const [examError, setExamError] = useState<number | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [hoveredExam, setHoveredExam] = useState<number | null>(null);
   const [sharedPacks, setSharedPacks] = useState<Pack[]>([]);
@@ -124,10 +125,16 @@ export default function Dashboard() {
   async function saveExamDate(packId: number) {
     if (!examInput || !userId) return;
     const existing = examDates.find((e) => e.pack_id === packId);
-    if (existing) {
-      await supabase.from("exam_dates").update({ exam_date: examInput }).eq("pack_id", packId).eq("user_id", userId);
-    } else {
-      await supabase.from("exam_dates").insert({ user_id: userId, pack_id: packId, exam_date: examInput });
+    setExamError(null);
+    // The error was discarded, so the countdown appeared on the card and then
+    // vanished on the next load — and the exam-reminder cron never knew about
+    // the date at all.
+    const { error } = existing
+      ? await supabase.from("exam_dates").update({ exam_date: examInput }).eq("pack_id", packId).eq("user_id", userId)
+      : await supabase.from("exam_dates").insert({ user_id: userId, pack_id: packId, exam_date: examInput });
+    if (error) {
+      setExamError(packId);
+      return;
     }
     setExamDates((prev) => {
       const f = prev.filter((e) => e.pack_id !== packId);
@@ -633,6 +640,10 @@ export default function Dashboard() {
 
                 <div className="pt-2" style={{ borderTop: `1px solid ${S.border}` }}>
                   {settingExam === pack.id ? (
+                    <div>
+                    {examError === pack.id && (
+                      <p role="alert" className="mb-2 text-xs" style={{ color: "#F87171" }}>{t("dashboard.examDateFailed")}</p>
+                    )}
                     <div className="flex gap-2">
                       <input type="date" value={examInput} aria-label={t("common.examDate")}
                         onChange={(e) => setExamInput(e.target.value)}
@@ -648,6 +659,7 @@ export default function Dashboard() {
                         style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                         ✕
                       </button>
+                    </div>
                     </div>
                   ) : (
                     <button

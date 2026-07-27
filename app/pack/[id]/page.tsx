@@ -517,6 +517,10 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [saving, setSaving] = useState(false);
+  // One banner for "the database refused a write". Distinct from the study-plan
+  // and generation errors because this one means the user's own edits or
+  // progress didn't persist, which is worth interrupting them for.
+  const [writeError, setWriteError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [cardProgress, setCardProgress] = useState<CardProgress[]>([]);
   const [title, setTitle] = useState("");
@@ -599,16 +603,20 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
     const reviewCount = existing ? existing.review_count + 1 : 1;
     const nextReview = getNextReviewDate(ease, reviewCount);
 
-    if (existing) {
-      await supabase.from("card_progress")
-        .update({ ease, review_count: reviewCount, next_review: nextReview })
-        .eq("user_id", userId).eq("pack_id", id).eq("card_index", cardIndex);
-    } else {
-      await supabase.from("card_progress").insert({
-        user_id: userId, pack_id: parseInt(id),
-        card_index: cardIndex, ease, review_count: reviewCount, next_review: nextReview,
-      });
-    }
+    // The rating is applied to local state either way — interrupting a study
+    // session over a failed write would be worse than a stale count. But it
+    // does get surfaced, because the whole point of rating a card is that the
+    // scheduler remembers it, and silently forgetting looks like the spaced
+    // repetition simply doesn't work.
+    const { error } = existing
+      ? await supabase.from("card_progress")
+          .update({ ease, review_count: reviewCount, next_review: nextReview })
+          .eq("user_id", userId).eq("pack_id", id).eq("card_index", cardIndex)
+      : await supabase.from("card_progress").insert({
+          user_id: userId, pack_id: parseInt(id),
+          card_index: cardIndex, ease, review_count: reviewCount, next_review: nextReview,
+        });
+    if (error) setWriteError(t("pack.progressNotSaved"));
 
     setCardProgress((prev) => {
       const filtered = prev.filter((p) => p.card_index !== cardIndex);
@@ -622,11 +630,15 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   async function saveExamDateHere() {
     if (!examInputHere || !userId) return;
     const existing = examDate !== null;
-    if (existing) {
-      await supabase.from("exam_dates").update({ exam_date: examInputHere })
-        .eq("user_id", userId).eq("pack_id", id);
-    } else {
-      await supabase.from("exam_dates").insert({ user_id: userId, pack_id: parseInt(id), exam_date: examInputHere });
+    const { error } = existing
+      ? await supabase.from("exam_dates").update({ exam_date: examInputHere })
+          .eq("user_id", userId).eq("pack_id", id)
+      : await supabase.from("exam_dates").insert({ user_id: userId, pack_id: parseInt(id), exam_date: examInputHere });
+    if (error) {
+      // The countdown and the study plan both read this date, so showing it as
+      // set when it wasn't stored means both quietly disappear on reload.
+      setWriteError(t("pack.examDateFailed"));
+      return;
     }
     setExamDate(examInputHere);
     setSettingExamHere(false);
@@ -674,18 +686,47 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   // ── Edit / share ────────────────────────────────────────────────
   async function saveEdits() {
     setSaving(true);
-    await supabase.from("packs").update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards }).eq("id", id);
-    setSaving(false);
-    setEditMode(false);
+    setWriteError(null);
+    try {
+      // Staying in edit mode on failure is the point: leaving it would drop the
+      // user back to the saved copy and their rewritten cards would be gone
+      // with no way to recover them. The old code closed the editor
+      // unconditionally and reported nothing.
+      const { error } = await supabase.from("packs")
+        .update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards })
+        .eq("id", id);
+      if (error) {
+        setWriteError(t("pack.saveFailed"));
+        return;
+      }
+      setEditMode(false);
+    } catch {
+      setWriteError(t("pack.saveFailed"));
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function generateShareLink() {
     if (!pack) return;
     setSharing(true);
+    setWriteError(null);
     const shareId = Math.random().toString(36).substring(2, 10);
-    await supabase.from("packs").update({ share_id: shareId }).eq("id", pack.id);
-    setShareUrl(`${window.location.origin}/share/${shareId}`);
-    setSharing(false);
+    try {
+      // shareId is generated locally, so showing the URL without checking the
+      // write handed out links to /share/<id> that nothing resolves — the
+      // recipient saw "pack not found" and the sharer had no idea why.
+      const { error } = await supabase.from("packs").update({ share_id: shareId }).eq("id", pack.id);
+      if (error) {
+        setWriteError(t("pack.shareFailed"));
+        return;
+      }
+      setShareUrl(`${window.location.origin}/share/${shareId}`);
+    } catch {
+      setWriteError(t("pack.shareFailed"));
+    } finally {
+      setSharing(false);
+    }
   }
 
   function copyLink() {
@@ -698,13 +739,22 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   async function generateInviteLink() {
     if (!userId) return;
     setInviteLoading(true);
-    const { data } = await supabase
-      .from("pack_invites")
-      .insert({ pack_id: parseInt(id), created_by: userId })
-      .select("token")
-      .single();
-    if (data?.token) setInviteUrl(`${window.location.origin}/invite/${data.token}`);
-    setInviteLoading(false);
+    setWriteError(null);
+    try {
+      const { data } = await supabase
+        .from("pack_invites")
+        .insert({ pack_id: parseInt(id), created_by: userId })
+        .select("token")
+        .single();
+      // No token means no invite. Without the else the button just stopped
+      // spinning and produced nothing, which reads as a dead button.
+      if (data?.token) setInviteUrl(`${window.location.origin}/invite/${data.token}`);
+      else setWriteError(t("pack.inviteFailed"));
+    } catch {
+      setWriteError(t("pack.inviteFailed"));
+    } finally {
+      setInviteLoading(false);
+    }
   }
 
   function copyInviteLink() {
@@ -728,6 +778,23 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+      {/* A failed write has to be visible from inside the study and recall
+          overlays too — they're fixed z-50 and cover the page — so this sits
+          above them rather than inside <main>. */}
+      {writeError && (
+        <div role="alert" className="fixed inset-x-0 top-0 z-[60] flex items-start justify-center px-4 pt-4">
+          <div className="flex max-w-md items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-lg" style={{
+            background: "color-mix(in srgb, #F87171 14%, var(--surface))",
+            border: "1px solid color-mix(in srgb, #F87171 45%, var(--surface))",
+            color: "#F87171",
+          }}>
+            <span className="flex-1">{writeError}</span>
+            <button onClick={() => setWriteError(null)} aria-label={t("common.close")}
+              className="shrink-0 font-medium opacity-70 transition hover:opacity-100">✕</button>
+          </div>
+        </div>
+      )}
+
       {/* Study modes */}
       {studyMode && flashcards.length > 0 && (
         <StudyMode

@@ -62,11 +62,18 @@ function Onboarding() {
       return;
     }
 
-    // Save profile
-    await supabase.from("profiles").upsert({
+    // Save profile. The error used to be discarded, so a failed upsert still
+    // advanced the user out of onboarding — and they arrived in the app with no
+    // username, which is what the leaderboard and friend search look you up by.
+    const { error: upsertError } = await supabase.from("profiles").upsert({
       user_id: userId,
       username: username.trim(),
     });
+    if (upsertError) {
+      setError(t("onboarding.saveFailed"));
+      setSaving(false);
+      return;
+    }
 
     setSaving(false);
     if (next) {

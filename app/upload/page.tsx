@@ -273,9 +273,20 @@ export default function UploadPage() {
     setStreaming(false);
   }
 
+  // Autosave on blur / on closing an inline editor. Surfacing the failure
+  // matters more here than anywhere else in the app: there is no Save button to
+  // press again, so a silently dropped write means the user's rewritten card is
+  // gone the moment they navigate away and they never had a hint.
   async function saveEdits() {
     if (!packId) return;
-    await supabase.from("packs").update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards }).eq("id", packId);
+    try {
+      const { error: updateError } = await supabase.from("packs")
+        .update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards })
+        .eq("id", packId);
+      if (updateError) setError(t("upload.editSaveFailed"));
+    } catch {
+      setError(t("upload.editSaveFailed"));
+    }
   }
 
   // Re-attempt saving the currently-shown pack (used by the "couldn't save"

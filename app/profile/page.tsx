@@ -44,6 +44,7 @@ export default function ProfilePage() {
   const [username, setUsername] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [editingUsername, setEditingUsername] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [newUsername, setNewUsername] = useState("");
   const [packs, setPacks] = useState(0);
   const [totalCards, setTotalCards] = useState(0);
@@ -121,37 +122,56 @@ export default function ProfilePage() {
       .eq("user_id", userId)
       .single();
 
-    if (existing) {
-      await supabase
-        .from("profiles")
-        .update({ username: newUsername.trim() })
-        .eq("user_id", userId);
-    } else {
-      await supabase
-        .from("profiles")
-        .insert({ user_id: userId, username: newUsername.trim() });
+    try {
+      // Both branches' errors were discarded, so a lost race on the username
+      // unique index — or RLS, or being offline — still closed the editor and
+      // showed a name the database never accepted.
+      const { error } = existing
+        ? await supabase.from("profiles").update({ username: newUsername.trim() }).eq("user_id", userId)
+        : await supabase.from("profiles").insert({ user_id: userId, username: newUsername.trim() });
+      if (error) {
+        setSaveError(t("profile.saveFailed"));
+        return;
+      }
+      setUsername(newUsername.trim());
+      setEditingUsername(false);
+    } catch {
+      setSaveError(t("profile.saveFailed"));
+    } finally {
+      // Without this the Save button stays disabled until a reload.
+      setSaving(false);
     }
-
-    setUsername(newUsername.trim());
-    setEditingUsername(false);
-    setSaving(false);
   }
 
   async function uploadAvatar(file: File) {
     if (!userId) return;
     const ext = file.name.split(".").pop();
     const path = `${userId}.${ext}`;
-    await supabase.storage.from("avatars").upload(path, file, { upsert: true });
-    const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-    const url = data.publicUrl;
+    setSaveError(null);
+    try {
+      // getPublicUrl builds a URL from the path whether or not the object
+      // exists, so skipping this check saved a link to a file that isn't there
+      // and left the avatar permanently broken.
+      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      if (uploadError) {
+        setSaveError(t("profile.avatarFailed"));
+        return;
+      }
+      const { data } = supabase.storage.from("avatars").getPublicUrl(path);
+      const url = data.publicUrl;
 
-    const { data: existing } = await supabase.from("profiles").select("id").eq("user_id", userId).single();
-    if (existing) {
-      await supabase.from("profiles").update({ avatar_url: url }).eq("user_id", userId);
-    } else {
-      await supabase.from("profiles").insert({ user_id: userId, avatar_url: url });
+      const { data: existing } = await supabase.from("profiles").select("id").eq("user_id", userId).single();
+      const { error } = existing
+        ? await supabase.from("profiles").update({ avatar_url: url }).eq("user_id", userId)
+        : await supabase.from("profiles").insert({ user_id: userId, avatar_url: url });
+      if (error) {
+        setSaveError(t("profile.avatarFailed"));
+        return;
+      }
+      setAvatarUrl(url);
+    } catch {
+      setSaveError(t("profile.avatarFailed"));
     }
-    setAvatarUrl(url);
   }
 
   const level = getLevel(xp);
@@ -187,7 +207,11 @@ export default function ProfilePage() {
               <p className="text-xs mb-3 cursor-pointer" style={{ color: S.muted }}
                 onClick={() => fileRef.current?.click()}>{t("profile.clickToChangePhoto")}</p>
               <input ref={fileRef} type="file" accept="image/*" className="hidden"
-                onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadAvatar(file); }} />
+                onChange={(e) => { const file = e.target.files?.[0]; if (file) { setSaveError(null); void uploadAvatar(file); } }} />
+
+              {saveError && (
+                <p role="alert" className="mb-3 text-xs" style={{ color: "#F87171" }}>{saveError}</p>
+              )}
 
               {editingUsername ? (
                 <div className="flex items-center justify-center gap-2 mt-2">

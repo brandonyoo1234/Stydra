@@ -31,6 +31,7 @@ export default function FriendsPage() {
   const [searchResults, setSearchResults] = useState<{ user_id: string; username: string; avatar_url: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [tab, setTab] = useState<"friends" | "requests" | "search">("friends");
   const [plan, setPlan] = useState<string | null>(null);
 
@@ -78,19 +79,28 @@ export default function FriendsPage() {
     setSearching(false);
   }
 
+  // Each of these reloads from the server afterwards, so the list can't show a
+  // change that didn't happen — but without surfacing the error the button just
+  // appears to do nothing at all, which is indistinguishable from a dead UI.
   async function sendRequest(toUserId: string) {
     if (!userId) return;
-    await supabase.from("friends").insert({ user_id: userId, friend_id: toUserId, status: "pending" });
+    setActionError(null);
+    const { error } = await supabase.from("friends").insert({ user_id: userId, friend_id: toUserId, status: "pending" });
+    if (error) setActionError(t("friends.requestFailed"));
     await loadFriends(userId);
   }
 
   async function acceptRequest(friendRowId: number) {
-    await supabase.from("friends").update({ status: "accepted" }).eq("id", friendRowId);
+    setActionError(null);
+    const { error } = await supabase.from("friends").update({ status: "accepted" }).eq("id", friendRowId);
+    if (error) setActionError(t("friends.actionFailed"));
     if (userId) await loadFriends(userId);
   }
 
   async function removeFriend(friendRowId: number) {
-    await supabase.from("friends").delete().eq("id", friendRowId);
+    setActionError(null);
+    const { error } = await supabase.from("friends").delete().eq("id", friendRowId);
+    if (error) setActionError(t("friends.actionFailed"));
     if (userId) await loadFriends(userId);
   }
 
@@ -160,6 +170,14 @@ export default function FriendsPage() {
         <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
           <h1 className="text-3xl font-semibold tracking-tight">{t("friends.title")}</h1>
           <p className="mt-2" style={{ color: S.muted }}>{t("friends.subtitle")}</p>
+
+          {actionError && (
+            <p role="alert" className="mt-4 rounded-2xl px-4 py-3 text-sm" style={{
+              background: "color-mix(in srgb, #F87171 10%, var(--bg))",
+              border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
+              color: "#F87171",
+            }}>{actionError}</p>
+          )}
 
           <div className="mt-8 flex gap-2">
             {([
