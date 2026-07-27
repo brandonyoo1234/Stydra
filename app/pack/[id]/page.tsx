@@ -30,6 +30,8 @@ type Pack = {
   key_concepts: KeyConcept[];
   flashcards: Flashcard[];
   share_id: string | null;
+  /** Read to decide whether this viewer owns the pack or was invited to it. */
+  user_id: string;
 };
 
 type CardProgress = {
@@ -506,8 +508,30 @@ function StudyPlanText({ plan }: { plan: string }) {
 }
 
 /* ── Main page ─────────────────────────────────────────────────── */
+/**
+ * Keyed on the pack id so that a change of id rebuilds the screen rather than
+ * re-running the load effect inside the state the last pack left behind.
+ *
+ * Nothing links one pack page straight to another today, so this is a trap
+ * rather than a live bug — but it's a trap with the app's whole study screen
+ * in it. Below are twenty-odd useStates, and the load effect overwrites only
+ * the ones it sets unconditionally: `examDate`, `shareUrl` and `studyPlan` are
+ * each written behind an `if` or not written at all. The first "next pack" or
+ * "related packs" link anyone adds makes pack 2 show pack 1's exam countdown,
+ * pack 1's study plan, and pack 1's public share URL — the last of which the
+ * copy button would then hand out.
+ *
+ * A key rather than a reset-everything effect, because a key can't fall out of
+ * date: the twenty-fifth piece of state someone adds is covered for free, and
+ * the old instance's in-flight queries resolve against a component that no
+ * longer exists instead of overwriting the new one's.
+ */
 export default function PackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  return <PackScreen key={id} id={id} />;
+}
+
+function PackScreen({ id }: { id: string }) {
   const { locale, t } = useI18n();
   const [pack, setPack] = useState<Pack | null>(null);
   const [loading, setLoading] = useState(true);
@@ -566,7 +590,14 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {
     async function loadPack() {
-      const { data } = await supabase.from("packs").select("*").eq("id", id).single();
+      const { data } = await supabase
+        .from("packs")
+        // user_id is named because ownership is decided from it below. It was
+        // already in this row under "*", and the page fetched the same row a
+        // second time to read it — two round-trips for one answer.
+        .select("id, title, study_guide, key_concepts, flashcards, share_id, user_id")
+        .eq("id", id)
+        .single();
       if (data) {
         setPack(data);
         setTitle(data.title);
@@ -600,9 +631,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
         if (examRes.data?.[0]) setExamDate(examRes.data[0].exam_date);
         setMemberCount(membersRes.count ?? 0);
 
-        // Determine ownership after pack data is available
-        const { data: packCheck } = await supabase.from("packs").select("user_id").eq("id", id).single();
-        setIsOwner(packCheck?.user_id === userData.user.id);
+        setIsOwner(data?.user_id === userData.user.id);
       }
 
       setLoading(false);

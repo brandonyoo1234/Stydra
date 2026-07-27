@@ -85,7 +85,9 @@ export default function PodcastPage() {
 
       const { data } = await supabase
         .from("packs")
-        .select("*")
+        // Exactly the Pack type above: the recap is built from these three
+        // lists and nothing else on the row is read.
+        .select("id, title, study_guide, key_concepts, flashcards")
         .eq("user_id", userData.user.id)
         .order("created_at", { ascending: false });
       setPacks(data ?? []);

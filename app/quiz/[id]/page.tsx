@@ -18,8 +18,16 @@ type Pack = {
   flashcards: { question: string; answer: string }[];
 };
 
+/** Keyed on the pack id for the reason app/pack/[id]/page.tsx is: `questions`,
+ *  `answers`, `current` and `finished` all survive a param change, so the same
+ *  component reached with a new id would open on the previous quiz's results
+ *  screen. Latent today — nothing links quiz to quiz — and free to close. */
 export default function QuizPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  return <QuizScreen key={id} id={id} />;
+}
+
+function QuizScreen({ id }: { id: string }) {
   const { locale, t } = useI18n();
   const [pack, setPack] = useState<Pack | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -36,7 +44,14 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
 
   useEffect(() => {
     async function loadPack() {
-      const { data } = await supabase.from("packs").select("*").eq("id", id).single();
+      // Exactly the Pack type above. "*" also pulled study_guide and
+      // key_concepts — the two largest columns on the row — and the quiz is
+      // built from the flashcards alone.
+      const { data } = await supabase
+        .from("packs")
+        .select("id, title, flashcards")
+        .eq("id", id)
+        .single();
       if (data) setPack(data);
       setLoading(false);
     }
