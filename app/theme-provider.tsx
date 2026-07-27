@@ -44,7 +44,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         link.href = logo;
         document.head.appendChild(link);
       }
-    } catch (_) {}
+    } catch {}
   }
 
   function setTheme(t: ThemeName) {

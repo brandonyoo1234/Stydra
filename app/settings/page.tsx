@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
@@ -66,7 +65,9 @@ export default function SettingsPage() {
       setLoading(false);
     }
     load();
-  }, []);
+    // `router` is a stable identity in the App Router, so listing it keeps this
+    // a mount-only load while satisfying the exhaustive-deps check.
+  }, [router]);
 
   async function updateEmail() {
     if (!newEmail || newEmail === email) return;
@@ -237,6 +238,7 @@ export default function SettingsPage() {
             <div className="h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl cursor-pointer"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}
               onClick={() => fileRef.current?.click()}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
               {avatarUrl ? <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" /> : "🎓"}
             </div>
             <div>

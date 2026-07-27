@@ -380,6 +380,13 @@ const si: Dictionary = {
     sharedWithMe: "මා සමඟ බෙදාගත්",
     sharedBadge: "බෙදාගත්",
   },
+  errors: {
+    title: "යම් දෙයක් වැරදී ගියා.",
+    body: "Stydra හි අනපේක්ෂිත දෝෂයක් ඇති විය. ඔබේ පැක් සහ ප්‍රගතිය සේවාදායකයේ සුරැකී ඇත — කිසිවක් නැති වී නැත.",
+    retry: "නැවත උත්සාහ කරන්න",
+    myPacks: "මගේ පැක්",
+    reference: "යොමුව",
+  },
   settings: {
     title: "සැකසුම්",
     backToProfile: "← පැතිකඩ",

@@ -525,8 +525,8 @@ const NAV_ITEMS = [
 ];
 
 function BottomNav({
-  loggedIn, plan, onTutorOpen,
-}: { loggedIn: boolean; plan: string; onTutorOpen: () => void }) {
+  loggedIn, plan,
+}: { loggedIn: boolean; plan: string }) {
   const pathname = usePathname();
   if (!loggedIn) return null;
 
@@ -626,7 +626,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {/* Mobile bottom sheet */}
       {splash !== "show" && showSidebar && <MobileAISheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} />}
       {/* Mobile bottom nav */}
-      {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} onTutorOpen={() => setMobileSheetOpen(true)} />}
+      {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} />}
       {/* Mobile install banner (self-hides on desktop, standalone, or after dismiss) */}
       {splash === "done" && <InstallPrompt />}
       {/* Desktop: floating theme picker, top-right */}

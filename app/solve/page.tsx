@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useState, useRef } from "react";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
@@ -234,6 +233,7 @@ export default function SolvePage() {
         {image && !hint && (
           <div className="space-y-4">
             <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${S.border}` }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL from the user's camera; next/image cannot optimize data URLs. */}
               <img src={`data:${mimeType};base64,${image}`} alt="Problem" className="w-full object-contain max-h-96" />
             </div>
             <div className="flex gap-3">
@@ -269,6 +269,7 @@ export default function SolvePage() {
           <div className="space-y-4">
             {/* Image thumbnail */}
             <div className="rounded-2xl overflow-hidden h-32" style={{ border: `1px solid ${S.border}` }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL; see above. */}
               <img src={`data:${mimeType};base64,${image}`} alt="Problem" className="w-full h-full object-cover" />
             </div>
 

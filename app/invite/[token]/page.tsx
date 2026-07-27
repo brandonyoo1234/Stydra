@@ -142,7 +142,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           return (
           <div className="text-center mt-8">
             <div className="text-5xl mb-5">📚</div>
-            <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>You've been invited to study</p>
+            <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>You&rsquo;ve been invited to study</p>
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
               {pack.title}
             </h1>
@@ -193,7 +193,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
                 </button>
                 {!userId && (
                   <p className="text-xs text-center" style={{ color: S.muted }}>
-                    You'll be redirected back here after signing in
+                    You&rsquo;ll be redirected back here after signing in
                   </p>
                 )}
               </div>

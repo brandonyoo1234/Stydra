@@ -85,6 +85,7 @@ export function InstallPrompt() {
       role="dialog"
       aria-label="Install Stydra"
     >
+      {/* eslint-disable-next-line @next/next/no-img-element -- fixed 40px local icon in a transient banner; next/image adds no value at this size. */}
       <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl shrink-0" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold" style={{ color: S.text }}>Get the app</p>

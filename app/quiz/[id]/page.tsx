@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useState, useEffect, use } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";
@@ -210,7 +209,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
 
                 let borderColor: string = S.border;
                 let bgColor: string = S.surface;
-                let textColor: string = S.text;
+                const textColor: string = S.text;
 
                 if (showResult) {
                   if (isCorrect) { borderColor = S.primary; bgColor = "color-mix(in srgb, var(--primary) 12%, var(--bg))"; }

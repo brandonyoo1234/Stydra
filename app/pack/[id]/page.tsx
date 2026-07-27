@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useState, useEffect, useCallback, use } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { getAuthHeaders } from "@/lib/supabase";

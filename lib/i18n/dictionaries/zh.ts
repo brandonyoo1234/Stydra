@@ -380,6 +380,13 @@ const zh: Dictionary = {
     sharedWithMe: "共享给我的",
     sharedBadge: "共享",
   },
+  errors: {
+    title: "出了点问题。",
+    body: "Stydra 遇到了意外错误。你的学习包和进度已保存在服务器上，没有任何内容丢失。",
+    retry: "重试",
+    myPacks: "我的学习包",
+    reference: "参考编号",
+  },
   settings: {
     title: "设置",
     backToProfile: "← 个人资料",

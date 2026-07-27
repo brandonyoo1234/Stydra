@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
@@ -45,14 +44,12 @@ export default function LeaderboardPage() {
   const lvlName = (i: number) => t(`profile.${LEVEL_KEYS[i] ?? "lvlCurious"}`);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
       const myId = userData.user.id;
-      setCurrentUserId(myId);
 
       // Get my friends
       const { data: friendRows } = await supabase
@@ -176,6 +173,7 @@ export default function LeaderboardPage() {
                   <div className="h-12 w-12 rounded-full flex items-center justify-center overflow-hidden shrink-0 text-xl"
                     style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${entry.isYou ? S.primary : S.border}` }}>
                     {entry.avatar_url
+                      // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; next/image would need remotePatterns and would hard-fail (400) on any unlisted host, breaking the avatar entirely.
                       ? <img src={entry.avatar_url} alt={entry.username} className="h-full w-full object-cover" />
                       : "🎓"}
                   </div>

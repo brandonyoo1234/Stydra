@@ -380,6 +380,13 @@ const hi: Dictionary = {
     sharedWithMe: "मेरे साथ साझा",
     sharedBadge: "साझा",
   },
+  errors: {
+    title: "कुछ गलत हो गया।",
+    body: "Stydra में एक अप्रत्याशित त्रुटि आई। आपके पैक और आपकी प्रगति सर्वर पर सुरक्षित हैं — कुछ भी नहीं खोया।",
+    retry: "फिर से कोशिश करें",
+    myPacks: "मेरे पैक",
+    reference: "संदर्भ",
+  },
   settings: {
     title: "सेटिंग्स",
     backToProfile: "← प्रोफ़ाइल",

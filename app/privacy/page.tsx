@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
 import { NavLogo } from "@/components/NavLogo";
 import { CopyEmailDelegate } from "@/components/CopyEmail";
 

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 import UpgradeWall from "@/components/UpgradeWall";
@@ -102,6 +101,7 @@ export default function FriendsPage() {
   const Avatar = ({ url, name }: { url: string; name: string }) => (
     <div className="h-10 w-10 rounded-full flex items-center justify-center overflow-hidden text-lg shrink-0"
       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
       {url ? <img src={url} alt={name} className="h-full w-full object-cover" /> : "🎓"}
     </div>
   );

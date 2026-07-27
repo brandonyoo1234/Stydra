@@ -198,7 +198,6 @@ function VoiceTutorInner() {
   const [plan, setPlan] = useState("free");
   const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
-  const [lastReply, setLastReply] = useState("");
   const [statusText, setStatusText] = useState(isLectureMode ? t("voiceTutor.startingLecture") : t("voiceTutor.tapToStart"));
   const [active, setActive] = useState(false);
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
@@ -208,10 +207,33 @@ function VoiceTutorInner() {
   const recognitionRef = useRef<any>(null);
   const activeRef = useRef(false);
   const phaseRef = useRef<Phase>("idle");
+  // `speak`/`sendToAI` are intentionally stable ([] deps) because the speech
+  // callbacks capture them for the lifetime of an utterance — but that also
+  // froze `t` at first render, so switching language mid-session left every
+  // status string in the old language. Mirror it into a ref like phase/active.
+  const tRef = useRef(t);
+  const lectureModeRef = useRef(isLectureMode);
+  // Same staleness bug, but with teeth: `sendToAI` sent a frozen `locale` to
+  // /api/chat, so after switching language the tutor kept answering in the old
+  // one for the rest of the session.
+  const localeRef = useRef(locale);
 
   // Keep phaseRef in sync
   useEffect(() => { phaseRef.current = phase; }, [phase]);
   useEffect(() => { activeRef.current = active; }, [active]);
+  useEffect(() => { tRef.current = t; }, [t]);
+  useEffect(() => { lectureModeRef.current = isLectureMode; }, [isLectureMode]);
+  useEffect(() => { localeRef.current = locale; }, [locale]);
+
+  // `statusText`'s initial value is computed once, during the first render —
+  // which happens BEFORE LanguageProvider has read the saved locale out of
+  // localStorage. So a Sinhala user's idle prompt rendered in English. Re-derive
+  // it whenever the language changes, but only while idle, so this never stomps
+  // on a live "Listening…"/"Thinking…" status mid-session.
+  useEffect(() => {
+    if (active || phase !== "idle") return;
+    setStatusText(isLectureMode ? t("voiceTutor.startingLecture") : t("voiceTutor.tapToStart"));
+  }, [t, isLectureMode, active, phase]);
 
   // Stop all audio + mic when leaving the page (unmount)
   useEffect(() => {
@@ -268,18 +290,19 @@ Topics to cover: ${topics}. Begin the lecture now.`;
   }, [packs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectedPack = packs.find((p) => p.id === selectedPackId) ?? null;
-
-  // Stop AI speaking + restart listening
-  const stopSpeaking = useCallback(() => {
-    window.speechSynthesis?.cancel();
-    setPhase("idle");
-  }, []);
+  // `selectedPack` is derived, so it gets a fresh identity on every render.
+  // Listing it as a dep made `sendToAI` — and therefore `startListening`,
+  // `toggleSession` and `handleOrbClick` — rebuild every render, which defeated
+  // the memoization and churned the SpeechRecognition handlers. Read it through
+  // a ref at call time instead: stable identity, and always the current pack.
+  const selectedPackRef = useRef(selectedPack);
+  useEffect(() => { selectedPackRef.current = selectedPack; }, [selectedPack]);
 
   // Speak AI reply with the best available free neural voice
   const speak = useCallback((text: string) => {
     setPhase("speaking");
     speakText(text, {
-      onStart: () => { setPhase("speaking"); setStatusText(isLectureMode ? t("voiceTutor.speakAnytime") : t("voiceTutor.tapToInterrupt")); },
+      onStart: () => { setPhase("speaking"); setStatusText(lectureModeRef.current ? tRef.current("voiceTutor.speakAnytime") : tRef.current("voiceTutor.tapToInterrupt")); },
       onEnd: () => { if (activeRef.current) startListening(); },
       onError: () => { if (activeRef.current) startListening(); },
     });
@@ -288,7 +311,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
   // Send message to AI
   const sendToAI = useCallback(async (userText: string) => {
     setPhase("thinking");
-    setStatusText(t("voiceTutor.thinking"));
+    setStatusText(tRef.current("voiceTutor.thinking"));
     setMessages((prev) => [...prev, { role: "user", content: userText }]);
     try {
       const headers = await getAuthHeaders();
@@ -297,28 +320,27 @@ Topics to cover: ${topics}. Begin the lecture now.`;
         headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({
           message: userText,
-          packs: selectedPack ? [selectedPack] : [],
+          packs: selectedPackRef.current ? [selectedPackRef.current] : [],
           voiceMode: true,
-          lectureMode: isLectureMode,
-          language: locale,
+          lectureMode: lectureModeRef.current,
+          language: localeRef.current,
         }),
       });
       const data = await res.json();
-      const reply = data.reply ?? t("voiceTutor.noResponse");
-      setLastReply(reply);
+      const reply = data.reply ?? tRef.current("voiceTutor.noResponse");
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       speak(reply);
     } catch {
       setPhase("idle");
-      setStatusText(t("voiceTutor.wentWrong"));
+      setStatusText(tRef.current("voiceTutor.wentWrong"));
     }
-  }, [selectedPack, speak]);
+  }, [speak]);
 
   // Start continuous listening
   const startListening = useCallback(() => {
     const w = window as any;
     const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    if (!SR) { setStatusText(t("voiceTutor.notSupported")); return; }
+    if (!SR) { setStatusText(tRef.current("voiceTutor.notSupported")); return; }
 
     const rec = new SR();
     // The tutor answers in the user's language, so it has to listen in it too.
@@ -329,7 +351,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
 
     rec.onstart = () => {
       setPhase("listening");
-      setStatusText(t("voiceTutor.listening"));
+      setStatusText(tRef.current("voiceTutor.listening"));
       setTranscript("");
     };
 
@@ -361,7 +383,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       if (e.error === "no-speech" && activeRef.current) {
         startListening();
       } else {
-        setStatusText(t("voiceTutor.micError"));
+        setStatusText(tRef.current("voiceTutor.micError"));
         setPhase("idle");
       }
     };
@@ -378,7 +400,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       window.speechSynthesis?.cancel();
       setActive(false);
       setPhase("idle");
-      setStatusText(t("voiceTutor.tapToStart"));
+      setStatusText(tRef.current("voiceTutor.tapToStart"));
       setTranscript("");
     } else {
       setActive(true);
@@ -567,7 +589,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
           </p>
           {transcript && (
             <p className="text-xs italic" style={{ color: S.muted, animation: "fadeUp 0.2s ease" }}>
-              "{transcript}"
+              &ldquo;{transcript}&rdquo;
             </p>
           )}
         </div>

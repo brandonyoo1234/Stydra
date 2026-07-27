@@ -21,6 +21,7 @@ export default function OfflinePage() {
         Stydra needs a connection to load your packs. Check your internet and try again — your
         progress is saved on the server, nothing is lost.
       </p>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- hard reload is intended: the SW served this because navigation failed. */}
       <a
         href="/"
         className="btn-glow rounded-full px-6 py-3 text-sm mt-8"

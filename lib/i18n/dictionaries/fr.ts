@@ -380,6 +380,13 @@ const fr: Dictionary = {
     sharedWithMe: "Partagé avec moi",
     sharedBadge: "Partagé",
   },
+  errors: {
+    title: "Une erreur est survenue.",
+    body: "Stydra a rencontré une erreur inattendue. Tes paquets et ta progression sont enregistrés sur le serveur — rien n'a été perdu.",
+    retry: "Réessayer",
+    myPacks: "Mes paquets",
+    reference: "Référence",
+  },
   settings: {
     title: "Paramètres",
     backToProfile: "← Profil",

@@ -380,6 +380,13 @@ const ja: Dictionary = {
     sharedWithMe: "共有されたパック",
     sharedBadge: "共有",
   },
+  errors: {
+    title: "問題が発生しました。",
+    body: "Stydra で予期しないエラーが発生しました。パックと進捗はサーバーに保存されているので、失われたものはありません。",
+    retry: "再試行",
+    myPacks: "マイパック",
+    reference: "参照番号",
+  },
   settings: {
     title: "設定",
     backToProfile: "← プロフィール",

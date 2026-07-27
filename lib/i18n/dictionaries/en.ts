@@ -409,6 +409,15 @@ const en = {
     ember: "Ember",
     arctic: "Arctic",
   },
+  // Route-level error boundary (app/error.tsx). Kept tiny and self-contained:
+  // this copy has to work when the rest of the page tree has already failed.
+  errors: {
+    title: "Something went wrong.",
+    body: "Stydra hit an unexpected error. Your packs and progress are saved on the server — nothing was lost.",
+    retry: "Try again",
+    myPacks: "My packs",
+    reference: "Reference",
+  },
   settings: {
     title: "Settings",
     backToProfile: "← Profile",

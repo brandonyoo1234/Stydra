@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Image from "next/image";
-import { NavLogo } from "@/components/NavLogo";
 import { CopyEmail } from "@/components/CopyEmail";
 
 export const metadata = {

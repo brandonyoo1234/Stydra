@@ -380,6 +380,13 @@ const de: Dictionary = {
     sharedWithMe: "Mit mir geteilt",
     sharedBadge: "Geteilt",
   },
+  errors: {
+    title: "Etwas ist schiefgelaufen.",
+    body: "Bei Stydra ist ein unerwarteter Fehler aufgetreten. Deine Pakete und dein Fortschritt sind auf dem Server gespeichert — es ist nichts verloren gegangen.",
+    retry: "Erneut versuchen",
+    myPacks: "Meine Pakete",
+    reference: "Referenz",
+  },
   settings: {
     title: "Einstellungen",
     backToProfile: "← Profil",
