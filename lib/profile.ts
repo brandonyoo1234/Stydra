@@ -60,6 +60,36 @@ export async function readPlan(
   return (row?.plan as Plan) || "free";
 }
 
+/** Postgres unique violation. `profiles.username` has its own unique index, so
+ *  a write can still lose the race a check-first read said it had won. */
+export const DUPLICATE_KEY = "23505";
+
+/**
+ * Is this username already somebody else's?
+ *
+ * Both callers used `.single()` for this, which is wrong twice over. PostgREST
+ * answers it with PGRST116 for "more than one row" as well as "no rows", so a
+ * name already held twice reported as free; and the read's error was dropped,
+ * so a timeout also reported as free. Both then failed on the unique index with
+ * a message the user couldn't act on.
+ *
+ * Matching is exact, like the index — checking case-insensitively here would
+ * promise a uniqueness the database doesn't enforce.
+ *
+ * A failed read is reported, not swallowed: the caller can't tell the user a
+ * name is available when it doesn't know.
+ */
+export async function isUsernameTaken(
+  client: SupabaseClient,
+  username: string,
+  exceptUserId?: string
+): Promise<{ taken: boolean; error: PostgrestError | null }> {
+  const base = client.from("profiles").select("user_id").eq("username", username);
+  const { data, error } = await (exceptUserId ? base.neq("user_id", exceptUserId) : base);
+  if (error) return { taken: false, error };
+  return { taken: (data ?? []).length > 0, error: null };
+}
+
 /**
  * Write fields onto a user's profile, creating the row if it isn't there yet.
  *

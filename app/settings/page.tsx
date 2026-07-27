@@ -1,7 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
-import { readProfile, saveProfile } from "@/lib/profile";
+import { readProfile, saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -148,33 +148,35 @@ export default function SettingsPage() {
   }
 
   async function updateUsername() {
-    if (!newUsername.trim()) return;
-    if (newUsername.length < 3) { setUsernameMsg({ type: "error", text: t("settings.usernameMin") }); return; }
-    if (newUsername.length > 20) { setUsernameMsg({ type: "error", text: t("settings.usernameMax") }); return; }
-    if (!/^[a-zA-Z0-9_]+$/.test(newUsername)) { setUsernameMsg({ type: "error", text: t("settings.usernameCharset") }); return; }
+    // Check and save the same string — the length and charset rules used to run
+    // against the raw input while the trimmed one was what got written.
+    const name = newUsername.trim();
+    if (!name) return;
+    if (name.length < 3) { setUsernameMsg({ type: "error", text: t("settings.usernameMin") }); return; }
+    if (name.length > 20) { setUsernameMsg({ type: "error", text: t("settings.usernameMax") }); return; }
+    if (!/^[a-zA-Z0-9_]+$/.test(name)) { setUsernameMsg({ type: "error", text: t("settings.usernameCharset") }); return; }
 
     setSavingUsername(true);
     setUsernameMsg(null);
 
     try {
-      // A list read: .single() fails for two matching rows as well as none, so
-      // a name already taken twice reported as available and the save then died
-      // on the unique index with a message nobody could act on.
-      const { data: existing } = await supabase.from("profiles").select("username").eq("username", newUsername).neq("user_id", userId);
-      if (existing && existing.length > 0) {
-        setUsernameMsg({ type: "error", text: t("settings.usernameTaken") });
+      const { taken, error: checkError } = await isUsernameTaken(supabase, name, userId);
+      if (checkError || taken) {
+        // A check that failed is not a name that's free.
+        setUsernameMsg({ type: "error", text: t(checkError ? "settings.usernameFailed" : "settings.usernameTaken") });
         return;
       }
 
       // The write's error was previously discarded, so a failed update — a lost
       // race on the unique index, RLS, offline — still reported success and the
       // UI showed a username the database didn't have.
-      const { error } = await saveProfile(supabase, userId, { username: newUsername });
+      const { error } = await saveProfile(supabase, userId, { username: name });
       if (error) {
-        setUsernameMsg({ type: "error", text: t("settings.usernameFailed") });
+        // Losing the race to the same name is "taken", not a mystery failure.
+        setUsernameMsg({ type: "error", text: t(error.code === DUPLICATE_KEY ? "settings.usernameTaken" : "settings.usernameFailed") });
         return;
       }
-      setUsername(newUsername);
+      setUsername(name);
       setUsernameMsg({ type: "success", text: t("settings.usernameUpdated") });
     } catch {
       setUsernameMsg({ type: "error", text: t("settings.usernameFailed") });

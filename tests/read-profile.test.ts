@@ -12,7 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { readProfile, readPlan } from "../lib/profile";
+import { readProfile, readPlan, isUsernameTaken } from "../lib/profile";
 
 type Row = Record<string, unknown>;
 
@@ -29,6 +29,10 @@ function fakeClient(result: { data: Row[] | null; error: PostgrestError | null }
           const chain = {
             eq(col: string, val: unknown) {
               seen.filters.push([col, val]);
+              return chain;
+            },
+            neq(col: string, val: unknown) {
+              seen.filters.push([`not:${col}`, val]);
               return chain;
             },
             then: (res: (v: typeof result) => unknown) => Promise.resolve(result).then(res),
@@ -103,4 +107,44 @@ test("readPlan asks only for the plan column", async () => {
   const { client, seen } = ok([{ plan: "pro" }]);
   await readPlan(client, "u");
   assert.equal(seen.columns, "plan");
+});
+
+test("a username held by somebody else is taken", async () => {
+  const { client, seen } = ok([{ user_id: "someone-else" }]);
+  const { taken, error } = await isUsernameTaken(client, "brandon");
+
+  assert.equal(taken, true);
+  assert.equal(error, null);
+  assert.deepEqual(seen.filters, [["username", "brandon"]]);
+});
+
+test("a username nobody holds is free", async () => {
+  const { taken, error } = await isUsernameTaken(ok([]).client, "brandon");
+  assert.equal(taken, false);
+  assert.equal(error, null);
+});
+
+test("a name held twice reads as taken, not as available", async () => {
+  // The .single() this replaces answered two matching rows with PGRST116 —
+  // indistinguishable from no rows — so a name already taken twice reported as
+  // free and the save then died on the unique index.
+  const { taken } = await isUsernameTaken(ok([{ user_id: "a" }, { user_id: "b" }]).client, "brandon");
+  assert.equal(taken, true);
+});
+
+test("keeping your own username isn't a collision with yourself", async () => {
+  const { client, seen } = ok([]);
+  await isUsernameTaken(client, "brandon", "me");
+  assert.deepEqual(seen.filters, [["username", "brandon"], ["not:user_id", "me"]]);
+});
+
+test("a failed check is reported rather than read as available", async () => {
+  // Telling someone a name is free because the lookup timed out sends them
+  // into a write that fails on the unique index with nothing to act on.
+  const err = { code: "57014", message: "statement timeout" };
+  const { client } = fakeClient({ data: null, error: err as PostgrestError });
+  const { taken, error } = await isUsernameTaken(client, "brandon");
+
+  assert.equal(taken, false);
+  assert.deepEqual(error, err);
 });

@@ -7,6 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { DEMO_PACK } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
+import { isUsernameTaken, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
 
 
 /** Only ever redirect to an in-app path — never to a caller-supplied origin. */
@@ -37,36 +38,37 @@ function Onboarding() {
   }, [router]);
 
   async function saveUsername() {
-    if (!username.trim()) { setError(t("onboarding.enterUsername")); return; }
-    if (username.length < 3) { setError(t("onboarding.usernameMin")); return; }
-    if (username.length > 20) { setError(t("onboarding.usernameMax")); return; }
-    if (!/^[a-zA-Z0-9_]+$/.test(username)) { setError(t("onboarding.usernameCharset")); return; }
+    // Validate and save the same string. This used to check availability on the
+    // raw input and save the trimmed one, so "brandon " passed a check that
+    // "brandon" would have failed and then collided on the unique index.
+    const name = username.trim();
+    if (!name) { setError(t("onboarding.enterUsername")); return; }
+    if (name.length < 3) { setError(t("onboarding.usernameMin")); return; }
+    if (name.length > 20) { setError(t("onboarding.usernameMax")); return; }
+    if (!/^[a-zA-Z0-9_]+$/.test(name)) { setError(t("onboarding.usernameCharset")); return; }
+    if (!userId) { setError(t("onboarding.saveFailed")); return; }
 
     setSaving(true);
     setError(null);
 
-    // Check if username is taken
-    const { data: existing } = await supabase
-      .from("profiles")
-      .select("username")
-      .eq("username", username)
-      .single();
-
-    if (existing) {
-      setError(t("onboarding.usernameTaken"));
+    const { taken, error: checkError } = await isUsernameTaken(supabase, name);
+    if (checkError || taken) {
+      // A failed check isn't an available name. Saying so and letting them retry
+      // beats sending them into the app with no username at all.
+      setError(t(checkError ? "onboarding.saveFailed" : "onboarding.usernameTaken"));
       setSaving(false);
       return;
     }
 
-    // Save profile. The error used to be discarded, so a failed upsert still
-    // advanced the user out of onboarding — and they arrived in the app with no
-    // username, which is what the leaderboard and friend search look you up by.
-    const { error: upsertError } = await supabase.from("profiles").upsert({
-      user_id: userId,
-      username: username.trim(),
-    });
-    if (upsertError) {
-      setError(t("onboarding.saveFailed"));
+    // Not a bare upsert: with no conflict target that inserts a second profile
+    // row, and a duplicate profile row is what silently voids a subscription.
+    // The error used to be discarded too, so a failed write still advanced the
+    // user out of onboarding — and they arrived with no username, which is what
+    // the leaderboard and friend search look you up by.
+    const { error: saveError } = await saveProfile(supabase, userId, { username: name });
+    if (saveError) {
+      // Someone claimed the name between the check and the write.
+      setError(t(saveError.code === DUPLICATE_KEY ? "onboarding.usernameTaken" : "onboarding.saveFailed"));
       setSaving(false);
       return;
     }

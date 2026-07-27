@@ -18,6 +18,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readPendingPack, clearPendingPack } from "@/lib/pending-pack";
+import { readProfile } from "@/lib/profile";
 
 export default function ClaimPage() {
   const router = useRouter();
@@ -67,11 +68,12 @@ export default function ClaimPage() {
       // New accounts still need a username before the social features work, so
       // route them through onboarding — but hand it the destination so they end
       // up in their own pack rather than the generic demo.
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("username")
-        .eq("user_id", userId)
-        .maybeSingle();
+      // Not .maybeSingle() — that fails with PGRST116 for two rows just as
+      // .single() does, which would march a user who already has a username
+      // back through onboarding.
+      const { row: profile } = await readProfile<{ username?: string | null }>(
+        supabase, userId, "username"
+      );
 
       if (cancelled) return;
       router.replace(
