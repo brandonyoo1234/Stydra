@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
 import { getStreak } from "@/lib/streak";
 import { localDateKey } from "@/lib/dates";
-import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
+import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, LEVELS } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
@@ -15,12 +15,15 @@ import { NavLogo } from "@/components/NavLogo";
 import { Confetti } from "@/components/Confetti";
 import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
+import { useI18n } from "@/app/language-provider";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
 );
 
+// Maps a LEVELS index to its key in the `profile` dictionary namespace.
+const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
 
 type Pack = {
   id: number;
@@ -42,6 +45,7 @@ type CardProgress = {
 };
 
 export default function Dashboard() {
+  const { t } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [filtered, setFiltered] = useState<Pack[]>([]);
   const [search, setSearch] = useState("");
@@ -162,6 +166,10 @@ export default function Dashboard() {
   const nextLevel = getNextLevel(xp);
   const lvlProgress = levelProgress(xp);
   const xpLeft = xpToNext(xp);
+  // Level names live in the `profile` namespace — reuse them so the dashboard
+  // and the profile page don't disagree about what a level is called.
+  const lvlName = (l: (typeof LEVELS)[number]) =>
+    t(`profile.${LEVEL_KEYS[LEVELS.indexOf(l)] ?? "lvlCurious"}`);
 
   // Cards mastered (rated easy) for a sense of accomplishment
   const masteredCount = cardProgress.filter((c) => c.ease === "easy").length;
@@ -189,9 +197,9 @@ export default function Dashboard() {
 
   const greeting = (() => {
     const h = new Date().getHours();
-    if (h < 12) return "Good morning";
-    if (h < 18) return "Good afternoon";
-    return "Good evening";
+    if (h < 12) return t("dashboard.goodMorning");
+    if (h < 18) return t("dashboard.goodAfternoon");
+    return t("dashboard.goodEvening");
   })();
 
   const sortedFiltered = [...filtered].sort((a, b) => {
@@ -219,18 +227,18 @@ export default function Dashboard() {
             <div className="relative">
               <div className="text-6xl mb-3">🔥</div>
               <h2 className="text-2xl font-bold tracking-tight" style={{ color: S.text }}>
-                {milestone}-day streak!
+                {t("dashboard.milestoneTitle", { count: milestone })}
               </h2>
               <p className="mt-2 text-sm" style={{ color: S.muted }}>
-                {milestone >= 100 ? "You're in the top 1% of learners. Legendary discipline." :
-                 milestone >= 30 ? "A full month of showing up. This is how mastery is built." :
-                 milestone >= 7 ? "A whole week strong. The habit is forming." :
-                 "You're building momentum. Keep it going!"}
+                {milestone >= 100 ? t("dashboard.milestone100") :
+                 milestone >= 30 ? t("dashboard.milestone30") :
+                 milestone >= 7 ? t("dashboard.milestone7") :
+                 t("dashboard.milestoneDefault")}
               </p>
               <button onClick={() => setMilestone(null)}
                 className="btn-glow mt-6 w-full rounded-full py-3 text-sm font-semibold"
                 style={{ background: S.primary, color: S.primaryDark }}>
-                Keep the streak alive →
+                {t("dashboard.milestoneCta")}
               </button>
             </div>
           </div>
@@ -244,7 +252,7 @@ export default function Dashboard() {
         </Link>
         <Link href="/upload" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-          + New pack
+          {t("dashboard.newPack")}
         </Link>
       </nav>
 
@@ -280,30 +288,36 @@ export default function Dashboard() {
                   <p className="text-lg font-bold leading-tight mt-1" style={{ color: S.text }}>
                     {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{dailyGoal}</span>
                   </p>
-                  <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>today</p>
+                  <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>{t("dashboard.todayLabel")}</p>
                 </ProgressRing>
               </div>
 
               {/* Greeting + streak + status */}
               <div className="flex-1 min-w-0 flex flex-col justify-center">
                 <p className="text-sm" style={{ color: S.muted }}>
-                  {greeting}{firstName ? `, ${firstName}` : ""} 👋
+                  {firstName
+                    ? t("dashboard.greetingName", { greeting, name: firstName })
+                    : t("dashboard.greetingPlain", { greeting })}
                 </p>
                 <div className="mt-1.5 flex items-center gap-2">
                   <span className="text-3xl sm:text-4xl leading-none"
                     style={{ filter: streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
                   <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
-                    {streak} <span className="text-base font-semibold" style={{ color: S.muted }}>day{streak !== 1 ? "s" : ""}</span>
+                    {streak} <span className="text-base font-semibold" style={{ color: S.muted }}>
+                      {streak === 1 ? t("dashboard.dayUnitOne") : t("dashboard.dayUnit")}
+                    </span>
                   </p>
                 </div>
                 <p className="mt-3 text-sm max-w-md" style={{ color: goalMet ? S.primary : totalDue > 0 ? S.accent : S.muted }}>
                   {goalMet
-                    ? "✓ Daily goal smashed. Your streak is locked in for today."
+                    ? t("dashboard.goalMet")
                     : totalDue > 0
-                      ? `${totalDue} card${totalDue !== 1 ? "s" : ""} due. Clear them to hit today's goal and protect your streak.`
+                      ? totalDue === 1
+                        ? t("dashboard.dueLineOne")
+                        : t("dashboard.dueLine", { count: totalDue })
                       : streak > 0
-                        ? "All caught up — come back tomorrow to keep your streak going."
-                        : "Study any pack today to start your streak."}
+                        ? t("dashboard.caughtUp")
+                        : t("dashboard.noStreak")}
                 </p>
 
                 {/* CTAs */}
@@ -312,7 +326,7 @@ export default function Dashboard() {
                     <Link href="/review"
                       className="btn-glow rounded-full px-6 py-3 text-sm font-semibold transition"
                       style={{ background: S.primary, color: S.primaryDark }}>
-                      ⚡ Daily Review · {totalDue}
+                      {t("dashboard.dailyReview", { count: totalDue })}
                     </Link>
                   ) : (
                     <Link href="/upload"
@@ -325,14 +339,14 @@ export default function Dashboard() {
                     <Link href="/weak-spots"
                       className="rounded-full px-5 py-3 text-sm font-medium transition flex items-center gap-1.5"
                       style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
-                      🎯 Weak spots · {weakCount}
+                      {t("dashboard.weakSpotsCta", { count: weakCount })}
                     </Link>
                   )}
                   {weakCount === 0 && nextDuePack && (
                     <Link href={`/pack/${nextDuePack.id}`}
                       className="rounded-full px-5 py-3 text-sm font-medium transition"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      Jump to a pack
+                      {t("dashboard.jumpToPack")}
                     </Link>
                   )}
                 </div>
@@ -342,7 +356,7 @@ export default function Dashboard() {
               <div className="lg:w-60 shrink-0 rounded-2xl p-4 self-center w-full" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
-                    <span>{level.emoji}</span> {level.name}
+                    <span>{level.emoji}</span> {lvlName(level)}
                   </span>
                   <span className="text-xs font-medium" style={{ color: S.primary }}>{xp.toLocaleString()} XP</span>
                 </div>
@@ -352,8 +366,11 @@ export default function Dashboard() {
                 </div>
                 <p className="mt-2 text-xs" style={{ color: S.muted }}>
                   {nextLevel
-                    ? `${xpLeft.toLocaleString()} XP to ${nextLevel.emoji} ${nextLevel.name}`
-                    : "Max level reached 👑"}
+                    ? t("dashboard.xpToNext", {
+                        xp: xpLeft.toLocaleString(),
+                        level: `${nextLevel.emoji} ${lvlName(nextLevel)}`,
+                      })
+                    : t("dashboard.maxLevel")}
                 </p>
               </div>
             </div>
@@ -361,10 +378,10 @@ export default function Dashboard() {
             {/* Quick stats strip */}
             <div className="relative mt-5 pt-4 grid grid-cols-4 gap-3" style={{ borderTop: `1px solid ${S.border}` }}>
               {[
-                { label: "Packs", value: packs.length },
-                { label: "Mastered", value: masteredCount },
-                { label: "Total cards", value: totalCards },
-                { label: "Badges", value: `${achUnlocked}/${ACHIEVEMENTS.length}` },
+                { label: t("dashboard.statPacks"), value: packs.length },
+                { label: t("dashboard.statMastered"), value: masteredCount },
+                { label: t("dashboard.statTotalCards"), value: totalCards },
+                { label: t("dashboard.statBadges"), value: `${achUnlocked}/${ACHIEVEMENTS.length}` },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
                   <p className="text-lg sm:text-2xl font-bold" style={{ color: S.text }}>{stat.value}</p>
@@ -381,14 +398,14 @@ export default function Dashboard() {
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold" style={{ color: S.text }}>Achievements</h2>
+                <h2 className="text-base font-semibold" style={{ color: S.text }}>{t("dashboard.achievements")}</h2>
                 <span className="rounded-full px-2 py-0.5 text-xs font-medium"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                   {achUnlocked}/{ACHIEVEMENTS.length}
                 </span>
               </div>
               <Link href="/profile" className="text-xs font-medium transition" style={{ color: S.accent }}>
-                View all →
+                {t("dashboard.viewAll")}
               </Link>
             </div>
             <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
@@ -422,27 +439,39 @@ export default function Dashboard() {
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold" style={{ color: S.text }}>Study activity</h2>
-                <span className="text-xs" style={{ color: S.muted }}>🔗 Don&rsquo;t break the chain</span>
+                <h2 className="text-base font-semibold" style={{ color: S.text }}>{t("dashboard.studyActivity")}</h2>
+                <span className="text-xs" style={{ color: S.muted }}>{t("dashboard.dontBreakChain")}</span>
               </div>
               <div className="flex items-center gap-2 text-xs" style={{ color: S.muted }}>
-                <span>Less</span>
+                <span>{t("dashboard.less")}</span>
                 <span className="rounded-[3px]" style={{ width: 11, height: 11, background: S.border, opacity: 0.5, display: "inline-block" }} />
                 <span className="rounded-[3px]" style={{ width: 11, height: 11, background: S.primary, display: "inline-block" }} />
-                <span>More</span>
+                <span>{t("dashboard.more")}</span>
               </div>
             </div>
             <StudyHeatmap studiedDates={studiedDates} />
             <p className="mt-4 text-sm" style={{ color: S.muted }}>
               {studiedDates.size > 0
-                ? <>You&rsquo;ve studied on <span style={{ color: S.primary, fontWeight: 600 }}>{studiedDates.size}</span> day{studiedDates.size !== 1 ? "s" : ""}. {streak > 0 ? `Current streak: ${streak} 🔥` : "Study today to start a new streak."}</>
-                : "Study any pack to light up your first square."}
+                ? <>
+                    {/* Split on the un-interpolated {count} so the number keeps its
+                        highlight while the sentence around it stays translatable. */}
+                    {(studiedDates.size === 1 ? t("dashboard.studiedOnOne") : t("dashboard.studiedOn"))
+                      .split("{count}")
+                      .map((part, i) => (
+                        <span key={i}>
+                          {i > 0 && <span style={{ color: S.primary, fontWeight: 600 }}>{studiedDates.size}</span>}
+                          {part}
+                        </span>
+                      ))}{" "}
+                    {streak > 0 ? t("dashboard.currentStreak", { count: streak }) : t("dashboard.startNewStreak")}
+                  </>
+                : t("dashboard.firstSquare")}
             </p>
           </div>
         )}
 
         <div className="flex items-center justify-between gap-3 mb-5">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">My packs</h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{t("dashboard.myPacks")}</h1>
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
             {totalDue > 0 && (
               <div className="flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 text-xs font-medium"
@@ -451,18 +480,18 @@ export default function Dashboard() {
                   <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
                   <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
                 </span>
-                <span className="hidden sm:inline">{totalDue} cards due today</span>
-                <span className="sm:hidden">{totalDue} due</span>
+                <span className="hidden sm:inline">{t("dashboard.dueTodayLong", { count: totalDue })}</span>
+                <span className="sm:hidden">{t("dashboard.dueTodayShort", { count: totalDue })}</span>
               </div>
             )}
-            <span className="text-xs sm:text-sm" style={{ color: S.muted }}>{packs.length} total</span>
+            <span className="text-xs sm:text-sm" style={{ color: S.muted }}>{t("dashboard.totalPacks", { count: packs.length })}</span>
           </div>
         </div>
 
         <div className="relative mb-8">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search your packs..."
+            placeholder={t("dashboard.searchPlaceholder")}
             className="w-full rounded-2xl pl-11 pr-4 py-3 text-sm outline-none transition"
             style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
           {search && (
@@ -492,40 +521,41 @@ export default function Dashboard() {
             <div className="relative">
               <div className="text-5xl mb-4">📚</div>
               <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
-                Let&rsquo;s build your first pack
+                {t("dashboard.emptyTitle")}
               </h2>
               <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
-                Paste your notes and Stydra turns them into flashcards, a study guide, and a quiz in about 8 seconds.
+                {t("dashboard.emptyBody")}
               </p>
               <div className="mt-6 grid sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left">
+                {/* `label` not `t` — the i18n `t` is in scope and must not be shadowed. */}
                 {[
-                  { icon: "📋", t: "Paste notes" },
-                  { icon: "⚡", t: "AI builds your pack" },
-                  { icon: "🎯", t: "Study & remember" },
+                  { icon: "📋", label: t("dashboard.step1") },
+                  { icon: "⚡", label: t("dashboard.step2") },
+                  { icon: "🎯", label: t("dashboard.step3") },
                 ].map((s, i) => (
-                  <div key={s.t} className="rounded-2xl p-3 flex items-center gap-2"
+                  <div key={s.label} className="rounded-2xl p-3 flex items-center gap-2"
                     style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                     <span className="text-lg">{s.icon}</span>
                     <span className="text-xs font-medium" style={{ color: S.accent }}>
-                      <span style={{ color: S.muted }}>{i + 1}. </span>{s.t}
+                      <span style={{ color: S.muted }}>{i + 1}. </span>{s.label}
                     </span>
                   </div>
                 ))}
               </div>
               <Link href="/upload" className="btn-glow mt-7 inline-flex rounded-full px-8 py-3.5 text-sm font-semibold"
                 style={{ background: S.primary, color: S.primaryDark }}>
-                Create your first pack →
+                {t("dashboard.emptyCta")}
               </Link>
-              <p className="mt-3 text-xs" style={{ color: S.muted }}>Takes about 2 minutes</p>
+              <p className="mt-3 text-xs" style={{ color: S.muted }}>{t("dashboard.emptyTime")}</p>
             </div>
           </div>
         )}
 
         {!loading && packs.length > 0 && sortedFiltered.length === 0 && (
           <div className="mt-16 text-center">
-            <p style={{ color: S.muted }}>No packs match "<span style={{ color: S.text }}>{search}</span>"</p>
+            <p style={{ color: S.muted }}>{t("dashboard.noMatch")} &ldquo;<span style={{ color: S.text }}>{search}</span>&rdquo;</p>
             <button onClick={() => setSearch("")} className="mt-3 text-sm" style={{ color: S.primary }}>
-              Clear search
+              {t("dashboard.clearSearch")}
             </button>
           </div>
         )}
@@ -553,14 +583,15 @@ export default function Dashboard() {
                       border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
                       color: isUrgent ? "#F59E0B" : S.primary,
                     }}>
-                    {isUrgent ? "⚠️" : "📅"} Exam in {daysLeft} day{daysLeft !== 1 ? "s" : ""}
+                    {isUrgent ? "⚠️" : "📅"}{" "}
+                    {daysLeft === 1 ? t("dashboard.examInOne") : t("dashboard.examIn", { count: daysLeft ?? 0 })}
                   </div>
                 )}
 
                 {isPast && (
                   <div className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
                     style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
-                    ✓ Exam passed
+                    {t("dashboard.examPassed")}
                   </div>
                 )}
 
@@ -570,11 +601,11 @@ export default function Dashboard() {
                     {pack.title}
                   </h2>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <p className="text-sm" style={{ color: S.muted }}>{pack.flashcards.length} flashcards</p>
+                    <p className="text-sm" style={{ color: S.muted }}>{t("dashboard.flashcardsCount", { count: pack.flashcards.length })}</p>
                     {getDueCount(pack.id) > 0 && (
                       <span className="rounded-full px-2 py-0.5 text-xs font-medium"
                         style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
-                        {getDueCount(pack.id)} due
+                        {t("dashboard.dueBadge", { count: getDueCount(pack.id) })}
                       </span>
                     )}
                   </div>
@@ -586,7 +617,7 @@ export default function Dashboard() {
                 {exam && (
                   <div>
                     <div className="flex justify-between text-xs mb-1.5" style={{ color: S.muted }}>
-                      <span>Readiness</span>
+                      <span>{t("dashboard.readiness")}</span>
                       <span style={{ color: readiness >= 70 ? S.primary : readiness >= 40 ? "#F59E0B" : "#F87171" }}>
                         {readiness}%
                       </span>
@@ -611,7 +642,7 @@ export default function Dashboard() {
                       <button onClick={() => saveExamDate(pack.id)}
                         className="rounded-xl px-3 py-1.5 text-xs font-medium"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        Save
+                        {t("common.save")}
                       </button>
                       <button onClick={() => setSettingExam(null)}
                         className="rounded-xl px-3 py-1.5 text-xs"
@@ -630,7 +661,7 @@ export default function Dashboard() {
                         color: hoveredExam === pack.id ? S.accent : S.muted,
                         border: `1px solid ${hoveredExam === pack.id ? S.primary : "transparent"}`,
                       }}>
-                      {exam ? "✏️ Change exam date" : "📅 Set exam date"}
+                      {exam ? t("dashboard.changeExam") : t("dashboard.setExam")}
                     </button>
                   )}
                 </div>
@@ -643,7 +674,7 @@ export default function Dashboard() {
         {sharedPacks.length > 0 && (
           <div className="mt-12">
             <div className="flex items-center gap-2 mb-5">
-              <h2 className="text-xl font-semibold tracking-tight">Shared with me</h2>
+              <h2 className="text-xl font-semibold tracking-tight">{t("dashboard.sharedWithMe")}</h2>
               <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                 {sharedPacks.length}
@@ -660,12 +691,12 @@ export default function Dashboard() {
                     <span className="text-lg">👥</span>
                     <span className="text-xs font-medium rounded-full px-2 py-0.5"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", color: S.primary, border: `1px solid ${S.primary}` }}>
-                      Shared
+                      {t("dashboard.sharedBadge")}
                     </span>
                   </div>
                   <h3 className="font-semibold truncate group-hover:text-emerald-400 transition"
                     style={{ color: S.text }}>{pack.title}</h3>
-                  <p className="text-sm" style={{ color: S.muted }}>{pack.flashcards.length} flashcards</p>
+                  <p className="text-sm" style={{ color: S.muted }}>{t("dashboard.flashcardsCount", { count: pack.flashcards.length })}</p>
                 </Link>
               ))}
             </div>

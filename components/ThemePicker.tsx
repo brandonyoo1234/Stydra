@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { THEMES, type ThemeName } from "@/lib/themes";
 import { useTheme } from "@/app/theme-provider";
+import { useI18n } from "@/app/language-provider";
 
 export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
   const { theme, setTheme } = useTheme();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const current = THEMES[theme];
 
@@ -14,7 +16,7 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
       {/* Trigger pill */}
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label="Switch theme"
+        aria-label={t("themes.switchAria")}
         className="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition cursor-pointer"
         style={{
           background: "var(--surface)",
@@ -26,7 +28,7 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
           className="h-3 w-3 rounded-full shrink-0 transition-all"
           style={{ background: current.primary }}
         />
-        <span className="hidden sm:inline">Themes</span>
+        <span className="hidden sm:inline">{t("themes.label")}</span>
         <span className="sm:hidden">{current.emoji}</span>
       </button>
 
@@ -44,8 +46,9 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
             border: "1px solid var(--border)",
           }}
         >
+          {/* `def` not `t` — the i18n `t` is in scope here and must not be shadowed. */}
           {(Object.entries(THEMES) as [ThemeName, (typeof THEMES)[ThemeName]][]).map(
-            ([key, t]) => {
+            ([key, def]) => {
               const active = theme === key;
               return (
                 <button
@@ -57,24 +60,24 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
                   className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition cursor-pointer"
                   style={{
                     background: active ? "var(--bg)" : "transparent",
-                    color: active ? t.primary : "var(--muted)",
+                    color: active ? def.primary : "var(--muted)",
                   }}
                 >
                   {/* Color dot with active ring */}
                   <span
                     className="h-4 w-4 rounded-full shrink-0"
                     style={{
-                      background: t.primary,
+                      background: def.primary,
                       boxShadow: active
-                        ? `0 0 0 2px var(--bg), 0 0 0 4px ${t.primary}`
+                        ? `0 0 0 2px var(--bg), 0 0 0 4px ${def.primary}`
                         : "none",
                     }}
                   />
                   <span className="font-medium">
-                    {t.emoji} {t.name}
+                    {def.emoji} {t(`themes.${key}`)}
                   </span>
                   {active && (
-                    <span className="ml-auto text-xs" style={{ color: t.primary }}>
+                    <span className="ml-auto text-xs" style={{ color: def.primary }}>
                       ✓
                     </span>
                   )}
