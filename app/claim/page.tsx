@@ -108,7 +108,7 @@ export default function ClaimPage() {
   }, [router, t]);
 
   return (
-    <div
+    <main
       className="min-h-screen font-sans flex flex-col items-center justify-center px-6 text-center"
       style={{ background: S.bg, color: S.text }}
     >
@@ -139,6 +139,6 @@ export default function ClaimPage() {
           </p>
         </>
       )}
-    </div>
+    </main>
   );
 }

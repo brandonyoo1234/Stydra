@@ -103,7 +103,7 @@ function Onboarding() {
 
   if (step === 2) {
     return (
-      <div className="min-h-screen font-sans flex items-center justify-center px-6"
+      <main className="min-h-screen font-sans flex items-center justify-center px-6"
         style={{ background: S.bg, color: S.text }}>
         <div className="max-w-md w-full text-center">
           {/* Progress */}
@@ -182,12 +182,12 @@ function Onboarding() {
             {t("onboarding.noNotesHint")}
           </p>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen font-sans flex items-center justify-center px-6"
+    <main className="min-h-screen font-sans flex items-center justify-center px-6"
       style={{ background: S.bg, color: S.text }}>
       <div className="max-w-md w-full">
         {/* Progress */}
@@ -244,7 +244,7 @@ function Onboarding() {
           </button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

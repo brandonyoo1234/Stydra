@@ -8,7 +8,7 @@ export const metadata = { title: "Offline", robots: { index: false, follow: fals
 
 export default function OfflinePage() {
   return (
-    <div
+    <main
       className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
       style={{ background: "var(--bg)", color: "var(--text)" }}
     >
@@ -34,6 +34,6 @@ export default function OfflinePage() {
       >
         Try again
       </a>
-    </div>
+    </main>
   );
 }

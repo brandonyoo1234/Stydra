@@ -464,7 +464,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
 
   if (plan === "free") {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
+      <main className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
         <AuroraBackground />
         <div className="relative z-10 text-center space-y-4 px-6">
           <div style={{ fontSize: 48 }}>🎓</div>
@@ -472,12 +472,12 @@ Topics to cover: ${topics}. Begin the lecture now.`;
           <p style={{ color: S.muted }}>{t("voiceTutor.proFeature")}</p>
           <Link href="/settings" className="inline-block rounded-full px-6 py-2.5 text-sm font-semibold btn-glow">{t("voiceTutor.upgradePro")}</Link>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: S.bg, position: "relative" }}>
+    <main className="min-h-screen flex flex-col" style={{ background: S.bg, position: "relative" }}>
       <AuroraBackground />
 
       {/* Keyframes */}
@@ -675,7 +675,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 

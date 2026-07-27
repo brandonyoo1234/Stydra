@@ -865,601 +865,612 @@ export default function Home() {
         </div>
       </nav>
 
-      {/* Hero */}
-      <section id="main" className="relative z-10 mx-auto max-w-6xl px-6 pt-14 pb-16 sm:pt-24 sm:pb-20">
-        {/* Layered atmosphere: dotted grid → aurora → radial key light */}
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-grid" aria-hidden
-          style={{
-            maskImage: "radial-gradient(720px 480px at 30% 20%, #000 30%, transparent 75%)",
-            WebkitMaskImage: "radial-gradient(720px 480px at 30% 20%, #000 30%, transparent 75%)",
-          }} />
-        {!isMobile && (
-          <>
-            <div className="pointer-events-none absolute -z-10 rounded-full blur-3xl" aria-hidden
-              style={{
-                width: 520, height: 380, left: "-6%", top: "-12%",
-                background: "color-mix(in srgb, var(--primary) 13%, transparent)",
-                animation: "auroraDrift 26s ease-in-out infinite",
-              }} />
-            <div className="pointer-events-none absolute -z-10 rounded-full blur-3xl" aria-hidden
-              style={{
-                width: 460, height: 340, right: "-4%", top: "22%",
-                background: "color-mix(in srgb, var(--accent) 7%, transparent)",
-                animation: "auroraDrift 32s ease-in-out infinite reverse",
-              }} />
-          </>
-        )}
-        <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden
-          style={{ background: "radial-gradient(560px 420px at 18% 8%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%)" }} />
+      {/* Everything the skip link skips TO, and the landmark screen readers
+          jump to with a single keystroke — the page had neither.
 
-        <div className="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-          <motion.div className="lg:col-span-7" style={parallaxOn ? { y: heroTextY } : undefined}>
-            <Reveal>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-6" style={{ color: S.primary }}>
-                {t("landing.hero.eyebrow")}
-              </p>
-            </Reveal>
+          tabIndex={-1} is the part that makes the skip link work. Without it
+          the browser scrolls here but leaves focus on the link itself, so the
+          next Tab resumes from the top of the nav: exactly the block the link
+          exists to bypass. -1 keeps it out of the tab order and focusable
+          programmatically, which is all a skip target needs. */}
+      <main id="main" tabIndex={-1}>
 
-            <Reveal delay={70}>
-              <h1 className="font-display text-[2.75rem] leading-[1.02] sm:text-6xl lg:text-[4.5rem] font-bold" style={{ color: S.text }}>
-                {t("landing.hero.titleLine1")}
-                <br />
-                {t("landing.hero.titleStart")}<span className="text-gradient">{t("landing.hero.titleHighlight")}</span>
-              </h1>
-            </Reveal>
+        {/* Hero */}
+        <section className="relative z-10 mx-auto max-w-6xl px-6 pt-14 pb-16 sm:pt-24 sm:pb-20">
+          {/* Layered atmosphere: dotted grid → aurora → radial key light */}
+          <div className="pointer-events-none absolute inset-0 -z-10 bg-grid" aria-hidden
+            style={{
+              maskImage: "radial-gradient(720px 480px at 30% 20%, #000 30%, transparent 75%)",
+              WebkitMaskImage: "radial-gradient(720px 480px at 30% 20%, #000 30%, transparent 75%)",
+            }} />
+          {!isMobile && (
+            <>
+              <div className="pointer-events-none absolute -z-10 rounded-full blur-3xl" aria-hidden
+                style={{
+                  width: 520, height: 380, left: "-6%", top: "-12%",
+                  background: "color-mix(in srgb, var(--primary) 13%, transparent)",
+                  animation: "auroraDrift 26s ease-in-out infinite",
+                }} />
+              <div className="pointer-events-none absolute -z-10 rounded-full blur-3xl" aria-hidden
+                style={{
+                  width: 460, height: 340, right: "-4%", top: "22%",
+                  background: "color-mix(in srgb, var(--accent) 7%, transparent)",
+                  animation: "auroraDrift 32s ease-in-out infinite reverse",
+                }} />
+            </>
+          )}
+          <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden
+            style={{ background: "radial-gradient(560px 420px at 18% 8%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%)" }} />
 
-            <Reveal delay={150}>
-              <p className="mt-6 text-base sm:text-lg leading-relaxed max-w-[36rem] text-pretty" style={{ color: S.muted }}>
-                {t("landing.hero.subtitle")}
-              </p>
-            </Reveal>
-
-            <Reveal delay={230}>
-              <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
-                <Link href="/auth"
-                  className="btn-glow inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  {t("landing.hero.ctaPrimary")} <ArrowRight size={17} weight="bold" />
-                </Link>
-                <a href="#how" className="btn-ghost inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base font-medium"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  {t("landing.hero.ctaSecondary")}
-                </a>
-              </div>
-            </Reveal>
-
-            <Reveal delay={300}>
-              <p className="mt-5 text-xs" style={{ color: S.muted }}>
-                {t("landing.hero.reassurance")}
-              </p>
-            </Reveal>
-          </motion.div>
-
-          {/* App preview */}
-          <Reveal delay={180} className="lg:col-span-5">
-            <motion.div className="relative" style={parallaxOn ? { y: previewY } : undefined}>
-              <AppPreview />
-              {!isMobile && (
-                <>
-                  <div className="absolute -top-4 -right-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
-                    style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1s both" }}>
-                    <Timer size={14} color="var(--primary)" />
-                    <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.generate")}</p>
-                  </div>
-                  <div className="absolute -bottom-4 -left-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
-                    style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1.3s both" }}>
-                    <Flame size={14} weight="fill" color="var(--primary)" />
-                    <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.streak")}</p>
-                  </div>
-                </>
-              )}
-            </motion.div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* Subject ticker */}
-      <section className="relative z-10 py-7 border-y" style={{ borderColor: S.border }}>
-        <div className="marquee-mask overflow-hidden">
-          <div className="flex w-max items-center gap-8" style={{ animation: "marqueeX 60s linear infinite" }}>
-            {[...SUBJECTS, ...SUBJECTS].map((s, i) => (
-              <span key={i} className="flex items-center gap-8 shrink-0 text-sm whitespace-nowrap" style={{ color: S.muted }}>
-                {s}
-                <span className="h-1 w-1 rounded-full" style={{ background: S.border }} />
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How it works — editorial rows */}
-      {/* Scroll-scrubbed product story (desktop). The static rows below are
-          the mobile / reduced-motion fallback. */}
-      {!reduced && (
-        <div id="how" className="hidden lg:block relative z-10">
-          <ScrollStory />
-        </div>
-      )}
-
-      <section id={reduced ? "how" : "how-mobile"}
-        className={`relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20 ${reduced ? "" : "lg:hidden"}`}>
-        <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
-          <div className="lg:col-span-4">
-            <Reveal>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.how.eyebrow")}</p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-                {t("landing.how.title")}
-              </h2>
-              <p className="mt-4 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
-                {t("landing.how.desc")}
-              </p>
-            </Reveal>
-          </div>
-          <div className="lg:col-span-8">
-            {[
-              { n: "01", icon: ClipboardText, title: t("landing.how.step1Title"), desc: t("landing.how.step1Desc") },
-              { n: "02", icon: Lightning, title: t("landing.how.step2Title"), desc: t("landing.how.step2Desc") },
-              { n: "03", icon: CalendarCheck, title: t("landing.how.step3Title"), desc: t("landing.how.step3Desc") },
-            ].map((s, i) => {
-              const Icon = s.icon;
-              return (
-                <Reveal key={s.n} delay={i * 100}>
-                  <div className="flex gap-6 sm:gap-10 py-8 items-start" style={{ borderTop: i === 0 ? "none" : `1px solid ${S.border}` }}>
-                    <span className="font-display text-4xl sm:text-5xl font-bold shrink-0 leading-none" style={{ color: S.border }}>{s.n}</span>
-                    <div className="flex-1 pt-1">
-                      <div className="flex items-center gap-2.5 mb-2">
-                        <Icon size={18} weight="duotone" color="var(--primary)" />
-                        <h3 className="text-lg sm:text-xl font-semibold" style={{ color: S.text }}>{s.title}</h3>
-                      </div>
-                      <p className="text-sm sm:text-base leading-relaxed max-w-lg" style={{ color: S.muted }}>{s.desc}</p>
-                    </div>
-                  </div>
-                </Reveal>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Toolkit — bento grid */}
-      <section id="toolkit" className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20">
-        <Reveal>
-          <div className="max-w-2xl mb-12">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.toolkit.eyebrow")}</p>
-            <h2 className="font-display text-3xl sm:text-5xl font-bold leading-tight" style={{ color: S.text }}>
-              {t("landing.toolkit.title")}
-            </h2>
-          </div>
-        </Reveal>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          {/* Large tile: daily review */}
-          <Reveal className="md:col-span-2">
-            <div className="rounded-2xl p-7 h-full flex flex-col sm:flex-row gap-7 items-start sm:items-center"
-              style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div className="flex-1">
-                <div className="flex items-center gap-2.5 mb-3">
-                  <Target size={20} weight="duotone" color="var(--primary)" />
-                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.reviewTitle")}</h3>
-                </div>
-                <p className="text-sm leading-relaxed max-w-sm" style={{ color: S.muted }}>
-                  {t("landing.toolkit.reviewDesc")}
+          <div className="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+            <motion.div className="lg:col-span-7" style={parallaxOn ? { y: heroTextY } : undefined}>
+              <Reveal>
+                <p className="text-xs font-medium uppercase tracking-[0.2em] mb-6" style={{ color: S.primary }}>
+                  {t("landing.hero.eyebrow")}
                 </p>
-              </div>
-              {/* mini mock */}
-              <div className="rounded-xl p-4 w-full sm:w-56 shrink-0" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("landing.toolkit.dueToday")}</p>
-                {[["Orgo Ch. 4", 8], ["Microecon", 5], ["Spanish vocab", 3]].map(([t, n]) => (
-                  <div key={t as string} className="flex items-center justify-between py-2" style={{ borderTop: `1px solid ${S.border}` }}>
-                    <span className="text-xs" style={{ color: S.text }}>{t}</span>
-                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded" style={{ background: TINT, color: S.primary }}>{n}</span>
-                  </div>
-                ))}
-                <div className="mt-3 rounded-lg py-2 text-center text-xs font-semibold" style={{ background: S.primary, color: S.primaryDark }}>
-                  {t("landing.toolkit.reviewCards")}
+              </Reveal>
+
+              <Reveal delay={70}>
+                <h1 className="font-display text-[2.75rem] leading-[1.02] sm:text-6xl lg:text-[4.5rem] font-bold" style={{ color: S.text }}>
+                  {t("landing.hero.titleLine1")}
+                  <br />
+                  {t("landing.hero.titleStart")}<span className="text-gradient">{t("landing.hero.titleHighlight")}</span>
+                </h1>
+              </Reveal>
+
+              <Reveal delay={150}>
+                <p className="mt-6 text-base sm:text-lg leading-relaxed max-w-[36rem] text-pretty" style={{ color: S.muted }}>
+                  {t("landing.hero.subtitle")}
+                </p>
+              </Reveal>
+
+              <Reveal delay={230}>
+                <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
+                  <Link href="/auth"
+                    className="btn-glow inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {t("landing.hero.ctaPrimary")} <ArrowRight size={17} weight="bold" />
+                  </Link>
+                  <a href="#how" className="btn-ghost inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base font-medium"
+                    style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                    {t("landing.hero.ctaSecondary")}
+                  </a>
                 </div>
-              </div>
+              </Reveal>
+
+              <Reveal delay={300}>
+                <p className="mt-5 text-xs" style={{ color: S.muted }}>
+                  {t("landing.hero.reassurance")}
+                </p>
+              </Reveal>
+            </motion.div>
+
+            {/* App preview */}
+            <Reveal delay={180} className="lg:col-span-5">
+              <motion.div className="relative" style={parallaxOn ? { y: previewY } : undefined}>
+                <AppPreview />
+                {!isMobile && (
+                  <>
+                    <div className="absolute -top-4 -right-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
+                      style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1s both" }}>
+                      <Timer size={14} color="var(--primary)" />
+                      <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.generate")}</p>
+                    </div>
+                    <div className="absolute -bottom-4 -left-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
+                      style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1.3s both" }}>
+                      <Flame size={14} weight="fill" color="var(--primary)" />
+                      <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.streak")}</p>
+                    </div>
+                  </>
+                )}
+              </motion.div>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* Subject ticker */}
+        <section className="relative z-10 py-7 border-y" style={{ borderColor: S.border }}>
+          <div className="marquee-mask overflow-hidden">
+            <div className="flex w-max items-center gap-8" style={{ animation: "marqueeX 60s linear infinite" }}>
+              {[...SUBJECTS, ...SUBJECTS].map((s, i) => (
+                <span key={i} className="flex items-center gap-8 shrink-0 text-sm whitespace-nowrap" style={{ color: S.muted }}>
+                  {s}
+                  <span className="h-1 w-1 rounded-full" style={{ background: S.border }} />
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* How it works — editorial rows */}
+        {/* Scroll-scrubbed product story (desktop). The static rows below are
+            the mobile / reduced-motion fallback. */}
+        {!reduced && (
+          <div id="how" className="hidden lg:block relative z-10">
+            <ScrollStory />
+          </div>
+        )}
+
+        <section id={reduced ? "how" : "how-mobile"}
+          className={`relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20 ${reduced ? "" : "lg:hidden"}`}>
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
+            <div className="lg:col-span-4">
+              <Reveal>
+                <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.how.eyebrow")}</p>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
+                  {t("landing.how.title")}
+                </h2>
+                <p className="mt-4 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
+                  {t("landing.how.desc")}
+                </p>
+              </Reveal>
+            </div>
+            <div className="lg:col-span-8">
+              {[
+                { n: "01", icon: ClipboardText, title: t("landing.how.step1Title"), desc: t("landing.how.step1Desc") },
+                { n: "02", icon: Lightning, title: t("landing.how.step2Title"), desc: t("landing.how.step2Desc") },
+                { n: "03", icon: CalendarCheck, title: t("landing.how.step3Title"), desc: t("landing.how.step3Desc") },
+              ].map((s, i) => {
+                const Icon = s.icon;
+                return (
+                  <Reveal key={s.n} delay={i * 100}>
+                    <div className="flex gap-6 sm:gap-10 py-8 items-start" style={{ borderTop: i === 0 ? "none" : `1px solid ${S.border}` }}>
+                      <span className="font-display text-4xl sm:text-5xl font-bold shrink-0 leading-none" style={{ color: S.border }}>{s.n}</span>
+                      <div className="flex-1 pt-1">
+                        <div className="flex items-center gap-2.5 mb-2">
+                          <Icon size={18} weight="duotone" color="var(--primary)" />
+                          <h3 className="text-lg sm:text-xl font-semibold" style={{ color: S.text }}>{s.title}</h3>
+                        </div>
+                        <p className="text-sm sm:text-base leading-relaxed max-w-lg" style={{ color: S.muted }}>{s.desc}</p>
+                      </div>
+                    </div>
+                  </Reveal>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Toolkit — bento grid */}
+        <section id="toolkit" className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20">
+          <Reveal>
+            <div className="max-w-2xl mb-12">
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.toolkit.eyebrow")}</p>
+              <h2 className="font-display text-3xl sm:text-5xl font-bold leading-tight" style={{ color: S.text }}>
+                {t("landing.toolkit.title")}
+              </h2>
             </div>
           </Reveal>
 
-          {/* Tall tile: AI tutor */}
-          <Reveal delay={80} className="md:row-span-2">
-            <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div className="flex items-center gap-2.5 mb-3">
-                <ChatCircleDots size={20} weight="duotone" color="var(--primary)" />
-                <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.tutorTitle")}</h3>
-              </div>
-              <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>
-                {t("landing.toolkit.tutorDesc")}
-              </p>
-              <div className="mt-auto space-y-3">
-                <div className="rounded-xl rounded-br-sm p-3 ml-6" style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                  <p className="text-xs leading-relaxed" style={{ color: S.text }}>{t("landing.toolkit.demoQ1")}</p>
-                </div>
-                <div className="rounded-xl rounded-bl-sm p-3 mr-6" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                  <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
-                    {t("landing.toolkit.demoA1")}
+          <div className="grid gap-4 md:grid-cols-3">
+            {/* Large tile: daily review */}
+            <Reveal className="md:col-span-2">
+              <div className="rounded-2xl p-7 h-full flex flex-col sm:flex-row gap-7 items-start sm:items-center"
+                style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <Target size={20} weight="duotone" color="var(--primary)" />
+                    <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.reviewTitle")}</h3>
+                  </div>
+                  <p className="text-sm leading-relaxed max-w-sm" style={{ color: S.muted }}>
+                    {t("landing.toolkit.reviewDesc")}
                   </p>
                 </div>
-                <div className="rounded-xl rounded-br-sm p-3 ml-6" style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                  <p className="text-xs leading-relaxed" style={{ color: S.text }}>{t("landing.toolkit.demoQ2")}</p>
+                {/* mini mock */}
+                <div className="rounded-xl p-4 w-full sm:w-56 shrink-0" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                  <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("landing.toolkit.dueToday")}</p>
+                  {[["Orgo Ch. 4", 8], ["Microecon", 5], ["Spanish vocab", 3]].map(([t, n]) => (
+                    <div key={t as string} className="flex items-center justify-between py-2" style={{ borderTop: `1px solid ${S.border}` }}>
+                      <span className="text-xs" style={{ color: S.text }}>{t}</span>
+                      <span className="text-[11px] font-mono px-1.5 py-0.5 rounded" style={{ background: TINT, color: S.primary }}>{n}</span>
+                    </div>
+                  ))}
+                  <div className="mt-3 rounded-lg py-2 text-center text-xs font-semibold" style={{ background: S.primary, color: S.primaryDark }}>
+                    {t("landing.toolkit.reviewCards")}
+                  </div>
                 </div>
               </div>
-            </div>
-          </Reveal>
+            </Reveal>
 
-          {/* Quiz tile */}
-          <Reveal delay={120}>
-            <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div className="flex items-center gap-2.5 mb-3">
-                <Brain size={20} weight="duotone" color="var(--primary)" />
-                <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.quizTitle")}</h3>
-              </div>
-              <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
-                {t("landing.toolkit.quizDesc")}
-              </p>
-              <div className="mt-5 space-y-2">
-                <div className="rounded-lg px-3 py-2 text-xs flex items-center justify-between"
-                  style={{ background: "color-mix(in srgb, #EF4444 10%, var(--bg))", border: "1px solid color-mix(in srgb, #EF4444 30%, transparent)", color: S.text }}>
-                  <span>{t("landing.toolkit.demoWrong")}</span>
-                  <span style={{ color: "color-mix(in srgb, #EF4444 75%, var(--text))" }}>✕</span>
+            {/* Tall tile: AI tutor */}
+            <Reveal delay={80} className="md:row-span-2">
+              <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <div className="flex items-center gap-2.5 mb-3">
+                  <ChatCircleDots size={20} weight="duotone" color="var(--primary)" />
+                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.tutorTitle")}</h3>
                 </div>
-                <div className="rounded-lg px-3 py-2 text-xs leading-relaxed"
-                  style={{ background: TINT, border: `1px solid ${S.border}`, color: S.muted }}>
-                  <span style={{ color: S.primary, fontWeight: 600 }}>{t("landing.toolkit.demoWhyLabel")}</span>{" "}
-                  {t("landing.toolkit.demoWhy")}
+                <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>
+                  {t("landing.toolkit.tutorDesc")}
+                </p>
+                <div className="mt-auto space-y-3">
+                  <div className="rounded-xl rounded-br-sm p-3 ml-6" style={{ background: TINT, border: `1px solid ${S.border}` }}>
+                    <p className="text-xs leading-relaxed" style={{ color: S.text }}>{t("landing.toolkit.demoQ1")}</p>
+                  </div>
+                  <div className="rounded-xl rounded-bl-sm p-3 mr-6" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                    <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
+                      {t("landing.toolkit.demoA1")}
+                    </p>
+                  </div>
+                  <div className="rounded-xl rounded-br-sm p-3 ml-6" style={{ background: TINT, border: `1px solid ${S.border}` }}>
+                    <p className="text-xs leading-relaxed" style={{ color: S.text }}>{t("landing.toolkit.demoQ2")}</p>
+                  </div>
                 </div>
               </div>
-            </div>
-          </Reveal>
+            </Reveal>
 
-          {/* Photo solver tile */}
-          <Reveal delay={160}>
-            <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div className="flex items-center gap-2.5 mb-3">
-                <Camera size={20} weight="duotone" color="var(--primary)" />
-                <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.solverTitle")}</h3>
-              </div>
-              <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
-                {t("landing.toolkit.solverDesc")}
-              </p>
-              <div className="mt-5 rounded-lg p-3" style={{ background: S.bg, border: `1px dashed ${S.border}` }}>
-                <p className="font-mono text-xs" style={{ color: S.text }}>∫ 2x · eˣ² dx = ?</p>
-                <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
-                  style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                  {t("landing.toolkit.demoHint")}
+            {/* Quiz tile */}
+            <Reveal delay={120}>
+              <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <div className="flex items-center gap-2.5 mb-3">
+                  <Brain size={20} weight="duotone" color="var(--primary)" />
+                  <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.quizTitle")}</h3>
+                </div>
+                <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
+                  {t("landing.toolkit.quizDesc")}
+                </p>
+                <div className="mt-5 space-y-2">
+                  <div className="rounded-lg px-3 py-2 text-xs flex items-center justify-between"
+                    style={{ background: "color-mix(in srgb, #EF4444 10%, var(--bg))", border: "1px solid color-mix(in srgb, #EF4444 30%, transparent)", color: S.text }}>
+                    <span>{t("landing.toolkit.demoWrong")}</span>
+                    <span style={{ color: "color-mix(in srgb, #EF4444 75%, var(--text))" }}>✕</span>
+                  </div>
+                  <div className="rounded-lg px-3 py-2 text-xs leading-relaxed"
+                    style={{ background: TINT, border: `1px solid ${S.border}`, color: S.muted }}>
+                    <span style={{ color: S.primary, fontWeight: 600 }}>{t("landing.toolkit.demoWhyLabel")}</span>{" "}
+                    {t("landing.toolkit.demoWhy")}
+                  </div>
                 </div>
               </div>
-            </div>
-          </Reveal>
+            </Reveal>
 
-          {/* Audio recap tile */}
-          <Reveal delay={200}>
-            <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div className="flex items-center gap-2.5 mb-3">
-                <Headphones size={20} weight="duotone" color="var(--primary)" />
-                <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.audioTitle")}</h3>
+            {/* Photo solver tile */}
+            <Reveal delay={160}>
+              <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <div className="flex items-center gap-2.5 mb-3">
+                  <Camera size={20} weight="duotone" color="var(--primary)" />
+                  <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.solverTitle")}</h3>
+                </div>
+                <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
+                  {t("landing.toolkit.solverDesc")}
+                </p>
+                <div className="mt-5 rounded-lg p-3" style={{ background: S.bg, border: `1px dashed ${S.border}` }}>
+                  <p className="font-mono text-xs" style={{ color: S.text }}>∫ 2x · eˣ² dx = ?</p>
+                  <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                    style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
+                    {t("landing.toolkit.demoHint")}
+                  </div>
+                </div>
               </div>
-              <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
-                {t("landing.toolkit.audioDesc")}
-              </p>
-              <div className="mt-5 rounded-lg px-3.5 py-3 flex items-center gap-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <div className="h-7 w-7 rounded-full flex items-center justify-center shrink-0 text-[10px]"
-                  style={{ background: S.primary, color: S.primaryDark }}>▶</div>
-                <div className="flex items-center gap-[3px] flex-1 h-6" aria-hidden>
-                  {[0.5, 0.9, 0.6, 1, 0.7, 0.45, 0.85, 0.6, 0.95, 0.5, 0.75, 0.4, 0.9, 0.65, 0.8].map((h, i) => (
-                    <span key={i} className="w-[3px] rounded-full"
-                      style={{
-                        height: `${h * 100}%`, background: S.primary, opacity: 0.75, transformOrigin: "center",
-                        animation: `waveBar ${1.1 + (i % 5) * 0.18}s ease-in-out ${i * 0.09}s infinite`,
-                      }} />
+            </Reveal>
+
+            {/* Audio recap tile */}
+            <Reveal delay={200}>
+              <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <div className="flex items-center gap-2.5 mb-3">
+                  <Headphones size={20} weight="duotone" color="var(--primary)" />
+                  <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.audioTitle")}</h3>
+                </div>
+                <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
+                  {t("landing.toolkit.audioDesc")}
+                </p>
+                <div className="mt-5 rounded-lg px-3.5 py-3 flex items-center gap-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                  <div className="h-7 w-7 rounded-full flex items-center justify-center shrink-0 text-[10px]"
+                    style={{ background: S.primary, color: S.primaryDark }}>▶</div>
+                  <div className="flex items-center gap-[3px] flex-1 h-6" aria-hidden>
+                    {[0.5, 0.9, 0.6, 1, 0.7, 0.45, 0.85, 0.6, 0.95, 0.5, 0.75, 0.4, 0.9, 0.65, 0.8].map((h, i) => (
+                      <span key={i} className="w-[3px] rounded-full"
+                        style={{
+                          height: `${h * 100}%`, background: S.primary, opacity: 0.75, transformOrigin: "center",
+                          animation: `waveBar ${1.1 + (i % 5) * 0.18}s ease-in-out ${i * 0.09}s infinite`,
+                        }} />
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-mono shrink-0" style={{ color: S.muted }}>2:04</span>
+                </div>
+              </div>
+            </Reveal>
+
+            {/* Weak spots tile */}
+            <Reveal delay={240} className="md:col-span-2">
+              <div className="rounded-2xl p-7 h-full flex flex-col sm:flex-row gap-7 items-start sm:items-center"
+                style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <Flame size={20} weight="duotone" color="var(--primary)" />
+                    <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.weakspotsTitle")}</h3>
+                  </div>
+                  <p className="text-sm leading-relaxed max-w-md" style={{ color: S.muted }}>
+                    {t("landing.toolkit.weakspotsDesc")}
+                  </p>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  {["M", "T", "W", "T", "F"].map((d, i) => (
+                    <div key={i} className="h-9 w-9 rounded-full flex items-center justify-center text-xs font-semibold"
+                      style={i < 4
+                        ? { background: S.primary, color: S.primaryDark }
+                        : { background: S.bg, color: S.muted, border: `1px solid ${S.border}` }}>
+                      {d}
+                    </div>
                   ))}
                 </div>
-                <span className="text-[11px] font-mono shrink-0" style={{ color: S.muted }}>2:04</span>
               </div>
-            </div>
-          </Reveal>
-
-          {/* Weak spots tile */}
-          <Reveal delay={240} className="md:col-span-2">
-            <div className="rounded-2xl p-7 h-full flex flex-col sm:flex-row gap-7 items-start sm:items-center"
-              style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div className="flex-1">
-                <div className="flex items-center gap-2.5 mb-3">
-                  <Flame size={20} weight="duotone" color="var(--primary)" />
-                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.weakspotsTitle")}</h3>
-                </div>
-                <p className="text-sm leading-relaxed max-w-md" style={{ color: S.muted }}>
-                  {t("landing.toolkit.weakspotsDesc")}
-                </p>
-              </div>
-              <div className="flex gap-2 shrink-0">
-                {["M", "T", "W", "T", "F"].map((d, i) => (
-                  <div key={i} className="h-9 w-9 rounded-full flex items-center justify-center text-xs font-semibold"
-                    style={i < 4
-                      ? { background: S.primary, color: S.primaryDark }
-                      : { background: S.bg, color: S.muted, border: `1px solid ${S.border}` }}>
-                    {d}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* Generates vs teaches */}
-      <section className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28">
-        <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
-          <div className="lg:col-span-4">
-            <Reveal>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.difference.eyebrow")}</p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-                {t("landing.difference.title")}
-              </h2>
-              <p className="mt-4 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
-                {t("landing.difference.desc")}
-              </p>
             </Reveal>
           </div>
-          <div className="lg:col-span-8">
-            {[
-              {
-                icon: ListChecks,
-                title: t("landing.difference.row1Title"),
-                body: t("landing.difference.row1Body"),
-                them: t("landing.difference.row1Them"),
-              },
-              {
-                icon: Target,
-                title: t("landing.difference.row2Title"),
-                body: t("landing.difference.row2Body"),
-                them: t("landing.difference.row2Them"),
-              },
-              {
-                icon: CalendarCheck,
-                title: t("landing.difference.row3Title"),
-                body: t("landing.difference.row3Body"),
-                them: t("landing.difference.row3Them"),
-              },
-            ].map((row, i) => {
-              const Icon = row.icon;
-              return (
-                <Reveal key={row.title} delay={i * 100}>
-                  <div className="py-7" style={{ borderTop: i === 0 ? "none" : `1px solid ${S.border}` }}>
-                    <div className="flex items-start gap-4">
-                      <div className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
-                        style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                        <Icon size={20} weight="duotone" color="var(--primary)" />
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-base sm:text-lg mb-1.5" style={{ color: S.text }}>{row.title}</h3>
-                        <p className="text-sm leading-relaxed max-w-xl" style={{ color: S.muted }}>{row.body}</p>
-                        <p className="mt-2.5 text-xs flex items-center gap-1.5" style={{ color: S.muted, opacity: 0.7 }}>
-                          <Minus size={12} /> {row.them}
-                        </p>
+        </section>
+
+        {/* Generates vs teaches */}
+        <section className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
+            <div className="lg:col-span-4">
+              <Reveal>
+                <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.difference.eyebrow")}</p>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
+                  {t("landing.difference.title")}
+                </h2>
+                <p className="mt-4 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
+                  {t("landing.difference.desc")}
+                </p>
+              </Reveal>
+            </div>
+            <div className="lg:col-span-8">
+              {[
+                {
+                  icon: ListChecks,
+                  title: t("landing.difference.row1Title"),
+                  body: t("landing.difference.row1Body"),
+                  them: t("landing.difference.row1Them"),
+                },
+                {
+                  icon: Target,
+                  title: t("landing.difference.row2Title"),
+                  body: t("landing.difference.row2Body"),
+                  them: t("landing.difference.row2Them"),
+                },
+                {
+                  icon: CalendarCheck,
+                  title: t("landing.difference.row3Title"),
+                  body: t("landing.difference.row3Body"),
+                  them: t("landing.difference.row3Them"),
+                },
+              ].map((row, i) => {
+                const Icon = row.icon;
+                return (
+                  <Reveal key={row.title} delay={i * 100}>
+                    <div className="py-7" style={{ borderTop: i === 0 ? "none" : `1px solid ${S.border}` }}>
+                      <div className="flex items-start gap-4">
+                        <div className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
+                          style={{ background: TINT, border: `1px solid ${S.border}` }}>
+                          <Icon size={20} weight="duotone" color="var(--primary)" />
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-base sm:text-lg mb-1.5" style={{ color: S.text }}>{row.title}</h3>
+                          <p className="text-sm leading-relaxed max-w-xl" style={{ color: S.muted }}>{row.body}</p>
+                          <p className="mt-2.5 text-xs flex items-center gap-1.5" style={{ color: S.muted, opacity: 0.7 }}>
+                            <Minus size={12} /> {row.them}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </Reveal>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Comparison */}
-      <section className="relative z-10 mx-auto max-w-5xl px-6 py-20 sm:py-28">
-        <Reveal>
-          <div className="max-w-2xl mb-10">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.comparison.eyebrow")}</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-              {t("landing.comparison.title")}
-            </h2>
-          </div>
-        </Reveal>
-        <Reveal delay={100}><ComparisonTable /></Reveal>
-        {/* Internal link into the /vs page — it targets English search intent,
-            so the label stays English rather than going through the dicts. */}
-        {locale === "en" && (
-          <Reveal delay={160}>
-            <p className="mt-6 text-sm">
-              <Link href="/vs/turbolearn" className="underline underline-offset-4" style={{ color: S.primary }}>
-                Read the longer Stydra vs TurboLearn AI comparison →
-              </Link>
-            </p>
-          </Reveal>
-        )}
-      </section>
-
-      {/* Why it works — replaces the old testimonial wall. Stydra has no real
-          users to quote yet, and invented quotes are both a legal risk and the
-          first thing a sceptical student spots. The method is the proof. */}
-      <section className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28">
-        <Reveal>
-          <div className="max-w-2xl mb-12">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("growth.proof.eyebrow")}</p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-              {t("growth.proof.title")}
-            </h2>
-          </div>
-        </Reveal>
-        {/* Featured statement + supporting three — hierarchy instead of a flat grid */}
-        <Reveal>
-          <div className="relative rounded-2xl p-8 sm:p-12 mb-4 overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <div className="pointer-events-none absolute inset-0" aria-hidden
-              style={{ background: "radial-gradient(480px 260px at 6% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%)" }} />
-            <p className="relative font-display text-xl sm:text-3xl font-medium leading-snug max-w-3xl text-balance" style={{ color: S.text }}>
-              {t("growth.proof.statement")}
-            </p>
-            <div className="relative mt-7 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full flex items-center justify-center shrink-0"
-                style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M12 3v18M5 8l7-5 7 5M5 8v8l7 5 7-5V8" />
-                </svg>
-              </div>
-              <div>
-                <p className="text-sm font-semibold" style={{ color: S.text }}>{t("growth.proof.attribution")}</p>
-                <p className="text-xs" style={{ color: S.muted }}>{t("growth.proof.attributionSub")}</p>
-              </div>
+                  </Reveal>
+                );
+              })}
             </div>
           </div>
-        </Reveal>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[
-            { title: t("growth.proof.c1Title"), body: t("growth.proof.c1Body") },
-            { title: t("growth.proof.c2Title"), body: t("growth.proof.c2Body") },
-            { title: t("growth.proof.c3Title"), body: t("growth.proof.c3Body") },
-          ].map((card, i) => (
-            <Reveal key={card.title} delay={80 + i * 70}>
-              <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                <p className="font-display text-base font-semibold mb-2" style={{ color: S.text }}>{card.title}</p>
-                <p className="text-sm leading-relaxed flex-1" style={{ color: S.muted }}>{card.body}</p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-        {/* Saying "we're new" outright converts better than faking traction. */}
-        <Reveal delay={220}>
-          <div className="mt-8 rounded-2xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center gap-5"
-            style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
-            <p className="text-sm leading-relaxed flex-1" style={{ color: S.text }}>{t("growth.proof.honest")}</p>
-            <Link href="/try" className="btn-ghost rounded-full px-5 py-2.5 text-sm font-semibold shrink-0 text-center">
-              {t("growth.proof.honestCta")}
-            </Link>
-          </div>
-        </Reveal>
-      </section>
+        </section>
 
-      {/* Pricing */}
-      <section id="pricing" className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20">
-        <Reveal>
-          <div className="text-center mb-4">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.pricing.eyebrow")}</p>
-            <h2 className="font-display text-3xl sm:text-5xl font-bold text-balance" style={{ color: S.text }}>{t("landing.pricing.title")}</h2>
-          </div>
-        </Reveal>
-
-        <div className="mt-10 grid gap-5 sm:grid-cols-3 items-stretch">
-          {plans.map((p, i) => (
-            <Reveal key={p.name} delay={i * 90} className="h-full">
-              <div className="rounded-2xl p-7 flex flex-col h-full relative"
-                style={{
-                  background: S.surface,
-                  border: `1px solid ${p.highlight ? "var(--primary)" : S.border}`,
-                  boxShadow: p.highlight ? "0 0 56px -18px color-mix(in srgb, var(--primary) 45%, transparent)" : undefined,
-                }}>
-                {p.highlight && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>{t("landing.pricing.mostPopular")}</div>
-                )}
-                {/* Fixed-height header block so feature lists start at the same Y across cards */}
-                <div className="sm:min-h-[9.5rem]">
-                  <div className="flex items-baseline justify-between">
-                    <h3 className="text-base font-semibold" style={{ color: S.text }}>{p.name}</h3>
-                    {p.trial && (
-                      <span className="text-[11px] font-medium whitespace-nowrap" style={{ color: S.primary }}>{p.trial}</span>
-                    )}
-                  </div>
-                  <div className="mt-3 flex items-end gap-1.5">
-                    <span className="font-display text-4xl font-bold" style={{ color: p.highlight ? S.primary : S.text }}>{p.price}</span>
-                    <span className="text-sm mb-1 whitespace-nowrap" style={{ color: S.muted }}>
-                      {p.period}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>{p.desc}</p>
-                </div>
-                <ul className="mt-6 space-y-2.5 flex-1">
-                  {p.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2.5 text-sm" style={{ color: S.accent }}>
-                      <Check size={15} weight="bold" color="var(--primary)" className="mt-0.5 shrink-0" /> {f}
-                    </li>
-                  ))}
-                </ul>
-                <Link href={p.href}
-                  className={`mt-7 rounded-full px-6 py-3 text-sm text-center block ${p.highlight ? "btn-glow transition" : "btn-ghost font-medium"}`}
-                  style={p.highlight ? { background: S.primary, color: S.primaryDark, fontWeight: 600 } : { border: `1px solid ${S.border}`, color: S.accent }}>
-                  {p.cta}
+        {/* Comparison */}
+        <section className="relative z-10 mx-auto max-w-5xl px-6 py-20 sm:py-28">
+          <Reveal>
+            <div className="max-w-2xl mb-10">
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.comparison.eyebrow")}</p>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
+                {t("landing.comparison.title")}
+              </h2>
+            </div>
+          </Reveal>
+          <Reveal delay={100}><ComparisonTable /></Reveal>
+          {/* Internal link into the /vs page — it targets English search intent,
+              so the label stays English rather than going through the dicts. */}
+          {locale === "en" && (
+            <Reveal delay={160}>
+              <p className="mt-6 text-sm">
+                <Link href="/vs/turbolearn" className="underline underline-offset-4" style={{ color: S.primary }}>
+                  Read the longer Stydra vs TurboLearn AI comparison →
                 </Link>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-
-        {/* Risk reversal */}
-        <Reveal delay={120}>
-          <div className="mt-6 rounded-2xl px-6 py-5 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left"
-            style={{ border: `1px solid ${S.border}` }}>
-            <ShieldCheck size={26} weight="duotone" color="var(--primary)" className="shrink-0" />
-            <p className="text-sm leading-relaxed flex-1" style={{ color: S.muted }}>
-              <span style={{ color: S.text, fontWeight: 600 }}>{t("landing.pricing.riskTitle")}</span>{" "}
-              {t("landing.pricing.riskBody")}
-            </p>
-          </div>
-        </Reveal>
-      </section>
-
-      {/* FAQ — answers visible up front, no accordion to dig through */}
-      <section id="faq" className="relative z-10 mx-auto max-w-5xl px-6 py-20 sm:py-28 scroll-mt-20">
-        <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
-          <div className="lg:col-span-4">
-            <Reveal>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.faq.eyebrow")}</p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>{t("landing.faq.title")}</h2>
-              <p className="mt-4 text-sm leading-relaxed" style={{ color: S.muted }}>
-                {t("landing.faq.askPrefix")}{" "}
-                <Link href="/feedback" className="underline underline-offset-2 transition hover:opacity-70" style={{ color: S.accent }}>
-                  {t("landing.faq.askLink")}
-                </Link>{" "}
-                {t("landing.faq.askSuffix")}
               </p>
             </Reveal>
-          </div>
-          <div className="lg:col-span-8 grid gap-x-10 sm:grid-cols-2">
-            {faqs.map((f, i) => (
-              <Reveal key={f.q} delay={i * 60}>
-                <div className="py-6" style={{ borderTop: `1px solid ${S.border}` }}>
-                  <h3 className="text-sm sm:text-base font-semibold mb-2" style={{ color: S.text }}>{f.q}</h3>
-                  <p className="text-sm leading-relaxed" style={{ color: S.muted }}>{f.a}</p>
+          )}
+        </section>
+
+        {/* Why it works — replaces the old testimonial wall. Stydra has no real
+            users to quote yet, and invented quotes are both a legal risk and the
+            first thing a sceptical student spots. The method is the proof. */}
+        <section className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28">
+          <Reveal>
+            <div className="max-w-2xl mb-12">
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("growth.proof.eyebrow")}</p>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
+                {t("growth.proof.title")}
+              </h2>
+            </div>
+          </Reveal>
+          {/* Featured statement + supporting three — hierarchy instead of a flat grid */}
+          <Reveal>
+            <div className="relative rounded-2xl p-8 sm:p-12 mb-4 overflow-hidden"
+              style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+              <div className="pointer-events-none absolute inset-0" aria-hidden
+                style={{ background: "radial-gradient(480px 260px at 6% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%)" }} />
+              <p className="relative font-display text-xl sm:text-3xl font-medium leading-snug max-w-3xl text-balance" style={{ color: S.text }}>
+                {t("growth.proof.statement")}
+              </p>
+              <div className="relative mt-7 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full flex items-center justify-center shrink-0"
+                  style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M12 3v18M5 8l7-5 7 5M5 8v8l7 5 7-5V8" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold" style={{ color: S.text }}>{t("growth.proof.attribution")}</p>
+                  <p className="text-xs" style={{ color: S.muted }}>{t("growth.proof.attributionSub")}</p>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              { title: t("growth.proof.c1Title"), body: t("growth.proof.c1Body") },
+              { title: t("growth.proof.c2Title"), body: t("growth.proof.c2Body") },
+              { title: t("growth.proof.c3Title"), body: t("growth.proof.c3Body") },
+            ].map((card, i) => (
+              <Reveal key={card.title} delay={80 + i * 70}>
+                <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                  <p className="font-display text-base font-semibold mb-2" style={{ color: S.text }}>{card.title}</p>
+                  <p className="text-sm leading-relaxed flex-1" style={{ color: S.muted }}>{card.body}</p>
                 </div>
               </Reveal>
             ))}
           </div>
-        </div>
-      </section>
+          {/* Saying "we're new" outright converts better than faking traction. */}
+          <Reveal delay={220}>
+            <div className="mt-8 rounded-2xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center gap-5"
+              style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
+              <p className="text-sm leading-relaxed flex-1" style={{ color: S.text }}>{t("growth.proof.honest")}</p>
+              <Link href="/try" className="btn-ghost rounded-full px-5 py-2.5 text-sm font-semibold shrink-0 text-center">
+                {t("growth.proof.honestCta")}
+              </Link>
+            </div>
+          </Reveal>
+        </section>
 
-      {/* Final CTA */}
-      <section className="relative z-10 mx-auto max-w-6xl px-6 pb-24 pt-8">
-        <Reveal>
-          <div className="rounded-3xl px-8 py-16 sm:px-16 sm:py-20 text-center relative overflow-hidden grain"
-            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <div className="absolute inset-0 pointer-events-none bg-grid" aria-hidden
-              style={{
-                maskImage: "radial-gradient(600px 340px at 50% 0%, #000 20%, transparent 75%)",
-                WebkitMaskImage: "radial-gradient(600px 340px at 50% 0%, #000 20%, transparent 75%)",
-              }} />
-            <div className="absolute inset-0 pointer-events-none" aria-hidden
-              style={{ background: "radial-gradient(480px 280px at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)" }} />
-            <div className="relative">
-              <h2 className="font-display text-3xl sm:text-5xl font-bold leading-tight" style={{ color: S.text }}>
-                {t("landing.finalCta.titleLine1")}<br />
-                <span className="text-gradient">{t("landing.finalCta.titleHighlight")}</span>
-              </h2>
-              <p className="mx-auto mt-5 max-w-md text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
-                {t("landing.finalCta.subtitle")}
+        {/* Pricing */}
+        <section id="pricing" className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20">
+          <Reveal>
+            <div className="text-center mb-4">
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.pricing.eyebrow")}</p>
+              <h2 className="font-display text-3xl sm:text-5xl font-bold text-balance" style={{ color: S.text }}>{t("landing.pricing.title")}</h2>
+            </div>
+          </Reveal>
+
+          <div className="mt-10 grid gap-5 sm:grid-cols-3 items-stretch">
+            {plans.map((p, i) => (
+              <Reveal key={p.name} delay={i * 90} className="h-full">
+                <div className="rounded-2xl p-7 flex flex-col h-full relative"
+                  style={{
+                    background: S.surface,
+                    border: `1px solid ${p.highlight ? "var(--primary)" : S.border}`,
+                    boxShadow: p.highlight ? "0 0 56px -18px color-mix(in srgb, var(--primary) 45%, transparent)" : undefined,
+                  }}>
+                  {p.highlight && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs"
+                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>{t("landing.pricing.mostPopular")}</div>
+                  )}
+                  {/* Fixed-height header block so feature lists start at the same Y across cards */}
+                  <div className="sm:min-h-[9.5rem]">
+                    <div className="flex items-baseline justify-between">
+                      <h3 className="text-base font-semibold" style={{ color: S.text }}>{p.name}</h3>
+                      {p.trial && (
+                        <span className="text-[11px] font-medium whitespace-nowrap" style={{ color: S.primary }}>{p.trial}</span>
+                      )}
+                    </div>
+                    <div className="mt-3 flex items-end gap-1.5">
+                      <span className="font-display text-4xl font-bold" style={{ color: p.highlight ? S.primary : S.text }}>{p.price}</span>
+                      <span className="text-sm mb-1 whitespace-nowrap" style={{ color: S.muted }}>
+                        {p.period}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>{p.desc}</p>
+                  </div>
+                  <ul className="mt-6 space-y-2.5 flex-1">
+                    {p.features.map((f) => (
+                      <li key={f} className="flex items-start gap-2.5 text-sm" style={{ color: S.accent }}>
+                        <Check size={15} weight="bold" color="var(--primary)" className="mt-0.5 shrink-0" /> {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link href={p.href}
+                    className={`mt-7 rounded-full px-6 py-3 text-sm text-center block ${p.highlight ? "btn-glow transition" : "btn-ghost font-medium"}`}
+                    style={p.highlight ? { background: S.primary, color: S.primaryDark, fontWeight: 600 } : { border: `1px solid ${S.border}`, color: S.accent }}>
+                    {p.cta}
+                  </Link>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+
+          {/* Risk reversal */}
+          <Reveal delay={120}>
+            <div className="mt-6 rounded-2xl px-6 py-5 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left"
+              style={{ border: `1px solid ${S.border}` }}>
+              <ShieldCheck size={26} weight="duotone" color="var(--primary)" className="shrink-0" />
+              <p className="text-sm leading-relaxed flex-1" style={{ color: S.muted }}>
+                <span style={{ color: S.text, fontWeight: 600 }}>{t("landing.pricing.riskTitle")}</span>{" "}
+                {t("landing.pricing.riskBody")}
               </p>
-              <div className="mt-9">
-                <Link href="/auth" className="btn-glow inline-flex items-center gap-2 rounded-full px-9 py-4 text-base"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  {t("landing.finalCta.button")} <ArrowRight size={17} weight="bold" />
-                </Link>
-              </div>
+            </div>
+          </Reveal>
+        </section>
+
+        {/* FAQ — answers visible up front, no accordion to dig through */}
+        <section id="faq" className="relative z-10 mx-auto max-w-5xl px-6 py-20 sm:py-28 scroll-mt-20">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
+            <div className="lg:col-span-4">
+              <Reveal>
+                <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.faq.eyebrow")}</p>
+                <h2 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>{t("landing.faq.title")}</h2>
+                <p className="mt-4 text-sm leading-relaxed" style={{ color: S.muted }}>
+                  {t("landing.faq.askPrefix")}{" "}
+                  <Link href="/feedback" className="underline underline-offset-2 transition hover:opacity-70" style={{ color: S.accent }}>
+                    {t("landing.faq.askLink")}
+                  </Link>{" "}
+                  {t("landing.faq.askSuffix")}
+                </p>
+              </Reveal>
+            </div>
+            <div className="lg:col-span-8 grid gap-x-10 sm:grid-cols-2">
+              {faqs.map((f, i) => (
+                <Reveal key={f.q} delay={i * 60}>
+                  <div className="py-6" style={{ borderTop: `1px solid ${S.border}` }}>
+                    <h3 className="text-sm sm:text-base font-semibold mb-2" style={{ color: S.text }}>{f.q}</h3>
+                    <p className="text-sm leading-relaxed" style={{ color: S.muted }}>{f.a}</p>
+                  </div>
+                </Reveal>
+              ))}
             </div>
           </div>
-        </Reveal>
-      </section>
+        </section>
+
+        {/* Final CTA */}
+        <section className="relative z-10 mx-auto max-w-6xl px-6 pb-24 pt-8">
+          <Reveal>
+            <div className="rounded-3xl px-8 py-16 sm:px-16 sm:py-20 text-center relative overflow-hidden grain"
+              style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+              <div className="absolute inset-0 pointer-events-none bg-grid" aria-hidden
+                style={{
+                  maskImage: "radial-gradient(600px 340px at 50% 0%, #000 20%, transparent 75%)",
+                  WebkitMaskImage: "radial-gradient(600px 340px at 50% 0%, #000 20%, transparent 75%)",
+                }} />
+              <div className="absolute inset-0 pointer-events-none" aria-hidden
+                style={{ background: "radial-gradient(480px 280px at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)" }} />
+              <div className="relative">
+                <h2 className="font-display text-3xl sm:text-5xl font-bold leading-tight" style={{ color: S.text }}>
+                  {t("landing.finalCta.titleLine1")}<br />
+                  <span className="text-gradient">{t("landing.finalCta.titleHighlight")}</span>
+                </h2>
+                <p className="mx-auto mt-5 max-w-md text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
+                  {t("landing.finalCta.subtitle")}
+                </p>
+                <div className="mt-9">
+                  <Link href="/auth" className="btn-glow inline-flex items-center gap-2 rounded-full px-9 py-4 text-base"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {t("landing.finalCta.button")} <ArrowRight size={17} weight="bold" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </section>
+      </main>
 
       {/* Footer */}
       <footer className="relative z-10" style={{ borderTop: `1px solid ${S.border}` }}>
