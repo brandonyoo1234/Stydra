@@ -8,6 +8,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import { useI18n } from "@/app/language-provider";
+import { createJsonObjectStream } from "@/lib/jsonl-stream";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -203,11 +204,9 @@ export default function UploadPage() {
     // Accumulate in locals (React state is async and would go stale across the read loop).
     const acc = { title: "", steps: [] as StudyStep[], concepts: [] as KeyConcept[], cards: [] as Flashcard[] };
 
-    const handleLine = (line: string) => {
-      const s = line.trim();
-      if (!s) return;
-      let obj: GenItem;
-      try { obj = JSON.parse(s) as GenItem; } catch { return; }
+    const handleItem = (parsed: unknown) => {
+      const obj = parsed as GenItem;
+      if (!obj || typeof obj !== "object") return;
       if (obj.t === "title") { acc.title = obj.title; setTitle(obj.title); }
       else if (obj.t === "step") { acc.steps.push({ step: obj.step, heading: obj.heading, content: obj.content }); setStudyGuide([...acc.steps]); }
       else if (obj.t === "concept") { acc.concepts.push({ term: obj.term, definition: obj.definition }); setKeyConcepts([...acc.concepts]); }
@@ -232,16 +231,17 @@ export default function UploadPage() {
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let buf = "";
+      const items = createJsonObjectStream(handleItem);
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const line of lines) handleLine(line);
+        items.push(decoder.decode(value, { stream: true }));
       }
-      if (buf.trim()) handleLine(buf);
+      // Final decode with stream:false flushes any trailing partial multi-byte
+      // character — a card ending mid-emoji or mid-accent would otherwise be
+      // corrupted into U+FFFD.
+      items.push(decoder.decode());
+      items.flush();
 
       if (acc.cards.length === 0 && acc.steps.length === 0) {
         throw new Error(t("upload.errEmpty"));

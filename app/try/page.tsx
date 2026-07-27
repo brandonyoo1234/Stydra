@@ -17,6 +17,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { savePendingPack } from "@/lib/pending-pack";
+import { createJsonObjectStream } from "@/lib/jsonl-stream";
 
 type Flashcard = { question: string; answer: string };
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
@@ -101,15 +102,9 @@ export default function TryPage() {
 
     // Accumulate in locals — state is async and would go stale in the read loop.
     const acc = { title: "", cards: [] as Flashcard[] };
-    const handleLine = (line: string) => {
-      const s = line.trim();
-      if (!s) return;
-      let obj: GenItem;
-      try {
-        obj = JSON.parse(s) as GenItem;
-      } catch {
-        return;
-      }
+    const handleItem = (parsed: unknown) => {
+      const obj = parsed as GenItem;
+      if (!obj || typeof obj !== "object") return;
       if (obj.t === "title") {
         acc.title = obj.title;
         setTitle(obj.title);
@@ -138,16 +133,17 @@ export default function TryPage() {
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let buf = "";
+      const items = createJsonObjectStream(handleItem);
       for (;;) {
         const { done: streamDone, value } = await reader.read();
         if (streamDone) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const line of lines) handleLine(line);
+        items.push(decoder.decode(value, { stream: true }));
       }
-      if (buf.trim()) handleLine(buf);
+      // Final decode with stream:false flushes any trailing partial multi-byte
+      // character — a card ending mid-emoji or mid-accent would otherwise be
+      // corrupted into U+FFFD.
+      items.push(decoder.decode());
+      items.flush();
 
       if (acc.cards.length === 0) throw new Error(t("growth.try.failed"));
       setDone(true);
