@@ -12,7 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { readProfile, readPlan, isUsernameTaken } from "../lib/profile";
+import { readProfile, readProfiles, readPlan, isUsernameTaken } from "../lib/profile";
 
 type Row = Record<string, unknown>;
 
@@ -33,6 +33,10 @@ function fakeClient(result: { data: Row[] | null; error: PostgrestError | null }
             },
             neq(col: string, val: unknown) {
               seen.filters.push([`not:${col}`, val]);
+              return chain;
+            },
+            in(col: string, vals: unknown[]) {
+              seen.filters.push([`in:${col}`, vals]);
               return chain;
             },
             then: (res: (v: typeof result) => unknown) => Promise.resolve(result).then(res),
@@ -146,5 +150,70 @@ test("a failed check is reported rather than read as available", async () => {
   const { taken, error } = await isUsernameTaken(client, "brandon");
 
   assert.equal(taken, false);
+  assert.deepEqual(error, err);
+});
+
+test("readProfiles keys the batch by user id", async () => {
+  const { client, seen } = ok([
+    { user_id: "a", username: "ana" },
+    { user_id: "b", username: "bo" },
+  ]);
+  const { rows, error } = await readProfiles<{ user_id: string; username: string }>(
+    client, ["a", "b"], "user_id, username"
+  );
+
+  assert.equal(error, null);
+  assert.equal(rows.get("a")?.username, "ana");
+  assert.equal(rows.get("b")?.username, "bo");
+  assert.deepEqual(seen.filters, [["in:user_id", ["a", "b"]]]);
+});
+
+test("readProfiles asks for each id once", async () => {
+  // The friends list derives these ids from rows that can name the same person
+  // twice — a pending request and an accepted one, say.
+  const { client, seen } = ok([]);
+  await readProfiles(client, ["a", "b", "a"], "user_id");
+  assert.deepEqual(seen.filters, [["in:user_id", ["a", "b"]]]);
+});
+
+test("readProfiles asks nothing at all for an empty list", async () => {
+  // `.in("user_id", [])` is a real query that always matches nothing — a round
+  // trip to learn what the caller already knew.
+  const { client, seen } = ok([{ user_id: "a" }]);
+  const { rows } = await readProfiles(client, []);
+  assert.equal(rows.size, 0);
+  assert.equal(seen.table, undefined);
+});
+
+test("readProfiles resolves duplicates the same way readProfile does", async () => {
+  // .find(), which this replaces, took whichever row PostgREST returned first.
+  const paidFirst = ok([
+    { user_id: "a", plan: "pro", username: "paid" },
+    { user_id: "a", plan: "free", username: "free" },
+  ]);
+  const freeFirst = ok([
+    { user_id: "a", plan: "free", username: "free" },
+    { user_id: "a", plan: "pro", username: "paid" },
+  ]);
+
+  const a = await readProfiles<{ username: string }>(paidFirst.client, ["a"], "user_id, plan, username");
+  const b = await readProfiles<{ username: string }>(freeFirst.client, ["a"], "user_id, plan, username");
+  assert.equal(a.rows.get("a")?.username, "paid");
+  assert.equal(b.rows.get("a")?.username, "paid");
+});
+
+test("readProfiles skips rows with no usable user_id rather than keying on undefined", async () => {
+  const { rows } = await readProfiles(ok([{ username: "orphan" }, { user_id: "a" }]).client, ["a"], "user_id, username");
+  assert.deepEqual([...rows.keys()], ["a"]);
+});
+
+test("a failed batch read is an error and an empty map, never a partial answer", async () => {
+  // Same rule as readProfile: a screen must not read a timeout as "nobody has
+  // a username" and render a list of placeholders as though that were the data.
+  const err = { code: "57014", message: "statement timeout" };
+  const { client } = fakeClient({ data: null, error: err as PostgrestError });
+  const { rows, error } = await readProfiles(client, ["a"]);
+
+  assert.equal(rows.size, 0);
   assert.deepEqual(error, err);
 });

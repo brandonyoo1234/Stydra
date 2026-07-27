@@ -800,6 +800,7 @@ const hi: Dictionary = {
   friends: {
     leaderboard: "🏆 लीडरबोर्ड",
     myPacks: "मेरे पैक",
+    noUsername: "कोई उपयोगकर्ता नाम नहीं",
     wallFeature: "दोस्त और लीडरबोर्ड",
     wallDesc: "दोस्त जोड़ें, साथ पढ़ें और XP लीडरबोर्ड पर मुकाबला करें। Pro और Max प्लान पर उपलब्ध।",
     title: "दोस्त",

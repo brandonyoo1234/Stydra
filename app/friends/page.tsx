@@ -7,7 +7,7 @@ import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
-import { readPlan, readProfile } from "@/lib/profile";
+import { readPlan, readProfiles } from "@/lib/profile";
 
 
 
@@ -47,24 +47,37 @@ export default function FriendsPage() {
   }, []);
 
   async function loadFriends(uid: string) {
-    const { data } = await supabase.from("friends").select("*").or(`user_id.eq.${uid},friend_id.eq.${uid}`);
+    // Only the four columns this page reads, like every other list read here.
+    const { data } = await supabase
+      .from("friends")
+      .select("id, user_id, friend_id, status")
+      .or(`user_id.eq.${uid},friend_id.eq.${uid}`);
     const rows = data ?? [];
-    const enriched: Friend[] = [];
-    for (const row of rows) {
+
+    // One read for everyone, not one read per friend awaited in turn. The loop
+    // this replaces made the list take as many sequential round trips as you
+    // had friends — so the person with the most friends waited longest, which
+    // is exactly backwards for a social screen.
+    const otherIds = rows.map((row) => (row.user_id === uid ? row.friend_id : row.user_id));
+    const { rows: profiles } = await readProfiles<{
+      user_id: string; username?: string; avatar_url?: string;
+    }>(supabase, otherIds, "user_id, username, avatar_url");
+
+    setFriends(rows.map((row) => {
       const isSender = row.user_id === uid;
       const otherId = isSender ? row.friend_id : row.user_id;
-      const { row: profile } = await readProfile<{ username?: string; avatar_url?: string }>(
-        supabase, otherId, "username, avatar_url");
-      enriched.push({
+      const profile = profiles.get(otherId);
+      return {
         id: otherId,
-        username: profile?.username || "No username set",
+        // Empty rather than a translated placeholder — see the render, where
+        // it's filled in. A sentence stored here survives a language change.
+        username: profile?.username || "",
         avatar_url: profile?.avatar_url || "",
         status: row.status,
         direction: isSender ? "sent" : "received",
         friend_row_id: row.id,
-      });
-    }
-    setFriends(enriched);
+      };
+    }));
   }
 
   async function searchUsers() {
@@ -100,6 +113,10 @@ export default function FriendsPage() {
     if (error) setActionError(t("friends.actionFailed"));
     if (userId) await loadFriends(userId);
   }
+
+  // A profile with no username yet. Resolved here rather than at load, so
+  // switching language redraws it instead of leaving the old sentence in place.
+  const displayName = (name: string) => name || t("friends.noUsername");
 
   const acceptedFriends = friends.filter((f) => f.status === "accepted");
   const pendingReceived = friends.filter((f) => f.status === "pending" && f.direction === "received");
@@ -213,8 +230,8 @@ export default function FriendsPage() {
                         <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
                           style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                           <div className="flex items-center gap-3">
-                            <Avatar url={f.avatar_url} name={f.username} />
-                            <span className="font-medium" style={{ color: S.text }}>{f.username}</span>
+                            <Avatar url={f.avatar_url} name={displayName(f.username)} />
+                            <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                           </div>
                           <HoverButton onClick={() => removeFriend(f.friend_row_id)} variant="danger">{t("friends.remove")}</HoverButton>
                         </div>
@@ -229,8 +246,8 @@ export default function FriendsPage() {
                           <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
                             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                             <div className="flex items-center gap-3">
-                              <Avatar url={f.avatar_url} name={f.username} />
-                              <span className="font-medium" style={{ color: S.text }}>{f.username}</span>
+                              <Avatar url={f.avatar_url} name={displayName(f.username)} />
+                              <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                             </div>
                             <span className="text-xs px-3 py-1.5 rounded-full"
                               style={{ border: `1px solid ${S.border}`, color: S.muted }}>{t("friends.pending")}</span>
@@ -252,8 +269,8 @@ export default function FriendsPage() {
                         <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
                           style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                           <div className="flex items-center gap-3">
-                            <Avatar url={f.avatar_url} name={f.username} />
-                            <span className="font-medium" style={{ color: S.text }}>{f.username}</span>
+                            <Avatar url={f.avatar_url} name={displayName(f.username)} />
+                            <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                           </div>
                           <div className="flex gap-2">
                             <HoverButton onClick={() => acceptRequest(f.friend_row_id)} variant="primary">{t("friends.accept")}</HoverButton>
@@ -288,8 +305,8 @@ export default function FriendsPage() {
                         <div key={user.user_id} className="flex items-center justify-between rounded-2xl p-4"
                           style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                           <div className="flex items-center gap-3">
-                            <Avatar url={user.avatar_url} name={user.username} />
-                            <span className="font-medium" style={{ color: S.text }}>{user.username}</span>
+                            <Avatar url={user.avatar_url} name={displayName(user.username)} />
+                            <span className="font-medium" style={{ color: S.text }}>{displayName(user.username)}</span>
                           </div>
                           {existingFriend ? (
                             <span className="text-xs px-3 py-1.5 rounded-full"

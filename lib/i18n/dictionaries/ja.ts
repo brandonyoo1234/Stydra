@@ -800,6 +800,7 @@ const ja: Dictionary = {
   friends: {
     leaderboard: "🏆 ランキング",
     myPacks: "マイパック",
+    noUsername: "ユーザー名未設定",
     wallFeature: "友達とランキング",
     wallDesc: "友達を追加し、一緒に学び、XP ランキングで競い合いましょう。Pro と Max プランで利用可能。",
     title: "友達",

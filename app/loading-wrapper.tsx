@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -696,8 +696,38 @@ function isMarketingRoute(pathname: string) {
   );
 }
 
+/**
+ * Routes that need a session, listed by hand.
+ *
+ * [app/dashboard/page.tsx] has said "the signed-out case is handled by the
+ * redirect in the layout" for some time. There was no such redirect. Every
+ * screen in this list did its own `if (!userData.user) return` from inside a
+ * load effect, which left `loading` true — so a signed-out visitor opening
+ * /friends, /profile, /knowledge or /leaderboard got the word "Loading…" and
+ * nothing else, forever. No error, no sign-in link, no way to tell whether the
+ * app was broken or they were.
+ *
+ * A list of what's protected rather than a list of what's public, deliberately.
+ * The inverse defaults every new page to protected, and the day someone adds a
+ * marketing or SEO page and forgets to register it, Googlebot — which is signed
+ * out, always — gets bounced to /auth and the page leaves the index. Failing
+ * that way to save a line of registration is a bad trade. Getting this list
+ * wrong in the other direction just leaves a new app screen behaving exactly as
+ * every screen here did before, which is the situation this replaces.
+ */
+const PROTECTED_ROUTES = [
+  "/dashboard", "/deepdive", "/friends", "/knowledge", "/leaderboard",
+  "/notes", "/onboarding", "/pack", "/podcast", "/profile", "/quiz",
+  "/review", "/settings", "/solve", "/upload", "/voice-tutor", "/weak-spots",
+];
+
+function needsSession(pathname: string) {
+  return PROTECTED_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
+}
+
 export default function LoadingWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   // The splash is a brand moment worth having inside the app, but on a public
   // page it is pure cost: it holds the content at opacity 0 for 750ms, and a
   // browser doesn't count opacity-0 content as painted. So it pushes FCP and LCP
@@ -710,7 +740,12 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   const skipSplash = isMarketingRoute(pathname);
   // Splash phases: "show" (full splash) → "exit" (crossfade out) → "done" (unmounted)
   const [splash, setSplash] = useState<"show" | "exit" | "done">(skipSplash ? "done" : "show");
-  const [loggedIn, setLoggedIn] = useState(false);
+  // Three states, not a boolean. "Not signed in" and "haven't asked yet" look
+  // identical to `false`, and the difference is the whole gate below: bouncing
+  // on the second one would throw every signed-in student out to /auth for the
+  // few hundred milliseconds it takes to read their session.
+  const [auth, setAuth] = useState<"unknown" | "in" | "out">("unknown");
+  const loggedIn = auth === "in";
   const [collapsed, setCollapsed] = useState(false);
   const [plan, setPlan] = useState("free");
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -727,22 +762,55 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   useEffect(() => {
     const exitTimer = skipSplash ? undefined : setTimeout(() => setSplash("exit"), 750);
     const doneTimer = skipSplash ? undefined : setTimeout(() => setSplash("done"), 1200);
-    supabase.auth.getUser().then(async ({ data }) => {
-      setLoggedIn(!!data.user);
-      if (data.user) {
-        setPlan((await readPlan(supabase, data.user.id)) ?? "free");
+    // getSession, not getUser. getUser asks the auth server, so a phone that
+    // lost signal for a moment answers "no user" — and now that this decides a
+    // redirect, that would throw a signed-in student out to the sign-in page
+    // over one dropped request. getSession reads the stored session and
+    // refreshes it if it has expired, which is the question actually being
+    // asked: does this browser hold a session.
+    supabase.auth.getSession().then(async ({ data }) => {
+      const user = data.session?.user;
+      setAuth(user ? "in" : "out");
+      if (user) {
+        setPlan((await readPlan(supabase, user.id)) ?? "free");
       }
+    });
+    // Signing out, or a refresh token that expired while a tab sat open, has to
+    // move the gate too — otherwise the shell keeps showing Pro chrome to
+    // someone the database stopped recognising an hour ago.
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuth(session?.user ? "in" : "out");
+      if (!session?.user) setPlan("free");
     });
     const handleOpen = () => {
       setCollapsed(false);
       setMobileSheetOpen(true);
     };
     window.addEventListener("open-ai-tutor", handleOpen);
-    return () => { clearTimeout(exitTimer); clearTimeout(doneTimer); window.removeEventListener("open-ai-tutor", handleOpen); };
+    return () => {
+      clearTimeout(exitTimer);
+      clearTimeout(doneTimer);
+      sub.subscription.unsubscribe();
+      window.removeEventListener("open-ai-tutor", handleOpen);
+    };
     // skipSplash is derived from the pathname, which can't change without a
     // remount of this wrapper — reading it once is the intent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The gate. One place, rather than seventeen screens each deciding on their
+  // own — which is how four of them ended up deciding nothing at all.
+  //
+  // `pathname` is a dependency because this wrapper doesn't remount on a
+  // client-side navigation: signing out on /settings and then walking back into
+  // /dashboard through the nav has to be caught too.
+  useEffect(() => {
+    if (auth !== "out" || !pathname || !needsSession(pathname)) return;
+    // Where they were going, so they land there instead of on a generic
+    // dashboard after signing in. /auth puts this through safeInternalPath
+    // before it navigates, so it can only ever be a same-origin path.
+    router.replace(`/auth?redirect=${encodeURIComponent(pathname)}`);
+  }, [auth, pathname, router]);
 
   const showSidebar = loggedIn && plan !== "free";
 

@@ -39,6 +39,43 @@ export async function readProfile<T extends Record<string, unknown>>(
 }
 
 /**
+ * The same read for several users at once, keyed by user id.
+ *
+ * The friends list called `readProfile` once per row, awaited in sequence — one
+ * network round trip per friend, in order, before the list could render. The
+ * leaderboard already batched the same read with `.in(...)`, but then picked a
+ * row with `.find()`, which takes whichever duplicate PostgREST happened to
+ * return first. Same read, two behaviours, neither matching `readProfile`.
+ *
+ * Duplicates resolve exactly as they do above: strongest plan wins.
+ *
+ * `columns` must include `user_id` — that's the key. Asking for a column list
+ * without it gets you an empty map, not an exception, which is the failure this
+ * sentence exists to prevent.
+ */
+export async function readProfiles<T extends Record<string, unknown>>(
+  client: SupabaseClient,
+  userIds: readonly string[],
+  columns = "*"
+): Promise<{ rows: Map<string, T>; error: PostgrestError | null }> {
+  const ids = [...new Set(userIds)];
+  // `.in("user_id", [])` is a valid query that always matches nothing — a round
+  // trip to learn what the empty input already said.
+  if (ids.length === 0) return { rows: new Map(), error: null };
+
+  const { data, error } = await client.from("profiles").select(columns).in("user_id", ids);
+  if (error) return { rows: new Map(), error };
+
+  const best = new Map<string, T>();
+  for (const row of (data ?? []) as unknown as T[]) {
+    if (typeof row.user_id !== "string") continue;
+    const current = best.get(row.user_id);
+    if (!current || planRank(row.plan) > planRank(current.plan)) best.set(row.user_id, row);
+  }
+  return { rows: best, error: null };
+}
+
+/**
  * The user's plan, defaulting to free. Null only when the read itself failed —
  * which callers should treat as "unknown", never as "free". Locking someone out
  * of what they pay for because a query timed out is the worse mistake.

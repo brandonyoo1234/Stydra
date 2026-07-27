@@ -7,6 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { storedCardCount } from "@/lib/pack-shape";
+import { readProfiles } from "@/lib/profile";
 
 
 
@@ -62,30 +63,33 @@ export default function LeaderboardPage() {
       // Include myself
       const allIds = [myId, ...friendIds];
 
-      // Get profiles
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("user_id, username, avatar_url")
-        .in("user_id", allIds);
-
-      // Get packs for XP calculation
-      const { data: packs } = await supabase
-        .from("packs")
-        .select("user_id, flashcards")
-        .in("user_id", allIds);
+      // Profiles and packs are independent reads — awaiting them in turn just
+      // made the slower one wait for the faster one first.
+      const [{ rows: profiles }, { data: packs }] = await Promise.all([
+        // Shared with the friends list, so duplicate profile rows resolve the
+        // same way on both screens. `.find()` took whichever row PostgREST
+        // returned first, which is a different person's display name on a
+        // different day.
+        readProfiles<{ user_id: string; username?: string; avatar_url?: string }>(
+          supabase, allIds, "user_id, username, avatar_url"
+        ),
+        supabase.from("packs").select("user_id, flashcards").in("user_id", allIds),
+      ]);
 
       const packList = packs ?? [];
-      const profileList = profiles ?? [];
 
       const leaderboard: LeaderboardEntry[] = allIds.map((uid) => {
-        const profile = profileList.find((p) => p.user_id === uid);
+        const profile = profiles.get(uid);
         const userPacks = packList.filter((p) => p.user_id === uid);
         const totalCards = userPacks.reduce((acc, p) => acc + storedCardCount(p.flashcards), 0);
         const xp = totalCards * 10;
 
         return {
           user_id: uid,
-          username: profile?.username || "No username",
+          // Empty, not a translated placeholder: this runs once on load, and a
+          // sentence baked in here would still be in the old language after the
+          // student switched. Filled in at render instead.
+          username: profile?.username || "",
           avatar_url: profile?.avatar_url || "",
           xp,
           packs: userPacks.length,
@@ -179,7 +183,7 @@ export default function LeaderboardPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="font-semibold truncate" style={{ color: entry.isYou ? S.primary : S.text }}>
-                        {entry.username}
+                        {entry.username || t("friends.noUsername")}
                       </p>
                       {entry.isYou && (
                         <span className="text-xs px-2 py-0.5 rounded-full shrink-0"

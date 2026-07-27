@@ -800,6 +800,7 @@ const pt: Dictionary = {
   friends: {
     leaderboard: "🏆 Ranking",
     myPacks: "Meus pacotes",
+    noUsername: "Sem nome de utilizador",
     wallFeature: "Amigos e ranking",
     wallDesc: "Adicione amigos, estudem juntos e compitam no ranking de XP. Disponível nos planos Pro e Max.",
     title: "Amigos",

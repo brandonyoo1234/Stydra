@@ -869,6 +869,7 @@ const en = {
   friends: {
     leaderboard: "🏆 Leaderboard",
     myPacks: "My packs",
+    noUsername: "No username set",
     wallFeature: "Friends & Leaderboard",
     wallDesc: "Add friends, study together and compete on the XP leaderboard. Available on Pro and Max plans.",
     title: "Friends",
