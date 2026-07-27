@@ -1,5 +1,6 @@
 // Static fallback shown by the service worker when navigation fails offline.
-export const metadata = { title: "Offline" };
+// No value as a search result — it only renders when the network is down.
+export const metadata = { title: "Offline", robots: { index: false, follow: false } };
 
 export default function OfflinePage() {
   return (

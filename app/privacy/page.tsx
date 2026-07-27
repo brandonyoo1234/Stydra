@@ -3,8 +3,10 @@ import { NavLogo } from "@/components/NavLogo";
 import { CopyEmailDelegate } from "@/components/CopyEmail";
 
 export const metadata = {
-  title: "Privacy Policy — Stydra",
-  description: "Stydra Privacy Policy",
+  // Bare title: the root layout appends " · Stydra" via its title template.
+  title: "Privacy Policy",
+  description: "How Stydra collects, stores and protects your notes, study packs and account data.",
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPage() {

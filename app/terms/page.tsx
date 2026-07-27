@@ -3,8 +3,10 @@ import Image from "next/image";
 import { CopyEmail } from "@/components/CopyEmail";
 
 export const metadata = {
-  title: "Terms of Service — Stydra",
-  description: "Stydra Terms of Service. Read our terms before using the platform.",
+  // Bare title: the root layout appends " · Stydra" via its title template.
+  title: "Terms of Service",
+  description: "The terms that govern your use of Stydra, including plans, billing and acceptable use.",
+  alternates: { canonical: "/terms" },
 };
 
 export default function TermsPage() {
