@@ -7,6 +7,16 @@ import { LanguageProvider } from "./language-provider";
 // Imported from ./config, not the i18n barrel, so the server layout doesn't
 // pull the English dictionary in just to read a list of locale codes.
 import { DEFAULT_LOCALE, LOCALES, STORAGE_KEY } from "@/lib/i18n/config";
+import { THEMES } from "@/lib/themes";
+
+// The pre-hydration script below swaps the favicon to match the saved theme,
+// and it needs that mapping as a literal because it runs before any module
+// does. Derived here rather than retyped inside the string: the hand-written
+// version was already a list of filenames with nothing checking it against
+// the themes it claimed to cover.
+const THEME_ICONS = Object.fromEntries(
+  Object.entries(THEMES).map(([name, t]) => [name, t.icon])
+);
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -91,7 +101,7 @@ export default function RootLayout({
         {/* Prevent flash of wrong theme — runs before React hydrates */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m={forest:"logo.png",ocean:"logo1.png",dusk:"logo2.png",ember:"logo3.png",arctic:"logo4.png"};var __l=__m[__t];if(__l){var __el=document.getElementById("app-favicon");if(__el){__el.href="/"+__l+"?v="+__t;}else{var __lk=document.createElement("link");__lk.id="app-favicon";__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__l;document.head.appendChild(__lk);}}}}catch(e){}`,
+            __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m=${JSON.stringify(THEME_ICONS)};var __l=__m[__t];if(__l){var __el=document.getElementById("app-favicon");if(__el){__el.href="/"+__l+"?v="+__t;}else{var __lk=document.createElement("link");__lk.id="app-favicon";__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__l;document.head.appendChild(__lk);}}}}catch(e){}`,
           }}
         />
         {/*
@@ -135,7 +145,11 @@ export default function RootLayout({
             __html: `try{var P=${JSON.stringify(AUTH_TOKEN_PREFIX)},M=${JSON.stringify(AUTH_TOKEN_MARKER)},__a="out";for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(P)===0&&k.indexOf(M)>0){__a="in";break;}}document.documentElement.setAttribute("data-auth",__a);}catch(e){}`,
           }}
         />
-        <link id="app-favicon" rel="icon" href="/logo.png" type="image/png" />
+        {/* Overwritten by the script above for a non-default theme, before
+            first paint. Forest is the default, hence its icon here. */}
+        <link id="app-favicon" rel="icon" href="/icon-forest.png" type="image/png" />
+        {/* Home-screen icon on iOS — this one is displayed large, so it
+            points at the full mark rather than the favicon. */}
         <link rel="apple-touch-icon" href="/logo.png" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="mobile-web-app-capable" content="yes" />

@@ -1,9 +1,17 @@
-/** Master theme definitions. Each key maps to a data-theme attribute value. */
+/**
+ * Master theme definitions. Each key maps to a data-theme attribute value.
+ *
+ * `logo` is the display mark (512x512, used through next/image and as the
+ * splash background). `icon` is the favicon and nothing else — a separate,
+ * much smaller file because the browser fetches it on every page load and
+ * paints it at 16-32px.
+ */
 export const THEMES = {
   forest: {
     name: "Forest",
     emoji: "🌿",
     logo: "logo.png",
+    icon: "icon-forest.png",
     bg: "#0A1510",
     surface: "#111D16",
     border: "#1E3028",
@@ -17,6 +25,7 @@ export const THEMES = {
     name: "Ocean",
     emoji: "🌊",
     logo: "logo1.png",
+    icon: "icon-ocean.png",
     bg: "#08111F",
     surface: "#0D1A2E",
     border: "#162A48",
@@ -30,6 +39,7 @@ export const THEMES = {
     name: "Dusk",
     emoji: "🌆",
     logo: "logo2.png",
+    icon: "icon-dusk.png",
     bg: "#0C0917",
     surface: "#13102A",
     border: "#231A42",
@@ -43,6 +53,7 @@ export const THEMES = {
     name: "Ember",
     emoji: "🔥",
     logo: "logo3.png",
+    icon: "icon-ember.png",
     bg: "#130900",
     surface: "#1E1005",
     border: "#35190A",
@@ -56,6 +67,7 @@ export const THEMES = {
     name: "Arctic",
     emoji: "🧊",
     logo: "logo4.png",
+    icon: "icon-arctic.png",
     bg: "#03111A",
     surface: "#071C27",
     border: "#0D2E40",
