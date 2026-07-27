@@ -10,6 +10,7 @@ import {
   unreadableBody,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
+import { coerceCards } from "@/lib/pack-shape";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -30,6 +31,10 @@ export async function POST(req: Request) {
   if (badQuestion) return badQuestion;
   const badCards = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
   if (badCards) return badCards;
+  // checkCards allows the field to be absent, and the prompt below used to call
+  // .slice on it regardless — so omitting it threw an uncaught 500 after the
+  // explanation had already been counted against the student's monthly cap.
+  const cards = coerceCards(flashcards);
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("quiz-explain");
@@ -57,7 +62,7 @@ Student chose: "${chosenAnswer}"
 Correct answer: "${correctAnswer}"
 
 Their study notes for context:
-${flashcards.slice(0, 10).map((f: { question: string; answer: string }) => `Q: ${f.question} | A: ${f.answer}`).join("\n")}
+${cards.slice(0, 10).map((f) => `Q: ${f.question} | A: ${f.answer}`).join("\n")}
 
 Briefly explain why their answer was wrong and why the correct answer is right.`,
         },

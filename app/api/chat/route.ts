@@ -9,7 +9,11 @@ import {
   unreadableBody,
 } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
-import { displayText } from "@/lib/model-json";
+import { arrayItems, displayText, objectFields } from "@/lib/model-json";
+import { coerceCards } from "@/lib/pack-shape";
+
+/** Mirrors the slice the tutor client applies before it uploads anything. */
+const TUTOR_CARDS_PER_PACK = 15;
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -47,15 +51,25 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "chat");
   if (limited) return limited;
 
-  const packsContext = packs?.length
-    ? packs
-        .map((p: { title: string; flashcards: { question: string; answer: string }[] }) =>
-          `Pack: "${p.title}"\n${p.flashcards
-            .slice(0, 15)
-            .map((f) => `  Q: ${f.question}\n  A: ${f.answer}`)
-            .join("\n")}`
-        )
-        .join("\n\n")
+  // `packs` is whatever the client sent, and `checkCards` only promises it's an
+  // array. Calling `p.flashcards.slice` on each entry meant a pack without a
+  // card array — the same malformed row the screens were crashing on — threw
+  // here instead: an uncaught 500, after the turn had already been counted
+  // against the student and with no refund on the way out.
+  const packSummaries = arrayItems(packs)
+    .map((entry) => {
+      const p = objectFields(entry);
+      if (!p) return null;
+      const cards = coerceCards(p.flashcards).slice(0, TUTOR_CARDS_PER_PACK);
+      const title = displayText(p.title) ?? "Untitled pack";
+      return `Pack: "${title}"\n${cards
+        .map((f) => `  Q: ${f.question}\n  A: ${f.answer}`)
+        .join("\n")}`;
+    })
+    .filter((summary): summary is string => summary !== null);
+
+  const packsContext = packSummaries.length
+    ? packSummaries.join("\n\n")
     : "No packs loaded yet.";
 
   const messages = [

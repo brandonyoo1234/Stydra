@@ -10,6 +10,7 @@ import {
   unreadableBody,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
+import { coerceCards } from "@/lib/pack-shape";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -28,6 +29,9 @@ export async function POST(req: Request) {
 
   const oversize = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
   if (oversize) return oversize;
+  // checkCards allows the field to be absent; the prompt below reads the
+  // question off every card and would throw on one that isn't a card.
+  const cards = coerceCards(flashcards);
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("study-plan");
@@ -66,7 +70,7 @@ Progress breakdown:
 - Not yet studied: ${unstudied} cards
 
 Sample flashcard topics:
-${(flashcards as { question: string }[])
+${cards
   .slice(0, 10)
   .map((f, i) => `${i + 1}. ${f.question}`)
   .join("\n")}

@@ -127,16 +127,24 @@ export function coerceStoredCards(value: unknown): Flashcard[] {
  */
 export function coerceStoredPack<T extends { flashcards?: unknown }>(
   row: T,
-): T & { flashcards: Flashcard[] } {
-  return { ...row, flashcards: coerceStoredCards(row.flashcards) } as T & {
-    flashcards: Flashcard[];
-  };
+): StoredPack<T> {
+  return {
+    ...row,
+    flashcards: coerceStoredCards(row.flashcards),
+  } as StoredPack<T>;
 }
+
+/**
+ * The row with its cards replaced. `Omit` rather than an intersection: a
+ * database row typed with `flashcards: null` intersected with `Flashcard[]`
+ * collapses the whole row to `never`, and every other column with it.
+ */
+type StoredPack<T> = Omit<T, "flashcards"> & { flashcards: Flashcard[] };
 
 /** Every pack of a list read, cards normalised. A failed read is no packs. */
 export function coerceStoredPacks<T extends { flashcards?: unknown }>(
   rows: readonly T[] | null | undefined,
-): (T & { flashcards: Flashcard[] })[] {
+): StoredPack<T>[] {
   return (rows ?? []).map(coerceStoredPack);
 }
 
