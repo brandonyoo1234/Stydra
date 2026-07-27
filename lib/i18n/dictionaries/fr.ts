@@ -920,6 +920,7 @@ const fr: Dictionary = {
     complete: "Révision quotidienne terminée",
     completeSub: "Vous avez révisé {rated} cartes et consolidé {easy}. Votre série est sauve. 🔥",
     from: "de",
+    newCard: "Nouvelle",
     question: "Question",
     answer: "Réponse",
     flipHint: "Touchez ou appuyez sur Espace pour retourner",

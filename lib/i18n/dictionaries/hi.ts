@@ -920,6 +920,7 @@ const hi: Dictionary = {
     complete: "दैनिक समीक्षा पूरी",
     completeSub: "आपने {rated} कार्ड की समीक्षा की और {easy} पक्के किए। आपकी स्ट्रीक सुरक्षित है। 🔥",
     from: "से",
+    newCard: "नया",
     question: "प्रश्न",
     answer: "उत्तर",
     flipHint: "पलटने के लिए टैप करें या Space दबाएँ",

@@ -920,6 +920,7 @@ const zh: Dictionary = {
     complete: "每日复习完成",
     completeSub: "你复习了 {rated} 张卡，牢记了 {easy} 张。你的连续记录安全了。🔥",
     from: "来自",
+    newCard: "新卡",
     question: "问题",
     answer: "答案",
     flipHint: "点击或按空格翻转",

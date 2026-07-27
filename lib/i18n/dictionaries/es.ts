@@ -920,6 +920,7 @@ const es: Dictionary = {
     complete: "Repaso diario completado",
     completeSub: "Repasaste {rated} tarjetas y afianzaste {easy}. Tu racha está a salvo. 🔥",
     from: "de",
+    newCard: "Nueva",
     question: "Pregunta",
     answer: "Respuesta",
     flipHint: "Toca o pulsa Espacio para girar",

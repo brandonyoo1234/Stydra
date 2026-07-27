@@ -920,6 +920,7 @@ const de: Dictionary = {
     complete: "Tägliche Wiederholung abgeschlossen",
     completeSub: "Du hast {rated} Karten wiederholt und {easy} gefestigt. Deine Serie ist sicher. 🔥",
     from: "aus",
+    newCard: "Neu",
     question: "Frage",
     answer: "Antwort",
     flipHint: "Antippen oder Leertaste zum Umdrehen",

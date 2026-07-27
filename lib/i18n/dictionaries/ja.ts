@@ -920,6 +920,7 @@ const ja: Dictionary = {
     complete: "毎日の復習が完了",
     completeSub: "{rated}枚のカードを復習し、{easy}枚を定着させました。連続記録は安全です。🔥",
     from: "出典",
+    newCard: "新規",
     question: "問題",
     answer: "答え",
     flipHint: "タップまたはスペースでめくる",

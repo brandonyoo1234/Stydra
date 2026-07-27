@@ -13,6 +13,30 @@ import { useI18n } from "@/app/language-provider";
 
 import { buildReviewQueue, type QueuePack, type QueueProgress } from "@/lib/review-queue";
 
+/**
+ * Dev-only design preview for /review?mock — a card the student has never seen
+ * and one they have, which is the pair worth looking at. Same affordance the
+ * home has, and `process.env.NODE_ENV` folds it out of a production build along
+ * with everything it references.
+ *
+ * It doesn't advance: rating writes to the database, and the preview has no
+ * account. The first card is the one to look at.
+ */
+const MOCK_QUEUE: SessionCard[] = [
+  {
+    packId: 1, packTitle: "Organic Chemistry — Ch. 4 Substitution", cardIndex: 4,
+    question: "What happens to the stereochemistry at the carbon in an SN2 reaction?",
+    answer: "It inverts — backside attack turns the centre inside out, like an umbrella in the wind.",
+    reviewCount: 0, isNew: true,
+  },
+  {
+    packId: 1, packTitle: "Organic Chemistry — Ch. 4 Substitution", cardIndex: 3,
+    question: "Why does a tertiary halide favour SN1 over SN2?",
+    answer: "The carbocation it forms is stabilised by three alkyl groups, and the same bulk blocks backside attack.",
+    reviewCount: 2, isNew: false,
+  },
+];
+
 export default function ReviewPage() {
   const { t } = useI18n();
   const [userId, setUserId] = useState<string | null>(null);
@@ -21,6 +45,13 @@ export default function ReviewPage() {
 
   useEffect(() => {
     async function load() {
+      if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).has("mock")) {
+        setQueue(MOCK_QUEUE);
+        setLoading(false);
+        return;
+      }
+
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) {
         setLoading(false);

@@ -920,6 +920,7 @@ const si: Dictionary = {
     complete: "දෛනික පුනරීක්ෂණය අවසන්",
     completeSub: "ඔබ කාඩ්පත් {rated}ක් පුනරීක්ෂණය කර {easy}ක් සවි කර ගත්තා. ඔබේ අඛණ්ඩ පෙළ ආරක්ෂිතයි. 🔥",
     from: "මූලාශ්‍රය:",
+    newCard: "අලුත්",
     question: "ප්‍රශ්නය",
     answer: "පිළිතුර",
     flipHint: "පෙරළීමට තට්ටු කරන්න හෝ Space ඔබන්න",

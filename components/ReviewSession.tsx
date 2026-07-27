@@ -161,8 +161,17 @@ export function ReviewSession({
         <div className="flex items-center justify-between mb-2">
           <div>
             <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-            <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-              {t("review.from")} <span style={{ color: S.accent }}>{card.packTitle}</span>
+            <p className="text-xs mt-0.5 flex flex-wrap items-center gap-2" style={{ color: S.muted }}>
+              <span>{t("review.from")} <span style={{ color: S.accent }}>{card.packTitle}</span></span>
+              {/* Said out loud, because otherwise the three rating buttons ask
+                  how well you remembered something nobody has shown you yet,
+                  and getting it wrong looks like your own failure. */}
+              {card.isNew && (
+                <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+                  style={{ background: "color-mix(in srgb, var(--primary) 14%, transparent)", border: `1px solid ${S.primary}`, color: S.primary }}>
+                  {t("review.newCard")}
+                </span>
+              )}
             </p>
           </div>
           <span className="text-sm font-medium" style={{ color: S.primary }}>{current + 1} / {total}</span>

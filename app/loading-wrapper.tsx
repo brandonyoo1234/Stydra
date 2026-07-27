@@ -820,6 +820,13 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   // client-side navigation: signing out on /settings and then walking back into
   // /dashboard through the nav has to be caught too.
   useEffect(() => {
+    // Dev-only design previews (/?mockhome, /review?mock) render an app screen
+    // with sample data and no account, so the gate would bounce them to sign-in
+    // before the screen ever mounted. Most of this product is behind the gate,
+    // and a screen nobody can look at is a screen nobody checks. `process.env`
+    // is inlined at build time, so this whole branch is gone from production.
+    if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).has("mock")) return;
     if (auth !== "out" || !pathname || !needsSession(pathname)) return;
     // Where they were going, so they land there instead of on a generic
     // dashboard after signing in. /auth puts this through safeInternalPath

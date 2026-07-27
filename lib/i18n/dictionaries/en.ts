@@ -990,6 +990,7 @@ const en = {
     completeSub: "You reviewed {rated} cards and locked in {easy}. Your streak is safe. 🔥",
     // ReviewSession internals
     from: "from",
+    newCard: "New",
     question: "Question",
     answer: "Answer",
     flipHint: "Tap or press Space to flip",
