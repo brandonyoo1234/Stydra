@@ -388,3 +388,13 @@ select:focus {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
   animation: skeletonShimmer 1.4s ease-in-out infinite;
 }
+
+/* ── Signed-in flash guard ────────────────────────────────────
+   The homepage server-renders the signed-out marketing page so crawlers and
+   first-time visitors get real HTML instead of the empty body it used to ship.
+   A returning user shouldn't have to watch that page while their session
+   loads, so the pre-hydration script in app/layout.tsx sets data-auth and this
+   hides the marketing shell for them. app/landing-page.tsx replaces the
+   attribute with the resolved answer, so a stale or expired token reveals the
+   page again rather than hiding it for good. */
+html[data-auth="in"] [data-anon-home] { display: none; }

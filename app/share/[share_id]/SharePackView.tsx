@@ -153,12 +153,12 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 {t("share.gateBlurb")}
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <Link href={`/auth?redirect=/share/${share_id}`}
+                <Link href={`/auth?redirect=${encodeURIComponent(`/share/${share_id}`)}`}
                   className="btn-glow rounded-full px-7 py-3 text-sm"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   {t("share.createFreeAccount")}
                 </Link>
-                <Link href={`/auth?redirect=/share/${share_id}`}
+                <Link href={`/auth?redirect=${encodeURIComponent(`/share/${share_id}`)}`}
                   className="btn-ghost rounded-full px-7 py-3 text-sm font-medium"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                   {t("share.logIn")}

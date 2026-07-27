@@ -78,6 +78,8 @@ export const metadata: Metadata = {
   // Icons are managed manually in <head> so the theme script can swap them safely
 };
 
+import { AUTH_TOKEN_PREFIX, AUTH_TOKEN_MARKER } from "@/lib/auth-hint";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -108,6 +110,29 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var L=${JSON.stringify(LOCALES)};var g=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});if(L.indexOf(g)<0){var n=(navigator.language||"").toLowerCase();g=${JSON.stringify(DEFAULT_LOCALE)};for(var i=0;i<L.length;i++){if(n.indexOf(L[i])===0){g=L[i];break;}}}document.documentElement.setAttribute("lang",g);document.documentElement.setAttribute("data-lang",g);}catch(e){}`,
+          }}
+        />
+        {/*
+          Optimistic answer to "is someone signed in?", before React hydrates.
+
+          The homepage renders its signed-out marketing HTML on the server —
+          that HTML is the only thing a crawler ever sees, and it's the first
+          paint for every new visitor. But it's the wrong page for a returning
+          user, and the component can't know which it is until it has read the
+          session. So: guess here from the presence of a Supabase token, hide
+          the marketing shell if the guess is "signed in" (globals.css), and let
+          app/landing-page.tsx overwrite this attribute with the truth as soon
+          as it has it. A guess that's wrong costs one frame; not guessing costs
+          every signed-in visitor a flash of the sales page.
+
+          The key shape is interpolated from lib/auth-hint.ts, where the same
+          predicate is exported and tested — this decides whether the homepage
+          is visible at all, and minified JS in a template literal is the worst
+          possible place for that to be the only copy.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var P=${JSON.stringify(AUTH_TOKEN_PREFIX)},M=${JSON.stringify(AUTH_TOKEN_MARKER)},__a="out";for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(P)===0&&k.indexOf(M)>0){__a="in";break;}}document.documentElement.setAttribute("data-auth",__a);}catch(e){}`,
           }}
         />
         <link id="app-favicon" rel="icon" href="/logo.png" type="image/png" />

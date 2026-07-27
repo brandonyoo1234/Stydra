@@ -432,10 +432,36 @@ export default function Home() {
       setStreak(streakVal ?? 0);
       setReviewedToday(getReviewedToday());
       setLoggedIn(true);
-    });
+    })
+      // Without this, a rejected promise leaves `loggedIn` null forever. That
+      // used to mean a permanently blank page; now it means a permanently
+      // hidden one, because the data-auth hint says "in". Either way the
+      // honest answer to "we couldn't check" is to show the marketing page.
+      .catch((error) => {
+        console.error("[home] session check failed:", error);
+        setLoggedIn(false);
+      });
   }, []);
 
-  if (loggedIn === null) return null;
+  // Tell the pre-hydration hint in app/layout.tsx what turned out to be true.
+  // It guesses from a token in localStorage, which can be expired, revoked, or
+  // (after the sign-out button below) gone. One effect covers every way
+  // `loggedIn` settles, so the guess can never outlive the answer.
+  useEffect(() => {
+    if (loggedIn === null) return;
+    document.documentElement.setAttribute("data-auth", loggedIn ? "in" : "out");
+  }, [loggedIn]);
+
+  // No `return null` while auth is unknown. `loggedIn` starts null and only the
+  // effect above resolves it, so on the server it is ALWAYS null — this page
+  // shipped an empty <body> to every crawler and to every first-time visitor,
+  // while page.tsx next door advertised FAQPage and SoftwareApplication markup
+  // describing copy that wasn't in the HTML at all.
+  //
+  // Unknown now renders the marketing page. That's the right answer for a
+  // crawler and for a visitor who turns out to be signed out; a visitor who
+  // turns out to be signed in never sees it, because the data-auth hint keeps
+  // it hidden until this component knows which page it's showing.
 
   // Checkout links with the buyer's identity attached (for webhook matching)
   const proCheckout = userId ? checkoutWithUser(CHECKOUT_PRO, userId, userEmail) : CHECKOUT_PRO;
@@ -782,8 +808,11 @@ export default function Home() {
   }
 
   // ── Marketing page ───────────────────────────────────────────────
+  // data-anon-home is what globals.css hides while the auth hint says a
+  // returning user is signed in. It stays in the HTML either way, which is the
+  // whole point: crawlers read the DOM, not the stylesheet.
   return (
-    <div className="min-h-screen font-sans overflow-x-clip" style={{ background: S.bg, color: S.text }}>
+    <div data-anon-home className="min-h-screen font-sans overflow-x-clip" style={{ background: S.bg, color: S.text }}>
 
       {/* Keyboard users can jump straight past the nav */}
       <a href="#main"
