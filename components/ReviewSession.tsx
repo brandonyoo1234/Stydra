@@ -8,6 +8,7 @@ import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
 import { Confetti } from "@/components/Confetti";
 import { useI18n } from "@/app/language-provider";
+import { isShortcutBlocked } from "@/lib/keyboard";
 
 
 export type SessionCard = {
@@ -88,6 +89,9 @@ export function ReviewSession({
   useEffect(() => {
     if (finished || total === 0) return;
     function onKey(e: KeyboardEvent) {
+      // Same reason as the pack screen: the tutor's chat box is mounted over
+      // this session, and Space is both "flip the card" and a character.
+      if (isShortcutBlocked(e)) return;
       if (e.code === "Space") {
         e.preventDefault();
         setFlipped((f) => !f);

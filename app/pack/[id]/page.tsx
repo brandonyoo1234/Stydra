@@ -6,6 +6,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
 import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
+import { isShortcutBlocked } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
 import { localDateKey } from "@/lib/dates";
 import { S } from "@/lib/theme-tokens";
@@ -152,6 +153,10 @@ function StudyMode({
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
+      // The AI tutor sits on top of this overlay on every route. Without this
+      // guard, Space never reaches its chat box (we preventDefault it) and the
+      // digits in a typed question rate the card behind it as hard/medium/easy.
+      if (isShortcutBlocked(e)) return;
       if (e.code === "Space") { e.preventDefault(); setFlipped((f) => !f); return; }
       if (e.code === "ArrowRight") { goNext(); return; }
       if (e.code === "ArrowLeft") { goPrev(); return; }
