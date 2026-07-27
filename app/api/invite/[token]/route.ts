@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { type SupabaseClient } from "@supabase/supabase-js";
+import { adminClient } from "@/lib/supabase-admin";
 import { displayText } from "@/lib/model-json";
 import { storedCardCount } from "@/lib/pack-shape";
 
@@ -29,23 +30,6 @@ import { storedCardCount } from "@/lib/pack-shape";
  */
 
 /** The service-role client, or null when the deployment has no key for it. */
-function adminClient(): SupabaseClient | null {
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!serviceKey || !url) {
-    // Invites go dark without a word otherwise — and this failure looks
-    // exactly like a bad token from the outside.
-    console.error(
-      "[invite] no service credentials — invites disabled:",
-      !url ? "NEXT_PUBLIC_SUPABASE_URL" : "SUPABASE_SERVICE_ROLE_KEY",
-      "is not set",
-    );
-    return null;
-  }
-  return createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 const notFound = () => NextResponse.json({ error: "not_found" }, { status: 404 });
 const expired = () => NextResponse.json({ error: "expired" }, { status: 410 });
@@ -96,7 +80,7 @@ export async function GET(
   { params }: { params: Promise<{ token: string }> },
 ) {
   const { token } = await params;
-  const db = adminClient();
+  const db = adminClient("invite");
   if (!db) return NextResponse.json({ error: "not_configured" }, { status: 500 });
 
   const invite = await loadInvite(db, token);
@@ -133,7 +117,7 @@ export async function POST(
   { params }: { params: Promise<{ token: string }> },
 ) {
   const { token } = await params;
-  const db = adminClient();
+  const db = adminClient("invite");
   if (!db) return NextResponse.json({ error: "not_configured" }, { status: 500 });
 
   // Re-read rather than trusting anything the GET told the browser. An invite

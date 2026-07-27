@@ -19,7 +19,7 @@
  * burns a real person's demo. There's no exploit in it either — to move the
  * counter back you have to make requests that cost us nothing to begin with.
  */
-import { createClient } from "@supabase/supabase-js";
+import { adminClient } from "@/lib/supabase-admin";
 import { createHash } from "crypto";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
@@ -61,19 +61,12 @@ function hashIp(ip: string): string {
 type LimitResult = { ok: true; attemptId: number | null } | { ok: false; response: Response };
 
 async function checkAndLogQuota(request: Request): Promise<LimitResult> {
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-
-  // Fail closed: with no way to meter, we don't spend.
-  if (!serviceKey || !url) {
-    // Every visitor to the top of the funnel now sees "temporarily
-    // unavailable". Say why in the log — this one is a missing environment
-    // variable, which looks identical from the outside to a missing table.
-    console.error(
-      "[try] no metering credentials — demo disabled:",
-      !url ? "NEXT_PUBLIC_SUPABASE_URL" : "SUPABASE_SERVICE_ROLE_KEY",
-      "is not set",
-    );
+  // Fail closed: with no way to meter, we don't spend. adminClient logs which
+  // variable is missing — every visitor to the top of the funnel is about to
+  // see "temporarily unavailable", and from the outside that looks identical to
+  // a missing table.
+  const supabase = adminClient("try");
+  if (!supabase) {
     return {
       ok: false,
       response: Response.json(
@@ -82,10 +75,6 @@ async function checkAndLogQuota(request: Request): Promise<LimitResult> {
       ),
     };
   }
-
-  const supabase = createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const ipHash = hashIp(clientIp(request));
@@ -163,13 +152,9 @@ async function checkAndLogQuota(request: Request): Promise<LimitResult> {
 /** Give back an attempt that provably spent nothing. Best effort. */
 async function refund(attemptId: number | null): Promise<void> {
   if (attemptId === null) return;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!serviceKey || !url) return;
+  const supabase = adminClient("try-refund");
+  if (!supabase) return;
 
-  const supabase = createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
   const { error } = await supabase.from("anon_try_usage").delete().eq("id", attemptId);
   // Failing to refund is not a failure of the request — the visitor still gets
   // their error message, just with one demo fewer. Worth knowing about, though:

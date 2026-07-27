@@ -1,4 +1,5 @@
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { SupabaseClient } from "@supabase/supabase-js";
+import { adminClient } from "@/lib/supabase-admin";
 import { localDateKey, streakFromDays } from "@/lib/dates";
 import { fetchAllRows } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
@@ -90,13 +91,10 @@ export async function GET(req: Request) {
   const auth = req.headers.get("authorization");
   if (auth !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
 
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceKey) {
+  const admin = adminClient("reminders-cron");
+  if (!admin) {
     return Response.json({ error: "SUPABASE_SERVICE_ROLE_KEY not configured" }, { status: 500 });
   }
-  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
   const today = localDateKey();
   const dryRun = !process.env.RESEND_API_KEY;

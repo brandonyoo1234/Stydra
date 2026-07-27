@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { createClient } from "@supabase/supabase-js";
+import { readSharedPack } from "@/lib/shared-pack";
 import SharePackView from "./SharePackView";
 
 /**
@@ -19,32 +19,39 @@ export async function generateMetadata({
   params: Promise<{ share_id: string }>;
 }): Promise<Metadata> {
   const { share_id } = await params;
-  // Packs are owner-only under RLS, so the anon key can't see them — read with
-  // the service role (server-only; this never reaches the client).
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // Packs are owner-only under RLS, so the anon key can't see them — the read in
+  // lib/shared-pack.ts uses the service role (server-only; it never reaches the
+  // client).
+  const result = await readSharedPack("share-meta", share_id);
+
   // The root layout appends " · Stydra", so these titles must not say it again.
-  if (!serviceKey) {
+  //
+  // "We couldn't look it up" gets neutral copy, not the dead-link copy below.
+  // Announcing a pack is gone because our own service key is missing sends the
+  // classmate back to whoever shared a link that is perfectly fine.
+  if (result.status === "unavailable") {
+    const neutral = "Shared study pack";
+    const blurb = "Study shared flashcards free on Stydra.";
+    // Spelled out rather than left to inherit the root layout's tags: without
+    // these, the <title> said "Shared study pack" while og:title said the
+    // homepage pitch and the OG image said a third thing. One preview, three
+    // claims.
     return {
-      title: "Shared study pack",
-      description: "Study shared flashcards free on Stydra.",
+      title: neutral,
+      description: blurb,
       alternates: { canonical: `/share/${share_id}` },
+      openGraph: { title: neutral, description: blurb, siteName: "Stydra" },
+      twitter: { card: "summary_large_image", title: neutral, description: blurb },
     };
   }
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    serviceKey,
-    { auth: { persistSession: false, autoRefreshToken: false } }
-  );
-  const { data } = await supabase
-    .from("packs")
-    .select("title, flashcards")
-    .eq("share_id", share_id)
-    .single();
 
   // A dead link still gets its own preview rather than inheriting the site-wide
   // one — someone pasted this into a group chat, and "make your own" is a better
   // thing for their classmates to see than the generic homepage pitch.
-  if (!data) {
+  //
+  // A pack whose title didn't survive coercion is treated the same way: naming
+  // a preview after an empty string is worse than admitting the link is dead.
+  if (result.status === "missing" || !result.pack.title) {
     const gone = "This study pack isn't available";
     const pitch = "The link may have expired. Make your own study pack on Stydra — free, no card.";
     return {
@@ -56,9 +63,9 @@ export async function generateMetadata({
     };
   }
 
-  const count = Array.isArray(data.flashcards) ? data.flashcards.length : 0;
-  const title = `${data.title} — ${count} flashcard${count === 1 ? "" : "s"}`;
-  const description = `Study "${data.title}" free on Stydra: flashcards, quiz and spaced repetition. Turn your own notes, PDFs or lectures into a study pack in seconds.`;
+  const { title: name, cardCount: count } = result.pack;
+  const title = `${name} — ${count} flashcard${count === 1 ? "" : "s"}`;
+  const description = `Study "${name}" free on Stydra: flashcards, quiz and spaced repetition. Turn your own notes, PDFs or lectures into a study pack in seconds.`;
 
   return {
     title,

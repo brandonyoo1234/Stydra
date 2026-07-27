@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { adminClient } from "@/lib/supabase-admin";
 import { makeUnsubToken, verifyUnsubToken } from "@/lib/reminders";
 
 /**
@@ -64,12 +64,9 @@ export async function POST(req: Request) {
   const userId = verifyUnsubToken(new URL(req.url).searchParams.get("token") || "");
   if (!userId) return invalid();
 
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceKey) return page("Unavailable", "Reminders aren't configured right now.");
+  const admin = adminClient("unsubscribe");
+  if (!admin) return page("Unavailable", "Reminders aren't configured right now.");
 
-  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
   const { error } = await admin.from("profiles").update({ reminders_enabled: false }).eq("user_id", userId);
   if (error) {
     console.error(`[unsubscribe] failed for ${userId}: ${error.message}`);

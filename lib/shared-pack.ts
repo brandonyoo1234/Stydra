@@ -1,0 +1,98 @@
+import { type SupabaseClient } from "@supabase/supabase-js";
+import { adminClient } from "@/lib/supabase-admin";
+import { displayText } from "@/lib/model-json";
+import { coerceStoredCards, type Flashcard } from "@/lib/pack-shape";
+
+/**
+ * A pack looked up by its share id. Server-only — see lib/supabase-admin.ts.
+ *
+ * Three server surfaces answer for one shared link: the page's
+ * `generateMetadata`, the OG image next to it, and /api/share/[share_id]. They
+ * had three copies of this read and three different answers. The OG image used
+ * the publishable key, which RLS denies on `packs`, so the link preview — the
+ * picture that is the entire point of sharing — rendered its "no such pack"
+ * fallback for every link ever pasted. The other two read the row correctly but
+ * passed `row.title` through untouched, and a title is model output: an object
+ * in that column renders as `[object Object]` in a preview card and throws
+ * "Objects are not valid as a React child" inside the image route, which turns
+ * a wrong preview into no preview at all.
+ *
+ * One read, one shape, one place to be right.
+ */
+export type SharedPack = {
+  id: number;
+  title: string;
+  cardCount: number;
+  flashcards: Flashcard[];
+};
+
+/**
+ * "There is no such pack" and "we couldn't find out" are different facts and
+ * they used to collapse into the same null. SharePackView says why on the
+ * client side already: a shared link is how people meet this app, and telling a
+ * first-time visitor their friend's pack doesn't exist because a query timed
+ * out is a worse first impression than admitting the lookup failed. The server
+ * was quietly doing exactly that — a dropped connection, and the metadata,
+ * the preview image and the API all announced the pack was gone.
+ */
+export type SharedPackResult =
+  | { status: "ok"; pack: SharedPack }
+  | { status: "missing" }
+  | { status: "unavailable" };
+
+const MISSING = { status: "missing" } as const;
+const UNAVAILABLE = { status: "unavailable" } as const;
+
+/**
+ * @param context tag for the log line when the environment isn't configured.
+ * @param db the seam for tests. Callers leave it out and get the service-role
+ *   client; passing null is how a test says "the environment has no key". The
+ *   client is built here rather than passed in because three call sites
+ *   getting it right independently is what went wrong in the first place.
+ * @returns `missing` for a share id that resolves to anything other than
+ *   exactly one pack — unknown, revoked, or (a share id is random, so this
+ *   shouldn't happen) colliding. Two packs behind one link have no right
+ *   answer; "not available" beats picking whichever row PostgREST returned
+ *   first and showing a stranger's notes.
+ */
+export async function readSharedPack(
+  context: string,
+  shareId: string,
+  db?: SupabaseClient | null,
+): Promise<SharedPackResult> {
+  // The share id arrives as a path segment, so its length is whatever was in
+  // the address bar. Bounded before it becomes a query.
+  if (!shareId || shareId.length > 64) return MISSING;
+
+  // `??` would be wrong: an explicit null means "no credentials", not "use the
+  // default", and this is the one call that has to tell those apart.
+  const client = db === undefined ? adminClient(context) : db;
+  if (!client) return UNAVAILABLE;
+
+  // limit(2), not .single(): PostgREST answers .single() with the same PGRST116
+  // for "no rows" and "more than one row", and those are different facts. Two is
+  // all it takes to tell them apart.
+  const { data, error } = await client
+    .from("packs")
+    .select("id, title, flashcards")
+    .eq("share_id", shareId)
+    .limit(2);
+
+  if (error) {
+    console.error(`[${context}] share lookup failed: ${error.message}`);
+    return UNAVAILABLE;
+  }
+  if (!data || data.length !== 1) return MISSING;
+
+  const row = data[0];
+  const cards = coerceStoredCards(row.flashcards);
+  return {
+    status: "ok",
+    pack: {
+      id: row.id as number,
+      title: displayText(row.title) ?? "",
+      cardCount: cards.length,
+      flashcards: cards,
+    },
+  };
+}

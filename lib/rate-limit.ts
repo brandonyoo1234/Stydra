@@ -14,6 +14,7 @@
  * policy, so usage rows can't be tampered with to reset a count.
  */
 import { createClient } from "@supabase/supabase-js";
+import { adminClient } from "@/lib/supabase-admin";
 import { NextResponse } from "next/server";
 import { planRank } from "@/lib/plan";
 
@@ -235,14 +236,10 @@ export async function enforceRateLimit(
 const REFUND_WINDOW_MS = 15 * 60_000;
 
 export async function refundRateLimit(userId: string, route: RouteName): Promise<void> {
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!serviceKey || !url) return;
+  const admin = adminClient("rate-limit-refund");
+  if (!admin) return;
 
   try {
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
 
     const { data, error: findError } = await admin
       .from("api_usage")

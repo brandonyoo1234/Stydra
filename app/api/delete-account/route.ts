@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { adminClient } from "@/lib/supabase-admin";
 import { requireAuth } from "@/lib/auth-api";
 
 /** The id is verified from the JWT, but it is interpolated into a PostgREST
@@ -18,14 +18,10 @@ export async function POST(req: Request) {
   if (errorResponse) return errorResponse;
   const uid = user.id;
 
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceKey) {
+  const admin = adminClient("delete-account");
+  if (!admin) {
     return NextResponse.json({ error: "Account deletion is not configured." }, { status: 500 });
   }
-
-  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
   // The uploaded avatar has to go before the profile row does — the row is the
   // only record of which file is theirs. It's in a PUBLIC bucket, so leaving it
