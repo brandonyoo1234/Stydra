@@ -41,7 +41,7 @@ export default function TermsPage() {
             Terms of Service
           </h1>
           <p style={{ color: "#4B7A5E", fontSize: 14 }}>
-            Last updated: <strong style={{ color: "#86EFAC" }}>June 7, 2026</strong>
+            Last updated: <strong style={{ color: "#86EFAC" }}>July 28, 2026</strong>
           </p>
         </div>
 
@@ -143,8 +143,10 @@ export default function TermsPage() {
               <li><strong style={{ color: "#86EFAC" }}>Supabase</strong> — Database and authentication (supabase.com/terms)</li>
               <li><strong style={{ color: "#86EFAC" }}>Lemon Squeezy</strong> — Payment processing (lemonsqueezy.com/terms)</li>
               <li><strong style={{ color: "#86EFAC" }}>Vercel</strong> — Hosting infrastructure (vercel.com/legal/terms)</li>
-              <li><strong style={{ color: "#86EFAC" }}>ElevenLabs</strong> — Text-to-speech (elevenlabs.io/terms)</li>
+              <li><strong style={{ color: "#86EFAC" }}>Supadata</strong> — YouTube transcript retrieval, used only when you import a video (supadata.ai/terms)</li>
+              <li><strong style={{ color: "#86EFAC" }}>Resend</strong> — Sending study reminder emails, used only if you turn them on (resend.com/legal/terms-of-service)</li>
             </ul>
+            <p>Text-to-speech is not in this list on purpose: the podcast recap, the tutor&rsquo;s spoken replies and the voice tutor all use the speech engine already built into your browser, so no audio and no text from those features leaves your device.</p>
             <p>Your use of these third-party services is subject to their respective terms. We are not responsible for the practices of these third parties.</p>
           </Section>
 

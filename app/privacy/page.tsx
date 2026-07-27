@@ -70,7 +70,7 @@ export default function PrivacyPage() {
 const PRIVACY_HTML = `
 <div data-custom-class="body">
 <div><strong><span style="font-size: 26px;"><span data-custom-class="title"><h1>PRIVACY POLICY</h1></span></span></strong></div>
-<div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated June 07, 2026</span></span></strong></span></div>
+<div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated July 28, 2026</span></span></strong></span></div>
 <div style="line-height: 1.5;"><span data-custom-class="body_text">This Privacy Notice for Stydra ("we," "us," or "our"), describes how and why we might access, collect, store, use, and/or share ("process") your personal information when you use our services ("Services"), including when you:</span></div>
 <ul>
 <li data-custom-class="body_text">Visit our website at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz">https://stydra.xyz</a> or any website of ours that links to this Privacy Notice</li>
@@ -154,7 +154,8 @@ const PRIVACY_HTML = `
 <p data-custom-class="body_text"><em><strong>In Short:</strong> We offer products, features, or tools powered by artificial intelligence, machine learning, or similar technologies.</em></p>
 <p data-custom-class="body_text">As part of our Services, we offer products, features, or tools powered by artificial intelligence, machine learning, or similar technologies (collectively, "AI Products"). The terms in this Privacy Notice govern your use of the AI Products within our Services.</p>
 <p data-custom-class="body_text"><strong>Use of AI Technologies</strong></p>
-<p data-custom-class="body_text">We provide the AI Products through third-party service providers ("AI Service Providers"), including <strong>Anthropic</strong> and <strong>ElevenLabs</strong>. Your input, output, and personal information will be shared with and processed by these AI Service Providers. You must not use the AI Products in any way that violates the terms or policies of any AI Service Provider.</p>
+<p data-custom-class="body_text">We provide the AI Products through a third-party service provider ("AI Service Provider"): <strong>Anthropic</strong>. Your input, output, and personal information will be shared with and processed by this AI Service Provider. You must not use the AI Products in any way that violates its terms or policies.</p>
+<p data-custom-class="body_text">Our spoken-audio features — the podcast recap, the tutor's spoken replies, and the voice tutor — run entirely in your own browser using its built-in speech engine. Nothing you hear or say in those features is sent to us or to any third party.</p>
 <p data-custom-class="body_text"><strong>Our AI Products</strong></p>
 <p data-custom-class="body_text">Our AI Products are designed for AI-powered study assistance including flashcard generation, quiz creation, problem solving, tutoring, and audio recap features.</p>
 <p data-custom-class="body_text"><strong>How We Process Your Data Using AI</strong></p>
