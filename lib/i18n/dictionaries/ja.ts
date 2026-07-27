@@ -620,6 +620,7 @@ const ja: Dictionary = {
     askAnything: "何でも聞いてください。続けるには「次へ」と言ってください。",
     speakAnytime: "いつでも話しかけて質問するか、「次へ」と言ってください",
     tapToInterrupt: "オーブをタップするか話しかけて中断",
+    noVoice: "この言語で使える音声がありません — 上の返答をお読みください。",
     noResponse: "すみません、応答を取得できませんでした。",
     wentWrong: "問題が発生しました。タップして再試行。",
     notSupported: "このブラウザは音声認識に対応していません",
@@ -661,6 +662,7 @@ const ja: Dictionary = {
     chooseAnother: "← 別のパックを選ぶ",
     studyThisPack: "このパックを学ぶ",
     noAudio: "お使いのブラウザは音声再生に対応していません。",
+    noVoice: "お使いのブラウザにはこの言語の音声がないため、まとめを読み上げられません。下のスクリプトが完全なまとめです。",
   },
   notes: {
     myPacks: "マイパック",

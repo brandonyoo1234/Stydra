@@ -689,6 +689,7 @@ const en = {
     askAnything: "Go ahead and ask me anything, or say 'next' to continue.",
     speakAnytime: "Speak anytime to ask a question or say 'next'",
     tapToInterrupt: "Tap orb or speak to interrupt",
+    noVoice: "No voice available for this language — read the reply above.",
     noResponse: "Sorry, I couldn't get a response.",
     wentWrong: "Something went wrong. Tap to try again.",
     notSupported: "Speech recognition not supported in this browser",
@@ -730,6 +731,7 @@ const en = {
     chooseAnother: "← Choose another pack",
     studyThisPack: "Study this pack",
     noAudio: "Your browser doesn't support audio playback.",
+    noVoice: "Your browser has no voice for this language, so the recap can't be read aloud. The script below is the full recap.",
   },
   notes: {
     myPacks: "My packs",

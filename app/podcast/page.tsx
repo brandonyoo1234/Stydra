@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
-import { pickBestVoice, loadVoices } from "@/lib/speech";
+import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
+import { speechLang } from "@/lib/i18n";
 import { readPlan } from "@/lib/profile";
 
 
@@ -22,7 +23,7 @@ type Pack = {
 };
 
 export default function PodcastPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [plan, setPlan] = useState<string | null>(null);
   const [podcastsUsed, setPodcastsUsed] = useState(0);
@@ -32,39 +33,33 @@ export default function PodcastPage() {
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
-  const utterRef = useRef<SpeechSynthesisUtterance | null>(null);
 
-  // Pick the most natural-sounding English voice the device offers
-  // (Edge Natural / Google / Apple Enhanced ranked first — all free).
-  function pickVoice(): SpeechSynthesisVoice | null {
-    if (typeof window === "undefined" || !window.speechSynthesis) return null;
-    return pickBestVoice(window.speechSynthesis.getVoices());
-  }
-
-  function speak(text: string) {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
-      setError(t("podcast.noAudio"));
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1.0;
-    u.pitch = 1.0;
-    const v = pickVoice();
-    if (v) u.voice = v;
-    u.onboundary = (e) => setProgress(Math.min(99, Math.round((e.charIndex / text.length) * 100)));
-    u.onend = () => { setPlaying(false); setProgress(100); };
-    u.onerror = () => setPlaying(false);
-    utterRef.current = u;
-    window.speechSynthesis.speak(u);
+  // The script comes back in the student's language, so it has to be read by a
+  // voice that speaks it. speak() returns why it couldn't rather than handing
+  // Sinhala text to an English engine, which produces noise, not an accent.
+  async function speak(text: string) {
+    setProgress(0);
     setPlaying(true);
+    const outcome = await speakText(text, {
+      lang: speechLang(locale),
+      onProgress: (f) => setProgress(Math.round(f * 100)),
+      onEnd: () => { setPlaying(false); setProgress(100); },
+      onError: () => setPlaying(false),
+    });
+    if (outcome === "superseded") return; // a newer play took over; it owns the state now
+    if (outcome !== "ok") {
+      setPlaying(false);
+      // The script is still on screen and still readable — only the audio is
+      // unavailable — so this is a notice, not a failure of the generation.
+      setError(outcome === "no-voice" ? t("podcast.noVoice") : t("podcast.noAudio"));
+    }
   }
 
   // Warm up the voice list so the first play picks the good voice, and
   // stop any narration when leaving the page.
   useEffect(() => {
     loadVoices();
-    return () => { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); };
+    return () => stopSpeaking();
   }, []);
 
   useEffect(() => {
@@ -110,7 +105,7 @@ export default function PodcastPage() {
     setError(null);
     setPlaying(false);
     setProgress(0);
-    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+    stopSpeaking();
 
     const notes = [
       ...pack.study_guide.map((s) => `${s.heading}: ${s.content}`),
@@ -122,7 +117,7 @@ export default function PodcastPage() {
       const res = await fetch("/api/podcast", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ notes, title: pack.title }),
+        body: JSON.stringify({ notes, title: pack.title, language: locale }),
       });
       const r = await readApi<{ script: string }>(res);
       if (!r.ok) throw new Error(apiErrorMessage(r, t, "errors.failed"));
@@ -151,7 +146,7 @@ export default function PodcastPage() {
     setPlaying(false);
   }
   function stopScript() {
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     setPlaying(false);
     setProgress(0);
   }

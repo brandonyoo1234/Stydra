@@ -620,6 +620,7 @@ const zh: Dictionary = {
     askAnything: "尽管问我任何问题，或说“下一个”以继续。",
     speakAnytime: "随时开口提问，或说“下一个”",
     tapToInterrupt: "点击光球或开口以打断",
+    noVoice: "没有可用于这门语言的语音 — 请阅读上面的回复。",
     noResponse: "抱歉，我没能获取到回复。",
     wentWrong: "出了点问题。点击重试。",
     notSupported: "此浏览器不支持语音识别",
@@ -661,6 +662,7 @@ const zh: Dictionary = {
     chooseAnother: "← 选择其他学习包",
     studyThisPack: "学习此学习包",
     noAudio: "你的浏览器不支持音频播放。",
+    noVoice: "你的浏览器没有这门语言的语音，因此无法朗读回顾。下面的文稿就是完整回顾。",
   },
   notes: {
     myPacks: "我的学习包",

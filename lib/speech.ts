@@ -1,10 +1,27 @@
-// Free, high-quality text-to-speech via the browser's Web Speech API.
-// The trick to sounding good for $0 is picking the best *neural* voice the
-// browser exposes (Edge "Online (Natural)", Chrome "Google", Apple "Enhanced")
-// instead of the robotic default — and dodging Chrome's long-utterance cutoff.
+/**
+ * Text-to-speech through the browser's own engine — the podcast recap, the
+ * tutor's spoken replies, and the voice tutor all come through here. Free, and
+ * the only reason those features exist at all.
+ *
+ * The thing this file has to get right is the language. Every AI route is told
+ * to write in the student's language, so a Sinhala account gets Sinhala
+ * flashcards and a Sinhala recap — and until now every one of them was handed
+ * to an English voice, because the picker filtered on `lang.startsWith("en")`
+ * and nothing ever set `utterance.lang`. That isn't an accent. An English
+ * engine given Sinhala or Japanese text applies English letter-to-sound rules
+ * to a script that has none, and produces either silence or noise.
+ *
+ * So: pick a voice that speaks the language, or admit there isn't one. Saying
+ * "your browser has no Sinhala voice" is a feature being honest about a limit.
+ * Playing ninety seconds of static is a feature that's broken.
+ */
 
-// Ranked by quality. Higher score = better. All are zero-cost.
-const VOICE_RANK: { match: RegExp; score: number }[] = [
+/**
+ * English voices ranked by quality, best first. Kept as an explicit name list
+ * because English is the one language where every engine ships a dozen voices
+ * and the default is usually the worst of them.
+ */
+const ENGLISH_VOICE_RANK: { match: RegExp; score: number }[] = [
   // Microsoft Edge cloud neural voices — best free quality available anywhere
   { match: /Microsoft.*(Natural|Online)/i, score: 100 },
   { match: /Microsoft (Aria|Jenny|Ava|Emma|Michelle|Andrew|Guy|Brian|Eric)/i, score: 95 },
@@ -19,17 +36,68 @@ const VOICE_RANK: { match: RegExp; score: number }[] = [
   { match: /\b(Daniel|Karen|Moira|Tessa|Serena|Fiona|Rishi|Veena)\b/i, score: 55 },
 ];
 
-export function pickBestVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  const pool = en.length ? en : voices;
+/**
+ * Quality markers that survive translation. Vendors label their good voices
+ * the same way in every language — Edge's cloud voices carry "Natural" or
+ * "Online", Apple's downloadable ones "Enhanced" or "Premium" — so this is how
+ * the eight languages we can't enumerate by name still get the better voice.
+ */
+const QUALITY_MARKERS: { match: RegExp; score: number }[] = [
+  { match: /natural|neural/i, score: 40 },
+  { match: /online/i, score: 35 },
+  { match: /enhanced|premium/i, score: 30 },
+  { match: /google/i, score: 25 },
+  { match: /microsoft/i, score: 15 },
+];
+
+function normalizeTag(tag: string): string {
+  return tag.toLowerCase().replace(/_/g, "-");
+}
+
+/** "pt_BR", "pt-br" and "pt-BR" are the same tag; "pt" is its base. */
+function baseLang(tag: string): string {
+  return normalizeTag(tag).split("-")[0];
+}
+
+/**
+ * The best voice that actually speaks `lang`, or null if the device has none.
+ *
+ * Null is a real answer, not a failure to try. A caller that speaks anyway is
+ * the bug this function exists to stop.
+ */
+export function pickBestVoice(
+  voices: SpeechSynthesisVoice[],
+  lang: string = "en-US"
+): SpeechSynthesisVoice | null {
+  const want = normalizeTag(lang);
+  const base = baseLang(lang);
+  const pool = voices.filter((v) => baseLang(v.lang) === base);
+  if (!pool.length) return null;
+
+  const english = base === "en";
   let best: SpeechSynthesisVoice | null = null;
   let bestScore = -1;
+
   for (const v of pool) {
     let score = 0;
-    for (const r of VOICE_RANK) if (r.match.test(v.name)) score = Math.max(score, r.score);
-    if (score > bestScore) { best = v; bestScore = score; }
+    for (const r of QUALITY_MARKERS) if (r.match.test(v.name)) score = Math.max(score, r.score);
+    if (english) {
+      for (const r of ENGLISH_VOICE_RANK) if (r.match.test(v.name)) score = Math.max(score, r.score);
+    }
+    // A pt-BR voice reading pt-BR content beats a pt-PT one, but either beats
+    // nothing — hence a bonus rather than a filter.
+    if (normalizeTag(v.lang) === want) score += 5;
+    // localService === false means the voice is synthesised in the cloud,
+    // which across every vendor is the higher-quality tier.
+    if (v.localService === false) score += 2;
+    // Strictly greater, so a tie keeps the browser's own ordering — which puts
+    // the system default first.
+    if (score > bestScore) {
+      best = v;
+      bestScore = score;
+    }
   }
-  return best ?? pool[0] ?? null;
+  return best;
 }
 
 // getVoices() populates asynchronously — on first call it's often empty,
@@ -49,37 +117,154 @@ export function loadVoices(): Promise<SpeechSynthesisVoice[]> {
   });
 }
 
-type SpeakOpts = { onStart?: () => void; onEnd?: () => void; onError?: () => void };
+/**
+ * Sentence terminators in every script Stydra supports: Latin `.!?`, the CJK
+ * fullwidth forms, the Devanagari danda, and the ellipsis. The Latin-only set
+ * this used to carry never matched a Japanese or Chinese script, so the whole
+ * recap became one utterance — and Chrome silently cuts an utterance off after
+ * roughly fifteen seconds. A two-minute recap played as fifteen seconds.
+ */
+const SENTENCE = /[^.!?。！？।…]+[.!?。！？।…]*/g;
 
-// Speak text with the best available voice. Splits into sentence chunks so
-// long replies don't hit Chrome's ~15s cutoff. cancel() clears the whole queue.
-export async function speak(text: string, opts: SpeakOpts = {}): Promise<void> {
-  if (typeof window === "undefined" || !window.speechSynthesis) return;
-  const synth = window.speechSynthesis;
-  synth.cancel();
+/** Places worth breaking a runaway sentence when there's no terminator. */
+const SOFT_BREAKS = [" ", "，", "、", ",", "；", ";", "：", ":"];
 
+/**
+ * Split text into utterance-sized pieces.
+ *
+ * Exported because it's the part worth testing: everything else here needs a
+ * browser, and this is where a language gets read wrong.
+ */
+export function splitForSpeech(text: string, maxChars = 200): string[] {
   const clean = text.replace(/[*_`#>~]/g, "").replace(/\s+/g, " ").trim();
-  if (!clean) return;
+  if (!clean) return [];
 
-  const voices = await loadVoices();
-  const voice = pickBestVoice(voices);
-
-  // Sentence-ish chunks keep each utterance short and reliable.
-  const chunks = clean.match(/[^.!?]+[.!?]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [clean];
-
-  let started = false;
-  chunks.forEach((chunk, i) => {
-    const utt = new SpeechSynthesisUtterance(chunk);
-    if (voice) utt.voice = voice;
-    utt.rate = 1.0;   // natural pace
-    utt.pitch = 1.0;
-    if (i === 0) utt.onstart = () => { if (!started) { started = true; opts.onStart?.(); } };
-    if (i === chunks.length - 1) utt.onend = () => opts.onEnd?.();
-    utt.onerror = () => opts.onError?.();
-    synth.speak(utt);
-  });
+  const out: string[] = [];
+  for (const sentence of clean.match(SENTENCE) ?? [clean]) {
+    let rest = sentence.trim();
+    if (!rest) continue;
+    // Chinese and Japanese chain clauses without a terminator, so a single
+    // "sentence" can run for a paragraph. Break near a comma if there is one,
+    // and only cut blind when there isn't — CJK has no spaces to find.
+    while (rest.length > maxChars) {
+      const window = rest.slice(0, maxChars);
+      let at = -1;
+      for (const b of SOFT_BREAKS) at = Math.max(at, window.lastIndexOf(b));
+      const cut = at > maxChars / 2 ? at + 1 : maxChars;
+      const piece = rest.slice(0, cut).trim();
+      if (piece) out.push(piece);
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+  }
+  return out;
 }
 
+export type SpeakOptions = {
+  /** BCP-47 tag — use speechLang(locale) from lib/i18n. Defaults to en-US. */
+  lang?: string;
+  onStart?: () => void;
+  onEnd?: () => void;
+  onError?: () => void;
+  /**
+   * Fraction spoken, 0–1, after each chunk finishes. Chunk-level rather than
+   * character-level on purpose: `onboundary` is the finer signal but Safari
+   * never fires it, so a progress bar built on it sits at zero for the whole
+   * recap on every iPhone.
+   */
+  onProgress?: (fraction: number) => void;
+};
+
+/**
+ * Why nothing was said, so a caller can tell the student rather than leave
+ * them looking at a play button that did nothing.
+ *
+ * `superseded` matters more than it sounds: speak() awaits the voice list, so
+ * a student who hits play and then stop inside that window would otherwise
+ * have the audio start right after they stopped it.
+ */
+export type SpeakOutcome = "ok" | "unsupported" | "empty" | "no-voice" | "superseded";
+
+/** Bumped by every speak() and every stopSpeaking(); an in-flight call that
+ *  finds it changed has been overtaken and must not queue anything. */
+let generation = 0;
+
+/**
+ * Speak `text` in `opts.lang`, or explain why not.
+ *
+ * `onEnd` fires only on the natural end of the last chunk. A caller that has
+ * to react to "the audio is over" — the voice tutor hands the mic back — must
+ * also handle a non-"ok" return, because in that case no callback ever runs.
+ */
+export async function speak(text: string, opts: SpeakOptions = {}): Promise<SpeakOutcome> {
+  if (typeof window === "undefined" || !window.speechSynthesis) return "unsupported";
+  const synth = window.speechSynthesis;
+  const mine = ++generation;
+  synth.cancel();
+
+  const chunks = splitForSpeech(text);
+  if (!chunks.length) return "empty";
+
+  const lang = opts.lang || "en-US";
+  const voices = await loadVoices();
+  if (mine !== generation) return "superseded";
+
+  const voice = pickBestVoice(voices, lang);
+  // Voices enumerated and not one of them speaks this language. An empty list
+  // is a different thing — the browser hasn't finished enumerating, or won't
+  // say — and there we set `lang` and let it choose its own default.
+  if (!voice && voices.length > 0) return "no-voice";
+
+  // Every callback below belongs to *this* playback. cancel() fires `end` on
+  // whatever was mid-sentence, so without this a stopped recap would report
+  // progress and completion for audio the student already silenced.
+  const live = () => mine === generation;
+
+  let started = false;
+  let finished = false;
+  let done = 0;
+  for (const [i, chunk] of chunks.entries()) {
+    const utt = new SpeechSynthesisUtterance(chunk);
+    if (voice) utt.voice = voice;
+    // Set even when a voice is chosen: some engines read `lang` for prosody,
+    // and it's the only signal we have when the voice list came back empty.
+    utt.lang = voice?.lang ?? lang;
+    utt.rate = 1.0;   // natural pace
+    utt.pitch = 1.0;
+    if (i === 0) {
+      utt.onstart = () => {
+        if (started || !live()) return;
+        started = true;
+        opts.onStart?.();
+      };
+    }
+    utt.onend = () => {
+      if (finished || !live()) return;
+      done++;
+      opts.onProgress?.(done / chunks.length);
+      if (done === chunks.length) {
+        finished = true;
+        opts.onEnd?.();
+      }
+    };
+    utt.onerror = () => {
+      if (finished || !live()) return;
+      finished = true;
+      opts.onError?.();
+    };
+    synth.speak(utt);
+  }
+  return "ok";
+}
+
+/**
+ * Stop immediately and cancel anything queued.
+ *
+ * Bumping the generation is the load-bearing half: cancel() only empties the
+ * queue that exists now, and a speak() still waiting on the voice list would
+ * fill it again a moment later.
+ */
 export function stopSpeaking(): void {
+  generation++;
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 }

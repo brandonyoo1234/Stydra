@@ -620,6 +620,7 @@ const pt: Dictionary = {
     askAnything: "Pode perguntar o que quiser, ou diga 'próximo' para continuar.",
     speakAnytime: "Fale a qualquer momento para perguntar ou diga 'próximo'",
     tapToInterrupt: "Toque na esfera ou fale para interromper",
+    noVoice: "Nenhuma voz disponível para este idioma — leia a resposta acima.",
     noResponse: "Desculpe, não consegui obter uma resposta.",
     wentWrong: "Algo deu errado. Toque para tentar de novo.",
     notSupported: "O reconhecimento de voz não é compatível com este navegador",
@@ -661,6 +662,7 @@ const pt: Dictionary = {
     chooseAnother: "← Escolher outro pacote",
     studyThisPack: "Estudar este pacote",
     noAudio: "Seu navegador não suporta reprodução de áudio.",
+    noVoice: "Seu navegador não tem nenhuma voz para este idioma, então o resumo não pode ser lido em voz alta. O roteiro abaixo é o resumo completo.",
   },
   notes: {
     myPacks: "Meus pacotes",

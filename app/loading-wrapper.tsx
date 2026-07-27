@@ -9,26 +9,38 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
+import { createRecognition, type SpeechRecognitionLike } from "@/lib/speech-recognition";
+import { speechLang } from "@/lib/i18n";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
 // Both APIs are free, browser-native, zero cost.
+//
+// `lang` is the student's language as a BCP-47 tag. Both halves need it and
+// both used to hardcode en-US: the mic transcribed a Sinhala question as
+// English nonsense, and the reply came back in a Sinhala the English voice
+// engine had no sounds for. Held in a ref so switching language mid-session
+// doesn't change the identity of callbacks the whole tutor depends on.
 // ---------------------------------------------------------------------------
-function useSpeechTutor(onTranscript: (text: string) => void) {
+function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const langRef = useRef(lang);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
 
   const startListening = useCallback(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const w = window as any;
-    const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    if (!SR) return;
-    const rec = new SR();
-    rec.lang = "en-US";
+    // A second recogniser started while the first is running throws
+    // InvalidStateError — a double-tap on the mic, which is exactly what a
+    // student does when the first tap seems not to have worked.
+    recognitionRef.current?.stop();
+    const rec = createRecognition();
+    if (!rec) return;
+    rec.lang = langRef.current;
     rec.continuous = false;
     rec.interimResults = false;
     rec.maxAlternatives = 1;
@@ -36,8 +48,7 @@ function useSpeechTutor(onTranscript: (text: string) => void) {
     // Guard: one spoken utterance must produce exactly ONE message, even if
     // the recognizer fires onresult more than once as it refines the text.
     let sent = false;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    rec.onresult = (e: any) => {
+    rec.onresult = (e) => {
       if (sent) return;
       // Assemble the full final transcript across all segments.
       let finalText = "";
@@ -54,7 +65,14 @@ function useSpeechTutor(onTranscript: (text: string) => void) {
     rec.onend = () => setListening(false);
     rec.onerror = () => setListening(false);
     recognitionRef.current = rec;
-    rec.start();
+    try {
+      rec.start();
+    } catch {
+      // Mic busy or permission revoked mid-session. Nothing to recover, but
+      // leaving `listening` true would show a live mic that isn't.
+      setListening(false);
+      return;
+    }
     setListening(true);
   }, [onTranscript]);
 
@@ -65,9 +83,16 @@ function useSpeechTutor(onTranscript: (text: string) => void) {
 
   const speak = useCallback((text: string) => {
     speakText(text, {
+      lang: langRef.current,
       onStart: () => setSpeaking(true),
       onEnd: () => setSpeaking(false),
       onError: () => setSpeaking(false),
+    }).then((outcome) => {
+      // No voice for this language, or no synthesis at all: no callback will
+      // ever fire, so anything that turned the indicator on has to turn it
+      // back off here. "superseded" is excluded — a newer reply owns the
+      // state now, and clearing it would blank an indicator it just set.
+      if (outcome !== "ok" && outcome !== "superseded") setSpeaking(false);
     });
   }, []);
 
@@ -265,7 +290,7 @@ function useAITutor() {
     sendRef.current(text);
   }, []);
 
-  const speech = useSpeechTutor(handleTranscript);
+  const speech = useSpeechTutor(handleTranscript, speechLang(locale));
   const { speak } = speech;
 
   useEffect(() => {

@@ -620,6 +620,7 @@ const de: Dictionary = {
     askAnything: "Frag mich einfach alles, oder sag „weiter“, um fortzufahren.",
     speakAnytime: "Sprich jederzeit, um eine Frage zu stellen, oder sag „weiter“",
     tapToInterrupt: "Tippe die Kugel an oder sprich, um zu unterbrechen",
+    noVoice: "Für diese Sprache ist keine Stimme verfügbar — lies die Antwort oben.",
     noResponse: "Entschuldigung, ich konnte keine Antwort erhalten.",
     wentWrong: "Etwas ist schiefgelaufen. Zum erneuten Versuch antippen.",
     notSupported: "Spracherkennung wird von diesem Browser nicht unterstützt",
@@ -661,6 +662,7 @@ const de: Dictionary = {
     chooseAnother: "← Anderes Paket wählen",
     studyThisPack: "Dieses Paket lernen",
     noAudio: "Dein Browser unterstützt keine Audiowiedergabe.",
+    noVoice: "Dein Browser hat keine Stimme für diese Sprache, deshalb kann die Zusammenfassung nicht vorgelesen werden. Das Skript unten ist die vollständige Zusammenfassung.",
   },
   notes: {
     myPacks: "Meine Pakete",

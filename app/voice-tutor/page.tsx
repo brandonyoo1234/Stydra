@@ -291,13 +291,24 @@ function VoiceTutorInner() {
   // in call order.
   const startListeningRef = useRef<() => void>(() => {});
 
-  // Speak AI reply with the best available free neural voice
+  // Speak AI reply with the best available free neural voice, in the language
+  // the reply is actually written in.
   const speak = useCallback((text: string) => {
     setPhase("speaking");
     speakText(text, {
+      lang: speechLang(localeRef.current),
       onStart: () => { setPhase("speaking"); setStatusText(lectureModeRef.current ? tRef.current("voiceTutor.speakAnytime") : tRef.current("voiceTutor.tapToInterrupt")); },
       onEnd: () => { if (activeRef.current) startListeningRef.current(); },
       onError: () => { if (activeRef.current) startListeningRef.current(); },
+    }).then((outcome) => {
+      if (outcome === "ok" || outcome === "superseded") return;
+      // Nothing will be spoken and no callback will fire, so the orb would sit
+      // in "speaking" forever — the whole conversation dead-ends on a device
+      // that simply has no voice for this language. The reply is on screen;
+      // say why it's silent and hand the mic straight back so it continues.
+      if (outcome === "no-voice") setStatusText(tRef.current("voiceTutor.noVoice"));
+      if (activeRef.current) startListeningRef.current();
+      else setPhase("idle");
     });
   }, []);
 

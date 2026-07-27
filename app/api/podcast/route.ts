@@ -16,6 +16,7 @@ import {
   unreadableBody,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
+import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
   // Verify auth — userId comes from the verified token, never from the body
@@ -29,13 +30,13 @@ export async function POST(req: Request) {
   // Everything we can refuse ourselves runs before the counter moves. Seven
   // recaps a month is the cap even on Max, so a body we were never going to
   // send shouldn't take one of them.
-  let body: { notes?: unknown; title?: unknown };
+  let body: { notes?: unknown; title?: unknown; language?: unknown };
   try {
     body = await req.json();
   } catch {
     return unreadableBody("podcast");
   }
-  const { notes, title } = body;
+  const { notes, title, language } = body;
 
   const oversize = checkText(notes, MAX_PACK_TEXT_CHARS, "notes");
   if (oversize) return oversize;
@@ -78,12 +79,12 @@ Rules:
 - Be conversational, energetic and encouraging
 - Cover all the key points in a natural flowing way
 - No bullet points or headers — pure flowing speech
-- Start with "Hey there, welcome back to Stydra. Today we're breaking down ${title}."
-- End with "That's your quick recap. Now go ace that exam!"
+- Open by welcoming the listener back to Stydra and naming what you're breaking down today: ${title}
+- Close by telling them that's the recap and wishing them luck on the exam
 - Keep it under 400 words
 
 Notes:
-${notes}`,
+${notes}${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
             },
           ],
         }),
