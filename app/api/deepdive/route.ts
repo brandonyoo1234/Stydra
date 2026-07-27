@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { checkText, MAX_TOPICS_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -11,6 +12,10 @@ export async function POST(req: Request) {
   if (limited) return limited;
 
   const { title, topics, language } = await req.json();
+
+  const oversize = checkText(topics, MAX_TOPICS_CHARS, "topics");
+  if (oversize) return oversize;
+
   const langNote = languageInstruction(language);
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {

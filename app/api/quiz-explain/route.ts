@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { checkText, checkCards, MAX_CARD_TEXT_CHARS, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -11,6 +12,11 @@ export async function POST(req: Request) {
   if (limited) return limited;
 
   const { question, chosenAnswer, correctAnswer, flashcards, language } = await req.json();
+
+  const badQuestion = checkText(question, MAX_CARD_TEXT_CHARS, "question");
+  if (badQuestion) return badQuestion;
+  const badCards = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
+  if (badCards) return badCards;
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",

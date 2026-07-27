@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { checkCards, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -13,6 +14,9 @@ export async function POST(req: Request) {
   try {
     const { packTitle, examDate, daysLeft, totalCards, hardCount, mediumCount, easyCount, unstudied, flashcards, language } =
       await req.json();
+
+    const oversize = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
+    if (oversize) return oversize;
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",

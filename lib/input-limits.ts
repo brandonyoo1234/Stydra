@@ -1,0 +1,124 @@
+/**
+ * Request-size caps for the routes that spend Anthropic tokens.
+ *
+ * lib/rate-limit.ts caps how MANY calls a user can make. It says nothing about
+ * how big each one is, and the cost of a model call is driven almost entirely
+ * by input length — so without this, one user inside their quota could spend
+ * hundreds of times what the limits were sized for. The generate route is the
+ * sharp end: it runs Sonnet, and a pasted textbook is ~500k tokens in a single
+ * request that the per-minute and per-month counters both see as "one call".
+ *
+ * The caps are deliberately generous — well past what produces a good study
+ * pack — so a real student with a long lecture transcript never sees them.
+ * They exist to stop the outlier, not to shape normal use.
+ *
+ * Client-side slicing does not count. Every one of these routes is reachable
+ * with nothing but a valid JWT and curl.
+ */
+import { NextResponse } from "next/server";
+
+/**
+ * ~20k tokens, or roughly 40 pages of dense text. Beyond this the pack doesn't
+ * get better — max_tokens is 8000 and the prompt asks for 15-24 cards either
+ * way — it only gets more expensive.
+ */
+export const MAX_NOTES_CHARS = 80_000;
+
+/** Quiz and podcast are built from a pack that already went through generate. */
+export const MAX_PACK_TEXT_CHARS = 40_000;
+
+/** Deep dive gets a topic list, not source material. */
+export const MAX_TOPICS_CHARS = 4_000;
+
+/** One tutor turn, and one free-recall answer. Both are things a person types. */
+export const MAX_MESSAGE_CHARS = 4_000;
+
+/** Flashcard question/answer pairs passed back for grading or explaining. */
+export const MAX_CARD_TEXT_CHARS = 4_000;
+
+/** Turns of tutor history replayed to the model on each message. */
+export const MAX_HISTORY_TURNS = 20;
+
+/**
+ * Rejects `value` if it isn't a non-empty string within `max` characters.
+ * Returns null when it's fine, so call sites read:
+ *
+ *   const bad = checkText(notes, MAX_NOTES_CHARS, "notes");
+ *   if (bad) return bad;
+ *
+ * Rejecting rather than truncating is the deliberate choice: silently building
+ * a pack from the first 40 pages of a 300-page upload looks to the student like
+ * the app just ignored most of their material, and they'd have no way to tell
+ * that from a bad generation.
+ */
+export function checkText(
+  value: unknown,
+  max: number,
+  label: string
+): NextResponse | null {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    return NextResponse.json({ error: `No ${label} received.` }, { status: 400 });
+  }
+  if (value.length > max) {
+    return NextResponse.json(
+      {
+        error: `That's a lot of material — ${approx(value.length)} characters, and the limit is ${approx(
+          max
+        )}. Split it into a few smaller uploads and you'll get better packs anyway.`,
+      },
+      { status: 413 }
+    );
+  }
+  return null;
+}
+
+/**
+ * Rounds a character count for display. Rounding UP past the cap matters: at
+ * 80,001 chars, rounding down produced "80k characters, and the limit is 80k",
+ * which reads like the app is refusing something it just said was allowed.
+ */
+function approx(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  return `${Math.ceil(n / 1000)}k`;
+}
+
+/**
+ * The tutor replays the user's whole library as context on every turn, so its
+ * budget has to hold 30 packs' worth of trimmed cards, not one pack's.
+ */
+export const MAX_TUTOR_CONTEXT_CHARS = 150_000;
+
+/**
+ * Same idea for an array: caps both how many entries and how much text.
+ * A count limit alone is not enough — ten cards with a megabyte of text each
+ * is still a megabyte, and `slice()` on the server happens after the request
+ * has already been read.
+ */
+export function checkCards(
+  value: unknown,
+  maxItems: number,
+  maxChars: number,
+  label: string
+): NextResponse | null {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value)) {
+    return NextResponse.json({ error: `Invalid ${label}.` }, { status: 400 });
+  }
+  if (value.length > maxItems) {
+    return NextResponse.json(
+      { error: `Too many ${label} in one request.` },
+      { status: 413 }
+    );
+  }
+  const total = value.reduce(
+    (n: number, c: unknown) => n + JSON.stringify(c ?? "").length,
+    0
+  );
+  if (total > maxChars) {
+    return NextResponse.json(
+      { error: `Those ${label} are too large for one request.` },
+      { status: 413 }
+    );
+  }
+  return null;
+}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { checkText, checkCards, MAX_MESSAGE_CHARS, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -11,6 +12,15 @@ export async function POST(req: Request) {
   if (limited) return limited;
 
   const { message, packs, history, language } = await req.json();
+
+  const badMessage = checkText(message, MAX_MESSAGE_CHARS, "message");
+  if (badMessage) return badMessage;
+  // packs is the user's own library replayed as context on every single turn,
+  // so its size multiplies by the number of messages in a conversation.
+  const badPacks = checkCards(packs, 30, MAX_TUTOR_CONTEXT_CHARS, "packs");
+  if (badPacks) return badPacks;
+  const badHistory = checkCards(history, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS, "history");
+  if (badHistory) return badHistory;
 
   const packsContext = packs?.length
     ? packs

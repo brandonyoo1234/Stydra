@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { checkText, MAX_MESSAGE_CHARS, MAX_CARD_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 // Grades a student's free-recall (typed-from-memory) answer against the card's
@@ -14,9 +15,13 @@ export async function POST(req: Request) {
   if (limited) return limited;
 
   const { question, correctAnswer, userAnswer, language } = await req.json();
-  if (typeof userAnswer !== "string" || userAnswer.trim().length === 0) {
-    return NextResponse.json({ error: "No answer provided" }, { status: 400 });
-  }
+
+  const badAnswer = checkText(userAnswer, MAX_MESSAGE_CHARS, "answer");
+  if (badAnswer) return badAnswer;
+  const badQuestion = checkText(question, MAX_CARD_TEXT_CHARS, "question");
+  if (badQuestion) return badQuestion;
+  const badCorrect = checkText(correctAnswer, MAX_CARD_TEXT_CHARS, "correct answer");
+  if (badCorrect) return badCorrect;
 
   const system = `You grade a student's free-recall answer against the correct answer for a flashcard. Reward UNDERSTANDING, not exact wording — if they captured the key idea, it's correct even when phrased differently or missing minor trivia.
 

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 
 export async function POST(req: Request) {
   const supabase = createClient(
@@ -19,6 +20,9 @@ export async function POST(req: Request) {
   if (limited) return limited;
 
   const { notes, title } = await req.json();
+
+  const oversize = checkText(notes, MAX_PACK_TEXT_CHARS, "notes");
+  if (oversize) return oversize;
 
   // Check monthly podcast usage
   const thisMonth = new Date();

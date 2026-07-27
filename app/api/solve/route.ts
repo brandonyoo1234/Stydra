@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceSolveQuota } from "@/lib/rate-limit";
 import { languageInstruction } from "@/lib/i18n/content-language";
+import { MAX_IMAGE_BYTES } from "@/lib/vision-extract";
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
@@ -22,6 +23,18 @@ export async function POST(req: Request) {
     // Validate before sending to Anthropic
     if (!imageBase64 || typeof imageBase64 !== "string") {
       return NextResponse.json({ error: "No image data received." }, { status: 400 });
+    }
+    // The client resizes before uploading, but this route is reachable with a
+    // JWT and curl — and an oversized image is the most expensive single thing
+    // anyone can send us, since vision tokens scale with pixel count. Base64 is
+    // 4/3 the size of the bytes it encodes, hence the ratio.
+    if (imageBase64.length > MAX_IMAGE_BYTES * 1.37) {
+      return NextResponse.json(
+        {
+          error: `That photo is too large. Keep it under ${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB — a normal phone photo of one page is well within that.`,
+        },
+        { status: 413 },
+      );
     }
     if (!SUPPORTED_MIME.includes(mimeType)) {
       return NextResponse.json(

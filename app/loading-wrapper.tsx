@@ -195,6 +195,20 @@ function renderAssistantMessage(content: string) {
   );
 }
 
+/**
+ * Mirrors the slice /api/chat applies when it builds the prompt. Kept next to
+ * the callers rather than inside the route so the bytes are never uploaded in
+ * the first place; the route still caps the size, since it's reachable without
+ * this client.
+ */
+const TUTOR_CARDS_PER_PACK = 15;
+function trimPacksForTutor(packs: Pack[]) {
+  return packs.map((p) => ({
+    ...p,
+    flashcards: p.flashcards.slice(0, TUTOR_CARDS_PER_PACK),
+  }));
+}
+
 /** Desktop right sidebar (hidden on mobile) */
 function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (v: boolean) => void }) {
   // The greeting is rendered, not stored: dictionaries load asynchronously, so a
@@ -243,7 +257,11 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ message: text, packs, language: locale }),
+        // Only send what the route actually puts in the prompt: it uses 15
+        // cards per pack. Shipping the user's entire library on every single
+        // turn was hundreds of KB of upload and input tokens per message, all
+        // of which the server then threw away.
+        body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), language: locale }),
       });
       const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
       reply = data.reply || data.error || t("tutor.failed");
@@ -427,7 +445,11 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ message: text, packs, language: locale }),
+        // Only send what the route actually puts in the prompt: it uses 15
+        // cards per pack. Shipping the user's entire library on every single
+        // turn was hundreds of KB of upload and input tokens per message, all
+        // of which the server then threw away.
+        body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), language: locale }),
       });
       const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
       reply = data.reply || data.error || t("tutor.failed");

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -11,6 +12,10 @@ export async function POST(req: Request) {
   if (limited) return limited;
 
   const { flashcards, title, language } = await req.json();
+
+  // `flashcards` arrives as one pre-joined block of text, not an array.
+  const oversize = checkText(flashcards, MAX_PACK_TEXT_CHARS, "flashcards");
+  if (oversize) return oversize;
 
   const system = `You are an expert exam writer. You craft multiple-choice questions that measure real understanding — the kind a sharp professor writes, not a trivia bot.
 

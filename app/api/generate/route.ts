@@ -1,5 +1,6 @@
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceGenerateQuota } from "@/lib/rate-limit";
+import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
@@ -77,9 +78,8 @@ export async function POST(request: Request) {
     const wantsStream = body?.stream === true;
     const langInstruction = languageInstruction(body?.language);
 
-    if (typeof notes !== "string" || notes.trim().length === 0) {
-      return Response.json({ error: "Notes are required" }, { status: 400 });
-    }
+    const oversize = checkText(notes, MAX_NOTES_CHARS, "notes");
+    if (oversize) return oversize;
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
