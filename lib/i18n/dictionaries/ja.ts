@@ -250,7 +250,7 @@ const ja: Dictionary = {
       feedback: "フィードバック",
       privacy: "プライバシー",
       terms: "利用規約",
-      copyright: "© 2026 Stydra. All rights reserved.",
+      copyright: "© 2026 Stydra. 無断転載を禁じます。",
       builtFor: "本当に覚えたい学生のために作られました。",
     },
   },
