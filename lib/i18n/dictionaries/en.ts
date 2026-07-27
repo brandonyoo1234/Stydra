@@ -558,6 +558,7 @@ const en = {
     busy: "Too many requests at once. Wait a minute and try again.",
     serverDown: "Stydra couldn't be reached just then. Try again in a moment.",
     offline: "You look offline. Check your connection and try again.",
+    badRequest: "That didn't send properly. Try again.",
     // Last-resort fallback for a call that failed with nothing to say about it.
     failed: "That didn't work. Please try again.",
     // Failures the server DID describe, matched by the `code` it sends — see

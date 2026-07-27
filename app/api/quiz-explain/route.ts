@@ -1,29 +1,47 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, checkCards, MAX_CARD_TEXT_CHARS, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
-import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
+import {
+  aiUpstreamFailure,
+  aiEmptyResponse,
+  aiNotConfigured,
+  unreadableBody,
+} from "@/lib/ai-error";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
-  const limited = await enforceRateLimit(req, user.id, "quiz-explain");
-  if (limited) return limited;
-
-  const { question, chosenAnswer, correctAnswer, flashcards, language } = await req.json();
+  // Checked before the limiter logs a usage row. One call per wrong answer is
+  // the point of this feature, so the cap is generous — but an explanation we
+  // refuse to attempt still shouldn't eat one.
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return unreadableBody("quiz-explain");
+  }
+  const { question, chosenAnswer, correctAnswer, flashcards, language } = body;
 
   const badQuestion = checkText(question, MAX_CARD_TEXT_CHARS, "question");
   if (badQuestion) return badQuestion;
   const badCards = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
   if (badCards) return badCards;
 
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return aiNotConfigured("quiz-explain");
+
+  // Counted from here, because the count must move before the model call.
+  const limited = await enforceRateLimit(req, user.id, "quiz-explain");
+  if (limited) return limited;
+
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": process.env.ANTHROPIC_API_KEY!,
+      "x-api-key": apiKey,
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
@@ -49,10 +67,16 @@ Briefly explain why their answer was wrong and why the correct answer is right.`
   // Without this check an upstream failure returns 200 with an empty string,
   // and the quiz silently shows no explanation at all — the user reads that as
   // the feature being broken rather than as something to retry.
-  if (!response.ok) return aiUpstreamFailure("quiz-explain", response);
+  if (!response.ok) {
+    await refundRateLimit(user.id, "quiz-explain");
+    return aiUpstreamFailure("quiz-explain", response);
+  }
 
   const data = await response.json();
   const explanation = data.content?.[0]?.text ?? "";
-  if (!explanation) return aiEmptyResponse("quiz-explain");
+  if (!explanation) {
+    await refundRateLimit(user.id, "quiz-explain");
+    return aiEmptyResponse("quiz-explain");
+  }
   return NextResponse.json({ explanation });
 }

@@ -107,6 +107,9 @@ const CODE_KEYS: Record<string, string> = {
   // a request happens, so this is a stale client or a direct caller.
   pro_required: "errors.proRequired",
   max_required: "errors.maxRequired",
+  // 400 — the route couldn't parse the body at all. A client bug rather than
+  // anything the student did, but they're the one looking at it.
+  bad_request: "errors.badRequest",
   // Anything we didn't foresee. Reuses the transport string a bare 500 would
   // have produced, so a route that says nothing and one that says "server
   // error" read identically.

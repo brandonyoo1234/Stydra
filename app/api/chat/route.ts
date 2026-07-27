@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforcePlanFeature } from "@/lib/rate-limit";
+import { enforceRateLimit, enforcePlanFeature, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, checkCards, MAX_MESSAGE_CHARS, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS } from "@/lib/input-limits";
-import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
+import {
+  aiUpstreamFailure,
+  aiEmptyResponse,
+  aiNotConfigured,
+  unreadableBody,
+} from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -14,10 +19,15 @@ export async function POST(req: Request) {
   const gated = await enforcePlanFeature(req, user.id, "tutor");
   if (gated) return gated;
 
-  const limited = await enforceRateLimit(req, user.id, "chat");
-  if (limited) return limited;
-
-  const { message, packs, history, language } = await req.json();
+  // Validated before the limiter, which is what logs the usage row. A turn we
+  // refuse for its size never reached the model and shouldn't count as one.
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return unreadableBody("chat");
+  }
+  const { message, packs, history, language } = body;
 
   const badMessage = checkText(message, MAX_MESSAGE_CHARS, "message");
   if (badMessage) return badMessage;
@@ -27,6 +37,14 @@ export async function POST(req: Request) {
   if (badPacks) return badPacks;
   const badHistory = checkCards(history, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS, "history");
   if (badHistory) return badHistory;
+
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return aiNotConfigured("chat");
+
+  // The turn is counted from here: the count has to move before the model call
+  // or two messages sent at once both read a stale one. Failures below refund.
+  const limited = await enforceRateLimit(req, user.id, "chat");
+  if (limited) return limited;
 
   const packsContext = packs?.length
     ? packs
@@ -48,7 +66,7 @@ export async function POST(req: Request) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": process.env.ANTHROPIC_API_KEY!,
+      "x-api-key": apiKey,
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
@@ -84,10 +102,16 @@ ${packsContext}${languageInstruction(language) ? `\n\n${languageInstruction(lang
     }),
   });
 
-  if (!response.ok) return aiUpstreamFailure("chat", response);
+  if (!response.ok) {
+    await refundRateLimit(user.id, "chat");
+    return aiUpstreamFailure("chat", response);
+  }
 
   const data = await response.json();
   const text = data.content?.[0]?.text ?? "";
-  if (!text) return aiEmptyResponse("chat");
+  if (!text) {
+    await refundRateLimit(user.id, "chat");
+    return aiEmptyResponse("chat");
+  }
   return NextResponse.json({ reply: text });
 }

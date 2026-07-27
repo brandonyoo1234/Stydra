@@ -131,6 +131,7 @@ const SENT_VARS: Record<string, string[]> = {
   doc_unreadable: [],
   doc_no_text: [],
   transcript_failed: [],
+  bad_request: [],
   ai_busy: [],
   ai_unavailable: [],
   ai_empty: [],

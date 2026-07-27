@@ -517,6 +517,7 @@ const es: Dictionary = {
     busy: "Demasiadas solicitudes a la vez. Espera un minuto e inténtalo de nuevo.",
     serverDown: "No se pudo conectar con Stydra en ese momento. Inténtalo de nuevo en un momento.",
     offline: "Parece que estás sin conexión. Revisa tu conexión e inténtalo de nuevo.",
+    badRequest: "Eso no se envió correctamente. Inténtalo de nuevo.",
     failed: "Eso no funcionó. Inténtalo de nuevo.",
     quotaSolveFree: "Has usado las {quota} resoluciones de problemas gratis de este mes. Pasa a Pro para tener 40 al mes: tus packs y tu progreso se quedan tal cual.",
     quotaSolvePlan: "Has llegado a las {quota} resoluciones de problemas de este mes en Pro. Pasa a Max para tenerlas ilimitadas.",

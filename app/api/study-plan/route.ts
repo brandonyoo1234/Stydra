@@ -1,29 +1,47 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkCards, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
-import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
+import {
+  aiUpstreamFailure,
+  aiEmptyResponse,
+  aiNotConfigured,
+  unreadableBody,
+} from "@/lib/ai-error";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
+  // Checked before the limiter logs a usage row. Nobody legitimately plans 60
+  // exams a month, but a plan we refuse to build shouldn't count as one of them.
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return unreadableBody("study-plan");
+  }
+  const { packTitle, examDate, daysLeft, totalCards, hardCount, mediumCount, easyCount, unstudied, flashcards, language } =
+    body;
+
+  const oversize = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
+  if (oversize) return oversize;
+
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return aiNotConfigured("study-plan");
+
+  // Counted from here, because the count must move before the model call.
   const limited = await enforceRateLimit(req, user.id, "study-plan");
   if (limited) return limited;
 
   try {
-    const { packTitle, examDate, daysLeft, totalCards, hardCount, mediumCount, easyCount, unstudied, flashcards, language } =
-      await req.json();
-
-    const oversize = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
-    if (oversize) return oversize;
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY!,
+        "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
@@ -59,14 +77,21 @@ Be specific about which types of cards to focus on each day and how long to stud
       }),
     });
 
-    if (!response.ok) return aiUpstreamFailure("study-plan", response);
+    if (!response.ok) {
+      await refundRateLimit(user.id, "study-plan");
+      return aiUpstreamFailure("study-plan", response);
+    }
 
     const data = await response.json();
     const plan: string = data.content?.[0]?.text ?? "";
-    if (!plan) return aiEmptyResponse("study-plan");
+    if (!plan) {
+      await refundRateLimit(user.id, "study-plan");
+      return aiEmptyResponse("study-plan");
+    }
     return NextResponse.json({ plan });
   } catch (err) {
     console.error("[study-plan]", err);
+    await refundRateLimit(user.id, "study-plan");
     return NextResponse.json(
       { error: "Server error", code: "server_error" },
       { status: 500 }

@@ -517,6 +517,7 @@ const de: Dictionary = {
     busy: "Zu viele Anfragen auf einmal. Warte eine Minute und versuch es noch einmal.",
     serverDown: "Stydra war gerade nicht erreichbar. Versuch es gleich noch einmal.",
     offline: "Du scheinst offline zu sein. Prüfe deine Verbindung und versuch es noch einmal.",
+    badRequest: "Das wurde nicht richtig gesendet. Versuch es noch einmal.",
     failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
     quotaSolveFree: "Du hast alle {quota} kostenlosen Aufgabenlösungen dieses Monats genutzt. Mit Pro sind es 40 im Monat — deine Pakete und dein Fortschritt bleiben genau so, wie sie sind.",
     quotaSolvePlan: "Du hast die {quota} Aufgabenlösungen dieses Monats in Pro erreicht. Mit Max gibt es unbegrenzt viele.",

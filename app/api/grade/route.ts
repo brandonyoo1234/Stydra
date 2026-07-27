@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, MAX_MESSAGE_CHARS, MAX_CARD_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
+import { aiNotConfigured, unreadableBody } from "@/lib/ai-error";
 
 // Grades a student's free-recall (typed-from-memory) answer against the card's
 // model answer. Rewards understanding over exact wording — the core of active
@@ -11,10 +12,15 @@ export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
-  const limited = await enforceRateLimit(req, user.id, "grade");
-  if (limited) return limited;
-
-  const { question, correctAnswer, userAnswer, language } = await req.json();
+  // Checked before the limiter logs a usage row: an answer we refuse to grade
+  // never reached the model, so it shouldn't count against the month.
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return unreadableBody("grade");
+  }
+  const { question, correctAnswer, userAnswer, language } = body;
 
   const badAnswer = checkText(userAnswer, MAX_MESSAGE_CHARS, "answer");
   if (badAnswer) return badAnswer;
@@ -22,6 +28,13 @@ export async function POST(req: Request) {
   if (badQuestion) return badQuestion;
   const badCorrect = checkText(correctAnswer, MAX_CARD_TEXT_CHARS, "correct answer");
   if (badCorrect) return badCorrect;
+
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return aiNotConfigured("grade");
+
+  // Counted from here, because the count must move before the model call.
+  const limited = await enforceRateLimit(req, user.id, "grade");
+  if (limited) return limited;
 
   const system = `You grade a student's free-recall answer against the correct answer for a flashcard. Reward UNDERSTANDING, not exact wording — if they captured the key idea, it's correct even when phrased differently or missing minor trivia.
 
@@ -42,7 +55,7 @@ Grade the student's answer.`;
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY!,
+        "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
@@ -52,6 +65,16 @@ Grade the student's answer.`;
         messages: [{ role: "user", content: userMessage }],
       }),
     });
+
+    // No `!response.ok` branch on purpose: the fallback below is the same
+    // answer either way, and a student mid-session is better served by
+    // "self-check this one" than by an error. The refund isn't optional
+    // though — an upstream failure got them nothing.
+    if (!response.ok) {
+      console.error(`[grade] anthropic ${response.status}`);
+      await refundRateLimit(user.id, "grade");
+      return selfCheck();
+    }
 
     const data = await response.json();
     const text: string = data.content?.[0]?.text ?? "";
@@ -64,10 +87,15 @@ Grade the student's answer.`;
       : "partial";
     return NextResponse.json({ verdict, feedback: parsed.feedback ?? "" });
   } catch {
-    // Never block studying on a grading hiccup — let the student self-check.
-    return NextResponse.json({
-      verdict: "partial",
-      feedback: "Couldn't auto-grade that one — compare your answer with the model answer below.",
-    });
+    await refundRateLimit(user.id, "grade");
+    return selfCheck();
   }
+}
+
+/** Never block studying on a grading hiccup — let the student self-check. */
+function selfCheck() {
+  return NextResponse.json({
+    verdict: "partial",
+    feedback: "Couldn't auto-grade that one — compare your answer with the model answer below.",
+  });
 }

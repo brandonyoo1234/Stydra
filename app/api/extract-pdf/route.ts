@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { extractText } from "unpdf";
 import { MAX_PDF_BYTES, transcribeScannedPdf } from "@/lib/vision-extract";
 import { MAX_PDF_UPLOAD_BYTES, checkExtracted } from "@/lib/input-limits";
@@ -13,6 +13,10 @@ const MIN_USEFUL_CHARS = 200;
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
+
+  // See extract-image: the outer catch must not refund an attempt the limiter
+  // never logged, or it takes back an unrelated one from earlier.
+  let metered = false;
 
   try {
     const formData = await req.formData();
@@ -67,6 +71,7 @@ export async function POST(req: Request) {
 
     const limited = await enforceRateLimit(req, user.id, "extract");
     if (limited) return limited;
+    metered = true;
 
     const base64 = Buffer.from(buffer).toString("base64");
     let visionText = "";
@@ -74,6 +79,8 @@ export async function POST(req: Request) {
       visionText = await transcribeScannedPdf(base64);
     } catch (err) {
       console.error("[extract-pdf] vision fallback failed:", err);
+      // Nothing was transcribed, so nothing was owed.
+      await refundRateLimit(user.id, "extract");
       return NextResponse.json(
         {
           error:
@@ -100,6 +107,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ text: visionText, scanned: true });
   } catch (error) {
     console.error(error);
+    if (metered) await refundRateLimit(user.id, "extract");
     return NextResponse.json(
       { error: "Failed to extract PDF text", code: "server_error" },
       { status: 500 }

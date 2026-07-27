@@ -3,7 +3,12 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceSolveQuota, refundRateLimit } from "@/lib/rate-limit";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import { MAX_IMAGE_BYTES } from "@/lib/vision-extract";
-import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
+import {
+  aiUpstreamFailure,
+  aiEmptyResponse,
+  aiNotConfigured,
+  unreadableBody,
+} from "@/lib/ai-error";
 
 const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 
@@ -17,10 +22,7 @@ export async function POST(req: Request) {
   try {
     parsed = await req.json();
   } catch {
-    return NextResponse.json(
-      { error: "That request wasn't readable. Try again.", code: "bad_request" },
-      { status: 400 },
-    );
+    return unreadableBody("solve");
   }
   const { imageBase64, mimeType, language } = parsed;
   const langNote = languageInstruction(language);
@@ -55,14 +57,7 @@ export async function POST(req: Request) {
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    // Was a `!` assertion, which sent the header as undefined and failed at the
-    // fetch — after the solve had already been counted against the month.
-    return NextResponse.json(
-      { error: "The solver is not configured.", code: "server_error" },
-      { status: 500 },
-    );
-  }
+  if (!apiKey) return aiNotConfigured("solve");
 
   // Plan quota first — enforceRateLimit logs the usage row this counts.
   const quotaExceeded = await enforceSolveQuota(req, user.id);

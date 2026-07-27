@@ -14,9 +14,6 @@ export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
-  const limited = await enforceRateLimit(req, user.id, "doc");
-  if (limited) return limited;
-
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
@@ -45,6 +42,12 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
+
+    // After every check, before the parse. This route spends no tokens — the
+    // cap is a burst guard on function time — so what's worth not counting is a
+    // request that never got as far as unzipping anything.
+    const limited = await enforceRateLimit(req, user.id, "doc");
+    if (limited) return limited;
 
     const buf = Buffer.from(await file.arrayBuffer());
 

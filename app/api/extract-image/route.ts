@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { IMAGE_MIME, MAX_IMAGE_BYTES, transcribeImage } from "@/lib/vision-extract";
 
 /**
@@ -11,6 +11,11 @@ import { IMAGE_MIME, MAX_IMAGE_BYTES, transcribeImage } from "@/lib/vision-extra
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
+
+  // Set once the limiter has logged a usage row. The outer catch has to know,
+  // or a throw from before the limiter would refund an attempt that was never
+  // made — clawing back some earlier upload's instead.
+  let metered = false;
 
   try {
     const formData = await req.formData();
@@ -53,18 +58,36 @@ export async function POST(req: Request) {
 
     const limited = await enforceRateLimit(req, user.id, "extract");
     if (limited) return limited;
+    metered = true;
 
     // Sequential, not Promise.all: a burst of parallel vision calls is what
     // trips Anthropic's own rate limit, and there are at most 5 here.
     const parts: string[] = [];
+    let readable = 0;
     for (const file of files) {
       const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
       try {
         const text = await transcribeImage(base64, file.type);
+        readable++;
         if (text) parts.push(text);
       } catch (err) {
         console.error("[extract-image] transcription failed:", err);
       }
+    }
+
+    // Every call threw: an outage, not a bad photo. The two used to be the same
+    // 400 — "try better lighting" for something no lighting would have fixed,
+    // charged for. A photo the model did read but couldn't make out still
+    // counts, because reading it is what cost the tokens.
+    if (readable === 0) {
+      await refundRateLimit(user.id, "extract");
+      return NextResponse.json(
+        {
+          error: "We couldn't read that photo just now. Try again in a moment.",
+          code: "ai_unavailable",
+        },
+        { status: 502 },
+      );
     }
 
     const text = parts.join("\n\n").trim();
@@ -82,6 +105,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ text });
   } catch (error) {
     console.error("[extract-image]", error);
+    if (metered) await refundRateLimit(user.id, "extract");
     return NextResponse.json(
       { error: "Failed to read that image", code: "server_error" },
       { status: 500 }

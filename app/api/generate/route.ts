@@ -2,7 +2,12 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceGenerateQuota, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
-import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
+import {
+  aiUpstreamFailure,
+  aiEmptyResponse,
+  aiNotConfigured,
+  unreadableBody,
+} from "@/lib/ai-error";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
 const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
@@ -72,10 +77,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return Response.json(
-      { error: "That request wasn't readable. Try again.", code: "bad_request" },
-      { status: 400 }
-    );
+    return unreadableBody("generate");
   }
 
   const notes = body?.notes;
@@ -86,14 +88,7 @@ export async function POST(request: Request) {
   if (oversize) return oversize;
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    return Response.json(
-      // Names nothing about the provider to the caller: this is an operator
-      // problem and the student can only be told the server is down.
-      { error: "The generator is not configured.", code: "server_error" },
-      { status: 500 }
-    );
-  }
+  if (!apiKey) return aiNotConfigured("generate");
 
   // Plan quota (free 3 / pro 10 / max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.

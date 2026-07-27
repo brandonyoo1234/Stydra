@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
+import { unreadableBody } from "@/lib/ai-error";
 import { YoutubeTranscript } from "youtube-transcript";
 
 function extractVideoId(url: string): string | null {
@@ -94,14 +95,22 @@ export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
-  const limited = await enforceRateLimit(req, user.id, "youtube");
-  if (limited) return limited;
-
-  const { url } = await req.json();
+  // A URL we can't even parse never reaches a transcript provider, so it is
+  // checked before the limiter logs a usage row.
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return unreadableBody("youtube");
+  }
+  const { url } = body;
   if (!url) return NextResponse.json({ error: "No URL provided" }, { status: 400 });
 
   const videoId = extractVideoId(url);
   if (!videoId) return NextResponse.json({ error: "Invalid YouTube URL" }, { status: 400 });
+
+  const limited = await enforceRateLimit(req, user.id, "youtube");
+  if (limited) return limited;
 
   // 1. Supadata (bypasses IP blocks — requires SUPADATA_API_KEY env var)
   try {
@@ -127,6 +136,10 @@ export async function POST(req: Request) {
     console.error("[youtube] library threw:", err instanceof Error ? err.message : err);
   }
 
+  // All three providers came back empty. Whatever the cause — captions off, a
+  // private video, YouTube blocking us — the student has no transcript, so the
+  // attempt goes back.
+  await refundRateLimit(user.id, "youtube");
   return NextResponse.json(
     {
       error:

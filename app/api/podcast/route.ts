@@ -9,7 +9,12 @@ import {
   refundRateLimit,
 } from "@/lib/rate-limit";
 import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
-import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
+import {
+  aiUpstreamFailure,
+  aiEmptyResponse,
+  aiNotConfigured,
+  unreadableBody,
+} from "@/lib/ai-error";
 
 export async function POST(req: Request) {
   // Verify auth — userId comes from the verified token, never from the body
@@ -27,15 +32,7 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    // Was unguarded: a malformed body threw here, after the recap had been
-    // counted, and reached the student as an unhandled 500.
-    return NextResponse.json(
-      {
-        error: "That request wasn't readable. Try again.",
-        code: "bad_request",
-      },
-      { status: 400 },
-    );
+    return unreadableBody("podcast");
   }
   const { notes, title } = body;
 
@@ -43,12 +40,7 @@ export async function POST(req: Request) {
   if (oversize) return oversize;
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: "Audio recaps are not configured.", code: "server_error" },
-      { status: 500 },
-    );
-  }
+  if (!apiKey) return aiNotConfigured("podcast");
 
   // Before enforceRateLimit, which is what logs the row this counts.
   const overQuota = await enforcePodcastQuota(req, userId);

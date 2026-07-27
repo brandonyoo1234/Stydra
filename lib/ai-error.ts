@@ -56,6 +56,40 @@ export async function aiUpstreamFailure(route: string, res: Response): Promise<N
 }
 
 /**
+ * A body we couldn't parse.
+ *
+ * Every one of these routes did `await req.json()` unguarded, which throws on a
+ * truncated or non-JSON body and surfaces as an unhandled 500 — a status the
+ * client reads as "our fault, try later" for what is a malformed request. It
+ * also ran *after* the usage row was written, so a request we never sent
+ * anywhere still cost the caller an attempt.
+ */
+export function unreadableBody(route: string): NextResponse {
+  console.error(`[${route}] request body wasn't valid JSON`);
+  return NextResponse.json(
+    { error: "That request wasn't readable. Try again.", code: "bad_request" },
+    { status: 400 }
+  );
+}
+
+/**
+ * A missing ANTHROPIC_API_KEY.
+ *
+ * Most of these routes wrote `process.env.ANTHROPIC_API_KEY!`, so a missing key
+ * went out as the literal header value and came back as an upstream 401 — which
+ * told the student to retry into a wall, and told the log nothing about the
+ * actual cause. It's an operator problem, and the response says so without
+ * naming the provider.
+ */
+export function aiNotConfigured(route: string): NextResponse {
+  console.error(`[${route}] ANTHROPIC_API_KEY is not set`);
+  return NextResponse.json(
+    { error: "That feature is not configured. This one's on us.", code: "server_error" },
+    { status: 500 }
+  );
+}
+
+/**
  * A 200 from the provider carrying no usable text.
  *
  * Distinct from the failures above: nothing is broken and retrying genuinely
