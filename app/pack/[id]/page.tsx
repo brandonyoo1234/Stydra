@@ -668,10 +668,13 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
           language: locale,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { plan?: string; error?: string };
-      // Prefer the server's message over the generic one — a 429 from the
-      // fair-use limiter explains itself far better than "couldn't build a plan".
-      setStudyPlan(data.plan || data.error || t("pack.planFailed"));
+      // The plan pane is the only surface, so a refusal is rendered as the
+      // plan. Preferred over the generic line because a 429 from the fair-use
+      // limiter explains itself far better than "couldn't build a plan".
+      const r = await readApi<{ plan?: string }>(res);
+      setStudyPlan(
+        r.ok ? r.data.plan || t("pack.planFailed") : apiErrorMessage(r, t, "pack.planFailed")
+      );
     } catch {
       setStudyPlan(t("pack.planFailed"));
     } finally {

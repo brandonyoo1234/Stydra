@@ -22,6 +22,14 @@ export type ApiFailure = {
   code?: string;
   /** Interpolation values for the code's translated message (e.g. `{ quota: 5 }`). */
   vars?: Record<string, string | number>;
+  /**
+   * The parsed body, or null when there wasn't one (an HTML error page, an
+   * empty response). Only for routes that put something other than an error in
+   * a non-2xx body — /api/share answers 401 with the pack's title and card
+   * count so the sign-in gate can name what's behind it. Read it with a type
+   * guard; nothing here has been validated beyond "it parsed".
+   */
+  body: unknown;
 };
 
 export type ApiResult<T> = { ok: true; data: T } | ({ ok: false } & ApiFailure);
@@ -58,6 +66,7 @@ export async function readApi<T>(res: Response): Promise<ApiResult<T>> {
     error: typeof obj.error === "string" ? obj.error : null,
     code: typeof obj.code === "string" ? obj.code : undefined,
     vars: readVars(obj.vars),
+    body: body ?? null,
   };
 }
 

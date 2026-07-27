@@ -482,6 +482,7 @@ const hi: Dictionary = {
     signUpFree: "मुफ़्त साइन अप करें",
     loadingPack: "पैक लोड हो रहा है...",
     notFound: "यह पैक मौजूद नहीं है या हटा दिया गया है।",
+    loadError: "हम अभी यह पैक लोड नहीं कर सके। लिंक शायद ठीक है — थोड़ी देर में फिर कोशिश करें।",
     goToStydra: "Stydra पर जाएँ",
     sharedPack: "साझा किया गया स्टडी पैक",
     gateMeta: "{count} कार्ड · Stydra पर आपके साथ साझा किया गया",

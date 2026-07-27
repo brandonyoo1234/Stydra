@@ -6,6 +6,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { readApi } from "@/lib/api-response";
 
 type Flashcard = { question: string; answer: string };
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
@@ -42,19 +43,40 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // Set when the pack exists but the visitor isn't signed in
   const [gate, setGate] = useState<Gate | null>(null);
   const [loading, setLoading] = useState(true);
+  // Distinct from "no pack": the link may be perfectly good and the server
+  // merely unreachable. Shared links are how people meet this app, and telling
+  // a first-time visitor their friend's pack doesn't exist because of a 504 is
+  // a worse first impression than admitting the load failed.
+  const [loadError, setLoadError] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     async function load() {
+      setLoadError(false);
       try {
         // Packs are owner-only under RLS, so shared reads go through the API,
         // which returns the full pack to any signed-in user.
         const headers = await getAuthHeaders();
         const res = await fetch(`/api/share/${share_id}`, { headers });
-        const body = await res.json();
-        if (res.ok && body.pack) setPack(body.pack);
-        else if (res.status === 401 && body.requiresAuth) setGate({ title: body.title, cardCount: body.cardCount });
-      } catch { /* network error → falls through to not-found copy */ }
+        const r = await readApi<{ pack?: Pack; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
+        if (r.ok && r.data.pack) setPack(r.data.pack);
+        else if (!r.ok && r.status === 401) {
+          // The 401 is a gate, not a fault: the route deliberately answers with
+          // enough of the pack to make signing in worth it.
+          const g = (r.body ?? {}) as { requiresAuth?: unknown; title?: unknown; cardCount?: unknown };
+          if (g.requiresAuth) {
+            setGate({
+              title: typeof g.title === "string" ? g.title : "",
+              cardCount: typeof g.cardCount === "number" ? g.cardCount : 0,
+            });
+          } else setLoadError(true);
+        }
+        // 404 is the only failure that really means "no such pack". Everything
+        // else — 5xx, an HTML gateway error, an unparseable 200 — is us.
+        else if (!r.ok && r.status !== 404) setLoadError(true);
+      } catch {
+        setLoadError(true);
+      }
       setLoading(false);
     }
     load();
@@ -82,7 +104,18 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("share.loadingPack")}</p>}
 
-        {!loading && !pack && !gate && (
+        {!loading && !pack && !gate && loadError && (
+          <div className="text-center mt-16">
+            <p style={{ color: S.muted }}>{t("share.loadError")}</p>
+            <button onClick={() => window.location.reload()}
+              className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              {t("common.retry")}
+            </button>
+          </div>
+        )}
+
+        {!loading && !pack && !gate && !loadError && (
           <div className="text-center mt-16">
             <p style={{ color: S.muted }}>{t("share.notFound")}</p>
             <Link href="/" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"

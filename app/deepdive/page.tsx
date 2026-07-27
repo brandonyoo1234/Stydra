@@ -7,6 +7,7 @@ import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 
 
 
@@ -80,9 +81,16 @@ export default function DeepDivePage() {
         method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ title: pack.title, topics, language: locale }),
       });
-      const data = (await response.json().catch(() => ({}))) as { title?: string; content?: string; error?: string };
-      if (!response.ok || !data.title || !data.content) {
-        setError(data.error ?? t("deepdive.failed"));
+      const r = await readApi<{ title?: string; content?: string }>(response);
+      if (!r.ok) {
+        setError(apiErrorMessage(r, t, "deepdive.failed"));
+        return;
+      }
+      const data = r.data;
+      // A 200 missing either half is a truncated generation. Nothing useful to
+      // report beyond "that didn't work" — and crucially, nothing gets saved.
+      if (!data.title || !data.content) {
+        setError(t("deepdive.failed"));
         return;
       }
       const newArticle: Article = { title: data.title, content: data.content, packTitle: pack.title, pack_id: pack.id };

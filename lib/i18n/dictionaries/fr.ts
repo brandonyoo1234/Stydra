@@ -482,6 +482,7 @@ const fr: Dictionary = {
     signUpFree: "Inscription gratuite",
     loadingPack: "Chargement du paquet...",
     notFound: "Ce paquet n'existe pas ou a été supprimé.",
+    loadError: "Nous n'avons pas pu charger ce paquet pour le moment. Le lien est sans doute valide — réessaie dans un instant.",
     goToStydra: "Aller sur Stydra",
     sharedPack: "Paquet de révision partagé",
     gateMeta: "{count} cartes · partagé avec vous sur Stydra",

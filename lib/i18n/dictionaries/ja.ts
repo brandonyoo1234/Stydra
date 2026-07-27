@@ -482,6 +482,7 @@ const ja: Dictionary = {
     signUpFree: "無料で登録",
     loadingPack: "パックを読み込み中...",
     notFound: "このパックは存在しないか、削除されました。",
+    loadError: "このパックを今は読み込めませんでした。リンクは問題ないはずです。少し待ってからもう一度お試しください。",
     goToStydra: "Stydra へ",
     sharedPack: "共有された学習パック",
     gateMeta: "{count} 枚のカード · Stydra であなたに共有されました",

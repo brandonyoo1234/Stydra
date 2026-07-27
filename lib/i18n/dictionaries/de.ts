@@ -482,6 +482,7 @@ const de: Dictionary = {
     signUpFree: "Kostenlos registrieren",
     loadingPack: "Set wird geladen...",
     notFound: "Dieses Set existiert nicht oder wurde entfernt.",
+    loadError: "Wir konnten dieses Set gerade nicht laden. Der Link ist wahrscheinlich in Ordnung — versuch es gleich noch mal.",
     goToStydra: "Zu Stydra",
     sharedPack: "Geteiltes Lernset",
     gateMeta: "{count} Karten · mit dir geteilt auf Stydra",

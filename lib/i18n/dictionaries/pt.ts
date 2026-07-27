@@ -482,6 +482,7 @@ const pt: Dictionary = {
     signUpFree: "Cadastre-se grátis",
     loadingPack: "Carregando baralho...",
     notFound: "Este baralho não existe ou foi removido.",
+    loadError: "Não conseguimos carregar este baralho agora. O link provavelmente está certo — tenta de novo daqui a pouco.",
     goToStydra: "Ir para o Stydra",
     sharedPack: "Baralho de estudo compartilhado",
     gateMeta: "{count} cartões · compartilhado com você no Stydra",

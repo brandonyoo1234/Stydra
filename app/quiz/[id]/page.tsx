@@ -6,6 +6,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 
 
 
@@ -66,16 +67,19 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ flashcards: flashcardText, title: pack.title, language: locale }),
       });
-      const data = (await response.json().catch(() => ({}))) as {
-        questions?: Question[];
-        error?: string;
-      };
-      if (!response.ok || !data.questions?.length) {
-        setGenError(data.error ?? t("quiz.generateFailed"));
+      const r = await readApi<{ questions?: Question[] }>(response);
+      if (!r.ok) {
+        setGenError(apiErrorMessage(r, t, "quiz.generateFailed"));
         return;
       }
-      setQuestions(data.questions);
-      setAnswers(new Array(data.questions.length).fill(null));
+      // A 200 with no questions is a model failure, not a transport one, so
+      // there is no server sentence to show — the generic line is the truth.
+      if (!r.data.questions?.length) {
+        setGenError(t("quiz.generateFailed"));
+        return;
+      }
+      setQuestions(r.data.questions);
+      setAnswers(new Array(r.data.questions.length).fill(null));
     } catch {
       setGenError(t("quiz.generateFailed"));
     } finally {
@@ -111,8 +115,15 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
             language: locale,
           }),
         });
-        const data = (await res.json().catch(() => ({}))) as { explanation?: string };
-        setExplanation(data.explanation || t("quiz.explainFailed"));
+        // The explanation slot is the only surface here, so a refusal has to
+        // land in it. Silently showing "couldn't explain that one" for a
+        // fair-use 429 taught students the feature was broken.
+        const r = await readApi<{ explanation?: string }>(res);
+        setExplanation(
+          r.ok
+            ? r.data.explanation || t("quiz.explainFailed")
+            : apiErrorMessage(r, t, "quiz.explainFailed")
+        );
       } catch {
         setExplanation(t("quiz.explainFailed"));
       } finally {

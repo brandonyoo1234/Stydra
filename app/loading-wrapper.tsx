@@ -9,6 +9,7 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -254,8 +255,10 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
         // of which the server then threw away.
         body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), language: locale }),
       });
-      const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
-      reply = data.reply || data.error || t("tutor.failed");
+      const r = await readApi<{ reply?: string }>(res);
+      reply = r.ok
+        ? r.data.reply || t("tutor.failed")
+        : apiErrorMessage(r, t, "tutor.failed");
     } catch {
       reply = t("tutor.failed");
     } finally {
@@ -442,8 +445,10 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
         // of which the server then threw away.
         body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), language: locale }),
       });
-      const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
-      reply = data.reply || data.error || t("tutor.failed");
+      const r = await readApi<{ reply?: string }>(res);
+      reply = r.ok
+        ? r.data.reply || t("tutor.failed")
+        : apiErrorMessage(r, t, "tutor.failed");
     } catch {
       reply = t("tutor.failed");
     } finally {

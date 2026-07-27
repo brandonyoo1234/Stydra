@@ -519,6 +519,7 @@ const en = {
     signUpFree: "Sign up free",
     loadingPack: "Loading pack…",
     notFound: "This pack doesn’t exist or has been removed.",
+    loadError: "We couldn’t load this pack just now. The link is probably fine — try again in a moment.",
     goToStydra: "Go to Stydra",
     sharedPack: "Shared study pack",
     gateMeta: "{count} flashcards · shared with you on Stydra",

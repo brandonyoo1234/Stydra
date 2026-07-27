@@ -482,6 +482,7 @@ const zh: Dictionary = {
     signUpFree: "免费注册",
     loadingPack: "正在加载卡包...",
     notFound: "这个卡包不存在或已被删除。",
+    loadError: "我们暂时无法加载这个卡包。链接应该没问题——请稍后再试。",
     goToStydra: "前往 Stydra",
     sharedPack: "共享学习卡包",
     gateMeta: "{count} 张卡片 · 在 Stydra 上分享给你",

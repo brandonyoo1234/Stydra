@@ -482,6 +482,7 @@ const es: Dictionary = {
     signUpFree: "Regístrate gratis",
     loadingPack: "Cargando mazo...",
     notFound: "Este mazo no existe o ha sido eliminado.",
+    loadError: "No hemos podido cargar este mazo ahora mismo. El enlace seguramente esté bien — inténtalo de nuevo en un momento.",
     goToStydra: "Ir a Stydra",
     sharedPack: "Mazo de estudio compartido",
     gateMeta: "{count} tarjetas · compartido contigo en Stydra",
