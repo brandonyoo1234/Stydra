@@ -1,15 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { wroteNothing } from "../lib/wrote";
-import type { PostgrestError } from "@supabase/supabase-js";
+import { PostgrestError } from "@supabase/supabase-js";
 
-const failure: PostgrestError = {
+// The real class, not a shaped object literal: it extends Error, and a stand-in
+// would let the signature drift without the test noticing.
+const failure = new PostgrestError({
   message: "permission denied",
-  details: "",
+  details: "row-level security policy",
   hint: "",
   code: "42501",
-  name: "PostgrestError",
-};
+});
 
 test("a write that changed a row is a write", () => {
   assert.equal(wroteNothing({ data: [{ id: 1 }], error: null }), false);

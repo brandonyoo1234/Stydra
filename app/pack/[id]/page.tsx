@@ -15,6 +15,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { wroteNothing } from "@/lib/wrote";
+import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import {
   coerceConcepts,
   coerceSteps,
@@ -120,6 +121,7 @@ function StudyMode({
   modeLabel: string;
 }) {
   const { t } = useI18n();
+  const dialogRef = useFullscreenDialog<HTMLDivElement>(onExit);
   // Snapshot the deck at mount — prevents cards disappearing mid-session
   // when the parent recomputes filtered arrays after a rating update.
   const [flashcards] = useState<Flashcard[]>(initialFlashcards);
@@ -187,7 +189,8 @@ function StudyMode({
   const allDone = completed.size === total;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={modeLabel}
+      className="fixed inset-0 z-50 flex flex-col font-sans outline-none" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
         <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
@@ -313,6 +316,7 @@ function RecallMode({
   onExit: () => void;
 }) {
   const { locale, t } = useI18n();
+  const dialogRef = useFullscreenDialog<HTMLDivElement>(onExit);
   // Snapshot the deck at mount so index ↔ card_index stays stable for onRate.
   const [flashcards] = useState<Flashcard[]>(initialFlashcards);
   const [current, setCurrent] = useState(0);
@@ -378,7 +382,8 @@ function RecallMode({
   if (!card) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("pack.recallMode")}
+      className="fixed inset-0 z-50 flex flex-col font-sans outline-none" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
         <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
@@ -601,6 +606,28 @@ function PackScreen({ id }: { id: string }) {
   // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {
     async function loadPack() {
+      // Dev-only design preview: /pack/1?mock renders the sample pack with no
+      // session and no database, so the study and recall overlays — the screens
+      // that need a signed-in account and a pack to reach at all — can be
+      // opened and checked. `process.env.NODE_ENV` is inlined at build time, so
+      // this branch, and the demo pack it pulls in, are gone from production.
+      if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).has("mock")) {
+        const { DEMO_PACK } = await import("@/lib/demo-pack");
+        setPack({
+          id: Number(id) || 0, title: DEMO_PACK.title, user_id: "mock", share_id: null,
+          study_guide: DEMO_PACK.study_guide, key_concepts: DEMO_PACK.key_concepts,
+          flashcards: DEMO_PACK.flashcards,
+        });
+        setTitle(DEMO_PACK.title);
+        setStudyGuide(coerceSteps(DEMO_PACK.study_guide));
+        setKeyConcepts(coerceConcepts(DEMO_PACK.key_concepts));
+        setFlashcards(coerceStoredCards(DEMO_PACK.flashcards));
+        setIsOwner(true);
+        setLoading(false);
+        return;
+      }
+
       const { data, error: packError } = await supabase
         .from("packs")
         // user_id is named because ownership is decided from it below. It was
