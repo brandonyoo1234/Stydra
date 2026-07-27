@@ -22,10 +22,12 @@ export async function generateMetadata({
   // Packs are owner-only under RLS, so the anon key can't see them — read with
   // the service role (server-only; this never reaches the client).
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // The root layout appends " · Stydra", so these titles must not say it again.
   if (!serviceKey) {
     return {
-      title: "Shared study pack — Stydra",
+      title: "Shared study pack",
       description: "Study shared flashcards free on Stydra.",
+      alternates: { canonical: `/share/${share_id}` },
     };
   }
   const supabase = createClient(
@@ -39,10 +41,18 @@ export async function generateMetadata({
     .eq("share_id", share_id)
     .single();
 
+  // A dead link still gets its own preview rather than inheriting the site-wide
+  // one — someone pasted this into a group chat, and "make your own" is a better
+  // thing for their classmates to see than the generic homepage pitch.
   if (!data) {
+    const gone = "This study pack isn't available";
+    const pitch = "The link may have expired. Make your own study pack on Stydra — free, no card.";
     return {
-      title: "Shared study pack — Stydra",
-      description: "This study pack isn't available. Make your own on Stydra — free.",
+      title: gone,
+      description: pitch,
+      alternates: { canonical: `/share/${share_id}` },
+      openGraph: { title: gone, description: pitch, siteName: "Stydra" },
+      twitter: { card: "summary_large_image", title: gone, description: pitch },
     };
   }
 
@@ -53,6 +63,7 @@ export async function generateMetadata({
   return {
     title,
     description,
+    alternates: { canonical: `/share/${share_id}` },
     openGraph: { title, description, type: "article", siteName: "Stydra" },
     twitter: { card: "summary_large_image", title, description },
   };
