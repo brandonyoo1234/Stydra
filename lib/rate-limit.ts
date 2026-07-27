@@ -211,6 +211,66 @@ export async function enforceRateLimit(
 }
 
 /**
+ * Give back one metered attempt on `route` that provably spent nothing.
+ *
+ * The counter has to move before the work starts, or two requests in flight at
+ * once both see a count that hasn't caught up. The cost of that ordering is
+ * that a request we then refuse ourselves — a body over the size cap, a missing
+ * API key, an upstream 500 — still spends the attempt. On the free plan, where
+ * a month is three packs, our own outage taking a third of someone's allowance
+ * is not a rounding error.
+ *
+ * Deletes with the service role on purpose. `api_usage` has no DELETE policy
+ * precisely so a user can't clear their own counter, and that property is worth
+ * keeping: the refund is a server decision about a request the server knows
+ * cost nothing, not something the caller can ask for.
+ *
+ * It removes the newest matching row rather than one identified by id. Which
+ * row disappears doesn't matter — only how many remain — so when two requests
+ * overlap and one fails, the count still lands where it should.
+ *
+ * The window matters, though. `enforceRateLimit` fails open, so its insert can
+ * silently not have happened; without a lower bound this would then claw back
+ * some unrelated attempt from earlier in the month. Nothing older than the
+ * longest a request could plausibly have been running is eligible.
+ *
+ * Best effort. A refund that fails is worth logging and nothing more: the
+ * user's request has already been answered, and failing it a second time over
+ * bookkeeping helps nobody.
+ */
+const REFUND_WINDOW_MS = 15 * 60_000;
+
+export async function refundRateLimit(userId: string, route: RouteName): Promise<void> {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!serviceKey || !url) return;
+
+  try {
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data, error: findError } = await admin
+      .from("api_usage")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("route", route)
+      .gte("created_at", new Date(Date.now() - REFUND_WINDOW_MS).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (findError) throw findError;
+    const id = data?.[0]?.id;
+    if (id === undefined || id === null) return;
+
+    const { error } = await admin.from("api_usage").delete().eq("id", id);
+    if (error) throw error;
+  } catch (error) {
+    console.error(`[rate-limit] couldn't refund ${route} for ${userId}`, error);
+  }
+}
+
+/**
  * Shared plan-quota check: counts this month's calls to `route` from api_usage
  * (not from current rows the user owns, so deleting content can't reset it) and
  * refuses once the caller's plan quota is spent.

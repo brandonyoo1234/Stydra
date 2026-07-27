@@ -1,5 +1,5 @@
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforceGenerateQuota } from "@/lib/rate-limit";
+import { enforceRateLimit, enforceGenerateQuota, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
@@ -65,33 +65,48 @@ export async function POST(request: Request) {
   const { user, errorResponse } = await requireAuth(request);
   if (errorResponse) return errorResponse;
 
+  // Everything we can refuse on our own is checked before the counter moves.
+  // A free account gets three packs a month; spending one on an oversize
+  // paste, or on our own missing API key, is charging a student for our no.
+  let body: { notes?: unknown; stream?: unknown; language?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json(
+      { error: "That request wasn't readable. Try again.", code: "bad_request" },
+      { status: 400 }
+    );
+  }
+
+  const notes = body?.notes;
+  const wantsStream = body?.stream === true;
+  const langInstruction = languageInstruction(body?.language);
+
+  const oversize = checkText(notes, MAX_NOTES_CHARS, "notes");
+  if (oversize) return oversize;
+
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) {
+    return Response.json(
+      // Names nothing about the provider to the caller: this is an operator
+      // problem and the student can only be told the server is down.
+      { error: "The generator is not configured.", code: "server_error" },
+      { status: 500 }
+    );
+  }
+
   // Plan quota (free 3 / pro 10 / max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.
   const quotaExceeded = await enforceGenerateQuota(request, user.id);
   if (quotaExceeded) return quotaExceeded;
 
+  // From here the attempt is spent, because the count has to move before the
+  // model call — two requests in flight would otherwise both read a stale
+  // count. Anything that fails past this point refunds it explicitly.
   const limited = await enforceRateLimit(request, user.id, "generate");
   if (limited) return limited;
 
   try {
-    const body = await request.json();
-    const notes = body?.notes;
-    const wantsStream = body?.stream === true;
-    const langInstruction = languageInstruction(body?.language);
-
-    const oversize = checkText(notes, MAX_NOTES_CHARS, "notes");
-    if (oversize) return oversize;
-
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) {
-      return Response.json(
-        // Names nothing about the provider to the caller: this is an operator
-        // problem and the student can only be told the server is down.
-        { error: "The generator is not configured.", code: "server_error" },
-        { status: 500 }
-      );
-    }
-
     const system = `${TEACHING_GUIDANCE}\n\n${wantsStream ? JSONL_CONTRACT : JSON_CONTRACT}${langInstruction ? `\n\n${langInstruction}` : ""}`;
 
     const anthropicRes = await fetch("https://api.anthropic.com/v1/messages", {
@@ -119,7 +134,11 @@ export async function POST(request: Request) {
 
     // Was: the provider's whole raw body forwarded to the browser under
     // `details`, with the provider's status. Both are ours to keep.
-    if (!anthropicRes.ok) return aiUpstreamFailure("generate", anthropicRes);
+    if (!anthropicRes.ok) {
+      // Their pack doesn't exist and no tokens were spent. Not charging for it.
+      await refundRateLimit(user.id, "generate");
+      return aiUpstreamFailure("generate", anthropicRes);
+    }
 
     // ── Streaming path: re-emit the model's JSONL text deltas as a plain stream ──
     if (wantsStream && anthropicRes.body) {
@@ -130,6 +149,11 @@ export async function POST(request: Request) {
       const stream = new ReadableStream<Uint8Array>({
         async start(controller) {
           let sseBuf = "";
+          // The status line went out at 200 before a single token arrived, so
+          // this is the only place left that knows whether the student got
+          // anything. An empty stream is a failure they can see, and one we
+          // shouldn't have billed.
+          let emitted = false;
           try {
             for (;;) {
               const { done, value } = await upstream.read();
@@ -152,6 +176,7 @@ export async function POST(request: Request) {
                     typeof evt.delta.text === "string"
                   ) {
                     controller.enqueue(encoder.encode(evt.delta.text));
+                    emitted = true;
                   }
                 } catch {
                   // ignore non-JSON keepalive lines
@@ -162,6 +187,7 @@ export async function POST(request: Request) {
             // upstream error — close gracefully; client treats empty output as failure
           } finally {
             controller.close();
+            if (!emitted) await refundRateLimit(user.id, "generate");
           }
         },
       });
@@ -179,7 +205,10 @@ export async function POST(request: Request) {
     const data = await anthropicRes.json();
     const content = data.content?.[0]?.text;
 
-    if (typeof content !== "string") return aiEmptyResponse("generate");
+    if (typeof content !== "string") {
+      await refundRateLimit(user.id, "generate");
+      return aiEmptyResponse("generate");
+    }
 
     // Robustly extract the JSON object even if the model adds stray prose/fences.
     const fenced = content.replace(/```json|```/g, "").trim();
@@ -199,6 +228,9 @@ export async function POST(request: Request) {
     // from a dependency. Logged, never shipped: the client gets a code it can
     // translate and nothing about our internals.
     console.error("[generate] unexpected error:", error);
+    // We're returning a 500, so whatever the student paid an attempt for, they
+    // didn't get. Refund before answering.
+    await refundRateLimit(user.id, "generate");
     return Response.json(
       { error: "Something went wrong generating your pack.", code: "server_error" },
       { status: 500 }
