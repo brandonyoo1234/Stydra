@@ -201,8 +201,45 @@ function trimPacksForTutor(packs: Pack[]) {
   }));
 }
 
-/** Desktop right sidebar (hidden on mobile) */
-function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (v: boolean) => void }) {
+/** Turns to replay as context. Twelve is six exchanges — enough to hold a
+ * thread, and bounded so a long session doesn't grow the prompt without end.
+ * The route accepts 20; staying under it means the cap is ours to tune. */
+const TUTOR_HISTORY_TURNS = 12;
+
+/**
+ * The tail of the conversation, in the shape the model expects.
+ *
+ * The client never sent this. Every message went up as a fresh conversation
+ * with no memory of the last one — while the tutor's whole system prompt is the
+ * Feynman loop, which ends each answer by asking the student to explain the idea
+ * back. They would explain it back, and the model would receive that answer with
+ * no idea what question it had asked. The single most valuable thing the tutor
+ * does was the thing least able to work.
+ *
+ * Trimmed from a leading assistant turn because the API requires the first
+ * message to be the user's, and a window taken from the end lands mid-exchange
+ * half the time.
+ */
+function recentHistory(messages: Message[]): Message[] {
+  const tail = messages.slice(-TUTOR_HISTORY_TURNS);
+  return tail[0]?.role === "assistant" ? tail.slice(1) : tail;
+}
+
+/**
+ * Everything the AI tutor does that isn't layout.
+ *
+ * There are two tutors on screen — a desktop sidebar and a mobile bottom sheet —
+ * and their markup genuinely differs (sizes, sheet chrome, a close button). The
+ * logic behind them never did, so it was copied, and then it drifted: the
+ * sidebar checked the caller's plan before loading their packs, the sheet
+ * didn't. Both are mounted behind the same `plan !== "free"` gate in
+ * LoadingWrapper, so nothing shipped wrong — but that is one render condition
+ * away from mattering, and a second copy of a fetch, a request body and an
+ * error path is where the next drift comes from.
+ *
+ * One implementation, and the gating rule lives in exactly one place.
+ */
+function useAITutor() {
   // The greeting is rendered, not stored: dictionaries load asynchronously, so a
   // translated string captured in a useState initializer would freeze in English.
   const [messages, setMessages] = useState<Message[]>([]);
@@ -212,16 +249,32 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
   const bottomRef = useRef<HTMLDivElement>(null);
   const { locale, t } = useI18n();
 
-  const handleTranscript = useCallback((text: string) => {
-    sendMessageText(text);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // The speech hook keeps whatever callback it was handed on the first render,
+  // so calling sendMessageText through it directly froze that render's closure:
+  // a spoken question was sent with `packs` still empty and `loading` still
+  // false, which is why voice answers never knew about the student's material
+  // and could be fired twice while a reply was in flight. The ref is the
+  // indirection that keeps the callback identity stable and the closure fresh.
+  const sendRef = useRef(sendMessageText);
+  useEffect(() => {
+    sendRef.current = sendMessageText;
+  });
 
-  const { listening, speaking, startListening, stopListening, speak, stopSpeaking } = useSpeechTutor(handleTranscript);
+  const handleTranscript = useCallback((text: string) => {
+    sendRef.current(text);
+  }, []);
+
+  const speech = useSpeechTutor(handleTranscript);
+  const { speak } = speech;
 
   useEffect(() => {
     async function loadPacks() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
+      // Belt and braces with LoadingWrapper's mount gate: a tutor that has read
+      // your packs is the Pro pitch, and this is the request that would put a
+      // free account's whole library into a paid prompt. Cheap to check here,
+      // and it survives whatever the render condition becomes later.
       const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", userData.user.id).single();
       if ((profile?.plan ?? "free") === "free") return;
       const { data } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
@@ -236,6 +289,9 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
 
   async function sendMessageText(text: string) {
     if (!text.trim() || loading) return;
+    // Captured before the optimistic append below, so the turn being sent isn't
+    // duplicated into its own history.
+    const history = recentHistory(messages);
     setInput("");
     setMessages((prev) => [...prev, { role: "user", content: text }]);
     setLoading(true);
@@ -253,7 +309,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
         // cards per pack. Shipping the user's entire library on every single
         // turn was hundreds of KB of upload and input tokens per message, all
         // of which the server then threw away.
-        body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), language: locale }),
+        body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), history, language: locale }),
       });
       const r = await readApi<{ reply?: string }>(res);
       reply = r.ok
@@ -271,6 +327,16 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
   function sendMessage() {
     sendMessageText(input.trim());
   }
+
+  return { ...speech, messages, input, setInput, loading, packs, bottomRef, sendMessage, t };
+}
+
+/** Desktop right sidebar (hidden on mobile) */
+function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (v: boolean) => void }) {
+  const {
+    messages, input, setInput, loading, packs, bottomRef, sendMessage, t,
+    listening, speaking, startListening, stopListening, stopSpeaking,
+  } = useAITutor();
 
   return (
     <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-300 hidden md:flex"
@@ -388,79 +454,18 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
 
 /** Mobile AI tutor — bottom sheet */
 function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  // Greeting is rendered rather than seeded — see the note in AISidebar.
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [packs, setPacks] = useState<Pack[]>([]);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const {
+    messages, input, setInput, loading, bottomRef, sendMessage, t,
+    listening, speaking, startListening, stopListening, stopSpeaking,
+  } = useAITutor();
   const inputRef = useRef<HTMLInputElement>(null);
-  const { locale, t } = useI18n();
-
-  const handleTranscript = useCallback((text: string) => {
-    sendMessageText(text);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const { listening, speaking, startListening, stopListening, speak, stopSpeaking } = useSpeechTutor(handleTranscript);
-
-  useEffect(() => {
-    async function loadPacks() {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
-      const { data } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
-      setPacks(data ?? []);
-    }
-    loadPacks();
-  }, []);
 
   useEffect(() => {
     if (open) {
       setTimeout(() => inputRef.current?.focus(), 300);
       bottomRef.current?.scrollIntoView();
     }
-  }, [open]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  async function sendMessageText(text: string) {
-    if (!text.trim() || loading) return;
-    setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: text }]);
-    setLoading(true);
-    // try/finally is load-bearing: this function guards on `loading`, so if a
-    // network failure throws past setLoading(false) the tutor is stuck
-    // "thinking" and refuses every further message until the page is reloaded.
-    // Falling back to a reply also stops an empty assistant bubble appearing
-    // when the response carries an error instead of a reply (a 429, say).
-    let reply = "";
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        // Only send what the route actually puts in the prompt: it uses 15
-        // cards per pack. Shipping the user's entire library on every single
-        // turn was hundreds of KB of upload and input tokens per message, all
-        // of which the server then threw away.
-        body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), language: locale }),
-      });
-      const r = await readApi<{ reply?: string }>(res);
-      reply = r.ok
-        ? r.data.reply || t("tutor.failed")
-        : apiErrorMessage(r, t, "tutor.failed");
-    } catch {
-      reply = t("tutor.failed");
-    } finally {
-      setLoading(false);
-    }
-    setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
-    speak(reply);
-  }
-
-  function sendMessage() {
-    sendMessageText(input.trim());
-  }
+  }, [open, bottomRef]);
 
   return (
     <>
@@ -556,7 +561,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
               style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
             <button
               onClick={listening ? stopListening : startListening}
-              title={listening ? "Stop listening" : "Speak your question"}
+              title={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
               className="rounded-xl px-3 py-3 text-base transition"
               style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
               🎤
