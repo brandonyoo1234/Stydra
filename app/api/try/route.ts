@@ -19,13 +19,16 @@
  * burns a real person's demo. There's no exploit in it either — to move the
  * counter back you have to make requests that cost us nothing to begin with.
  */
-import { adminClient } from "@/lib/supabase-admin";
-import { createHash } from "crypto";
 import { languageInstruction } from "@/lib/i18n/content-language";
+import {
+  claimDemo,
+  clientIp,
+  hashIp,
+  refundDemo,
+  PER_IP_PER_DAY,
+} from "@/lib/anon-quota";
 
 const MAX_INPUT_CHARS = 6000;
-const PER_IP_PER_DAY = 3;
-const GLOBAL_PER_DAY = 200;
 
 const DEMO_SYSTEM = `You are an elite study coach. From the student's source material, produce a SHORT demo study pack: a title and exactly 6 flashcards.
 
@@ -44,122 +47,33 @@ Emit in EXACTLY this order:
 
 Do not pretty-print. Start streaming immediately with the title line.`;
 
-/** First hop in x-forwarded-for is the real client on Vercel. */
-function clientIp(request: Request): string {
-  const fwd = request.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
-}
-
-function hashIp(ip: string): string {
-  // Salted so the table never holds a reversible IP. The salt is stable per
-  // deployment; ANON_IP_SALT is optional but recommended.
-  const salt = process.env.ANON_IP_SALT ?? "stydra-anon-try";
-  return createHash("sha256").update(`${salt}:${ip}`).digest("hex");
-}
-
-type LimitResult = { ok: true; attemptId: number | null } | { ok: false; response: Response };
-
-async function checkAndLogQuota(request: Request): Promise<LimitResult> {
-  // Fail closed: with no way to meter, we don't spend. adminClient logs which
-  // variable is missing — every visitor to the top of the funnel is about to
-  // see "temporarily unavailable", and from the outside that looks identical to
-  // a missing table.
-  const supabase = adminClient("try");
-  if (!supabase) {
-    return {
-      ok: false,
-      response: Response.json(
-        { error: "The demo is temporarily unavailable. Create a free account to build a pack." },
-        { status: 503 },
-      ),
-    };
+/**
+ * The caps themselves live in lib/anon-quota.ts so they can be tested without a
+ * database. What stays here is the wording: which sentence a visitor reads, and
+ * which status code it arrives with.
+ */
+function refuse(claim: Exclude<Awaited<ReturnType<typeof claimDemo>>, { status: "ok" }>): Response {
+  if (claim.status === "global_limit") {
+    return Response.json(
+      { error: "The free demo has hit today's limit. Create a free account to keep going — it's still free." },
+      { status: 429 },
+    );
   }
-
-  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const ipHash = hashIp(clientIp(request));
-
-  try {
-    const [{ count: ipCount, error: ipErr }, { count: globalCount, error: globalErr }] =
-      await Promise.all([
-        supabase
-          .from("anon_try_usage")
-          .select("id", { count: "exact", head: true })
-          .eq("ip_hash", ipHash)
-          .gte("created_at", dayAgo),
-        supabase
-          .from("anon_try_usage")
-          .select("id", { count: "exact", head: true })
-          .gte("created_at", dayAgo),
-      ]);
-
-    if (ipErr || globalErr) throw ipErr ?? globalErr;
-
-    if ((globalCount ?? 0) >= GLOBAL_PER_DAY) {
-      return {
-        ok: false,
-        response: Response.json(
-          { error: "The free demo has hit today's limit. Create a free account to keep going — it's still free." },
-          { status: 429 },
-        ),
-      };
-    }
-
-    if ((ipCount ?? 0) >= PER_IP_PER_DAY) {
-      return {
-        ok: false,
-        response: Response.json(
-          {
-            error: `You've used all ${PER_IP_PER_DAY} free demo packs for today. Create a free account to build more — no card needed.`,
-            limitReached: true,
-          },
-          { status: 429 },
-        ),
-      };
-    }
-
-    // Log before spending, so a crash mid-generation still counts the attempt.
-    // This row is the only thing that moves either counter, and supabase-js
-    // returns { error } rather than throwing — so an unchecked insert that
-    // failed would leave the demo uncapped for this IP and globally, on the one
-    // endpoint that spends tokens with no account behind it. Throw to the catch
-    // below and refuse, the same as an unreadable count.
-    const { data: logged, error: logErr } = await supabase
-      .from("anon_try_usage")
-      .insert({ ip_hash: ipHash })
-      .select("id");
-    if (logErr) throw logErr;
-    // The id is what makes a refund possible. If the insert somehow came back
-    // without one the attempt still counted — that's the safe direction.
-    const id = logged?.[0]?.id;
-    return { ok: true, attemptId: typeof id === "number" ? id : null };
-  } catch (error) {
-    // The other way the whole funnel goes dark, and the one that used to be
-    // completely silent: no anon_try_usage table (db/anon-try.sql never run),
-    // a policy change, Supabase down. Failing closed is right, failing closed
-    // without a word is how it stays broken.
-    console.error("[try] metering unavailable — demo disabled:", error);
-    return {
-      ok: false,
-      response: Response.json(
-        { error: "The demo is temporarily unavailable. Create a free account to build a pack." },
-        { status: 503 },
-      ),
-    };
+  if (claim.status === "ip_limit") {
+    return Response.json(
+      {
+        error: `You've used all ${PER_IP_PER_DAY} free demo packs for today. Create a free account to build more — no card needed.`,
+        limitReached: true,
+      },
+      { status: 429 },
+    );
   }
-}
-
-/** Give back an attempt that provably spent nothing. Best effort. */
-async function refund(attemptId: number | null): Promise<void> {
-  if (attemptId === null) return;
-  const supabase = adminClient("try-refund");
-  if (!supabase) return;
-
-  const { error } = await supabase.from("anon_try_usage").delete().eq("id", attemptId);
-  // Failing to refund is not a failure of the request — the visitor still gets
-  // their error message, just with one demo fewer. Worth knowing about, though:
-  // silently it would look like the cap counting attempts nobody made.
-  if (error) console.error("[try] couldn't refund attempt", attemptId, error);
+  // Unavailable. From the outside a missing table and a missing service key
+  // look identical, so the log line in claimDemo is the only way to tell.
+  return Response.json(
+    { error: "The demo is temporarily unavailable. Create a free account to build a pack." },
+    { status: 503 },
+  );
 }
 
 export async function POST(request: Request) {
@@ -186,15 +100,15 @@ export async function POST(request: Request) {
     return Response.json({ error: "Paste some notes first." }, { status: 400 });
   }
 
-  const quota = await checkAndLogQuota(request);
-  if (!quota.ok) return quota.response;
+  const claim = await claimDemo(hashIp(clientIp(request)));
+  if (claim.status !== "ok") return refuse(claim);
 
   try {
     const langInstruction = languageInstruction(language);
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
-      await refund(quota.attemptId);
+      await refundDemo(claim.attemptId);
       return Response.json({ error: "The demo is temporarily unavailable." }, { status: 503 });
     }
 
@@ -229,7 +143,7 @@ export async function POST(request: Request) {
     // A stream that starts and then dies is a different case and stays counted.
     if (!anthropicRes.ok || !anthropicRes.body) {
       console.error("[try] anthropic refused:", anthropicRes.status);
-      await refund(quota.attemptId);
+      await refundDemo(claim.attemptId);
       return Response.json({ error: "Generation failed — please try again." }, { status: 502 });
     }
 
@@ -286,7 +200,7 @@ export async function POST(request: Request) {
   } catch (error) {
     // Reached before the stream is handed back, so nothing was generated.
     console.error("[try]", error);
-    await refund(quota.attemptId);
+    await refundDemo(claim.attemptId);
     return Response.json(
       { error: "Something went wrong — please try again.", code: "server_error" },
       { status: 500 }

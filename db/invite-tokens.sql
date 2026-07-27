@@ -17,9 +17,22 @@
 -- and inserts the membership itself after checking the token. Nothing below is
 -- needed by the app any more — it only takes away what the browser can reach.
 --
--- RUN THIS AFTER DEPLOYING that route. A browser still running the old bundle
--- reads pack_invites directly, and after this it will say "invalid link"
--- instead. (It was already showing a broken page, so nothing working regresses.)
+-- RUN THIS AS SOON AS YOU CAN. It was originally written "run after deploying
+-- that route", which is stronger than the facts support and has the ordering
+-- backwards for a leak that is open right now.
+--
+-- Re-confirmed against the live project on 2026-07-28, with the publishable key
+-- that ships in the client bundle: pack_invites still answers 200 and still
+-- returns rows, tokens and creator user ids included. Every day this waits is a
+-- day anyone can list them.
+--
+-- The only thing running it early affects is a browser still on the old bundle,
+-- which reads pack_invites directly and will start saying "invalid link". That
+-- page could not redeem an invite in the first place — the pack it embeds comes
+-- back null for exactly the audience an invite is for — so the change is from
+-- one broken page to a different broken page, and it stops being broken the
+-- moment the new route ships. Closing the leak is worth more than the wording
+-- of an error message on a feature that has never worked.
 --
 -- Idempotent. Safe to re-run. Reversible: the policies are named below.
 
