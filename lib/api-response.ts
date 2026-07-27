@@ -132,6 +132,15 @@ const CODE_KEYS: Record<string, string> = {
   doc_unreadable: "errors.docUnreadable",
   doc_no_text: "errors.docNoText",
   transcript_failed: "errors.transcriptFailed",
+  // /api/try. The demo is the only route a visitor meets before they have an
+  // account, so its refusals are the first sentences the product ever says to
+  // them — worth translating more than most. `demo_too_short` reuses the key
+  // the page already had for the same sentence.
+  demo_empty: "growth.try.errEmpty",
+  demo_too_short: "growth.try.tooShort",
+  demo_day_ip: "growth.try.errDayIp",
+  demo_day_global: "growth.try.errDayGlobal",
+  demo_unavailable: "growth.try.errUnavailable",
 };
 
 /**

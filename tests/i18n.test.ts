@@ -137,6 +137,12 @@ const SENT_VARS: Record<string, string[]> = {
   ai_empty: [],
   ai_timeout: [],
   server_error: [],
+  // /api/try — the public demo. Only the per-visitor cap names a number.
+  demo_empty: [],
+  demo_too_short: [],
+  demo_day_ip: ["limit"],
+  demo_day_global: [],
+  demo_unavailable: [],
 };
 
 /** CODE_KEYS parsed out of the source — it isn't exported, by design. */

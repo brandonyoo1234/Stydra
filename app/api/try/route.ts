@@ -52,11 +52,20 @@ Do not pretty-print. Start streaming immediately with the title line.`;
  * The caps themselves live in lib/anon-quota.ts so they can be tested without a
  * database. What stays here is the wording: which sentence a visitor reads, and
  * which status code it arrives with.
+ *
+ * Every one carries a `code`. This is the demo — the page exists to convert a
+ * stranger who has never seen the product, it ships in nine languages, and
+ * until now every way it could refuse someone answered in English. `code` is
+ * what lets the browser say it in theirs; the English sentence stays for
+ * callers that aren't our UI. See CODE_KEYS in lib/api-response.ts.
  */
 function refuse(claim: Exclude<Awaited<ReturnType<typeof claimDemo>>, { status: "ok" }>): Response {
   if (claim.status === "global_limit") {
     return Response.json(
-      { error: "The free demo has hit today's limit. Create a free account to keep going — it's still free." },
+      {
+        error: "The free demo has hit today's limit. Create a free account to keep going — it's still free.",
+        code: "demo_day_global",
+      },
       { status: 429 },
     );
   }
@@ -64,7 +73,10 @@ function refuse(claim: Exclude<Awaited<ReturnType<typeof claimDemo>>, { status: 
     return Response.json(
       {
         error: `You've used all ${PER_IP_PER_DAY} free demo packs for today. Create a free account to build more — no card needed.`,
-        limitReached: true,
+        code: "demo_day_ip",
+        // The number is in the English sentence above and has to survive
+        // translation, so it travels separately for the other eight locales.
+        vars: { limit: PER_IP_PER_DAY },
       },
       { status: 429 },
     );
@@ -72,7 +84,10 @@ function refuse(claim: Exclude<Awaited<ReturnType<typeof claimDemo>>, { status: 
   // Unavailable. From the outside a missing table and a missing service key
   // look identical, so the log line in claimDemo is the only way to tell.
   return Response.json(
-    { error: "The demo is temporarily unavailable. Create a free account to build a pack." },
+    {
+      error: "The demo is temporarily unavailable. Create a free account to build a pack.",
+      code: "demo_unavailable",
+    },
     { status: 503 },
   );
 }
@@ -87,18 +102,24 @@ export async function POST(request: Request) {
     const body = await request.json();
     const raw = body?.notes;
     if (typeof raw !== "string" || raw.trim().length === 0) {
-      return Response.json({ error: "Paste some notes first." }, { status: 400 });
+      return Response.json(
+        { error: "Paste some notes first.", code: "demo_empty" },
+        { status: 400 },
+      );
     }
     if (raw.trim().length < 80) {
       return Response.json(
-        { error: "Add a bit more material — a paragraph or two works best." },
+        { error: "Add a bit more material — a paragraph or two works best.", code: "demo_too_short" },
         { status: 400 },
       );
     }
     notes = raw.slice(0, MAX_INPUT_CHARS);
     language = body?.language;
   } catch {
-    return Response.json({ error: "Paste some notes first." }, { status: 400 });
+    return Response.json(
+      { error: "Paste some notes first.", code: "demo_empty" },
+      { status: 400 },
+    );
   }
 
   const claim = await claimDemo(hashIp(clientIp(request)));
@@ -148,7 +169,10 @@ export async function POST(request: Request) {
     if (!anthropicRes.ok || !anthropicRes.body) {
       console.error("[try] anthropic refused:", anthropicRes.status);
       await refundDemo(claim.attemptId);
-      return Response.json({ error: "Generation failed — please try again." }, { status: 502 });
+      return Response.json(
+        { error: "Generation failed — please try again.", code: "ai_unavailable" },
+        { status: 502 },
+      );
     }
 
     // Re-emit the model's JSONL text deltas as a plain stream, mirroring

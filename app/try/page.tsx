@@ -19,6 +19,7 @@ import { useI18n } from "@/app/language-provider";
 import { savePendingPack } from "@/lib/pending-pack";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
+import { readApi, apiErrorMessage } from "@/lib/api-response";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
@@ -77,7 +78,13 @@ export default function TryPage() {
   const [streaming, setStreaming] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [limitReached, setLimitReached] = useState(false);
+  // Whether the failure on screen is one an account would get past. Set from
+  // the status rather than from a single code: a 400 is something the visitor
+  // can fix by editing what they pasted, and pushing a signup button at
+  // someone who was told to write more is noise. Everything else — both daily
+  // caps, an outage, a model that wouldn't answer — is ours, and the account
+  // is the honest next step, not a consolation.
+  const [offerAccount, setOfferAccount] = useState(false);
   const [title, setTitle] = useState("");
   const [cards, setCards] = useState<Flashcard[]>([]);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -91,10 +98,14 @@ export default function TryPage() {
   async function generate() {
     if (notes.trim().length < 80) {
       setError(t("growth.try.tooShort"));
+      // Clears too: this branch returns before the reset below, so a visitor
+      // who hit an outage and then trimmed their notes would keep the signup
+      // button underneath a message telling them to write more.
+      setOfferAccount(false);
       return;
     }
     setError(null);
-    setLimitReached(false);
+    setOfferAccount(false);
     setCards([]);
     setTitle("");
     setDone(false);
@@ -129,14 +140,19 @@ export default function TryPage() {
       });
 
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as {
-          error?: string;
-          limitReached?: boolean;
-        };
-        if (data.limitReached) setLimitReached(true);
-        throw new Error(data.error ?? t("growth.try.failed"));
+        // Only on the failure branch: readApi reads the whole body, and on a
+        // success that body is the stream this page exists to render.
+        const failure = await readApi(res);
+        if (!failure.ok) {
+          setOfferAccount(failure.status !== 400);
+          throw new Error(apiErrorMessage(failure, t, "growth.try.failed"));
+        }
+        throw new Error(t("growth.try.failed"));
       }
-      if (!res.body) throw new Error(t("growth.try.failed"));
+      if (!res.body) {
+        setOfferAccount(true);
+        throw new Error(t("growth.try.failed"));
+      }
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -152,7 +168,12 @@ export default function TryPage() {
       items.push(decoder.decode());
       items.flush();
 
-      if (acc.cards.length === 0) throw new Error(t("growth.try.failed"));
+      // A stream that arrived and carried no usable card is our failure, not
+      // theirs — same as any 5xx, and it gets the same way forward.
+      if (acc.cards.length === 0) {
+        setOfferAccount(true);
+        throw new Error(t("growth.try.failed"));
+      }
       setDone(true);
       requestAnimationFrame(() =>
         resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
@@ -160,6 +181,7 @@ export default function TryPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t("growth.try.failed"));
     }
+
     setStreaming(false);
   }
 
@@ -223,6 +245,7 @@ export default function TryPage() {
               onClick={() => {
                 setNotes(SAMPLE);
                 setError(null);
+                setOfferAccount(false);
               }}
               className="text-xs font-medium underline transition hover:opacity-70"
               style={{ color: S.muted }}
@@ -257,6 +280,7 @@ export default function TryPage() {
 
         {error && (
           <div
+            role="alert"
             className="mt-6 rounded-2xl px-4 py-3 text-sm"
             style={{
               background: "color-mix(in srgb, #F87171 10%, var(--bg))",
@@ -265,7 +289,7 @@ export default function TryPage() {
             }}
           >
             <p>{error}</p>
-            {limitReached && (
+            {offerAccount && (
               <Link
                 href="/auth"
                 className="mt-3 inline-flex rounded-full px-5 py-2 text-sm font-semibold"
