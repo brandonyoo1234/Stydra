@@ -14,6 +14,7 @@ const hi: Dictionary = {
     conceptTerm: "अवधारणा का नाम",
     conceptDefinition: "अवधारणा की परिभाषा",
     dismiss: "हटाएँ",
+    loadFailed: "अभी यह लोड नहीं हो सका। कृपया अपना कनेक्शन जाँचें और फिर कोशिश करें।",
     appName: "Stydra",
     tagline: "दोबारा पढ़ना बंद करें। याद रखना शुरू करें।",
     loading: "लोड हो रहा है…",
@@ -612,6 +613,7 @@ const hi: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "अभी तक कोई पैक नहीं — अपने ट्यूटर के साथ पढ़ने के लिए एक बनाएँ.",
+    generalNoPack: "सामान्य — कोई खास पैक नहीं",
     title: "वॉइस ट्यूटर",
     proFeature: "वॉइस ट्यूटर एक Pro और Max फ़ीचर है।",
     upgradePro: "Pro में अपग्रेड करें",

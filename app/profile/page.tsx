@@ -8,6 +8,7 @@ import { getStreak } from "@/lib/streak";
 import { ACHIEVEMENTS, isUnlocked, achievementProgress, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import LoadFailed from "@/components/LoadFailed";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import { useI18n } from "@/app/language-provider";
 import { storedCardCount } from "@/lib/pack-shape";
@@ -54,6 +55,14 @@ export default function ProfilePage() {
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Every number on this screen is derived from the two reads below, and both
+  // of them fail to an empty result rather than an exception. Unchecked, this
+  // page greets a paying student with Level 1, 0 XP, 0 packs and 0 cards —
+  // which is also exactly what losing their account would look like.
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Bumped by Retry. The loader stays inside the effect so this can be a plain
+  // dependency; hoisting it into a useCallback trips set-state-in-effect.
+  const [reloadKey, setReloadKey] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -64,11 +73,21 @@ export default function ProfilePage() {
       setEmail(userData.user.email ?? "");
       setUserId(uid);
 
-      const { data: profiles } = await supabase
+      const { data: profiles, error: profileError } = await supabase
         .from("profiles")
         .select("*")
         .eq("user_id", uid)
         .order("created_at", { ascending: true });
+
+      // supabase-js reports failure in `error` rather than by throwing, so this
+      // reads as "no profile row" — and a subscriber gets shown the Free badge
+      // and an upgrade button for something they already pay for.
+      if (profileError) {
+        console.error("[profile] couldn't load the profile:", profileError);
+        setLoadFailed(true);
+        setLoading(false);
+        return;
+      }
 
       if (profiles && profiles.length > 0) {
         const profile = profiles[0];
@@ -83,7 +102,13 @@ export default function ProfilePage() {
 
       // This only counts packs and sums card counts, so it asks for the one
       // column it measures rather than every pack in full.
-      const { data: packsData } = await supabase.from("packs").select("flashcards").eq("user_id", uid);
+      const { data: packsData, error: packsError } = await supabase.from("packs").select("flashcards").eq("user_id", uid);
+      if (packsError) {
+        console.error("[profile] couldn't load the packs:", packsError);
+        setLoadFailed(true);
+        setLoading(false);
+        return;
+      }
       const packList = packsData ?? [];
       setPacks(packList.length);
       const cards = packList.reduce((acc: number, p: { flashcards: unknown }) => acc + storedCardCount(p.flashcards), 0);
@@ -109,7 +134,7 @@ export default function ProfilePage() {
       setLoading(false);
     }
     load();
-  }, []);
+  }, [reloadKey]);
 
   async function saveUsername() {
     if (!newUsername.trim() || !userId) return;
@@ -184,6 +209,8 @@ export default function ProfilePage() {
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         {loading ? (
           <p className="text-sm" style={{ color: S.muted }}>{t("profile.loading")}</p>
+        ) : loadFailed ? (
+          <LoadFailed onRetry={() => { setLoadFailed(false); setLoading(true); setReloadKey((k) => k + 1); }} />
         ) : (
           <>
             <div className="rounded-2xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>

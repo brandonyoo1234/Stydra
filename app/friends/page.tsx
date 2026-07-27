@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readPlan, readProfiles } from "@/lib/profile";
 
@@ -29,6 +30,10 @@ export default function FriendsPage() {
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // A failed read of the friends table is indistinguishable from having no
+  // friends and no pending requests — so it reads as everyone having removed
+  // you, and it hides invitations you're expected to answer.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [tab, setTab] = useState<"friends" | "requests" | "search">("friends");
   const [plan, setPlan] = useState<string | null>(null);
 
@@ -48,10 +53,19 @@ export default function FriendsPage() {
 
   async function loadFriends(uid: string) {
     // Only the four columns this page reads, like every other list read here.
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("friends")
       .select("id, user_id, friend_id, status")
       .or(`user_id.eq.${uid},friend_id.eq.${uid}`);
+    // supabase-js reports failure in `error` rather than by throwing. Keep the
+    // list that's on screen rather than blanking it — a stale list is closer to
+    // the truth than an empty one.
+    if (error) {
+      console.error("[friends] couldn't load the friend list:", error);
+      setLoadFailed(true);
+      return;
+    }
+    setLoadFailed(false);
     const rows = data ?? [];
 
     // One read for everyone, not one read per friend awaited in turn. The loop
@@ -184,6 +198,8 @@ export default function FriendsPage() {
         <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
           <h1 className="text-3xl font-semibold tracking-tight">{t("friends.title")}</h1>
           <p className="mt-2" style={{ color: S.muted }}>{t("friends.subtitle")}</p>
+
+          {loadFailed && <LoadFailed onRetry={() => { if (userId) void loadFriends(userId); }} />}
 
           {actionError && (
             <p role="alert" className="mt-4 rounded-2xl px-4 py-3 text-sm" style={{

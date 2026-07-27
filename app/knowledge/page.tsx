@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 
@@ -53,17 +54,29 @@ export default function KnowledgePage() {
   const [loading, setLoading] = useState(true);
   const [totalCards, setTotalCards] = useState(0);
   const [xp, setXp] = useState(0);
+  // The one read below is this entire screen. Failing it silently reports that
+  // the student knows nothing — no subjects, no cards, no level.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function load() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
-      const { data } = await supabase
+      const { data, error } = await supabase
         // Only what this page reads — study_guide and key_concepts are the
         // biggest fields on the row and neither is rendered here.
         .from("packs").select("id, title, created_at, flashcards")
         .eq("user_id", userData.user.id)
         .order("created_at", { ascending: false });
+      // supabase-js reports failure in `error` rather than by throwing, so an
+      // unchecked read is indistinguishable from an empty library.
+      if (error) {
+        console.error("[knowledge] couldn't load the packs:", error);
+        setLoadFailed(true);
+        setLoading(false);
+        return;
+      }
       const packList = coerceStoredPacks(data);
       setPacks(packList);
       const cards = packList.reduce((acc: number, p: Pack) => acc + p.flashcards.length, 0);
@@ -72,7 +85,7 @@ export default function KnowledgePage() {
       setLoading(false);
     }
     load();
-  }, []);
+  }, [reloadKey]);
 
   const level = getLevel(xp);
 
@@ -101,6 +114,8 @@ export default function KnowledgePage() {
 
         {loading ? (
           <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("knowledge.loading")}</p>
+        ) : loadFailed ? (
+          <LoadFailed onRetry={() => { setLoadFailed(false); setLoading(true); setReloadKey((k) => k + 1); }} />
         ) : (
           <>
             <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">

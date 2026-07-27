@@ -6,6 +6,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
@@ -34,6 +35,11 @@ export default function PodcastPage() {
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
+  // Two things go wrong quietly here. A failed pack read offers nothing to make
+  // a podcast from, and a failed usage count reads as 0 of 7 used — so a Max
+  // subscriber starts a generation the server has already decided to refuse.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // The script comes back in the student's language, so it has to be read by a
   // voice that speaks it. speak() returns why it couldn't rather than handing
@@ -76,21 +82,34 @@ export default function PodcastPage() {
       // api_usage, the same table and route name the server counts — the old
       // podcast_usage table was only ever written by a request that couldn't
       // write it, so it never matched what the server would allow.
-      const { count: used } = await supabase
+      const { count: used, error: usageError } = await supabase
         .from("api_usage")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userData.user.id)
         .eq("route", "podcast")
         .gte("created_at", thisMonth.toISOString());
+      // supabase-js reports failure in `error` rather than by throwing, so an
+      // unchecked count is the same shape as a month with nothing used.
+      if (usageError) {
+        console.error("[podcast] couldn't read this month's usage:", usageError);
+        setLoadFailed(true);
+        return;
+      }
       setPodcastsUsed(used ?? 0);
 
-      const { data } = await supabase
+      const { data, error: packsError } = await supabase
         .from("packs")
         // Exactly the Pack type above: the recap is built from these three
         // lists and nothing else on the row is read.
         .select("id, title, study_guide, key_concepts, flashcards")
         .eq("user_id", userData.user.id)
         .order("created_at", { ascending: false });
+      if (packsError) {
+        console.error("[podcast] couldn't load the packs:", packsError);
+        setLoadFailed(true);
+        return;
+      }
+      setLoadFailed(false);
       // All three of these are jsonb holding model output, and all three are
       // flattened into the recap script below. Checked on the way in for the
       // same reason the study screen checks them.
@@ -104,7 +123,7 @@ export default function PodcastPage() {
       );
     }
     load();
-  }, []);
+  }, [reloadKey]);
 
   async function generateScript(pack: Pack) {
     if (podcastsUsed >= 7) {
@@ -206,7 +225,9 @@ export default function PodcastPage() {
             </p>
           </div>
 
-          {!selectedPack && !generating && (
+          {loadFailed && <LoadFailed onRetry={() => setReloadKey((k) => k + 1)} />}
+
+          {!selectedPack && !generating && !loadFailed && (
             <div>
               <div className="flex items-center justify-between mb-4">
                 <p className="text-sm font-medium" style={{ color: S.accent }}>

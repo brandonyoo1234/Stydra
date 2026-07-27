@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { storedCardCount } from "@/lib/pack-shape";
 import { readProfiles } from "@/lib/profile";
@@ -42,6 +43,11 @@ export default function LeaderboardPage() {
   const lvlName = (i: number) => t(`profile.${LEVEL_KEYS[i] ?? "lvlCurious"}`);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  // Both reads below fail to an empty result, and the board is built from them:
+  // no friend rows puts you alone at the top, and no packs puts everyone —
+  // including you — on 0 XP. Standings nobody earned aren't worth showing.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function load() {
@@ -50,11 +56,19 @@ export default function LeaderboardPage() {
       const myId = userData.user.id;
 
       // Get my friends
-      const { data: friendRows } = await supabase
+      const { data: friendRows, error: friendsError } = await supabase
         .from("friends")
         .select("user_id, friend_id")
         .eq("status", "accepted")
         .or(`user_id.eq.${myId},friend_id.eq.${myId}`);
+
+      // supabase-js reports failure in `error` rather than by throwing.
+      if (friendsError) {
+        console.error("[leaderboard] couldn't load the friend list:", friendsError);
+        setLoadFailed(true);
+        setLoading(false);
+        return;
+      }
 
       const friendIds = (friendRows ?? []).map((r) =>
         r.user_id === myId ? r.friend_id : r.user_id
@@ -65,7 +79,7 @@ export default function LeaderboardPage() {
 
       // Profiles and packs are independent reads — awaiting them in turn just
       // made the slower one wait for the faster one first.
-      const [{ rows: profiles }, { data: packs }] = await Promise.all([
+      const [{ rows: profiles }, { data: packs, error: packsError }] = await Promise.all([
         // Shared with the friends list, so duplicate profile rows resolve the
         // same way on both screens. `.find()` took whichever row PostgREST
         // returned first, which is a different person's display name on a
@@ -75,6 +89,13 @@ export default function LeaderboardPage() {
         ),
         supabase.from("packs").select("user_id, flashcards").in("user_id", allIds),
       ]);
+
+      if (packsError) {
+        console.error("[leaderboard] couldn't load the packs:", packsError);
+        setLoadFailed(true);
+        setLoading(false);
+        return;
+      }
 
       const packList = packs ?? [];
 
@@ -103,7 +124,7 @@ export default function LeaderboardPage() {
       setLoading(false);
     }
     load();
-  }, []);
+  }, [reloadKey]);
 
   const getRankEmoji = (rank: number) => {
     if (rank === 1) return "🥇";
@@ -130,6 +151,10 @@ export default function LeaderboardPage() {
         <p className="mt-2" style={{ color: S.muted }}>
           {t("leaderboard.subtitle")}
         </p>
+
+        {loadFailed && !loading && (
+          <LoadFailed onRetry={() => { setLoadFailed(false); setLoading(true); setReloadKey((k) => k + 1); }} />
+        )}
 
         {loading && (
           <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("leaderboard.loading")}</p>

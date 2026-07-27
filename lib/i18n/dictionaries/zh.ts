@@ -14,6 +14,7 @@ const zh: Dictionary = {
     conceptTerm: "概念名称",
     conceptDefinition: "概念定义",
     dismiss: "关闭",
+    loadFailed: "暂时无法加载。请检查网络连接后重试。",
     appName: "Stydra",
     tagline: "别再重读。开始记住。",
     loading: "加载中…",
@@ -612,6 +613,7 @@ const zh: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "还没有学习包 — 创建一个，和你的导师一起学习。",
+    generalNoPack: "通用 — 不指定学习包",
     title: "语音导师",
     proFeature: "语音导师是 Pro 和 Max 功能。",
     upgradePro: "升级到 Pro",

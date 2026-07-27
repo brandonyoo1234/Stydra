@@ -38,6 +38,7 @@ const en = {
     error: "Something went wrong. Please try again.",
     comingSoon: "Coming soon",
     dismiss: "Dismiss",
+    loadFailed: "We couldn’t load this just now. Check your connection and try again.",
   },
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {
@@ -681,6 +682,7 @@ const en = {
   },
   voiceTutor: {
     noPacksYet: "No packs yet — create one to study with your tutor.",
+    generalNoPack: "General — no specific pack",
     title: "Voice Tutor",
     proFeature: "Voice Tutor is a Pro & Max feature.",
     upgradePro: "Upgrade to Pro",

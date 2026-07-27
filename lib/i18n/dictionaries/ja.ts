@@ -14,6 +14,7 @@ const ja: Dictionary = {
     conceptTerm: "概念の用語",
     conceptDefinition: "概念の定義",
     dismiss: "閉じる",
+    loadFailed: "読み込めませんでした。接続を確認してからもう一度お試しください。",
     appName: "Stydra",
     tagline: "読み返すのをやめて、覚え始めよう。",
     loading: "読み込み中…",
@@ -612,6 +613,7 @@ const ja: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "まだパックがありません — 1 つ作ってチューターと学びましょう。",
+    generalNoPack: "全般 — 特定のパックなし",
     title: "音声チューター",
     proFeature: "音声チューターは Pro と Max の機能です。",
     upgradePro: "Pro にアップグレード",

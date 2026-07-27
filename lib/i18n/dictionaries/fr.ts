@@ -14,6 +14,7 @@ const fr: Dictionary = {
     conceptTerm: "Terme du concept",
     conceptDefinition: "Définition du concept",
     dismiss: "Ignorer",
+    loadFailed: "Impossible de charger ceci pour le moment. Vérifiez votre connexion et réessayez.",
     appName: "Stydra",
     tagline: "Arrêtez de relire. Commencez à retenir.",
     loading: "Chargement…",
@@ -612,6 +613,7 @@ const fr: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "Pas encore de packs — créez-en un pour étudier avec votre tuteur.",
+    generalNoPack: "Général — aucun pack précis",
     title: "Tuteur vocal",
     proFeature: "Le Tuteur vocal est une fonctionnalité Pro et Max.",
     upgradePro: "Passer à Pro",

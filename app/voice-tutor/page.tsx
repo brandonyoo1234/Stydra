@@ -195,6 +195,9 @@ function VoiceTutorInner() {
   const { locale, t } = useI18n();
 
   const [packs, setPacks] = useState<Pack[]>([]);
+  // Only ever shown inside the subject menu — this page is a live voice
+  // session, and a banner across it would interrupt something in progress.
+  const [packsFailed, setPacksFailed] = useState(false);
   const [selectedPackId, setSelectedPackId] = useState<number | null>(urlPackId ? Number(urlPackId) : null);
   const [plan, setPlan] = useState("free");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -267,7 +270,15 @@ function VoiceTutorInner() {
       const p = (await readPlan(supabase, data.user.id)) ?? "free";
       setPlan(p);
       if (p === "free") return;
-      const { data: packsData } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", data.user.id).order("created_at", { ascending: false });
+      const { data: packsData, error: packsError } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", data.user.id).order("created_at", { ascending: false });
+      // supabase-js reports failure in `error` rather than by throwing, so this
+      // used to leave the subject menu showing "No packs yet" — and the tutor
+      // then answered with no idea what the student is studying.
+      if (packsError) {
+        console.error("[voice-tutor] couldn't load the packs:", packsError);
+        setPacksFailed(true);
+        return;
+      }
       setPacks(coerceStoredPacks(packsData));
     });
   }, [router]);
@@ -576,7 +587,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                     background: selectedPackId === null ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
                     color: selectedPackId === null ? S.primary : S.text,
                   }}>
-                  <span>💬</span> General — no specific pack
+                  <span>💬</span> {t("voiceTutor.generalNoPack")}
                 </button>
                 {packs.map((p) => (
                   <button
@@ -593,8 +604,9 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                   </button>
                 ))}
                 {packs.length === 0 && (
-                  <p className="px-4 py-3 text-xs" style={{ color: S.muted, borderTop: `1px solid ${S.border}` }}>
-                    {t("voiceTutor.noPacksYet")}
+                  <p className="px-4 py-3 text-xs"
+                    style={{ color: packsFailed ? "#F87171" : S.muted, borderTop: `1px solid ${S.border}` }}>
+                    {packsFailed ? t("common.loadFailed") : t("voiceTutor.noPacksYet")}
                   </p>
                 )}
               </div>

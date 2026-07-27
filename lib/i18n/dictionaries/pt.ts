@@ -14,6 +14,7 @@ const pt: Dictionary = {
     conceptTerm: "Termo do conceito",
     conceptDefinition: "Definição do conceito",
     dismiss: "Dispensar",
+    loadFailed: "Não foi possível carregar isto agora. Verifique sua conexão e tente de novo.",
     appName: "Stydra",
     tagline: "Pare de reler. Comece a lembrar.",
     loading: "Carregando…",
@@ -612,6 +613,7 @@ const pt: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "Ainda sem pacotes — crie um para estudar com o seu tutor.",
+    generalNoPack: "Geral — sem pacote específico",
     title: "Tutor por voz",
     proFeature: "O Tutor por voz é um recurso Pro e Max.",
     upgradePro: "Fazer upgrade para Pro",

@@ -117,11 +117,22 @@ export default function Dashboard() {
       setExamDates(examRes.data ?? []);
       setCardProgress(progressRes.rows);
       setStreak(streakVal ?? 0);
-      // A truncated progress read would render every readiness bar too low
-      // with nothing to say so. Say so.
-      if (!progressRes.complete) {
-        console.error("[dashboard] card progress read was incomplete:", progressRes.error);
+      // supabase-js reports failure in `error` rather than by throwing, and
+      // every one of these reads can fail on its own. A truncated progress read
+      // would render every readiness bar too low, a failed exam read would drop
+      // the countdowns, and a failed members read would hide packs shared with
+      // this student — all silently, all indistinguishable from having none.
+      if (!progressRes.complete || !sessionsRes.complete || examRes.error || membersRes.error) {
+        console.error("[dashboard] part of the dashboard didn't load:",
+          progressRes.error ?? sessionsRes.error ?? examRes.error ?? membersRes.error);
         setLoadError("loadIncomplete");
+      }
+      // Checked last because it outranks the above: an empty `packs` is the
+      // "create your first pack" screen, shown to a student whose library is
+      // perfectly intact and simply didn't arrive.
+      if (packsRes.error) {
+        console.error("[dashboard] couldn't load the packs:", packsRes.error);
+        setLoadError("loadFailed");
       }
       const uname = profileRes.data?.[0]?.username || userData.user.email?.split("@")[0] || "";
       setFirstName(uname.charAt(0).toUpperCase() + uname.slice(1));
@@ -139,7 +150,7 @@ export default function Dashboard() {
       // Load packs shared with this user
       const sharedIds = (membersRes.data ?? []).map((m: { pack_id: number }) => m.pack_id);
       if (sharedIds.length > 0) {
-        const { data: sharedData } = await supabase
+        const { data: sharedData, error: sharedError } = await supabase
           .from("packs")
           // Same four columns as the owned-packs read above. These cards show a
           // title and a card count; select("*") also fetched the study guide
@@ -148,6 +159,11 @@ export default function Dashboard() {
           .in("id", sharedIds)
           .order("created_at", { ascending: false });
         setSharedPacks(coerceStoredPacks(sharedData));
+        if (sharedError) {
+          console.error("[dashboard] couldn't load the shared packs:", sharedError);
+          // Never downgrades a loadFailed that's already up.
+          setLoadError((prev) => prev ?? "loadIncomplete");
+        }
       }
 
       setLoading(false);

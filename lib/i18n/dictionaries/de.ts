@@ -14,6 +14,7 @@ const de: Dictionary = {
     conceptTerm: "Begriff",
     conceptDefinition: "Definition",
     dismiss: "Ausblenden",
+    loadFailed: "Das konnte gerade nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
     appName: "Stydra",
     tagline: "Hör auf zu wiederholen. Fang an zu behalten.",
     loading: "Lädt…",
@@ -612,6 +613,7 @@ const de: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "Noch keine Pakete — erstelle eines, um mit deinem Tutor zu lernen.",
+    generalNoPack: "Allgemein — kein bestimmtes Paket",
     title: "Sprach-Tutor",
     proFeature: "Der Sprach-Tutor ist eine Pro- und Max-Funktion.",
     upgradePro: "Upgrade auf Pro",

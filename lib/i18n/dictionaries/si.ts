@@ -14,6 +14,7 @@ const si: Dictionary = {
     conceptTerm: "සංකල්පයේ නම",
     conceptDefinition: "සංකල්පයේ අර්ථ දැක්වීම",
     dismiss: "ඉවත් කරන්න",
+    loadFailed: "දැනට මෙය පූරණය කළ නොහැකි විය. ඔබේ සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
     appName: "Stydra",
     tagline: "නැවත නැවත කියවීම නවත්වන්න. මතක තබා ගැනීම පටන් ගන්න.",
     loading: "පූරණය වෙමින්…",
@@ -612,6 +613,7 @@ const si: Dictionary = {
   },
   voiceTutor: {
     noPacksYet: "තවම පැකේජ නැහැ — ඔබේ ගුරුවරයා සමඟ ඉගෙන ගැනීමට එකක් සාදන්න.",
+    generalNoPack: "සාමාන්‍ය — නිශ්චිත පැකේජයක් නැත",
     title: "හඬ ගුරු",
     proFeature: "හඬ ගුරු යනු Pro සහ Max විශේෂාංගයකි.",
     upgradePro: "Pro වෙත උසස් කරන්න",
