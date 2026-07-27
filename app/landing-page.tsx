@@ -1,8 +1,8 @@
 "use client";
 
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import { createClient } from "@supabase/supabase-js";
 import { AnimatePresence, MotionConfig, motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -45,10 +45,6 @@ import {
   Users,
 } from "@phosphor-icons/react";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
 
 
 // Tinted fills derived from the active theme — keeps every theme coherent

@@ -1,18 +1,14 @@
 "use client";
 
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { localDateKey } from "@/lib/dates";
 import { NavLogo } from "@/components/NavLogo";
 import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
 import { useI18n } from "@/app/language-provider";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
 
 type Flashcard = { question: string; answer: string };
 type Pack = { id: number; title: string; flashcards: Flashcard[] };

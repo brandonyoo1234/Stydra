@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
-import { createClient } from "@supabase/supabase-js";
-import { getAuthHeaders } from "@/lib/supabase";
+import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
@@ -16,10 +15,6 @@ import {
   type SpeechRecognitionErrorEvent,
 } from "@/lib/speech-recognition";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
 
 // Transcript autosave, so a refresh mid-lecture isn't a lost lecture.
 const DRAFT_KEY = "stydra-live-transcript";

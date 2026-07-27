@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect, useCallback, use } from "react";
-import { createClient } from "@supabase/supabase-js";
-import { getAuthHeaders } from "@/lib/supabase";
+import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { logStudySession } from "@/lib/streak";
 import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -12,10 +11,6 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
 
 type StudyStep = { step: number; heading: string; content: string };
 type KeyConcept = { term: string; definition: string };

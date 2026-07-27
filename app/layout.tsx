@@ -84,7 +84,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} ${notoDevanagari.variable} ${notoJP.variable} ${notoSC.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} ${notoDevanagari.variable} ${notoJP.variable} ${notoSC.variable} h-full antialiased`} suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         {/* Prevent flash of wrong theme — runs before React hydrates */}
         <script

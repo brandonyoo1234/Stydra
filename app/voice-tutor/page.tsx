@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@supabase/supabase-js";
-import { getAuthHeaders } from "@/lib/supabase";
+import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { speak as speakText } from "@/lib/speech";
@@ -19,13 +18,6 @@ import {
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
-
-function getSupabase() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Animated orb — reacts to phase
@@ -266,14 +258,13 @@ function VoiceTutorInner() {
 
   // Auth + data load
   useEffect(() => {
-    const sb = getSupabase();
-    sb.auth.getUser().then(async ({ data }) => {
+    supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.replace("/auth"); return; }
-      const { data: profile } = await sb.from("profiles").select("plan").eq("user_id", data.user.id).single();
+      const { data: profile } = await supabase.from("profiles").select("plan").eq("user_id", data.user.id).single();
       const p = profile?.plan ?? "free";
       setPlan(p);
       if (p === "free") return;
-      const { data: packsData } = await sb.from("packs").select("id, title, flashcards").eq("user_id", data.user.id).order("created_at", { ascending: false });
+      const { data: packsData } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", data.user.id).order("created_at", { ascending: false });
       setPacks(packsData ?? []);
     });
   }, [router]);

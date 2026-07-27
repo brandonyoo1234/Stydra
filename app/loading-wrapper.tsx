@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
-import { getAuthHeaders } from "@/lib/supabase";
+import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
 import { useI18n } from "@/app/language-provider";
@@ -77,14 +76,6 @@ function useSpeechTutor(onTranscript: (text: string) => void) {
 
   return { listening, speaking, startListening, stopListening, speak, stopSpeaking };
 }
-
-function getSupabase() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  );
-}
-const supabase = typeof window !== "undefined" ? getSupabase() : null as never;
 
 type Message = { role: "user" | "assistant"; content: string };
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };

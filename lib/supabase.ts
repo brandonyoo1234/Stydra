@@ -4,6 +4,22 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabasePublishableKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
+/**
+ * The one browser Supabase client. Import this — never call `createClient`
+ * with the publishable key in a client component.
+ *
+ * Twenty-one components used to build their own, and the browser console said
+ * so on every page: "Multiple GoTrueClient instances detected in the same
+ * browser context." They all share one localStorage key, and each one runs its
+ * own token auto-refresh timer against it. Refresh tokens rotate on use, so
+ * when two timers fire together one of them presents a token the server has
+ * already revoked — which surfaces to the student as being signed out
+ * mid-session for no reason, most likely on the pages that mount several of
+ * these at once.
+ *
+ * Server routes are a different matter: they use the service-role key and must
+ * keep constructing their own client per request.
+ */
 export const supabase = createClient(supabaseUrl, supabasePublishableKey);
 
 /**

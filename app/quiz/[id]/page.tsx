@@ -2,16 +2,11 @@
 
 import Link from "next/link";
 import { useState, useEffect, use } from "react";
-import { createClient } from "@supabase/supabase-js";
-import { getAuthHeaders } from "@/lib/supabase";
+import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
 
 
 type Question = {

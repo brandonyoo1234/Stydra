@@ -1,8 +1,8 @@
 "use client";
 
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { createClient } from "@supabase/supabase-js";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
 import { getStreak } from "@/lib/streak";
 import { localDateKey } from "@/lib/dates";
@@ -16,10 +16,6 @@ import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import { useI18n } from "@/app/language-provider";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
 
 // Maps a LEVELS index to its key in the `profile` dictionary namespace.
 const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];

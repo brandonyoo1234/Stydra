@@ -1,7 +1,7 @@
 "use client";
 
+import { supabase } from "@/lib/supabase";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
-import { createClient } from "@supabase/supabase-js";
 import { getNextReviewDate } from "@/lib/spaced-repetition";
 import { logStudySession } from "@/lib/streak";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -9,10 +9,6 @@ import { S } from "@/lib/theme-tokens";
 import { Confetti } from "@/components/Confetti";
 import { useI18n } from "@/app/language-provider";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
 
 export type SessionCard = {
   packId: number;

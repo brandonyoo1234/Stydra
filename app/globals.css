@@ -101,6 +101,11 @@ a {
   cursor: pointer !important;
 }
 
+/* Smooth scroll is for in-page anchors (the landing page's #pricing links).
+   The matching data-scroll-behavior="smooth" on <html> in layout.tsx tells the
+   Next router this is deliberate, so it suppresses smoothing during route
+   transitions — without it, navigating to a new page animated the scroll back
+   to the top instead of starting there. */
 html {
   scroll-behavior: smooth;
 }

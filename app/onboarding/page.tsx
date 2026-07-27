@@ -1,17 +1,13 @@
 "use client";
 
+import { supabase } from "@/lib/supabase";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { DEMO_PACK } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-);
 
 /** Only ever redirect to an in-app path — never to a caller-supplied origin. */
 function safeInternalPath(value: string | null): string | null {
