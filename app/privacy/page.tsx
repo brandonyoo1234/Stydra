@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { CopyEmailDelegate } from "@/components/CopyEmail";
+import { S } from "@/lib/theme-tokens";
 
 export const metadata = {
   // Bare title: the root layout appends " · Stydra" via its title template.
@@ -11,46 +12,59 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen" style={{ background: "#0A1510", color: "#F0FDF4" }}>
+    <div className="min-h-screen" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-4xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={36} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/" className="rounded-full px-4 py-2 text-sm font-medium"
-          style={{ border: "1px solid var(--border)", color: "#86EFAC" }}>
+          style={{ border: "1px solid var(--border)", color: S.accent }}>
           ← Back
         </Link>
       </nav>
 
       <main className="mx-auto max-w-4xl px-6 pb-24 pt-4">
-        <div className="rounded-2xl p-8 sm:p-12" style={{ background: "#111D16", border: "1px solid var(--border)" }}>
+        <div className="rounded-2xl p-8 sm:p-12" style={{ background: S.surface, border: "1px solid var(--border)" }}>
           <style>{`
-            .privacy-content h1 { font-size: 1.75rem; font-weight: 700; color: #F0FDF4; margin-bottom: 0.5rem; }
+            .privacy-content h1 { font-size: 1.75rem; font-weight: 700; color: var(--text); margin-bottom: 0.5rem; }
             .privacy-content h2 { font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2rem; margin-bottom: 0.75rem; border-top: 1px solid var(--border); padding-top: 1.5rem; }
-            .privacy-content h3 { font-size: 1rem; font-weight: 700; color: #86EFAC; margin-top: 1.5rem; margin-bottom: 0.5rem; }
-            .privacy-content p, .privacy-content li { font-size: 0.9rem; line-height: 1.75; color: #9CA3AF; margin-bottom: 0.5rem; }
+            .privacy-content h3 { font-size: 1rem; font-weight: 700; color: var(--accent); margin-top: 1.5rem; margin-bottom: 0.5rem; }
+            .privacy-content p, .privacy-content li { font-size: 0.9rem; line-height: 1.75; color: var(--prose); margin-bottom: 0.5rem; }
             .privacy-content ul { padding-left: 1.5rem; margin-bottom: 1rem; list-style-type: disc; }
             .privacy-content li { margin-bottom: 0.25rem; }
-            .privacy-content a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
-            .privacy-content a:hover { color: #34D399; }
-            .privacy-content strong { color: #E5E7EB; font-weight: 600; }
-            .privacy-content em { color: #9CA3AF; }
+            .privacy-content a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+            .privacy-content a:hover { color: var(--text); }
+            /* The six "email us at ..." buttons. Styled here rather than inline
+               on each one: they were six copies of the same style attribute, so
+               a colour fix meant six edits and five chances to miss one. */
+            .privacy-content .copy-email {
+              background: none; border: none; padding: 0; cursor: pointer; font: inherit;
+              color: var(--accent); text-decoration: underline; text-underline-offset: 2px;
+            }
+            .privacy-content .copy-email:hover { color: var(--text); }
+            .privacy-content strong { color: var(--text); font-weight: 600; }
+            .privacy-content em { color: var(--muted); }
             .privacy-content table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.85rem; }
-            .privacy-content th { background: #0A1510; color: #86EFAC; padding: 0.6rem 0.75rem; text-align: left; border: 1px solid var(--border); }
-            .privacy-content td { padding: 0.6rem 0.75rem; border: 1px solid var(--border); color: #9CA3AF; vertical-align: top; }
+            .privacy-content th { background: var(--bg); color: var(--accent); padding: 0.6rem 0.75rem; text-align: left; border: 1px solid var(--border); }
+            .privacy-content td { padding: 0.6rem 0.75rem; border: 1px solid var(--border); color: var(--prose); vertical-align: top; }
             .privacy-content bdt { display: none; }
+            /* Links are inline in the prose, so they are normal-size text and need
+               4.5:1 — which --primary only reaches in three of the five themes.
+               --accent is the same hue and clears it in all five. Headings below
+               keep --primary: at 19.2px bold they are large text, where 3:1 is
+               the bar. */
             /* Override all inline color styles from Termly */
-            .privacy-content [style*="color: rgb(89"] { color: #9CA3AF !important; }
-            .privacy-content [style*="color: rgb(127"] { color: #6B7280 !important; }
-            .privacy-content [style*="color: rgb(0, 0, 0)"] { color: #F0FDF4 !important; }
-            .privacy-content [style*="color: rgb(0, 58, 250)"] { color: var(--primary) !important; }
-            .privacy-content [data-custom-class="title"] { color: #F0FDF4 !important; }
-            .privacy-content [data-custom-class="subtitle"] { color: #6B7280 !important; }
+            .privacy-content [style*="color: rgb(89"] { color: var(--prose) !important; }
+            .privacy-content [style*="color: rgb(127"] { color: var(--muted) !important; }
+            .privacy-content [style*="color: rgb(0, 0, 0)"] { color: var(--text) !important; }
+            .privacy-content [style*="color: rgb(0, 58, 250)"] { color: var(--accent) !important; }
+            .privacy-content [data-custom-class="title"] { color: var(--text) !important; }
+            .privacy-content [data-custom-class="subtitle"] { color: var(--muted) !important; }
             .privacy-content [data-custom-class="heading_1"] { color: var(--primary) !important; }
-            .privacy-content [data-custom-class="heading_2"] { color: #86EFAC !important; }
-            .privacy-content [data-custom-class="body_text"] { color: #9CA3AF !important; }
-            .privacy-content [data-custom-class="link"] { color: var(--primary) !important; }
+            .privacy-content [data-custom-class="heading_2"] { color: var(--accent) !important; }
+            .privacy-content [data-custom-class="body_text"] { color: var(--prose) !important; }
+            .privacy-content [data-custom-class="link"] { color: var(--accent) !important; }
             /* Hide Termly logo */
             .privacy-content > span:first-child { display: none !important; }
             /* Hide "created using Termly" line */
@@ -76,7 +90,7 @@ const PRIVACY_HTML = `
 <li data-custom-class="body_text">Visit our website at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz">https://stydra.xyz</a> or any website of ours that links to this Privacy Notice</li>
 <li data-custom-class="body_text">Engage with us in other related ways, including any marketing or events</li>
 </ul>
-<div style="line-height: 1.5;"><span data-custom-class="body_text"><strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <button type="button" class="copy-email" style="background:none;border:none;padding:0;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font:inherit;">brandonyoo3147@gmail.com</button>.</span></div>
+<div style="line-height: 1.5;"><span data-custom-class="body_text"><strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</span></div>
 
 <div id="toc" style="line-height: 1.5;"><strong><span data-custom-class="heading_1"><h2>TABLE OF CONTENTS</h2></span></strong></div>
 <div><a data-custom-class="link" href="#infocollect">1. WHAT INFORMATION DO WE COLLECT?</a></div>
@@ -182,7 +196,7 @@ const PRIVACY_HTML = `
 
 <div id="infominors"><strong><span data-custom-class="heading_1"><h2>9. DO WE COLLECT INFORMATION FROM MINORS?</h2></span></strong>
 <p data-custom-class="body_text"><em><strong>In Short:</strong> We do not knowingly collect data from or market to children under 18 years of age.</em></p>
-<p data-custom-class="body_text">We do not knowingly collect, solicit data from, or market to children under 18 years of age, nor do we knowingly sell such personal information. By using the Services, you represent that you are at least 18 or that you are the parent or guardian of such a minor and consent to such minor dependent's use of the Services. If we learn that personal information from users less than 18 years of age has been collected, we will deactivate the account and take reasonable measures to promptly delete such data. If you become aware of any data we may have collected from children under age 18, please contact us at <button type="button" class="copy-email" style="background:none;border:none;padding:0;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font:inherit;">brandonyoo3147@gmail.com</button>.</p>
+<p data-custom-class="body_text">We do not knowingly collect, solicit data from, or market to children under 18 years of age, nor do we knowingly sell such personal information. By using the Services, you represent that you are at least 18 or that you are the parent or guardian of such a minor and consent to such minor dependent's use of the Services. If we learn that personal information from users less than 18 years of age has been collected, we will deactivate the account and take reasonable measures to promptly delete such data. If you become aware of any data we may have collected from children under age 18, please contact us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</p>
 </div>
 
 <div id="privacyrights"><strong><span data-custom-class="heading_1"><h2>10. WHAT ARE YOUR PRIVACY RIGHTS?</h2></span></strong>
@@ -197,7 +211,7 @@ const PRIVACY_HTML = `
 <h3 data-custom-class="heading_2">Account Information</h3>
 <p data-custom-class="body_text">If you would at any time like to review or change the information in your account or terminate your account, you can log in to your account settings and update your user account.</p>
 <p data-custom-class="body_text">Upon your request to terminate your account, we will deactivate or delete your account and information from our active databases. However, we may retain some information in our files to prevent fraud, troubleshoot problems, assist with any investigations, enforce our legal terms and/or comply with applicable legal requirements.</p>
-<p data-custom-class="body_text">If you have questions or comments about your privacy rights, you may email us at <button type="button" class="copy-email" style="background:none;border:none;padding:0;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font:inherit;">brandonyoo3147@gmail.com</button>.</p>
+<p data-custom-class="body_text">If you have questions or comments about your privacy rights, you may email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</p>
 </div>
 
 <div id="DNT"><strong><span data-custom-class="heading_1"><h2>11. CONTROLS FOR DO-NOT-TRACK FEATURES</h2></span></strong>
@@ -238,11 +252,11 @@ const PRIVACY_HTML = `
 <li data-custom-class="body_text"><strong>Right to opt out</strong> of the processing of your personal data if it is used for targeted advertising, the sale of personal data, or profiling</li>
 </ul>
 <h3 data-custom-class="heading_2">How to Exercise Your Rights</h3>
-<p data-custom-class="body_text">To exercise these rights, you can email us at <button type="button" class="copy-email" style="background:none;border:none;padding:0;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font:inherit;">brandonyoo3147@gmail.com</button>, manage your data in your account settings (login required at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/auth">stydra.xyz/auth</a>), or refer to the contact details at the bottom of this document.</p>
+<p data-custom-class="body_text">To exercise these rights, you can email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>, manage your data in your account settings (login required at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/auth">stydra.xyz/auth</a>), or refer to the contact details at the bottom of this document.</p>
 <h3 data-custom-class="heading_2">Request Verification</h3>
 <p data-custom-class="body_text">Upon receiving your request, we will need to verify your identity to determine you are the same person about whom we have the information in our system.</p>
 <h3 data-custom-class="heading_2">Appeals</h3>
-<p data-custom-class="body_text">Under certain US state data protection laws, if we decline to take action regarding your request, you may appeal our decision by emailing us at <button type="button" class="copy-email" style="background:none;border:none;padding:0;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font:inherit;">brandonyoo3147@gmail.com</button>. If your appeal is denied, you may submit a complaint to your state attorney general.</p>
+<p data-custom-class="body_text">Under certain US state data protection laws, if we decline to take action regarding your request, you may appeal our decision by emailing us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>. If your appeal is denied, you may submit a complaint to your state attorney general.</p>
 <h3 data-custom-class="heading_2">California "Shine The Light" Law</h3>
 <p data-custom-class="body_text">California Civil Code Section 1798.83, also known as the "Shine The Light" law, permits our users who are California residents to request and obtain from us, once a year and free of charge, information about categories of personal information (if any) we disclosed to third parties for direct marketing purposes. If you are a California resident and would like to make such a request, please submit your request in writing to us using the contact details provided in section <a data-custom-class="link" href="#contact">HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a></p>
 </div>
@@ -261,7 +275,7 @@ const PRIVACY_HTML = `
 </div>
 
 <div id="contact"><strong><span data-custom-class="heading_1"><h2>15. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</h2></span></strong>
-<p data-custom-class="body_text">If you have questions or comments about this notice, you may email us at <button type="button" class="copy-email" style="background:none;border:none;padding:0;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font:inherit;">brandonyoo3147@gmail.com</button>.</p>
+<p data-custom-class="body_text">If you have questions or comments about this notice, you may email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</p>
 </div>
 
 <div id="request"><strong><span data-custom-class="heading_1"><h2>16. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</h2></span></strong>

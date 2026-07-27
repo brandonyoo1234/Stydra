@@ -4,9 +4,9 @@
 /* Default (Forest) — overridden by [data-theme="x"] on <html>   */
 /* These duplicate lib/themes.ts on purpose: the vars have to exist before any
    JS runs, and the TS object is what the theme picker and the favicon script
-   read. tests/theme-contrast.test.ts asserts they still agree, and that every
-   --muted clears 4.5:1 on every surface it lands on — see the note in
-   lib/themes.ts for how those values were chosen. */
+   read. tests/theme-contrast.test.ts asserts they still agree, and that
+   --primary, --muted and --accent all clear 4.5:1 on every surface they land
+   on — see the note in lib/themes.ts for how those values were chosen. */
 :root,
 [data-theme="forest"] {
   --bg:           #0A1510;
@@ -17,13 +17,13 @@
   --primary-dark: #0A1510;
   --primary-hover:#059669;
   --text:         #F0FDF4;
-  --muted:        #5B9572;
+  --muted:        #629F7A;
   --accent:       #86EFAC;
   --logo:         url('/logo.png');
   /* legacy aliases kept for any raw var() calls in old code */
   --text-primary: #F0FDF4;
   --text-secondary:#86EFAC;
-  --text-muted:   #5B9572;
+  --text-muted:   #629F7A;
 }
 
 [data-theme="ocean"] {
@@ -31,16 +31,16 @@
   --surface:      #0D1A2E;
   --surface-hover:#112240;
   --border:       #162A48;
-  --primary:      #3B82F6;
+  --primary:      #4E8EF7;
   --primary-dark: #08111F;
-  --primary-hover:#2563EB;
+  --primary-hover:#4177EE;
   --text:         #EFF6FF;
-  --muted:        #598EC8;
+  --muted:        #6193CB;
   --accent:       #93C5FD;
   --logo:         url('/logo1.png');
   --text-primary: #EFF6FF;
   --text-secondary:#93C5FD;
-  --text-muted:   #598EC8;
+  --text-muted:   #6193CB;
 }
 
 [data-theme="dusk"] {
@@ -48,16 +48,16 @@
   --surface:      #13102A;
   --surface-hover:#1C1840;
   --border:       #231A42;
-  --primary:      #8B5CF6;
+  --primary:      #9A71F7;
   --primary-dark: #0C0917;
-  --primary-hover:#7C3AED;
+  --primary-hover:#915AF0;
   --text:         #F5F3FF;
-  --muted:        #8D7DBA;
+  --muted:        #9081BC;
   --accent:       #C4B5FD;
   --logo:         url('/logo2.png');
   --text-primary: #F5F3FF;
   --text-secondary:#C4B5FD;
-  --text-muted:   #8D7DBA;
+  --text-muted:   #9081BC;
 }
 
 [data-theme="ember"] {
@@ -69,12 +69,12 @@
   --primary-dark: #130900;
   --primary-hover:#EA6C0A;
   --text:         #FFF7ED;
-  --muted:        #C57034;
+  --muted:        #CB7539;
   --accent:       #FDBA74;
   --logo:         url('/logo3.png');
   --text-primary: #FFF7ED;
   --text-secondary:#FDBA74;
-  --text-muted:   #C57034;
+  --text-muted:   #CB7539;
 }
 
 [data-theme="arctic"] {
@@ -86,12 +86,27 @@
   --primary-dark: #03111A;
   --primary-hover:#0891B2;
   --text:         #ECFEFF;
-  --muted:        #2196BA;
+  --muted:        #239EC4;
   --accent:       #67E8F9;
   --logo:         url('/logo4.png');
   --text-primary: #ECFEFF;
   --text-secondary:#67E8F9;
-  --text-muted:   #2196BA;
+  --text-muted:   #239EC4;
+}
+
+/* Long-form body copy, for /terms and /privacy.
+   Derived rather than declared per theme: it is the only token that is a
+   relationship between two others rather than a colour in its own right, and
+   writing it out five times is five chances to get one of them wrong.
+
+   It exists because those two pages are the only ones on the site somebody
+   reads top to bottom rather than scanning. `--muted` is right for a caption
+   under a heading and too dim for four screens of terms; `--text` is right for
+   a heading and leaves no room above it for the bolded lead-ins ("Refunds:",
+   "Cancellation:") that the legal copy is navigated by. This sits between them
+   and keeps both. */
+:root {
+  --prose: color-mix(in srgb, var(--text) 75%, var(--muted));
 }
 
 * {
@@ -281,8 +296,20 @@ html[data-lang="hi"] .font-display {
   color: transparent;
 }
 
-/* Primary button — restrained lift on hover, theme-aware soft shadow */
+/* Primary button — a filled pill with a restrained lift on hover.
+   The fill, the label colour and the weight are declared here rather than left
+   to each caller. They used to be: the class carried only the shadow and the
+   transition, and every button that wanted to look like a button also passed
+   `style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}`.
+   Six call sites did. Six did not, and rendered as page-coloured text with a
+   faint glow behind it — including "Try it on your own notes" and "Try the free
+   demo", which are the only thing the five marketing pages are asking anyone to
+   do. Inline styles still win, so the callers that pass those values are
+   unaffected; the ones that don't now get the same button as everyone else. */
 .btn-glow {
+  background: var(--primary);
+  color: var(--primary-dark);
+  font-weight: 600;
   box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--primary) 50%, transparent);
   transition: box-shadow 0.25s ease, transform 0.2s ease, opacity 0.2s ease;
 }
@@ -294,9 +321,13 @@ html[data-lang="hi"] .font-display {
   transform: translateY(0) scale(0.99);
 }
 
-/* Ghost / outline button — hover feedback for bordered secondary CTAs.
-   !important needed because borders are set via inline styles. */
+/* Ghost / outline button — the secondary CTA next to .btn-glow. Same story: the
+   border and the label colour are the button, so they live with the class. The
+   hover rule keeps its !important because a caller that sets the border inline
+   would otherwise out-specify it. */
 .btn-ghost {
+  border: 1px solid var(--border);
+  color: var(--accent);
   transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
 }
 .btn-ghost:hover {

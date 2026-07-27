@@ -17,4 +17,6 @@ export const S = {
   text:        "var(--text)",
   muted:       "var(--muted)",
   accent:      "var(--accent)",
+  /** Long-form body copy — see the note beside its definition in globals.css. */
+  prose:       "var(--prose)",
 } as const;

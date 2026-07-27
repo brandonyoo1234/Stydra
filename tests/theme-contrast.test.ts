@@ -16,8 +16,8 @@
  *
  * The ratios below are computed the way WCAG defines them (sRGB relative
  * luminance), against every background a token is actually painted on — which
- * includes `--surface-hover`, the lightest of them and therefore the one that
- * decides the answer.
+ * includes the primary tint over `--surface`, the lightest of them and
+ * therefore the one that decides the answer.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -48,13 +48,24 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** `color-mix(in srgb, <fg> <pct>%, transparent)` over a background. */
-function tint(fg: string, bg: string, pct: number): string {
-  const [f, b] = [fg, bg].map((h) => parseInt(h.slice(1), 16));
-  const mix = (shift: number) =>
-    Math.round((((f >> shift) & 255) * pct + ((b >> shift) & 255) * (1 - pct)));
-  return "#" + [16, 8, 0].map((s) => mix(s).toString(16).padStart(2, "0")).join("").toUpperCase();
+/** `color-mix(in srgb, <a> <share>%, <b>)`, the way the browser resolves it. */
+function mix(a: string, b: string, share: number): string {
+  const [x, y] = [a, b].map((h) => parseInt(h.slice(1), 16));
+  const channelMix = (shift: number) =>
+    Math.round((((x >> shift) & 255) * share + ((y >> shift) & 255) * (1 - share)));
+  return "#" + [16, 8, 0].map((s) => channelMix(s).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
+
+/**
+ * The share of `--text` in `--prose`, read out of the declaration itself
+ * rather than copied here. Copying it would recreate, inside the file whose
+ * whole job is catching that, the drift this suite exists to catch.
+ */
+const PROSE_TEXT_SHARE = (() => {
+  const decl = /--prose:\s*color-mix\(in srgb,\s*var\(--text\)\s*(\d+)%,\s*var\(--muted\)\s*\)/.exec(css);
+  assert.ok(decl, "app/globals.css no longer declares --prose as a text/muted color-mix");
+  return Number(decl[1]) / 100;
+})();
 
 const themeNames = Object.keys(THEMES) as ThemeName[];
 
@@ -81,15 +92,21 @@ for (const name of themeNames) {
   });
 
   /**
-   * Every background `--muted` is painted on. The tint is the pill/chip
-   * treatment used across the landing and comparison pages
-   * (`color-mix(in srgb, var(--primary) 10%, transparent)` over the page).
+   * Every background a text token is painted on. The two tints are the
+   * pill/chip treatment used across the landing and comparison pages
+   * (`color-mix(in srgb, var(--primary) N%, transparent)`), which lands on
+   * whatever is behind it — the page on the landing hero, a card everywhere
+   * else. The tint over `--surface` is the lightest background in the app and
+   * therefore the one that decides every threshold below; it is also the one
+   * that was missing here, which is how `--muted` on a tinted card sat at
+   * 4.23:1 in three themes with this suite passing.
    */
   const backgrounds = {
     "--bg": theme.bg,
     "--surface": theme.surface,
     "--surface-hover": vars["--surface-hover"] ?? theme.surface,
-    "a 10% primary tint": tint(theme.primary, theme.bg, 0.1),
+    "a 10% primary tint on --bg": mix(theme.primary, theme.bg, 0.1),
+    "a 12% primary tint on --surface": mix(theme.primary, theme.surface, 0.12),
   };
 
   for (const [where, bg] of Object.entries(backgrounds)) {
@@ -102,20 +119,78 @@ for (const name of themeNames) {
     });
   }
 
-  test(`${name}: headings and links clear their thresholds`, () => {
-    // --text carries headings and primary copy; --primary carries links, the
-    // eyebrow labels and button text, all of which are large or bold.
-    const worst = Object.values(backgrounds).reduce(
-      (a, bg) => Math.min(a, contrast(theme.text, bg)),
-      Infinity
-    );
-    assert.ok(worst >= 4.5, `${name}: --text is only ${worst.toFixed(2)}:1 at worst`);
+  const worstOn = (fg: string) =>
+    Object.values(backgrounds).reduce((a, bg) => Math.min(a, contrast(fg, bg)), Infinity);
 
-    const primaryWorst = Object.values(backgrounds).reduce(
-      (a, bg) => Math.min(a, contrast(theme.primary, bg)),
-      Infinity
+  test(`${name}: headings clear their threshold`, () => {
+    // --text carries headings and the emphasis inside body copy, so it is held
+    // to the normal-size bar even though most of what wears it is large.
+    const worst = worstOn(theme.text);
+    assert.ok(worst >= 4.5, `${name}: --text is only ${worst.toFixed(2)}:1 at worst`);
+  });
+
+  /**
+   * --primary is held to the body-text bar, not the large-text one, because
+   * that is how it is actually used: ~225 call sites set it as `color` on
+   * eyebrow labels, step numerals, inline stats and "7-day free trial", nearly
+   * all of them under 18px. It used to clear only 3:1 — 3.86:1 in dusk, 4.08:1
+   * in ocean on a tinted card — and the fix was to move the two colours rather
+   * than to audit 225 call sites (see lib/themes.ts). Holding it here is what
+   * stops the next palette tweak from quietly undoing that.
+   *
+   * --accent stays the lighter tint of the same hue and clears the same bar
+   * with room to spare, so it remains the right pick where brand-coloured text
+   * sits on the lightest surfaces — /privacy's table of contents, for one.
+   */
+  test(`${name}: --primary is safe for text at body size`, () => {
+    const worst = worstOn(theme.primary);
+    assert.ok(
+      worst >= 4.5,
+      `${name}: --primary ${theme.primary} is ${worst.toFixed(2)}:1 at worst, under the 4.5:1 the ~225 places that use it as a text colour need. Raise the lightness, keep the hue.`
     );
-    assert.ok(primaryWorst >= 3, `${name}: --primary is only ${primaryWorst.toFixed(2)}:1 at worst`);
+  });
+
+  test(`${name}: the primary CTA's label survives hover`, () => {
+    // .btn-glow paints --primary-dark on --primary and swaps the fill to
+    // --primary-hover on hover. Only the resting state was ever checked, so
+    // ocean and dusk dropped their button labels to 3.66:1 and 3.45:1 the
+    // moment a cursor touched them.
+    const hover = cssVars(name)["--primary-hover"];
+    assert.ok(hover, `${name}: no --primary-hover in app/globals.css`);
+    const ratio = contrast(vars["--primary-dark"] ?? theme.bg, hover);
+    assert.ok(
+      ratio >= 4.5,
+      `${name}: the button label is ${ratio.toFixed(2)}:1 on --primary-hover ${hover}`
+    );
+  });
+
+  test(`${name}: --accent is safe for brand-coloured text at body size`, () => {
+    const worst = worstOn(theme.accent);
+    assert.ok(
+      worst >= 4.5,
+      `${name}: --accent is ${worst.toFixed(2)}:1 at worst, so inline links wearing it no longer clear 4.5:1`
+    );
+  });
+
+  test(`${name}: legal-page prose sits between muted and text`, () => {
+    // --prose is declared once, in :root, as a mix of two per-theme tokens
+    // (see app/globals.css). That means it can't be checked by reading a hex
+    // out of a theme block — it has to be computed the way the browser
+    // computes it, which is what this does.
+    const prose = mix(theme.text, theme.muted, PROSE_TEXT_SHARE);
+    for (const [where, bg] of Object.entries(backgrounds)) {
+      const ratio = contrast(prose, bg);
+      assert.ok(
+        ratio >= 4.5,
+        `${name}: --prose resolves to ${prose}, which is ${ratio.toFixed(2)}:1 on ${where}`
+      );
+    }
+    // The point of the token is the gap on either side of it: brighter than a
+    // caption, dimmer than a heading. If either end closes it stops earning
+    // its place and one of the two existing tokens should be used instead.
+    const [p, m, t] = [prose, theme.muted, theme.text].map((c) => contrast(c, theme.bg));
+    assert.ok(p > m * 1.15, `${name}: --prose (${p.toFixed(2)}:1) is barely above --muted (${m.toFixed(2)}:1)`);
+    assert.ok(p < t * 0.95, `${name}: --prose (${p.toFixed(2)}:1) has caught up with --text (${t.toFixed(2)}:1)`);
   });
 
   test(`${name}: muted still reads as secondary, not as body`, () => {

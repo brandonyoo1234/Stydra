@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { NavLogo } from "@/components/NavLogo";
 import { S } from "@/lib/theme-tokens";
 
 /**
@@ -80,7 +80,7 @@ export function MarketingNav() {
     <nav style={{ borderBottom: `1px solid ${S.border}` }}>
       <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3.5 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5 py-1.5 no-underline">
-          <Image src="/logo.png" alt="Stydra" width={32} height={32} style={{ borderRadius: 8 }} />
+          <NavLogo size={32} />
           <span className="text-lg font-semibold" style={{ color: S.text }}>Stydra</span>
         </Link>
         {/* `-mr-3` puts the added padding back into the container's gutter, so
@@ -210,7 +210,11 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
                 style={{ background: S.surface, border: `1px solid ${S.border}` }}
               >
                 <div className="flex items-baseline gap-3">
-                  <span className="font-display text-sm font-bold" style={{ color: S.primary }}>
+                  {/* --accent, not --primary: this is 14px text on a card, and
+                      --primary only clears 4.5:1 against the page background —
+                      on the lighter --surface it drops to 4.37:1 in dusk. See
+                      the note in tests/theme-contrast.test.ts. */}
+                  <span className="font-display text-sm font-bold" style={{ color: S.accent }}>
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>

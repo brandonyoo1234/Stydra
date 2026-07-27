@@ -199,7 +199,11 @@ export default function VsTurbolearnPage() {
                 style={{ background: S.surface, border: `1px solid ${S.border}` }}
               >
                 <div className="flex items-baseline gap-3">
-                  <span className="font-display text-sm font-bold" style={{ color: S.primary }}>
+                  {/* --accent, not --primary: this is 14px text on a card, and
+                      --primary only clears 4.5:1 against the page background —
+                      on the lighter --surface it drops to 4.37:1 in dusk. See
+                      the note in tests/theme-contrast.test.ts. */}
+                  <span className="font-display text-sm font-bold" style={{ color: S.accent }}>
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>

@@ -1,6 +1,7 @@
 import Link from "next/link";
-import Image from "next/image";
+import { NavLogo } from "@/components/NavLogo";
 import { CopyEmail } from "@/components/CopyEmail";
+import { S } from "@/lib/theme-tokens";
 
 export const metadata = {
   // Bare title: the root layout appends " · Stydra" via its title template.
@@ -11,15 +12,15 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <div style={{ background: "#0A1510", color: "#F0FDF4", minHeight: "100vh", fontFamily: "var(--font-geist-sans), -apple-system, sans-serif" }}>
+    <div style={{ background: S.bg, color: S.text, minHeight: "100vh", fontFamily: "var(--font-geist-sans), -apple-system, sans-serif" }}>
       {/* Nav */}
-      <nav style={{ borderBottom: "1px solid #1E3028" }}>
+      <nav style={{ borderBottom: `1px solid ${S.border}` }}>
         <div style={{ maxWidth: 800, margin: "0 auto", padding: "20px 24px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
-            <Image src="/logo.png" alt="Stydra" width={32} height={32} style={{ borderRadius: 8 }} />
-            <span style={{ fontSize: 18, fontWeight: 600, color: "#F0FDF4" }}>Stydra</span>
+            <NavLogo size={32} />
+            <span style={{ fontSize: 18, fontWeight: 600, color: S.text }}>Stydra</span>
           </Link>
-          <Link href="/" style={{ fontSize: 13, color: "#5B9572", textDecoration: "none" }}>← Back to home</Link>
+          <Link href="/" style={{ fontSize: 13, color: S.muted, textDecoration: "none" }}>← Back to home</Link>
         </div>
       </nav>
 
@@ -37,15 +38,15 @@ export default function TermsPage() {
             marginBottom: 16,
             fontWeight: 500,
           }}>Legal</div>
-          <h1 style={{ fontSize: 36, fontWeight: 700, color: "#F0FDF4", marginBottom: 12, lineHeight: 1.2 }}>
+          <h1 style={{ fontSize: 36, fontWeight: 700, color: S.text, marginBottom: 12, lineHeight: 1.2 }}>
             Terms of Service
           </h1>
-          <p style={{ color: "#5B9572", fontSize: 14 }}>
-            Last updated: <strong style={{ color: "#86EFAC" }}>July 28, 2026</strong>
+          <p style={{ color: S.muted, fontSize: 14 }}>
+            Last updated: <strong style={{ color: S.accent }}>July 28, 2026</strong>
           </p>
         </div>
 
-        <div style={{ fontSize: 15, lineHeight: 1.8, color: "#CBD5E1" }}>
+        <div style={{ fontSize: 15, lineHeight: 1.8, color: S.prose }}>
 
           <Section title="1. Acceptance of Terms">
             <p>By accessing or using Stydra (&ldquo;the Service&rdquo;), you agree to be bound by these Terms of Service (&ldquo;Terms&rdquo;). If you do not agree to these Terms, do not use the Service.</p>
@@ -76,24 +77,24 @@ export default function TermsPage() {
             <ul>
               <li>Keeping your password secure and confidential</li>
               <li>All activity that occurs under your account</li>
-              <li>Notifying us immediately of any unauthorised use at <CopyEmail style={{ color: "#86EFAC" }} /></li>
+              <li>Notifying us immediately of any unauthorised use at <CopyEmail style={{ color: S.accent }} /></li>
             </ul>
             <p>You may not share your account with others or create multiple accounts to circumvent plan limits. We reserve the right to suspend or terminate accounts that violate these Terms.</p>
           </Section>
 
           <Section title="5. Subscriptions and Payments">
             <p>Stydra offers the following plans:</p>
-            <div style={{ background: "#111D16", border: "1px solid #1E3028", borderRadius: 16, padding: "20px 24px", margin: "16px 0" }}>
+            <div style={{ background: S.surface, border: `1px solid ${S.border}`, borderRadius: 16, padding: "20px 24px", margin: "16px 0" }}>
               <PlanRow name="Free" price="$0 / month" features="3 packs/month, 10 cards per pack, quizzes, sharing, 5 problem solves/month" />
               <PlanRow name="Pro" price="$7.99 / month" features="Unlimited packs, 25 cards per pack, AI tutor, deep dives, 40 problem solves/month" />
               <PlanRow name="Max" price="$24.99 / month" features="Unlimited packs and cards, all Pro features, podcast generation (7/month)" last />
             </div>
-            <p><strong style={{ color: "#F0FDF4" }}>Fair use:</strong> &ldquo;Unlimited&rdquo; plans are subject to reasonable fair-use limits that protect the Service from automated or abusive use. These limits are set well above normal study activity, and ordinary use will not reach them. If you do hit one, you will see a clear message and the limit resets at the start of the next month — contact us if you genuinely need more.</p>
-            <p>Payments are processed securely by <strong style={{ color: "#86EFAC" }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>
-            <p><strong style={{ color: "#F0FDF4" }}>Billing:</strong> Subscriptions are billed monthly on a recurring basis starting from the date of purchase.</p>
-            <p><strong style={{ color: "#F0FDF4" }}>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period. You will continue to have access to paid features until the period ends.</p>
-            <p><strong style={{ color: "#F0FDF4" }}>Refunds:</strong> We offer refunds within 7 days of initial purchase if you are not satisfied with the Service. To request a refund, contact us at <CopyEmail style={{ color: "#86EFAC" }} />. Refunds are not available for renewals after the initial billing period. Korean consumers may also have statutory cancellation rights under the Act on the Consumer Protection in Electronic Commerce.</p>
-            <p><strong style={{ color: "#F0FDF4" }}>Price changes:</strong> We may change subscription prices with 30 days&rsquo; advance notice. Continued use after a price change constitutes acceptance of the new price.</p>
+            <p><strong style={{ color: S.text }}>Fair use:</strong> &ldquo;Unlimited&rdquo; plans are subject to reasonable fair-use limits that protect the Service from automated or abusive use. These limits are set well above normal study activity, and ordinary use will not reach them. If you do hit one, you will see a clear message and the limit resets at the start of the next month — contact us if you genuinely need more.</p>
+            <p>Payments are processed securely by <strong style={{ color: S.accent }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>
+            <p><strong style={{ color: S.text }}>Billing:</strong> Subscriptions are billed monthly on a recurring basis starting from the date of purchase.</p>
+            <p><strong style={{ color: S.text }}>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period. You will continue to have access to paid features until the period ends.</p>
+            <p><strong style={{ color: S.text }}>Refunds:</strong> We offer refunds within 7 days of initial purchase if you are not satisfied with the Service. To request a refund, contact us at <CopyEmail style={{ color: S.accent }} />. Refunds are not available for renewals after the initial billing period. Korean consumers may also have statutory cancellation rights under the Act on the Consumer Protection in Electronic Commerce.</p>
+            <p><strong style={{ color: S.text }}>Price changes:</strong> We may change subscription prices with 30 days&rsquo; advance notice. Continued use after a price change constitutes acceptance of the new price.</p>
           </Section>
 
           <Section title="6. Free Plan Limits">
@@ -115,10 +116,10 @@ export default function TermsPage() {
           </Section>
 
           <Section title="8. Your Content">
-            <p><strong style={{ color: "#F0FDF4" }}>Ownership:</strong> You retain full ownership of any notes, files, images, and other content you upload to Stydra (&ldquo;Your Content&rdquo;).</p>
-            <p><strong style={{ color: "#F0FDF4" }}>Licence to us:</strong> By uploading Your Content, you grant Stydra a limited, non-exclusive, worldwide, royalty-free licence to process, store, and display Your Content solely for the purpose of providing the Service to you. We do not sell or share your content with third parties for advertising purposes.</p>
-            <p><strong style={{ color: "#F0FDF4" }}>Responsibility:</strong> You are solely responsible for ensuring that Your Content does not infringe any third-party rights (including copyright) and does not violate any applicable laws.</p>
-            <p><strong style={{ color: "#F0FDF4" }}>Deletion:</strong> When you delete content or close your account, we will delete Your Content from our servers within 30 days, except where we are legally required to retain it.</p>
+            <p><strong style={{ color: S.text }}>Ownership:</strong> You retain full ownership of any notes, files, images, and other content you upload to Stydra (&ldquo;Your Content&rdquo;).</p>
+            <p><strong style={{ color: S.text }}>Licence to us:</strong> By uploading Your Content, you grant Stydra a limited, non-exclusive, worldwide, royalty-free licence to process, store, and display Your Content solely for the purpose of providing the Service to you. We do not sell or share your content with third parties for advertising purposes.</p>
+            <p><strong style={{ color: S.text }}>Responsibility:</strong> You are solely responsible for ensuring that Your Content does not infringe any third-party rights (including copyright) and does not violate any applicable laws.</p>
+            <p><strong style={{ color: S.text }}>Deletion:</strong> When you delete content or close your account, we will delete Your Content from our servers within 30 days, except where we are legally required to retain it.</p>
           </Section>
 
           <Section title="9. AI-Generated Content Disclaimer">
@@ -132,19 +133,19 @@ export default function TermsPage() {
           </Section>
 
           <Section title="10. Intellectual Property">
-            <p><strong style={{ color: "#F0FDF4" }}>Stydra&rsquo;s IP:</strong> All software, designs, logos, trademarks, and proprietary technology that are part of the Service are owned by Stydra or its licensors. You may not copy, modify, or redistribute any part of the Service without our written permission.</p>
-            <p><strong style={{ color: "#F0FDF4" }}>Feedback:</strong> If you submit feedback or suggestions about the Service, you grant us the right to use that feedback without restriction or compensation to you.</p>
+            <p><strong style={{ color: S.text }}>Stydra&rsquo;s IP:</strong> All software, designs, logos, trademarks, and proprietary technology that are part of the Service are owned by Stydra or its licensors. You may not copy, modify, or redistribute any part of the Service without our written permission.</p>
+            <p><strong style={{ color: S.text }}>Feedback:</strong> If you submit feedback or suggestions about the Service, you grant us the right to use that feedback without restriction or compensation to you.</p>
           </Section>
 
           <Section title="11. Third-Party Services">
             <p>The Service integrates with third-party services including:</p>
             <ul>
-              <li><strong style={{ color: "#86EFAC" }}>Anthropic</strong> — AI model provider (claude.ai/legal)</li>
-              <li><strong style={{ color: "#86EFAC" }}>Supabase</strong> — Database and authentication (supabase.com/terms)</li>
-              <li><strong style={{ color: "#86EFAC" }}>Lemon Squeezy</strong> — Payment processing (lemonsqueezy.com/terms)</li>
-              <li><strong style={{ color: "#86EFAC" }}>Vercel</strong> — Hosting infrastructure (vercel.com/legal/terms)</li>
-              <li><strong style={{ color: "#86EFAC" }}>Supadata</strong> — YouTube transcript retrieval, used only when you import a video (supadata.ai/terms)</li>
-              <li><strong style={{ color: "#86EFAC" }}>Resend</strong> — Sending study reminder emails, used only if you turn them on (resend.com/legal/terms-of-service)</li>
+              <li><strong style={{ color: S.accent }}>Anthropic</strong> — AI model provider (claude.ai/legal)</li>
+              <li><strong style={{ color: S.accent }}>Supabase</strong> — Database and authentication (supabase.com/terms)</li>
+              <li><strong style={{ color: S.accent }}>Lemon Squeezy</strong> — Payment processing (lemonsqueezy.com/terms)</li>
+              <li><strong style={{ color: S.accent }}>Vercel</strong> — Hosting infrastructure (vercel.com/legal/terms)</li>
+              <li><strong style={{ color: S.accent }}>Supadata</strong> — YouTube transcript retrieval, used only when you import a video (supadata.ai/terms)</li>
+              <li><strong style={{ color: S.accent }}>Resend</strong> — Sending study reminder emails, used only if you turn them on (resend.com/legal/terms-of-service)</li>
             </ul>
             <p>Text-to-speech is not in this list on purpose: the podcast recap, the tutor&rsquo;s spoken replies and the voice tutor all use the speech engine already built into your browser, so no audio and no text from those features leaves your device.</p>
             <p>Your use of these third-party services is subject to their respective terms. We are not responsible for the practices of these third parties.</p>
@@ -170,14 +171,14 @@ export default function TermsPage() {
           </Section>
 
           <Section title="16. Termination">
-            <p><strong style={{ color: "#F0FDF4" }}>By you:</strong> You may stop using the Service and close your account at any time by contacting us at <CopyEmail style={{ color: "#86EFAC" }} />.</p>
-            <p><strong style={{ color: "#F0FDF4" }}>By us:</strong> We may suspend or terminate your account immediately and without notice if you violate these Terms, engage in fraudulent activity, or if we discontinue the Service. Upon termination, your right to use the Service ceases immediately.</p>
+            <p><strong style={{ color: S.text }}>By you:</strong> You may stop using the Service and close your account at any time by contacting us at <CopyEmail style={{ color: S.accent }} />.</p>
+            <p><strong style={{ color: S.text }}>By us:</strong> We may suspend or terminate your account immediately and without notice if you violate these Terms, engage in fraudulent activity, or if we discontinue the Service. Upon termination, your right to use the Service ceases immediately.</p>
             <p>Sections 8 (Your Content — deletion provisions), 9, 10, 13, 14, 15, and 17 survive termination.</p>
           </Section>
 
           <Section title="17. Governing Law and Disputes">
             <p>These Terms are governed by the laws of the Republic of Korea, without regard to its conflict of law provisions. Korean consumers have rights under Korean consumer protection laws that these Terms do not override.</p>
-            <p>For users outside Korea, we will make reasonable efforts to resolve disputes informally first. Contact us at <CopyEmail style={{ color: "#86EFAC" }} /> and we will try to resolve the issue within 30 days.</p>
+            <p>For users outside Korea, we will make reasonable efforts to resolve disputes informally first. Contact us at <CopyEmail style={{ color: S.accent }} /> and we will try to resolve the issue within 30 days.</p>
             <p>If informal resolution fails, disputes shall be submitted to the competent courts of Seoul, Republic of Korea, except where mandatory local law requires otherwise.</p>
           </Section>
 
@@ -191,19 +192,19 @@ export default function TermsPage() {
 
           <Section title="20. Contact">
             <p>For questions about these Terms, please contact us:</p>
-            <div style={{ background: "#111D16", border: "1px solid #1E3028", borderRadius: 12, padding: "16px 20px", marginTop: 12 }}>
-              <p style={{ margin: 0, color: "#F0FDF4" }}><strong>Stydra</strong></p>
-              <CopyEmail style={{ display: "block", margin: "4px 0 0", color: "#86EFAC" }} />
-              <p style={{ margin: "4px 0 0", color: "#5B9572" }}>Seoul, Republic of Korea</p>
+            <div style={{ background: S.surface, border: `1px solid ${S.border}`, borderRadius: 12, padding: "16px 20px", marginTop: 12 }}>
+              <p style={{ margin: 0, color: S.text }}><strong>Stydra</strong></p>
+              <CopyEmail style={{ display: "block", margin: "4px 0 0", color: S.accent }} />
+              <p style={{ margin: "4px 0 0", color: S.muted }}>Seoul, Republic of Korea</p>
             </div>
           </Section>
 
         </div>
 
         {/* Footer links */}
-        <div style={{ marginTop: 64, paddingTop: 32, borderTop: "1px solid #1E3028", display: "flex", gap: 24, flexWrap: "wrap" }}>
-          <Link href="/privacy" style={{ fontSize: 13, color: "#5B9572", textDecoration: "none" }}>Privacy Policy</Link>
-          <Link href="/" style={{ fontSize: 13, color: "#5B9572", textDecoration: "none" }}>Back to Stydra</Link>
+        <div style={{ marginTop: 64, paddingTop: 32, borderTop: `1px solid ${S.border}`, display: "flex", gap: 24, flexWrap: "wrap" }}>
+          <Link href="/privacy" style={{ fontSize: 13, color: S.muted, textDecoration: "none" }}>Privacy Policy</Link>
+          <Link href="/" style={{ fontSize: 13, color: S.muted, textDecoration: "none" }}>Back to Stydra</Link>
         </div>
       </main>
     </div>
@@ -213,7 +214,7 @@ export default function TermsPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section style={{ marginBottom: 40 }}>
-      <h2 style={{ fontSize: 18, fontWeight: 600, color: "#F0FDF4", marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid #1E3028" }}>
+      <h2 style={{ fontSize: 18, fontWeight: 600, color: S.text, marginBottom: 12, paddingBottom: 8, borderBottom: `1px solid ${S.border}` }}>
         {title}
       </h2>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -231,14 +232,14 @@ function PlanRow({ name, price, features, last = false }: { name: string; price:
       gap: 16,
       paddingBottom: last ? 0 : 14,
       marginBottom: last ? 0 : 14,
-      borderBottom: last ? "none" : "1px solid #1E3028",
+      borderBottom: last ? "none" : `1px solid ${S.border}`,
     }}>
       <div style={{ minWidth: 56 }}>
         <span style={{ fontSize: 12, fontWeight: 600, color: "var(--primary)", background: "color-mix(in srgb, var(--primary) 10%, transparent)", padding: "2px 8px", borderRadius: 99 }}>{name}</span>
       </div>
       <div>
-        <p style={{ margin: 0, color: "#F0FDF4", fontWeight: 600, fontSize: 14 }}>{price}</p>
-        <p style={{ margin: "2px 0 0", color: "#5B9572", fontSize: 13 }}>{features}</p>
+        <p style={{ margin: 0, color: S.text, fontWeight: 600, fontSize: 14 }}>{price}</p>
+        <p style={{ margin: "2px 0 0", color: S.muted, fontSize: 13 }}>{features}</p>
       </div>
     </div>
   );
