@@ -47,6 +47,7 @@ function FlashcardItem({
   progress?: CardProgress;
 }) {
   const [flipped, setFlipped] = useState(false);
+  const { t } = useI18n();
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={() => setFlipped((p) => !p)}
@@ -55,15 +56,15 @@ function FlashcardItem({
           style={{ border: `1px solid ${S.border}` }}>
           <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden]"
             style={{ background: S.surface }}>
-            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
+            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.question")}</span>
             <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
-            <span className="text-xs" style={{ color: S.muted }}>Click to reveal answer</span>
+            <span className="text-xs" style={{ color: S.muted }}>{t("pack.clickToReveal")}</span>
           </div>
           <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
+            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.answer")}</span>
             <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
-            <span className="text-xs" style={{ color: S.muted }}>Rate how well you knew this</span>
+            <span className="text-xs" style={{ color: S.muted }}>{t("pack.rateHowWell")}</span>
           </div>
         </div>
       </button>
@@ -71,20 +72,22 @@ function FlashcardItem({
         <div className="flex gap-2">
           <button onClick={() => { onRate(index, "hard"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
-            style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>Hard</button>
+            style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")}</button>
           <button onClick={() => { onRate(index, "medium"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
-            style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>Medium</button>
+            style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>{t("pack.medium")}</button>
           <button onClick={() => { onRate(index, "easy"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
-            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>Easy</button>
+            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")}</button>
         </div>
       )}
       {progress && !flipped && (
         <p className="text-xs text-center" style={{ color: S.muted }}>
-          Last rated:{" "}
+          {t("pack.lastRated")}{" "}
           <span style={{ color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171" }}>
-            {progress.ease}
+            {/* progress.ease is the raw "easy"/"medium"/"hard" enum — map it
+                back through the dictionary rather than printing it. */}
+            {t(`pack.${progress.ease}`)}
           </span>
         </p>
       )}
@@ -382,40 +385,42 @@ function RecallMode({
           /* ── Recall summary ── */
           <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
             <div className="text-5xl mb-3">🧠</div>
-            <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>Recall complete</h2>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>You recalled {tally.correct} of {total} from memory.</p>
+            <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.recallComplete")}</h2>
+            <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.recalledFromMemory", { correct: tally.correct, total })}</p>
             <div className="mt-6 grid grid-cols-3 gap-3">
               <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="text-2xl font-bold" style={{ color: S.primary }}>{tally.correct}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>Correct</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.correct")}</p>
               </div>
               <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p className="text-2xl font-bold" style={{ color: "#F59E0B" }}>{tally.partial}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>Almost</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.almost")}</p>
               </div>
               <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <p className="text-2xl font-bold" style={{ color: "#F87171" }}>{tally.incorrect}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>Missed</p>
+                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.missed")}</p>
               </div>
             </div>
             {tally.incorrect + tally.partial > 0 ? (
               <p className="mt-5 text-sm" style={{ color: S.muted }}>
-                {tally.incorrect + tally.partial} card{tally.incorrect + tally.partial === 1 ? "" : "s"} to revisit — they&rsquo;re marked for spaced repetition.
+                {tally.incorrect + tally.partial === 1
+                  ? t("pack.cardsToRevisitOne")
+                  : t("pack.cardsToRevisit", { count: tally.incorrect + tally.partial })}
               </p>
             ) : (
-              <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>Flawless recall — you knew every card cold. 🔥</p>
+              <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>{t("pack.flawlessRecall")}</p>
             )}
             <div className="mt-7 flex gap-3 justify-center">
               <button onClick={restart} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}>Recall again</button>
+                style={{ background: S.primary, color: S.primaryDark }}>{t("pack.recallAgain")}</button>
               <button onClick={onExit} className="rounded-full px-6 py-3 text-sm font-medium transition"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>Done</button>
+                style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.done")}</button>
             </div>
           </div>
         ) : (
           <div key={current} className="w-full max-w-xl" style={{ animation: "splashRise 0.3s ease both" }}>
             <div className="rounded-2xl p-6 sm:p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Recall this</span>
+              <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.recallThis")}</span>
               <p className="mt-2 text-lg sm:text-xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
             </div>
 
@@ -884,7 +889,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 
             {shareUrl && !editMode && (
               <div className="mb-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>Share link</p>
+                <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{t("pack.shareLink")}</p>
                 <p className="text-sm break-all" style={{ color: S.accent }}>{shareUrl}</p>
               </div>
             )}
@@ -894,15 +899,19 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
               <div className="mb-6 rounded-2xl p-5 space-y-3" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-semibold" style={{ color: S.text }}>Invite collaborators</p>
+                    <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pack.inviteCollaborators")}</p>
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-                      {memberCount > 0 ? `${memberCount} member${memberCount !== 1 ? "s" : ""} studying this pack` : "Share this pack with friends or classmates"}
+                      {memberCount === 0
+                        ? t("pack.inviteBlurb")
+                        : memberCount === 1
+                          ? t("pack.membersStudyingOne")
+                          : t("pack.membersStudying", { count: memberCount })}
                     </p>
                   </div>
                   {memberCount > 0 && (
                     <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      👥 {memberCount} joined
+                      👥 {t("pack.joinedCount", { count: memberCount })}
                     </div>
                   )}
                 </div>
@@ -911,7 +920,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                   <button onClick={generateInviteLink} disabled={inviteLoading}
                     className="w-full rounded-xl py-2.5 text-sm font-medium transition disabled:opacity-50"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {inviteLoading ? "Generating..." : "Generate invite link"}
+                    {inviteLoading ? t("pack.generating") : t("pack.generateInviteLink")}
                   </button>
                 ) : (
                   <div className="space-y-2">
@@ -922,15 +931,15 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                       <button onClick={copyInviteLink}
                         className="flex-1 rounded-xl py-2.5 text-sm font-medium transition"
                         style={{ background: inviteCopied ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.primary, color: inviteCopied ? S.primary : S.primaryDark, border: inviteCopied ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
-                        {inviteCopied ? "✓ Copied!" : "Copy link"}
+                        {inviteCopied ? `✓ ${t("pack.copied")}` : t("pack.copyLink")}
                       </button>
                       <button onClick={generateInviteLink}
                         className="rounded-xl px-4 py-2.5 text-sm transition"
                         style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                        New link
+                        {t("pack.newLink")}
                       </button>
                     </div>
-                    <p className="text-xs" style={{ color: S.muted }}>Link expires in 7 days</p>
+                    <p className="text-xs" style={{ color: S.muted }}>{t("pack.linkExpires")}</p>
                   </div>
                 )}
               </div>
@@ -1023,12 +1032,12 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                       <div key={i} className="rounded-2xl p-4 space-y-2" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                         <textarea value={card.question}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
-                          placeholder="Question"
+                          placeholder={t("pack.question")}
                           className="w-full text-sm font-medium bg-transparent rounded-xl p-2 outline-none resize-none"
                           style={{ color: S.text, border: `1px solid ${S.border}` }} rows={2} />
                         <textarea value={card.answer}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], answer: e.target.value }; setFlashcards(u); }}
-                          placeholder="Answer"
+                          placeholder={t("pack.answer")}
                           className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
                       </div>
@@ -1139,7 +1148,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                       <div className="flex items-center gap-3 py-4">
                         <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"
                           style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
-                        <p className="text-sm" style={{ color: S.muted }}>Creating your personalised plan...</p>
+                        <p className="text-sm" style={{ color: S.muted }}>{t("pack.creatingPlan")}</p>
                       </div>
                     )}
 
@@ -1150,7 +1159,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
                         <button onClick={generateStudyPlan}
                           className="mt-4 text-xs transition"
                           style={{ color: S.muted }}>
-                          ↺ Regenerate
+                          {t("pack.regenerate")}
                         </button>
                       </div>
                     )}
@@ -1161,10 +1170,10 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 
             {studyGuide.length === 0 && keyConcepts.length === 0 && flashcards.length === 0 && (
               <div className="text-center mt-16">
-                <p style={{ color: S.muted }}>This pack was created before study guides were added.</p>
+                <p style={{ color: S.muted }}>{t("pack.noStudyGuide")}</p>
                 <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Create new pack
+                  {t("pack.createNewPack")}
                 </Link>
               </div>
             )}
