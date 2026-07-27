@@ -1,0 +1,82 @@
+/**
+ * What a failed sign-in or signup says to the person trying to get in.
+ *
+ * This is the narrowest point in the whole funnel. Everyone who reaches the
+ * product goes through /auth exactly once, and every one of them who fails to
+ * get through is worth more than a page view — they were already convinced.
+ * Until now what they read was whatever Supabase's API happened to say, which
+ * is written for the developer integrating it and shipped in English no matter
+ * which of the nine languages the rest of the screen is in: "Invalid login
+ * credentials", "Password should be at least 6 characters",
+ * "AuthApiError: Database error saving new user".
+ *
+ * Supabase does give us something better to work with. Every error from the
+ * auth API carries a stable machine-readable `code`, and the handful that
+ * students actually hit are worth naming properly: a typo'd password, an
+ * unconfirmed email, an address that already has an account. Each of those has
+ * a *different next action*, and the difference is the entire value of the
+ * message.
+ *
+ * Unlike `apiErrorMessage`, an unrecognised failure does NOT fall through to
+ * the upstream sentence. There the English fallback is a sentence we wrote for
+ * students; here it's a sentence somebody else wrote for us, and it can name
+ * internals. An unknown code gets the generic string, and the real error goes
+ * to the console.
+ */
+
+/**
+ * Supabase auth codes worth explaining, and the key that explains them.
+ *
+ * Only the ones this screen can actually produce — it does email/password and
+ * Google, no phone, no MFA, no SSO. An unlisted code isn't a bug; it means
+ * nothing better than the generic sentence had been written for it yet.
+ *
+ * The strings are checked against Supabase's own `ErrorCode` union in
+ * tests/auth-errors.test.ts, because a typo here fails silently and forever:
+ * the code simply never matches and the student keeps getting the generic
+ * message they were getting before.
+ */
+export const AUTH_CODE_KEYS: Record<string, string> = {
+  // Sign-in. The common one by a wide margin, and the one where the old
+  // message was actively unhelpful: "Invalid login credentials" doesn't tell
+  // someone whose account exists under a different address what to do next.
+  invalid_credentials: "auth.errInvalidLogin",
+  email_not_confirmed: "auth.errUnconfirmed",
+  user_banned: "auth.errBanned",
+
+  // Signup. `email_exists` and `user_already_exists` are the same event from
+  // two different endpoints.
+  user_already_exists: "auth.errEmailTaken",
+  email_exists: "auth.errEmailTaken",
+  weak_password: "auth.errWeakPassword",
+  email_address_invalid: "auth.errBadEmail",
+  signup_disabled: "auth.errSignupsOff",
+  email_provider_disabled: "auth.errSignupsOff",
+
+  // Google. Both mean the provider isn't usable right now, which is our
+  // problem — so the message points at the way in that still works.
+  provider_disabled: "auth.errGoogleOff",
+  oauth_provider_not_supported: "auth.errGoogleOff",
+
+  // Too fast. The email one is separate because the wait is minutes, not
+  // seconds, and telling someone to "try again in a moment" when the real
+  // answer is five minutes just gets them to try again and fail again.
+  over_request_rate_limit: "auth.errTooMany",
+  over_email_send_rate_limit: "auth.errTooManyEmails",
+
+  request_timeout: "auth.errTimeout",
+};
+
+/**
+ * The message to show for a failed auth call.
+ *
+ * Takes `unknown` rather than `AuthError` because it's called from a catch:
+ * the value might be a native TypeError from a dropped connection, and that
+ * has to reach the generic sentence rather than put "Failed to fetch" in front
+ * of someone mid-signup.
+ */
+export function authErrorMessage(err: unknown, t: (key: string) => string): string {
+  const code = (err as { code?: unknown } | null | undefined)?.code;
+  const key = typeof code === "string" ? AUTH_CODE_KEYS[code] : undefined;
+  return t(key ?? "auth.genericError");
+}

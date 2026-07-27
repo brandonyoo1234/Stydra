@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { safeInternalPath } from "@/lib/safe-path";
+import { authErrorMessage } from "@/lib/auth-errors";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -57,7 +58,8 @@ function AuthForm() {
       if (oauthError) throw oauthError;
       // On success the browser navigates to Google — no state to reset.
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("auth.genericError"));
+      console.error("[auth] google sign-in failed:", err);
+      setError(authErrorMessage(err, t));
       setLoading(null);
     }
   }
@@ -87,7 +89,12 @@ function AuthForm() {
         router.push(redirect ?? "/onboarding");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("auth.genericError"));
+      // Supabase's own sentence used to go straight on screen. It is written
+      // for whoever integrated the SDK, not for the student, and it arrives in
+      // English on a page that ships in nine languages — at the one gate every
+      // customer passes through exactly once. See lib/auth-errors.ts.
+      console.error(`[auth] ${action} failed:`, err);
+      setError(authErrorMessage(err, t));
     } finally {
       setLoading(null);
     }
