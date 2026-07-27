@@ -1,0 +1,171 @@
+/**
+ * Plan gates and quotas, against a stub PostgREST.
+ *
+ * The helpers build a real supabase-js client from NEXT_PUBLIC_SUPABASE_URL, so
+ * pointing that at a local server exercises the query they actually send — the
+ * decision itself, not a mock of it.
+ *
+ * The case worth keeping honest is the outage: supabase-js does not throw on a
+ * failed query, it returns { data: null, error }. Reading that as "free" locks
+ * subscribers out of what they pay for and charges them a quota they never used.
+ */
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+
+/** What the stub answers with next. */
+let plan: string | null = "free";
+let usageCount = 0;
+let mode: "ok" | "outage" | "no-rows" = "ok";
+let lastPath = "";
+let lastAuth = "";
+
+const server: Server = createServer((req, res) => {
+  lastPath = req.url ?? "";
+  lastAuth = req.headers.authorization ?? "";
+
+  if (mode === "outage") {
+    res.writeHead(500, { "Content-Type": "application/json" });
+    res.end('{"message":"boom"}');
+    return;
+  }
+  if (mode === "no-rows") {
+    // What PostgREST answers when .single() matches nothing.
+    res.writeHead(406, { "Content-Type": "application/json" });
+    res.end('{"code":"PGRST116","message":"JSON object requested, multiple (or no) rows returned"}');
+    return;
+  }
+  if (lastPath.includes("api_usage")) {
+    // An exact head-count: PostgREST puts the total in Content-Range.
+    res.writeHead(200, { "Content-Type": "application/json", "Content-Range": `0-0/${usageCount}` });
+    res.end("[]");
+    return;
+  }
+  res.writeHead(200, { "Content-Type": "application/vnd.pgrst.object+json" });
+  res.end(JSON.stringify(plan === null ? {} : { plan }));
+});
+
+type Limiter = typeof import("../lib/rate-limit");
+let enforceProFeature: Limiter["enforceProFeature"];
+let enforceGenerateQuota: Limiter["enforceGenerateQuota"];
+let enforceSolveQuota: Limiter["enforceSolveQuota"];
+
+before(async () => {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  // Set before the import: the module reads these when it builds a client.
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "stub-key";
+  ({ enforceProFeature, enforceGenerateQuota, enforceSolveQuota } = await import("../lib/rate-limit"));
+});
+
+after(() => server.close());
+
+const withToken = () =>
+  new Request("http://localhost/api/chat", {
+    method: "POST",
+    headers: { Authorization: "Bearer stub-jwt" },
+  });
+
+function reset() {
+  plan = "free";
+  usageCount = 0;
+  mode = "ok";
+}
+
+test("a free account is refused a Pro feature", async () => {
+  reset();
+  const res = await enforceProFeature(withToken(), "user-1", "tutor");
+  assert.equal(res?.status, 403);
+  const body = await res!.json();
+  assert.equal(body.code, "pro_required");
+  assert.equal(body.vars.feature, "tutor");
+  assert.ok(typeof body.error === "string" && body.error.length > 10);
+});
+
+test("the plan is read as the caller, scoped to their own row", async () => {
+  reset();
+  await enforceProFeature(withToken(), "user-1", "tutor");
+  assert.match(lastPath, /profiles/);
+  assert.match(lastPath, /plan/);
+  assert.match(lastPath, /user-1/);
+  // Never the service role: RLS has to be the thing enforcing the scope.
+  assert.equal(lastAuth, "Bearer stub-jwt");
+});
+
+test("paying plans pass through", async () => {
+  for (const paid of ["pro", "max"]) {
+    reset();
+    plan = paid;
+    assert.equal(await enforceProFeature(withToken(), "user-1", "deepdive"), null);
+  }
+});
+
+test("a profile row with no plan reads as free", async () => {
+  reset();
+  plan = null;
+  assert.equal((await enforceProFeature(withToken(), "user-1", "podcast"))?.status, 403);
+});
+
+test("no profile row at all reads as free, not as an outage", async () => {
+  reset();
+  mode = "no-rows";
+  assert.equal((await enforceProFeature(withToken(), "user-1", "tutor"))?.status, 403);
+});
+
+test("an unreadable plan fails open rather than locking a subscriber out", async () => {
+  reset();
+  mode = "outage";
+  assert.equal(await enforceProFeature(withToken(), "user-1", "tutor"), null);
+});
+
+test("a request with no bearer token is left to requireAuth", async () => {
+  reset();
+  const anonymous = new Request("http://localhost/api/chat", { method: "POST" });
+  assert.equal(await enforceProFeature(anonymous, "user-1", "tutor"), null);
+});
+
+test("the free pack quota applies at the limit, not before", async () => {
+  reset();
+  usageCount = 2;
+  assert.equal(await enforceGenerateQuota(withToken(), "user-1"), null);
+
+  usageCount = 3; // PLAN_PACK_QUOTA.free
+  const res = await enforceGenerateQuota(withToken(), "user-1");
+  assert.equal(res?.status, 403);
+  const body = await res!.json();
+  assert.equal(body.code, "quota_packs_free");
+  assert.equal(body.vars.quota, 3);
+});
+
+test("Pro has no pack quota", async () => {
+  reset();
+  plan = "pro";
+  usageCount = 999;
+  assert.equal(await enforceGenerateQuota(withToken(), "user-1"), null);
+});
+
+test("an unreadable plan never charges a quota", async () => {
+  reset();
+  usageCount = 999;
+  mode = "outage";
+  assert.equal(await enforceGenerateQuota(withToken(), "user-1"), null);
+});
+
+test("the solve quota tells free and Pro users different things", async () => {
+  reset();
+  usageCount = 5; // PLAN_SOLVE_QUOTA.free
+  const free = await enforceSolveQuota(withToken(), "user-1");
+  assert.equal((await free!.json()).code, "quota_solve_free");
+
+  reset();
+  plan = "pro";
+  usageCount = 40; // PLAN_SOLVE_QUOTA.pro
+  const pro = await enforceSolveQuota(withToken(), "user-1");
+  assert.equal((await pro!.json()).code, "quota_solve_plan");
+
+  reset();
+  plan = "max";
+  usageCount = 9999;
+  assert.equal(await enforceSolveQuota(withToken(), "user-1"), null);
+});

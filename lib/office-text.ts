@@ -87,9 +87,16 @@ function readZip(buf: Buffer): Map<string, () => Buffer> {
       const lExtraLen = buf.readUInt16LE(localOffset + 28);
       const start = localOffset + 30 + lNameLen + lExtraLen;
       const raw = buf.subarray(start, start + compressedSize);
+      // Spent budget is the same answer as a bomb, and it has to be checked
+      // before zlib sees it: maxOutputLength rejects 0 with a RangeError, which
+      // would surface as an unexplained 500 instead of "this file is too large".
+      if (budget <= 0) throw new ArchiveTooLargeError();
       let out: Buffer;
       if (method === 0) {
-        out = Buffer.from(raw); // stored — can't exceed the file itself
+        // Stored can't exceed the file itself, but it still spends the budget,
+        // so it can't be allowed to overdraw it either.
+        if (raw.length > budget) throw new ArchiveTooLargeError();
+        out = Buffer.from(raw);
       } else if (method === 8) {
         // zlib throws ERR_BUFFER_TOO_LARGE the moment output passes the limit,
         // so a bomb costs `budget` bytes rather than everything it wanted.
