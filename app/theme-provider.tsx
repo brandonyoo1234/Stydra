@@ -45,6 +45,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     try {
       const saved = localStorage.getItem("stydra-theme") as ThemeName | null;
       if (saved && THEMES[saved]) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- restores localStorage once on mount; the server has no theme to render
         setThemeState(saved);
         document.documentElement.setAttribute("data-theme", saved);
         applyFavicon(saved);

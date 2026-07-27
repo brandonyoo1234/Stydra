@@ -61,6 +61,7 @@ export default function LiveNotesPage() {
 
   useEffect(() => {
     if (!speechRecognitionSupported()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot browser capability check; can't run during render without a hydration mismatch
       setSupported(false);
     }
     // A lecture is 50 minutes of unrepeatable audio; a refresh or a crashed tab

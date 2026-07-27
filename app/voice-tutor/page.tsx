@@ -232,6 +232,7 @@ function VoiceTutorInner() {
   // on a live "Listening…"/"Thinking…" status mid-session.
   useEffect(() => {
     if (active || phase !== "idle") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- re-derives the idle prompt after LanguageProvider reads the saved locale
     setStatusText(isLectureMode ? t("voiceTutor.startingLecture") : t("voiceTutor.tapToStart"));
   }, [t, isLectureMode, active, phase]);
 
@@ -343,6 +344,7 @@ function VoiceTutorInner() {
     const pack = packs.find((p) => p.id === Number(urlPackId));
     if (!pack) return;
     lectureStartedRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- guarded by a ref so it starts the lecture exactly once
     setActive(true);
     // Build lecture intro message
     const topics = pack.flashcards.slice(0, 8).map((c) => c.question).join(", ");

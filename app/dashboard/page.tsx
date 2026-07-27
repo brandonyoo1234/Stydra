@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 // Aliased: this file already has a local saveExamDate for the UI flow.
 import { saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
 import { fetchAllRows } from "@/lib/paged";
 import { getStreak } from "@/lib/streak";
@@ -45,7 +45,6 @@ type CardProgress = {
 export default function Dashboard() {
   const { t } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
-  const [filtered, setFiltered] = useState<Pack[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [examDates, setExamDates] = useState<ExamDate[]>([]);
@@ -109,7 +108,6 @@ export default function Dashboard() {
       ]);
 
       setPacks(packsRes.data ?? []);
-      setFiltered(packsRes.data ?? []);
       setExamDates(examRes.data ?? []);
       setCardProgress(progressRes.rows);
       setStreak(streakVal ?? 0);
@@ -148,12 +146,12 @@ export default function Dashboard() {
     loadAll();
   }, []);
 
-  useEffect(() => {
-    if (!search.trim()) {
-      setFiltered(packs);
-    } else {
-      setFiltered(packs.filter((p) => p.title.toLowerCase().includes(search.toLowerCase())));
-    }
+  // Derived, not stored. Mirroring this into state meant every keystroke
+  // rendered the old list once before the effect corrected it.
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return packs;
+    return packs.filter((p) => p.title.toLowerCase().includes(q));
   }, [search, packs]);
 
   async function saveExamDate(packId: number) {

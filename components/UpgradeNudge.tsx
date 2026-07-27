@@ -35,6 +35,7 @@ export default function UpgradeNudge({ plan, packsCount, checkoutUrl, threshold 
     if (plan !== "free" || packsCount < threshold) return;
     try {
       const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the dismissal from localStorage once; hidden until then by design
       if (Date.now() - dismissedAt > SNOOZE_MS) setHidden(false);
     } catch {
       setHidden(false);

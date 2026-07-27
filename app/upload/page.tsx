@@ -83,6 +83,7 @@ export default function UploadPage() {
     try {
       const sample = sessionStorage.getItem("stydra-sample-notes");
       if (sample) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot sessionStorage handoff from onboarding
         setNotes(sample);
         setMode("text");
         sessionStorage.removeItem("stydra-sample-notes");

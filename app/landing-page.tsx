@@ -18,6 +18,7 @@ import { localDateKey } from "@/lib/dates";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import UpgradeNudge from "@/components/UpgradeNudge";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { useIsMobile } from "@/lib/use-is-mobile";
 import { readProfile } from "@/lib/profile";
 import { fetchAllRows } from "@/lib/paged";
 import {
@@ -52,18 +53,6 @@ import {
 // Tinted fills derived from the active theme — keeps every theme coherent
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
-
-// ── MOBILE DETECT ─────────────────────────────────────────────────
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-  return isMobile;
-}
 
 // ── SCROLLED (for glass nav) ──────────────────────────────────────
 function useScrolled(threshold = 24) {
@@ -101,10 +90,7 @@ function Reveal({
   children: React.ReactNode; delay?: number; y?: number; className?: string;
 }) {
   const { ref, visible } = useScrollReveal();
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    setIsMobile(window.innerWidth < 768);
-  }, []);
+  const isMobile = useIsMobile();
   if (isMobile) return <div className={className}>{children}</div>;
   return (
     <div ref={ref} className={className} style={{
@@ -395,6 +381,7 @@ export default function Home() {
     // data so the layout can be inspected without auth (stripped from prod builds).
     if (process.env.NODE_ENV === "development" &&
         typeof window !== "undefined" && new URLSearchParams(window.location.search).has("mockhome")) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- dev-only preview seed, stripped from prod builds
       setLoggedIn(true); setUsername("Brandon"); setPlan("pro");
       setStreak(12); setDueCount(16); setReviewedToday(4); setPacksCount(8); setTotalCards(214);
       setLastPack({ id: 1, title: "Organic Chemistry — Ch. 4 Substitution", cards: 25 });

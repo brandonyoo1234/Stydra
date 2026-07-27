@@ -40,6 +40,7 @@ export function InstallPrompt() {
     if (!mobile) return;
 
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot user-agent check; navigator does not exist on the server
     setIsIOS(ios);
 
     if (ios) {
