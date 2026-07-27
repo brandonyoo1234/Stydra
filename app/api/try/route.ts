@@ -10,6 +10,14 @@
  *   - It FAILS CLOSED. Every other route in this app fails open so a limiter
  *     hiccup never blocks a paying customer; here the opposite is correct —
  *     an unmetered public AI endpoint is a billing incident waiting to happen.
+ *
+ * The attempt is logged BEFORE the model call, so a crash mid-generation still
+ * counts — otherwise the cap is trivially bypassed by hanging up early. But it
+ * is refunded on the paths where we know for certain nothing was spent: a
+ * rejected body, a missing key, an upstream that refused the request. Those
+ * cost Anthropic nothing, so charging a visitor's 1-of-3 for them only ever
+ * burns a real person's demo. There's no exploit in it either — to move the
+ * counter back you have to make requests that cost us nothing to begin with.
  */
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "crypto";
@@ -50,7 +58,7 @@ function hashIp(ip: string): string {
   return createHash("sha256").update(`${salt}:${ip}`).digest("hex");
 }
 
-type LimitResult = { ok: true } | { ok: false; response: Response };
+type LimitResult = { ok: true; attemptId: number | null } | { ok: false; response: Response };
 
 async function checkAndLogQuota(request: Request): Promise<LimitResult> {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -119,9 +127,15 @@ async function checkAndLogQuota(request: Request): Promise<LimitResult> {
     // failed would leave the demo uncapped for this IP and globally, on the one
     // endpoint that spends tokens with no account behind it. Throw to the catch
     // below and refuse, the same as an unreadable count.
-    const { error: logErr } = await supabase.from("anon_try_usage").insert({ ip_hash: ipHash });
+    const { data: logged, error: logErr } = await supabase
+      .from("anon_try_usage")
+      .insert({ ip_hash: ipHash })
+      .select("id");
     if (logErr) throw logErr;
-    return { ok: true };
+    // The id is what makes a refund possible. If the insert somehow came back
+    // without one the attempt still counted — that's the safe direction.
+    const id = logged?.[0]?.id;
+    return { ok: true, attemptId: typeof id === "number" ? id : null };
   } catch {
     return {
       ok: false,
@@ -133,10 +147,29 @@ async function checkAndLogQuota(request: Request): Promise<LimitResult> {
   }
 }
 
-export async function POST(request: Request) {
-  const quota = await checkAndLogQuota(request);
-  if (!quota.ok) return quota.response;
+/** Give back an attempt that provably spent nothing. Best effort. */
+async function refund(attemptId: number | null): Promise<void> {
+  if (attemptId === null) return;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!serviceKey || !url) return;
 
+  const supabase = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await supabase.from("anon_try_usage").delete().eq("id", attemptId);
+  // Failing to refund is not a failure of the request — the visitor still gets
+  // their error message, just with one demo fewer. Worth knowing about, though:
+  // silently it would look like the cap counting attempts nobody made.
+  if (error) console.error("[try] couldn't refund attempt", attemptId, error);
+}
+
+export async function POST(request: Request) {
+  // Validate before metering. A body we're going to reject costs no tokens, so
+  // it must not cost a demo either — and doing it in this order means the
+  // common rejections need no refund at all.
+  let notes: string;
+  let language: unknown;
   try {
     const body = await request.json();
     const raw = body?.notes;
@@ -149,12 +182,21 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    notes = raw.slice(0, MAX_INPUT_CHARS);
+    language = body?.language;
+  } catch {
+    return Response.json({ error: "Paste some notes first." }, { status: 400 });
+  }
 
-    const notes = raw.slice(0, MAX_INPUT_CHARS);
-    const langInstruction = languageInstruction(body?.language);
+  const quota = await checkAndLogQuota(request);
+  if (!quota.ok) return quota.response;
+
+  try {
+    const langInstruction = languageInstruction(language);
 
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
+      await refund(quota.attemptId);
       return Response.json({ error: "The demo is temporarily unavailable." }, { status: 503 });
     }
 
@@ -185,7 +227,11 @@ export async function POST(request: Request) {
       }),
     });
 
+    // Upstream refused before generating: no tokens billed, so no demo spent.
+    // A stream that starts and then dies is a different case and stays counted.
     if (!anthropicRes.ok || !anthropicRes.body) {
+      console.error("[try] anthropic refused:", anthropicRes.status);
+      await refund(quota.attemptId);
       return Response.json({ error: "Generation failed — please try again." }, { status: 502 });
     }
 
@@ -239,7 +285,10 @@ export async function POST(request: Request) {
         "X-Accel-Buffering": "no",
       },
     });
-  } catch {
+  } catch (error) {
+    // Reached before the stream is handed back, so nothing was generated.
+    console.error("[try]", error);
+    await refund(quota.attemptId);
     return Response.json(
       { error: "Something went wrong — please try again.", code: "server_error" },
       { status: 500 }

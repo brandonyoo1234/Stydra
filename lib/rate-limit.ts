@@ -27,6 +27,7 @@ export type RouteName =
   | "chat"
   | "grade"
   | "extract"
+  | "doc"
   | "youtube";
 
 type Limit = { perMinute: number; perMonth: number };
@@ -43,6 +44,12 @@ const LIMITS: Record<RouteName, Limit> = {
   // cheap text-layer path fails, but a 40-page scan is many image tokens, so
   // this cap is tighter than generate's.
   extract: { perMinute: 3, perMonth: 30 },
+  // .docx/.pptx text extraction. Costs no model tokens — this is a burst guard
+  // only. Unzipping and parsing a 25 MB archive is real function time, and the
+  // route had no limit at all, so one signed-in account looping uploads could
+  // spend the whole serverless allowance. Generous enough that a student
+  // uploading a semester of lecture decks never notices.
+  doc: { perMinute: 10, perMonth: 500 },
   deepdive: { perMinute: 4, perMonth: 40 },
   quiz: { perMinute: 6, perMonth: 80 },
   // One Haiku call per wrong quiz answer. Generous because getting things wrong

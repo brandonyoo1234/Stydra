@@ -2,16 +2,20 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { extractDocx, extractPptx, officeKind, ArchiveTooLargeError } from "@/lib/office-text";
 import { checkExtracted } from "@/lib/input-limits";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
-// Purely local parsing (ZIP + XML), no model call — so there's nothing to rate
-// limit here beyond the auth check and a size cap. Note that the upload cap
-// bounds the compressed bytes only; lib/office-text.ts caps what they may
-// inflate to, which is the number that actually costs us memory.
+// Purely local parsing (ZIP + XML), no model call — so the cap here is about
+// function time rather than tokens, and is correspondingly generous. Note that
+// the upload cap bounds the compressed bytes only; lib/office-text.ts caps what
+// they may inflate to, which is the number that actually costs us memory.
 const MAX_BYTES = 25 * 1024 * 1024;
 
 export async function POST(req: Request) {
-  const { errorResponse } = await requireAuth(req);
+  const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
+
+  const limited = await enforceRateLimit(req, user.id, "doc");
+  if (limited) return limited;
 
   try {
     const formData = await req.formData();
