@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Bricolage_Grotesque, Noto_Sans_Sinhala, Noto_Sans_Devanagari, Noto_Sans_JP, Noto_Sans_SC } from "next/font/google";
+import { Geist, Bricolage_Grotesque, Noto_Sans_Sinhala, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
 import { ThemeProvider } from "./theme-provider";
@@ -58,17 +58,22 @@ const notoDevanagari = Noto_Sans_Devanagari({
   preload: false,
 });
 
-const notoJP = Noto_Sans_JP({
-  variable: "--font-jp",
-  weight: ["400", "500", "600", "700"],
-  preload: false,
-});
-
-const notoSC = Noto_Sans_SC({
-  variable: "--font-sc",
-  weight: ["400", "500", "600", "700"],
-  preload: false,
-});
+// Japanese and Chinese are deliberately absent. They were Noto_Sans_JP and
+// Noto_Sans_SC here, and next/font paid for them the way it pays for any font:
+// one @font-face per unicode-range subset, per weight, in a stylesheet linked
+// from <head>. A Latin face is a handful of subsets. Japanese is 124 and
+// Chinese is 101, so four weights each came to 902 rules — 750 KB of
+// render-blocking CSS on every page, in every language, three times the size
+// of the entire Tailwind output and larger than the JS of the marketing page
+// it was delaying. `preload: false` stopped the .woff2 files downloading but
+// not the declarations, which shipped regardless.
+//
+// So CJK uses the reader's own fonts, in globals.css — every OS ships a good
+// one (Hiragino, Yu Gothic, PingFang, Microsoft YaHei, and Noto Sans CJK
+// itself on Android and most Linux), which is why Japanese and Chinese sites
+// overwhelmingly do the same. Sinhala and Devanagari stay web fonts above:
+// one subset each, a few hundred bytes of CSS, and Windows coverage for them
+// is not something to bet a reader's page on.
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://stydra.xyz"),
@@ -110,7 +115,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} ${notoDevanagari.variable} ${notoJP.variable} ${notoSC.variable} h-full antialiased`} suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} ${notoDevanagari.variable} h-full antialiased`} suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         {/* Prevent flash of wrong theme — runs before React hydrates */}
         <script
