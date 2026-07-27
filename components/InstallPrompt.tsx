@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { S } from "@/lib/theme-tokens";
+import { useI18n } from "@/app/language-provider";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -19,6 +20,7 @@ const DISMISS_KEY = "stydra-install-dismissed";
  * Hidden when already running standalone or after the user dismisses it.
  */
 export function InstallPrompt() {
+  const { t } = useI18n();
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
@@ -83,16 +85,16 @@ export function InstallPrompt() {
         animation: "splashRise 0.4s cubic-bezier(0.22,1,0.36,1) both",
       }}
       role="dialog"
-      aria-label="Install Stydra"
+      aria-label={t("pwa.installStydra")}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- fixed 40px local icon in a transient banner; next/image adds no value at this size. */}
       <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl shrink-0" />
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold" style={{ color: S.text }}>Get the app</p>
+        <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pwa.getTheApp")}</p>
         <p className="text-xs leading-snug" style={{ color: S.muted }}>
           {isIOS
-            ? "Tap Share, then “Add to Home Screen”."
-            : "Install Stydra for faster access and full-screen studying."}
+            ? t("pwa.iosHint")
+            : t("pwa.installHint")}
         </p>
       </div>
       {!isIOS && (
@@ -101,12 +103,12 @@ export function InstallPrompt() {
           className="btn-glow rounded-full px-4 py-2 text-xs shrink-0"
           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
         >
-          Install
+          {t("pwa.install")}
         </button>
       )}
       <button
         onClick={dismiss}
-        aria-label="Dismiss"
+        aria-label={t("common.dismiss")}
         className="shrink-0 h-7 w-7 rounded-full flex items-center justify-center text-sm"
         style={{ color: S.muted, border: `1px solid ${S.border}` }}
       >

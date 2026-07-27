@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const zh: Dictionary = {
   common: {
+    dismiss: "关闭",
     appName: "Stydra",
     tagline: "别再重读。开始记住。",
     loading: "加载中…",
@@ -28,7 +29,22 @@ const zh: Dictionary = {
     error: "出了点问题。请重试。",
     comingSoon: "即将推出",
   },
+  nudge: {
+    heading: "你已经建了 {count} 个卡包 — 状态正好",
+    body: "Pro 解锁每个页面的 AI 导师、深度文章、测验解析、每个卡包 25 张闪卡以及公开分享 — 让你学得更快。",
+    cta: "升级到 Pro — $7.99/月",
+    later: "以后再说",
+  },
+  pwa: {
+    installStydra: "安装 Stydra",
+    getTheApp: "获取应用",
+    iosHint: "点按「分享」，然后选择「添加到主屏幕」。",
+    installHint: "安装 Stydra，打开更快，全屏学习。",
+    install: "安装",
+  },
   nav: {
+    quiz: "测验",
+    tutor: "导师",
     home: "主页",
     upload: "创建",
     review: "复习",
@@ -39,6 +55,22 @@ const zh: Dictionary = {
     settings: "设置",
     profile: "个人资料",
     language: "语言",
+  },
+  tutor: {
+    title: "AI 导师",
+    greeting: "你好！我是你的 Stydra AI 导师。关于学习内容，随便问我。",
+    packsLoaded: "已加载 {count} 个卡包",
+    packsLoadedOne: "已加载 1 个卡包",
+    askMeAnything: "随便问我",
+    suggestQuiz: "考考我",
+    suggestSummarize: "总结我的卡包",
+    suggestFocus: "我该重点复习什么？",
+    speaking: "朗读中...",
+    stopSpeaking: "停止",
+    listening: "聆听中...",
+    askAnything: "随便问点什么...",
+    stopListening: "停止聆听",
+    speakQuestion: "说出你的问题",
   },
   landing: {
     nav: {
@@ -92,6 +124,9 @@ const zh: Dictionary = {
       step3Desc: "间隔重复会在你即将遗忘前把每张卡重新呈现。每日复习准确告诉你今天该做什么。",
     },
     toolkit: {
+      demoQ1: "为什么 SN2 反应偏好伯碳？",
+      demoA1: "想想是什么挡住了背面进攻……你第 4 章的笔记里关于位阻是怎么说的？",
+      demoQ2: "大基团会挡路 — 所以伯碳最畅通！",
       eyebrow: "工具箱",
       title: "六种工具。一套系统。为记得住而打造。",
       reviewTitle: "自动规划的每日复习",
@@ -124,6 +159,7 @@ const zh: Dictionary = {
       row3Them: "多数应用只生成内容，把规划留给你。",
     },
     scrollStory: {
+      keepScrolling: "继续向下滚动",
       title: "看着你的笔记变成一套系统。",
       step1Title: "粘贴任何内容", step1Desc: "笔记、PDF、一节 YouTube 课程——原样丢进来。",
       step2Title: "它变成一套系统", step2Desc: "抽认卡、学习指南和测验几秒内自动生成。",
@@ -403,6 +439,24 @@ const zh: Dictionary = {
     signInToJoin: "登录后加入",
     redirectNote: "登录后会自动返回此页面",
   },
+  share: {
+    signUpFree: "免费注册",
+    loadingPack: "正在加载卡包...",
+    notFound: "这个卡包不存在或已被删除。",
+    goToStydra: "前往 Stydra",
+    sharedPack: "共享学习卡包",
+    gateMeta: "{count} 张卡片 · 在 Stydra 上分享给你",
+    gateMetaOne: "1 张卡片 · 在 Stydra 上分享给你",
+    gateBlurb: "登录后即可查看这个卡包。注册免费账号大约只要 30 秒，无需信用卡，之后你可以学习这个卡包，也能创建自己的。",
+    createFreeAccount: "创建免费账号",
+    logIn: "登录",
+    flashcardCount: "{count} 张卡片",
+    saveOwnPrompt: "想保存这个卡包并创建你自己的吗？",
+    ctaTitle: "把你自己的笔记变成这样的卡包",
+    ctaBody: "粘贴笔记、PDF 或 YouTube 课程 — 几秒内获得闪卡、测验和学习指南。免费，无需信用卡。",
+    ctaButton: "创建我自己的卡包 — 免费",
+    clickToSeeQuestion: "点击查看问题",
+  },
   errors: {
     title: "出了点问题。",
     body: "Stydra 遇到了意外错误。你的学习包和进度已保存在服务器上，没有任何内容丢失。",
@@ -550,6 +604,7 @@ const zh: Dictionary = {
     noTranscript: "没有可用于生成的字幕。",
   },
   solve: {
+    problemImageAlt: "你上传的题目",
     myPacks: "我的学习包",
     title: "解题器",
     subtitle: "上传任何题目的照片。先获得提示——准备好后再揭示完整解法。",

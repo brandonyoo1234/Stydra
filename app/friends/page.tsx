@@ -127,7 +127,7 @@ export default function FriendsPage() {
 
   if (plan === null) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
-      <p className="text-sm" style={{ color: S.muted }}>Loading...</p>
+      <p className="text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>
     </div>
   );
 

@@ -508,7 +508,7 @@ export default function Home() {
             <Link href="/profile" className="hidden sm:block btn-ghost rounded-full px-4 py-2 text-sm font-medium"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.profile")}</Link>
             <LanguageSelector />
-            <Link href="/settings" aria-label="Settings" className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
+            <Link href="/settings" aria-label={t("nav.settings")} className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
               style={{ border: `1px solid ${S.border}`, color: S.accent }}>
               <GearSix size={16} />
             </Link>
@@ -1047,15 +1047,15 @@ export default function Home() {
               </p>
               <div className="mt-auto space-y-3">
                 <div className="rounded-xl rounded-br-sm p-3 ml-6" style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                  <p className="text-xs leading-relaxed" style={{ color: S.text }}>Why does SN2 prefer primary carbons?</p>
+                  <p className="text-xs leading-relaxed" style={{ color: S.text }}>{t("landing.toolkit.demoQ1")}</p>
                 </div>
                 <div className="rounded-xl rounded-bl-sm p-3 mr-6" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                   <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
-                    Think about what blocks the backside attack… what did your Ch. 4 notes say about steric hindrance?
+                    {t("landing.toolkit.demoA1")}
                   </p>
                 </div>
                 <div className="rounded-xl rounded-br-sm p-3 ml-6" style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                  <p className="text-xs leading-relaxed" style={{ color: S.text }}>Bulky groups get in the way — so primary is open!</p>
+                  <p className="text-xs leading-relaxed" style={{ color: S.text }}>{t("landing.toolkit.demoQ2")}</p>
                 </div>
               </div>
             </div>

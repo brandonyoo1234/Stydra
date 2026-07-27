@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, X, Sparkle } from "@phosphor-icons/react";
 import { S } from "@/lib/theme-tokens";
 import type { Plan } from "@/lib/plan";
+import { useI18n } from "@/app/language-provider";
 
 const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
 // Re-surface at most once every 7 days after a dismiss, so it nudges without nagging.
@@ -27,6 +28,7 @@ type Props = {
  * non-free plans, for users below the engagement threshold, or once dismissed.
  */
 export default function UpgradeNudge({ plan, packsCount, checkoutUrl, threshold = 3 }: Props) {
+  const { t } = useI18n();
   const [hidden, setHidden] = useState(true);
 
   useEffect(() => {
@@ -58,7 +60,7 @@ export default function UpgradeNudge({ plan, packsCount, checkoutUrl, threshold 
       }}>
       <div className="pointer-events-none absolute inset-0" aria-hidden
         style={{ background: "radial-gradient(420px 200px at 100% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)" }} />
-      <button onClick={dismiss} aria-label="Dismiss"
+      <button onClick={dismiss} aria-label={t("common.dismiss")}
         className="absolute top-3 right-3 rounded-full p-1.5 transition-opacity opacity-60 hover:opacity-100"
         style={{ color: S.muted }}>
         <X size={15} weight="bold" />
@@ -71,21 +73,20 @@ export default function UpgradeNudge({ plan, packsCount, checkoutUrl, threshold 
         </div>
         <div className="flex-1 min-w-0 pr-6">
           <h3 className="font-display text-lg font-bold tracking-tight" style={{ color: S.text }}>
-            You&rsquo;ve built {packsCount} packs — you&rsquo;re in a groove
+            {t("nudge.heading", { count: packsCount })}
           </h3>
           <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>
-            Pro unlocks the AI tutor on every page, deep-dive articles, quiz explanations,
-            25 flashcards per pack, and public sharing — everything to study faster.
+            {t("nudge.body")}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <a href={checkoutUrl} target="_blank" rel="noopener noreferrer"
               className="btn-glow inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              Upgrade to Pro — $7.99/mo <ArrowRight size={14} weight="bold" />
+              {t("nudge.cta")} <ArrowRight size={14} weight="bold" />
             </a>
             <button onClick={dismiss} className="text-sm font-medium transition hover:underline"
               style={{ color: S.muted }}>
-              Maybe later
+              {t("nudge.later")}
             </button>
           </div>
         </div>

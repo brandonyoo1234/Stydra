@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const ja: Dictionary = {
   common: {
+    dismiss: "閉じる",
     appName: "Stydra",
     tagline: "読み返すのをやめて、覚え始めよう。",
     loading: "読み込み中…",
@@ -28,7 +29,22 @@ const ja: Dictionary = {
     error: "問題が発生しました。もう一度お試しください。",
     comingSoon: "近日公開",
   },
+  nudge: {
+    heading: "すでに {count} 個のパックを作成 — いい流れです",
+    body: "Pro ではすべてのページで AI チューター、深掘り記事、クイズの解説、パックあたり 25 枚のフラッシュカード、公開共有が使えます — 学習を加速させる全機能です。",
+    cta: "Pro にアップグレード — $7.99/月",
+    later: "あとで",
+  },
+  pwa: {
+    installStydra: "Stydra をインストール",
+    getTheApp: "アプリを入手",
+    iosHint: "共有をタップして「ホーム画面に追加」を選んでください。",
+    installHint: "Stydra をインストールすると、すばやく開けて全画面で学習できます。",
+    install: "インストール",
+  },
   nav: {
+    quiz: "クイズ",
+    tutor: "チューター",
     home: "ホーム",
     upload: "作成",
     review: "復習",
@@ -39,6 +55,22 @@ const ja: Dictionary = {
     settings: "設定",
     profile: "プロフィール",
     language: "言語",
+  },
+  tutor: {
+    title: "AI チューター",
+    greeting: "こんにちは！Stydra の AI チューターです。学習内容について何でも聞いてください。",
+    packsLoaded: "{count} 個のパックを読み込みました",
+    packsLoadedOne: "1 個のパックを読み込みました",
+    askMeAnything: "何でも聞いてください",
+    suggestQuiz: "問題を出して",
+    suggestSummarize: "パックを要約して",
+    suggestFocus: "何に集中すべき？",
+    speaking: "読み上げ中...",
+    stopSpeaking: "停止",
+    listening: "聞き取り中...",
+    askAnything: "何でも聞いてください...",
+    stopListening: "聞き取りを停止",
+    speakQuestion: "質問を話す",
   },
   landing: {
     nav: {
@@ -92,6 +124,9 @@ const ja: Dictionary = {
       step3Desc: "間隔反復が、忘れそうになる直前に各カードを再び提示します。毎日の復習が、今日やるべきことを正確に教えます。",
     },
     toolkit: {
+      demoQ1: "なぜ SN2 は第一級炭素を好むの？",
+      demoA1: "背面攻撃を妨げるものは何か考えてみて… 第 4 章のノートには立体障害について何と書いてあった？",
+      demoQ2: "かさ高い基が邪魔をする — だから第一級は空いているんだ！",
       eyebrow: "ツール",
       title: "6つのツール。1つのシステム。身につくために作られた。",
       reviewTitle: "自動で計画される毎日の復習",
@@ -124,6 +159,7 @@ const ja: Dictionary = {
       row3Them: "多くのアプリは内容を生成するだけで、計画はあなた任せ。",
     },
     scrollStory: {
+      keepScrolling: "スクロールを続けてください",
       title: "あなたのノートがシステムになる様子を見よう。",
       step1Title: "何でも貼り付ける", step1Desc: "ノート、PDF、YouTube 講義——そのまま放り込むだけ。",
       step2Title: "システムになる", step2Desc: "フラッシュカード、学習ガイド、クイズが数秒で自動的に組み上がります。",
@@ -403,6 +439,24 @@ const ja: Dictionary = {
     signInToJoin: "ログインして参加",
     redirectNote: "ログイン後、このページに戻ります",
   },
+  share: {
+    signUpFree: "無料で登録",
+    loadingPack: "パックを読み込み中...",
+    notFound: "このパックは存在しないか、削除されました。",
+    goToStydra: "Stydra へ",
+    sharedPack: "共有された学習パック",
+    gateMeta: "{count} 枚のカード · Stydra であなたに共有されました",
+    gateMetaOne: "1 枚のカード · Stydra であなたに共有されました",
+    gateBlurb: "このパックを見るにはサインインしてください。無料アカウントの作成は約 30 秒、カード不要です。このパックで学習でき、自分のパックも作れます。",
+    createFreeAccount: "無料アカウントを作成",
+    logIn: "ログイン",
+    flashcardCount: "{count} 枚のカード",
+    saveOwnPrompt: "このパックを保存して、自分のパックも作りませんか？",
+    ctaTitle: "自分のノートをこんなパックに変えましょう",
+    ctaBody: "ノート、PDF、YouTube の講義を貼るだけ — 数秒でフラッシュカード、クイズ、学習ガイドができます。無料、カード不要。",
+    ctaButton: "自分のパックを作る — 無料",
+    clickToSeeQuestion: "クリックして問題を表示",
+  },
   errors: {
     title: "問題が発生しました。",
     body: "Stydra で予期しないエラーが発生しました。パックと進捗はサーバーに保存されているので、失われたものはありません。",
@@ -550,6 +604,7 @@ const ja: Dictionary = {
     noTranscript: "生成するための文字起こしがありません。",
   },
   solve: {
+    problemImageAlt: "アップロードした問題",
     myPacks: "マイパック",
     title: "問題ソルバー",
     subtitle: "どんな問題でも写真をアップロード。まずヒントを受け取り——準備ができたら完全な解答を表示。",

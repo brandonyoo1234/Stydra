@@ -269,7 +269,7 @@ export function ScrollStory() {
           <motion.div style={{ opacity: hintO }}
             className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2">
             <CaretDown size={14} color="var(--muted)" className="animate-bounce" />
-            <span className="text-xs" style={{ color: S.muted }}>Keep scrolling</span>
+            <span className="text-xs" style={{ color: S.muted }}>{t("landing.scrollStory.keepScrolling")}</span>
           </motion.div>
         </div>
       </div>

@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const pt: Dictionary = {
   common: {
+    dismiss: "Dispensar",
     appName: "Stydra",
     tagline: "Pare de reler. Comece a lembrar.",
     loading: "Carregando…",
@@ -28,7 +29,22 @@ const pt: Dictionary = {
     error: "Algo deu errado. Tente novamente.",
     comingSoon: "Em breve",
   },
+  nudge: {
+    heading: "Você já criou {count} baralhos — está embalado",
+    body: "O Pro libera o tutor de IA em todas as páginas, artigos aprofundados, explicações dos quizzes, 25 cartões por baralho e compartilhamento público — tudo para estudar mais rápido.",
+    cta: "Assinar o Pro — US$ 7,99/mês",
+    later: "Talvez depois",
+  },
+  pwa: {
+    installStydra: "Instalar o Stydra",
+    getTheApp: "Baixe o app",
+    iosHint: "Toque em Compartilhar e depois em “Adicionar à Tela de Início”.",
+    installHint: "Instale o Stydra para acesso mais rápido e estudo em tela cheia.",
+    install: "Instalar",
+  },
   nav: {
+    quiz: "Quiz",
+    tutor: "Tutor",
     home: "Início",
     upload: "Criar",
     review: "Revisar",
@@ -39,6 +55,22 @@ const pt: Dictionary = {
     settings: "Configurações",
     profile: "Perfil",
     language: "Idioma",
+  },
+  tutor: {
+    title: "Tutor de IA",
+    greeting: "Oi! Sou seu tutor de IA da Stydra. Pergunte o que quiser sobre seu material de estudo.",
+    packsLoaded: "{count} baralhos carregados",
+    packsLoadedOne: "1 baralho carregado",
+    askMeAnything: "Pergunte o que quiser",
+    suggestQuiz: "Me teste",
+    suggestSummarize: "Resuma meus baralhos",
+    suggestFocus: "Em que devo focar?",
+    speaking: "Falando...",
+    stopSpeaking: "parar",
+    listening: "Ouvindo...",
+    askAnything: "Pergunte qualquer coisa...",
+    stopListening: "Parar de ouvir",
+    speakQuestion: "Fale sua pergunta",
   },
   landing: {
     nav: {
@@ -92,6 +124,9 @@ const pt: Dictionary = {
       step3Desc: "A repetição espaçada traz cada card de volta bem antes de você esquecer. A revisão diária diz exatamente o que revisar.",
     },
     toolkit: {
+      demoQ1: "Por que a SN2 prefere carbonos primários?",
+      demoA1: "Pense no que bloqueia o ataque por trás… o que suas anotações do cap. 4 diziam sobre impedimento estérico?",
+      demoQ2: "Grupos volumosos atrapalham — então o primário fica livre!",
       eyebrow: "As ferramentas",
       title: "Seis ferramentas. Um sistema. Feito para fixar.",
       reviewTitle: "Revisão diária que se planeja sozinha",
@@ -124,6 +159,7 @@ const pt: Dictionary = {
       row3Them: "A maioria dos apps gera conteúdo e deixa o planejamento com você.",
     },
     scrollStory: {
+      keepScrolling: "Continue rolando",
       title: "Veja suas anotações virarem um sistema.",
       step1Title: "Cole qualquer coisa", step1Desc: "Anotações, PDFs, uma aula do YouTube — jogue tudo cru.",
       step2Title: "Vira um sistema", step2Desc: "Flashcards, um guia de estudo e um quiz se criam sozinhos em segundos.",
@@ -403,6 +439,24 @@ const pt: Dictionary = {
     signInToJoin: "Inicia sessão para entrar",
     redirectNote: "Serás redirecionado para aqui depois de iniciares sessão",
   },
+  share: {
+    signUpFree: "Cadastre-se grátis",
+    loadingPack: "Carregando baralho...",
+    notFound: "Este baralho não existe ou foi removido.",
+    goToStydra: "Ir para o Stydra",
+    sharedPack: "Baralho de estudo compartilhado",
+    gateMeta: "{count} cartões · compartilhado com você no Stydra",
+    gateMetaOne: "1 cartão · compartilhado com você no Stydra",
+    gateBlurb: "Entre para ver este baralho. Criar uma conta grátis leva cerca de 30 segundos — sem cartão — e você pode estudar este baralho e criar os seus.",
+    createFreeAccount: "Criar conta grátis",
+    logIn: "Entrar",
+    flashcardCount: "{count} cartões",
+    saveOwnPrompt: "Quer salvar este baralho e criar o seu?",
+    ctaTitle: "Transforme suas próprias anotações em um baralho como este",
+    ctaBody: "Cole anotações, um PDF ou uma aula do YouTube — receba cartões, um quiz e um guia de estudo em segundos. Grátis, sem cartão.",
+    ctaButton: "Criar meu próprio baralho — grátis",
+    clickToSeeQuestion: "Clique para ver a pergunta",
+  },
   errors: {
     title: "Algo deu errado.",
     body: "O Stydra encontrou um erro inesperado. Os teus pacotes e o teu progresso estão guardados no servidor — nada foi perdido.",
@@ -550,6 +604,7 @@ const pt: Dictionary = {
     noTranscript: "Nenhuma transcrição para gerar.",
   },
   solve: {
+    problemImageAlt: "O problema que você enviou",
     myPacks: "Meus pacotes",
     title: "Resolvedor de problemas",
     subtitle: "Envie a foto de qualquer problema. Receba primeiro uma dica — depois revele a solução completa quando estiver pronto.",

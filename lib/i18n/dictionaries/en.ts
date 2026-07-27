@@ -28,6 +28,22 @@ const en = {
     signUp: "Sign up",
     error: "Something went wrong. Please try again.",
     comingSoon: "Coming soon",
+    dismiss: "Dismiss",
+  },
+  // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
+  nudge: {
+    heading: "You’ve built {count} packs — you’re in a groove",
+    body: "Pro unlocks the AI tutor on every page, deep-dive articles, quiz explanations, 25 flashcards per pack, and public sharing — everything to study faster.",
+    cta: "Upgrade to Pro — $7.99/mo",
+    later: "Maybe later",
+  },
+  // Add-to-home-screen banner (components/InstallPrompt).
+  pwa: {
+    installStydra: "Install Stydra",
+    getTheApp: "Get the app",
+    iosHint: "Tap Share, then “Add to Home Screen”.",
+    installHint: "Install Stydra for faster access and full-screen studying.",
+    install: "Install",
   },
   nav: {
     home: "Home",
@@ -40,6 +56,25 @@ const en = {
     settings: "Settings",
     profile: "Profile",
     language: "Language",
+    quiz: "Quiz",
+    tutor: "Tutor",
+  },
+  // The AI tutor chat — desktop sidebar and mobile bottom sheet share this copy.
+  tutor: {
+    title: "AI Tutor",
+    greeting: "Hey! I’m your Stydra AI tutor. Ask me anything about your study material!",
+    packsLoaded: "{count} packs loaded",
+    packsLoadedOne: "1 pack loaded",
+    askMeAnything: "Ask me anything",
+    suggestQuiz: "Quiz me",
+    suggestSummarize: "Summarize my packs",
+    suggestFocus: "What should I focus on?",
+    speaking: "Speaking…",
+    stopSpeaking: "stop",
+    listening: "Listening…",
+    askAnything: "Ask anything…",
+    stopListening: "Stop listening",
+    speakQuestion: "Speak your question",
   },
   landing: {
     nav: {
@@ -101,6 +136,10 @@ const en = {
       reviewCards: "Review 16 cards",
       tutorTitle: "A tutor that knows your notes",
       tutorDesc: "Not a generic chatbot — it reads your packs and quizzes you back instead of just handing over answers.",
+      // Sample exchange shown inside the tutor card.
+      demoQ1: "Why does SN2 prefer primary carbons?",
+      demoA1: "Think about what blocks the backside attack… what did your Ch. 4 notes say about steric hindrance?",
+      demoQ2: "Bulky groups get in the way — so primary is open!",
       quizTitle: "Quizzes that explain",
       quizDesc: "Miss a question and the why is explained instantly — pulled from your own notes, not a generic answer.",
       solverTitle: "Hint-first photo solver",
@@ -139,6 +178,7 @@ const en = {
       c2q: "Where does glycolysis happen?", c2a: "The cytoplasm",
       c3q: "Products of light reactions?", c3a: "ATP + NADPH",
       c4q: "What is chemiosmosis?", c4a: "H+ gradient drives ATP synthase",
+      keepScrolling: "Keep scrolling",
     },
     comparison: {
       eyebrow: "Side by side", title: "Where Stydra is actually different.",
@@ -434,6 +474,26 @@ const en = {
     signInToJoin: "Sign in to join",
     redirectNote: "You’ll be redirected back here after signing in",
   },
+  // Public shared-pack page (/share/[share_id]) — reached by people who may
+  // never have seen Stydra, so it carries its own conversion copy.
+  share: {
+    signUpFree: "Sign up free",
+    loadingPack: "Loading pack…",
+    notFound: "This pack doesn’t exist or has been removed.",
+    goToStydra: "Go to Stydra",
+    sharedPack: "Shared study pack",
+    gateMeta: "{count} flashcards · shared with you on Stydra",
+    gateMetaOne: "1 flashcard · shared with you on Stydra",
+    gateBlurb: "Sign in to view this pack. A free account takes about 30 seconds — no card needed — and you can study this pack and build your own.",
+    createFreeAccount: "Create free account",
+    logIn: "Log in",
+    flashcardCount: "{count} flashcards",
+    saveOwnPrompt: "Want to save this pack and create your own?",
+    ctaTitle: "Turn your own notes into a pack like this",
+    ctaBody: "Paste notes, a PDF, or a YouTube lecture — get flashcards, a quiz and a study guide in seconds. Free, no card.",
+    ctaButton: "Make my own pack — free",
+    clickToSeeQuestion: "Click to see question",
+  },
   // Route-level error boundary (app/error.tsx). Kept tiny and self-contained:
   // this copy has to work when the rest of the page tree has already failed.
   errors: {
@@ -610,6 +670,7 @@ const en = {
     fullSolution: "Full solution",
     tryAnother: "↩ Try another problem",
     loadError: "Could not load image. Please try a different photo.",
+    problemImageAlt: "The problem you uploaded",
   },
   deepdive: {
     loading: "Loading...",

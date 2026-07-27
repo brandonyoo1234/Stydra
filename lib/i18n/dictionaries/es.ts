@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const es: Dictionary = {
   common: {
+    dismiss: "Descartar",
     appName: "Stydra",
     tagline: "Deja de releer. Empieza a recordar.",
     loading: "Cargando…",
@@ -28,7 +29,22 @@ const es: Dictionary = {
     error: "Algo salió mal. Inténtalo de nuevo.",
     comingSoon: "Próximamente",
   },
+  nudge: {
+    heading: "Ya has creado {count} mazos — llevas buen ritmo",
+    body: "Pro desbloquea el tutor de IA en todas las páginas, artículos a fondo, explicaciones de los tests, 25 tarjetas por mazo y compartir en público — todo para estudiar más rápido.",
+    cta: "Pasar a Pro — 7,99 $/mes",
+    later: "Quizá más tarde",
+  },
+  pwa: {
+    installStydra: "Instalar Stydra",
+    getTheApp: "Descarga la app",
+    iosHint: "Toca Compartir y luego «Añadir a pantalla de inicio».",
+    installHint: "Instala Stydra para acceder más rápido y estudiar a pantalla completa.",
+    install: "Instalar",
+  },
   nav: {
+    quiz: "Test",
+    tutor: "Tutor",
     home: "Inicio",
     upload: "Crear",
     review: "Repasar",
@@ -39,6 +55,22 @@ const es: Dictionary = {
     settings: "Ajustes",
     profile: "Perfil",
     language: "Idioma",
+  },
+  tutor: {
+    title: "Tutor IA",
+    greeting: "¡Hola! Soy tu tutor de IA de Stydra. Pregúntame lo que quieras sobre tu material de estudio.",
+    packsLoaded: "{count} mazos cargados",
+    packsLoadedOne: "1 mazo cargado",
+    askMeAnything: "Pregúntame lo que quieras",
+    suggestQuiz: "Ponme a prueba",
+    suggestSummarize: "Resume mis mazos",
+    suggestFocus: "¿En qué debería centrarme?",
+    speaking: "Hablando...",
+    stopSpeaking: "parar",
+    listening: "Escuchando...",
+    askAnything: "Pregunta lo que quieras...",
+    stopListening: "Dejar de escuchar",
+    speakQuestion: "Di tu pregunta",
   },
   landing: {
     nav: {
@@ -92,6 +124,9 @@ const es: Dictionary = {
       step3Desc: "La repetición espaciada te devuelve cada tarjeta justo antes de que la olvides. El repaso diario te dice exactamente qué toca.",
     },
     toolkit: {
+      demoQ1: "¿Por qué la SN2 prefiere los carbonos primarios?",
+      demoA1: "Piensa en qué bloquea el ataque por detrás… ¿qué decían tus apuntes del cap. 4 sobre el impedimento estérico?",
+      demoQ2: "¡Los grupos voluminosos estorban, así que el primario queda libre!",
       eyebrow: "Las herramientas",
       title: "Seis herramientas. Un sistema. Hecho para que se te quede.",
       reviewTitle: "Repaso diario que se planifica solo",
@@ -124,6 +159,7 @@ const es: Dictionary = {
       row3Them: "La mayoría de apps generan contenido y te dejan la planificación a ti.",
     },
     scrollStory: {
+      keepScrolling: "Sigue bajando",
       title: "Mira cómo tus apuntes se convierten en un sistema.",
       step1Title: "Pega cualquier cosa", step1Desc: "Apuntes, PDF, una clase de YouTube — suéltalo en bruto.",
       step2Title: "Se convierte en un sistema", step2Desc: "Tarjetas, una guía de estudio y un cuestionario se crean solos en segundos.",
@@ -403,6 +439,24 @@ const es: Dictionary = {
     signInToJoin: "Inicia sesión para unirte",
     redirectNote: "Volverás aquí automáticamente después de iniciar sesión",
   },
+  share: {
+    signUpFree: "Regístrate gratis",
+    loadingPack: "Cargando mazo...",
+    notFound: "Este mazo no existe o ha sido eliminado.",
+    goToStydra: "Ir a Stydra",
+    sharedPack: "Mazo de estudio compartido",
+    gateMeta: "{count} tarjetas · compartido contigo en Stydra",
+    gateMetaOne: "1 tarjeta · compartida contigo en Stydra",
+    gateBlurb: "Inicia sesión para ver este mazo. Crear una cuenta gratis lleva unos 30 segundos — sin tarjeta — y podrás estudiar este mazo y crear los tuyos.",
+    createFreeAccount: "Crear cuenta gratis",
+    logIn: "Iniciar sesión",
+    flashcardCount: "{count} tarjetas",
+    saveOwnPrompt: "¿Quieres guardar este mazo y crear el tuyo?",
+    ctaTitle: "Convierte tus propios apuntes en un mazo como este",
+    ctaBody: "Pega apuntes, un PDF o una clase de YouTube — obtén tarjetas, un test y una guía de estudio en segundos. Gratis, sin tarjeta.",
+    ctaButton: "Crear mi propio mazo — gratis",
+    clickToSeeQuestion: "Haz clic para ver la pregunta",
+  },
   errors: {
     title: "Algo salió mal.",
     body: "Stydra encontró un error inesperado. Tus paquetes y tu progreso están guardados en el servidor: no se ha perdido nada.",
@@ -550,6 +604,7 @@ const es: Dictionary = {
     noTranscript: "No hay transcripción para generar.",
   },
   solve: {
+    problemImageAlt: "El problema que has subido",
     myPacks: "Mis packs",
     title: "Resolvedor de problemas",
     subtitle: "Sube una foto de cualquier problema. Recibe primero una pista — luego revela la solución completa cuando estés listo.",

@@ -356,7 +356,7 @@ export default function SettingsPage() {
               disabled={savingReminders}
               role="switch"
               aria-checked={remindersEnabled}
-              aria-label="Study reminder emails"
+              aria-label={t("settings.studyReminders")}
               className="relative shrink-0 rounded-full disabled:opacity-60"
               style={{
                 width: 46,

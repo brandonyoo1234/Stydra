@@ -197,14 +197,14 @@ function renderAssistantMessage(content: string) {
 
 /** Desktop right sidebar (hidden on mobile) */
 function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (v: boolean) => void }) {
-  const [messages, setMessages] = useState<Message[]>([
-    { role: "assistant", content: "Hey! I'm your Stydra AI tutor. Ask me anything about your study material!" }
-  ]);
+  // The greeting is rendered, not stored: dictionaries load asynchronously, so a
+  // translated string captured in a useState initializer would freeze in English.
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [packs, setPacks] = useState<Pack[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
 
   const handleTranscript = useCallback((text: string) => {
     sendMessageText(text);
@@ -264,12 +264,14 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
             <div className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold truncate" style={{ color: S.text }}>AI Tutor</p>
+              <p className="text-xs font-semibold truncate" style={{ color: S.text }}>{t("tutor.title")}</p>
               <p className="text-xs truncate" style={{ color: S.muted }}>
-                {packs.length > 0 ? `${packs.length} pack${packs.length !== 1 ? "s" : ""} loaded` : "Ask me anything"}
+                {packs.length === 0 ? t("tutor.askMeAnything")
+                  : packs.length === 1 ? t("tutor.packsLoadedOne")
+                  : t("tutor.packsLoaded", { count: packs.length })}
               </p>
             </div>
-            <Link href="/voice-tutor" title="Voice Tutor"
+            <Link href="/voice-tutor" title={t("nav.voiceTutor")}
               className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0 transition"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
               🎤
@@ -277,6 +279,12 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
           </div>
 
           <div className="flex-1 overflow-y-auto p-3 space-y-2 no-scrollbar">
+            <div className="flex justify-start">
+              <div className="max-w-[90%] rounded-2xl px-3 py-2"
+                style={{ background: S.bg, color: S.text, border: `1px solid ${S.border}` }}>
+                <p className="text-xs">{t("tutor.greeting")}</p>
+              </div>
+            </div>
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className="max-w-[90%] rounded-2xl px-3 py-2"
@@ -303,9 +311,9 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
             <div ref={bottomRef} />
           </div>
 
-          {messages.length === 1 && (
+          {messages.length === 0 && (
             <div className="px-3 pb-2 flex gap-1.5 flex-wrap">
-              {["Quiz me", "Summarize my packs", "What should I focus on?"].map((s) => (
+              {[t("tutor.suggestQuiz"), t("tutor.suggestSummarize"), t("tutor.suggestFocus")].map((s) => (
                 <button key={s} onClick={() => setInput(s)}
                   className="rounded-full px-2.5 py-1 text-xs transition"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>{s}</button>
@@ -321,20 +329,20 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
                     <div key={d} className="w-0.5 rounded-full animate-bounce" style={{ height: "8px", background: S.primary, animationDelay: `${d}ms` }} />
                   ))}
                 </div>
-                <span className="text-xs" style={{ color: S.muted }}>Speaking…</span>
-                <button onClick={stopSpeaking} className="ml-auto text-xs" style={{ color: S.muted }}>■ stop</button>
+                <span className="text-xs" style={{ color: S.muted }}>{t("tutor.speaking")}</span>
+                <button onClick={stopSpeaking} className="ml-auto text-xs" style={{ color: S.muted }}>■ {t("tutor.stopSpeaking")}</button>
               </div>
             )}
             <div className="flex gap-2">
               <input type="text" value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-                placeholder={listening ? "Listening…" : "Ask anything…"}
+                placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
                 className="flex-1 rounded-xl px-3 py-2 text-xs outline-none"
                 style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
               <button
                 onClick={listening ? stopListening : startListening}
-                title={listening ? "Stop listening" : "Speak your question"}
+                title={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
                 className="rounded-xl px-2.5 py-2 text-sm transition"
                 style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
                 🎤
@@ -356,15 +364,14 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
 
 /** Mobile AI tutor — bottom sheet */
 function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [messages, setMessages] = useState<Message[]>([
-    { role: "assistant", content: "Hey! I'm your Stydra AI tutor. Ask me anything about your study material!" }
-  ]);
+  // Greeting is rendered rather than seeded — see the note in AISidebar.
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [packs, setPacks] = useState<Pack[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
 
   const handleTranscript = useCallback((text: string) => {
     sendMessageText(text);
@@ -434,7 +441,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
           <div className="h-8 w-8 rounded-full flex items-center justify-center text-base shrink-0 mt-2"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
           <div className="flex-1 mt-2">
-            <p className="text-sm font-semibold" style={{ color: S.text }}>AI Tutor</p>
+            <p className="text-sm font-semibold" style={{ color: S.text }}>{t("tutor.title")}</p>
           </div>
           <button onClick={onClose} className="mt-2 h-8 w-8 flex items-center justify-center rounded-full text-sm"
             style={{ background: S.bg, color: S.muted }}>✕</button>
@@ -442,6 +449,12 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-3 space-y-2 scroll-touch no-scrollbar">
+          <div className="flex justify-start">
+            <div className="max-w-[85%] rounded-2xl px-3 py-2"
+              style={{ background: S.bg, color: S.text, border: `1px solid ${S.border}` }}>
+              <p className="text-sm">{t("tutor.greeting")}</p>
+            </div>
+          </div>
           {messages.map((msg, i) => (
             <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               <div className="max-w-[85%] rounded-2xl px-3 py-2"
@@ -469,9 +482,9 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
         </div>
 
         {/* Quick prompts */}
-        {messages.length === 1 && (
+        {messages.length === 0 && (
           <div className="px-3 pb-2 flex gap-1.5 flex-wrap shrink-0">
-            {["Quiz me", "Summarize my packs", "What should I focus on?"].map((s) => (
+            {[t("tutor.suggestQuiz"), t("tutor.suggestSummarize"), t("tutor.suggestFocus")].map((s) => (
               <button key={s} onClick={() => setInput(s)}
                 className="rounded-full px-3 py-1.5 text-xs"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>{s}</button>
@@ -488,15 +501,15 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
                   <div key={d} className="w-0.5 rounded-full animate-bounce" style={{ height: "10px", background: S.primary, animationDelay: `${d}ms` }} />
                 ))}
               </div>
-              <span className="text-xs" style={{ color: S.muted }}>Speaking…</span>
-              <button onClick={stopSpeaking} className="ml-auto text-xs" style={{ color: S.muted }}>■ stop</button>
+              <span className="text-xs" style={{ color: S.muted }}>{t("tutor.speaking")}</span>
+              <button onClick={stopSpeaking} className="ml-auto text-xs" style={{ color: S.muted }}>■ {t("tutor.stopSpeaking")}</button>
             </div>
           )}
           <div className="flex gap-2">
             <input ref={inputRef} type="text" value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-              placeholder={listening ? "Listening…" : "Ask anything…"}
+              placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
               className="flex-1 rounded-xl px-3 py-3 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
             <button
@@ -518,16 +531,17 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
 
 /** Mobile bottom nav bar */
 const NAV_ITEMS = [
-  { href: "/dashboard", icon: "🏠", label: "Home" },
-  { href: "/review", icon: "⚡", label: "Review" },
-  { href: "/upload", icon: "✨", label: "Create" },
-  { href: "/quiz", icon: "🧠", label: "Quiz" },
+  { href: "/dashboard", icon: "🏠", labelKey: "nav.home" },
+  { href: "/review", icon: "⚡", labelKey: "nav.review" },
+  { href: "/upload", icon: "✨", labelKey: "nav.upload" },
+  { href: "/quiz", icon: "🧠", labelKey: "nav.quiz" },
 ];
 
 function BottomNav({
   loggedIn, plan,
 }: { loggedIn: boolean; plan: string }) {
   const pathname = usePathname();
+  const { t } = useI18n();
   if (!loggedIn) return null;
 
   // Don't show on auth / onboarding / landing
@@ -549,7 +563,7 @@ function BottomNav({
               className="flex flex-col items-center justify-center gap-0.5 transition-opacity"
               style={{ opacity: active ? 1 : 0.5 }}>
               <span className="text-xl leading-none">{item.icon}</span>
-              <span className="text-[10px]" style={{ color: active ? S.primary : S.muted }}>{item.label}</span>
+              <span className="text-[10px]" style={{ color: active ? S.primary : S.muted }}>{t(item.labelKey)}</span>
             </Link>
           );
         })}
@@ -558,7 +572,7 @@ function BottomNav({
             className="flex flex-col items-center justify-center gap-0.5"
             style={{ opacity: pathname === "/voice-tutor" ? 1 : 0.7 }}>
             <span className="text-xl leading-none">🎤</span>
-            <span className="text-[10px]" style={{ color: pathname === "/voice-tutor" ? S.primary : S.muted }}>Tutor</span>
+            <span className="text-[10px]" style={{ color: pathname === "/voice-tutor" ? S.primary : S.muted }}>{t("nav.tutor")}</span>
           </Link>
         )}
         {/* Theme switcher tab — mobile (popover opens upward) */}

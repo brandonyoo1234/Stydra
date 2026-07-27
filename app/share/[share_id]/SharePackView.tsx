@@ -5,12 +5,14 @@ import { useState, useEffect } from "react";
 import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { useI18n } from "@/app/language-provider";
 
 type Flashcard = { question: string; answer: string };
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
 type Gate = { title: string; cardCount: number };
 
 function FlashcardItem({ question, answer }: Flashcard) {
+  const { t } = useI18n();
   const [flipped, setFlipped] = useState(false);
   return (
     <button type="button" onClick={() => setFlipped((prev) => !prev)}
@@ -19,15 +21,15 @@ function FlashcardItem({ question, answer }: Flashcard) {
         style={{ border: `1px solid ${S.border}` }}>
         <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden]"
           style={{ background: S.surface }}>
-          <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Question</span>
+          <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.question")}</span>
           <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
-          <span className="text-xs" style={{ color: S.muted }}>Click to reveal answer</span>
+          <span className="text-xs" style={{ color: S.muted }}>{t("pack.clickToReveal")}</span>
         </div>
         <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
           style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-          <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>Answer</span>
+          <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.answer")}</span>
           <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
-          <span className="text-xs" style={{ color: S.muted }}>Click to see question</span>
+          <span className="text-xs" style={{ color: S.muted }}>{t("share.clickToSeeQuestion")}</span>
         </div>
       </div>
     </button>
@@ -35,6 +37,7 @@ function FlashcardItem({ question, answer }: Flashcard) {
 }
 
 export default function SharePackView({ share_id }: { share_id: string }) {
+  const { t } = useI18n();
   const [pack, setPack] = useState<Pack | null>(null);
   // Set when the pack exists but the visitor isn't signed in
   const [gate, setGate] = useState<Gate | null>(null);
@@ -72,19 +75,19 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         </Link>
         <Link href="/auth" className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-          Sign up free
+          {t("share.signUpFree")}
         </Link>
       </nav>
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
-        {loading && <p className="text-sm" style={{ color: S.muted }}>Loading pack...</p>}
+        {loading && <p className="text-sm" style={{ color: S.muted }}>{t("share.loadingPack")}</p>}
 
         {!loading && !pack && !gate && (
           <div className="text-center mt-16">
-            <p style={{ color: S.muted }}>This pack doesn&apos;t exist or has been removed.</p>
+            <p style={{ color: S.muted }}>{t("share.notFound")}</p>
             <Link href="/" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              Go to Stydra
+              {t("share.goToStydra")}
             </Link>
           </div>
         )}
@@ -100,27 +103,26 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 style={{ background: "color-mix(in srgb, var(--primary) 10%, transparent)", border: `1px solid ${S.border}` }} aria-hidden>
                 🔒
               </div>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>Shared study pack</p>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>{t("share.sharedPack")}</p>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-balance" style={{ color: S.text }}>
                 {gate.title}
               </h1>
               <p className="mt-2 text-sm" style={{ color: S.muted }}>
-                {gate.cardCount} flashcard{gate.cardCount === 1 ? "" : "s"} · shared with you on Stydra
+                {gate.cardCount === 1 ? t("share.gateMetaOne") : t("share.gateMeta", { count: gate.cardCount })}
               </p>
               <p className="mx-auto mt-5 max-w-sm text-sm leading-relaxed" style={{ color: S.muted }}>
-                Sign in to view this pack. A free account takes about 30 seconds — no card needed —
-                and you can study this pack and build your own.
+                {t("share.gateBlurb")}
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                 <Link href={`/auth?redirect=/share/${share_id}`}
                   className="btn-glow rounded-full px-7 py-3 text-sm"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  Create free account
+                  {t("share.createFreeAccount")}
                 </Link>
                 <Link href={`/auth?redirect=/share/${share_id}`}
                   className="btn-ghost rounded-full px-7 py-3 text-sm font-medium"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  Log in
+                  {t("share.logIn")}
                 </Link>
               </div>
             </div>
@@ -131,24 +133,24 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           <>
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>Shared study pack</p>
+                <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{t("share.sharedPack")}</p>
                 <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
-                <p className="mt-2 text-sm" style={{ color: S.muted }}>{pack.flashcards.length} flashcards</p>
+                <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
               </div>
               <button onClick={copyLink} className="rounded-full px-4 py-2 text-sm font-medium transition shrink-0"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                {copied ? "Copied!" : "Copy link"}
+                {copied ? t("pack.copied") : t("pack.copyLink")}
               </button>
             </div>
 
             <div className="mt-4 rounded-2xl p-4 flex items-center justify-between"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
               <p className="text-sm" style={{ color: S.accent }}>
-                Want to save this pack and create your own?
+                {t("share.saveOwnPrompt")}
               </p>
               <Link href="/auth" className="rounded-full px-4 py-2 text-sm font-medium shrink-0 ml-4"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                Sign up free
+                {t("share.signUpFree")}
               </Link>
             </div>
 
@@ -163,14 +165,14 @@ export default function SharePackView({ share_id }: { share_id: string }) {
             <div className="mt-10 rounded-2xl p-6 text-center"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
               <p className="text-lg font-semibold" style={{ color: S.text }}>
-                Turn your own notes into a pack like this
+                {t("share.ctaTitle")}
               </p>
               <p className="mt-1 text-sm" style={{ color: S.muted }}>
-                Paste notes, a PDF, or a YouTube lecture — get flashcards, a quiz and a study guide in seconds. Free, no card.
+                {t("share.ctaBody")}
               </p>
               <Link href="/auth" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-semibold"
                 style={{ background: S.primary, color: S.primaryDark }}>
-                Make my own pack — free
+                {t("share.ctaButton")}
               </Link>
             </div>
           </>

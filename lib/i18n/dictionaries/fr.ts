@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const fr: Dictionary = {
   common: {
+    dismiss: "Ignorer",
     appName: "Stydra",
     tagline: "Arrêtez de relire. Commencez à retenir.",
     loading: "Chargement…",
@@ -28,7 +29,22 @@ const fr: Dictionary = {
     error: "Une erreur est survenue. Veuillez réessayer.",
     comingSoon: "Bientôt disponible",
   },
+  nudge: {
+    heading: "Vous avez créé {count} paquets — vous êtes lancé",
+    body: "Pro débloque le tuteur IA sur chaque page, des articles approfondis, les explications des quiz, 25 cartes par paquet et le partage public — tout pour réviser plus vite.",
+    cta: "Passer à Pro — 7,99 $/mois",
+    later: "Peut-être plus tard",
+  },
+  pwa: {
+    installStydra: "Installer Stydra",
+    getTheApp: "Obtenir l'application",
+    iosHint: "Touchez Partager, puis « Sur l'écran d'accueil ».",
+    installHint: "Installez Stydra pour un accès plus rapide et des révisions en plein écran.",
+    install: "Installer",
+  },
   nav: {
+    quiz: "Quiz",
+    tutor: "Tuteur",
     home: "Accueil",
     upload: "Créer",
     review: "Réviser",
@@ -39,6 +55,22 @@ const fr: Dictionary = {
     settings: "Paramètres",
     profile: "Profil",
     language: "Langue",
+  },
+  tutor: {
+    title: "Tuteur IA",
+    greeting: "Salut ! Je suis ton tuteur IA Stydra. Pose-moi n'importe quelle question sur tes cours.",
+    packsLoaded: "{count} paquets chargés",
+    packsLoadedOne: "1 paquet chargé",
+    askMeAnything: "Pose-moi une question",
+    suggestQuiz: "Interroge-moi",
+    suggestSummarize: "Résume mes paquets",
+    suggestFocus: "Sur quoi devrais-je me concentrer ?",
+    speaking: "Lecture...",
+    stopSpeaking: "arrêter",
+    listening: "Écoute...",
+    askAnything: "Pose ta question...",
+    stopListening: "Arrêter l'écoute",
+    speakQuestion: "Pose ta question à voix haute",
   },
   landing: {
     nav: {
@@ -92,6 +124,9 @@ const fr: Dictionary = {
       step3Desc: "La répétition espacée fait revenir chaque carte juste avant que vous l'oubliiez. La révision quotidienne vous dit exactement quoi réviser.",
     },
     toolkit: {
+      demoQ1: "Pourquoi la SN2 préfère-t-elle les carbones primaires ?",
+      demoA1: "Réfléchis à ce qui bloque l'attaque par l'arrière… que disaient tes notes du chap. 4 sur l'encombrement stérique ?",
+      demoQ2: "Les groupes encombrants gênent — le carbone primaire est donc dégagé !",
       eyebrow: "Les outils",
       title: "Six outils. Un système. Conçu pour que ça reste.",
       reviewTitle: "Révision quotidienne qui se planifie seule",
@@ -124,6 +159,7 @@ const fr: Dictionary = {
       row3Them: "La plupart des apps génèrent du contenu et vous laissent la planification.",
     },
     scrollStory: {
+      keepScrolling: "Continuez à faire défiler",
       title: "Regardez vos notes devenir un système.",
       step1Title: "Collez n'importe quoi", step1Desc: "Notes, PDF, un cours YouTube — déposez-le brut.",
       step2Title: "Ça devient un système", step2Desc: "Cartes, guide de révision et quiz se créent seuls en quelques secondes.",
@@ -403,6 +439,24 @@ const fr: Dictionary = {
     signInToJoin: "Connecte-toi pour rejoindre",
     redirectNote: "Tu seras redirigé ici après la connexion",
   },
+  share: {
+    signUpFree: "Inscription gratuite",
+    loadingPack: "Chargement du paquet...",
+    notFound: "Ce paquet n'existe pas ou a été supprimé.",
+    goToStydra: "Aller sur Stydra",
+    sharedPack: "Paquet de révision partagé",
+    gateMeta: "{count} cartes · partagé avec vous sur Stydra",
+    gateMetaOne: "1 carte · partagée avec vous sur Stydra",
+    gateBlurb: "Connectez-vous pour voir ce paquet. Créer un compte gratuit prend environ 30 secondes — sans carte bancaire — et vous pourrez réviser ce paquet et créer les vôtres.",
+    createFreeAccount: "Créer un compte gratuit",
+    logIn: "Se connecter",
+    flashcardCount: "{count} cartes",
+    saveOwnPrompt: "Envie d'enregistrer ce paquet et de créer le vôtre ?",
+    ctaTitle: "Transformez vos propres notes en un paquet comme celui-ci",
+    ctaBody: "Collez des notes, un PDF ou un cours YouTube — obtenez des cartes, un quiz et un guide de révision en quelques secondes. Gratuit, sans carte bancaire.",
+    ctaButton: "Créer mon propre paquet — gratuit",
+    clickToSeeQuestion: "Cliquez pour voir la question",
+  },
   errors: {
     title: "Une erreur est survenue.",
     body: "Stydra a rencontré une erreur inattendue. Tes paquets et ta progression sont enregistrés sur le serveur — rien n'a été perdu.",
@@ -550,6 +604,7 @@ const fr: Dictionary = {
     noTranscript: "Aucune transcription à partir de laquelle générer.",
   },
   solve: {
+    problemImageAlt: "Le problème que vous avez envoyé",
     myPacks: "Mes packs",
     title: "Résolveur de problèmes",
     subtitle: "Importez la photo d'un problème. Recevez d'abord un indice — puis révélez la solution complète quand vous êtes prêt.",

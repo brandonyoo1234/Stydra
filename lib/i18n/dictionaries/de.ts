@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const de: Dictionary = {
   common: {
+    dismiss: "Ausblenden",
     appName: "Stydra",
     tagline: "Hör auf zu wiederholen. Fang an zu behalten.",
     loading: "Lädt…",
@@ -28,7 +29,22 @@ const de: Dictionary = {
     error: "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
     comingSoon: "Bald verfügbar",
   },
+  nudge: {
+    heading: "Du hast schon {count} Sets erstellt — du bist im Flow",
+    body: "Pro schaltet den KI-Tutor auf jeder Seite frei, dazu Deep-Dive-Artikel, Quiz-Erklärungen, 25 Karten pro Set und öffentliches Teilen — alles, um schneller zu lernen.",
+    cta: "Auf Pro upgraden — 7,99 $/Monat",
+    later: "Vielleicht später",
+  },
+  pwa: {
+    installStydra: "Stydra installieren",
+    getTheApp: "Hol dir die App",
+    iosHint: "Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.",
+    installHint: "Installiere Stydra für schnelleren Zugriff und Lernen im Vollbild.",
+    install: "Installieren",
+  },
   nav: {
+    quiz: "Quiz",
+    tutor: "Tutor",
     home: "Startseite",
     upload: "Erstellen",
     review: "Wiederholen",
@@ -39,6 +55,22 @@ const de: Dictionary = {
     settings: "Einstellungen",
     profile: "Profil",
     language: "Sprache",
+  },
+  tutor: {
+    title: "KI-Tutor",
+    greeting: "Hi! Ich bin dein Stydra-KI-Tutor. Frag mich alles zu deinem Lernstoff.",
+    packsLoaded: "{count} Sets geladen",
+    packsLoadedOne: "1 Set geladen",
+    askMeAnything: "Frag mich etwas",
+    suggestQuiz: "Frag mich ab",
+    suggestSummarize: "Fasse meine Sets zusammen",
+    suggestFocus: "Worauf sollte ich mich konzentrieren?",
+    speaking: "Spricht...",
+    stopSpeaking: "stopp",
+    listening: "Hört zu...",
+    askAnything: "Frag irgendetwas...",
+    stopListening: "Zuhören beenden",
+    speakQuestion: "Sprich deine Frage",
   },
   landing: {
     nav: {
@@ -92,6 +124,9 @@ const de: Dictionary = {
       step3Desc: "Verteiltes Wiederholen bringt jede Karte genau dann zurück, bevor du sie vergisst. Die tägliche Wiederholung sagt dir genau, was ansteht.",
     },
     toolkit: {
+      demoQ1: "Warum bevorzugt die SN2 primäre Kohlenstoffe?",
+      demoA1: "Überleg mal, was den Rückseitenangriff blockiert… was stand in deinen Notizen zu Kap. 4 über sterische Hinderung?",
+      demoQ2: "Sperrige Gruppen sind im Weg — beim primären ist der Weg frei!",
       eyebrow: "Die Werkzeuge",
       title: "Sechs Werkzeuge. Ein System. Gebaut, damit es sitzt.",
       reviewTitle: "Tägliche Wiederholung, die sich selbst plant",
@@ -124,6 +159,7 @@ const de: Dictionary = {
       row3Them: "Die meisten Apps generieren Inhalte und überlassen dir die Planung.",
     },
     scrollStory: {
+      keepScrolling: "Weiter scrollen",
       title: "Sieh zu, wie deine Notizen zu einem System werden.",
       step1Title: "Füge alles ein", step1Desc: "Notizen, PDFs, eine YouTube-Vorlesung — wirf es roh rein.",
       step2Title: "Es wird zu einem System", step2Desc: "Karteikarten, ein Lernleitfaden und ein Quiz bauen sich in Sekunden selbst.",
@@ -403,6 +439,24 @@ const de: Dictionary = {
     signInToJoin: "Zum Beitreten anmelden",
     redirectNote: "Nach der Anmeldung wirst du hierher zurückgeleitet",
   },
+  share: {
+    signUpFree: "Kostenlos registrieren",
+    loadingPack: "Set wird geladen...",
+    notFound: "Dieses Set existiert nicht oder wurde entfernt.",
+    goToStydra: "Zu Stydra",
+    sharedPack: "Geteiltes Lernset",
+    gateMeta: "{count} Karten · mit dir geteilt auf Stydra",
+    gateMetaOne: "1 Karte · mit dir geteilt auf Stydra",
+    gateBlurb: "Melde dich an, um dieses Set zu sehen. Ein kostenloses Konto dauert etwa 30 Sekunden — ohne Kreditkarte — und du kannst mit diesem Set lernen und eigene erstellen.",
+    createFreeAccount: "Kostenloses Konto erstellen",
+    logIn: "Anmelden",
+    flashcardCount: "{count} Karten",
+    saveOwnPrompt: "Willst du dieses Set speichern und dein eigenes erstellen?",
+    ctaTitle: "Mach aus deinen eigenen Notizen ein Set wie dieses",
+    ctaBody: "Füge Notizen, ein PDF oder eine YouTube-Vorlesung ein — und erhalte in Sekunden Karteikarten, ein Quiz und einen Lernleitfaden. Kostenlos, ohne Kreditkarte.",
+    ctaButton: "Mein eigenes Set erstellen — kostenlos",
+    clickToSeeQuestion: "Zum Anzeigen der Frage klicken",
+  },
   errors: {
     title: "Etwas ist schiefgelaufen.",
     body: "Bei Stydra ist ein unerwarteter Fehler aufgetreten. Deine Pakete und dein Fortschritt sind auf dem Server gespeichert — es ist nichts verloren gegangen.",
@@ -550,6 +604,7 @@ const de: Dictionary = {
     noTranscript: "Kein Transkript zum Generieren vorhanden.",
   },
   solve: {
+    problemImageAlt: "Die Aufgabe, die du hochgeladen hast",
     myPacks: "Meine Pakete",
     title: "Aufgabenlöser",
     subtitle: "Lade ein Foto einer beliebigen Aufgabe hoch. Erhalte zuerst einen Hinweis — enthülle dann die komplette Lösung, wenn du bereit bist.",
