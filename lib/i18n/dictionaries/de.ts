@@ -462,6 +462,7 @@ const de: Dictionary = {
   },
   invite: {
     invalidTitle: "Ungültige Einladung",
+    errorTitle: "Diese Einladung konnte nicht geöffnet werden",
     invalidLink: "Dieser Einladungslink ist ungültig oder abgelaufen.",
     expiredLink: "Dieser Einladungslink ist abgelaufen.",
     goToDashboard: "Zum Dashboard",

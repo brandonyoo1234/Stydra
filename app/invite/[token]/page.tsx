@@ -139,7 +139,12 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
         {errorKey ? (
           <div className="text-center mt-16">
             <div className="text-5xl mb-5">🔗</div>
-            <h1 className="text-2xl font-semibold" style={{ color: S.text }}>{t("invite.invalidTitle")}</h1>
+            <h1 className="text-2xl font-semibold" style={{ color: S.text }}>
+              {/* "Invalid invite" over "something went wrong" sends someone
+                  back to whoever invited them to argue about a link that's
+                  fine. The heading has to agree with the sentence under it. */}
+              {t(errorKey === "common.error" ? "invite.errorTitle" : "invite.invalidTitle")}
+            </h1>
             <p className="mt-3 text-sm" style={{ color: S.muted }}>{t(errorKey)}</p>
             <Link href="/dashboard" className="mt-8 inline-flex rounded-full px-6 py-3 text-sm font-medium"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>

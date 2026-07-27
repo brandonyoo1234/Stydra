@@ -497,6 +497,7 @@ const en = {
   // a friend of an existing user ever sees, so it must speak their language.
   invite: {
     invalidTitle: "Invalid invite",
+    errorTitle: "Couldn’t open this invite",
     invalidLink: "This invite link is invalid or has expired.",
     expiredLink: "This invite link has expired.",
     goToDashboard: "Go to dashboard",

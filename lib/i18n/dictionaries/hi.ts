@@ -462,6 +462,7 @@ const hi: Dictionary = {
   },
   invite: {
     invalidTitle: "अमान्य निमंत्रण",
+    errorTitle: "यह निमंत्रण खोला नहीं जा सका",
     invalidLink: "यह निमंत्रण लिंक अमान्य है या समाप्त हो चुका है।",
     expiredLink: "यह निमंत्रण लिंक समाप्त हो चुका है।",
     goToDashboard: "डैशबोर्ड पर जाएँ",
