@@ -1,33 +1,26 @@
 "use client";
 
-import { supabase } from "@/lib/supabase";
+import { supabase, getAuthHeaders } from "@/lib/supabase";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
-import { storedCardCount } from "@/lib/pack-shape";
+import { readApi } from "@/lib/api-response";
 import { readProfiles } from "@/lib/profile";
+import { LEVELS, getLevel, xpFromCards } from "@/lib/gamification";
+import type { Standing } from "@/lib/leaderboard";
 
 
 
-const LEVELS = [
-  { name: "Curious", min: 0 },
-  { name: "Beginner", min: 100 },
-  { name: "Student", min: 300 },
-  { name: "Scholar", min: 600 },
-  { name: "Expert", min: 1000 },
-  { name: "Master", min: 1500 },
-];
-
+// Levels used to be redeclared here, one entry short of the shared list's
+// emoji and free to drift from the dashboard's and the profile's. lib is the
+// home the file's own first line already claimed.
 const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
 
-function getLevel(xp: number) {
-  let level = LEVELS[0];
-  for (const l of LEVELS) { if (xp >= l.min) level = l; }
-  return { ...level, index: LEVELS.indexOf(level) };
-}
+/** Which rung, as an index into LEVEL_KEYS — `getLevel` returns the entry. */
+const levelIndex = (xp: number) => LEVELS.indexOf(getLevel(xp));
 
 type LeaderboardEntry = {
   user_id: string;
@@ -55,66 +48,46 @@ export default function LeaderboardPage() {
       if (!userData.user) return;
       const myId = userData.user.id;
 
-      // Get my friends
-      const { data: friendRows, error: friendsError } = await supabase
-        .from("friends")
-        .select("user_id, friend_id")
-        .eq("status", "accepted")
-        .or(`user_id.eq.${myId},friend_id.eq.${myId}`);
-
-      // supabase-js reports failure in `error` rather than by throwing.
-      if (friendsError) {
-        console.error("[leaderboard] couldn't load the friend list:", friendsError);
-        setLoadFailed(true);
-        setLoading(false);
-        return;
-      }
-
-      const friendIds = (friendRows ?? []).map((r) =>
-        r.user_id === myId ? r.friend_id : r.user_id
+      // The scores come from the server. They can't come from here: a pack is
+      // readable by its owner and its members, so the browser reading `packs`
+      // for a friend gets nothing back and scores them zero — see
+      // app/api/leaderboard/route.ts. Names and avatars still come from here,
+      // because `profiles` is readable and the route has no business handing
+      // out more of them than the board shows.
+      const board = await readApi<{ standings?: Standing[] }>(
+        await fetch("/api/leaderboard", { headers: await getAuthHeaders() })
       );
 
-      // Include myself
-      const allIds = [myId, ...friendIds];
-
-      // Profiles and packs are independent reads — awaiting them in turn just
-      // made the slower one wait for the faster one first.
-      const [{ rows: profiles }, { data: packs, error: packsError }] = await Promise.all([
-        // Shared with the friends list, so duplicate profile rows resolve the
-        // same way on both screens. `.find()` took whichever row PostgREST
-        // returned first, which is a different person's display name on a
-        // different day.
-        readProfiles<{ user_id: string; username?: string; avatar_url?: string }>(
-          supabase, allIds, "user_id, username, avatar_url"
-        ),
-        supabase.from("packs").select("user_id, flashcards").in("user_id", allIds),
-      ]);
-
-      if (packsError) {
-        console.error("[leaderboard] couldn't load the packs:", packsError);
+      if (!board.ok || !board.data.standings) {
+        console.error("[leaderboard] couldn't load the standings:", board.ok ? "no standings" : board.error);
         setLoadFailed(true);
         setLoading(false);
         return;
       }
 
-      const packList = packs ?? [];
+      const standings = board.data.standings;
 
-      const leaderboard: LeaderboardEntry[] = allIds.map((uid) => {
-        const profile = profiles.get(uid);
-        const userPacks = packList.filter((p) => p.user_id === uid);
-        const totalCards = userPacks.reduce((acc, p) => acc + storedCardCount(p.flashcards), 0);
-        const xp = totalCards * 10;
+      // Shared with the friends list, so duplicate profile rows resolve the
+      // same way on both screens. `.find()` took whichever row PostgREST
+      // returned first, which is a different person's display name on a
+      // different day.
+      const { rows: profiles } = await readProfiles<{ user_id: string; username?: string; avatar_url?: string }>(
+        supabase, standings.map((s) => s.userId), "user_id, username, avatar_url"
+      );
+
+      const leaderboard: LeaderboardEntry[] = standings.map((standing) => {
+        const profile = profiles.get(standing.userId);
 
         return {
-          user_id: uid,
+          user_id: standing.userId,
           // Empty, not a translated placeholder: this runs once on load, and a
           // sentence baked in here would still be in the old language after the
           // student switched. Filled in at render instead.
           username: profile?.username || "",
           avatar_url: profile?.avatar_url || "",
-          xp,
-          packs: userPacks.length,
-          isYou: uid === myId,
+          xp: xpFromCards(standing.cards),
+          packs: standing.packs,
+          isYou: standing.userId === myId,
         };
       });
 
@@ -179,7 +152,6 @@ export default function LeaderboardPage() {
           <div className="mt-8 space-y-3">
             {entries.map((entry, i) => {
               const rank = i + 1;
-              const level = getLevel(entry.xp);
               const isTop3 = rank <= 3;
 
               return (
@@ -218,7 +190,7 @@ export default function LeaderboardPage() {
                       )}
                     </div>
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-                      {t("leaderboard.levelPacks", { level: lvlName(level.index), count: entry.packs })}
+                      {t("leaderboard.levelPacks", { level: lvlName(levelIndex(entry.xp)), count: entry.packs })}
                     </p>
                   </div>
 

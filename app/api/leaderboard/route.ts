@@ -1,0 +1,69 @@
+export const dynamic = "force-dynamic";
+
+/**
+ * The standings for you and your friends.
+ *
+ * This exists because the board can't be built in the browser. It used to be:
+ * the page read `packs` for itself and every friend with the signed-in user's
+ * own key. But a pack is readable by its owner and its members and nothing
+ * else — the same policy that made the invite page's embedded `packs(...)`
+ * come back null — so that read only ever returned the reader's own packs.
+ * Every friend scored 0 XP off 0 packs, and whoever was looking was
+ * permanently first. A competitive feature that always says you're winning.
+ *
+ * The service role can read across users, which is exactly why the friend list
+ * is resolved here from the verified token rather than taken from the caller:
+ * ask for a stranger's id and this route has no way to refuse. And what goes
+ * back is two integers per person. The old read pulled down the full
+ * `flashcards` JSON of every pack of every friend — hundreds of KB of card
+ * content, on a screen that shows a name and a number — for a total the server
+ * can work out on its own.
+ */
+
+import { NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-api";
+import { adminClient } from "@/lib/supabase-admin";
+import { fetchAllRows } from "@/lib/paged";
+import { boardIds, tally, type FriendRow, type PackRow } from "@/lib/leaderboard";
+
+/** The page shows LoadFailed with a retry, so these carry no code to translate. */
+function unavailable(why: string) {
+  return NextResponse.json({ error: `Leaderboard unavailable: ${why}` }, { status: 503 });
+}
+
+export async function GET(req: Request) {
+  const { user, errorResponse } = await requireAuth(req);
+  if (errorResponse) return errorResponse;
+
+  const admin = adminClient("leaderboard");
+  if (!admin) return unavailable("not configured");
+
+  const me = user.id;
+
+  const { data: friendRows, error: friendsError } = await admin
+    .from("friends")
+    .select("user_id, friend_id")
+    .eq("status", "accepted")
+    .or(`user_id.eq.${me},friend_id.eq.${me}`);
+
+  if (friendsError) {
+    console.error("[leaderboard] friend list read failed:", friendsError.message);
+    return unavailable("friends");
+  }
+
+  const ids = boardIds((friendRows ?? []) as FriendRow[], me);
+
+  // Paged, because PostgREST caps a select at 1000 rows and says nothing about
+  // the rest. A board built on a truncated read doesn't look broken — it looks
+  // like your friend has fewer packs than they do.
+  const { rows, complete, error } = await fetchAllRows<PackRow>((from, to) =>
+    admin.from("packs").select("user_id, flashcards").in("user_id", ids).range(from, to),
+  );
+
+  if (error || !complete) {
+    console.error("[leaderboard] pack read failed:", error ?? "incomplete");
+    return unavailable("packs");
+  }
+
+  return NextResponse.json({ standings: tally(ids, rows) });
+}
