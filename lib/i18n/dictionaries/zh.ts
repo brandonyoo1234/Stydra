@@ -718,6 +718,7 @@ const zh: Dictionary = {
     loadError: "无法加载图片。请换一张照片。",
   },
   deepdive: {
+    loadFailed: "暂时无法加载你的主题。请检查网络连接后重试。",
     loading: "加载中…",
     myPacks: "我的学习包",
     wallFeature: "深度阅读",

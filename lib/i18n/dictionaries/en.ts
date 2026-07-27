@@ -787,6 +787,7 @@ const en = {
     problemImageAlt: "The problem you uploaded",
   },
   deepdive: {
+    loadFailed: "We couldn’t load your subjects just now. Check your connection and try again.",
     loading: "Loading...",
     myPacks: "My packs",
     wallFeature: "Deep Dives",

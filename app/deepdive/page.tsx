@@ -39,32 +39,56 @@ export default function DeepDivePage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [tab, setTab] = useState<"explore" | "saved">("explore");
   const [plan, setPlan] = useState<string | null>(null);
+  // Distinct from "you own nothing", which is what a failed read used to look
+  // like. Either query below can fail on its own, and both make this screen
+  // lie: an empty `packs` puts a subscriber on the "create your first pack"
+  // state AND hides the tabs, and an empty `savedDives` makes the explore grid
+  // offer "Deep dive →" for articles they already have — spending a Pro
+  // generation to rewrite one. Neither is worth showing, so neither is.
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  // Bumped by Retry. Keeping the loader inside the effect is what lets it stay
+  // a plain dependency-free mount effect; a useCallback hoisted out of it trips
+  // the compiler's set-state-in-effect rule.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function load() {
       const { data: userData } = await supabase.auth.getUser();
+      // Signed out is handled once, globally, by the gate in app/loading-wrapper
+      // .tsx — this route is in PROTECTED_ROUTES and gets sent to /auth.
       if (!userData.user) return;
       setUserId(userData.user.id);
 
       setPlan((await readPlan(supabase, userData.user.id)) ?? "free");
 
+      setLoadFailed(false);
       // Not select("*"): the pack picker needs a title and a card count, not
       // the study guide and key concepts for every pack the user owns.
-      const { data: packsData } = await supabase.from("packs").select("id, title, flashcards")
+      const { data: packsData, error: packsError } = await supabase.from("packs").select("id, title, flashcards")
         .eq("user_id", userData.user.id).order("created_at", { ascending: false });
+      const { data: divesData, error: divesError } = await supabase.from("deepdives").select("*")
+        .eq("user_id", userData.user.id).order("created_at", { ascending: false });
+
+      // supabase-js reports failure in `error` rather than by throwing, so both
+      // of these read as an empty result when they had in fact failed.
+      if (packsError || divesError) {
+        console.error("[deepdive] couldn't load the library:", packsError ?? divesError);
+        setLoadFailed(true);
+        setLoadingPacks(false);
+        return;
+      }
+
       setPacks(coerceStoredPacks(packsData));
-      const { data: divesData } = await supabase.from("deepdives").select("*")
-        .eq("user_id", userData.user.id).order("created_at", { ascending: false });
-      const dives = (divesData ?? []).map((d) => ({
+      setSavedDives((divesData ?? []).map((d) => ({
         id: d.id, title: d.title, content: d.content,
         packTitle: packsData?.find((p: Pack) => p.id === d.pack_id)?.title ?? "",
         pack_id: d.pack_id,
-      }));
-      setSavedDives(dives);
+      })));
       setLoadingPacks(false);
     }
     load();
-  }, []);
+  }, [reloadKey]);
 
   /**
    * Writes a dive for `pack` and saves it. Shared by the first generation and
@@ -187,7 +211,16 @@ export default function DeepDivePage() {
 
           {loadingPacks ? (
             <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("deepdive.loading")}</p>
-          ) : packs.length === 0 ? (
+          ) : loadFailed ? (
+            <div className="mt-16 text-center">
+              <p style={{ color: S.muted }}>{t("deepdive.loadFailed")}</p>
+              <button onClick={() => { setLoadingPacks(true); setReloadKey((k) => k + 1); }}
+                className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
+                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                {t("common.retry")}
+              </button>
+            </div>
+          ) : packs.length === 0 && savedDives.length === 0 ? (
             <div className="mt-16 text-center">
               <p style={{ color: S.muted }}>{t("deepdive.noSubjects")}</p>
               <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
@@ -220,7 +253,11 @@ export default function DeepDivePage() {
                     ))}
                   </div>
 
-                  {tab === "explore" && (
+                  {tab === "explore" && packs.length === 0 && (
+                    <p className="mt-6 text-sm" style={{ color: S.muted }}>{t("deepdive.noSubjects")}</p>
+                  )}
+
+                  {tab === "explore" && packs.length > 0 && (
                     <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {packs.map((pack) => {
                         const alreadySaved = savedDives.find((d) => d.pack_id === pack.id);
@@ -252,7 +289,7 @@ export default function DeepDivePage() {
                           style={{ background: S.surface, border: `1px solid ${S.border}` }}
                           onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                           onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                          <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{dive.packTitle}</p>
+                          {dive.packTitle && <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{dive.packTitle}</p>}
                           <h3 className="font-semibold" style={{ color: S.text }}>{dive.title}</h3>
                           <p className="mt-2 text-sm line-clamp-2" style={{ color: S.muted }}>{dive.content.split("\n\n")[0]}</p>
                         </button>
@@ -279,10 +316,12 @@ export default function DeepDivePage() {
                     {t("deepdive.backToSubjects")}
                   </button>
                   <div className="rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                    <div className="mb-4 inline-block rounded-full px-3 py-1 text-xs font-medium"
-                      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      {article.packTitle}
-                    </div>
+                    {article.packTitle && (
+                      <div className="mb-4 inline-block rounded-full px-3 py-1 text-xs font-medium"
+                        style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+                        {article.packTitle}
+                      </div>
+                    )}
                     <h2 className="text-2xl font-semibold" style={{ color: S.text }}>{article.title}</h2>
                     <div className="mt-6 space-y-4">
                       {article.content.split("\n\n").map((para, i) => (
@@ -290,12 +329,21 @@ export default function DeepDivePage() {
                       ))}
                     </div>
                     <div className="mt-8 flex gap-3">
-                      <button onClick={regenerate}
-                        className="rounded-full px-4 py-2 text-sm font-medium transition"
+                      {/* regenerate() needs the pack's cards to build the
+                          prompt and returns early without them, so when the
+                          pack isn't in the list this button did nothing at all
+                          — no article, no error, no clue. */}
+                      <button onClick={regenerate} disabled={!selectedPack}
+                        className="rounded-full px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                         {t("deepdive.regenerate")}
                       </button>
-                      <Link href={`/pack/${selectedPack?.id}`}
+                      {/* The dive knows its own pack; `selectedPack` only
+                          knows what the packs query returned. Reading the id
+                          off the article means this link works even when that
+                          query came back short — it used to interpolate
+                          `undefined` and land on "Pack not found". */}
+                      <Link href={`/pack/${article.pack_id}`}
                         className="rounded-full px-4 py-2 text-sm font-medium transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                         {t("deepdive.studyFlashcards")}

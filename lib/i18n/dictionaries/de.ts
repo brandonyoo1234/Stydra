@@ -718,6 +718,7 @@ const de: Dictionary = {
     loadError: "Bild konnte nicht geladen werden. Versuch ein anderes Foto.",
   },
   deepdive: {
+    loadFailed: "Deine Themen konnten gerade nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
     loading: "Lädt...",
     myPacks: "Meine Pakete",
     wallFeature: "Vertiefungen",

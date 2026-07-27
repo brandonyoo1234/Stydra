@@ -718,6 +718,7 @@ const es: Dictionary = {
     loadError: "No se pudo cargar la imagen. Prueba con otra foto.",
   },
   deepdive: {
+    loadFailed: "No pudimos cargar tus temas ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
     loading: "Cargando...",
     myPacks: "Mis packs",
     wallFeature: "Profundizaciones",

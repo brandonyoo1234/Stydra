@@ -718,6 +718,7 @@ const ja: Dictionary = {
     loadError: "画像を読み込めませんでした。別の写真を試してください。",
   },
   deepdive: {
+    loadFailed: "科目を読み込めませんでした。接続を確認してからもう一度お試しください。",
     loading: "読み込み中…",
     myPacks: "マイパック",
     wallFeature: "深掘り",
