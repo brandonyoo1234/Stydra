@@ -58,7 +58,11 @@ export default function ClaimPage() {
       if (cancelled) return;
 
       if (insertError || !data) {
-        setError(insertError?.message ?? t("growth.claim.failed"));
+        // Not insertError.message: PostgREST's text is English regardless of
+        // the visitor's language, and it names our columns and policies. This
+        // is the first screen of a brand-new account — say what happened, in
+        // their language, and offer the way forward.
+        setError(t("growth.claim.failed"));
         claiming.current = false;
         return;
       }

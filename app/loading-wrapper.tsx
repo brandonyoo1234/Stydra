@@ -486,21 +486,43 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
     listening, speaking, startListening, stopListening, stopSpeaking,
   } = useAITutor();
   const inputRef = useRef<HTMLInputElement>(null);
+  // Whatever had focus before the sheet opened, so we can hand it back.
+  const openerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) {
+      openerRef.current = document.activeElement as HTMLElement | null;
       setTimeout(() => inputRef.current?.focus(), 300);
       bottomRef.current?.scrollIntoView();
+      return;
     }
+    // `inert` sends focus to <body> when the sheet closes. Put it back where
+    // the student left it instead, so the next Tab carries on from there.
+    openerRef.current?.focus?.();
+    openerRef.current = null;
   }, [open, bottomRef]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) { if (e.key === "Escape") onClose(); }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   return (
     <>
       {/* Backdrop */}
       {open && <div className="fixed inset-0 z-40 bg-black/60 md:hidden" onClick={onClose} />}
 
-      {/* Sheet */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden flex flex-col transition-transform duration-300 rounded-t-2xl overflow-hidden"
+      {/* Sheet. It stays mounted and slides out of view, so it has to be made
+          inert while closed — otherwise its chat box keeps its place in the tab
+          order and a screen reader keeps reading it, both from off-screen. */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("tutor.title")}
+        inert={!open}
+        className="fixed bottom-0 left-0 right-0 z-50 md:hidden flex flex-col transition-transform duration-300 rounded-t-2xl overflow-hidden"
         style={{
           transform: open ? "translateY(0)" : "translateY(100%)",
           background: S.surface,
