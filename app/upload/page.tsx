@@ -11,11 +11,17 @@ import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { overUploadLimit } from "@/lib/upload-limits";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
+import {
+  coerceCard,
+  coerceConcept,
+  coerceStep,
+  coerceTitle,
+  type Flashcard,
+  type KeyConcept,
+  type StudyStep,
+} from "@/lib/pack-shape";
 
 
-type StudyStep = { step: number; heading: string; content: string };
-type KeyConcept = { term: string; definition: string };
-type Flashcard = { question: string; answer: string };
 
 // Streamed JSONL item shapes emitted by /api/generate when { stream: true }.
 type GenItem =
@@ -214,13 +220,35 @@ export default function UploadPage() {
     // Accumulate in locals (React state is async and would go stale across the read loop).
     const acc = { title: "", steps: [] as StudyStep[], concepts: [] as KeyConcept[], cards: [] as Flashcard[] };
 
+    // Each line is coerced rather than cast. The stream is model output: one
+    // card whose question arrived as an object used to reach React and take
+    // down the screen the student was watching their pack appear on, thirty
+    // seconds and one monthly pack in. A line that can't be salvaged is
+    // dropped and the other twenty-three cards still land.
     const handleItem = (parsed: unknown) => {
       const obj = parsed as GenItem;
       if (!obj || typeof obj !== "object") return;
-      if (obj.t === "title") { acc.title = obj.title; setTitle(obj.title); }
-      else if (obj.t === "step") { acc.steps.push({ step: obj.step, heading: obj.heading, content: obj.content }); setStudyGuide([...acc.steps]); }
-      else if (obj.t === "concept") { acc.concepts.push({ term: obj.term, definition: obj.definition }); setKeyConcepts([...acc.concepts]); }
-      else if (obj.t === "card") { acc.cards.push({ question: obj.question, answer: obj.answer }); setFlashcards([...acc.cards]); }
+      if (obj.t === "title") {
+        const title = coerceTitle(obj.title, "");
+        if (!title) return;
+        acc.title = title;
+        setTitle(title);
+      } else if (obj.t === "step") {
+        const step = coerceStep(obj, acc.steps.length);
+        if (!step) return;
+        acc.steps.push(step);
+        setStudyGuide([...acc.steps]);
+      } else if (obj.t === "concept") {
+        const concept = coerceConcept(obj);
+        if (!concept) return;
+        acc.concepts.push(concept);
+        setKeyConcepts([...acc.concepts]);
+      } else if (obj.t === "card") {
+        const card = coerceCard(obj);
+        if (!card) return;
+        acc.cards.push(card);
+        setFlashcards([...acc.cards]);
+      }
     };
 
     try {

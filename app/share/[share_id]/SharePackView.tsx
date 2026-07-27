@@ -8,7 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi } from "@/lib/api-response";
 
-type Flashcard = { question: string; answer: string };
+import { coerceCards, type Flashcard } from "@/lib/pack-shape";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
 type Gate = { title: string; cardCount: number };
 
@@ -62,7 +62,10 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         const headers = await getAuthHeaders();
         const res = await fetch(`/api/share/${share_id}`, { headers });
         const r = await readApi<{ pack?: Pack; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
-        if (r.ok && r.data.pack) setPack(r.data.pack);
+        if (r.ok && r.data.pack) {
+          const p = r.data.pack;
+          setPack({ ...p, flashcards: coerceCards(p.flashcards) });
+        }
         else if (!r.ok && r.status === 401) {
           // The 401 is a gate, not a fault: the route deliberately answers with
           // enough of the pack to make signing in worth it.

@@ -18,8 +18,8 @@ import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { savePendingPack } from "@/lib/pending-pack";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
+import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
 
-type Flashcard = { question: string; answer: string };
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
 const SAMPLE = `Photosynthesis converts light energy into chemical energy stored in glucose. It happens in two linked stages inside the chloroplast.
@@ -102,14 +102,21 @@ export default function TryPage() {
 
     // Accumulate in locals — state is async and would go stale in the read loop.
     const acc = { title: "", cards: [] as Flashcard[] };
+    // Coerced, not cast — see lib/pack-shape.ts. This is the first screen a
+    // visitor ever sees, so a malformed line has to cost them one card, not
+    // the demo.
     const handleItem = (parsed: unknown) => {
       const obj = parsed as GenItem;
       if (!obj || typeof obj !== "object") return;
       if (obj.t === "title") {
-        acc.title = obj.title;
-        setTitle(obj.title);
+        const title = coerceTitle(obj.title, "");
+        if (!title) return;
+        acc.title = title;
+        setTitle(title);
       } else if (obj.t === "card") {
-        acc.cards.push({ question: obj.question, answer: obj.answer });
+        const card = coerceCard(obj);
+        if (!card) return;
+        acc.cards.push(card);
         setCards([...acc.cards]);
       }
     };

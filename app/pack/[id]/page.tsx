@@ -12,11 +12,16 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import {
+  coerceConcepts,
+  coerceSteps,
+  coerceStoredCards,
+  type Flashcard,
+  type KeyConcept,
+  type StudyStep,
+} from "@/lib/pack-shape";
 
 
-type StudyStep = { step: number; heading: string; content: string };
-type KeyConcept = { term: string; definition: string };
-type Flashcard = { question: string; answer: string };
 
 type Pack = {
   id: number;
@@ -565,9 +570,14 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
       if (data) {
         setPack(data);
         setTitle(data.title);
-        setStudyGuide(data.study_guide ?? []);
-        setKeyConcepts(data.key_concepts ?? []);
-        setFlashcards(data.flashcards ?? []);
+        // These columns are jsonb holding model output, and packs generated
+        // before /api/generate validated its own response are still in here.
+        // One card whose question is an object crashes this screen — the one
+        // screen the whole product is for — so the shape is checked on the way
+        // in. Cards keep their positions; card_progress addresses them by index.
+        setStudyGuide(coerceSteps(data.study_guide));
+        setKeyConcepts(coerceConcepts(data.key_concepts));
+        setFlashcards(coerceStoredCards(data.flashcards));
         if (data.share_id) setShareUrl(`${window.location.origin}/share/${data.share_id}`);
       }
 

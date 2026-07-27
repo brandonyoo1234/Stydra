@@ -8,6 +8,7 @@ import {
   aiNotConfigured,
   unreadableBody,
 } from "@/lib/ai-error";
+import { coercePack, isEmptyPack } from "@/lib/pack-shape";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
 const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
@@ -210,14 +211,21 @@ export async function POST(request: Request) {
     const start = fenced.indexOf("{");
     const end = fenced.lastIndexOf("}");
     const jsonSlice = start !== -1 && end !== -1 ? fenced.slice(start, end + 1) : fenced;
-    const parsed = JSON.parse(jsonSlice);
 
-    return Response.json({
-      title: parsed.title ?? "Study Pack",
-      study_guide: parsed.study_guide ?? [],
-      key_concepts: parsed.key_concepts ?? [],
-      flashcards: parsed.flashcards ?? [],
-    });
+    // Every field checked before it leaves here. This used to be four `??`
+    // fallbacks, which meant a card whose question came back as an object went
+    // straight to React and crashed the screen the student was waiting on.
+    const pack = coercePack(JSON.parse(jsonSlice), "Study Pack");
+
+    // Nothing survived: the model answered with something that isn't a pack.
+    // That's ours, not theirs — refund rather than hand back an empty pack the
+    // client would save to the library as a finished one.
+    if (isEmptyPack(pack)) {
+      await refundRateLimit(user.id, "generate");
+      return aiEmptyResponse("generate");
+    }
+
+    return Response.json(pack);
   } catch (error) {
     // The thrown message is ours — a JSON.parse failure, a fetch abort, a stack
     // from a dependency. Logged, never shipped: the client gets a code it can

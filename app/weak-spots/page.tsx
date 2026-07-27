@@ -10,7 +10,7 @@ import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
 import { useI18n } from "@/app/language-provider";
 
 
-type Flashcard = { question: string; answer: string };
+import { coerceCard, type Flashcard } from "@/lib/pack-shape";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
 type CardProgress = {
   pack_id: number;
@@ -48,7 +48,7 @@ export default function WeakSpotsPage() {
       const weak: SessionCard[] = [];
       for (const p of progress) {
         const pack = packs.find((pk) => pk.id === p.pack_id);
-        const card = pack?.flashcards?.[p.card_index];
+        const card = coerceCard(pack?.flashcards?.[p.card_index]);
         if (pack && card) {
           weak.push({
             packId: pack.id,

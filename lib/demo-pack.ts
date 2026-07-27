@@ -10,16 +10,9 @@
  * app/api/generate emits and app/pack/[id] renders.
  */
 
-export type StudyStep = { step: number; heading: string; content: string };
-export type KeyConcept = { term: string; definition: string };
-export type Flashcard = { question: string; answer: string };
+import type { StudyPack } from "@/lib/pack-shape";
 
-export const DEMO_PACK: {
-  title: string;
-  study_guide: StudyStep[];
-  key_concepts: KeyConcept[];
-  flashcards: Flashcard[];
-} = {
+export const DEMO_PACK: StudyPack = {
   title: "Photosynthesis (sample pack)",
   study_guide: [
     { step: 1, heading: "What photosynthesis does", content: "Photosynthesis converts light energy into chemical energy stored in glucose. Plants, algae, and some bacteria use it to build their own food from carbon dioxide and water, releasing oxygen as a by-product. Think of it as the reverse of the breathing-out step animals do." },
