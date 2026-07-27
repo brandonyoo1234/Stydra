@@ -92,11 +92,16 @@ export default function ProfilePage() {
 
       // Mastery + collaboration for achievements
       const [progressRes, membersRes] = await Promise.all([
-        supabase.from("card_progress").select("ease").eq("user_id", uid).eq("ease", "easy"),
-        supabase.from("pack_members").select("id").eq("user_id", uid),
+        // Counted server-side rather than by fetching the rows and measuring
+        // the array: this is a count, and a select would both ship the rows
+        // over the wire and stop at PostgREST's silent 1000-row cap — pinning
+        // "cards mastered" at 1000 for the users most proud of the number.
+        supabase.from("card_progress").select("id", { count: "exact", head: true })
+          .eq("user_id", uid).eq("ease", "easy"),
+        supabase.from("pack_members").select("id", { count: "exact", head: true }).eq("user_id", uid),
       ]);
-      setMastered(progressRes.data?.length ?? 0);
-      setSharedJoined(membersRes.data?.length ?? 0);
+      setMastered(progressRes.count ?? 0);
+      setSharedJoined(membersRes.count ?? 0);
 
       setLoading(false);
     }

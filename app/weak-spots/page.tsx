@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { fetchAllRows } from "@/lib/paged";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
@@ -35,11 +36,14 @@ export default function WeakSpotsPage() {
 
       const [packsRes, progressRes] = await Promise.all([
         supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id),
-        supabase.from("card_progress").select("*").eq("user_id", userData.user.id).eq("ease", "hard"),
+        fetchAllRows<CardProgress>((from, to) =>
+          supabase.from("card_progress").select("*").eq("user_id", userData.user.id)
+            .eq("ease", "hard").range(from, to)
+        ),
       ]);
 
       const packs = (packsRes.data ?? []) as Pack[];
-      const progress = (progressRes.data ?? []) as CardProgress[];
+      const progress = progressRes.rows;
 
       const weak: SessionCard[] = [];
       for (const p of progress) {

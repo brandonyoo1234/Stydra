@@ -19,6 +19,7 @@ import { StudyHeatmap } from "@/components/StudyHeatmap";
 import UpgradeNudge from "@/components/UpgradeNudge";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import { readProfile } from "@/lib/profile";
+import { fetchAllRows } from "@/lib/paged";
 import {
   ArrowRight,
   Brain,
@@ -415,8 +416,15 @@ export default function Home() {
         readProfile<{ plan?: string; username?: string; customer_portal_url?: string }>(
           supabase, uid, "plan, username, customer_portal_url"),
         supabase.from("packs").select("id, title, flashcards, created_at").eq("user_id", uid).order("created_at", { ascending: false }),
-        supabase.from("card_progress").select("next_review").eq("user_id", uid),
-        supabase.from("study_sessions").select("studied_at").eq("user_id", uid),
+        // Paged: PostgREST caps a select at 1000 rows silently, and cards due
+        // is the number on the button people come back for. Truncated, it reads
+        // low for exactly the users with the most to review.
+        fetchAllRows<{ next_review?: string }>((from, to) =>
+          supabase.from("card_progress").select("next_review").eq("user_id", uid).range(from, to)
+        ),
+        fetchAllRows<{ studied_at: string }>((from, to) =>
+          supabase.from("study_sessions").select("studied_at").eq("user_id", uid).range(from, to)
+        ),
         getStreak(uid),
       ]);
 
@@ -431,8 +439,8 @@ export default function Home() {
       if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: packs[0].flashcards?.length ?? 0 });
 
       const today = localDateKey();
-      setDueCount((progressRes.data ?? []).filter((c) => c.next_review && c.next_review <= today).length);
-      setStudiedDates(new Set((sessionsRes.data ?? []).map((s: { studied_at: string }) => s.studied_at)));
+      setDueCount(progressRes.rows.filter((c) => c.next_review && c.next_review <= today).length);
+      setStudiedDates(new Set(sessionsRes.rows.map((s) => s.studied_at)));
       setStreak(streakVal ?? 0);
       setReviewedToday(getReviewedToday());
       setLoggedIn(true);
