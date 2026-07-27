@@ -14,7 +14,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { DEFAULT_LOCALE, STORAGE_KEY, isLocale, translate, type Locale } from "@/lib/i18n";
+import {
+  DEFAULT_LOCALE,
+  STORAGE_KEY,
+  isLocale,
+  loadDictionary,
+  translate,
+  type Locale,
+} from "@/lib/i18n";
 
 export default function Error({
   error,
@@ -29,12 +36,23 @@ export default function Error({
   const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
 
   useEffect(() => {
+    let cancelled = false;
+    let saved: string | null = null;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (isLocale(saved)) setLocale(saved);
+      saved = localStorage.getItem(STORAGE_KEY);
     } catch {
       // localStorage blocked (incognito) — English is a fine fallback here.
     }
+    if (!isLocale(saved)) return;
+    // Non-English dictionaries are code-split, so the chunk has to land before
+    // translate() can return anything but English. If the fetch fails we simply
+    // stay on English rather than leaving the error page half-rendered.
+    loadDictionary(saved).then(() => {
+      if (!cancelled) setLocale(saved as Locale);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

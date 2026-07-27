@@ -1,22 +1,73 @@
 // i18n resolver: pick a dictionary for a locale and resolve dot-path keys.
 import en, { type Dictionary } from "./dictionaries/en";
-import es from "./dictionaries/es";
-import fr from "./dictionaries/fr";
-import pt from "./dictionaries/pt";
-import de from "./dictionaries/de";
-import hi from "./dictionaries/hi";
-import zh from "./dictionaries/zh";
-import ja from "./dictionaries/ja";
-import si from "./dictionaries/si";
 import { DEFAULT_LOCALE, type Locale } from "./config";
 
 export * from "./config";
 export type { Dictionary };
 
-const DICTIONARIES: Record<Locale, Dictionary> = { en, es, fr, pt, de, hi, zh, ja, si };
+/**
+ * Only English is bundled eagerly. The other eight dictionaries are ~460 KB of
+ * JS combined, and statically importing them here put ALL of it in the shared
+ * chunk — every visitor downloaded Sinhala, Hindi, Japanese and the rest just
+ * to read the English landing page.
+ *
+ * These `import()` calls are deliberately written as literal, statically
+ * analysable specifiers so the bundler emits one chunk per locale. Don't
+ * collapse them into `import(`./dictionaries/${locale}`)` — a template literal
+ * makes the bundler include every possible match, which is the bug this fixes.
+ *
+ * Each dictionary file annotates its own `const xx: Dictionary`, so the
+ * compile-time guarantee that every locale mirrors en.ts is unaffected.
+ */
+const LOADERS: Record<Exclude<Locale, "en">, () => Promise<{ default: Dictionary }>> = {
+  es: () => import("./dictionaries/es"),
+  fr: () => import("./dictionaries/fr"),
+  pt: () => import("./dictionaries/pt"),
+  de: () => import("./dictionaries/de"),
+  hi: () => import("./dictionaries/hi"),
+  zh: () => import("./dictionaries/zh"),
+  ja: () => import("./dictionaries/ja"),
+  si: () => import("./dictionaries/si"),
+};
 
+const loaded: Partial<Record<Locale, Dictionary>> = { en };
+const inflight = new Map<Locale, Promise<void>>();
+
+/** True once `locale`'s dictionary is in memory and `translate` will use it. */
+export function isDictionaryLoaded(locale: Locale): boolean {
+  return loaded[locale] !== undefined;
+}
+
+/**
+ * Fetch a locale's dictionary. Resolves immediately if already loaded, dedupes
+ * concurrent calls, and resolves (rather than rejects) on a failed chunk fetch
+ * — a flaky network should leave the UI in English, not break it.
+ */
+export function loadDictionary(locale: Locale): Promise<void> {
+  if (loaded[locale]) return Promise.resolve();
+  const loader = LOADERS[locale as Exclude<Locale, "en">];
+  if (!loader) return Promise.resolve();
+
+  let pending = inflight.get(locale);
+  if (!pending) {
+    pending = loader()
+      .then((mod) => {
+        loaded[locale] = mod.default;
+      })
+      .catch(() => {
+        // Chunk failed to load — translate() keeps falling back to English.
+      })
+      .finally(() => {
+        inflight.delete(locale);
+      });
+    inflight.set(locale, pending);
+  }
+  return pending;
+}
+
+/** The loaded dictionary for `locale`, or English if it hasn't loaded yet. */
 export function getDictionary(locale: Locale): Dictionary {
-  return DICTIONARIES[locale] ?? en;
+  return loaded[locale] ?? en;
 }
 
 // Walk a dot path ("landing.hero.title") into a nested object.

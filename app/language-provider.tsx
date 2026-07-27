@@ -7,6 +7,7 @@ import {
   STORAGE_KEY,
   detectLocale,
   isLocale,
+  loadDictionary,
   translate,
   type Locale,
 } from "@/lib/i18n";
@@ -30,10 +31,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
   const [ready, setReady] = useState(false);
 
-  // Restore locale on mount: localStorage first (instant, no flash),
-  // else auto-detect from the browser language. Then sync from the
-  // user's saved profile preference if they're signed in.
+  // Restore locale on mount: localStorage first, else auto-detect from the
+  // browser language. Then sync from the user's saved profile preference if
+  // they're signed in.
+  //
+  // Non-English dictionaries are code-split, so each switch awaits its chunk
+  // before flipping state. That way the UI transitions once, straight from the
+  // English first paint to the target language — never through a half-English
+  // intermediate render.
   useEffect(() => {
+    let cancelled = false;
     let chosen: Locale = DEFAULT_LOCALE;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -46,12 +53,15 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // localStorage blocked (incognito) — fall back to detection
       if (typeof navigator !== "undefined") chosen = detectLocale(navigator.language);
     }
-    applyLocale(chosen);
-    setLocaleState(chosen);
-    setReady(true);
 
-    // Cross-device preference: profiles.language wins if it differs.
     (async () => {
+      await loadDictionary(chosen);
+      if (cancelled) return;
+      applyLocale(chosen);
+      setLocaleState(chosen);
+      setReady(true);
+
+      // Cross-device preference: profiles.language wins if it differs.
       try {
         const { data: userData } = await supabase.auth.getUser();
         if (!userData.user) return;
@@ -62,6 +72,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           .single();
         const remote = profile?.language;
         if (isLocale(remote) && remote !== chosen) {
+          await loadDictionary(remote);
+          if (cancelled) return;
           applyLocale(remote);
           setLocaleState(remote);
           try {
@@ -72,6 +84,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         // not signed in / column missing — local preference stands
       }
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function applyLocale(l: Locale) {
@@ -82,13 +98,20 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }
 
   const setLocale = useCallback((l: Locale) => {
-    setLocaleState(l);
-    applyLocale(l);
+    // Persist the choice straight away — it must survive even if the user
+    // navigates away before the dictionary chunk finishes downloading.
     try {
       localStorage.setItem(STORAGE_KEY, l);
     } catch {}
-    // Persist to the profile in the background (best-effort).
+
     (async () => {
+      // Awaiting the chunk keeps the switch atomic: the whole page changes
+      // language at once instead of tearing through a partially-English frame.
+      await loadDictionary(l);
+      setLocaleState(l);
+      applyLocale(l);
+
+      // Persist to the profile in the background (best-effort).
       try {
         const { data: userData } = await supabase.auth.getUser();
         if (!userData.user) return;
