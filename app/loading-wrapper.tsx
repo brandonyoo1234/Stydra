@@ -14,6 +14,7 @@ import { speechLang } from "@/lib/i18n";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
 import { coerceStoredPacks } from "@/lib/pack-shape";
+import { useSingleFlight } from "@/lib/single-flight";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -276,22 +277,23 @@ function useAITutor() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const { locale, t } = useI18n();
 
-  // The speech hook keeps whatever callback it was handed on the first render,
-  // so calling sendMessageText through it directly froze that render's closure:
-  // a spoken question was sent with `packs` still empty and `loading` still
-  // false, which is why voice answers never knew about the student's material
-  // and could be fired twice while a reply was in flight. The ref is the
-  // indirection that keeps the callback identity stable and the closure fresh.
-  const sendRef = useRef(sendMessageText);
-  useEffect(() => {
-    sendRef.current = sendMessageText;
-  });
+  /**
+   * One send at a time — see lib/single-flight.ts. `loading` is state, so
+   * pressing send twice quickly asks the same question twice; both replies
+   * then land in the transcript, and the second was answered without the first
+   * in its history, so it can contradict it.
+   *
+   * It also replaces the ref this used to need. The speech hook keeps whatever
+   * callback it was handed on the first render, so passing the raw handler
+   * froze that render's closure — a spoken question went out with `packs`
+   * still empty and `loading` still false, which is why voice answers never
+   * knew about the student's material. `useSingleFlight` returns one stable
+   * callback that always calls the newest closure, which is both halves of
+   * that problem at once.
+   */
+  const sendMessageText = useSingleFlight(runSendMessageText);
 
-  const handleTranscript = useCallback((text: string) => {
-    sendRef.current(text);
-  }, []);
-
-  const speech = useSpeechTutor(handleTranscript, speechLang(locale));
+  const speech = useSpeechTutor(sendMessageText, speechLang(locale));
   const { speak } = speech;
 
   useEffect(() => {
@@ -316,7 +318,7 @@ function useAITutor() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  async function sendMessageText(text: string) {
+  async function runSendMessageText(text: string) {
     if (!text.trim() || loading) return;
     // Captured before the optimistic append below, so the turn being sent isn't
     // duplicated into its own history.

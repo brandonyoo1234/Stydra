@@ -10,6 +10,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { useSingleFlight } from "@/lib/single-flight";
 
 
 
@@ -213,7 +214,12 @@ export default function SettingsPage() {
     }
   }
 
-  async function deleteAccount() {
+  // One at a time — see lib/single-flight.ts. Nothing here is idempotent: a
+  // second press writes a second copy of the leaving reason, and races the
+  // first request to delete an account that is already half gone.
+  const deleteAccount = useSingleFlight(runDeleteAccount);
+
+  async function runDeleteAccount() {
     if (deleteInput !== "DELETE") return;
     setDeletingAccount(true);
     // Capture the leaving reason before the account (and its rows) are gone.

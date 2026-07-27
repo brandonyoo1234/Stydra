@@ -16,6 +16,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { wroteNothing } from "@/lib/wrote";
+import { useSingleFlight } from "@/lib/single-flight";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import {
   coerceConcepts,
@@ -337,7 +338,13 @@ function RecallMode({
         ? { color: "#F59E0B", label: t("pack.almostThere"), icon: "≈", tint: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "#F59E0B" }
         : { color: "#F87171", label: t("pack.notQuite"), icon: "✗", tint: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "#F87171" };
 
-  async function check() {
+  // One at a time — see lib/single-flight.ts. `grading` and `result` are both
+  // state, so the same-frame second press gets past them, and it costs a
+  // second grade *and* a second `onRate`, which moves the card twice in the
+  // spaced-repetition schedule for one answer.
+  const check = useSingleFlight(runCheck);
+
+  async function runCheck() {
     if (!answer.trim() || grading || result) return;
     setGrading(true);
     let verdict: Verdict = "partial";
@@ -737,7 +744,10 @@ function PackScreen({ id }: { id: string }) {
   }
 
   // ── Study plan ──────────────────────────────────────────────────
-  async function generateStudyPlan() {
+  // One at a time — see lib/single-flight.ts.
+  const generateStudyPlan = useSingleFlight(runGenerateStudyPlan);
+
+  async function runGenerateStudyPlan() {
     if (!examDate) return;
     setGeneratingPlan(true);
     setShowPlan(true);

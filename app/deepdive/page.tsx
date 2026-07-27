@@ -10,6 +10,7 @@ import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
 import { coerceStoredPacks } from "@/lib/pack-shape";
+import { useSingleFlight } from "@/lib/single-flight";
 
 
 
@@ -153,14 +154,26 @@ export default function DeepDivePage() {
     }
   }
 
-  async function generateDeepDive(pack: Pack) {
+  /**
+   * One at a time — see lib/single-flight.ts. A deep dive is the longest
+   * generation this app runs and the headline Pro feature, and the pack
+   * buttons that start it aren't disabled at all while one is in flight.
+   */
+  const generateDeepDive = useSingleFlight(runGenerateDeepDive);
+
+  async function runGenerateDeepDive(pack: Pack) {
     const existing = savedDives.find((d) => d.pack_id === pack.id);
     if (existing) { setArticle(existing); setSelectedPack(pack); return; }
     setSelectedPack(pack);
     await runDeepDive(pack);
   }
 
-  async function regenerate() {
+  // Guarded too, and here it also protects the delete below: two overlapping
+  // regenerations both read the same `previous` article, so the second one
+  // deletes a row the first has already replaced.
+  const regenerate = useSingleFlight(runRegenerate);
+
+  async function runRegenerate() {
     if (!selectedPack) return;
 
     // Write the replacement BEFORE removing what's there. This used to delete

@@ -137,7 +137,12 @@ export default function UploadPage() {
     setDocFiles(chosen);
   }
 
-  async function extractFromFiles() {
+  // Same guard as the transcript button beside it: `extracting` disables this
+  // one a render after the click, and the second press re-uploads every file
+  // the first press is already sending.
+  const extractFromFiles = useSingleFlight(runExtractFromFiles);
+
+  async function runExtractFromFiles() {
     if (docFiles.length === 0) return;
     setExtracting(true);
     setError(null);
@@ -161,7 +166,12 @@ export default function UploadPage() {
     setExtracting(false);
   }
 
-  async function extractFromYoutube() {
+  // Guarded like the generate button below: `extracting` is state, and a
+  // second transcript fetch spends another of this route's rate-limited slots
+  // to produce the notes the first one is already fetching.
+  const extractFromYoutube = useSingleFlight(runExtractFromYoutube);
+
+  async function runExtractFromYoutube() {
     if (!youtubeUrl.trim()) return;
     setExtracting(true);
     setError(null);

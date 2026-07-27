@@ -9,6 +9,7 @@ import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
+import { useSingleFlight } from "@/lib/single-flight";
 
 
 
@@ -73,7 +74,11 @@ function QuizScreen({ id }: { id: string }) {
     loadPack();
   }, [id, reloadKey]);
 
-  async function startQuiz() {
+  // One at a time — see lib/single-flight.ts. `generating` disables the start
+  // button a render after the click, which a double-tap fits through.
+  const startQuiz = useSingleFlight(runStartQuiz);
+
+  async function runStartQuiz() {
     if (!pack) return;
     setGenError(null);
     setGenerating(true);
@@ -113,7 +118,12 @@ function QuizScreen({ id }: { id: string }) {
     }
   }
 
-  async function handleAnswer(optionIndex: number) {
+  // Guarded because the `selected !== null` line below is React state: it
+  // stops the second tap a render later, not the one in the same frame, and
+  // what gets through is a second explanation for an answer already given.
+  const handleAnswer = useSingleFlight(runHandleAnswer);
+
+  async function runHandleAnswer(optionIndex: number) {
     if (selected !== null) return;
     setSelected(optionIndex);
     const newAnswers = [...answers];
