@@ -2,6 +2,7 @@
 
 import { loadSupabase } from "@/lib/supabase-lazy";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useEffect, useState, useRef } from "react";
 import { AnimatePresence, MotionConfig, motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
@@ -10,62 +11,41 @@ import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { NavLogo } from "@/components/NavLogo";
 import { ScrollStory } from "@/components/ScrollStory";
-import { ProgressRing } from "@/components/ProgressRing";
-import { getStreak } from "@/lib/streak";
-import { getReviewedToday } from "@/lib/daily";
-import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
-import { localDateKey } from "@/lib/dates";
-import { StudyHeatmap } from "@/components/StudyHeatmap";
-import UpgradeNudge from "@/components/UpgradeNudge";
-import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { useScrolled } from "@/lib/use-scrolled";
 import { useIsMobile } from "@/lib/use-is-mobile";
-import { readProfile } from "@/lib/profile";
-import { fetchAllRows } from "@/lib/paged";
-import { storedCardCount } from "@/lib/pack-shape";
 import {
   ArrowRight,
   Brain,
-  Books,
   CalendarCheck,
   Camera,
   ChatCircleDots,
   Check,
   ClipboardText,
   Flame,
-  Flask,
-  GearSix,
   Headphones,
   Lightning,
   ListChecks,
-  Lock,
-  MapTrifold,
-  Microphone,
   Minus,
-  NotePencil,
   ShieldCheck,
   Target,
   Timer,
-  Trophy,
-  Users,
 } from "@phosphor-icons/react";
+
+/**
+ * The signed-in home is a different page that happens to share a URL. Loading
+ * it here rather than importing it keeps the whole dashboard — heatmap,
+ * progress ring, checkout links, gamification, the paged Supabase reads — out
+ * of the bundle a signed-out visitor downloads, which is most of the traffic
+ * this route gets. `ssr: false` because it renders nothing a crawler should
+ * see and needs a session that only exists in the browser.
+ */
+const SignedInHome = dynamic(() => import("./signed-in-home"), { ssr: false });
 
 
 
 // Tinted fills derived from the active theme — keeps every theme coherent
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
-
-// ── SCROLLED (for glass nav) ──────────────────────────────────────
-function useScrolled(threshold = 24) {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > threshold);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [threshold]);
-  return scrolled;
-}
 
 // ── SCROLL REVEAL ─────────────────────────────────────────────────
 function useScrollReveal() {
@@ -347,26 +327,13 @@ const buildFaqs = (t: TFn) => [
 
 const SUBJECTS = ["Biology", "Calculus", "Organic Chemistry", "World History", "Spanish", "Physics", "Psychology", "Economics", "Anatomy", "Statistics", "Law", "Computer Science", "Literature", "Neuroscience", "Philosophy", "Accounting", "MCAT prep", "Microbiology"];
 
-type Plan = "free" | "pro" | "max";
 
 export default function Home() {
   const { t, locale } = useI18n();
   const plans = buildPlans(t);
   const faqs = buildFaqs(t);
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
-  const [plan, setPlan] = useState<Plan>("free");
-  const [userId, setUserId] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [portalUrl, setPortalUrl] = useState<string | null>(null);
-  // Logged-in home data
-  const [username, setUsername] = useState("");
-  const [streak, setStreak] = useState(0);
-  const [dueCount, setDueCount] = useState(0);
-  const [reviewedToday, setReviewedToday] = useState(0);
-  const [packsCount, setPacksCount] = useState(0);
-  const [totalCards, setTotalCards] = useState(0);
-  const [lastPack, setLastPack] = useState<{ id: number; title: string; cards: number } | null>(null);
-  const [studiedDates, setStudiedDates] = useState<Set<string>>(new Set());
+  const [user, setUser] = useState<{ id: string; email: string | null } | null>(null);
   const isMobile = useIsMobile();
   const scrolled = useScrolled();
 
@@ -380,17 +347,12 @@ export default function Home() {
   useEffect(() => {
     // Dev-only design preview: /?mockhome renders the logged-in home with sample
     // data so the layout can be inspected without auth (stripped from prod builds).
+    // signed-in-home.tsx reads the same flag and seeds itself, so the id here is
+    // never dereferenced.
     if (process.env.NODE_ENV === "development" &&
         typeof window !== "undefined" && new URLSearchParams(window.location.search).has("mockhome")) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- dev-only preview seed, stripped from prod builds
-      setLoggedIn(true); setUsername("Brandon"); setPlan("pro");
-      setStreak(12); setDueCount(16); setReviewedToday(4); setPacksCount(8); setTotalCards(214);
-      setLastPack({ id: 1, title: "Organic Chemistry — Ch. 4 Substitution", cards: 25 });
-      const ds = new Set<string>();
-      for (let i = 0; i < 84; i++) {
-        if (i < 3 || (i * 7) % 10 < 6) { const d = new Date(); d.setDate(d.getDate() - i); ds.add(localDateKey(d)); }
-      }
-      setStudiedDates(ds);
+      setUser({ id: "mock", email: null }); setLoggedIn(true);
       return;
     }
 
@@ -398,44 +360,14 @@ export default function Home() {
     // from search or an ad lands on, and it used to spend 60 KB over the wire
     // on an auth SDK before it could become interactive — to establish that
     // the visitor has no account.
+    //
+    // One question only: is anyone signed in? Their packs, streak and plan are
+    // signed-in-home.tsx's business, and answering this fast is what lets that
+    // chunk start downloading.
     void loadSupabase().then(async (supabase) => {
       const { data } = await supabase.auth.getUser();
       if (!data.user) { setLoggedIn(false); return; }
-      const uid = data.user.id;
-      setUserId(uid);
-      setUserEmail(data.user.email ?? null);
-
-      const [profileRes, packsRes, progressRes, sessionsRes, streakVal] = await Promise.all([
-        readProfile<{ plan?: string; username?: string; customer_portal_url?: string }>(
-          supabase, uid, "plan, username, customer_portal_url"),
-        supabase.from("packs").select("id, title, flashcards, created_at").eq("user_id", uid).order("created_at", { ascending: false }),
-        // Paged: PostgREST caps a select at 1000 rows silently, and cards due
-        // is the number on the button people come back for. Truncated, it reads
-        // low for exactly the users with the most to review.
-        fetchAllRows<{ next_review?: string }>((from, to) =>
-          supabase.from("card_progress").select("next_review").eq("user_id", uid).range(from, to)
-        ),
-        fetchAllRows<{ studied_at: string }>((from, to) =>
-          supabase.from("study_sessions").select("studied_at").eq("user_id", uid).range(from, to)
-        ),
-        getStreak(uid),
-      ]);
-
-      setPlan((profileRes.row?.plan as Plan) ?? "free");
-      setPortalUrl(profileRes.row?.customer_portal_url ?? null);
-      const uname: string = profileRes.row?.username || "";
-      setUsername(uname ? uname.charAt(0).toUpperCase() + uname.slice(1) : "");
-
-      const packs = packsRes.data ?? [];
-      setPacksCount(packs.length);
-      setTotalCards(packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0));
-      if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });
-
-      const today = localDateKey();
-      setDueCount(progressRes.rows.filter((c) => c.next_review && c.next_review <= today).length);
-      setStudiedDates(new Set(sessionsRes.rows.map((s) => s.studied_at)));
-      setStreak(streakVal ?? 0);
-      setReviewedToday(getReviewedToday());
+      setUser({ id: data.user.id, email: data.user.email ?? null });
       setLoggedIn(true);
     })
       // Without this, a rejected promise leaves `loggedIn` null forever. That
@@ -450,8 +382,8 @@ export default function Home() {
 
   // Tell the pre-hydration hint in app/layout.tsx what turned out to be true.
   // It guesses from a token in localStorage, which can be expired, revoked, or
-  // (after the sign-out button below) gone. One effect covers every way
-  // `loggedIn` settles, so the guess can never outlive the answer.
+  // (after the sign-out button in signed-in-home.tsx) gone. One effect covers
+  // every way `loggedIn` settles, so the guess can never outlive the answer.
   useEffect(() => {
     if (loggedIn === null) return;
     document.documentElement.setAttribute("data-auth", loggedIn ? "in" : "out");
@@ -468,348 +400,8 @@ export default function Home() {
   // turns out to be signed in never sees it, because the data-auth hint keeps
   // it hidden until this component knows which page it's showing.
 
-  // Checkout links with the buyer's identity attached (for webhook matching)
-  const proCheckout = userId ? checkoutWithUser(CHECKOUT_PRO, userId, userEmail) : CHECKOUT_PRO;
-  const maxCheckout = userId ? checkoutWithUser(CHECKOUT_MAX, userId, userEmail) : CHECKOUT_MAX;
-
-  // Derived stats for the logged-in home
-  const xp = xpFromCards(totalCards);
-  const level = getLevel(xp);
-  const nextLevel = getNextLevel(xp);
-  const lvlProgress = levelProgress(xp);
-  const toNext = xpToNext(xp);
-  const dailyGoal = Math.max(10, reviewedToday + dueCount);
-  const goalProgress = Math.min(100, Math.round((reviewedToday / dailyGoal) * 100));
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
-  const dateStr = new Date().toLocaleDateString(locale === "si" ? "si-LK" : "en-US", { weekday: "long", month: "long", day: "numeric" });
-
-  // ── Logged-in home ───────────────────────────────────────────────
-  const TOOLKIT = [
-    { href: "/dashboard", icon: Books, title: t("home.tkPacksTitle"), desc: t("home.tkPacksDesc"), access: "free" },
-    { href: "/knowledge", icon: MapTrifold, title: t("home.tkKnowledgeTitle"), desc: t("home.tkKnowledgeDesc"), access: "free" },
-    { href: "/notes", icon: Microphone, title: t("home.tkNotesTitle"), desc: t("home.tkNotesDesc"), access: "free" },
-    { href: "#ai-tutor", icon: ChatCircleDots, title: t("home.tkTutorTitle"), desc: t("home.tkTutorDesc"), access: "pro" },
-    { href: "/deepdive", icon: Flask, title: t("home.tkDeepDiveTitle"), desc: t("home.tkDeepDiveDesc"), access: "pro" },
-    { href: "/friends", icon: Users, title: t("home.tkFriendsTitle"), desc: t("home.tkFriendsDesc"), access: "pro" },
-    { href: "/leaderboard", icon: Trophy, title: t("home.tkLeaderboardTitle"), desc: t("home.tkLeaderboardDesc"), access: "pro" },
-    { href: "/podcast", icon: Headphones, title: t("home.tkPodcastTitle"), desc: t("home.tkPodcastDesc"), access: "max" },
-  ];
-
-  function canAccess(access: string) {
-    if (access === "free") return true;
-    if (access === "pro") return plan === "pro" || plan === "max";
-    if (access === "max") return plan === "max";
-    return false;
-  }
-
-  if (loggedIn) {
-    const quickActions = [
-      { href: "/upload", icon: NotePencil, label: t("home.qaNewPack") },
-      { href: "/review", icon: Lightning, label: t("home.qaDailyReview") },
-      { href: "/weak-spots", icon: Target, label: t("home.qaWeakSpots") },
-      { href: "/solve", icon: Camera, label: t("home.qaPhotoSolver") },
-    ];
-    return (
-      <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
-        <nav className="sticky top-0 z-40"
-          style={{
-            backdropFilter: scrolled ? "blur(16px)" : "none",
-            WebkitBackdropFilter: scrolled ? "blur(16px)" : "none",
-            background: scrolled ? "color-mix(in srgb, var(--bg) 82%, transparent)" : "transparent",
-            borderBottom: `1px solid ${scrolled ? S.border : "transparent"}`,
-            transition: "background 0.3s ease, border-color 0.3s ease",
-          }}>
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <NavLogo size={36} />
-            <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:block rounded-full px-3 py-1 text-xs font-medium"
-              style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-              {plan === "free" ? t("common.free") : plan === "pro" ? "Pro" : "Max"}
-            </div>
-            <Link href="/profile" className="hidden sm:block btn-ghost rounded-full px-4 py-2 text-sm font-medium"
-              style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.profile")}</Link>
-            <LanguageSelector />
-            <Link href="/settings" aria-label={t("nav.settings")} className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
-              style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-              <GearSix size={16} />
-            </Link>
-            <button onClick={async () => { await (await loadSupabase()).auth.signOut(); setLoggedIn(false); }}
-              className="btn-ghost rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap"
-              style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.signOut")}</button>
-          </div>
-        </div>
-        </nav>
-
-        <main className="mx-auto max-w-6xl px-6 pb-24 pt-8">
-          {/* Greeting */}
-          <div className="mb-8">
-            <p className="text-sm mb-1.5" style={{ color: S.muted }}>{dateStr}</p>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight" style={{ color: S.text }}>
-              {greeting}{username ? `, ${username}` : ""}
-            </h1>
-          </div>
-
-          {/* Action zone (left) + momentum rail (right) */}
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start mb-10">
-          <div className="min-w-0 flex flex-col gap-5">
-
-          {/* Today hero */}
-          <div className="rounded-3xl p-7 sm:p-9 relative overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${dueCount > 0 ? TINT_BORDER : S.border}` }}>
-            <div className="pointer-events-none absolute inset-0" aria-hidden
-              style={{ background: "radial-gradient(560px 300px at 8% 0%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 70%)" }} />
-            <div className="relative grid lg:grid-cols-[1fr_auto] gap-8 items-center">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>{t("home.today")}</p>
-                <h2 className="font-display text-2xl sm:text-[2.1rem] font-bold leading-tight" style={{ color: S.text }}>
-                  {dueCount > 0
-                    ? dueCount === 1 ? t("home.dueHeadingOne") : t("home.dueHeading", { count: dueCount })
-                    : packsCount === 0
-                      ? t("home.firstPackHeading")
-                      : t("home.allClearHeading")}
-                </h2>
-                <p className="mt-3 text-sm sm:text-base max-w-md leading-relaxed" style={{ color: S.muted }}>
-                  {dueCount > 0
-                    ? streak > 0
-                      ? t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
-                      : t("home.dueNoStreakSub")
-                    : packsCount === 0
-                      ? t("home.firstPackSub")
-                      : streak > 0
-                        ? t("home.aheadStreakSub")
-                        : t("home.aheadNoStreakSub")}
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  {dueCount > 0 ? (
-                    <>
-                      <Link href="/review" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
-                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        {t("home.startReview")} <ArrowRight size={15} weight="bold" />
-                      </Link>
-                      <Link href="/upload" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
-                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                        {t("home.newPackPlus")}
-                      </Link>
-                    </>
-                  ) : (
-                    <>
-                      <Link href="/upload" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
-                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        {packsCount === 0 ? t("home.createFirstPack") : t("home.newPackPlus")} <ArrowRight size={15} weight="bold" />
-                      </Link>
-                      {packsCount > 0 && (
-                        <Link href="/dashboard" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
-                          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                          {t("home.browsePacks")}
-                        </Link>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-              <div className="hidden sm:flex justify-center">
-                <ProgressRing progress={goalProgress} size={132} stroke={11}>
-                  <p className="text-xl font-bold leading-tight" style={{ color: S.text }}>
-                    {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{dailyGoal}</span>
-                  </p>
-                  <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>{t("home.reviewedToday")}</p>
-                </ProgressRing>
-              </div>
-            </div>
-          </div>
-
-          {/* Continue studying */}
-          {lastPack && (
-            <Link href={`/pack/${lastPack.id}`}
-              className="group flex items-center gap-4 rounded-2xl p-4 sm:p-5 transition-colors"
-              style={{ background: S.surface, border: `1px solid ${S.border}` }}
-              onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
-              onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
-              <div className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0"
-                style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                <Books size={20} weight="duotone" color="var(--primary)" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("home.continueStudying")}</p>
-                <p className="text-sm sm:text-base font-semibold truncate" style={{ color: S.text }}>{lastPack.title}</p>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className="hidden sm:block text-xs" style={{ color: S.muted }}>{t("home.cardsLabel", { count: lastPack.cards })}</span>
-                <ArrowRight size={16} color="var(--primary)" className="transition-transform group-hover:translate-x-0.5" />
-              </div>
-            </Link>
-          )}
-
-          {/* Quick actions */}
-          <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4 mt-1" style={{ color: S.muted }}>{t("home.quickActions")}</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {quickActions.map((q) => {
-              const Icon = q.icon;
-              return (
-                <Link key={q.href} href={q.href}
-                  className="flex items-center gap-3 rounded-2xl p-4 transition-colors"
-                  style={{ background: S.surface, border: `1px solid ${S.border}` }}
-                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
-                  <div className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0"
-                    style={{ background: TINT }}>
-                    <Icon size={17} weight="duotone" color="var(--primary)" />
-                  </div>
-                  <span className="text-sm font-medium" style={{ color: S.text }}>{q.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-          </div>
-
-          {/* Contextual upgrade nudge — engaged free users only, dismissible */}
-          <UpgradeNudge plan={plan} packsCount={packsCount} checkoutUrl={proCheckout} />
-
-          </div>{/* end left column */}
-
-          {/* Momentum rail */}
-          <aside className="rounded-3xl p-6 flex flex-col gap-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.muted }}>{t("home.momentum")}</p>
-              <div className="flex items-baseline gap-2">
-                <span className="font-display text-5xl font-bold leading-none" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>
-                  {streak}
-                </span>
-                <span className="text-sm font-medium" style={{ color: S.muted }}>
-                  {t("home.dayStreak")} {streak > 0 && <Flame size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs" style={{ color: S.muted }}>
-                {reviewedToday > 0 ? t("home.cardsReviewedToday", { count: reviewedToday }) : t("home.nothingReviewed")}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              {[[packsCount, t("home.packsBuilt")], [totalCards, t("home.cardsCreated")]].map(([n, label]) => (
-                <div key={label as string} className="rounded-xl px-3.5 py-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                  <p className="font-display text-xl font-bold leading-tight" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>{n}</p>
-                  <p className="text-[11px] mt-0.5" style={{ color: S.muted }}>{label}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
-              <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("home.studyActivity")}</p>
-              <StudyHeatmap studiedDates={studiedDates} weeks={12} />
-            </div>
-
-            <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-sm font-semibold" style={{ color: S.text }}>{level.emoji} {level.name}</span>
-                <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{xp.toLocaleString()} XP</span>
-              </div>
-              <div className="h-1.5 rounded-full overflow-hidden" style={{ background: S.border }}>
-                <div className="h-full rounded-full" style={{ width: `${lvlProgress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
-              </div>
-              <p className="mt-2 text-xs" style={{ color: S.muted }}>
-                {nextLevel ? t("home.xpToNext", { xp: toNext.toLocaleString(), level: `${nextLevel.emoji} ${nextLevel.name}` }) : t("home.maxLevel")}
-              </p>
-            </div>
-          </aside>
-          </div>{/* end action zone grid */}
-
-          {/* Toolkit */}
-          <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.muted }}>{t("home.yourToolkit")}</p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-10">
-            {TOOLKIT.map((item) => {
-              const accessible = canAccess(item.access);
-              const badge = item.access === "pro" ? "Pro" : item.access === "max" ? "Max" : null;
-              const Icon = item.icon;
-              const inner = (
-                <>
-                  <div className="h-10 w-10 rounded-xl flex items-center justify-center mb-3.5"
-                    style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                    <Icon size={19} weight="duotone" color="var(--primary)" />
-                  </div>
-                  <h3 className="text-sm font-semibold" style={{ color: accessible ? S.text : S.muted }}>{item.title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed" style={{ color: S.muted }}>{item.desc}</p>
-                </>
-              );
-              if (accessible) {
-                if (item.href === "#ai-tutor") {
-                  return (
-                    <div key={item.href}
-                      onClick={() => window.dispatchEvent(new CustomEvent("open-ai-tutor"))}
-                      className="rounded-2xl p-5 transition-colors cursor-pointer"
-                      style={{ background: S.surface, border: `1px solid ${S.border}` }}
-                      onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
-                      onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
-                      {inner}
-                    </div>
-                  );
-                }
-                return (
-                  <Link key={item.href} href={item.href}
-                    className="rounded-2xl p-5 transition-colors"
-                    style={{ background: S.surface, border: `1px solid ${S.border}` }}
-                    onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
-                    {inner}
-                  </Link>
-                );
-              }
-              return (
-                <div key={item.href} className="rounded-2xl p-5 relative" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                  <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
-                    style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                    <Lock size={10} weight="bold" /> {badge}
-                  </div>
-                  <div style={{ opacity: 0.55 }}>{inner}</div>
-                  <a href={badge === "Pro" ? proCheckout : badge === "Max" && plan === "pro" ? (portalUrl ?? MANAGE_SUBSCRIPTION) : maxCheckout}
-                    target="_blank" rel="noopener noreferrer"
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {badge === "Max" && plan === "pro" ? t("home.switchToMaxProrated") : t("home.upgradeTo", { badge: badge ?? "" })} <ArrowRight size={11} weight="bold" />
-                  </a>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Plan banner */}
-          {plan === "free" && (
-            <div className="rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap"
-              style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
-              <div>
-                <p className="font-semibold" style={{ color: S.text }}>{t("home.planBannerTitle")}</p>
-                <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("home.planBannerSub")}</p>
-              </div>
-              <div className="flex gap-3 flex-wrap">
-                <a href={proCheckout} target="_blank" rel="noopener noreferrer"
-                  className="rounded-full px-4 py-2 text-sm transition"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  {t("home.upgradePro")}
-                </a>
-                <a href={maxCheckout} target="_blank" rel="noopener noreferrer"
-                  className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  {t("home.upgradeMax")}
-                </a>
-              </div>
-            </div>
-          )}
-          {plan === "pro" && (
-            <p className="text-xs" style={{ color: S.muted }}>
-              {t("home.onProPrefix")}{" "}
-              <a href={portalUrl ?? MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: S.accent }}>
-                {t("home.onProLink")}
-              </a>{" "}
-              {t("home.onProSuffix")}
-            </p>
-          )}
-        </main>
-      </div>
-    );
+  if (loggedIn && user) {
+    return <SignedInHome userId={user.id} userEmail={user.email} onSignOut={() => setLoggedIn(false)} />;
   }
 
   // ── Marketing page ───────────────────────────────────────────────
