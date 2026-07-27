@@ -567,7 +567,7 @@ export default function UploadPage() {
             </div>
 
             <section className="mb-10">
-              <h2 className="text-xl font-semibold mb-4">📖 Step by step breakdown</h2>
+              <h2 className="text-xl font-semibold mb-4">{t("upload.stepByStepHeading")}</h2>
               <div className="space-y-3">
                 {studyGuide.map((step, i) => (
                   <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
@@ -586,12 +586,17 @@ export default function UploadPage() {
                           style={{ background: S.primary, color: S.primaryDark }}>{t("upload.save")}</button>
                       </div>
                     ) : (
-                      <div onClick={() => setEditingStep(i)} className="cursor-pointer">
-                        <span className="text-xs font-medium" style={{ color: S.primary }}>Step {step.step}</span>
-                        <p className="font-semibold mt-1" style={{ color: S.text }}>{step.heading}</p>
-                        <p className="mt-1 text-sm" style={{ color: S.muted }}>{step.content}</p>
-                        <p className="mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</p>
-                      </div>
+                      // A real <button>, not a clickable <div>: this is the only
+                      // way to edit a generated step, and a div gets no keyboard
+                      // focus, no Enter/Space, and no role for a screen reader.
+                      // Children are <span className="block"> because <p> is not
+                      // valid content inside a button.
+                      <button type="button" onClick={() => setEditingStep(i)} className="w-full text-left cursor-pointer">
+                        <span className="block text-xs font-medium" style={{ color: S.primary }}>{t("upload.stepLabel", { n: step.step })}</span>
+                        <span className="block font-semibold mt-1" style={{ color: S.text }}>{step.heading}</span>
+                        <span className="block mt-1 text-sm" style={{ color: S.muted }}>{step.content}</span>
+                        <span className="block mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</span>
+                      </button>
                     )}
                   </div>
                 ))}
@@ -599,7 +604,7 @@ export default function UploadPage() {
             </section>
 
             <section className="mb-10">
-              <h2 className="text-xl font-semibold mb-4">🔑 Key concepts</h2>
+              <h2 className="text-xl font-semibold mb-4">{t("upload.keyConceptsHeading")}</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {keyConcepts.map((concept, i) => (
                   <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
@@ -618,11 +623,11 @@ export default function UploadPage() {
                           style={{ background: S.primary, color: S.primaryDark }}>{t("upload.save")}</button>
                       </div>
                     ) : (
-                      <div onClick={() => setEditingConcept(i)} className="cursor-pointer">
-                        <p className="font-semibold" style={{ color: S.text }}>{concept.term}</p>
-                        <p className="mt-1 text-sm" style={{ color: S.muted }}>{concept.definition}</p>
-                        <p className="mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</p>
-                      </div>
+                      <button type="button" onClick={() => setEditingConcept(i)} className="w-full text-left cursor-pointer">
+                        <span className="block font-semibold" style={{ color: S.text }}>{concept.term}</span>
+                        <span className="block mt-1 text-sm" style={{ color: S.muted }}>{concept.definition}</span>
+                        <span className="block mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</span>
+                      </button>
                     )}
                   </div>
                 ))}
@@ -651,13 +656,13 @@ export default function UploadPage() {
                           style={{ background: S.primary, color: S.primaryDark }}>{t("upload.save")}</button>
                       </div>
                     ) : (
-                      <div onClick={() => setEditingCard(i)} className="cursor-pointer">
-                        <p className="text-xs font-medium uppercase tracking-wide mb-1" style={{ color: S.primary }}>{t("upload.question")}</p>
-                        <p className="text-sm font-medium" style={{ color: S.text }}>{card.question}</p>
-                        <p className="text-xs font-medium uppercase tracking-wide mt-3 mb-1" style={{ color: S.primary }}>{t("upload.answer")}</p>
-                        <p className="text-sm" style={{ color: S.muted }}>{card.answer}</p>
-                        <p className="mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</p>
-                      </div>
+                      <button type="button" onClick={() => setEditingCard(i)} className="w-full text-left cursor-pointer">
+                        <span className="block text-xs font-medium uppercase tracking-wide mb-1" style={{ color: S.primary }}>{t("upload.question")}</span>
+                        <span className="block text-sm font-medium" style={{ color: S.text }}>{card.question}</span>
+                        <span className="block text-xs font-medium uppercase tracking-wide mt-3 mb-1" style={{ color: S.primary }}>{t("upload.answer")}</span>
+                        <span className="block text-sm" style={{ color: S.muted }}>{card.answer}</span>
+                        <span className="block mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</span>
+                      </button>
                     )}
                   </div>
                 ))}
