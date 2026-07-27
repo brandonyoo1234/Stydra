@@ -89,11 +89,19 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 
   async function joinPack() {
     if (!userId) {
-      // Send them to auth, come back after
-      router.push(`/auth?redirect=/invite/${token}`);
+      // Send them to auth, come back after. The token is a URL segment, so it
+      // gets encoded rather than pasted into the query string as-is.
+      router.push(`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`);
       return;
     }
     if (!invite) return;
+    // Re-check on the click, not just on load. An invite page left open past
+    // its expiry still had a working Join button, and someone who signed in
+    // and came back had been away for exactly as long as that takes.
+    if (new Date(invite.expires_at) < new Date()) {
+      setError(t("invite.expiredLink"));
+      return;
+    }
     setJoining(true);
     const { error: joinErr } = await supabase.from("pack_members").insert({
       pack_id: invite.pack_id,
