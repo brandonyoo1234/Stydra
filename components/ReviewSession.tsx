@@ -3,6 +3,7 @@
 import { supabase } from "@/lib/supabase";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { gradeCard } from "@/lib/spaced-repetition";
+import { saveCardRating } from "@/lib/card-progress";
 import type { QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -56,28 +57,18 @@ export function ReviewSession({
       // not working. The pack screen's rating already reports this; this one,
       // the daily review, is where most ratings actually happen.
       //
-      // Insert or update, the same branch the pack screen has. A card the
-      // student is seeing for the first time has no row yet, and an `update`
-      // matching nothing is not an error — PostgREST returns success for zero
-      // rows — so the rating would vanish and the card would come back new
-      // tomorrow, and every tomorrow after. Not an upsert: that needs a unique
-      // constraint on (user_id, pack_id, card_index) which this table does not
-      // have yet, and without one it inserts a second row instead of merging.
-      const { error } = card.isNew
-        ? await supabase.from("card_progress").insert({
-            user_id: userId,
-            pack_id: card.packId,
-            card_index: card.cardIndex,
-            ease,
-            review_count: reviewCount,
-            next_review: nextReview,
-          })
-        : await supabase
-            .from("card_progress")
-            .update({ ease, review_count: reviewCount, next_review: nextReview })
-            .eq("user_id", userId)
-            .eq("pack_id", card.packId)
-            .eq("card_index", card.cardIndex);
+      // `card.isNew` labels the card on screen but no longer picks the write.
+      // The queue is built once when the page loads, and this screen draws from
+      // every pack at once, so it is exactly the place where that flag goes
+      // stale under an open pack page in another tab. See `saveCardRating`.
+      const { error } = await saveCardRating(supabase, {
+        userId,
+        packId: card.packId,
+        cardIndex: card.cardIndex,
+        ease,
+        reviewCount,
+        nextReview,
+      });
       // Same sentence as the pack screen — the same thing went wrong.
       setWriteError(error ? t("pack.progressNotSaved") : null);
 

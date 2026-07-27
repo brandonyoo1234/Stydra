@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, use } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
+import { saveCardRating } from "@/lib/card-progress";
 import { gradeCard, getDaysUntilExam } from "@/lib/spaced-repetition";
 import { isShortcutBlocked } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -697,14 +698,13 @@ function PackScreen({ id }: { id: string }) {
     // does get surfaced, because the whole point of rating a card is that the
     // scheduler remembers it, and silently forgetting looks like the spaced
     // repetition simply doesn't work.
-    const { error } = existing
-      ? await supabase.from("card_progress")
-          .update({ ease, review_count: reviewCount, next_review: nextReview })
-          .eq("user_id", userId).eq("pack_id", id).eq("card_index", cardIndex)
-      : await supabase.from("card_progress").insert({
-          user_id: userId, pack_id: parseInt(id),
-          card_index: cardIndex, ease, review_count: reviewCount, next_review: nextReview,
-        });
+    //
+    // `existing` still decides the interval — that's what the row is read for —
+    // but no longer decides INSERT versus UPDATE. `saveCardRating` settles that
+    // against the database instead of against this page's snapshot of it.
+    const { error } = await saveCardRating(supabase, {
+      userId, packId: parseInt(id), cardIndex, ease, reviewCount, nextReview,
+    });
     if (error) setWriteError(t("pack.progressNotSaved"));
 
     setCardProgress((prev) => {
