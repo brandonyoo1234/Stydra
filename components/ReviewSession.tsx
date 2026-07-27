@@ -166,15 +166,18 @@ export function ReviewSession({
       )}
 
       {/* Card */}
-      <button type="button" onClick={() => setFlipped((f) => !f)} className="w-full [perspective:1200px] text-left">
+      {/* Both faces stay mounted for the 3D flip, so without aria-hidden a
+          screen reader reads the answer straight after the question and the
+          card stops being a flashcard at all. */}
+      <button type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped} className="w-full [perspective:1200px] text-left">
         <div className={`relative h-72 sm:h-80 w-full rounded-3xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
-          <div className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden]"
+          <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("review.question")}</span>
             <p className="text-xl sm:text-2xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
             <span className="text-xs" style={{ color: S.muted }}>{t("review.flipHint")}</span>
           </div>
-          <div className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+          <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
             <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("review.answer")}</span>
             <p className="text-lg sm:text-xl leading-relaxed" style={{ color: S.text }}>{card.answer}</p>

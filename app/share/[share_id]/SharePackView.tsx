@@ -16,17 +16,20 @@ function FlashcardItem({ question, answer }: Flashcard) {
   const { t } = useI18n();
   const [flipped, setFlipped] = useState(false);
   return (
-    <button type="button" onClick={() => setFlipped((prev) => !prev)}
+    // Both faces stay mounted for the 3D flip, so without aria-hidden a screen
+    // reader reads the answer straight after the question and the card stops
+    // being a flashcard at all.
+    <button type="button" onClick={() => setFlipped((prev) => !prev)} aria-expanded={flipped}
       className="h-48 w-full [perspective:1000px] text-left">
       <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
         style={{ border: `1px solid ${S.border}` }}>
-        <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden]"
+        <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden]"
           style={{ background: S.surface }}>
           <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.question")}</span>
           <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
           <span className="text-xs" style={{ color: S.muted }}>{t("pack.clickToReveal")}</span>
         </div>
-        <div className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+        <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
           style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
           <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.answer")}</span>
           <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
