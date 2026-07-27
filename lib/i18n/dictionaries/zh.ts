@@ -932,6 +932,9 @@ const zh: Dictionary = {
     sessionFooter: "本次会话已复习 {reviewed} 张 · 之后还剩 {left} 张",
   },
   quiz: {
+    myPacks: "我的学习包",
+    notFound: "这个学习包不存在或已被删除。",
+    loadFailed: "暂时无法加载这个测验。请检查网络连接后重试。",
     backToPack: "← 返回学习包",
     subtitle: "测验模式——检验你真正掌握了多少",
     howItWorks: "工作原理",
@@ -962,6 +965,7 @@ const zh: Dictionary = {
     backToPackBtn: "返回学习包",
   },
   pack: {
+    loadFailed: "暂时无法加载这个学习包。请检查网络连接后重试。",
     generatePlan: "生成计划",
     examPassed: "考试已过",
     studyPlan: "学习计划",

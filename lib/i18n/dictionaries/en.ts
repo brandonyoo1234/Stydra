@@ -1002,6 +1002,9 @@ const en = {
     sessionFooter: "{reviewed} reviewed this session · {left} left after this",
   },
   quiz: {
+    myPacks: "My packs",
+    notFound: "This pack doesn’t exist or has been removed.",
+    loadFailed: "We couldn’t load this quiz just now. Check your connection and try again.",
     backToPack: "← Back to pack",
     subtitle: "Quiz mode — test how much you actually know",
     howItWorks: "How it works",
@@ -1032,6 +1035,7 @@ const en = {
     backToPackBtn: "Back to pack",
   },
   pack: {
+    loadFailed: "We couldn’t load this pack just now. Check your connection and try again.",
     generatePlan: "Generate plan",
     examPassed: "Exam passed",
     studyPlan: "Study plan",

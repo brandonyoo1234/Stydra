@@ -932,6 +932,9 @@ const hi: Dictionary = {
     sessionFooter: "इस सत्र में {reviewed} की समीक्षा की · इसके बाद {left} बाकी",
   },
   quiz: {
+    myPacks: "मेरे पैक",
+    notFound: "यह पैक मौजूद नहीं है या हटा दिया गया है।",
+    loadFailed: "अभी यह क्विज़ लोड नहीं हो सकी। कृपया अपना कनेक्शन जाँचें और फिर कोशिश करें।",
     backToPack: "← पैक पर वापस",
     subtitle: "क्विज़ मोड — जाँचें कि आप वाकई कितना जानते हैं",
     howItWorks: "यह कैसे काम करता है",
@@ -962,6 +965,7 @@ const hi: Dictionary = {
     backToPackBtn: "पैक पर वापस",
   },
   pack: {
+    loadFailed: "अभी यह पैक लोड नहीं हो सका। कृपया अपना कनेक्शन जाँचें और फिर कोशिश करें।",
     generatePlan: "योजना बनाएँ",
     examPassed: "परीक्षा हो चुकी",
     studyPlan: "अध्ययन योजना",

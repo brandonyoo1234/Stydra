@@ -932,6 +932,9 @@ const pt: Dictionary = {
     sessionFooter: "{reviewed} revisados nesta sessão · {left} restantes",
   },
   quiz: {
+    myPacks: "Meus pacotes",
+    notFound: "Este pacote não existe ou foi removido.",
+    loadFailed: "Não foi possível carregar este quiz agora. Verifique sua conexão e tente de novo.",
     backToPack: "← Voltar ao pacote",
     subtitle: "Modo quiz — teste o quanto você realmente sabe",
     howItWorks: "Como funciona",
@@ -962,6 +965,7 @@ const pt: Dictionary = {
     backToPackBtn: "Voltar ao pacote",
   },
   pack: {
+    loadFailed: "Não foi possível carregar este pacote agora. Verifique sua conexão e tente de novo.",
     generatePlan: "Gerar plano",
     examPassed: "Prova já realizada",
     studyPlan: "Plano de estudo",

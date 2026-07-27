@@ -9,6 +9,7 @@ import { getNextReviewDate, getDaysUntilExam } from "@/lib/spaced-repetition";
 import { isShortcutBlocked } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
 import { localDateKey } from "@/lib/dates";
+import { isReadFailure } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
@@ -556,6 +557,10 @@ function PackScreen({ id }: { id: string }) {
   // progress didn't persist, which is worth interrupting them for.
   const [writeError, setWriteError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  // "We couldn't reach the database" is a different sentence from "this pack
+  // is gone", and only one of them should look like the student lost work.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [cardProgress, setCardProgress] = useState<CardProgress[]>([]);
   const [title, setTitle] = useState("");
   const [studyGuide, setStudyGuide] = useState<StudyStep[]>([]);
@@ -595,7 +600,7 @@ function PackScreen({ id }: { id: string }) {
   // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {
     async function loadPack() {
-      const { data } = await supabase
+      const { data, error: packError } = await supabase
         .from("packs")
         // user_id is named because ownership is decided from it below. It was
         // already in this row under "*", and the page fetched the same row a
@@ -603,6 +608,13 @@ function PackScreen({ id }: { id: string }) {
         .select("id, title, study_guide, key_concepts, flashcards, share_id, user_id")
         .eq("id", id)
         .single();
+      // PGRST116 is "no rows" — the pack really is gone, and "not found" is
+      // the honest answer. Every other error is ours: a timeout, a dropped
+      // connection, RLS. Reporting those as "Pack not found" on the one screen
+      // the whole product is for reads exactly like we lost the student's work.
+      const failed = isReadFailure(packError);
+      setLoadFailed(failed);
+      if (failed) console.error("[pack] couldn't load the pack:", packError);
       if (data) {
         setPack(data);
         setTitle(data.title);
@@ -644,7 +656,7 @@ function PackScreen({ id }: { id: string }) {
       setLoading(false);
     }
     loadPack();
-  }, [id]);
+  }, [id, reloadKey]);
 
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: "easy" | "medium" | "hard") {
@@ -898,7 +910,17 @@ function PackScreen({ id }: { id: string }) {
 
       <main className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("pack.loadingPack")}</p>}
-        {!loading && !pack && <p className="text-sm" style={{ color: S.muted }}>{t("pack.packNotFound")}</p>}
+        {!loading && !pack && !loadFailed && <p className="text-sm" style={{ color: S.muted }}>{t("pack.packNotFound")}</p>}
+        {!loading && !pack && loadFailed && (
+          <div className="text-center mt-16">
+            <p className="text-sm" style={{ color: S.muted }}>{t("pack.loadFailed")}</p>
+            <button onClick={() => { setLoading(true); setReloadKey((k) => k + 1); }}
+              className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              {t("common.retry")}
+            </button>
+          </div>
+        )}
 
         {!loading && pack && (
           <>

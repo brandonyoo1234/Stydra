@@ -932,6 +932,9 @@ const de: Dictionary = {
     sessionFooter: "{reviewed} in dieser Sitzung wiederholt · {left} übrig",
   },
   quiz: {
+    myPacks: "Meine Pakete",
+    notFound: "Dieses Paket existiert nicht oder wurde entfernt.",
+    loadFailed: "Dieses Quiz konnte gerade nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
     backToPack: "← Zurück zum Paket",
     subtitle: "Quizmodus — teste, wie viel du wirklich weißt",
     howItWorks: "So funktioniert's",
@@ -962,6 +965,7 @@ const de: Dictionary = {
     backToPackBtn: "Zurück zum Paket",
   },
   pack: {
+    loadFailed: "Dieses Paket konnte gerade nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
     generatePlan: "Plan erstellen",
     examPassed: "Prüfung vorbei",
     studyPlan: "Lernplan",

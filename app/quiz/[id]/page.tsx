@@ -7,6 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { isReadFailure } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
 
 
@@ -42,24 +43,35 @@ function QuizScreen({ id }: { id: string }) {
   const [explanation, setExplanation] = useState<string | null>(null);
   const [loadingExplanation, setLoadingExplanation] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
+  // Separate from "no such pack", because the two deserve different sentences
+  // and only one of them is worth a Retry button.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function loadPack() {
       // Exactly the Pack type above. "*" also pulled study_guide and
       // key_concepts — the two largest columns on the row — and the quiz is
       // built from the flashcards alone.
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("packs")
         .select("id, title, flashcards")
         .eq("id", id)
         .single();
+      // PGRST116 is "no rows", which is a real answer. Anything else is us —
+      // a dropped connection, a timeout — and this screen used to render
+      // neither: with `pack` null every branch below is false, so the whole
+      // page came out blank under the nav, with nothing to click.
+      const failed = isReadFailure(error);
+      setLoadFailed(failed);
+      if (failed) console.error("[quiz] couldn't load the pack:", error);
       // The quiz is built by joining every card into one prompt, so a row
       // whose cards aren't cards throws before the quiz starts.
       if (data) setPack(coerceStoredPack(data));
       setLoading(false);
     }
     loadPack();
-  }, [id]);
+  }, [id, reloadKey]);
 
   async function startQuiz() {
     if (!pack) return;
@@ -177,6 +189,26 @@ function QuizScreen({ id }: { id: string }) {
 
       <main className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>}
+
+        {!loading && !pack && (
+          <div className="text-center mt-16">
+            <p className="text-sm" style={{ color: S.muted }}>
+              {loadFailed ? t("quiz.loadFailed") : t("quiz.notFound")}
+            </p>
+            {loadFailed ? (
+              <button onClick={() => { setLoading(true); setReloadKey((k) => k + 1); }}
+                className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm"
+                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                {t("common.retry")}
+              </button>
+            ) : (
+              <Link href="/dashboard" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
+                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                {t("quiz.myPacks")}
+              </Link>
+            )}
+          </div>
+        )}
 
         {/* Start screen */}
         {!loading && pack && questions.length === 0 && !generating && (

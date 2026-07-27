@@ -932,6 +932,9 @@ const ja: Dictionary = {
     sessionFooter: "このセッションで{reviewed}枚復習 · この後{left}枚残り",
   },
   quiz: {
+    myPacks: "マイパック",
+    notFound: "このパックは存在しないか、削除されています。",
+    loadFailed: "このクイズを読み込めませんでした。接続を確認してからもう一度お試しください。",
     backToPack: "← パックに戻る",
     subtitle: "クイズモード——本当にどれだけ分かっているか試す",
     howItWorks: "使い方",
@@ -962,6 +965,7 @@ const ja: Dictionary = {
     backToPackBtn: "パックに戻る",
   },
   pack: {
+    loadFailed: "このパックを読み込めませんでした。接続を確認してからもう一度お試しください。",
     generatePlan: "プランを作成",
     examPassed: "試験は終了しました",
     studyPlan: "学習プラン",
