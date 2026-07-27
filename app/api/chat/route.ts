@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforcePlanFeature } from "@/lib/rate-limit";
 import { checkText, checkCards, MAX_MESSAGE_CHARS, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS } from "@/lib/input-limits";
+import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -83,7 +84,10 @@ ${packsContext}${languageInstruction(language) ? `\n\n${languageInstruction(lang
     }),
   });
 
+  if (!response.ok) return aiUpstreamFailure("chat", response);
+
   const data = await response.json();
-  const text = data.content[0].text;
+  const text = data.content?.[0]?.text ?? "";
+  if (!text) return aiEmptyResponse("chat");
   return NextResponse.json({ reply: text });
 }

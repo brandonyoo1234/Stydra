@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
+import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -49,8 +50,13 @@ The "correct" field is the 0-based index of the correct option in the options ar
     }),
   });
 
+  // The fallback below only rescues a bad parse. Without this the route reads
+  // content[0].text off an error body and throws before reaching it.
+  if (!response.ok) return aiUpstreamFailure("quiz", response);
+
   const data = await response.json();
-  const text = data.content[0].text;
+  const text = data.content?.[0]?.text ?? "";
+  if (!text) return aiEmptyResponse("quiz");
 
   try {
     const clean = text.replace(/```json|```/g, "").trim();
