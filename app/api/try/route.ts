@@ -114,7 +114,13 @@ async function checkAndLogQuota(request: Request): Promise<LimitResult> {
     }
 
     // Log before spending, so a crash mid-generation still counts the attempt.
-    await supabase.from("anon_try_usage").insert({ ip_hash: ipHash });
+    // This row is the only thing that moves either counter, and supabase-js
+    // returns { error } rather than throwing — so an unchecked insert that
+    // failed would leave the demo uncapped for this IP and globally, on the one
+    // endpoint that spends tokens with no account behind it. Throw to the catch
+    // below and refuse, the same as an unreadable count.
+    const { error: logErr } = await supabase.from("anon_try_usage").insert({ ip_hash: ipHash });
+    if (logErr) throw logErr;
     return { ok: true };
   } catch {
     return {

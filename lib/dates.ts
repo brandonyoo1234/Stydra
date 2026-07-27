@@ -12,3 +12,42 @@ export function localDateKey(d: Date = new Date()): string {
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
+
+function daysBefore(from: Date, n: number): string {
+  const d = new Date(from);
+  d.setDate(from.getDate() - n);
+  return localDateKey(d);
+}
+
+/**
+ * Consecutive study days ending today or yesterday.
+ *
+ * `days` are local date keys in any order.
+ *
+ * Yesterday anchors the streak on purpose. The walk this replaces compared the
+ * newest session against today, so a user who hadn't studied *yet* today had
+ * their whole streak read as zero — on the dashboard, the landing page and the
+ * profile, which is everywhere someone lands when they come back. It snapped
+ * to its real value the moment they opened a pack, which reads as the app
+ * losing the streak and handing it back.
+ *
+ * Lives here rather than in lib/streak.ts so it can be tested without a
+ * Supabase client: it's calendar arithmetic, and that's what this file is.
+ */
+export function streakFromDays(days: string[], today: Date = new Date()): number {
+  // One entry per day, newest first. The check-then-insert in logStudySession
+  // can write a day twice, and a duplicate would end the walk a day early.
+  const unique = [...new Set(days)].sort().reverse();
+  if (unique.length === 0) return 0;
+
+  const offset =
+    unique[0] === localDateKey(today) ? 0 : unique[0] === daysBefore(today, 1) ? 1 : -1;
+  if (offset === -1) return 0; // last session is older than yesterday
+
+  let streak = 0;
+  for (const day of unique) {
+    if (day !== daysBefore(today, offset + streak)) break;
+    streak++;
+  }
+  return streak;
+}

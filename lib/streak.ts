@@ -1,51 +1,55 @@
 import { supabase } from "@/lib/supabase";
-import { localDateKey } from "@/lib/dates";
+import { localDateKey, streakFromDays } from "@/lib/dates";
 
+/** PostgREST's "no rows" — a real answer from .single(), not a failure. */
+const NO_ROWS = "PGRST116";
+/** Postgres unique violation. */
+const DUPLICATE = "23505";
+
+/**
+ * Records that the user studied today, once per day.
+ *
+ * Both call sites fire this and forget, so it reports rather than throws — an
+ * unhandled rejection mid-session would be worse than a missed streak day. It
+ * used to discard both errors instead, which meant an outage lost the day with
+ * nothing anywhere to say so.
+ */
 export async function logStudySession(userId: string) {
   const today = localDateKey();
 
-  // Check if already logged today
-  const { data: existing } = await supabase
+  const { data: existing, error: readErr } = await supabase
     .from("study_sessions")
-    .select("*")
+    .select("id")
     .eq("user_id", userId)
     .eq("studied_at", today)
     .single();
 
-  if (!existing) {
-    await supabase.from("study_sessions").insert({
-      user_id: userId,
-      studied_at: today,
-    });
+  if (existing) return;
+  // A read we don't trust isn't a reason to write a duplicate, and supabase-js
+  // returns { data: null, error } rather than throwing — so an unchecked read
+  // looked exactly like "not logged yet".
+  if (readErr && readErr.code !== NO_ROWS) {
+    console.error("[streak] couldn't check today's session:", readErr);
+    return;
+  }
+
+  const { error: writeErr } = await supabase.from("study_sessions").insert({
+    user_id: userId,
+    studied_at: today,
+  });
+  // A duplicate means a second tab won the race — today is logged either way.
+  if (writeErr && writeErr.code !== DUPLICATE) {
+    console.error("[streak] couldn't log today's session:", writeErr);
   }
 }
 
 export async function getStreak(userId: string): Promise<number> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("study_sessions")
     .select("studied_at")
     .eq("user_id", userId)
     .order("studied_at", { ascending: false });
 
-  if (!data || data.length === 0) return 0;
-
-  let streak = 0;
-  const today = new Date();
-
-  for (let i = 0; i < data.length; i++) {
-    // studied_at is stored as a plain YYYY-MM-DD string — compare it directly
-    // (round-tripping through Date would reinterpret it as UTC midnight)
-    const sessionStr = String(data[i].studied_at).slice(0, 10);
-    const expectedDate = new Date(today);
-    expectedDate.setDate(today.getDate() - i);
-    const expectedStr = localDateKey(expectedDate);
-
-    if (sessionStr === expectedStr) {
-      streak++;
-    } else {
-      break;
-    }
-  }
-
-  return streak;
+  if (error || !data) return 0;
+  return streakFromDays(data.map((r) => String(r.studied_at).slice(0, 10)));
 }
