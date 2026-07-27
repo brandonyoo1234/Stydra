@@ -10,6 +10,7 @@ import { fetchAllRows } from "@/lib/paged";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { getStreak } from "@/lib/streak";
 import { localDateKey } from "@/lib/dates";
+import { buildReviewQueue } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, LEVELS } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
@@ -219,13 +220,22 @@ export default function Dashboard() {
 
   const today = localDateKey();
 
+  // The badge on a pack card: cards of that pack with a date on them. Same
+  // definition the pack screen's own "due for review" button uses.
   function getDueCount(packId: number) {
     return cardProgress.filter(
       (c) => c.pack_id === packId && c.next_review && c.next_review <= today
     ).length;
   }
 
-  const totalDue = packs.reduce((sum, p) => sum + getDueCount(p.id), 0);
+  // How many cards the daily review will actually offer — everything due plus
+  // the never-seen cards it introduces. This used to be the sum of the badges
+  // above, which counts only cards that already have a schedule: a student
+  // whose whole library was still unopened saw "you're all caught up" and was
+  // offered "upload a new pack" instead of a link to the review at all.
+  // Deliberately not the sum of the badges — new cards are capped per session,
+  // and it's the number on the button that has to match what the button opens.
+  const totalDue = buildReviewQueue(packs, cardProgress, today).length;
 
   // Gamification — XP from total flashcards, level + progress
   const totalCards = packs.reduce((sum, p) => sum + p.flashcards.length, 0);

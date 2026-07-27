@@ -43,7 +43,15 @@ async function fetchAll<T>(
   return rows;
 }
 
-/** Cards due per user, in one pass instead of a round trip per user. */
+/**
+ * Cards due per user, in one pass instead of a round trip per user.
+ *
+ * Narrower than the count the app shows, on purpose. `buildReviewQueue` also
+ * offers cards the student has never seen, but knowing how many of those a user
+ * has means reading the `flashcards` jsonb of every pack of every user inside a
+ * 60-second budget. So this email is about cards with a date on them — which is
+ * what it says — and someone who has never rated a card doesn't get one.
+ */
 async function dueCounts(admin: SupabaseClient, today: string): Promise<Map<string, number>> {
   const rows = await fetchAll<{ user_id: string }>((from, to) =>
     admin.from("card_progress").select("user_id").lte("next_review", today).range(from, to)

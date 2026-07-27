@@ -19,6 +19,7 @@ import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } fro
 import { readProfile } from "@/lib/profile";
 import { fetchAllRows } from "@/lib/paged";
 import { storedCardCount } from "@/lib/pack-shape";
+import { buildReviewQueue, type QueuePack, type QueueProgress } from "@/lib/review-queue";
 import {
   ArrowRight,
   Books,
@@ -113,8 +114,9 @@ export default function SignedInHome({
           // Paged: PostgREST caps a select at 1000 rows silently, and cards due
           // is the number on the button people come back for. Truncated, it reads
           // low for exactly the users with the most to review.
-          fetchAllRows<{ next_review?: string }>((from, to) =>
-            supabase.from("card_progress").select("next_review").eq("user_id", userId).range(from, to)
+          fetchAllRows<QueueProgress>((from, to) =>
+            supabase.from("card_progress").select("pack_id, card_index, next_review")
+              .eq("user_id", userId).range(from, to)
           ),
           fetchAllRows<{ studied_at: string }>((from, to) =>
             supabase.from("study_sessions").select("studied_at").eq("user_id", userId).range(from, to)
@@ -133,8 +135,11 @@ export default function SignedInHome({
         setTotalCards(packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0));
         if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });
 
-        const today = localDateKey();
-        setDueCount(progressRes.rows.filter((c) => c.next_review && c.next_review <= today).length);
+        // The same builder the review screen runs, so the number on this button
+        // is the length of the session it opens. Counting only rows with a due
+        // date was how the home came to say "all clear — you're ahead" to
+        // someone whose every card was still unseen.
+        setDueCount(buildReviewQueue(packs as QueuePack[], progressRes.rows, localDateKey()).length);
         setStudiedDates(new Set(sessionsRes.rows.map((s) => s.studied_at)));
         setStreak(streakVal ?? 0);
         setReviewedToday(getReviewedToday());

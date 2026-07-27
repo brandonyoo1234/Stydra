@@ -59,6 +59,9 @@ export default function WeakSpotsPage() {
             question: card.question,
             answer: card.answer,
             reviewCount: p.review_count ?? 0,
+            // Every card here came from a progress row — that's what `ease`
+            // filtered on — so the rating updates that row, never inserts.
+            isNew: false,
           });
         }
       }

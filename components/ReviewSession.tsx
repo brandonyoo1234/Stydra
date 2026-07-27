@@ -3,6 +3,7 @@
 import { supabase } from "@/lib/supabase";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { gradeCard } from "@/lib/spaced-repetition";
+import type { QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
 import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
@@ -11,14 +12,8 @@ import { useI18n } from "@/app/language-provider";
 import { isShortcutBlocked } from "@/lib/keyboard";
 
 
-export type SessionCard = {
-  packId: number;
-  packTitle: string;
-  cardIndex: number;
-  question: string;
-  answer: string;
-  reviewCount: number;
-};
+/** Named here because this is the component that consumes it. */
+export type SessionCard = QueuedCard;
 
 export function ReviewSession({
   userId,
@@ -60,12 +55,29 @@ export function ReviewSession({
       // a card that silently comes back tomorrow reads as spaced repetition
       // not working. The pack screen's rating already reports this; this one,
       // the daily review, is where most ratings actually happen.
-      const { error } = await supabase
-        .from("card_progress")
-        .update({ ease, review_count: reviewCount, next_review: nextReview })
-        .eq("user_id", userId)
-        .eq("pack_id", card.packId)
-        .eq("card_index", card.cardIndex);
+      //
+      // Insert or update, the same branch the pack screen has. A card the
+      // student is seeing for the first time has no row yet, and an `update`
+      // matching nothing is not an error — PostgREST returns success for zero
+      // rows — so the rating would vanish and the card would come back new
+      // tomorrow, and every tomorrow after. Not an upsert: that needs a unique
+      // constraint on (user_id, pack_id, card_index) which this table does not
+      // have yet, and without one it inserts a second row instead of merging.
+      const { error } = card.isNew
+        ? await supabase.from("card_progress").insert({
+            user_id: userId,
+            pack_id: card.packId,
+            card_index: card.cardIndex,
+            ease,
+            review_count: reviewCount,
+            next_review: nextReview,
+          })
+        : await supabase
+            .from("card_progress")
+            .update({ ease, review_count: reviewCount, next_review: nextReview })
+            .eq("user_id", userId)
+            .eq("pack_id", card.packId)
+            .eq("card_index", card.cardIndex);
       // Same sentence as the pack screen — the same thing went wrong.
       setWriteError(error ? t("pack.progressNotSaved") : null);
 

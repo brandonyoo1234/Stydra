@@ -11,15 +11,7 @@ import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
 import { useI18n } from "@/app/language-provider";
 
 
-import { coerceCard, type Flashcard } from "@/lib/pack-shape";
-type Pack = { id: number; title: string; flashcards: Flashcard[] };
-type CardProgress = {
-  pack_id: number;
-  card_index: number;
-  ease: string;
-  review_count: number;
-  next_review?: string;
-};
+import { buildReviewQueue, type QueuePack, type QueueProgress } from "@/lib/review-queue";
 
 export default function ReviewPage() {
   const { t } = useI18n();
@@ -36,47 +28,27 @@ export default function ReviewPage() {
       }
       setUserId(userData.user.id);
 
-      const today = localDateKey();
       const [packsRes, progressRes] = await Promise.all([
-        supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id),
+        // Newest pack first. That ordering is what decides which never-seen
+        // cards today's session introduces, and the pack a student uploaded an
+        // hour ago is the one they came here to learn.
+        supabase.from("packs").select("id, title, flashcards")
+          .eq("user_id", userData.user.id).order("created_at", { ascending: false }),
         // Paged. This is the review queue itself, and PostgREST caps a select
         // at 1000 rows without saying so — the cards past the cut-off simply
         // weren't offered, and nothing anywhere reported a shorter session.
-        fetchAllRows<CardProgress>((from, to) =>
+        fetchAllRows<QueueProgress>((from, to) =>
           supabase.from("card_progress")
-            .select("pack_id, card_index, ease, review_count, next_review")
+            .select("pack_id, card_index, review_count, next_review")
             .eq("user_id", userData.user.id).range(from, to)
         ),
       ]);
 
-      const packs = (packsRes.data ?? []) as Pack[];
-      const progress = progressRes.rows;
-
-      const due: SessionCard[] = [];
-      for (const p of progress) {
-        if (p.next_review && p.next_review <= today) {
-          const pack = packs.find((pk) => pk.id === p.pack_id);
-          const card = coerceCard(pack?.flashcards?.[p.card_index]);
-          if (pack && card) {
-            due.push({
-              packId: pack.id,
-              packTitle: pack.title,
-              cardIndex: p.card_index,
-              question: card.question,
-              answer: card.answer,
-              reviewCount: p.review_count ?? 0,
-            });
-          }
-        }
-      }
-
-      // Shuffle
-      for (let i = due.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [due[i], due[j]] = [due[j], due[i]];
-      }
-
-      setQueue(due);
+      setQueue(buildReviewQueue(
+        (packsRes.data ?? []) as QueuePack[],
+        progressRes.rows,
+        localDateKey(),
+      ));
       setLoading(false);
     }
     load();
