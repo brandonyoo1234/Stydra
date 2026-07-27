@@ -518,6 +518,7 @@ const es: Dictionary = {
     failed: "Eso no funcionó. Inténtalo de nuevo.",
     quotaSolveFree: "Has usado las {quota} resoluciones de problemas gratis de este mes. Pasa a Pro para tener 40 al mes: tus packs y tu progreso se quedan tal cual.",
     quotaSolvePlan: "Has llegado a las {quota} resoluciones de problemas de este mes en Pro. Pasa a Max para tenerlas ilimitadas.",
+    quotaPodcast: "Has usado los {quota} resúmenes de audio de este mes. Se reinicia el día 1.",
     rateBurst: "Vas un poco rápido: espera unos segundos y vuelve a intentarlo.",
     rateMonth: "Has llegado al límite de uso razonable de esta función para este mes. Se reinicia el día 1; escríbenos si de verdad necesitas más.",
     aiBusy: "La IA está al límite de capacidad ahora mismo. Espera un minuto e inténtalo de nuevo.",

@@ -81,12 +81,16 @@ export default function PodcastPage() {
       const thisMonth = new Date();
       thisMonth.setDate(1);
       thisMonth.setHours(0, 0, 0, 0);
-      const { data: usageData } = await supabase
-        .from("podcast_usage")
-        .select("id")
+      // api_usage, the same table and route name the server counts — the old
+      // podcast_usage table was only ever written by a request that couldn't
+      // write it, so it never matched what the server would allow.
+      const { count: used } = await supabase
+        .from("api_usage")
+        .select("id", { count: "exact", head: true })
         .eq("user_id", userData.user.id)
+        .eq("route", "podcast")
         .gte("created_at", thisMonth.toISOString());
-      setPodcastsUsed(usageData?.length ?? 0);
+      setPodcastsUsed(used ?? 0);
 
       const { data } = await supabase
         .from("packs")

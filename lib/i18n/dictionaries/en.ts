@@ -566,6 +566,7 @@ const en = {
       "You've used all {quota} free problem solves this month. Upgrade to Pro for 40 a month — your packs and progress stay exactly as they are.",
     quotaSolvePlan:
       "You've reached this month's {quota} problem solves on Pro. Upgrade to Max for unlimited.",
+    quotaPodcast: "You've used all {quota} audio recaps for this month. Resets on the 1st.",
     rateBurst: "You're going a bit fast — wait a few seconds and try again.",
     rateMonth:
       "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",

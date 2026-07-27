@@ -518,6 +518,7 @@ const zh: Dictionary = {
     failed: "没有成功。请再试一次。",
     quotaSolveFree: "本月 {quota} 次免费解题已用完。升级到 Pro 每月可用 40 次 — 你的学习包和进度都会原样保留。",
     quotaSolvePlan: "本月 Pro 的 {quota} 次解题已用完。升级到 Max 即可无限使用。",
+    quotaPodcast: "本月的 {quota} 次音频回顾已用完，将于 1 号重置。",
     rateBurst: "操作有点快 — 等几秒再试一次。",
     rateMonth: "本月该功能的合理使用额度已用完，每月 1 号重置 — 如果确实需要更多，请联系我们。",
     aiBusy: "AI 目前已满负荷，请稍等一分钟后重试。",

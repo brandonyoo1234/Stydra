@@ -94,6 +94,7 @@ const CODE_KEYS: Record<string, string> = {
   quota_packs_free: "upload.errQuotaFree",
   quota_solve_free: "errors.quotaSolveFree",
   quota_solve_plan: "errors.quotaSolvePlan",
+  quota_podcast: "errors.quotaPodcast",
   // 429 — fair use. Everyday friction rather than a paywall.
   rate_burst: "errors.rateBurst",
   rate_month: "errors.rateMonth",

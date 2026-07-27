@@ -250,6 +250,35 @@ export async function enforceGenerateQuota(
 }
 
 /**
+ * Monthly audio-recap quota: 7 on Max, the number the Terms commit to.
+ *
+ * Free and Pro never get here — enforcePlanFeature refuses them first — but
+ * they're listed rather than left to a default, so a gate that ever stops
+ * running fails closed on the expensive route instead of open.
+ *
+ * Counted from api_usage like every other quota. The route used to keep its own
+ * podcast_usage table, read with an anonymous client that carried no JWT: under
+ * a user-scoped RLS policy that select matches nothing, so the cap counted zero
+ * however many recaps had been made, and the insert that was meant to move the
+ * count couldn't write either. Both discarded their errors, so neither said so.
+ */
+export const PLAN_PODCAST_QUOTA: Record<string, number> = {
+  free: 0,
+  pro: 0,
+  max: 7,
+};
+
+export async function enforcePodcastQuota(
+  req: Request,
+  userId: string
+): Promise<Response | null> {
+  return enforcePlanQuota(req, userId, "podcast", PLAN_PODCAST_QUOTA, (_plan, quota) => ({
+    error: `You've used all ${quota} audio recaps for this month. Resets on the 1st.`,
+    code: "quota_podcast",
+  }));
+}
+
+/**
  * Monthly photo-solve quota: free 5, Pro 40, Max unlimited (fair-use capped).
  */
 export async function enforceSolveQuota(

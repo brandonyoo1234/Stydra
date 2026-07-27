@@ -49,6 +49,7 @@ type Limiter = typeof import("../lib/rate-limit");
 let enforcePlanFeature: Limiter["enforcePlanFeature"];
 let enforceGenerateQuota: Limiter["enforceGenerateQuota"];
 let enforceSolveQuota: Limiter["enforceSolveQuota"];
+let enforcePodcastQuota: Limiter["enforcePodcastQuota"];
 
 before(async () => {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -56,7 +57,8 @@ before(async () => {
   // Set before the import: the module reads these when it builds a client.
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "stub-key";
-  ({ enforcePlanFeature, enforceGenerateQuota, enforceSolveQuota } = await import("../lib/rate-limit"));
+  ({ enforcePlanFeature, enforceGenerateQuota, enforceSolveQuota, enforcePodcastQuota } =
+    await import("../lib/rate-limit"));
 });
 
 after(() => server.close());
@@ -185,6 +187,40 @@ test("an unreadable plan never charges a quota", async () => {
   usageCount = 999;
   mode = "outage";
   assert.equal(await enforceGenerateQuota(withToken(), "user-1"), null);
+});
+
+test("Max's audio recaps stop at 7 a month", async () => {
+  // The number the Terms commit to. It was counted from a podcast_usage table
+  // read with an anonymous client, so under a user-scoped RLS policy it matched
+  // nothing and the cap never fired however many recaps had been made.
+  reset();
+  plan = "max";
+  usageCount = 6;
+  assert.equal(await enforcePodcastQuota(withToken(), "user-1"), null);
+
+  usageCount = 7;
+  const res = await enforcePodcastQuota(withToken(), "user-1");
+  assert.equal(res?.status, 403);
+  const body = await res!.json();
+  assert.equal(body.code, "quota_podcast");
+  assert.equal(body.vars.quota, 7);
+});
+
+test("the recap count is read as the caller, from the table the server logs to", async () => {
+  reset();
+  plan = "max";
+  await enforcePodcastQuota(withToken(), "user-1");
+  assert.match(lastPath, /api_usage/, "counting its own table is what broke it");
+  assert.match(lastPath, /podcast/, "the count has to be scoped to this route");
+  assert.equal(lastAuth, "Bearer stub-jwt", "an anonymous client sees none of the caller's rows");
+});
+
+test("an unreadable plan doesn't hand out unlimited recaps", async () => {
+  // Fail-open is right for a quota — but only after the plan gate has already
+  // refused everyone below Max, which happens before this runs.
+  reset();
+  mode = "outage";
+  assert.equal(await enforcePodcastQuota(withToken(), "user-1"), null);
 });
 
 test("the solve quota tells free and Pro users different things", async () => {

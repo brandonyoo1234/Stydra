@@ -1,16 +1,12 @@
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforcePlanFeature } from "@/lib/rate-limit";
+import { enforceRateLimit, enforcePlanFeature, enforcePodcastQuota } from "@/lib/rate-limit";
 import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
+import { aiUpstreamFailure, aiEmptyResponse } from "@/lib/ai-error";
 
 export async function POST(req: Request) {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  );
   // Verify auth — userId comes from the verified token, never from the body
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
@@ -19,6 +15,10 @@ export async function POST(req: Request) {
   const gated = await enforcePlanFeature(req, userId, "podcast");
   if (gated) return gated;
 
+  // Before enforceRateLimit, which is what logs the row this counts.
+  const overQuota = await enforcePodcastQuota(req, userId);
+  if (overQuota) return overQuota;
+
   const limited = await enforceRateLimit(req, userId, "podcast");
   if (limited) return limited;
 
@@ -26,26 +26,6 @@ export async function POST(req: Request) {
 
   const oversize = checkText(notes, MAX_PACK_TEXT_CHARS, "notes");
   if (oversize) return oversize;
-
-  // Check monthly podcast usage
-  const thisMonth = new Date();
-  thisMonth.setDate(1);
-  thisMonth.setHours(0, 0, 0, 0);
-
-  const { data: usageData } = await supabase
-    .from("podcast_usage")
-    .select("id")
-    .eq("user_id", userId)
-    .gte("created_at", thisMonth.toISOString());
-
-  const usageCount = usageData?.length ?? 0;
-
-  if (usageCount >= 7) {
-    return NextResponse.json(
-      { error: "You've used all 7 podcast recaps for this month. Resets on the 1st!" },
-      { status: 403 }
-    );
-  }
 
   // Generate script with Claude
   const scriptResponse = await fetch("https://api.anthropic.com/v1/messages", {
@@ -79,11 +59,14 @@ ${notes}`,
     }),
   });
 
-  const scriptData = await scriptResponse.json();
-  const script = scriptData.content[0].text;
+  // Without these the route reads content[0].text off an error body and throws
+  // a TypeError, so an expired key or a busy upstream reached the student as a
+  // 500 with a stack instead of something to act on.
+  if (!scriptResponse.ok) return aiUpstreamFailure("podcast", scriptResponse);
 
-  // Log usage
-  await supabase.from("podcast_usage").insert({ user_id: userId });
+  const scriptData = await scriptResponse.json();
+  const script = scriptData.content?.[0]?.text ?? "";
+  if (!script) return aiEmptyResponse("podcast");
 
   // The script is read aloud client-side with the browser's free speech engine
   // (no TTS cost). Premium human voice (ElevenLabs) is planned — see the page.
