@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { saveProfile } from "@/lib/profile";
 
 /**
  * Lemon Squeezy webhook — keeps profiles.plan in sync with subscriptions.
@@ -103,20 +104,13 @@ export async function POST(req: Request) {
 
   // Update the existing profile, or create one if it's missing — so a purchase
   // is never dropped just because the profile row doesn't exist yet.
-  const { data: existing, error: lookupError } = await admin
-    .from("profiles")
-    .select("id")
-    .eq("user_id", userId)
-    .maybeSingle();
-
-  if (lookupError) {
-    console.error(`[ls-webhook] profile lookup failed for ${userId}: ${lookupError.message}`);
-    return NextResponse.json({ error: "Profile lookup failed" }, { status: 500 });
-  }
-
-  const { error } = existing
-    ? await admin.from("profiles").update(fields).eq("user_id", userId)
-    : await admin.from("profiles").insert({ user_id: userId, ...fields });
+  //
+  // This used to look the row up with .maybeSingle() first, which PostgREST
+  // fails with PGRST116 when more than one row matches. A user who had somehow
+  // ended up with two profile rows therefore got a 500 here, Lemon Squeezy
+  // retried, the retry failed identically, and the purchase was never applied
+  // to the account that had just paid for it.
+  const { error, created } = await saveProfile(admin, userId, fields);
 
   if (error) {
     console.error(`[ls-webhook] failed to set plan=${newPlan} for ${userId}: ${error.message}`);
@@ -124,6 +118,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Profile update failed" }, { status: 500 });
   }
 
-  console.log(`[ls-webhook] ${event}: user ${userId} → ${newPlan} (${existing ? "updated" : "created"})`);
+  console.log(`[ls-webhook] ${event}: user ${userId} → ${newPlan} (${created ? "created" : "updated"})`);
   return NextResponse.json({ ok: true, plan: newPlan });
 }

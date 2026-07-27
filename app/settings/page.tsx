@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { saveProfile } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -159,7 +160,7 @@ export default function SettingsPage() {
       // The write's error was previously discarded, so a failed update — a lost
       // race on the unique index, RLS, offline — still reported success and the
       // UI showed a username the database didn't have.
-      const { error } = await supabase.from("profiles").update({ username: newUsername }).eq("user_id", userId);
+      const { error } = await saveProfile(supabase, userId, { username: newUsername });
       if (error) {
         setUsernameMsg({ type: "error", text: t("settings.usernameFailed") });
         return;
@@ -189,7 +190,7 @@ export default function SettingsPage() {
       }
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
       const url = data.publicUrl;
-      const { error } = await supabase.from("profiles").update({ avatar_url: url }).eq("user_id", userId);
+      const { error } = await saveProfile(supabase, userId, { avatar_url: url });
       if (error) {
         setAvatarMsg(t("settings.avatarFailed"));
         return;

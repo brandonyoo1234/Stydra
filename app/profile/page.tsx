@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { saveProfile } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { getStreak } from "@/lib/streak";
@@ -77,11 +78,6 @@ export default function ProfilePage() {
         setPlan(profile.plan ?? "free");
         setPortalUrl(profile.customer_portal_url ?? null);
 
-        // Delete duplicates if any
-        if (profiles.length > 1) {
-          const duplicateIds = profiles.slice(1).map((p: { id: string }) => p.id);
-          await supabase.from("profiles").delete().in("id", duplicateIds);
-        }
       }
 
       const { data: packsData } = await supabase.from("packs").select("*").eq("user_id", uid);
@@ -112,19 +108,11 @@ export default function ProfilePage() {
     setSaving(true);
 
     // Always update — never insert a second row
-    const { data: existing } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("user_id", userId)
-      .single();
-
     try {
       // Both branches' errors were discarded, so a lost race on the username
       // unique index — or RLS, or being offline — still closed the editor and
       // showed a name the database never accepted.
-      const { error } = existing
-        ? await supabase.from("profiles").update({ username: newUsername.trim() }).eq("user_id", userId)
-        : await supabase.from("profiles").insert({ user_id: userId, username: newUsername.trim() });
+      const { error } = await saveProfile(supabase, userId, { username: newUsername.trim() });
       if (error) {
         setSaveError(t("profile.saveFailed"));
         return;
@@ -156,10 +144,7 @@ export default function ProfilePage() {
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
       const url = data.publicUrl;
 
-      const { data: existing } = await supabase.from("profiles").select("id").eq("user_id", userId).single();
-      const { error } = existing
-        ? await supabase.from("profiles").update({ avatar_url: url }).eq("user_id", userId)
-        : await supabase.from("profiles").insert({ user_id: userId, avatar_url: url });
+      const { error } = await saveProfile(supabase, userId, { avatar_url: url });
       if (error) {
         setSaveError(t("profile.avatarFailed"));
         return;

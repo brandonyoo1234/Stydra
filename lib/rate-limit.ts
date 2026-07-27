@@ -94,6 +94,13 @@ function callerClient(token: string) {
   );
 }
 
+/** Plans in order. Unknown names rank highest — see enforcePlanFeature. */
+const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, max: 2 };
+
+function planRank(plan: string): number {
+  return PLAN_RANK[plan] ?? Infinity;
+}
+
 /**
  * The caller's plan, or null when the read itself failed.
  *
@@ -106,15 +113,28 @@ function callerClient(token: string) {
  *
  * "No rows" is not a failure: an account with no profile row genuinely has no
  * plan, and free is the correct reading of that.
+ *
+ * This deliberately doesn't use .single(). PostgREST answers .single() with
+ * PGRST116 for "more than one row" as well as for "no rows", so a user with
+ * duplicate profile rows was read as having no profile at all — and refused,
+ * on the server, the plan they were paying for. db/profiles-unique.sql stops
+ * new duplicates; reading every row means one that already exists doesn't cost
+ * a subscriber their subscription in the meantime.
  */
 async function planOf(token: string, userId: string): Promise<string | null> {
   const { data, error } = await callerClient(token)
     .from("profiles")
     .select("plan")
-    .eq("user_id", userId)
-    .single();
-  if (error) return error.code === "PGRST116" ? "free" : null;
-  return data?.plan ?? "free";
+    .eq("user_id", userId);
+  if (error) return null;
+  if (!data || data.length === 0) return "free";
+
+  // The strongest plan across the rows wins. A paid row is evidence of a
+  // purchase; a free row sitting next to it is not evidence of a refund.
+  return data.reduce<string>((best, row) => {
+    const plan = typeof row.plan === "string" && row.plan ? row.plan : "free";
+    return planRank(plan) > planRank(best) ? plan : best;
+  }, "free");
 }
 
 export async function enforceRateLimit(
@@ -328,9 +348,6 @@ const FEATURE_PLAN: Record<GatedFeature, "pro" | "max"> = {
   podcast: "max",
 };
 
-/** Plans in order. Unknown names rank highest — see below. */
-const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, max: 2 };
-
 export async function enforcePlanFeature(
   req: Request,
   userId: string,
@@ -353,7 +370,7 @@ export async function enforcePlanFeature(
   // of everything until this table is updated.
   if (plan === null) return null;
   const required = FEATURE_PLAN[feature];
-  if ((PLAN_RANK[plan] ?? Infinity) >= PLAN_RANK[required]) return null;
+  if (planRank(plan) >= PLAN_RANK[required]) return null;
 
   // The UI blocks these before a request is made, so this response is only
   // ever read by a stale client or a direct caller — but it still has to name

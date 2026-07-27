@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { saveProfile } from "@/lib/profile";
 import {
   DEFAULT_LOCALE,
   STORAGE_KEY,
@@ -112,10 +113,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       applyLocale(l);
 
       // Persist to the profile in the background (best-effort).
+      //
+      // saveProfile rather than a bare update: an UPDATE matching no rows is
+      // not an error, so a user whose profile row didn't exist yet had their
+      // language reset on every new device, with nothing reporting a failure.
       try {
         const { data: userData } = await supabase.auth.getUser();
         if (!userData.user) return;
-        await supabase.from("profiles").update({ language: l }).eq("user_id", userData.user.id);
+        await saveProfile(supabase, userData.user.id, { language: l });
       } catch {}
     })();
   }, []);

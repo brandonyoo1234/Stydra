@@ -10,11 +10,58 @@ Everything in the conversion work is code-complete, typechecked and building.
 | 2. Google provider in Supabase | ❌ **Blocked on you** — see below, two real problems |
 | 3. Lemon Squeezy 7-day trial | ✅ **Done** (by you) |
 | 4. Env vars | ✅ **Done** — `ANON_IP_SALT` added to Production |
+| 5. `db/profiles-unique.sql` | ❗ **Needs you** — one query, fixes subscriptions that silently don't apply |
 
 **None of it is live yet.** All of this work is still uncommitted locally, so
 `/try`, `/claim`, `/vs/turbolearn` and the new upload routes don't exist in
 production until you deploy. The dashboard work above is prep that's now waiting
 on that deploy.
+
+---
+
+## 5. Run `db/profiles-unique.sql` in Supabase — ❗ DO THIS ONE
+
+**Why:** this is the only item here that can cost you money you've already been
+paid. `profiles` has no unique constraint on `user_id`, and four places create a
+profile row with the same check-then-insert. Two of them overlapping — buying Pro
+while the profile page is open is enough — leaves the account with two rows.
+
+A second row silently voids the subscription. Every plan read in the app is
+`.single()`, and PostgREST answers `.single()` with `PGRST116` when *more than
+one* row matches — the same code it uses for *no* rows. So the account reads as
+having no profile at all:
+
+- the Lemon Squeezy webhook returns 500, Lemon Squeezy retries, the retry fails
+  the same way, and **the purchase is never applied**;
+- the server refuses paid features;
+- every page shows the paywall.
+
+The customer paid, got nothing, and there is no error anywhere saying why. The
+code shipped alongside this is race-safe *because of* the index this creates, so
+until you run it two writers can still both insert.
+
+**Where:** Supabase dashboard → your project → **SQL Editor** → New query.
+
+**What:** paste the contents of [db/profiles-unique.sql](db/profiles-unique.sql)
+and Run. It's idempotent. It dedupes any rows that already exist, keeping the one
+on the strongest plan — a merge can never demote someone who paid.
+
+If the editor re-indents the pasted file the way it did with `anon-try.sql`, this
+compacted form is identical:
+
+```sql
+begin; with ranked as (select id, row_number() over (partition by user_id order by case plan when 'max' then 0 when 'pro' then 1 else 2 end, (username is not null and username <> '') desc, (avatar_url is not null and avatar_url <> '') desc, (customer_portal_url is not null) desc, created_at asc, id asc) as rn from profiles) delete from profiles p using ranked r where p.id = r.id and r.rn > 1; create unique index if not exists profiles_user_id_key on profiles (user_id); commit;
+```
+
+**Verify:** this should come back with no rows.
+
+```sql
+select user_id, count(*) from profiles group by user_id having count(*) > 1;
+```
+
+**If it fails** with a unique-violation on `profiles_user_id_key`, the dedupe and
+the index ran out of order — re-run the file whole; the `begin`/`commit` keeps
+them together.
 
 ---
 

@@ -13,8 +13,13 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 
-/** What the stub answers with next. */
-let plan: string | null = "free";
+/** What the stub answers with next. One entry per profile row. */
+let profileRows: Record<string, unknown>[] = [{ plan: "free" }];
+
+/** The ordinary case: exactly one profile row, on this plan. */
+function setPlan(plan: string | null) {
+  profileRows = [plan === null ? {} : { plan }];
+}
 let usageCount = 0;
 let mode: "ok" | "outage" | "no-rows" = "ok";
 let lastPath = "";
@@ -30,10 +35,7 @@ const server: Server = createServer((req, res) => {
     return;
   }
   if (mode === "no-rows") {
-    // What PostgREST answers when .single() matches nothing.
-    res.writeHead(406, { "Content-Type": "application/json" });
-    res.end('{"code":"PGRST116","message":"JSON object requested, multiple (or no) rows returned"}');
-    return;
+    profileRows = [];
   }
   if (lastPath.includes("api_usage")) {
     // An exact head-count: PostgREST puts the total in Content-Range.
@@ -41,8 +43,10 @@ const server: Server = createServer((req, res) => {
     res.end("[]");
     return;
   }
-  res.writeHead(200, { "Content-Type": "application/vnd.pgrst.object+json" });
-  res.end(JSON.stringify(plan === null ? {} : { plan }));
+  // The plan read is a list, not .single() — see planOf. PostgREST answers a
+  // list read with an array and a 200 whether it matched none, one or many.
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(profileRows));
 });
 
 type Limiter = typeof import("../lib/rate-limit");
@@ -70,7 +74,7 @@ const withToken = () =>
   });
 
 function reset() {
-  plan = "free";
+  setPlan("free");
   usageCount = 0;
   mode = "ok";
 }
@@ -98,7 +102,7 @@ test("the plan is read as the caller, scoped to their own row", async () => {
 test("paying plans pass through", async () => {
   for (const paid of ["pro", "max"]) {
     reset();
-    plan = paid;
+    setPlan(paid);
     assert.equal(await enforcePlanFeature(withToken(), "user-1", "deepdive"), null);
   }
 });
@@ -107,7 +111,7 @@ test("a Max-only feature is refused to Pro, not just to free", async () => {
   // /podcast walls at plan !== "max" and Max is priced on audio recaps being
   // exclusive to it. A free/paid gate handed the $24.99 feature to $7.99.
   reset();
-  plan = "pro";
+  setPlan("pro");
   const res = await enforcePlanFeature(withToken(), "user-1", "podcast");
   assert.equal(res?.status, 403);
   const body = await res!.json();
@@ -116,7 +120,7 @@ test("a Max-only feature is refused to Pro, not just to free", async () => {
   assert.doesNotMatch(body.error, /Pro/, "telling a Pro subscriber to upgrade to Pro helps nobody");
 
   reset();
-  plan = "max";
+  setPlan("max");
   assert.equal(await enforcePlanFeature(withToken(), "user-1", "podcast"), null);
 });
 
@@ -124,7 +128,7 @@ test("Pro features stay available to Max", async () => {
   // The ordering has to run both ways: a higher tier is never refused a
   // lower tier's feature.
   reset();
-  plan = "max";
+  setPlan("max");
   for (const feature of ["tutor", "deepdive"] as const) {
     assert.equal(await enforcePlanFeature(withToken(), "user-1", feature), null);
   }
@@ -134,13 +138,13 @@ test("a plan name we don't recognise is let through, not locked out", async () =
   // Adding a tier above Max shouldn't take every feature away from the people
   // on it until the rank table catches up.
   reset();
-  plan = "ultra";
+  setPlan("ultra");
   assert.equal(await enforcePlanFeature(withToken(), "user-1", "podcast"), null);
 });
 
 test("a profile row with no plan reads as free", async () => {
   reset();
-  plan = null;
+  setPlan(null);
   assert.equal((await enforcePlanFeature(withToken(), "user-1", "podcast"))?.status, 403);
 });
 
@@ -148,6 +152,43 @@ test("no profile row at all reads as free, not as an outage", async () => {
   reset();
   mode = "no-rows";
   assert.equal((await enforcePlanFeature(withToken(), "user-1", "tutor"))?.status, 403);
+});
+
+test("a duplicate profile row doesn't cost a subscriber their plan", async () => {
+  // Four places created profiles with the same check-then-insert and nothing in
+  // the schema stopped two of them racing, so a user could end up with two
+  // rows. This read used .single(), and PostgREST answers .single() with
+  // PGRST116 for "more than one row" — the very same code as "no rows" — so
+  // the gate read a paying subscriber as having no profile and refused them
+  // the feature they were paying for. db/profiles-unique.sql stops new
+  // duplicates; this makes sure an existing one isn't charged to the customer.
+  for (const rows of [
+    [{ plan: "free" }, { plan: "pro" }],
+    [{ plan: "pro" }, { plan: "free" }],
+  ]) {
+    reset();
+    profileRows = rows;
+    assert.equal(
+      await enforcePlanFeature(withToken(), "user-1", "tutor"),
+      null,
+      `a paid row among ${JSON.stringify(rows)} is proof of a purchase`
+    );
+  }
+
+  // And it still refuses when none of the rows is paid.
+  reset();
+  profileRows = [{ plan: "free" }, { plan: "free" }];
+  assert.equal((await enforcePlanFeature(withToken(), "user-1", "tutor"))?.status, 403);
+});
+
+test("duplicate rows don't hand out a plan nobody bought", async () => {
+  // The strongest plan wins, but only among plans that are actually there:
+  // two Pro rows are still Pro, and Max stays out of reach.
+  reset();
+  profileRows = [{ plan: "pro" }, { plan: "pro" }];
+  const res = await enforcePlanFeature(withToken(), "user-1", "podcast");
+  assert.equal(res?.status, 403);
+  assert.equal((await res!.json()).code, "max_required");
 });
 
 test("an unreadable plan fails open rather than locking a subscriber out", async () => {
@@ -177,7 +218,7 @@ test("the free pack quota applies at the limit, not before", async () => {
 
 test("Pro has no pack quota", async () => {
   reset();
-  plan = "pro";
+  setPlan("pro");
   usageCount = 999;
   assert.equal(await enforceGenerateQuota(withToken(), "user-1"), null);
 });
@@ -194,7 +235,7 @@ test("Max's audio recaps stop at 7 a month", async () => {
   // read with an anonymous client, so under a user-scoped RLS policy it matched
   // nothing and the cap never fired however many recaps had been made.
   reset();
-  plan = "max";
+  setPlan("max");
   usageCount = 6;
   assert.equal(await enforcePodcastQuota(withToken(), "user-1"), null);
 
@@ -208,7 +249,7 @@ test("Max's audio recaps stop at 7 a month", async () => {
 
 test("the recap count is read as the caller, from the table the server logs to", async () => {
   reset();
-  plan = "max";
+  setPlan("max");
   await enforcePodcastQuota(withToken(), "user-1");
   assert.match(lastPath, /api_usage/, "counting its own table is what broke it");
   assert.match(lastPath, /podcast/, "the count has to be scoped to this route");
@@ -230,13 +271,13 @@ test("the solve quota tells free and Pro users different things", async () => {
   assert.equal((await free!.json()).code, "quota_solve_free");
 
   reset();
-  plan = "pro";
+  setPlan("pro");
   usageCount = 40; // PLAN_SOLVE_QUOTA.pro
   const pro = await enforceSolveQuota(withToken(), "user-1");
   assert.equal((await pro!.json()).code, "quota_solve_plan");
 
   reset();
-  plan = "max";
+  setPlan("max");
   usageCount = 9999;
   assert.equal(await enforceSolveQuota(withToken(), "user-1"), null);
 });
