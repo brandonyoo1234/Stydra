@@ -31,17 +31,31 @@ const bricolage = Bricolage_Grotesque({
 
 // Non-Latin scripts Geist/Bricolage don't cover — layered into the body font
 // stack (see globals.css) so each language's glyphs render where they appear.
-// CJK fonts are huge, so preload is disabled (loaded on demand per unicode-range).
+//
+// None of the four preload. Every @font-face here carries a unicode-range, so
+// a browser fetches the file the moment it lays out a character in that script
+// and never otherwise — which is the behaviour we want, and exactly the
+// behaviour a preload link overrides. With preload on, Sinhala (130 KB) and
+// Devanagari (121 KB) were pulled at high priority on the critical path of
+// every page in the app, in every language, ahead of the JS and the images
+// the page actually paints with. A quarter of a megabyte of glyphs for text
+// that isn't on the screen.
+//
+// The cost is one round trip for readers who do need them: their font is
+// discovered at layout rather than in the head, and font-display: swap shows
+// the fallback until it lands.
 const notoSinhala = Noto_Sans_Sinhala({
   variable: "--font-sinhala",
   subsets: ["sinhala"],
   weight: ["400", "500", "600", "700"],
+  preload: false,
 });
 
 const notoDevanagari = Noto_Sans_Devanagari({
   variable: "--font-devanagari",
   subsets: ["devanagari"],
   weight: ["400", "500", "600", "700"],
+  preload: false,
 });
 
 const notoJP = Noto_Sans_JP({
