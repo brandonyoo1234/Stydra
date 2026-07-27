@@ -3,6 +3,11 @@ import type { MetadataRoute } from "next";
 /**
  * Public, indexable marketing/legal pages. (App routes behind auth are
  * intentionally excluded — they're not useful search landing pages.)
+ *
+ * Only pages that are actually indexable belong here. /auth used to be listed
+ * and its own layout sets robots.index = false, which Search Console reports
+ * as "Submitted URL marked noindex" — an error on the property for a page we
+ * never wanted in the index anyway.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = "https://stydra.xyz";
@@ -17,7 +22,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/pdf-to-flashcards`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/youtube-to-notes`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/vs/turbolearn`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${base}/auth`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
     { url: `${base}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];

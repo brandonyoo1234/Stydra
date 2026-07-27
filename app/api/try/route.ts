@@ -66,6 +66,14 @@ async function checkAndLogQuota(request: Request): Promise<LimitResult> {
 
   // Fail closed: with no way to meter, we don't spend.
   if (!serviceKey || !url) {
+    // Every visitor to the top of the funnel now sees "temporarily
+    // unavailable". Say why in the log — this one is a missing environment
+    // variable, which looks identical from the outside to a missing table.
+    console.error(
+      "[try] no metering credentials — demo disabled:",
+      !url ? "NEXT_PUBLIC_SUPABASE_URL" : "SUPABASE_SERVICE_ROLE_KEY",
+      "is not set",
+    );
     return {
       ok: false,
       response: Response.json(
@@ -136,7 +144,12 @@ async function checkAndLogQuota(request: Request): Promise<LimitResult> {
     // without one the attempt still counted — that's the safe direction.
     const id = logged?.[0]?.id;
     return { ok: true, attemptId: typeof id === "number" ? id : null };
-  } catch {
+  } catch (error) {
+    // The other way the whole funnel goes dark, and the one that used to be
+    // completely silent: no anon_try_usage table (db/anon-try.sql never run),
+    // a policy change, Supabase down. Failing closed is right, failing closed
+    // without a word is how it stays broken.
+    console.error("[try] metering unavailable — demo disabled:", error);
     return {
       ok: false,
       response: Response.json(
