@@ -25,6 +25,13 @@ export const metadata = {
       "What both tools do, where they actually differ, and which one fits how you study.",
     url: "/vs/turbolearn",
   },
+  // See the note in app/free-flashcard-maker/page.tsx.
+  twitter: {
+    card: "summary_large_image",
+    title: "Stydra vs TurboLearn AI — an honest comparison",
+    description:
+      "What both tools do, where they actually differ, and which one fits how you study.",
+  },
 };
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";

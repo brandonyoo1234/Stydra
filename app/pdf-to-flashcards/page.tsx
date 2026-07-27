@@ -18,6 +18,15 @@ export const metadata: Metadata = {
       "Upload a PDF and get flashcards, a study guide and a quiz from it. Free, no credit card.",
     url: "/pdf-to-flashcards",
   },
+  // See the note in app/free-flashcard-maker/page.tsx: a child's `twitter` block
+  // replaces the root layout's rather than merging with it, so omitting this
+  // puts the homepage headline on this page's card.
+  twitter: {
+    card: "summary_large_image",
+    title: "PDF to flashcards — free, in about a minute",
+    description:
+      "Upload a PDF and get flashcards, a study guide and a quiz from it. Free, no credit card.",
+  },
 };
 
 const content: UseCaseContent = {

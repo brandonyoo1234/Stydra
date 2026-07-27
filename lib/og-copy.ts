@@ -1,0 +1,110 @@
+/**
+ * The words on every link-preview card, and the geometry that decides whether
+ * they fit. The drawing is next door in lib/og-card.tsx; this file is plain TS
+ * with no React in it so tests/og-copy.test.ts can check the copy directly.
+ *
+ * Worth the separation because of how this surface fails. Satori — the renderer
+ * behind ImageResponse — does not wrap, shrink or warn: a headline two words too
+ * long simply runs off the 1200px frame and the card goes out truncated, and
+ * nobody sees it, because the card is the one part of the site that is never
+ * rendered for us. The measurements below are taken from actual output (see
+ * `CHAR_WIDTH_RATIO`) and the test turns them into a build-time check.
+ */
+
+export type OgCardCopy = {
+  /** `alt` for the meta tag. Not drawn, so this one may use real punctuation. */
+  alt: string;
+  /** Small uppercase kicker beside the wordmark. */
+  eyebrow: string;
+  /** The line in white, then the line in green. */
+  headline: readonly [string, string];
+  /** Two to four short proof chips, laid out in one row. */
+  chips: readonly string[];
+};
+
+/** 1200x630 with 80px of padding either side. */
+export const CARD_INNER_WIDTH = 1040;
+
+/**
+ * Advance width of one character as a fraction of font size, in the renderer's
+ * built-in sans. Measured off the rendered PNGs — the widest sample was 0.46
+ * ("Start remembering." at 96px spans 801px) — then rounded up for headroom,
+ * since the ratio drifts with how many caps and wide letters a string has.
+ */
+export const CHAR_WIDTH_RATIO = 0.5;
+
+/** Chip padding (24px each side) plus the gap to the next one. */
+const CHIP_PADDING = 48;
+const CHIP_GAP = 14;
+const CHIP_FONT_SIZE = 24;
+
+/**
+ * 96px is the most confident the card ever looks and is what the homepage has
+ * always used, but it only fits about 20 characters. Longer headlines step down
+ * a rung rather than overflow.
+ */
+export function headlineFontSize(headline: readonly [string, string]): number {
+  const longest = Math.max(headline[0].length, headline[1].length);
+  return longest <= 20 ? 96 : longest <= 26 ? 78 : 66;
+}
+
+/** Rendered width of the chip row, in px. */
+export function chipRowWidth(chips: readonly string[]): number {
+  const text = chips.reduce((n, c) => n + c.length, 0) * CHAR_WIDTH_RATIO * CHIP_FONT_SIZE;
+  return text + CHIP_PADDING * chips.length + CHIP_GAP * Math.max(0, chips.length - 1);
+}
+
+/**
+ * One entry per public page, keyed by its route.
+ *
+ * Two rules for writing these:
+ *
+ * 1. ASCII only, in everything that gets drawn. No font is loaded for these
+ *    cards (see lib/og-card.tsx), so a curly quote, an em dash or an arrow can
+ *    come out as tofu in the one image we can't see.
+ * 2. Say what the page promises, not what the brand says. Somebody deciding
+ *    whether to tap a link in a group chat is reading four words at thumbnail
+ *    size, and "no signup" converts where "the AI study workspace" doesn't.
+ */
+export const OG_CARDS = {
+  "/": {
+    alt: "Stydra — Stop re-reading. Start remembering.",
+    eyebrow: "The AI study workspace",
+    headline: ["Stop re-reading.", "Start remembering."],
+    chips: ["Flashcards in seconds", "Spaced repetition", "AI tutor", "Audio recaps"],
+  },
+  "/try": {
+    alt: "Try Stydra free — paste your notes, get real flashcards, no signup",
+    eyebrow: "Free demo, no signup",
+    headline: ["Paste your notes.", "Get real flashcards."],
+    chips: ["No account", "No card", "Output in seconds"],
+  },
+  "/free-flashcard-maker": {
+    alt: "Free AI flashcard maker — make flashcards from your own notes",
+    eyebrow: "Free flashcard maker",
+    headline: ["Stop typing out", "flashcards by hand."],
+    chips: ["Free", "No account to try", "From your own notes"],
+  },
+  "/pdf-to-flashcards": {
+    alt: "PDF to flashcards — upload a chapter and get a deck back",
+    eyebrow: "PDF to flashcards",
+    headline: ["Drop in a chapter.", "Get a deck back."],
+    chips: ["Textbooks and slides", "Scans and handwriting", "Free"],
+  },
+  "/youtube-to-notes": {
+    alt: "YouTube to notes — turn a lecture into a study guide and flashcards",
+    eyebrow: "YouTube to notes",
+    headline: ["Two hours of lecture.", "Notes you can revise."],
+    chips: ["Study guide", "Flashcards", "Quiz", "Free"],
+  },
+  // The chips are this page's own discipline stated on the card: it says what
+  // both products do before it says where they differ, and every claim is
+  // dated. A comparison card that reads as a hit piece gets the page dismissed
+  // before it is opened.
+  "/vs/turbolearn": {
+    alt: "Stydra vs TurboLearn AI — an honest, dated comparison",
+    eyebrow: "Comparison",
+    headline: ["Stydra vs TurboLearn:", "an honest comparison."],
+    chips: ["What both do", "Where they differ", "Checked and dated"],
+  },
+} as const satisfies Record<string, OgCardCopy>;

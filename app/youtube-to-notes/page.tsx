@@ -17,6 +17,13 @@ export const metadata: Metadata = {
       "Paste a YouTube link and get notes, flashcards and a quiz from the lecture. Free, no credit card.",
     url: "/youtube-to-notes",
   },
+  // See the note in app/free-flashcard-maker/page.tsx.
+  twitter: {
+    card: "summary_large_image",
+    title: "YouTube video to notes and flashcards",
+    description:
+      "Paste a YouTube link and get notes, flashcards and a quiz from the lecture. Free, no credit card.",
+  },
 };
 
 const content: UseCaseContent = {

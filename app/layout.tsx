@@ -75,6 +75,14 @@ const notoDevanagari = Noto_Sans_Devanagari({
 // one subset each, a few hundred bytes of CSS, and Windows coverage for them
 // is not something to bet a reader's page on.
 
+/** The homepage's generated card, reused as the default preview image. */
+const SITE_CARD = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: "Stydra — Stop re-reading. Start remembering.",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://stydra.xyz"),
   title: {
@@ -90,12 +98,23 @@ export const metadata: Metadata = {
     title: "Stydra — Stop re-reading. Start remembering.",
     description:
       "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your material, and audio recaps.",
+    // Site-wide fallback card. `opengraph-image.tsx` is a per-segment
+    // convention and is not inherited by siblings, so every public page except
+    // the homepage was previewing as a bare line of text — the six that matter
+    // now have their own (see lib/og-card.tsx) and this covers /privacy,
+    // /terms and anything added later. A segment with its own file overrides
+    // this; that precedence was checked in the built HTML, not assumed.
+    images: [SITE_CARD],
   },
   twitter: {
     card: "summary_large_image",
     title: "Stydra — Stop re-reading. Start remembering.",
     description:
       "Turn your notes into flashcards, quizzes and study guides in seconds — and actually remember them on exam day.",
+    // Not derived from openGraph.images — X reads its own namespace first, and
+    // declaring summary_large_image without an image in it is what left the
+    // card blank in the first place.
+    images: [SITE_CARD],
   },
   manifest: "/manifest.json",
   appleWebApp: {

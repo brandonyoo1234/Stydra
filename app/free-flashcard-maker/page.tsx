@@ -20,6 +20,16 @@ export const metadata: Metadata = {
       "Paste your notes and get flashcards written for you. Free, no account needed to try it.",
     url: "/free-flashcard-maker",
   },
+  // Without this the page inherits the root layout's twitter block, and X shows
+  // the homepage headline over this page's card. `openGraph` and `twitter` are
+  // replaced by a child, not merged into, so every page that sets one and cares
+  // about the other has to set both.
+  twitter: {
+    card: "summary_large_image",
+    title: "Free AI flashcard maker — from your own notes",
+    description:
+      "Paste your notes and get flashcards written for you. Free, no account needed to try it.",
+  },
 };
 
 const content: UseCaseContent = {
