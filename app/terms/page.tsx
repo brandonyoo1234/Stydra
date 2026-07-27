@@ -19,7 +19,7 @@ export default function TermsPage() {
             <Image src="/logo.png" alt="Stydra" width={32} height={32} style={{ borderRadius: 8 }} />
             <span style={{ fontSize: 18, fontWeight: 600, color: "#F0FDF4" }}>Stydra</span>
           </Link>
-          <Link href="/" style={{ fontSize: 13, color: "#4B7A5E", textDecoration: "none" }}>← Back to home</Link>
+          <Link href="/" style={{ fontSize: 13, color: "#5B9572", textDecoration: "none" }}>← Back to home</Link>
         </div>
       </nav>
 
@@ -40,7 +40,7 @@ export default function TermsPage() {
           <h1 style={{ fontSize: 36, fontWeight: 700, color: "#F0FDF4", marginBottom: 12, lineHeight: 1.2 }}>
             Terms of Service
           </h1>
-          <p style={{ color: "#4B7A5E", fontSize: 14 }}>
+          <p style={{ color: "#5B9572", fontSize: 14 }}>
             Last updated: <strong style={{ color: "#86EFAC" }}>July 28, 2026</strong>
           </p>
         </div>
@@ -194,7 +194,7 @@ export default function TermsPage() {
             <div style={{ background: "#111D16", border: "1px solid #1E3028", borderRadius: 12, padding: "16px 20px", marginTop: 12 }}>
               <p style={{ margin: 0, color: "#F0FDF4" }}><strong>Stydra</strong></p>
               <CopyEmail style={{ display: "block", margin: "4px 0 0", color: "#86EFAC" }} />
-              <p style={{ margin: "4px 0 0", color: "#4B7A5E" }}>Seoul, Republic of Korea</p>
+              <p style={{ margin: "4px 0 0", color: "#5B9572" }}>Seoul, Republic of Korea</p>
             </div>
           </Section>
 
@@ -202,8 +202,8 @@ export default function TermsPage() {
 
         {/* Footer links */}
         <div style={{ marginTop: 64, paddingTop: 32, borderTop: "1px solid #1E3028", display: "flex", gap: 24, flexWrap: "wrap" }}>
-          <Link href="/privacy" style={{ fontSize: 13, color: "#4B7A5E", textDecoration: "none" }}>Privacy Policy</Link>
-          <Link href="/" style={{ fontSize: 13, color: "#4B7A5E", textDecoration: "none" }}>Back to Stydra</Link>
+          <Link href="/privacy" style={{ fontSize: 13, color: "#5B9572", textDecoration: "none" }}>Privacy Policy</Link>
+          <Link href="/" style={{ fontSize: 13, color: "#5B9572", textDecoration: "none" }}>Back to Stydra</Link>
         </div>
       </main>
     </div>
@@ -238,7 +238,7 @@ function PlanRow({ name, price, features, last = false }: { name: string; price:
       </div>
       <div>
         <p style={{ margin: 0, color: "#F0FDF4", fontWeight: 600, fontSize: 14 }}>{price}</p>
-        <p style={{ margin: "2px 0 0", color: "#4B7A5E", fontSize: 13 }}>{features}</p>
+        <p style={{ margin: "2px 0 0", color: "#5B9572", fontSize: 13 }}>{features}</p>
       </div>
     </div>
   );

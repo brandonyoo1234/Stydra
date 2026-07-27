@@ -71,7 +71,7 @@ export default function GlobalError({
             maxWidth: "24rem",
             fontSize: "0.875rem",
             lineHeight: 1.6,
-            color: "#4B7A5E",
+            color: "#5B9572",
           }}
         >
           Stydra hit an unexpected error while loading. Your packs and progress are saved on the
@@ -125,7 +125,7 @@ export default function GlobalError({
               marginTop: "2rem",
               fontSize: "11px",
               fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-              color: "#4B7A5E",
+              color: "#5B9572",
               opacity: 0.7,
             }}
           >

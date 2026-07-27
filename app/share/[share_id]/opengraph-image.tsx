@@ -27,7 +27,7 @@ import { readSharedPack } from "@/lib/shared-pack";
 const BG = "#0A1510";
 const PRIMARY = "#10B981";
 const TEXT = "#F0FDF4";
-const MUTED = "#4B7A5E";
+const MUTED = "#5B9572";
 
 export const alt = "Stydra study pack";
 export const size = { width: 1200, height: 630 };

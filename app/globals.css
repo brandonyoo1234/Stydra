@@ -2,6 +2,11 @@
 
 /* ── Theme CSS custom properties ─────────────────────────────── */
 /* Default (Forest) — overridden by [data-theme="x"] on <html>   */
+/* These duplicate lib/themes.ts on purpose: the vars have to exist before any
+   JS runs, and the TS object is what the theme picker and the favicon script
+   read. tests/theme-contrast.test.ts asserts they still agree, and that every
+   --muted clears 4.5:1 on every surface it lands on — see the note in
+   lib/themes.ts for how those values were chosen. */
 :root,
 [data-theme="forest"] {
   --bg:           #0A1510;
@@ -12,13 +17,13 @@
   --primary-dark: #0A1510;
   --primary-hover:#059669;
   --text:         #F0FDF4;
-  --muted:        #4B7A5E;
+  --muted:        #5B9572;
   --accent:       #86EFAC;
   --logo:         url('/logo.png');
   /* legacy aliases kept for any raw var() calls in old code */
   --text-primary: #F0FDF4;
   --text-secondary:#86EFAC;
-  --text-muted:   #4B7A5E;
+  --text-muted:   #5B9572;
 }
 
 [data-theme="ocean"] {
@@ -30,12 +35,12 @@
   --primary-dark: #08111F;
   --primary-hover:#2563EB;
   --text:         #EFF6FF;
-  --muted:        #2E5A8B;
+  --muted:        #598EC8;
   --accent:       #93C5FD;
   --logo:         url('/logo1.png');
   --text-primary: #EFF6FF;
   --text-secondary:#93C5FD;
-  --text-muted:   #2E5A8B;
+  --text-muted:   #598EC8;
 }
 
 [data-theme="dusk"] {
@@ -47,12 +52,12 @@
   --primary-dark: #0C0917;
   --primary-hover:#7C3AED;
   --text:         #F5F3FF;
-  --muted:        #5B4A8A;
+  --muted:        #8D7DBA;
   --accent:       #C4B5FD;
   --logo:         url('/logo2.png');
   --text-primary: #F5F3FF;
   --text-secondary:#C4B5FD;
-  --text-muted:   #5B4A8A;
+  --text-muted:   #8D7DBA;
 }
 
 [data-theme="ember"] {
@@ -64,12 +69,12 @@
   --primary-dark: #130900;
   --primary-hover:#EA6C0A;
   --text:         #FFF7ED;
-  --muted:        #7A4520;
+  --muted:        #C57034;
   --accent:       #FDBA74;
   --logo:         url('/logo3.png');
   --text-primary: #FFF7ED;
   --text-secondary:#FDBA74;
-  --text-muted:   #7A4520;
+  --text-muted:   #C57034;
 }
 
 [data-theme="arctic"] {
@@ -81,12 +86,12 @@
   --primary-dark: #03111A;
   --primary-hover:#0891B2;
   --text:         #ECFEFF;
-  --muted:        #155E75;
+  --muted:        #2196BA;
   --accent:       #67E8F9;
   --logo:         url('/logo4.png');
   --text-primary: #ECFEFF;
   --text-secondary:#67E8F9;
-  --text-muted:   #155E75;
+  --text-muted:   #2196BA;
 }
 
 * {
