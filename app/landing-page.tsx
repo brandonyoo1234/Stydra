@@ -325,13 +325,25 @@ const buildFaqs = (t: TFn) => [
   { q: t("landing.faq.q5"), a: t("landing.faq.a5") },
 ];
 
-const SUBJECTS = ["Biology", "Calculus", "Organic Chemistry", "World History", "Spanish", "Physics", "Psychology", "Economics", "Anatomy", "Statistics", "Law", "Computer Science", "Literature", "Neuroscience", "Philosophy", "Accounting", "MCAT prep", "Microbiology"];
+/**
+ * The subject ticker, in the reader's language.
+ *
+ * It was eighteen English strings, which made it the only prose a Sinhala,
+ * Japanese or German visitor met on an otherwise fully translated page — and
+ * one of them was "MCAT prep", an American exam, offered to eight locales that
+ * do not sit it. The dictionary localises rather than translates: the language
+ * slot names the foreign language that locale's students actually study, and
+ * the exam slot is whichever exam they are actually revising for.
+ */
+const buildSubjects = (t: TFn) =>
+  Array.from({ length: 18 }, (_, i) => t(`landing.subjects.s${i + 1}`));
 
 
 export default function Home() {
   const { t, locale } = useI18n();
   const plans = buildPlans(t);
   const faqs = buildFaqs(t);
+  const subjects = buildSubjects(t);
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [user, setUser] = useState<{ id: string; email: string | null } | null>(null);
   const isMobile = useIsMobile();
@@ -573,7 +585,7 @@ export default function Home() {
         <section className="relative z-10 py-7 border-y" style={{ borderColor: S.border }}>
           <div className="marquee-mask overflow-hidden">
             <div className="flex w-max items-center gap-8" style={{ animation: "marqueeX 60s linear infinite" }}>
-              {[...SUBJECTS, ...SUBJECTS].map((s, i) => (
+              {[...subjects, ...subjects].map((s, i) => (
                 <span key={i} className="flex items-center gap-8 shrink-0 text-sm whitespace-nowrap" style={{ color: S.muted }}>
                   {s}
                   <span className="h-1 w-1 rounded-full" style={{ background: S.border }} />
@@ -660,9 +672,13 @@ export default function Home() {
                 {/* mini mock */}
                 <div className="rounded-xl p-4 w-full sm:w-56 shrink-0" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                   <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("landing.toolkit.dueToday")}</p>
-                  {[["Orgo Ch. 4", 8], ["Microecon", 5], ["Spanish vocab", 3]].map(([t, n]) => (
-                    <div key={t as string} className="flex items-center justify-between py-2" style={{ borderTop: `1px solid ${S.border}` }}>
-                      <span className="text-xs" style={{ color: S.text }}>{t}</span>
+                  {/* Pack names, not labels — but a reader still reads them, so
+                      they come from the dictionary like everything else on this
+                      page. `title` rather than `t`: destructuring `t` here
+                      shadowed the i18n t() for the whole callback. */}
+                  {[[t("landing.toolkit.duePack1"), 8], [t("landing.toolkit.duePack2"), 5], [t("landing.toolkit.duePack3"), 3]].map(([title, n]) => (
+                    <div key={title as string} className="flex items-center justify-between py-2" style={{ borderTop: `1px solid ${S.border}` }}>
+                      <span className="text-xs" style={{ color: S.text }}>{title}</span>
                       <span className="text-[11px] font-mono px-1.5 py-0.5 rounded" style={{ background: TINT, color: S.primary }}>{n}</span>
                     </div>
                   ))}

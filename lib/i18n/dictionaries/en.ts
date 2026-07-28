@@ -154,6 +154,35 @@ const en = {
       reassurance: "Free plan · No card required · First pack in ~2 minutes",
     },
     badges: { generate: "~8s to generate", streak: "12-day streak kept" },
+    /**
+     * The subject marquee. Eighteen keys rather than one delimited string
+     * because the parity test then names the missing one.
+     *
+     * Localised, not translated: `s5` is the foreign language a reader of this
+     * locale is likely studying (English almost everywhere, Spanish in the
+     * English list), and `s17` is exam prep — the MCAT means nothing outside
+     * the US, which is most of the eight locales this page is written for.
+     */
+    subjects: {
+      s1: "Biology",
+      s2: "Calculus",
+      s3: "Organic Chemistry",
+      s4: "World History",
+      s5: "Spanish",
+      s6: "Physics",
+      s7: "Psychology",
+      s8: "Economics",
+      s9: "Anatomy",
+      s10: "Statistics",
+      s11: "Law",
+      s12: "Computer Science",
+      s13: "Literature",
+      s14: "Neuroscience",
+      s15: "Philosophy",
+      s16: "Accounting",
+      s17: "MCAT prep",
+      s18: "Microbiology",
+    },
     preview: {
       newPack: "stydra — new pack",
       ready: "ready",
@@ -194,6 +223,9 @@ const en = {
       reviewTitle: "Daily review that plans itself",
       reviewDesc: "Every card you rate is rescheduled with spaced repetition. Open the app and it tells you exactly which cards are due today — across every subject at once.",
       dueToday: "Due today",
+      duePack1: "Orgo Ch. 4",
+      duePack2: "Microecon",
+      duePack3: "Spanish vocab",
       reviewCards: "Review 16 cards",
       tutorTitle: "A tutor that knows your notes",
       tutorDesc: "Not a generic chatbot — it reads your packs and quizzes you back instead of just handing over answers.",
