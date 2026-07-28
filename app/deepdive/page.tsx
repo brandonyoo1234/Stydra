@@ -293,7 +293,7 @@ export default function DeepDivePage() {
           ) : (
             <>
               {error && (
-                <div className="mt-8 rounded-2xl px-4 py-3 text-sm" style={{
+                <div role="alert" className="mt-8 rounded-2xl px-4 py-3 text-sm" style={{
                   background: "color-mix(in srgb, #F87171 10%, var(--bg))",
                   border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
                   color: "#F87171",

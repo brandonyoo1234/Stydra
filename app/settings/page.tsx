@@ -489,7 +489,7 @@ export default function SettingsPage() {
                 {t("settings.changePhoto")}
               </button>
               <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint", { mb: MAX_AVATAR_MB })}</p>
-              {avatarMsg && <p className="text-xs mt-1" style={{ color: "#F87171" }}>{avatarMsg}</p>}
+              {avatarMsg && <p role="alert" className="text-xs mt-1" style={{ color: "#F87171" }}>{avatarMsg}</p>}
             </div>
             <input id="settings-avatar" ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden"
               onChange={(e) => {
@@ -519,8 +519,15 @@ export default function SettingsPage() {
               {savingUsername ? t("settings.saving") : t("settings.save")}
             </button>
           </div>
+          {/* Assertive for the failure, polite for the success: an error
+              interrupts because the save the student asked for did not happen,
+              and "Saved" does not need to cut across whatever they were already
+              being read. Safe to switch, because each of these three handlers
+              sets its message back to null before its await — the element
+              unmounts and a fresh one carries the right role in, rather than a
+              live region changing role under a screen reader mid-life. */}
           {usernameMsg && (
-            <p className="mt-2 text-xs" style={{ color: usernameMsg.type === "success" ? S.primary : "#F87171" }}>
+            <p role={usernameMsg.type === "success" ? "status" : "alert"} className="mt-2 text-xs" style={{ color: usernameMsg.type === "success" ? S.primary : "#F87171" }}>
               {usernameMsg.text}
             </p>
           )}
@@ -543,7 +550,7 @@ export default function SettingsPage() {
             </button>
           </div>
           {emailMsg && (
-            <p className="text-xs mb-4" style={{ color: emailMsg.type === "success" ? S.primary : "#F87171" }}>
+            <p role={emailMsg.type === "success" ? "status" : "alert"} className="text-xs mb-4" style={{ color: emailMsg.type === "success" ? S.primary : "#F87171" }}>
               {emailMsg.text}
             </p>
           )}
@@ -584,7 +591,7 @@ export default function SettingsPage() {
             </button>
 
             {passwordMsg && (
-              <p className="mt-2 text-xs" style={{ color: passwordMsg.type === "success" ? S.primary : "#F87171" }}>
+              <p role={passwordMsg.type === "success" ? "status" : "alert"} className="mt-2 text-xs" style={{ color: passwordMsg.type === "success" ? S.primary : "#F87171" }}>
                 {passwordMsg.text}
               </p>
             )}

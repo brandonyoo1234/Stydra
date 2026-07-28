@@ -256,7 +256,7 @@ function Onboarding() {
             {openingDemo ? t("onboarding.openingSample") : t("onboarding.studyReadyMade")}
           </button>
           {error && (
-            <p className="mt-3 text-xs" style={{ color: "#F87171" }}>{error}</p>
+            <p role="alert" className="mt-3 text-xs" style={{ color: "#F87171" }}>{error}</p>
           )}
           <p className="mt-3 text-xs" style={{ color: S.muted }}>
             {t("onboarding.noNotesHint")}
@@ -309,7 +309,7 @@ function Onboarding() {
           </p>
 
           {error && (
-            <p className="mb-4 rounded-xl px-4 py-3 text-sm"
+            <p role="alert" className="mb-4 rounded-xl px-4 py-3 text-sm"
               style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
               {error}
             </p>

@@ -493,7 +493,7 @@ export default function LiveNotesPage() {
             {error && (
               <div className="rounded-2xl px-4 py-3 mb-4"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
-                <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
+                <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
               </div>
             )}
 

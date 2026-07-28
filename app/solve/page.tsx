@@ -337,7 +337,7 @@ export default function SolvePage() {
         {error && (
           <div className="mt-4 rounded-2xl px-4 py-3"
             style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
-            <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
+            <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
             {upsell && <UpgradePrompt kind={upsell} userId={userId} portalUrl={portalUrl} />}
           </div>
         )}

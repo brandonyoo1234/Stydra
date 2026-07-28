@@ -285,7 +285,7 @@ function QuizScreen({ id }: { id: string }) {
               </ul>
             </div>
             {genError && (
-              <p className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{
+              <p role="alert" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{
                 background: "color-mix(in srgb, #F87171 10%, var(--bg))",
                 border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
                 color: "#F87171",
