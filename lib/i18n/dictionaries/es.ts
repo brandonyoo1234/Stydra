@@ -1230,6 +1230,22 @@ const es: Dictionary = {
     why: "Recibes esto porque tienes repasos esperándote en Stydra.",
     unsubscribe: "Desactivar los recordatorios",
   },
+  achievements: {
+    first_pack: { title: "Primeros pasos", desc: "Crea tu primer pack" },
+    five_packs: { title: "Coleccionista", desc: "Crea {n} packs" },
+    ten_packs: { title: "Archivista", desc: "Crea {n} packs" },
+    cards_50: { title: "Vas en serio", desc: "Ten {n} tarjetas" },
+    cards_250: { title: "Banco de conocimiento", desc: "Ten {n} tarjetas" },
+    cards_1000: { title: "Biblioteca viva", desc: "Ten {n} tarjetas" },
+    master_25: { title: "Bien afianzado", desc: "Domina {n} tarjetas" },
+    master_100: { title: "Máquina de memoria", desc: "Domina {n} tarjetas" },
+    streak_3: { title: "Calentando", desc: "Llega a una racha de {n} días" },
+    streak_7: { title: "En racha", desc: "Llega a una racha de {n} días" },
+    streak_30: { title: "Imparable", desc: "Llega a una racha de {n} días" },
+    streak_100: { title: "Centurión", desc: "Llega a una racha de {n} días" },
+    collab: { title: "Mejor en equipo", desc: "Únete a un pack compartido" },
+    scholar: { title: "Erudito", desc: "Gana {n} XP" },
+  },
 };
 
 export default es;

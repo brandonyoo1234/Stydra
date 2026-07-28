@@ -1230,6 +1230,22 @@ const hi: Dictionary = {
     why: "यह मेल इसलिए आया क्योंकि Stydra पर आपके रिवीज़न बाकी हैं।",
     unsubscribe: "रिमाइंडर बंद करें",
   },
+  achievements: {
+    first_pack: { title: "पहला कदम", desc: "अपना पहला पैक बनाएँ" },
+    five_packs: { title: "संग्रहकर्ता", desc: "{n} पैक बनाएँ" },
+    ten_packs: { title: "अभिलेखी", desc: "{n} पैक बनाएँ" },
+    cards_50: { title: "अब बात बनी", desc: "{n} फ़्लैशकार्ड रखें" },
+    cards_250: { title: "ज्ञान का भंडार", desc: "{n} फ़्लैशकार्ड रखें" },
+    cards_1000: { title: "चलती-फिरती लाइब्रेरी", desc: "{n} फ़्लैशकार्ड रखें" },
+    master_25: { title: "पक्का याद", desc: "{n} कार्ड में महारत पाएँ" },
+    master_100: { title: "याददाश्त मशीन", desc: "{n} कार्ड में महारत पाएँ" },
+    streak_3: { title: "शुरुआत हो गई", desc: "{n} दिन लगातार पढ़ें" },
+    streak_7: { title: "रफ़्तार पकड़ी", desc: "{n} दिन लगातार पढ़ें" },
+    streak_30: { title: "अजेय", desc: "{n} दिन लगातार पढ़ें" },
+    streak_100: { title: "शतकवीर", desc: "{n} दिन लगातार पढ़ें" },
+    collab: { title: "साथ मिलकर बेहतर", desc: "किसी साझा पैक में शामिल हों" },
+    scholar: { title: "विद्वान", desc: "{n} XP कमाएँ" },
+  },
 };
 
 export default hi;

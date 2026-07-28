@@ -1,6 +1,17 @@
 // Achievement definitions. All progress is derived from durable Supabase
 // data (packs, cards, mastery, streak, XP, shared packs) so nothing here
 // requires a new table.
+//
+// Names and one-line goals are NOT here: they live in the dictionaries under
+// `achievements.<id>`, keyed by the ids below. They used to be English string
+// literals in this file, rendered raw, so the largest block on a translated
+// /profile was fourteen English badge names.
+//
+// The goal number is interpolated into the description as {n} rather than
+// written out in each of the nine translations. Two reasons: a restated number
+// is a second copy of `goal` that drifts the moment one of them is edited, and
+// a hard-coded "1,000" is grouped the way English groups it, which is not how
+// Hindi does.
 
 export type AchievementStats = {
   packs: number;
@@ -14,28 +25,36 @@ export type AchievementStats = {
 export type Achievement = {
   id: string;
   icon: string;
-  title: string;
-  desc: string;
   goal: number;
   value: (s: AchievementStats) => number;
 };
 
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: "first_pack", icon: "🌱", title: "First Steps", desc: "Create your first pack", goal: 1, value: (s) => s.packs },
-  { id: "five_packs", icon: "📦", title: "Collector", desc: "Create 5 packs", goal: 5, value: (s) => s.packs },
-  { id: "ten_packs", icon: "🗂️", title: "Archivist", desc: "Create 10 packs", goal: 10, value: (s) => s.packs },
-  { id: "cards_50", icon: "🃏", title: "Getting Serious", desc: "Have 50 flashcards", goal: 50, value: (s) => s.totalCards },
-  { id: "cards_250", icon: "📚", title: "Knowledge Bank", desc: "Have 250 flashcards", goal: 250, value: (s) => s.totalCards },
-  { id: "cards_1000", icon: "🏛️", title: "Living Library", desc: "Have 1,000 flashcards", goal: 1000, value: (s) => s.totalCards },
-  { id: "master_25", icon: "✅", title: "Locked In", desc: "Master 25 cards", goal: 25, value: (s) => s.mastered },
-  { id: "master_100", icon: "🧩", title: "Memory Machine", desc: "Master 100 cards", goal: 100, value: (s) => s.mastered },
-  { id: "streak_3", icon: "🔥", title: "Warming Up", desc: "Reach a 3-day streak", goal: 3, value: (s) => s.streak },
-  { id: "streak_7", icon: "⚡", title: "On a Roll", desc: "Reach a 7-day streak", goal: 7, value: (s) => s.streak },
-  { id: "streak_30", icon: "🌟", title: "Unstoppable", desc: "Reach a 30-day streak", goal: 30, value: (s) => s.streak },
-  { id: "streak_100", icon: "💎", title: "Centurion", desc: "Reach a 100-day streak", goal: 100, value: (s) => s.streak },
-  { id: "collab", icon: "👥", title: "Better Together", desc: "Join a shared pack", goal: 1, value: (s) => s.sharedJoined },
-  { id: "scholar", icon: "🎓", title: "Scholar", desc: "Earn 600 XP", goal: 600, value: (s) => s.xp },
+  { id: "first_pack", icon: "🌱", goal: 1, value: (s) => s.packs },
+  { id: "five_packs", icon: "📦", goal: 5, value: (s) => s.packs },
+  { id: "ten_packs", icon: "🗂️", goal: 10, value: (s) => s.packs },
+  { id: "cards_50", icon: "🃏", goal: 50, value: (s) => s.totalCards },
+  { id: "cards_250", icon: "📚", goal: 250, value: (s) => s.totalCards },
+  { id: "cards_1000", icon: "🏛️", goal: 1000, value: (s) => s.totalCards },
+  { id: "master_25", icon: "✅", goal: 25, value: (s) => s.mastered },
+  { id: "master_100", icon: "🧩", goal: 100, value: (s) => s.mastered },
+  { id: "streak_3", icon: "🔥", goal: 3, value: (s) => s.streak },
+  { id: "streak_7", icon: "⚡", goal: 7, value: (s) => s.streak },
+  { id: "streak_30", icon: "🌟", goal: 30, value: (s) => s.streak },
+  { id: "streak_100", icon: "💎", goal: 100, value: (s) => s.streak },
+  { id: "collab", icon: "👥", goal: 1, value: (s) => s.sharedJoined },
+  { id: "scholar", icon: "🎓", goal: 600, value: (s) => s.xp },
 ];
+
+/** Dictionary key for an achievement's name. */
+export function achievementTitleKey(a: Achievement): string {
+  return `achievements.${a.id}.title`;
+}
+
+/** Dictionary key for its one-line goal. Interpolate `{ n: <formatted goal> }`. */
+export function achievementDescKey(a: Achievement): string {
+  return `achievements.${a.id}.desc`;
+}
 
 export function isUnlocked(a: Achievement, s: AchievementStats): boolean {
   return a.value(s) >= a.goal;

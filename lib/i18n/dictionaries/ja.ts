@@ -1230,6 +1230,22 @@ const ja: Dictionary = {
     why: "Stydraに復習待ちのカードがあるため、このメールが届いています。",
     unsubscribe: "リマインダーを停止",
   },
+  achievements: {
+    first_pack: { title: "はじめの一歩", desc: "最初のパックを作る" },
+    five_packs: { title: "コレクター", desc: "パックを{n}個作る" },
+    ten_packs: { title: "アーカイブ職人", desc: "パックを{n}個作る" },
+    cards_50: { title: "本気モード", desc: "カードを{n}枚そろえる" },
+    cards_250: { title: "知識の貯金箱", desc: "カードを{n}枚そろえる" },
+    cards_1000: { title: "歩く図書館", desc: "カードを{n}枚そろえる" },
+    master_25: { title: "しっかり定着", desc: "カードを{n}枚マスターする" },
+    master_100: { title: "記憶マシン", desc: "カードを{n}枚マスターする" },
+    streak_3: { title: "ウォームアップ", desc: "{n}日連続で学習する" },
+    streak_7: { title: "波に乗った", desc: "{n}日連続で学習する" },
+    streak_30: { title: "止まらない", desc: "{n}日連続で学習する" },
+    streak_100: { title: "百日の猛者", desc: "{n}日連続で学習する" },
+    collab: { title: "みんなで強くなる", desc: "共有パックに参加する" },
+    scholar: { title: "学徒", desc: "{n} XP を獲得する" },
+  },
 };
 
 export default ja;

@@ -5,19 +5,20 @@ import { saveProfile } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { getStreak } from "@/lib/streak";
-import { ACHIEVEMENTS, isUnlocked, achievementProgress, unlockedCount, type AchievementStats } from "@/lib/achievements";
+import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, achievementProgress, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useI18n } from "@/app/language-provider";
+import { formatNumber } from "@/lib/i18n";
 import { storedCardCount } from "@/lib/pack-shape";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 
 export default function ProfilePage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const lvlName = (i: number) => t(`profile.${levelKey(LEVELS[i] ?? LEVELS[0])}`);
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
@@ -331,6 +332,8 @@ export default function ProfilePage() {
                     {ACHIEVEMENTS.map((a) => {
                       const done = isUnlocked(a, stats);
                       const prog = achievementProgress(a, stats);
+                      const title = t(achievementTitleKey(a));
+                      const desc = t(achievementDescKey(a), { n: formatNumber(locale, a.goal) });
                       return (
                         <div key={a.id} className="rounded-2xl p-4 flex flex-col gap-2"
                           style={{
@@ -345,8 +348,8 @@ export default function ProfilePage() {
                             {done && <span className="ml-auto text-xs font-medium" style={{ color: S.primary }}>✓</span>}
                           </div>
                           <div>
-                            <p className="text-sm font-semibold leading-tight" style={{ color: done ? S.text : S.muted }}>{a.title}</p>
-                            <p className="text-xs mt-0.5 leading-tight" style={{ color: S.muted }}>{a.desc}</p>
+                            <p className="text-sm font-semibold leading-tight" style={{ color: done ? S.text : S.muted }}>{title}</p>
+                            <p className="text-xs mt-0.5 leading-tight" style={{ color: S.muted }}>{desc}</p>
                           </div>
                           {!done && (
                             <div className="mt-auto">

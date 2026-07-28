@@ -1230,6 +1230,22 @@ const de: Dictionary = {
     why: "Du bekommst das, weil auf Stydra Wiederholungen auf dich warten.",
     unsubscribe: "Erinnerungen abschalten",
   },
+  achievements: {
+    first_pack: { title: "Erste Schritte", desc: "Erstelle dein erstes Paket" },
+    five_packs: { title: "Sammler", desc: "Erstelle {n} Pakete" },
+    ten_packs: { title: "Archivar", desc: "Erstelle {n} Pakete" },
+    cards_50: { title: "Jetzt wird’s ernst", desc: "Habe {n} Karteikarten" },
+    cards_250: { title: "Wissensspeicher", desc: "Habe {n} Karteikarten" },
+    cards_1000: { title: "Lebende Bibliothek", desc: "Habe {n} Karteikarten" },
+    master_25: { title: "Sitzt", desc: "Beherrsche {n} Karten" },
+    master_100: { title: "Gedächtnismaschine", desc: "Beherrsche {n} Karten" },
+    streak_3: { title: "Warmlaufen", desc: "Erreiche eine Serie von {n} Tagen" },
+    streak_7: { title: "Gut im Lauf", desc: "Erreiche eine Serie von {n} Tagen" },
+    streak_30: { title: "Unaufhaltsam", desc: "Erreiche eine Serie von {n} Tagen" },
+    streak_100: { title: "Zenturio", desc: "Erreiche eine Serie von {n} Tagen" },
+    collab: { title: "Gemeinsam besser", desc: "Tritt einem geteilten Paket bei" },
+    scholar: { title: "Gelehrter", desc: "Verdiene {n} XP" },
+  },
 };
 
 export default de;

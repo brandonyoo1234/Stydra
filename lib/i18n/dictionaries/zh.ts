@@ -1230,6 +1230,22 @@ const zh: Dictionary = {
     why: "你收到这封邮件，是因为 Stydra 上还有复习等着你。",
     unsubscribe: "关闭提醒",
   },
+  achievements: {
+    first_pack: { title: "第一步", desc: "创建你的第一个学习包" },
+    five_packs: { title: "收藏家", desc: "创建 {n} 个学习包" },
+    ten_packs: { title: "档案管理员", desc: "创建 {n} 个学习包" },
+    cards_50: { title: "认真起来了", desc: "拥有 {n} 张卡片" },
+    cards_250: { title: "知识银行", desc: "拥有 {n} 张卡片" },
+    cards_1000: { title: "行走的图书馆", desc: "拥有 {n} 张卡片" },
+    master_25: { title: "记牢了", desc: "掌握 {n} 张卡片" },
+    master_100: { title: "记忆机器", desc: "掌握 {n} 张卡片" },
+    streak_3: { title: "热身完成", desc: "达成 {n} 天连续学习" },
+    streak_7: { title: "势头正好", desc: "达成 {n} 天连续学习" },
+    streak_30: { title: "势不可挡", desc: "达成 {n} 天连续学习" },
+    streak_100: { title: "百日达人", desc: "达成 {n} 天连续学习" },
+    collab: { title: "一起更好", desc: "加入一个共享学习包" },
+    scholar: { title: "学者", desc: "获得 {n} XP" },
+  },
 };
 
 export default zh;

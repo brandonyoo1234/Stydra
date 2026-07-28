@@ -13,7 +13,7 @@ import { localDateKey } from "@/lib/dates";
 import { buildReviewQueue } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
-import { ACHIEVEMENTS, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
+import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { Confetti } from "@/components/Confetti";
@@ -528,9 +528,11 @@ export default function Dashboard() {
             <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
               {ACHIEVEMENTS.map((a) => {
                 const unlocked = isUnlocked(a, achStats);
+                const title = t(achievementTitleKey(a));
+                const desc = t(achievementDescKey(a), { n: formatNumber(locale, a.goal) });
                 return (
                   <div key={a.id}
-                    title={`${a.title} — ${a.desc}`}
+                    title={`${title} — ${desc}`}
                     className="shrink-0 w-16 sm:w-20 rounded-2xl p-2.5 flex flex-col items-center gap-1 text-center transition"
                     style={{
                       background: unlocked ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
@@ -541,7 +543,7 @@ export default function Dashboard() {
                       {unlocked ? a.icon : "🔒"}
                     </span>
                     <span className="text-[9px] leading-tight font-medium" style={{ color: unlocked ? S.accent : S.muted }}>
-                      {a.title}
+                      {title}
                     </span>
                   </div>
                 );

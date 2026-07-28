@@ -1314,6 +1314,25 @@ const en = {
     why: "You get these because you have reviews waiting on Stydra.",
     unsubscribe: "Turn off reminders",
   },
+  // Badge names and goals for lib/achievements.ts, keyed by achievement id.
+  // {n} is the badge's `goal`, formatted for the reader — never written out
+  // here, or it becomes a second copy of the number that can drift from it.
+  achievements: {
+    first_pack: { title: "First Steps", desc: "Create your first pack" },
+    five_packs: { title: "Collector", desc: "Create {n} packs" },
+    ten_packs: { title: "Archivist", desc: "Create {n} packs" },
+    cards_50: { title: "Getting Serious", desc: "Have {n} flashcards" },
+    cards_250: { title: "Knowledge Bank", desc: "Have {n} flashcards" },
+    cards_1000: { title: "Living Library", desc: "Have {n} flashcards" },
+    master_25: { title: "Locked In", desc: "Master {n} cards" },
+    master_100: { title: "Memory Machine", desc: "Master {n} cards" },
+    streak_3: { title: "Warming Up", desc: "Reach a {n}-day streak" },
+    streak_7: { title: "On a Roll", desc: "Reach a {n}-day streak" },
+    streak_30: { title: "Unstoppable", desc: "Reach a {n}-day streak" },
+    streak_100: { title: "Centurion", desc: "Reach a {n}-day streak" },
+    collab: { title: "Better Together", desc: "Join a shared pack" },
+    scholar: { title: "Scholar", desc: "Earn {n} XP" },
+  },
 } as const;
 
 export default en;

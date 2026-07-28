@@ -1230,6 +1230,22 @@ const fr: Dictionary = {
     why: "Tu reçois ce message parce que des révisions t'attendent sur Stydra.",
     unsubscribe: "Désactiver les rappels",
   },
+  achievements: {
+    first_pack: { title: "Premiers pas", desc: "Créer son premier pack" },
+    five_packs: { title: "Collectionneur", desc: "Créer {n} packs" },
+    ten_packs: { title: "Archiviste", desc: "Créer {n} packs" },
+    cards_50: { title: "Ça devient sérieux", desc: "Avoir {n} cartes" },
+    cards_250: { title: "Banque de savoir", desc: "Avoir {n} cartes" },
+    cards_1000: { title: "Bibliothèque vivante", desc: "Avoir {n} cartes" },
+    master_25: { title: "Bien ancré", desc: "Maîtriser {n} cartes" },
+    master_100: { title: "Machine à mémoire", desc: "Maîtriser {n} cartes" },
+    streak_3: { title: "Échauffement", desc: "Atteindre une série de {n} jours" },
+    streak_7: { title: "Sur sa lancée", desc: "Atteindre une série de {n} jours" },
+    streak_30: { title: "Inarrêtable", desc: "Atteindre une série de {n} jours" },
+    streak_100: { title: "Centurion", desc: "Atteindre une série de {n} jours" },
+    collab: { title: "Mieux à plusieurs", desc: "Rejoindre un pack partagé" },
+    scholar: { title: "Érudit", desc: "Gagner {n} XP" },
+  },
 };
 
 export default fr;

@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **126 commits ahead of
-`main`**, 251 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **128 commits ahead of
+`main`**, 256 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (657 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (681 tests), and
 `npm run build` compiling all 53 static pages.
 
 ## Do these in this order
@@ -26,7 +26,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 126 commits are
+## What the 128 commits are
 
 Roughly, and in the order they landed:
 
@@ -52,7 +52,7 @@ Roughly, and in the order they landed:
   the leaderboard scoring every friend zero, a double-click buying two
   generations.
 
-There is a test suite now (657 tests, `npm test`) where there wasn't one.
+There is a test suite now (681 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -87,7 +87,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 126 commits sit on
+This is the gate everything else is behind. 128 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
