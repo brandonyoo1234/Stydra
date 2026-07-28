@@ -131,7 +131,10 @@ export async function POST(request: Request) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
       await refundDemo(claim.attemptId);
-      return Response.json({ error: "The demo is temporarily unavailable." }, { status: 503 });
+      return Response.json(
+        { error: "The demo is temporarily unavailable.", code: "demo_unavailable" },
+        { status: 503 },
+      );
     }
 
     const anthropicRes = await anthropicFetch("try", {

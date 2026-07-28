@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     const files = formData.getAll("file").filter((f): f is File => f instanceof File);
 
     if (files.length === 0) {
-      return NextResponse.json({ error: "No image provided" }, { status: 400 });
+      return NextResponse.json({ error: "No image provided", code: "no_image" }, { status: 400 });
     }
     // One vision call per page is the cost model, so cap how many pages a
     // single request can queue up.

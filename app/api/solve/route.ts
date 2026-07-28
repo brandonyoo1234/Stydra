@@ -32,7 +32,7 @@ export async function POST(req: Request) {
 
   // Validate before sending to Anthropic
   if (!imageBase64 || typeof imageBase64 !== "string") {
-    return NextResponse.json({ error: "No image data received." }, { status: 400 });
+    return NextResponse.json({ error: "No image data received.", code: "no_image" }, { status: 400 });
   }
   // The client resizes before uploading, but this route is reachable with a
   // JWT and curl — and an oversized image is the most expensive single thing

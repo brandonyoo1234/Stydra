@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     const file = formData.get("file") as File;
 
     if (!file) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+      return NextResponse.json({ error: "No file provided", code: "no_file" }, { status: 400 });
     }
     // Before arrayBuffer(), not after: the only other size check on this route
     // guards the vision branch, which is reached once the whole upload has

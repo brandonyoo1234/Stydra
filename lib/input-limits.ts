@@ -76,6 +76,8 @@ export function checkExtracted(text: string): NextResponse | null {
       error: `That file has about ${approx(
         text.length
       )} characters of text in it — too much for one study pack. Split it into smaller files (a chapter or a lecture each) and you'll get better cards anyway.`,
+      code: "text_too_long",
+      vars: { size: approx(text.length), limit: approx(MAX_EXTRACTED_CHARS) },
     },
     { status: 413 }
   );
@@ -99,7 +101,10 @@ export function checkText(
   label: string
 ): NextResponse | null {
   if (typeof value !== "string" || value.trim().length === 0) {
-    return NextResponse.json({ error: `No ${label} received.` }, { status: 400 });
+    return NextResponse.json(
+      { error: `No ${label} received.`, code: "text_missing" },
+      { status: 400 }
+    );
   }
   if (value.length > max) {
     return NextResponse.json(
@@ -107,6 +112,11 @@ export function checkText(
         error: `That's a lot of material — ${approx(value.length)} characters, and the limit is ${approx(
           max
         )}. Split it into a few smaller uploads and you'll get better packs anyway.`,
+        code: "text_too_long",
+        // The two numbers are the whole point of this message, and the label
+        // ("notes", "topics") is ours rather than the student's — so the sizes
+        // travel and the label doesn't.
+        vars: { size: approx(value.length), limit: approx(max) },
       },
       { status: 413 }
     );
@@ -144,11 +154,14 @@ export function checkCards(
 ): NextResponse | null {
   if (value === undefined || value === null) return null;
   if (!Array.isArray(value)) {
-    return NextResponse.json({ error: `Invalid ${label}.` }, { status: 400 });
+    return NextResponse.json(
+      { error: `Invalid ${label}.`, code: "bad_request" },
+      { status: 400 }
+    );
   }
   if (value.length > maxItems) {
     return NextResponse.json(
-      { error: `Too many ${label} in one request.` },
+      { error: `Too many ${label} in one request.`, code: "payload_too_large" },
       { status: 413 }
     );
   }
@@ -158,7 +171,7 @@ export function checkCards(
   );
   if (total > maxChars) {
     return NextResponse.json(
-      { error: `Those ${label} are too large for one request.` },
+      { error: `Those ${label} are too large for one request.`, code: "payload_too_large" },
       { status: 413 }
     );
   }

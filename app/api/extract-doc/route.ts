@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
     if (!file) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+      return NextResponse.json({ error: "No file provided", code: "no_file" }, { status: 400 });
     }
     if (file.size > MAX_BYTES) {
       return NextResponse.json(
@@ -57,7 +57,11 @@ export async function POST(req: Request) {
     } catch (err) {
       if (err instanceof ArchiveTooLargeError) {
         return NextResponse.json(
-          { error: "That file unpacks to far more data than a study pack can use. If it's a real document rather than a corrupt one, split it into smaller files." },
+          {
+            error:
+              "That file unpacks to far more data than a study pack can use. If it's a real document rather than a corrupt one, split it into smaller files.",
+            code: "doc_too_complex",
+          },
           { status: 413 },
         );
       }

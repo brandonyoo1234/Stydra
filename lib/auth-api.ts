@@ -18,7 +18,7 @@ export async function requireAuth(req: Request): Promise<
     return {
       user: null,
       errorResponse: NextResponse.json(
-        { error: "Unauthorized — no token provided" },
+        { error: "Unauthorized — no token provided", code: "unauthenticated" },
         { status: 401 }
       ),
     };
@@ -38,7 +38,7 @@ export async function requireAuth(req: Request): Promise<
     return {
       user: null,
       errorResponse: NextResponse.json(
-        { error: "Unauthorized — invalid or expired token" },
+        { error: "Unauthorized — invalid or expired token", code: "unauthenticated" },
         { status: 401 }
       ),
     };

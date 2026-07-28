@@ -620,6 +620,20 @@ const en = {
       "There's almost no text in that file — if the slides are mostly images, screenshot them and upload as photos instead.",
     transcriptFailed:
       "Couldn't fetch the transcript. The video may be private, have captions disabled, or YouTube may be rate limiting. Try another video, or paste the transcript manually.",
+    // 401 — the session went away mid-session. The refresh token was revoked,
+    // or a sign-out on another device landed. Nothing the student did.
+    signedOut: "You've been signed out. Sign in again to pick up where you left off.",
+    textMissing: "There's nothing to work with yet — add your material and try again.",
+    textTooLong:
+      "That's a lot of material — {size} characters, and the limit is {limit}. Split it into a few smaller uploads and you'll get better packs anyway.",
+    noFile: "No file came through. Pick it again and retry.",
+    noImage: "No photo came through. Take or pick it again and retry.",
+    badYoutubeUrl:
+      "That doesn't look like a YouTube link. Copy the URL straight from the address bar or the Share button.",
+    docTooComplex:
+      "That file unpacks to far more data than a study pack can use. If it's a real document rather than a corrupt one, split it into smaller files.",
+    deleteFailed:
+      "Your account couldn't be deleted just then. Try again in a moment — nothing was removed.",
   },
   settings: {
     title: "Settings",

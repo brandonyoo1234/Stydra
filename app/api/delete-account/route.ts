@@ -20,7 +20,7 @@ export async function POST(req: Request) {
 
   const admin = adminClient("delete-account");
   if (!admin) {
-    return NextResponse.json({ error: "Account deletion is not configured." }, { status: 500 });
+    return NextResponse.json({ error: "Account deletion is not configured.", code: "server_error" }, { status: 500 });
   }
 
   // The uploaded avatar has to go before the profile row does — the row is the
@@ -86,7 +86,7 @@ export async function POST(req: Request) {
   const { error } = await admin.auth.admin.deleteUser(uid);
   if (error) {
     console.error(`[delete-account] failed for ${uid}: ${error.message}`);
-    return NextResponse.json({ error: "Could not delete account. Please try again." }, { status: 500 });
+    return NextResponse.json({ error: "Could not delete account. Please try again.", code: "delete_failed" }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });

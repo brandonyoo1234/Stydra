@@ -104,10 +104,10 @@ export async function POST(req: Request) {
     return unreadableBody("youtube");
   }
   const { url } = body;
-  if (!url) return NextResponse.json({ error: "No URL provided" }, { status: 400 });
+  if (!url) return NextResponse.json({ error: "No URL provided", code: "bad_request" }, { status: 400 });
 
   const videoId = extractVideoId(url);
-  if (!videoId) return NextResponse.json({ error: "Invalid YouTube URL" }, { status: 400 });
+  if (!videoId) return NextResponse.json({ error: "Invalid YouTube URL", code: "bad_youtube_url" }, { status: 400 });
 
   const limited = await enforceRateLimit(req, user.id, "youtube");
   if (limited) return limited;

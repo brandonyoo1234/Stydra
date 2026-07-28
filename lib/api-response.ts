@@ -88,6 +88,12 @@ export async function readApi<T>(res: Response): Promise<ApiResult<T>> {
  * unrecognised code just falls through to the server's sentence.
  */
 const CODE_KEYS: Record<string, string> = {
+  // 401 — the session died mid-session (revoked refresh token, sign-out on
+  // another device). Every authenticated route can send this, so it is by far
+  // the most-seen failure here; app/loading-wrapper.tsx moves the app to the
+  // sign-in screen on the same event, and this is what the student reads on
+  // the way there.
+  unauthenticated: "errors.signedOut",
   // 403 — plan quota spent. The conversion moment; these have to be readable.
   // The packs one reuses /upload's existing key rather than adding a second
   // translation of the same sentence.
@@ -114,6 +120,15 @@ const CODE_KEYS: Record<string, string> = {
   // 400 — the route couldn't parse the body at all. A client bug rather than
   // anything the student did, but they're the one looking at it.
   bad_request: "errors.badRequest",
+  // 400/413 from lib/input-limits.ts, which guards every route that spends
+  // model tokens. The size ceiling is the one a real student meets — paste a
+  // long transcript and this is the whole response — so it carries its two
+  // numbers in `vars` rather than baking them into the sentence.
+  text_missing: "errors.textMissing",
+  text_too_long: "errors.textTooLong",
+  // 413 for an array rather than a string. Nothing specific to say beyond
+  // "smaller", so it reuses the string a bare 413 already produces.
+  payload_too_large: "errors.tooLarge",
   // Anything we didn't foresee. Reuses the transport string a bare 500 would
   // have produced, so a route that says nothing and one that says "server
   // error" read identically.
@@ -132,6 +147,13 @@ const CODE_KEYS: Record<string, string> = {
   doc_unreadable: "errors.docUnreadable",
   doc_no_text: "errors.docNoText",
   transcript_failed: "errors.transcriptFailed",
+  no_file: "errors.noFile",
+  no_image: "errors.noImage",
+  bad_youtube_url: "errors.badYoutubeUrl",
+  doc_too_complex: "errors.docTooComplex",
+  // 500 from /api/delete-account. Distinct from server_error because what the
+  // student most needs to know is that nothing was half-deleted.
+  delete_failed: "errors.deleteFailed",
   // /api/try. The demo is the only route a visitor meets before they have an
   // account, so its refusals are the first sentences the product ever says to
   // them — worth translating more than most. `demo_too_short` reuses the key

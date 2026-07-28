@@ -559,6 +559,18 @@ const es: Dictionary = {
     docUnreadable: "No hemos podido leer ese archivo. Si le cambiaste el nombre desde un .ppt o .doc antiguo, ábrelo y vuelve a guardarlo como .pptx o .docx.",
     docNoText: "Ese archivo casi no tiene texto. Si las diapositivas son sobre todo imágenes, haz capturas y súbelas como fotos.",
     transcriptFailed: "No hemos podido obtener la transcripción. El vídeo puede ser privado, tener los subtítulos desactivados, o YouTube puede estar limitando las peticiones. Prueba con otro vídeo o pega la transcripción a mano.",
+    signedOut: "Se cerró tu sesión. Vuelve a iniciar sesión para continuar donde lo dejaste.",
+    textMissing: "Todavía no hay nada con qué trabajar: añade tu material e inténtalo de nuevo.",
+    textTooLong:
+      "Eso es mucho material: {size} caracteres, y el límite es {limit}. Divídelo en varias subidas más pequeñas y además obtendrás mejores paquetes.",
+    noFile: "No llegó ningún archivo. Vuelve a seleccionarlo e inténtalo de nuevo.",
+    noImage: "No llegó ninguna foto. Vuelve a tomarla o selecciónala e inténtalo de nuevo.",
+    badYoutubeUrl:
+      "Eso no parece un enlace de YouTube. Copia la URL directamente de la barra de direcciones o del botón Compartir.",
+    docTooComplex:
+      "Ese archivo se descomprime en muchos más datos de los que puede usar un paquete de estudio. Si es un documento real y no está dañado, divídelo en archivos más pequeños.",
+    deleteFailed:
+      "No se pudo eliminar tu cuenta en este momento. Inténtalo de nuevo en un momento; no se eliminó nada.",
   },
   settings: {
     title: "Ajustes",

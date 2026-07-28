@@ -132,6 +132,18 @@ const SENT_VARS: Record<string, string[]> = {
   doc_no_text: [],
   transcript_failed: [],
   bad_request: [],
+  // lib/auth-api.ts, reached by every authenticated route.
+  unauthenticated: [],
+  // lib/input-limits.ts. The size cap names both numbers; nothing else does.
+  text_missing: [],
+  text_too_long: ["size", "limit"],
+  payload_too_large: [],
+  // The extraction routes and /api/solve.
+  no_file: [],
+  no_image: [],
+  bad_youtube_url: [],
+  doc_too_complex: [],
+  delete_failed: [],
   ai_busy: [],
   ai_unavailable: [],
   ai_empty: [],

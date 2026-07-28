@@ -559,6 +559,18 @@ const zh: Dictionary = {
     docUnreadable: "读不了这个文件。如果它是从旧的 .ppt 或 .doc 改名来的，请打开后另存为 .pptx 或 .docx。",
     docNoText: "这个文件里几乎没有文字 — 如果幻灯片主要是图片，截图后当作照片上传。",
     transcriptFailed: "拿不到字幕。视频可能是私密的、关闭了字幕，或者 YouTube 正在限流。换个视频试试，或者手动粘贴字幕。",
+    signedOut: "你已退出登录。请重新登录，从上次的位置继续。",
+    textMissing: "还没有可处理的内容——添加你的材料后再试。",
+    textTooLong:
+      "内容有点多——{size} 个字符，上限是 {limit}。拆成几次较小的上传，生成的卡包反而更好。",
+    noFile: "没有收到文件。请重新选择后再试。",
+    noImage: "没有收到照片。请重新拍摄或选择后再试。",
+    badYoutubeUrl:
+      "这看起来不像 YouTube 链接。请直接从地址栏或“分享”按钮复制网址。",
+    docTooComplex:
+      "这个文件解压后的数据量远超学习卡包能处理的范围。如果它是正常文档而非损坏文件，请拆分成更小的文件。",
+    deleteFailed:
+      "刚才无法删除你的账号。请稍后再试——没有任何内容被删除。",
   },
   settings: {
     title: "设置",
