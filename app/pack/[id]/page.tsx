@@ -471,9 +471,13 @@ function RecallMode({
               <p className="mt-2 text-lg sm:text-xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
             </div>
 
+            {/* Not the question above it. Naming the field with the whole
+                card would read the question twice — once as the heading, once
+                as the box — and "Your answer" is what the box is. */}
             <textarea
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
+              aria-label={t("pack.recallAnswerLabel")}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); if (result) next(); else check(); }
               }}
@@ -1589,12 +1593,15 @@ function PackScreen({ id }: { id: string }) {
                   {flashcards.map((card, i) =>
                     editMode ? (
                       <div key={i} className="rounded-2xl p-4 space-y-2" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                        <textarea value={card.question}
+                        {/* The step and concept editors beside these got
+                            names; the cards were missed. Same keys as the
+                            headings the read-only card shows. */}
+                        <textarea value={card.question} aria-label={t("pack.question")}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
                           placeholder={t("pack.question")}
                           className="w-full text-sm font-medium bg-transparent rounded-xl p-2 outline-none resize-none"
                           style={{ color: S.text, border: `1px solid ${S.border}` }} rows={2} />
-                        <textarea value={card.answer}
+                        <textarea value={card.answer} aria-label={t("pack.answer")}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], answer: e.target.value }; setFlashcards(u); }}
                           placeholder={t("pack.answer")}
                           className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"

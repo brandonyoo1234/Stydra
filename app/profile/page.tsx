@@ -251,6 +251,7 @@ export default function ProfilePage() {
                   <input type="text" value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && saveUsername()}
+                    aria-label={t("profile.enterUsername")}
                     placeholder={t("profile.enterUsername")}
                     className="rounded-full px-4 py-2 text-sm outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />

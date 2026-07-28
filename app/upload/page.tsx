@@ -848,12 +848,12 @@ function UploadForm() {
                   <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
                     {editingCard === i ? (
                       <div className="space-y-2">
-                        <textarea value={card.question}
+                        <textarea value={card.question} aria-label={t("upload.question")}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
                           placeholder={t("upload.question")}
                           className="w-full text-sm font-medium bg-transparent rounded-xl p-2 outline-none resize-none"
                           style={{ color: S.text, border: `1px solid ${S.border}` }} rows={2} />
-                        <textarea value={card.answer}
+                        <textarea value={card.answer} aria-label={t("upload.answer")}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], answer: e.target.value }; setFlashcards(u); }}
                           placeholder={t("upload.answer")}
                           className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"

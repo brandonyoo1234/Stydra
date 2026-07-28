@@ -1123,6 +1123,7 @@ const pt: Dictionary = {
     rateKeys: "Pressione 1 · 2 · 3 para avaliar",
     navKeys: "← → para navegar · Espaço para virar",
     recallPlaceholder: "Escreva o que você lembra — com suas próprias palavras…",
+    recallAnswerLabel: "Sua resposta",
     modelAnswer: "Resposta modelo",
     checking: "Verificando…",
     checkAnswer: "Verificar minha resposta",

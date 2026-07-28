@@ -1123,6 +1123,7 @@ const si: Dictionary = {
     rateKeys: "ශ්‍රේණිගත කිරීමට 1 · 2 · 3 ඔබන්න",
     navKeys: "← → ගමන් කිරීමට · පෙරළීමට Space",
     recallPlaceholder: "ඔබට මතක දේ — ඔබේම වචන වලින් — ටයිප් කරන්න…",
+    recallAnswerLabel: "ඔබේ පිළිතුර",
     modelAnswer: "ආදර්ශ පිළිතුර",
     checking: "පරීක්ෂා කරමින්…",
     checkAnswer: "මගේ පිළිතුර පරීක්ෂා කරන්න",

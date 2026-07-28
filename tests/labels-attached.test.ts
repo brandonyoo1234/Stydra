@@ -1,8 +1,27 @@
 /**
- * Labels that label nothing, and password boxes no password manager can see.
+ * Fields with no name, labels that label nothing, and password boxes no
+ * password manager can see.
  *
- * Two rules about the same five fields, both broken the same way — half the
- * app got it right and half drifted.
+ * Three rules about the same handful of fields, all broken the same way — half
+ * the app got it right and half drifted.
+ *
+ * **A field nothing names is announced as "edit text".** This rule was missing
+ * for as long as the file existed, and the gap is the shape of the file: it
+ * checked that every <label> labels a field, which is not the same question as
+ * whether every field has a label. Twelve didn't. The paste box on /upload —
+ * the front door of a product built around pasting notes — was one of them,
+ * and it went unnoticed until something else was being attached to it. The
+ * others were both search boxes, both AI tutor message boxes, the recall
+ * answer box, the four inline card editors on /pack and /upload (whose step
+ * and concept siblings, in the same grid, all had names), the rename box on
+ * /profile, and both boxes in the delete-account flow — including the one
+ * where you type DELETE, on the one screen where getting it wrong is
+ * irreversible.
+ *
+ * Every one of them had a placeholder, which is why it looked handled. A
+ * placeholder is not a name: it is grey, it fails contrast, and it is gone at
+ * the first keystroke — so the moment you most need to know which box you are
+ * in is the moment nothing tells you.
  *
  * **A <label> is only a label if it points at a control.** Five of them didn't.
  * The change-password form on /settings was three boxes with the words
@@ -47,6 +66,7 @@ import { sources, tag, tagEnd } from "./source-scan";
 
 type Field = { rel: string; line: number; kind: string; auto: string | null };
 type Orphan = { rel: string; line: number; text: string };
+type Unnamed = { rel: string; line: number; el: string; why: string };
 
 /**
  * `type="password"` and `type={showPassword ? "text" : "password"}` are the
@@ -63,17 +83,28 @@ function credential(t: string): string | null {
 
 const FIELDS: Field[] = [];
 const ORPHANS: Orphan[] = [];
+const UNNAMED: Unnamed[] = [];
 let labels = 0;
+let controls = 0;
+/**
+ * Which mechanism named each field.
+ *
+ * Counted rather than discarded because "no field is unnamed" is also what a
+ * scan that waves everything through reports, and the two are indistinguishable
+ * from the outside. If a branch here stops being reached, its tally goes to
+ * zero and the floor test below says so.
+ */
+const named = { ariaLabel: 0, labelledBy: 0, htmlFor: 0, wrapping: 0 };
 
 for (const [rel, raw] of sources()) {
   const code = withoutComments(raw);
   const at = (i: number) => code.slice(0, i).split("\n").length;
+  const hasId = (id: string) => new RegExp(`\\bid="${id}"`).test(code);
 
-  for (const m of code.matchAll(/<input\b/g)) {
-    const t = tag(code, m.index);
-    const kind = credential(t);
-    if (kind) FIELDS.push({ rel, line: at(m.index), kind, auto: t.match(/autoComplete="([^"]*)"/)?.[1] ?? null });
-  }
+  // The labels first, because the field scan needs to know which ids something
+  // points at and which stretches of the file a <label> wraps.
+  const wraps: [number, number][] = [];
+  const pointedAt = new Set<string>();
 
   for (const m of code.matchAll(/<label\b/g)) {
     labels++;
@@ -88,14 +119,61 @@ for (const [rel, raw] of sources()) {
     // handled in review and labels nothing in the browser.
     const target = code.slice(m.index, open).match(/htmlFor="([^"]+)"/)?.[1];
     if (target) {
-      if (new RegExp(`\\bid="${target}"`).test(code)) continue;
+      if (hasId(target)) { pointedAt.add(target); continue; }
       ORPHANS.push({ rel, line: at(m.index), text: `${text} — htmlFor="${target}" names no id in this file` });
       continue;
     }
-    if (close > 0 && /<(input|textarea|select)\b/.test(code.slice(open, close))) continue;
+    if (close > 0 && /<(input|textarea|select)\b/.test(code.slice(open, close))) { wraps.push([open, close]); continue; }
     ORPHANS.push({ rel, line: at(m.index), text });
   }
+
+  for (const m of code.matchAll(/<(input|textarea|select)\b/g)) {
+    const t = tag(code, m.index);
+
+    if (m[1] === "input") {
+      const kind = credential(t);
+      if (kind) FIELDS.push({ rel, line: at(m.index), kind, auto: t.match(/autoComplete="([^"]*)"/)?.[1] ?? null });
+    }
+
+    // Not every <input> is a control somebody meets. `type="hidden"` carries a
+    // value, and `className="hidden"` is `display: none` — off the page and out
+    // of the accessibility tree, which is how both styled file pickers work:
+    // the button or label that drives them is the control, and it has its own
+    // name. Matched as the exact literal, so `hidden sm:block` — visible on a
+    // laptop — is still held to the rule.
+    const type = t.match(/\btype="([^"]*)"/)?.[1] ?? "";
+    if (type === "hidden" || /className="hidden"/.test(t)) continue;
+    controls++;
+
+    if (/\baria-label=/.test(t)) { named.ariaLabel++; continue; }
+
+    // Held to the same standard as htmlFor, and for the same reason: an
+    // aria-labelledby naming an id that doesn't exist is a field with no name
+    // wearing the attribute that would have given it one.
+    const by = t.match(/\baria-labelledby="([^"]+)"/)?.[1];
+    if (by) {
+      if (by.split(/\s+/).every(hasId)) { named.labelledBy++; continue; }
+      UNNAMED.push({ rel, line: at(m.index), el: m[1], why: `aria-labelledby="${by}" names nothing in this file` });
+      continue;
+    }
+
+    const id = t.match(/\bid="([^"]+)"/)?.[1];
+    if (id && pointedAt.has(id)) { named.htmlFor++; continue; }
+    if (wraps.some(([a, b]) => m.index > a && m.index < b)) { named.wrapping++; continue; }
+
+    UNNAMED.push({
+      rel, line: at(m.index), el: m[1],
+      why: /placeholder=/.test(t)
+        ? "has only a placeholder, which is grey, fails contrast, and is gone at the first keystroke"
+        : "has nothing at all to announce itself as",
+    });
+  }
 }
+
+test("every field in the app says what it is", () => {
+  assert.deepEqual(UNNAMED.map((u) => `${u.rel}:${u.line} <${u.el}> ${u.why}`), [],
+    "a screen reader announces this as \"edit text\" and nothing else — give it an aria-label, an aria-labelledby, or a <label>");
+});
 
 test("every label in the app labels a field", () => {
   assert.deepEqual(ORPHANS.map((o) => `${o.rel}:${o.line} ${o.text}`), [],
@@ -122,6 +200,13 @@ test("the fields are still there to be labelled", () => {
   // field deleted rather than fixed.
   assert.ok(FIELDS.length >= 9, `only ${FIELDS.length} credential fields found — did the scan stop matching?`);
   assert.ok(labels >= 18, `only ${labels} labels found — did the scan stop matching?`);
+  assert.ok(controls >= 40, `only ${controls} controls found — did the scan stop matching?`);
+  // Every way of naming a field has a real user, so a branch that starts
+  // waving everything through is a zero here rather than a clean run.
+  assert.ok(named.ariaLabel >= 20, `${named.ariaLabel} fields named by aria-label`);
+  assert.ok(named.htmlFor >= 14, `${named.htmlFor} fields named by a label's htmlFor`);
+  assert.ok(named.labelledBy >= 2, `${named.labelledBy} fields named by aria-labelledby`);
+  assert.ok(named.wrapping >= 1, `${named.wrapping} fields named by a label wrapping them`);
   const screens = new Set(FIELDS.map((f) => f.rel));
   assert.ok(screens.size >= 4, `${screens.size} screens carry credential fields — one stopped being scanned`);
 });

@@ -67,6 +67,19 @@ test("a comment between two tokens leaves them two tokens", () => {
   assert.equal(withoutComments("a/* x */b").trim(), "a b");
 });
 
+test("a block comment leaves the lines under it where they were", () => {
+  // Guards report where they found something, and most of this codebase's
+  // interesting lines sit under a doc comment. Collapsing the comment to a
+  // space moved every line after it up by however many lines the comment ran,
+  // so the failure message pointed at whatever happened to be there instead —
+  // in a file where the thing to fix is one attribute on one line.
+  const code = ["const before = 1;", "/**", " * Two lines of prose.", " */", "const after = 2;"].join("\n");
+  const bare = withoutComments(code);
+  assert.equal(bare.split("\n").length, 5, "the stripped text has a different number of lines");
+  assert.equal(bare.slice(0, bare.indexOf("const after")).split("\n").length, 5,
+    "`const after` moved off line 5");
+});
+
 test("a template literal keeps its interpolation", () => {
   // The study screen's requests are built this way, and the guard that checks
   // their budgets reads the URL back out of the source.

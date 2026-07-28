@@ -47,10 +47,17 @@ export function withoutComments(source: string): string {
     }
 
     if (c === "/" && d === "*") {
+      const start = i;
       i += 2;
       while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) i++;
       i += 2;
-      out += " ";
+      // The newlines the comment spanned are kept, so a line number counted in
+      // this text is the line number in the file. Guards report the position of
+      // what they found, and a doc comment above it used to shift that report
+      // by however many lines the comment ran — sending whoever reads the
+      // failure to the wrong place, in a file where the right place is a
+      // single attribute.
+      out += " " + "\n".repeat((source.slice(start, i).match(/\n/g) ?? []).length);
       continue;
     }
 

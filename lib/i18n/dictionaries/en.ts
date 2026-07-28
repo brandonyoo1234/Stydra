@@ -1204,6 +1204,10 @@ const en = {
     navKeys: "← → to navigate · Space to flip",
     // Recall mode
     recallPlaceholder: "Type what you remember — in your own words…",
+    // Never drawn. It is the recall box's accessible name, so it is what a
+    // screen reader announces instead of "edit text" — the card question above
+    // it is a heading, not this field's name.
+    recallAnswerLabel: "Your answer",
     modelAnswer: "Model answer",
     checking: "Checking…",
     checkAnswer: "Check my answer",

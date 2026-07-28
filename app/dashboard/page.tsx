@@ -618,7 +618,12 @@ export default function Dashboard() {
 
         <div className="relative mb-8">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
+          {/* The placeholder is the only thing that says what this box is,
+              and a placeholder is not a name: it is gone the moment there is
+              anything in the box. Same string, so the name matches what a
+              sighted student reads — WCAG 2.5.3. */}
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("dashboard.searchPlaceholder")}
             placeholder={t("dashboard.searchPlaceholder")}
             className="w-full rounded-2xl pl-11 pr-4 py-3 text-sm outline-none transition"
             style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />

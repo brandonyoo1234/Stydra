@@ -1123,6 +1123,7 @@ const hi: Dictionary = {
     rateKeys: "रेट करने के लिए 1 · 2 · 3 दबाएँ",
     navKeys: "नेविगेट के लिए ← → · पलटने के लिए Space",
     recallPlaceholder: "जो आपको याद है वह लिखें — अपने शब्दों में…",
+    recallAnswerLabel: "आपका उत्तर",
     modelAnswer: "आदर्श उत्तर",
     checking: "जाँच रहे हैं…",
     checkAnswer: "मेरा उत्तर जाँचें",

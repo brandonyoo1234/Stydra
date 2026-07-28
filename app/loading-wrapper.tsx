@@ -500,9 +500,14 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
               </div>
             )}
             <div className="flex gap-2">
+              {/* The name stays "Ask anything" even while the mic is open.
+                  The placeholder swaps to "Listening…", and a name that changes
+                  under somebody standing in the field is announced as a rename
+                  mid-sentence. */}
               <input type="text" value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+                aria-label={t("tutor.askAnything")}
                 placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
                 className="flex-1 rounded-xl px-3 py-2 text-xs outline-none"
                 style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
@@ -667,6 +672,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
             <input ref={inputRef} type="text" value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+              aria-label={t("tutor.askAnything")}
               placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
               className="flex-1 rounded-xl px-3 py-3 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />

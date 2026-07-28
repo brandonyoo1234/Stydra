@@ -1123,6 +1123,7 @@ const zh: Dictionary = {
     rateKeys: "按 1 · 2 · 3 评分",
     navKeys: "← → 导航 · 空格翻转",
     recallPlaceholder: "写下你记得的内容——用你自己的话…",
+    recallAnswerLabel: "你的回答",
     modelAnswer: "参考答案",
     checking: "检查中…",
     checkAnswer: "检查我的答案",

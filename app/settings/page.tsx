@@ -786,21 +786,27 @@ export default function SettingsPage() {
             </button>
           ) : (
             <div className="space-y-3">
-              <p className="text-sm" style={{ color: S.muted }}>
+              <p id="settings-leave-reason" className="text-sm" style={{ color: S.muted }}>
                 {t("settings.leaveReasonPrompt")} <span style={{ color: S.muted, opacity: 0.7 }}>{t("settings.optional")}</span>
               </p>
               <textarea value={deleteReason}
+                aria-labelledby="settings-leave-reason"
                 onChange={(e) => setDeleteReason(e.target.value)}
                 placeholder={t("settings.leaveReasonPlaceholder")}
                 rows={2}
                 className="w-full rounded-xl px-3 py-2.5 text-sm outline-none resize-none"
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
-              <p className="text-sm font-medium pt-1" style={{ color: "#F87171" }}>
+              <p id="settings-delete-confirm" className="text-sm font-medium pt-1" style={{ color: "#F87171" }}>
                 {t("settings.typeDeletePrompt")
                   .split(/(\{word\})/)
                   .map((part, i) => (part === "{word}" ? <span key={i} className="font-bold">DELETE</span> : <span key={i}>{part}</span>))}
               </p>
+              {/* "Type DELETE to confirm" is the only thing that says what
+                  belongs in this box, and the placeholder that repeats it is
+                  gone at the first keystroke — on the one field in the app
+                  where getting it wrong deletes everything. */}
               <input type="text" value={deleteInput}
+                aria-labelledby="settings-delete-confirm"
                 onChange={(e) => setDeleteInput(e.target.value)}
                 placeholder={t("settings.typeDeletePlaceholder")}
                 className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"

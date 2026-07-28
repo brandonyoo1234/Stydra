@@ -404,6 +404,7 @@ export default function FriendsPage() {
                     <input type="text" value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") void searchUsers(); }}
+                      aria-label={t("friends.searchPlaceholder")}
                       placeholder={t("friends.searchPlaceholder")}
                       className="flex-1 rounded-full px-4 py-2.5 text-sm outline-none"
                       style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
