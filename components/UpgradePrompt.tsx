@@ -1,6 +1,7 @@
 "use client";
 
-import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { CheckoutLink } from "@/components/CheckoutLink";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 
@@ -13,8 +14,10 @@ import { useI18n } from "@/app/language-provider";
  *
  * `userId` is threaded into the checkout URL because the Lemon Squeezy webhook
  * matches the purchase back to an account by that custom field. Without it the
- * payment succeeds and the plan never changes, so the fallback to a bare
- * checkout link is genuinely a last resort rather than an equivalent path.
+ * payment succeeds and the plan never changes. It is allowed to be null here —
+ * /upload reaches this branch before it has ever needed the id — and
+ * CheckoutLink looks it up on the click rather than falling back to a link
+ * that takes the money and drops it.
  */
 export function UpgradePrompt({
   kind,
@@ -49,24 +52,22 @@ export function UpgradePrompt({
 
   return (
     <div className="mt-3 flex gap-2 flex-wrap">
-      <a
-        href={userId ? checkoutWithUser(CHECKOUT_PRO, userId) : CHECKOUT_PRO}
-        target="_blank"
-        rel="noopener noreferrer"
+      <CheckoutLink
+        plan="pro"
+        userId={userId}
         className="rounded-full px-4 py-2 text-xs"
         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
       >
         {t("common.upgradePro")}
-      </a>
-      <a
-        href={userId ? checkoutWithUser(CHECKOUT_MAX, userId) : CHECKOUT_MAX}
-        target="_blank"
-        rel="noopener noreferrer"
+      </CheckoutLink>
+      <CheckoutLink
+        plan="max"
+        userId={userId}
         className="rounded-full px-4 py-2 text-xs font-medium"
         style={{ border: `1px solid ${S.border}`, color: S.accent }}
       >
         {t("common.upgradeMax")}
-      </a>
+      </CheckoutLink>
     </div>
   );
 }

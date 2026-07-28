@@ -9,7 +9,8 @@ import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, achi
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
-import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n";
@@ -381,18 +382,16 @@ export default function ProfilePage() {
                   <div className="flex gap-3 flex-wrap">
                     {plan === "free" ? (
                       <>
-                        <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId, email) : CHECKOUT_PRO}
-                          target="_blank" rel="noopener noreferrer"
+                        <CheckoutLink plan="pro" userId={userId} email={email}
                           className="rounded-full px-5 py-2.5 text-sm transition"
                           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                           {t("profile.upgradePro")}
-                        </a>
-                        <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId, email) : CHECKOUT_MAX}
-                          target="_blank" rel="noopener noreferrer"
+                        </CheckoutLink>
+                        <CheckoutLink plan="max" userId={userId} email={email}
                           className="rounded-full px-5 py-2.5 text-sm font-medium transition"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                           {t("profile.upgradeMax")}
-                        </a>
+                        </CheckoutLink>
                       </>
                     ) : (
                       <a href={portalUrl ?? MANAGE_SUBSCRIPTION}

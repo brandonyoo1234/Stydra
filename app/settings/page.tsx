@@ -9,7 +9,8 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
-import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorMessage } from "@/lib/auth-errors";
@@ -508,18 +509,16 @@ export default function SettingsPage() {
                 {t("settings.upgradeBlurb")}
               </p>
               <div className="flex flex-wrap gap-3">
-                <a href={userId ? checkoutWithUser(CHECKOUT_PRO, userId, email) : CHECKOUT_PRO}
-                  target="_blank" rel="noopener noreferrer"
+                <CheckoutLink plan="pro" userId={userId} email={email}
                   className="rounded-full px-5 py-2.5 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   {t("settings.upgradePro")}
-                </a>
-                <a href={userId ? checkoutWithUser(CHECKOUT_MAX, userId, email) : CHECKOUT_MAX}
-                  target="_blank" rel="noopener noreferrer"
+                </CheckoutLink>
+                <CheckoutLink plan="max" userId={userId} email={email}
                   className="rounded-full px-5 py-2.5 text-sm font-medium transition"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                   {t("settings.upgradeMax")}
-                </a>
+                </CheckoutLink>
               </div>
             </>
           ) : (

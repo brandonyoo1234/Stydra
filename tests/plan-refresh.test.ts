@@ -28,18 +28,18 @@ import {
   markUpgradeStarted,
   takeUpgradeStarted,
 } from "../lib/plan-refresh";
-import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "../lib/checkout";
+import { MANAGE_SUBSCRIPTION, checkoutUrl } from "../lib/checkout";
 
 const ROOT = join(import.meta.dirname, "..");
 
 // ── Which links mean "a plan is about to change" ───────────────────────────
 
 test("every link lib/checkout.ts hands out is recognised", () => {
-  for (const href of [CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION]) {
+  // Every link the app can render carries the buyer's id as a query string —
+  // lib/checkout.ts no longer has a way to produce one without it.
+  for (const href of [checkoutUrl("pro", "u1"), checkoutUrl("max", "u1", "a@b.co"), MANAGE_SUBSCRIPTION]) {
     assert.ok(isBillingHref(href), href);
   }
-  // The links the app actually renders carry the buyer's id as query string.
-  assert.ok(isBillingHref(checkoutWithUser(CHECKOUT_PRO, "u1", "a@b.co")));
   // And the signed portal URL stored per profile, which is where a Pro
   // subscriber switches to Max — the same staleness in the other direction.
   assert.ok(isBillingHref(`https://stydra.${BILLING_DOMAIN}/billing?expires=1&signature=ab`));

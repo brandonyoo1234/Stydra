@@ -210,6 +210,11 @@ export default function UploadPage() {
     // that can transiently return null and silently skip the save.
     const { data: { session } } = await supabase.auth.getSession();
     const uid = session?.user?.id ?? userId ?? null;
+    // Remembered here rather than after a successful save, which is where it
+    // used to happen. The quota branch below returns before any save, so the
+    // upgrade buttons it renders had no buyer to attach — the one click in the
+    // app most likely to be a purchase was the one least able to be credited.
+    if (uid && uid !== userId) setUserId(uid);
     if (uid) {
       const userPlan = (await readPlan(supabase, uid)) ?? "free";
 
@@ -339,7 +344,6 @@ export default function UploadPage() {
         } else if (savedData) {
           setPackId(savedData.id);
           setSaved(true);
-          if (!userId) setUserId(uid);
         }
       }
     } catch (err) {

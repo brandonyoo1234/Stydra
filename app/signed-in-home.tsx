@@ -17,7 +17,8 @@ import { getStreak } from "@/lib/streak";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
 import { localDateKey } from "@/lib/dates";
-import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { readProfile } from "@/lib/profile";
 import { fetchAllRows } from "@/lib/paged";
@@ -161,10 +162,6 @@ export default function SignedInHome({
     })();
     return () => { alive = false; };
   }, [userId]);
-
-  // Checkout links with the buyer's identity attached (for webhook matching)
-  const proCheckout = checkoutWithUser(CHECKOUT_PRO, userId, userEmail);
-  const maxCheckout = checkoutWithUser(CHECKOUT_MAX, userId, userEmail);
 
   // Derived stats
   const xp = xpFromCards(totalCards);
@@ -369,7 +366,7 @@ export default function SignedInHome({
         </div>
 
         {/* Contextual upgrade nudge — engaged free users only, dismissible */}
-        <UpgradeNudge plan={plan} packsCount={packsCount} checkoutUrl={proCheckout} userId={userId} />
+        <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} />
 
         </div>{/* end left column */}
 
@@ -466,12 +463,23 @@ export default function SignedInHome({
                   <Lock size={10} weight="bold" /> {badge}
                 </div>
                 <div style={{ opacity: 0.55 }}>{inner}</div>
-                <a href={badge === "Pro" ? proCheckout : badge === "Max" && plan === "pro" ? (portalUrl ?? MANAGE_SUBSCRIPTION) : maxCheckout}
-                  target="_blank" rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  {badge === "Max" && plan === "pro" ? t("home.switchToMaxProrated") : t("home.upgradeTo", { badge: badge ?? "" })} <ArrowRight size={11} weight="bold" />
-                </a>
+                {/* A Pro subscriber reaching for Max goes through the portal, which
+                    prorates what they've already paid. A second checkout would
+                    charge them twice for overlapping months. */}
+                {badge === "Max" && plan === "pro" ? (
+                  <a href={portalUrl ?? MANAGE_SUBSCRIPTION}
+                    target="_blank" rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {t("home.switchToMaxProrated")} <ArrowRight size={11} weight="bold" />
+                  </a>
+                ) : (
+                  <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {t("home.upgradeTo", { badge: badge ?? "" })} <ArrowRight size={11} weight="bold" />
+                  </CheckoutLink>
+                )}
               </div>
             );
           })}
@@ -486,16 +494,16 @@ export default function SignedInHome({
               <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("home.planBannerSub")}</p>
             </div>
             <div className="flex gap-3 flex-wrap">
-              <a href={proCheckout} target="_blank" rel="noopener noreferrer"
+              <CheckoutLink plan="pro" userId={userId} email={userEmail}
                 className="rounded-full px-4 py-2 text-sm transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                 {t("home.upgradePro")}
-              </a>
-              <a href={maxCheckout} target="_blank" rel="noopener noreferrer"
+              </CheckoutLink>
+              <CheckoutLink plan="max" userId={userId} email={userEmail}
                 className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                 {t("home.upgradeMax")}
-              </a>
+              </CheckoutLink>
             </div>
           </div>
         )}

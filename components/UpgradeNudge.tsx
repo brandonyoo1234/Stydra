@@ -6,6 +6,7 @@ import { S } from "@/lib/theme-tokens";
 import type { Plan } from "@/lib/plan";
 import { useI18n } from "@/app/language-provider";
 import { scopedKey } from "@/lib/user-scope";
+import { CheckoutLink } from "@/components/CheckoutLink";
 
 const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
 // Re-surface at most once every 7 days after a dismiss, so it nudges without nagging.
@@ -14,7 +15,6 @@ const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 type Props = {
   plan: Plan;
   packsCount: number;
-  checkoutUrl: string;
   /**
    * Whose dismissal to remember. Per-account rather than per-browser: on a
    * school computer one student clicking "later" used to silence this for
@@ -34,7 +34,7 @@ type Props = {
  * clearly getting value (they've built several packs). Renders nothing for
  * non-free plans, for users below the engagement threshold, or once dismissed.
  */
-export default function UpgradeNudge({ plan, packsCount, checkoutUrl, userId, threshold = 3 }: Props) {
+export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }: Props) {
   const { t } = useI18n();
   const [hidden, setHidden] = useState(true);
 
@@ -93,11 +93,11 @@ export default function UpgradeNudge({ plan, packsCount, checkoutUrl, userId, th
             {t("nudge.body")}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <a href={checkoutUrl} target="_blank" rel="noopener noreferrer"
+            <CheckoutLink plan="pro" userId={userId}
               className="btn-glow inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {t("nudge.cta")} <ArrowRight size={14} weight="bold" />
-            </a>
+            </CheckoutLink>
             <button onClick={dismiss} className="text-sm font-medium transition hover:underline"
               style={{ color: S.muted }}>
               {t("nudge.later")}

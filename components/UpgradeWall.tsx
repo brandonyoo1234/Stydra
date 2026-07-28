@@ -1,16 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
-import {
-  CHECKOUT_PRO,
-  CHECKOUT_MAX,
-  MANAGE_SUBSCRIPTION,
-  checkoutWithUser,
-} from "@/lib/checkout";
+import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { CheckoutLink } from "@/components/CheckoutLink";
 
 type Props = {
   feature: string;
@@ -22,21 +16,12 @@ type Props = {
 
 export default function UpgradeWall({ feature, requiredPlan, description, currentPlan = "free" }: Props) {
   const { t } = useI18n();
-  const [proLink, setProLink] = useState(CHECKOUT_PRO);
-  const [maxLink, setMaxLink] = useState(CHECKOUT_MAX);
 
-  // Attach the signed-in user to the checkout so the webhook can update
-  // their plan automatically after payment.
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const user = session?.user;
-      if (user) {
-        setProLink(checkoutWithUser(CHECKOUT_PRO, user.id, user.email));
-        setMaxLink(checkoutWithUser(CHECKOUT_MAX, user.id, user.email));
-      }
-    });
-  }, []);
-
+  // This wall used to read the session itself and patch two hrefs when it came
+  // back. Between first paint and that answer the buttons were live links with
+  // no buyer attached, and this is a screen people arrive at already meaning to
+  // click. CheckoutLink resolves the session on the click instead, so the
+  // window doesn't exist.
   const isProUpgradingToMax = requiredPlan === "max" && currentPlan === "pro";
 
   return (
@@ -62,13 +47,13 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
           ) : (
             <div className="space-y-3">
               {requiredPlan === "pro" && (
-                <a href={proLink} target="_blank" rel="noopener noreferrer"
+                <CheckoutLink plan="pro" userId={null}
                   className="block w-full rounded-full py-3 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   {t("upgradeWall.upgradePro")}
-                </a>
+                </CheckoutLink>
               )}
-              <a href={maxLink} target="_blank" rel="noopener noreferrer"
+              <CheckoutLink plan="max" userId={null}
                 className="block w-full rounded-full py-3 text-sm transition"
                 style={{
                   background: requiredPlan === "max" ? S.primary : "transparent",
@@ -77,7 +62,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
                   fontWeight: requiredPlan === "max" ? 600 : 400,
                 }}>
                 {t("upgradeWall.upgradeMax")}
-              </a>
+              </CheckoutLink>
             </div>
           )}
         </div>

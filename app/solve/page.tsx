@@ -145,8 +145,11 @@ export default function SolvePage() {
         if (r.code === "quota_solve_free" || r.code === "quota_solve_plan") {
           // Looked up here rather than on mount: the checkout link needs the id
           // to attribute the purchase, and this is the only branch that uses it.
-          const { data } = await supabase.auth.getUser();
-          setUserId(data.user?.id ?? null);
+          // getSession() reads local storage; getUser() is a network call that
+          // can transiently answer null, and a null here is a checkout with no
+          // buyer on it.
+          const { data } = await supabase.auth.getSession();
+          setUserId(data.session?.user?.id ?? null);
           setUpsell(r.code === "quota_solve_free" ? "free" : "plan");
         }
         throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
