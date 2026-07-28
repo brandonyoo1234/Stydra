@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readPlan, readProfiles } from "@/lib/profile";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -43,6 +44,8 @@ export default function FriendsPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [tab, setTab] = useState<"friends" | "requests" | "search">("friends");
   const [plan, setPlan] = useState<string | null>(null);
+  // Someone who just paid in the checkout tab comes back to this one.
+  usePlanRefresh(userId, plan, setPlan);
 
   useEffect(() => {
     async function load() {

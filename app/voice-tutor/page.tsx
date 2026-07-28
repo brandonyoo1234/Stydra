@@ -17,6 +17,7 @@ import {
 } from "@/lib/speech-recognition";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
@@ -200,6 +201,9 @@ function VoiceTutorInner() {
   const [packsFailed, setPacksFailed] = useState(false);
   const [selectedPackId, setSelectedPackId] = useState<number | null>(urlPackId ? Number(urlPackId) : null);
   const [plan, setPlan] = useState("free");
+  const [userId, setUserId] = useState<string | null>(null);
+  // Someone who just paid in the checkout tab comes back to this one.
+  usePlanRefresh(userId, plan, setPlan);
   const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
   const [statusText, setStatusText] = useState(isLectureMode ? t("voiceTutor.startingLecture") : t("voiceTutor.tapToStart"));
@@ -283,6 +287,7 @@ function VoiceTutorInner() {
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.replace("/auth"); return; }
+      setUserId(data.user.id);
       const p = (await readPlan(supabase, data.user.id)) ?? "free";
       setPlan(p);
       if (p === "free") return;

@@ -14,6 +14,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
 import { readPlan } from "@/lib/profile";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceConcepts, coerceSteps, coerceStoredCards } from "@/lib/pack-shape";
 
 
@@ -30,6 +31,9 @@ export default function PodcastPage() {
   const { locale, t } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [plan, setPlan] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  // Someone who just paid in the checkout tab comes back to this one.
+  usePlanRefresh(userId, plan, setPlan);
   const [podcastsUsed, setPodcastsUsed] = useState(0);
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
   const [script, setScript] = useState<string | null>(null);
@@ -76,6 +80,7 @@ export default function PodcastPage() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
 
+      setUserId(userData.user.id);
       setPlan((await readPlan(supabase, userData.user.id)) ?? "free");
 
       const thisMonth = new Date();

@@ -13,6 +13,7 @@ import { createRecognition, type SpeechRecognitionLike } from "@/lib/speech-reco
 import { speechLang } from "@/lib/i18n";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 
@@ -789,6 +790,9 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   const loggedIn = auth === "in";
   const [collapsed, setCollapsed] = useState(false);
   const [plan, setPlan] = useState("free");
+  const [userId, setUserId] = useState<string | null>(null);
+  // Someone who just paid in the checkout tab comes back to this one.
+  usePlanRefresh(userId, plan, setPlan);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const loading = splash !== "done";
 
@@ -821,6 +825,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       const { data } = await supabase.auth.getSession();
       const user = data.session?.user;
       setAuth(user ? "in" : "out");
+      setUserId(user?.id ?? null);
       if (user) {
         setPlan((await readPlan(supabase, user.id)) ?? "free");
       }
@@ -829,6 +834,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       // someone the database stopped recognising an hour ago.
       const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
         setAuth(session?.user ? "in" : "out");
+        setUserId(session?.user?.id ?? null);
         if (!session?.user) setPlan("free");
       });
       unsubscribe = () => sub.subscription.unsubscribe();

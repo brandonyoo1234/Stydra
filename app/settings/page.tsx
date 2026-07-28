@@ -10,6 +10,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
@@ -43,6 +44,8 @@ export default function SettingsPage() {
   // user just picked, not under the username field further down.
   const [avatarMsg, setAvatarMsg] = useState<string | null>(null);
   const [plan, setPlan] = useState("free");
+  // Someone who just paid in the checkout tab comes back to this one.
+  usePlanRefresh(userId, plan, setPlan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [savingReminders, setSavingReminders] = useState(false);

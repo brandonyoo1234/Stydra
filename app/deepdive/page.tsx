@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 
@@ -40,6 +41,8 @@ export default function DeepDivePage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [tab, setTab] = useState<"explore" | "saved">("explore");
   const [plan, setPlan] = useState<string | null>(null);
+  // Someone who just paid in the checkout tab comes back to this one.
+  usePlanRefresh(userId, plan, setPlan);
   // Distinct from "you own nothing", which is what a failed read used to look
   // like. Either query below can fail on its own, and both make this screen
   // lie: an empty `packs` puts a subscriber on the "create your first pack"

@@ -16,6 +16,7 @@ import { getReviewedToday, dailyGoal } from "@/lib/daily";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
 import { localDateKey } from "@/lib/dates";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { readProfile } from "@/lib/profile";
 import { fetchAllRows } from "@/lib/paged";
 import { storedCardCount } from "@/lib/pack-shape";
@@ -73,6 +74,8 @@ export default function SignedInHome({
   const { t, locale } = useI18n();
   const [ready, setReady] = useState(false);
   const [plan, setPlan] = useState<Plan>("free");
+  // Someone who just paid in the checkout tab comes back to this one.
+  usePlanRefresh(userId, plan, setPlan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [streak, setStreak] = useState(0);
