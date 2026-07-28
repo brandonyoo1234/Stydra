@@ -154,6 +154,11 @@ const CODE_KEYS: Record<string, string> = {
   // 500 from /api/delete-account. Distinct from server_error because what the
   // student most needs to know is that nothing was half-deleted.
   delete_failed: "errors.deleteFailed",
+  // /api/pack/[id]/members. The 409 is the one that matters: a remove that
+  // matched no row, which must not read as "they're out".
+  members_unavailable: "pack.membersLoadFailed",
+  member_remove_failed: "pack.removeMemberFailed",
+  not_pack_owner: "pack.notPackOwner",
   // /api/try. The demo is the only route a visitor meets before they have an
   // account, so its refusals are the first sentences the product ever says to
   // them — worth translating more than most. `demo_too_short` reuses the key

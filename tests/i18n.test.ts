@@ -144,6 +144,10 @@ const SENT_VARS: Record<string, string[]> = {
   bad_youtube_url: [],
   doc_too_complex: [],
   delete_failed: [],
+  // /api/pack/[id]/members — who is in a pack, and taking someone out of one.
+  members_unavailable: [],
+  member_remove_failed: [],
+  not_pack_owner: [],
   ai_busy: [],
   ai_unavailable: [],
   ai_empty: [],

@@ -1,0 +1,368 @@
+/**
+ * Joining a pack was permanent, in both directions.
+ *
+ * The invite panel counted the people who had accepted — "3 joined" — and that
+ * was all it ever did. The owner could not see who the three were and could not
+ * remove one; the three could not leave. Cancelling the invite link stops the
+ * next person and does nothing about the ones already in, and unsharing a pack
+ * closes a different door entirely. So the one kind of access a student granted
+ * to a named individual was the one they could never take back.
+ *
+ * The rule about who may remove whom is the security-carrying part and it is a
+ * pure function, so it is tested directly. The reads and writes are checked
+ * against fakes: what matters is which rows each statement is aimed at, and
+ * what the caller is allowed to believe when a statement changes nothing.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { PostgrestError } from "@supabase/supabase-js";
+import {
+  deleteMember,
+  mayRemoveMember,
+  parseMembers,
+  readMembers,
+  readPackOwner,
+  toMemberList,
+} from "../lib/pack-members";
+import { fakeWriteClient } from "./fake-write-client";
+
+const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
+const ROUTE = readFileSync(
+  join(import.meta.dirname, "../app/api/pack/[id]/members/route.ts"), "utf8",
+);
+
+const denied = new PostgrestError({
+  message: "permission denied", details: "", hint: "", code: "42501",
+});
+
+type Answer = { data?: unknown; error?: PostgrestError | null };
+
+/** A read-only stand-in, answering per table in the order asked. */
+function fakeReadClient(byTable: Record<string, Answer[]>) {
+  const asked: { table: string; columns: string; filters: [string, unknown][] }[] = [];
+  const client = {
+    from(table: string) {
+      return {
+        select(columns: string) {
+          const answer = (byTable[table] ?? []).shift() ?? { data: [] };
+          const settled = { data: answer.data ?? null, error: answer.error ?? null };
+          const record = { table, columns, filters: [] as [string, unknown][] };
+          asked.push(record);
+          const chain = {
+            eq(col: string, val: unknown) { record.filters.push([col, val]); return chain; },
+            in(col: string, val: unknown) { record.filters.push([col, val]); return chain; },
+            limit() { return chain; },
+            then: (res: (v: unknown) => unknown) => Promise.resolve(settled).then(res),
+          };
+          return chain;
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+  return { client, asked };
+}
+
+// ── who may remove whom ───────────────────────────────────────────────
+
+test("the pack's owner can remove somebody", () => {
+  assert.equal(mayRemoveMember("owner-1", "owner-1", "member-9"), true);
+});
+
+test("a member can remove themselves, which is what leaving is", () => {
+  // Nobody should need the owner's cooperation to stop being in a study group.
+  assert.equal(mayRemoveMember("owner-1", "member-9", "member-9"), true);
+});
+
+test("a stranger holding a pack id cannot remove somebody", () => {
+  assert.equal(mayRemoveMember("owner-1", "someone-else", "member-9"), false);
+});
+
+test("nobody is removed from a pack that could not be read", () => {
+  // A null owner is "the pack is gone, or the read failed". Neither is a
+  // licence to delete rows, and the second one is a database having a bad
+  // minute — which must not be the moment anyone can remove anyone.
+  assert.equal(mayRemoveMember(null, "owner-1", "member-9"), false);
+  // Including the member themselves: the route answers 503 to that, and "ask
+  // again" is the truth, where a delete would be a guess.
+  assert.equal(mayRemoveMember(null, "member-9", "member-9"), false);
+});
+
+test("two empty ids are not the same person", () => {
+  // `callerId === targetId` is true for two empty strings, which would make an
+  // unauthenticated caller their own target.
+  assert.equal(mayRemoveMember("owner-1", "", ""), false);
+  assert.equal(mayRemoveMember("owner-1", "owner-1", ""), false);
+});
+
+// ── the list a screen renders ─────────────────────────────────────────
+
+test("a member with no profile row is still in the list", () => {
+  // Dropping them hides a person who is in the pack from the only screen that
+  // could remove them — this whole file's bug, reintroduced by a missing row.
+  const list = toMemberList(
+    [{ user_id: "a", created_at: "2026-01-01" }, { user_id: "b", created_at: "2026-01-02" }],
+    new Map([["a", { username: "mira" }]]),
+  );
+  assert.deepEqual(list.map((m) => m.userId), ["a", "b"]);
+  assert.equal(list[1].username, null);
+});
+
+test("a duplicated membership draws one row, not two", () => {
+  // Two identical entries means two Remove buttons, of which the second looks
+  // broken: the first delete already took both rows.
+  const list = toMemberList(
+    [{ user_id: "a", created_at: "2026-01-01" }, { user_id: "a", created_at: "2026-03-01" }],
+    new Map(),
+  );
+  assert.equal(list.length, 1);
+  assert.equal(list[0].joinedAt, "2026-01-01", "the later row overwrote the join date");
+});
+
+test("members are listed oldest first, and an unknown date sorts last", () => {
+  const list = toMemberList(
+    [
+      { user_id: "c" },
+      { user_id: "b", created_at: "2026-02-01" },
+      { user_id: "a", created_at: "2026-01-01" },
+    ],
+    new Map(),
+  );
+  assert.deepEqual(list.map((m) => m.userId), ["a", "b", "c"]);
+});
+
+test("a row with no user id is not a member", () => {
+  const list = toMemberList([{ user_id: 42 }, { user_id: "" }, {}], new Map());
+  assert.deepEqual(list, []);
+});
+
+test("an empty username reads as no username", () => {
+  const list = toMemberList([{ user_id: "a" }], new Map([["a", { username: "" }]]));
+  assert.equal(list[0].username, null);
+});
+
+// ── the response the page trusts ──────────────────────────────────────
+
+test("a response that isn't ours produces no members", () => {
+  // Each entry's userId is what the next DELETE asks to remove, so nothing here
+  // is taken on trust.
+  assert.deepEqual(parseMembers(null), []);
+  assert.deepEqual(parseMembers({}), []);
+  assert.deepEqual(parseMembers({ members: "everyone" }), []);
+  assert.deepEqual(parseMembers({ members: { userId: "a" } }), []);
+  assert.deepEqual(parseMembers({ members: [null, 7, "x"] }), []);
+});
+
+test("an entry with no user id is dropped rather than rendered", () => {
+  const list = parseMembers({
+    members: [
+      { userId: 42, username: "mira" },
+      { userId: "", username: "nobody" },
+      { userId: "b", username: "sam" },
+    ],
+  });
+  assert.deepEqual(list.map((m) => m.userId), ["b"]);
+});
+
+test("a username that isn't a string is no username", () => {
+  const list = parseMembers({ members: [{ userId: "a", username: 7 }] });
+  assert.equal(list[0].username, null);
+});
+
+// ── reading who owns a pack ───────────────────────────────────────────
+
+test("a failed owner read is not the same as no such pack", () => {
+  // The route answers 503 for one and 403 for the other. Collapsing them tells
+  // an owner they don't own their own pack whenever the database is slow.
+  return readPackOwner(fakeReadClient({ packs: [{ error: denied }] }).client, 42)
+    .then((r) => assert.deepEqual(r, { ok: false, ownerId: null }));
+});
+
+test("an owner read that never reached the database is not no such pack", async () => {
+  const thrower = {
+    from: () => ({ select: () => ({ eq: () => ({ limit: () => Promise.reject(new Error("offline")) }) }) }),
+  } as never;
+  assert.deepEqual(await readPackOwner(thrower, 42), { ok: false, ownerId: null });
+});
+
+test("an owner read that found nothing is a pack nobody owns", async () => {
+  const { client, asked } = fakeReadClient({ packs: [{ data: [] }] });
+  assert.deepEqual(await readPackOwner(client, 42), { ok: true, ownerId: null });
+  assert.deepEqual(
+    asked[0].filters, [["id", 42]],
+    "an unfiltered read hands back whichever pack came first, and its owner",
+  );
+});
+
+// ── reading the members ───────────────────────────────────────────────
+
+test("the member read asks for one pack and one pack only", async () => {
+  const { client, asked } = fakeReadClient({
+    pack_members: [{ data: [{ user_id: "a", created_at: "2026-01-01" }] }],
+    profiles: [{ data: [{ user_id: "a", username: "mira" }] }],
+  });
+  const { ok, members } = await readMembers(client, 42);
+  assert.equal(ok, true);
+  assert.deepEqual(asked[0].filters, [["pack_id", 42]]);
+  assert.deepEqual(members, [{ userId: "a", username: "mira", joinedAt: "2026-01-01" }]);
+});
+
+test("a failed name lookup still shows that somebody is in the pack", async () => {
+  // An owner who can't be told a name is a worse screen. An owner who can't be
+  // told anyone is there at all is the bug.
+  const { client } = fakeReadClient({
+    pack_members: [{ data: [{ user_id: "a" }] }],
+    profiles: [{ error: denied }],
+  });
+  const { ok, members } = await readMembers(client, 42);
+  assert.equal(ok, true);
+  assert.deepEqual(members.map((m) => m.userId), ["a"]);
+});
+
+test("a failed member read is a failure, not an empty pack", async () => {
+  const { client } = fakeReadClient({ pack_members: [{ error: denied }] });
+  assert.deepEqual(await readMembers(client, 42), { ok: false, members: [] });
+});
+
+test("a member read that never reached the database is not an empty pack", async () => {
+  const thrower = {
+    from: () => ({ select: () => ({ eq: () => Promise.reject(new Error("offline")) }) }),
+  } as never;
+  assert.deepEqual(await readMembers(thrower, 42), { ok: false, members: [] });
+});
+
+// ── the removal itself ────────────────────────────────────────────────
+
+test("a removal says which pack and which person", async () => {
+  const { client, calls } = fakeWriteClient([{ data: [{ id: 1 }] }]);
+  assert.deepEqual(await deleteMember(client, 42, "member-9"), { ok: true, removed: 1 });
+  assert.equal(calls[0].op, "delete");
+  assert.equal(calls[0].table, "pack_members");
+  assert.deepEqual(
+    calls[0].filters, [["pack_id", 42], ["user_id", "member-9"]],
+    "user_id alone would remove them from every pack they have ever joined",
+  );
+});
+
+test("a delete that matched nothing removed nobody", async () => {
+  // PostgREST reports it as a success. The count is the only thing that knows.
+  const { client } = fakeWriteClient([{ data: [] }]);
+  assert.deepEqual(await deleteMember(client, 42, "member-9"), { ok: true, removed: 0 });
+});
+
+test("a removal the database refused removed nobody", async () => {
+  // The row is still there and the pack is still on their dashboard. Rounding
+  // this to success is how an owner comes to believe someone lost access.
+  const { client } = fakeWriteClient([{ data: null, error: denied }]);
+  assert.deepEqual(await deleteMember(client, 42, "member-9"), { ok: false, removed: 0 });
+});
+
+test("a removal that never reached the database removed nobody", async () => {
+  const thrower = {
+    from: () => ({
+      delete: () => ({ eq: () => ({ eq: () => ({ select: () => Promise.reject(new Error("offline")) }) }) }),
+    }),
+  } as never;
+  assert.deepEqual(await deleteMember(thrower, 42, "member-9"), { ok: false, removed: 0 });
+});
+
+// ── the route ─────────────────────────────────────────────────────────
+
+test("the listing is refused to anyone but the owner", () => {
+  const at = ROUTE.indexOf("export async function GET(");
+  assert.ok(at > 0);
+  const get = ROUTE.slice(at, ROUTE.indexOf("export async function DELETE("));
+  assert.match(get, /requireAuth\(req\)/, "the member list is readable without signing in");
+  assert.match(
+    get, /owner\.ownerId !== user\.id/,
+    "the list of who is in a pack goes to anyone who asks for it by id",
+  );
+  assert.ok(
+    get.indexOf("owner.ownerId !== user.id") < get.indexOf("readMembers"),
+    "the members are read before the caller is checked",
+  );
+});
+
+test("a removal the route could not verify is refused, not performed", () => {
+  const del = ROUTE.slice(ROUTE.indexOf("export async function DELETE("));
+  assert.match(del, /requireAuth\(req\)/, "anyone can remove anyone");
+  assert.match(del, /mayRemoveMember\(owner\.ownerId, user\.id, target\)/,
+    "the route decides for itself instead of using the one rule with tests on it");
+  assert.ok(
+    del.indexOf("mayRemoveMember") < del.indexOf("deleteMember"),
+    "the delete runs before the caller is allowed to make it",
+  );
+});
+
+test("the route treats a removal that matched nothing as a failure", () => {
+  const del = ROUTE.slice(ROUTE.indexOf("export async function DELETE("));
+  assert.match(
+    del, /removed === 0/,
+    "a delete PostgREST filtered to nothing answers 200, and the page would say they're out",
+  );
+});
+
+// ── the screen ────────────────────────────────────────────────────────
+
+test("the screen never writes pack_members itself", () => {
+  // db/invite-tokens.sql leaves the table with select policies only, on
+  // purpose: the browser used to insert its own membership into any pack it
+  // liked. Every change to it goes through the route.
+  assert.doesNotMatch(
+    PAGE, /from\("pack_members"\)/,
+    "the study screen is touching pack_members directly again",
+  );
+});
+
+test("the panel keeps the name on the list when the removal fails", () => {
+  const at = PAGE.indexOf("async function removeMember(");
+  assert.ok(at > 0, "there is no way to remove a member");
+  const fn = PAGE.slice(at, at + 800);
+  const checked = fn.indexOf("if (!result.ok)");
+  const dropped = fn.indexOf("prev.filter");
+  assert.ok(checked > 0 && dropped > 0, "the button doesn't go through the route");
+  assert.ok(
+    checked < dropped,
+    "the name comes off the list before the server confirms the row went — the owner " +
+    "is told somebody lost access while they still have the pack",
+  );
+});
+
+test("the panel offers a way to remove a member", () => {
+  assert.match(PAGE, /void removeMember\(m\.userId\)/, "nothing on the screen calls removeMember");
+  // Present in the file is not the same as reachable on the screen: the list
+  // has to be drawn when there are members, which is the whole of the fix.
+  assert.match(
+    PAGE, /\{members\.length > 0 && \(\s*<>\s*<ul/,
+    "the member list is behind a condition that isn't 'there are members'",
+  );
+  assert.match(PAGE, /t\("pack\.remove"\)/, "the remove button has no label");
+  assert.match(
+    PAGE,
+    /if \(confirmRemove === m\.userId\) void removeMember\(m\.userId\);\s+else setConfirmRemove\(m\.userId\);/,
+    "one press removes a classmate — in a list of names that is a mis-click",
+  );
+});
+
+test("a member is offered a way out of a pack that isn't theirs", () => {
+  assert.match(PAGE, /void leavePack\(\)/, "nothing on the screen calls leavePack");
+  const at = PAGE.indexOf("void leavePack()");
+  const gate = PAGE.lastIndexOf("{!isOwner && userId && (", at);
+  assert.ok(gate > 0, "the leave button isn't gated to people who aren't the owner");
+  assert.doesNotMatch(
+    PAGE.slice(gate, at), /\)\}/,
+    "the gate above the leave button closes before reaching it",
+  );
+});
+
+test("leaving waits for the server before sending the student away", () => {
+  const at = PAGE.indexOf("async function leavePack(");
+  const fn = PAGE.slice(at, at + 700);
+  assert.ok(
+    fn.indexOf("if (!result.ok)") < fn.indexOf("window.location.href"),
+    "the page navigates away before knowing the membership went, so a refused " +
+    "leave looks exactly like one that worked",
+  );
+});

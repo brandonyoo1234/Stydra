@@ -18,6 +18,7 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
 import { replaceInvite, revokeInvites } from "@/lib/pack-invite";
+import { parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
 import { copyText, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
@@ -549,6 +550,39 @@ function StudyPlanText({ plan }: { plan: string }) {
  * the old instance's in-flight queries resolve against a component that no
  * longer exists instead of overwriting the new one's.
  */
+/**
+ * The owner's view of who is in a pack.
+ *
+ * Module scope on purpose: the load effect calls it, and a function defined in
+ * the component would have to be listed as a dependency of the effect that
+ * calls it, or memoised to stop the effect re-running on every render.
+ *
+ * Null means the list didn't arrive — the panel keeps whatever it had rather
+ * than redrawing as though the pack were empty, which for this screen would
+ * read as "everyone left".
+ */
+async function fetchMembers(packId: string): Promise<PackMember[] | null> {
+  try {
+    const result = await readApi<{ members: unknown }>(
+      await fetch(`/api/pack/${packId}/members`, { headers: await getAuthHeaders() }),
+    );
+    return result.ok ? parseMembers(result.data) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One membership, deleted. The same request for "remove them" and "I'm out". */
+async function requestRemoval(packId: string, memberId: string) {
+  return readApi<{ removed: number }>(
+    await fetch(`/api/pack/${packId}/members`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+      body: JSON.stringify({ userId: memberId }),
+    }),
+  );
+}
+
 export default function PackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   return <PackScreen key={id} id={id} />;
@@ -596,7 +630,15 @@ function PackScreen({ id }: { id: string }) {
   const [showPlan, setShowPlan] = useState(false);
   // Collab
   const [isOwner, setIsOwner] = useState(false);
-  const [memberCount, setMemberCount] = useState(0);
+  // Who has joined, from the server. The browser used to count `pack_members`
+  // itself, which answered a number and nothing else — the owner could see that
+  // three people had accepted and never which three, nor remove one. See
+  // lib/pack-members.ts.
+  const [members, setMembers] = useState<PackMember[]>([]);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteCopied, setInviteCopied] = useState<CopyState>("idle");
@@ -622,6 +664,7 @@ function PackScreen({ id }: { id: string }) {
   // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {
     async function loadPack() {
+      let mine = false;
       // Dev-only design preview: /pack/1?mock renders the sample pack with no
       // session and no database, so the study and recall overlays — the screens
       // that need a signed-in account and a pack to reach at all — can be
@@ -678,7 +721,7 @@ function PackScreen({ id }: { id: string }) {
         setUserId(userData.user.id);
         logStudySession(userData.user.id);
 
-        const [progressRes, examRes, membersRes] = await Promise.all([
+        const [progressRes, examRes] = await Promise.all([
           supabase.from("card_progress")
             .select("card_index, ease, review_count, next_review")
             .eq("user_id", userData.user.id).eq("pack_id", id),
@@ -687,17 +730,22 @@ function PackScreen({ id }: { id: string }) {
           // exam-date rows read as having none — the countdown and the study
           // plan both vanished from the pack whose date was actually set.
           supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", id),
-          supabase.from("pack_members").select("id", { count: "exact" }).eq("pack_id", id),
         ]);
 
         setCardProgress(progressRes.data ?? []);
         if (examRes.data?.[0]) setExamDate(examRes.data[0].exam_date);
-        setMemberCount(membersRes.count ?? 0);
 
-        setIsOwner(data?.user_id === userData.user.id);
+        mine = data?.user_id === userData.user.id;
+        setIsOwner(mine);
       }
 
       setLoading(false);
+      // After the screen is up, not before it: the member list is what the
+      // invite panel is built on, and nothing above the fold waits on it.
+      if (mine) {
+        const list = await fetchMembers(id);
+        if (list) setMembers(list);
+      }
     }
     loadPack();
   }, [id, reloadKey]);
@@ -910,6 +958,60 @@ function PackScreen({ id }: { id: string }) {
     }
   }
 
+  /**
+   * Take one person out of the pack.
+   *
+   * The name comes off the list only once the server says a row went. A delete
+   * that matched nothing comes back 409 rather than 200 for exactly this: the
+   * owner is about to be told someone no longer has their notes, and that
+   * sentence has to be true.
+   */
+  async function removeMember(memberId: string) {
+    setRemovingId(memberId);
+    setWriteError(null);
+    try {
+      const result = await requestRemoval(id, memberId);
+      if (!result.ok) {
+        setWriteError(apiErrorMessage(result, t, "pack.removeMemberFailed"));
+        return;
+      }
+      setMembers((prev) => prev.filter((m) => m.userId !== memberId));
+      setConfirmRemove(null);
+    } catch {
+      setWriteError(t("pack.removeMemberFailed"));
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
+  /**
+   * The other half of the same door: leaving a pack somebody shared with you.
+   *
+   * Nobody should need the owner's cooperation to stop being in a study group,
+   * so this is the member removing themselves — the same request, and the same
+   * rule in lib/pack-members.ts allows it. A full navigation rather than a
+   * router push: the pack stops being readable the moment this succeeds, and
+   * staying on a screen full of content that is no longer yours is worse than
+   * a reload.
+   */
+  async function leavePack() {
+    if (!userId) return;
+    setLeaving(true);
+    setWriteError(null);
+    try {
+      const result = await requestRemoval(id, userId);
+      if (!result.ok) {
+        setWriteError(apiErrorMessage(result, t, "pack.leaveFailed"));
+        return;
+      }
+      window.location.href = "/dashboard";
+    } catch {
+      setWriteError(t("pack.leaveFailed"));
+    } finally {
+      setLeaving(false);
+    }
+  }
+
   async function copyInviteLink() {
     if (!inviteUrl) return;
     setInviteCopied((await copyText(inviteUrl)) ? "ok" : "failed");
@@ -1087,7 +1189,7 @@ function PackScreen({ id }: { id: string }) {
                         <button onClick={() => setShowInvite((v) => !v)}
                           className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                          👥 {memberCount > 0 ? memberCount : t("pack.invite")}
+                          👥 {members.length > 0 ? members.length : t("pack.invite")}
                         </button>
                         {shareUrl ? (
                           <button onClick={() => void copyLink()}
@@ -1103,6 +1205,22 @@ function PackScreen({ id }: { id: string }) {
                           </button>
                         )}
                       </>
+                    )}
+                    {/* The other end of the same relationship. A student who
+                        accepted an invite could not undo it: the pack stayed on
+                        their dashboard and their name stayed in the owner's
+                        pack, whatever either of them wanted. */}
+                    {!isOwner && userId && (
+                      <button
+                        onClick={() => {
+                          if (confirmLeave) void leavePack();
+                          else setConfirmLeave(true);
+                        }}
+                        disabled={leaving}
+                        className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
+                        style={{ border: `1px solid ${S.border}`, color: confirmLeave ? "#F87171" : S.muted }}>
+                        {leaving ? t("common.loading") : confirmLeave ? t("pack.leaveConfirm") : t("pack.leavePack")}
+                      </button>
                     )}
                 </div>
               )}
@@ -1161,20 +1279,56 @@ function PackScreen({ id }: { id: string }) {
                   <div>
                     <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pack.inviteCollaborators")}</p>
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-                      {memberCount === 0
+                      {members.length === 0
                         ? t("pack.inviteBlurb")
-                        : memberCount === 1
+                        : members.length === 1
                           ? t("pack.membersStudyingOne")
-                          : t("pack.membersStudying", { count: memberCount })}
+                          : t("pack.membersStudying", { count: members.length })}
                     </p>
                   </div>
-                  {memberCount > 0 && (
+                  {members.length > 0 && (
                     <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      👥 {t("pack.joinedCount", { count: memberCount })}
+                      👥 {t("pack.joinedCount", { count: members.length })}
                     </div>
                   )}
                 </div>
+
+                {/* Who they are, and the way back out. The panel counted them
+                    and stopped there, which meant the one kind of access a
+                    student granted to a named person was the one they could
+                    never withdraw. Two presses: a mis-click in a list of names
+                    removes the wrong classmate silently. */}
+                {members.length > 0 && (
+                  <>
+                    <ul className="space-y-1.5">
+                      {members.map((m) => (
+                        <li key={m.userId}
+                          className="flex items-center justify-between gap-2 rounded-xl px-3 py-2"
+                          style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                          <span className="text-sm truncate" style={{ color: m.username ? S.accent : S.muted }}>
+                            {m.username ?? t("pack.memberUnnamed")}
+                          </span>
+                          <button
+                            onClick={() => {
+                              if (confirmRemove === m.userId) void removeMember(m.userId);
+                              else setConfirmRemove(m.userId);
+                            }}
+                            disabled={removingId !== null}
+                            className="shrink-0 rounded-full px-3 py-1 text-xs transition disabled:opacity-50"
+                            style={{ border: `1px solid ${S.border}`, color: confirmRemove === m.userId ? "#F87171" : S.muted }}>
+                            {removingId === m.userId
+                              ? t("common.loading")
+                              : confirmRemove === m.userId
+                                ? t("common.confirm")
+                                : t("pack.remove")}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-xs" style={{ color: S.muted }}>{t("pack.removeMemberBlurb")}</p>
+                  </>
+                )}
 
                 {!inviteUrl ? (
                   <button onClick={generateInviteLink} disabled={inviteLoading}

@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **142 commits ahead of
-`main`**, 283 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **143 commits ahead of
+`main`**, 286 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (849 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (881 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 142 commits are
+## What the 143 commits are
 
 Roughly, and in the order they landed:
 
@@ -146,6 +146,17 @@ Roughly, and in the order they landed:
   the old one first, and a withdrawal the database refuses stops the new link
   being created rather than quietly leaving both alive. There is a **Cancel this
   link** button beside it for when the answer is no link at all.
+- **Joining a pack was permanent** — the invite panel counted the people who had
+  accepted ("3 joined") and that was all it did: the owner could not see who the
+  three were and could not remove one, and a classmate who accepted an invite
+  could not leave. Cancelling the link stops the next person and does nothing
+  about the ones already in. So the one kind of access a student granted to a
+  named individual was the one they could never withdraw. The panel now lists
+  who is in the pack with a **Remove** beside each name, and anyone studying
+  someone else's pack gets a **Leave pack** button. Both take two presses, and
+  neither takes the name off the screen until the database confirms the row is
+  actually gone. The list is owner-only: accepting an invite to study someone's
+  notes is not consent to have your name shown to everyone else who accepted.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -153,7 +164,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (849 tests, `npm test`) where there wasn't one.
+There is a test suite now (881 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -188,7 +199,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 142 commits sit on
+This is the gate everything else is behind. 143 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
