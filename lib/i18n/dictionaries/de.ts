@@ -98,6 +98,7 @@ const de: Dictionary = {
       faq: "FAQ",
       login: "Anmelden",
       getStarted: "Loslegen",
+      tryFree: "Kostenlos testen",
     },
     hero: {
       eyebrow: "Der KI-Lernbereich",
@@ -107,7 +108,7 @@ const de: Dictionary = {
       subtitle:
         "Füge deine Notizen, ein PDF oder eine YouTube-Vorlesung ein und sieh zu, wie in Sekunden Karteikarten, Quizze, ein Lernleitfaden und eine Audio-Zusammenfassung entstehen. Stydra erklärt deine Fehler und plant deine Wiederholungen — damit es für die Prüfung wirklich sitzt.",
       ctaPrimary: "Kostenlos starten",
-      ctaSecondary: "So funktioniert's",
+      ctaSecondary: "Kostenlos testen — ohne Konto",
       reassurance: "Kostenloser Plan · Keine Karte nötig · Erstes Paket in ~2 Minuten",
     },
     badges: { generate: "~8 s zum Generieren", streak: "12-Tage-Serie gehalten" },

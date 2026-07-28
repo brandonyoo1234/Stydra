@@ -98,6 +98,7 @@ const ja: Dictionary = {
       faq: "よくある質問",
       login: "ログイン",
       getStarted: "始める",
+      tryFree: "無料で試す",
     },
     hero: {
       eyebrow: "AI 学習ワークスペース",
@@ -107,7 +108,7 @@ const ja: Dictionary = {
       subtitle:
         "ノート、PDF、または YouTube の講義を貼り付けるだけで、数秒でフラッシュカード、クイズ、学習ガイド、音声まとめが出来上がります。Stydra は間違いを解説し、復習を予定に組み込みます——だから試験本番でちゃんと身につきます。",
       ctaPrimary: "無料で始める",
-      ctaSecondary: "使い方を見る",
+      ctaSecondary: "無料で試す——アカウント不要",
       reassurance: "無料プラン · カード不要 · 最初のパックは約2分",
     },
     badges: { generate: "約8秒で生成", streak: "12日連続を維持" },

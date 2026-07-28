@@ -48,7 +48,7 @@ export type PublicPage = {
  * itself the tell that nothing generated it but a build clock.
  */
 export const PUBLIC_PAGES: readonly PublicPage[] = [
-  { path: "/", updated: "2026-07-28", changeFrequency: "weekly", priority: 1 },
+  { path: "/", updated: "2026-07-29", changeFrequency: "weekly", priority: 1 },
   // The no-signup demo is the highest-intent entry point we have.
   { path: "/try", updated: "2026-07-28", changeFrequency: "weekly", priority: 0.9 },
   // Non-branded search intent — someone with this problem who has never heard

@@ -98,6 +98,7 @@ const es: Dictionary = {
       faq: "Preguntas frecuentes",
       login: "Iniciar sesión",
       getStarted: "Empezar",
+      tryFree: "Pruébalo gratis",
     },
     hero: {
       eyebrow: "El espacio de estudio con IA",
@@ -107,7 +108,7 @@ const es: Dictionary = {
       subtitle:
         "Pega tus apuntes, un PDF o una clase de YouTube y observa cómo se crean tarjetas, cuestionarios, una guía de estudio y un resumen en audio en segundos. Stydra explica en qué te equivocas y programa tus repasos, para que de verdad se te quede para el examen.",
       ctaPrimary: "Empezar gratis",
-      ctaSecondary: "Ver cómo funciona",
+      ctaSecondary: "Pruébalo gratis — sin cuenta",
       reassurance: "Plan gratis · Sin tarjeta · Primer pack en ~2 minutos",
     },
     badges: { generate: "~8 s para generar", streak: "racha de 12 días mantenida" },

@@ -98,6 +98,7 @@ const zh: Dictionary = {
       faq: "常见问题",
       login: "登录",
       getStarted: "开始使用",
+      tryFree: "免费试用",
     },
     hero: {
       eyebrow: "AI 学习工作区",
@@ -107,7 +108,7 @@ const zh: Dictionary = {
       subtitle:
         "粘贴你的笔记、一份 PDF 或一节 YouTube 课程，几秒内就能看到抽认卡、测验、学习指南和音频回顾生成。Stydra 会解释你哪里错了并安排你的复习——让它真正在考试时记得住。",
       ctaPrimary: "免费开始",
-      ctaSecondary: "看看它如何运作",
+      ctaSecondary: "免费试用——无需账号",
       reassurance: "免费方案 · 无需银行卡 · 首个学习包约 2 分钟",
     },
     badges: { generate: "约 8 秒生成", streak: "保持 12 天连续" },

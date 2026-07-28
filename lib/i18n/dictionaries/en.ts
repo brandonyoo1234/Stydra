@@ -104,6 +104,7 @@ const en = {
       faq: "FAQ",
       login: "Log in",
       getStarted: "Get started",
+      tryFree: "Try it free",
     },
     hero: {
       eyebrow: "The AI study workspace",
@@ -113,7 +114,7 @@ const en = {
       subtitle:
         "Paste your notes, a PDF or a YouTube lecture and watch flashcards, quizzes, a study guide and an audio recap build in seconds. Stydra explains what you get wrong and schedules your reviews — so it actually sticks for the exam.",
       ctaPrimary: "Start free",
-      ctaSecondary: "See how it works",
+      ctaSecondary: "Try it free — no account",
       reassurance: "Free plan · No card required · First pack in ~2 minutes",
     },
     badges: { generate: "~8s to generate", streak: "12-day streak kept" },

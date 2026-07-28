@@ -98,6 +98,7 @@ const fr: Dictionary = {
       faq: "FAQ",
       login: "Connexion",
       getStarted: "Commencer",
+      tryFree: "Essayer gratuitement",
     },
     hero: {
       eyebrow: "L'espace de révision IA",
@@ -107,7 +108,7 @@ const fr: Dictionary = {
       subtitle:
         "Collez vos notes, un PDF ou un cours YouTube et regardez des cartes, des quiz, un guide de révision et un résumé audio se créer en quelques secondes. Stydra explique vos erreurs et planifie vos révisions — pour que ça reste vraiment le jour de l'examen.",
       ctaPrimary: "Commencer gratuitement",
-      ctaSecondary: "Voir comment ça marche",
+      ctaSecondary: "Essayer gratuitement — sans compte",
       reassurance: "Plan gratuit · Sans carte · Premier pack en ~2 minutes",
     },
     badges: { generate: "~8 s pour générer", streak: "série de 12 jours tenue" },

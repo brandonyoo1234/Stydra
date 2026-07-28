@@ -525,10 +525,21 @@ export default function Home() {
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {t("landing.hero.ctaPrimary")} <ArrowRight size={17} weight="bold" />
                   </Link>
-                  <a href="#how" className="btn-ghost inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base font-medium"
+                  {/* The demo, not an anchor. This slot is what a visitor who
+                      isn't ready to hand over an email presses, and pointing it
+                      at #how gave them three paragraphs about the product
+                      instead of the product. The whole argument against
+                      TurboLearn is that you can see ours work first; the
+                      homepage was the one public entry point not making it —
+                      /vs and the three search pages have offered /try in the
+                      hero since they were written. Secondary rather than
+                      primary on purpose: every anonymous run costs tokens
+                      against no account, so this is the way out for the
+                      unconvinced, not the default path for everyone. */}
+                  <Link href="/try" className="btn-ghost inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base font-medium"
                     style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                     {t("landing.hero.ctaSecondary")}
-                  </a>
+                  </Link>
                 </div>
               </Reveal>
 
@@ -1054,10 +1065,16 @@ export default function Home() {
                 <p className="mx-auto mt-5 max-w-md text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
                   {t("landing.finalCta.subtitle")}
                 </p>
-                <div className="mt-9">
+                <div className="mt-9 flex flex-col sm:flex-row sm:justify-center items-center gap-4">
                   <Link href="/auth" className="btn-glow inline-flex items-center gap-2 rounded-full px-9 py-4 text-base"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {t("landing.finalCta.button")} <ArrowRight size={17} weight="bold" />
+                  </Link>
+                  {/* Somebody who read the whole page and still didn't press
+                      the button at the top is exactly who this is for. */}
+                  <Link href="/try" className="btn-ghost inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base font-medium"
+                    style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                    {t("landing.hero.ctaSecondary")}
                   </Link>
                 </div>
               </div>
@@ -1082,6 +1099,7 @@ export default function Home() {
             <div>
               <p className="text-xs font-medium uppercase tracking-wider mb-4" style={{ color: S.muted }}>{t("landing.footer.product")}</p>
               <div className="space-y-2.5 text-sm">
+                <Link href="/try" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.tryFree")}</Link>
                 <a href="#how" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.howItWorks")}</a>
                 <a href="#toolkit" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.toolkit")}</a>
                 <a href="#pricing" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.pricing")}</a>
