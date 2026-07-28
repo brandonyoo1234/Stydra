@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
 import { saveProfile, saveProfileIfNewer } from "@/lib/profile";
 import { planForSubscriptionEvent, subscriptionUpdatedAt, type Plan } from "@/lib/subscription";
+import { isUuid, forLog } from "@/lib/uuid";
 
 /**
  * Lemon Squeezy webhook — keeps profiles.plan in sync with subscriptions.
@@ -73,11 +74,33 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, skipped: event });
   }
 
+  const buyerEmail = forLog(payload.data?.attributes?.user_email ?? "unknown");
+
   if (!userId) {
     // Purchase made outside the app's links (no custom user_id). Nothing to
     // update automatically — surfaces in Lemon Squeezy for manual handling.
-    console.warn(`[ls-webhook] ${event}: no custom user_id (email: ${payload.data?.attributes?.user_email ?? "unknown"})`);
+    console.warn(`[ls-webhook] ${event}: no custom user_id (email: ${buyerEmail})`);
     return NextResponse.json({ ok: true, unmatched: true });
+  }
+
+  // A custom user_id that isn't a user id. It goes to PostgREST as a filter on
+  // a uuid column, where Postgres answers 22P02 — so this used to fall out of
+  // the write below as `failed to set plan: invalid input syntax for type
+  // uuid`, one line in a log, wearing the same clothes as a Supabase outage.
+  // Then Lemon Squeezy retried, and the retry re-sent the same id, and failed
+  // the same way, and the person who paid stayed on free either way.
+  //
+  // Checked here so it is named for what it is. Answered 200, unlike the
+  // unmapped-variant case below: that one is a 500 because fixing the variant
+  // name makes the pending retries succeed, and there is nothing anyone can
+  // change that makes this payload work. The email is in the line because
+  // applying it by hand is the only way it gets applied.
+  if (!isUuid(userId)) {
+    console.error(
+      `[ls-webhook] ${event}: PAID BUT NOT MATCHED — custom user_id "${forLog(userId)}" ` +
+        `is not a user id (email: ${buyerEmail}). Nothing was written; apply this one by hand.`
+    );
+    return NextResponse.json({ ok: true, unmatched: true, reason: "bad_user_id" });
   }
 
   // A live subscription that maps to no plan is someone paying for nothing.

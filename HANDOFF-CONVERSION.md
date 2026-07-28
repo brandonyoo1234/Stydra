@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **162 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **163 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1209 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1225 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -28,7 +28,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 162 commits are
+## What the 163 commits are
 
 Roughly, and in the order they landed:
 
@@ -245,6 +245,25 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **A bad checkout id looked exactly like a database outage.**
+  The webhook identifies the buyer from the `user_id` our own checkout links
+  attach, and that value goes to Supabase as a filter on a uuid column. If it
+  isn't a uuid, Postgres answers `22P02 invalid input syntax for type uuid` —
+  and all the route knew was that the write had failed, so a purchase that could
+  never be applied logged the same line as a Supabase blip and returned the same
+  500. Lemon Squeezy then retried, re-sending the identical id, to fail the
+  identical way, while the person who had just paid us sat on the free tier. The
+  shape is checked before any of that now. Nothing is written, the answer is 200
+  because no retry of that payload can ever work, and the log line says PAID BUT
+  NOT MATCHED and carries the buyer's email, since applying it by hand is the
+  only thing left that can. The two "we can't match this to an account" exits are
+  told apart in the response body as well as the log: one is a purchase made
+  outside our links, which is expected, and one means our own checkout built a
+  bad id, which is a thing to go and fix. The uuid check itself now lives in one
+  file — account deletion had its own copy, guarding its own interpolated
+  filter — along with the small helper that makes a value from a webhook safe to
+  put in a log line, because a newline in one forges a second entry and a
+  kilobyte of one buries the rest of the request.
 - **A pack that failed to load still extended the streak.**
   The pack screen logged a study day the moment it mounted, before it knew
   whether there was a pack. So the two mounts that aren't studying counted as
@@ -471,7 +490,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1209 tests, `npm test`) where there wasn't one.
+There is a test suite now (1225 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -506,7 +525,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 162 commits sit on
+This is the gate everything else is behind. 163 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

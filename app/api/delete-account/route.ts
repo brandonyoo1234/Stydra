@@ -2,10 +2,7 @@ import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
 import { requireAuth } from "@/lib/auth-api";
 import { deletePackChildren, readOwnedPackIds } from "@/lib/pack-delete";
-
-/** The id is verified from the JWT, but it is interpolated into a PostgREST
- *  filter string below, so it gets checked rather than trusted. */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuid } from "@/lib/uuid";
 
 /**
  * Permanently delete the signed-in user's account.
@@ -109,7 +106,9 @@ export async function POST(req: Request) {
   // by that column alone left every friend of a deleted account with a row
   // pointing at a user that no longer exists — a permanent ghost entry in
   // their friends list and on the leaderboard.
-  if (UUID.test(uid)) {
+  // The id is verified from the JWT, but it is interpolated into the PostgREST
+  // filter string below, so it gets checked rather than trusted.
+  if (isUuid(uid)) {
     const { error: friendsError } = await admin
       .from("friends")
       .delete()
