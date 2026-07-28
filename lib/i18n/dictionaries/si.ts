@@ -273,6 +273,8 @@ const si: Dictionary = {
     noAccount: "ගිණුමක් නැද්ද?",
     forgotPassword: "මුරපදය අමතකද?",
     resetSent: "යළි පිහිටුවීමේ සබැඳිය සඳහා ඔබේ විද්‍යුත් තැපෑල පරීක්ෂා කරන්න.",
+    forgotNeedsEmail: "මුලින්ම ඉහත ඔබේ විද්‍යුත් තැපෑල ලියන්න, ඉන්පසු නැවත මෙය තට්ටු කරන්න.",
+    resetSending: "යවමින්…",
     checkEmail: "ඔබේ ගිණුම තහවුරු කිරීමට විද්‍යුත් තැපෑල පරීක්ෂා කරන්න.",
     subtitle: "අධ්‍යයනය පටන් ගැනීමට පිවිසෙන්න හෝ ගිණුමක් සාදන්න.",
     login: "පිවිසෙන්න",
@@ -300,6 +302,25 @@ const si: Dictionary = {
     errSamePassword: "ඔබ දැනටමත් භාවිත කරන මුරපදයමයි. වෙනත් එකක් තෝරන්න.",
     errReauthNeeded: "ආරක්ෂාව සඳහා, මෙය වෙනස් කිරීමට පෙර නැවත පිවිසෙන්න.",
     errSignedOut: "ඔබ පිටවී ඇත. එම වෙනස කිරීමට නැවත පිවිසෙන්න.",
+  },
+  /**
+   * Setting a new password from an emailed recovery link (/reset-password).
+   *
+   * The field labels and the validation sentences are not repeated here — the
+   * page reads `settings.newPassword`, `settings.confirmPassword`,
+   * `settings.passwordsNoMatch` and `settings.passwordMin`, which say exactly
+   * the same thing and are already translated. Copying them would only give
+   * the two screens somewhere to drift apart.
+   */
+  reset: {
+    title: "නව මුරපදයක් තෝරන්න",
+    subtitle: "මතක තබාගත හැකි එකක් තෝරන්න. සුරැකූ විගසම ඔබ ගිණුමට ඇතුළු වේ.",
+    checking: "ඔබේ සබැඳිය පරීක්ෂා කරමින්…",
+    expired: "එම සබැඳිය කල් ඉකුත් වී හෝ දැනටමත් භාවිත කර ඇත. නව එකක් ඉල්ලන්න — විනාඩියකින් ඔබේ එන ලිපි වෙත එයි.",
+    askAgain: "මට නව සබැඳියක් එවන්න",
+    save: "නව මුරපදය සුරකින්න",
+    done: "මුරපදය වෙනස් විය. ඔබ ගිණුමට ඇතුළු වී ඇත.",
+    toDashboard: "මගේ උපකරණ පුවරුවට",
   },
   upload: {
     switchToMax: "Max වෙත මාරු වන්න — සමානුපාතිකව",

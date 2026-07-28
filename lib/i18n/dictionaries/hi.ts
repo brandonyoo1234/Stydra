@@ -273,6 +273,8 @@ const hi: Dictionary = {
     noAccount: "खाता नहीं है?",
     forgotPassword: "पासवर्ड भूल गए?",
     resetSent: "रीसेट लिंक के लिए अपना ईमेल देखें।",
+    forgotNeedsEmail: "पहले ऊपर अपना ईमेल लिखें, फिर यहाँ दोबारा टैप करें।",
+    resetSending: "भेजा जा रहा है…",
     checkEmail: "अपना खाता पुष्टि करने के लिए अपना ईमेल देखें।",
     subtitle: "पढ़ाई शुरू करने के लिए साइन इन करें या खाता बनाएँ।",
     login: "लॉग इन",
@@ -300,6 +302,25 @@ const hi: Dictionary = {
     errSamePassword: "यह वही पासवर्ड है जो पहले से है। कोई दूसरा चुनें।",
     errReauthNeeded: "सुरक्षा के लिए, इसे बदलने से पहले दोबारा साइन इन करें।",
     errSignedOut: "आप साइन आउट हो गए हैं। वह बदलाव करने के लिए दोबारा साइन इन करें।",
+  },
+  /**
+   * Setting a new password from an emailed recovery link (/reset-password).
+   *
+   * The field labels and the validation sentences are not repeated here — the
+   * page reads `settings.newPassword`, `settings.confirmPassword`,
+   * `settings.passwordsNoMatch` and `settings.passwordMin`, which say exactly
+   * the same thing and are already translated. Copying them would only give
+   * the two screens somewhere to drift apart.
+   */
+  reset: {
+    title: "नया पासवर्ड चुनें",
+    subtitle: "ऐसा चुनें जो याद रहे। सेव करते ही आप लॉग इन हो जाएँगे।",
+    checking: "आपका लिंक जाँचा जा रहा है…",
+    expired: "यह लिंक खत्म हो चुका है या पहले इस्तेमाल हो चुका है। नया माँगें — एक मिनट में आपके इनबॉक्स में आ जाएगा।",
+    askAgain: "मुझे नया लिंक भेजें",
+    save: "नया पासवर्ड सेव करें",
+    done: "पासवर्ड बदल गया। आप लॉग इन हैं।",
+    toDashboard: "मेरे डैशबोर्ड पर जाएँ",
   },
   upload: {
     switchToMax: "Max पर स्विच करें — आनुपातिक",

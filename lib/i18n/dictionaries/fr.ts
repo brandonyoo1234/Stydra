@@ -273,6 +273,8 @@ const fr: Dictionary = {
     noAccount: "Pas encore de compte ?",
     forgotPassword: "Mot de passe oublié ?",
     resetSent: "Consultez votre e-mail pour le lien de réinitialisation.",
+    forgotNeedsEmail: "Saisis d’abord ton e-mail ci-dessus, puis appuie de nouveau ici.",
+    resetSending: "Envoi…",
     checkEmail: "Consultez votre e-mail pour confirmer votre compte.",
     subtitle: "Connectez-vous ou créez un compte pour commencer à réviser.",
     login: "Connexion",
@@ -300,6 +302,25 @@ const fr: Dictionary = {
     errSamePassword: "C’est le mot de passe que tu as déjà. Choisis-en un autre.",
     errReauthNeeded: "Par sécurité, reconnecte-toi avant de modifier ceci.",
     errSignedOut: "Tu as été déconnecté. Reconnecte-toi pour faire cette modification.",
+  },
+  /**
+   * Setting a new password from an emailed recovery link (/reset-password).
+   *
+   * The field labels and the validation sentences are not repeated here — the
+   * page reads `settings.newPassword`, `settings.confirmPassword`,
+   * `settings.passwordsNoMatch` and `settings.passwordMin`, which say exactly
+   * the same thing and are already translated. Copying them would only give
+   * the two screens somewhere to drift apart.
+   */
+  reset: {
+    title: "Choisis un nouveau mot de passe",
+    subtitle: "Prends-en un dont tu te souviendras. Tu seras connecté dès que tu l’auras enregistré.",
+    checking: "Vérification de ton lien…",
+    expired: "Ce lien a expiré ou a déjà servi. Demandes-en un nouveau : il arrivera dans ta boîte mail en une minute.",
+    askAgain: "M’envoyer un nouveau lien",
+    save: "Enregistrer le nouveau mot de passe",
+    done: "Mot de passe modifié. Tu es connecté.",
+    toDashboard: "Aller à mon tableau de bord",
   },
   upload: {
     switchToMax: "Passer à Max — au prorata",

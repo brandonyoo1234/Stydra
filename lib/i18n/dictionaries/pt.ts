@@ -273,6 +273,8 @@ const pt: Dictionary = {
     noAccount: "Não tem uma conta?",
     forgotPassword: "Esqueceu a senha?",
     resetSent: "Verifique seu e-mail para o link de redefinição.",
+    forgotNeedsEmail: "Digite seu e-mail acima primeiro e toque aqui de novo.",
+    resetSending: "Enviando…",
     checkEmail: "Verifique seu e-mail para confirmar sua conta.",
     subtitle: "Entre ou crie uma conta para começar a estudar.",
     login: "Entrar",
@@ -300,6 +302,25 @@ const pt: Dictionary = {
     errSamePassword: "Essa é a senha que você já tem. Escolha outra.",
     errReauthNeeded: "Por segurança, entre novamente antes de alterar isso.",
     errSignedOut: "Sua sessão terminou. Entre de novo para fazer essa alteração.",
+  },
+  /**
+   * Setting a new password from an emailed recovery link (/reset-password).
+   *
+   * The field labels and the validation sentences are not repeated here — the
+   * page reads `settings.newPassword`, `settings.confirmPassword`,
+   * `settings.passwordsNoMatch` and `settings.passwordMin`, which say exactly
+   * the same thing and are already translated. Copying them would only give
+   * the two screens somewhere to drift apart.
+   */
+  reset: {
+    title: "Escolha uma nova senha",
+    subtitle: "Escolha uma de que você se lembre. Você entrará na conta assim que salvar.",
+    checking: "Verificando seu link…",
+    expired: "Esse link expirou ou já foi usado. Peça um novo — ele chega na sua caixa de entrada em um minuto.",
+    askAgain: "Enviar um novo link",
+    save: "Salvar nova senha",
+    done: "Senha alterada. Você já está conectado.",
+    toDashboard: "Ir para o meu painel",
   },
   upload: {
     switchToMax: "Mudar para Max — proporcional",

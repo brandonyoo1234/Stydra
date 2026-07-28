@@ -273,6 +273,8 @@ const es: Dictionary = {
     noAccount: "¿No tienes cuenta?",
     forgotPassword: "¿Olvidaste tu contraseña?",
     resetSent: "Revisa tu correo para el enlace de restablecimiento.",
+    forgotNeedsEmail: "Escribe tu correo arriba y vuelve a tocar aquí.",
+    resetSending: "Enviando…",
     checkEmail: "Revisa tu correo para confirmar tu cuenta.",
     subtitle: "Inicia sesión o crea una cuenta para empezar a estudiar.",
     login: "Entrar",
@@ -300,6 +302,25 @@ const es: Dictionary = {
     errSamePassword: "Esa es la contraseña que ya tienes. Elige otra.",
     errReauthNeeded: "Por seguridad, vuelve a iniciar sesión antes de cambiar esto.",
     errSignedOut: "Se cerró tu sesión. Inicia sesión de nuevo para hacer ese cambio.",
+  },
+  /**
+   * Setting a new password from an emailed recovery link (/reset-password).
+   *
+   * The field labels and the validation sentences are not repeated here — the
+   * page reads `settings.newPassword`, `settings.confirmPassword`,
+   * `settings.passwordsNoMatch` and `settings.passwordMin`, which say exactly
+   * the same thing and are already translated. Copying them would only give
+   * the two screens somewhere to drift apart.
+   */
+  reset: {
+    title: "Elige una contraseña nueva",
+    subtitle: "Elige una que recuerdes. Entrarás en tu cuenta en cuanto la guardes.",
+    checking: "Comprobando tu enlace…",
+    expired: "Ese enlace caducó o ya se usó. Pide uno nuevo: llegará a tu correo en un minuto.",
+    askAgain: "Enviarme un enlace nuevo",
+    save: "Guardar contraseña nueva",
+    done: "Contraseña cambiada. Ya has entrado.",
+    toDashboard: "Ir a mi panel",
   },
   upload: {
     switchToMax: "Cambiar a Max (prorrateado)",

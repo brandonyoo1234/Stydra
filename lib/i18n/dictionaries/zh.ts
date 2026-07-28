@@ -273,6 +273,8 @@ const zh: Dictionary = {
     noAccount: "还没有账户？",
     forgotPassword: "忘记密码？",
     resetSent: "请查看你的邮箱以获取重置链接。",
+    forgotNeedsEmail: "请先在上方填写邮箱，然后再点这里。",
+    resetSending: "发送中…",
     checkEmail: "请查看你的邮箱以确认你的账户。",
     subtitle: "登录或创建账户即可开始学习。",
     login: "登录",
@@ -300,6 +302,25 @@ const zh: Dictionary = {
     errSamePassword: "这就是你现在的密码，请换一个。",
     errReauthNeeded: "为了安全，修改前请重新登录。",
     errSignedOut: "你已退出登录。请重新登录后再修改。",
+  },
+  /**
+   * Setting a new password from an emailed recovery link (/reset-password).
+   *
+   * The field labels and the validation sentences are not repeated here — the
+   * page reads `settings.newPassword`, `settings.confirmPassword`,
+   * `settings.passwordsNoMatch` and `settings.passwordMin`, which say exactly
+   * the same thing and are already translated. Copying them would only give
+   * the two screens somewhere to drift apart.
+   */
+  reset: {
+    title: "设置新密码",
+    subtitle: "选一个你记得住的。保存后就会直接登录。",
+    checking: "正在检查链接…",
+    expired: "该链接已过期或已被使用。重新申请一个，一分钟内就会到你的邮箱。",
+    askAgain: "给我发新链接",
+    save: "保存新密码",
+    done: "密码已更改，你已登录。",
+    toDashboard: "前往我的面板",
   },
   upload: {
     switchToMax: "切换到 Max — 按比例计费",

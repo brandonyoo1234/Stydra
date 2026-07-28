@@ -284,6 +284,8 @@ const en = {
     noAccount: "Don't have an account?",
     forgotPassword: "Forgot password?",
     resetSent: "Check your email for a reset link.",
+    forgotNeedsEmail: "Type your email above first, then tap this again.",
+    resetSending: "Sending…",
     checkEmail: "Check your email to confirm your account.",
     subtitle: "Sign in or create an account to start studying.",
     login: "Login",
@@ -312,6 +314,25 @@ const en = {
     errSamePassword: "That’s the password you already have. Pick a different one.",
     errReauthNeeded: "For security, sign in again before changing this.",
     errSignedOut: "You’ve been signed out. Sign in again to make that change.",
+  },
+  /**
+   * Setting a new password from an emailed recovery link (/reset-password).
+   *
+   * The field labels and the validation sentences are not repeated here — the
+   * page reads `settings.newPassword`, `settings.confirmPassword`,
+   * `settings.passwordsNoMatch` and `settings.passwordMin`, which say exactly
+   * the same thing and are already translated. Copying them would only give
+   * the two screens somewhere to drift apart.
+   */
+  reset: {
+    title: "Choose a new password",
+    subtitle: "Pick one you'll remember. You'll be signed in as soon as you save it.",
+    checking: "Checking your link…",
+    expired: "That link has expired or has already been used. Ask for a new one — it'll be in your inbox in a minute.",
+    askAgain: "Send me a new link",
+    save: "Save new password",
+    done: "Password changed. You're signed in.",
+    toDashboard: "Go to my dashboard",
   },
   upload: {
     switchToMax: "Switch to Max — prorated",

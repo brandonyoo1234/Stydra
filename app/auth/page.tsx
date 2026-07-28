@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useState, Suspense } from "react";
+import { FormEvent, useRef, useState, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { safeInternalPath } from "@/lib/safe-path";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { useSingleFlight } from "@/lib/single-flight";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -37,9 +38,10 @@ function AuthForm() {
   const redirect = safeInternalPath(searchParams.get("redirect"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState<"login" | "signup" | "google" | null>(null);
+  const [loading, setLoading] = useState<"login" | "signup" | "google" | "reset" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   /**
    * Google is the fast path: no password to invent and no email-confirmation
@@ -64,8 +66,48 @@ function AuthForm() {
     }
   }
 
+  /**
+   * The way back in for someone who can't get in.
+   *
+   * There was no way at all until this existed: the app's only
+   * `resetPasswordForEmail` lived in /settings, behind the sign-in wall, and
+   * pointed its link back at /settings — whose change-password form is
+   * disabled until you type the password you're here because you forgot.
+   *
+   * Supabase answers this the same way whether or not the address has an
+   * account, and so do we: telling a stranger which addresses are registered
+   * is a favour to whoever is typing them in one at a time.
+   */
+  async function handleForgot() {
+    const address = email.trim();
+    if (!address) {
+      setMessage(null);
+      setError(t("auth.forgotNeedsEmail"));
+      return;
+    }
+    setLoading("reset");
+    setError(null);
+    setMessage(null);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(address, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (resetError) throw resetError;
+      setMessage(t("auth.resetSent"));
+    } catch (err) {
+      console.error("[auth] reset email failed:", err);
+      setError(authErrorMessage(err, t));
+    } finally {
+      setLoading(null);
+    }
+  }
+
   async function handleAuth(action: "login" | "signup") {
-    if (!email || !password) {
+    // Trimmed: a phone keyboard and a paste from a password manager both like
+    // to leave a space on the end, and an address with one on it comes back as
+    // "invalid login credentials" — which reads as a wrong password.
+    const address = email.trim();
+    if (!address || !password) {
       setError(t("auth.missingFields"));
       return;
     }
@@ -74,13 +116,13 @@ function AuthForm() {
     setMessage(null);
     try {
       if (action === "login") {
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email: address, password });
         if (signInError) throw signInError;
         router.push(redirect ?? "/");
         return;
       }
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-        email,
+        email: address,
         password,
         // Where the confirmation email lands. Without it Supabase falls back to
         // the project's Site URL, which meant a visitor who had just watched
@@ -110,8 +152,38 @@ function AuthForm() {
     }
   }
 
+  // One run at a time. `loading` is state, so it still reads null for a frame
+  // after the first click — long enough for a phone's double tap to send two
+  // signups, the second of which comes back "there's already an account with
+  // that email" on top of the one that just worked.
+  const auth = useSingleFlight(handleAuth);
+  const forgot = useSingleFlight(handleForgot);
+
+  /**
+   * Enter, from either field.
+   *
+   * This form had no submit button — both buttons were `type="button"` and
+   * this handler only cancelled the event. Per the HTML spec a form with no
+   * submit button and more than one field that blocks implicit submission
+   * ignores Enter entirely, and this one has two, so a returning student who
+   * typed their password and pressed Enter got nothing at all. It also meant
+   * the `required` and `type="email"` attributes below never ran: nothing
+   * submitted, so nothing was ever validated.
+   *
+   * Log in is the default action rather than sign up, because it's the one
+   * people arrive already meaning to do and the destructive-if-wrong direction
+   * is the other one.
+   */
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    void auth("login");
+  }
+
+  /** Signing up isn't the form's default action, so it asks for the browser's
+   *  checks by hand — same messages, same language, same focus move. */
+  function handleSignUpClick() {
+    if (formRef.current && !formRef.current.reportValidity()) return;
+    void auth("signup");
   }
 
   return (
@@ -164,7 +236,7 @@ function AuthForm() {
           </>
         )}
 
-        <form className={GOOGLE_AUTH_ENABLED ? "space-y-4" : "mt-8 space-y-4"} onSubmit={handleSubmit}>
+        <form ref={formRef} className={GOOGLE_AUTH_ENABLED ? "space-y-4" : "mt-8 space-y-4"} onSubmit={handleSubmit}>
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
               {t("auth.email")}
@@ -199,7 +271,7 @@ function AuthForm() {
               required
               autoComplete="current-password"
               placeholder="••••••••"
-              className="w-full rounded-2xl px-4 py-3 text-base outline-none transition-colors"
+              className="w-full rounded-2xl py-3 pl-4 pr-20 text-base outline-none transition-colors"
               style={{
                 background: "var(--surface)",
                 border: "1px solid var(--border)",
@@ -214,13 +286,24 @@ function AuthForm() {
               {showPassword ? t("auth.hide") : t("auth.show")}
             </button>
           </div>
+          {/* A link in name only — it sends an email, so it's a button. Under
+              the password field because that's where someone is standing when
+              they realise they don't have it. */}
+          <button
+            type="button"
+            disabled={loading !== null}
+            onClick={() => void forgot()}
+            className="mt-2 text-xs underline transition hover:opacity-70 disabled:opacity-60"
+            style={{ color: "var(--muted)" }}
+          >
+            {loading === "reset" ? t("auth.resetSending") : t("auth.forgotPassword")}
+          </button>
         </div>
 
           <div className="flex flex-col gap-3 pt-2 sm:flex-row">
             <button
-              type="button"
+              type="submit"
               disabled={loading !== null}
-              onClick={() => void handleAuth("login")}
               className="btn-glow flex-1 rounded-full px-6 py-3 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
             >
@@ -229,7 +312,7 @@ function AuthForm() {
             <button
               type="button"
               disabled={loading !== null}
-              onClick={() => void handleAuth("signup")}
+              onClick={handleSignUpClick}
               className="flex-1 rounded-full px-6 py-3 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ border: "1px solid var(--primary)", color: "var(--primary)", background: "transparent" }}
             >
@@ -257,13 +340,13 @@ function AuthForm() {
         </form>
 
         {error && (
-          <p className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
+          <p role="alert" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
             {error}
           </p>
         )}
 
         {message && (
-          <p className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--accent)" }}>
+          <p role="status" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--accent)" }}>
             {message}
           </p>
         )}

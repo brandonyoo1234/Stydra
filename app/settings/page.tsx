@@ -15,6 +15,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
+import { MIN_PASSWORD } from "@/lib/password";
 
 
 
@@ -125,7 +126,7 @@ export default function SettingsPage() {
     if (!currentPassword) { setPasswordMsg({ type: "error", text: t("settings.enterCurrentPassword") }); return; }
     if (!newPassword) { setPasswordMsg({ type: "error", text: t("settings.enterNewPassword") }); return; }
     if (newPassword !== confirmPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordsNoMatch") }); return; }
-    if (newPassword.length < 6) { setPasswordMsg({ type: "error", text: t("settings.passwordMin") }); return; }
+    if (newPassword.length < MIN_PASSWORD) { setPasswordMsg({ type: "error", text: t("settings.passwordMin") }); return; }
     if (currentPassword === newPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordMustDiffer") }); return; }
 
     setSavingPassword(true);
@@ -167,7 +168,11 @@ export default function SettingsPage() {
     if (!email) return;
     setPasswordMsg(null);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/settings`,
+      // Not back here. This page's change-password form stays disabled until
+      // you type your current password, and then checks it with a sign-in —
+      // so a reset link that landed here dropped you at the same wall you were
+      // trying to get around. /reset-password asks only for the new one.
+      redirectTo: `${window.location.origin}/reset-password`,
     });
     if (error) {
       console.error("[settings] reset email failed:", error);

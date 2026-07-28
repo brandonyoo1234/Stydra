@@ -273,6 +273,8 @@ const ja: Dictionary = {
     noAccount: "アカウントをお持ちでない？",
     forgotPassword: "パスワードをお忘れですか？",
     resetSent: "リセットリンクのためメールを確認してください。",
+    forgotNeedsEmail: "先に上のメールアドレスを入力してから、もう一度ここをタップしてください。",
+    resetSending: "送信中…",
     checkEmail: "アカウント確認のためメールを確認してください。",
     subtitle: "ログインまたはアカウント作成で学習を始めましょう。",
     login: "ログイン",
@@ -300,6 +302,25 @@ const ja: Dictionary = {
     errSamePassword: "今と同じパスワードです。別のものにしてください。",
     errReauthNeeded: "安全のため、変更する前にもう一度サインインしてください。",
     errSignedOut: "サインアウトされました。変更するにはもう一度サインインしてください。",
+  },
+  /**
+   * Setting a new password from an emailed recovery link (/reset-password).
+   *
+   * The field labels and the validation sentences are not repeated here — the
+   * page reads `settings.newPassword`, `settings.confirmPassword`,
+   * `settings.passwordsNoMatch` and `settings.passwordMin`, which say exactly
+   * the same thing and are already translated. Copying them would only give
+   * the two screens somewhere to drift apart.
+   */
+  reset: {
+    title: "新しいパスワードを設定",
+    subtitle: "覚えやすいものを選んでください。保存するとそのままログインします。",
+    checking: "リンクを確認しています…",
+    expired: "このリンクは期限切れか、すでに使われています。新しいリンクをリクエストしてください。1分ほどで届きます。",
+    askAgain: "新しいリンクを送る",
+    save: "新しいパスワードを保存",
+    done: "パスワードを変更しました。ログイン済みです。",
+    toDashboard: "ダッシュボードへ",
   },
   upload: {
     switchToMax: "Max に切り替え — 日割り計算",

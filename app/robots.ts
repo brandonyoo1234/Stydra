@@ -46,6 +46,7 @@ export default function robots(): MetadataRoute.Robots {
         "/claim",
         "/invite/",
         "/offline",
+        "/reset-password",
       ],
     },
     sitemap: "https://stydra.xyz/sitemap.xml",
