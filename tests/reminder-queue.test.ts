@@ -210,6 +210,36 @@ test("a truncated run says so in its own response", () => {
   assert.match(CRON, /stats\.truncated = true;/);
 });
 
+test("the read the whole run depends on goes through the paging helper", () => {
+  // Not a hand-rolled loop that breaks on error: that is what dropped the
+  // failure on the floor, and it was the read every other number derives from.
+  assert.match(CRON, /fetchAllPages<\{ id: string; email\?: string \}>\(/);
+  assert.doesNotMatch(CRON, /for \(let page = 1; page <= 50; page\+\+\)/);
+});
+
+test("a run that could not read a single user fails instead of reporting a quiet day", () => {
+  // Zero users and `sent: 0` has an ordinary explanation — nobody had cards
+  // due — so a 200 here is indistinguishable from a slow Tuesday.
+  assert.match(
+    CRON,
+    /if \(!userList\.complete && userList\.rows\.length === 0\) \{[\s\S]{0,400}?status: 500[\s\S]{0,40}?\}/,
+  );
+});
+
+test("a user list read only partway through is recorded in the run's own stats", () => {
+  // Emailing the prefix beats emailing nobody, but the tail of that list is
+  // exactly who sendOrder exists to reach.
+  assert.match(CRON, /truncatedUsers: !userList\.complete,/);
+});
+
+test("the page size asked for is the one the helper counts in", () => {
+  // A short page is how the helper knows it has reached the end. If perPage
+  // and the size it compares against ever differ, the read either stops after
+  // one page or never stops at all — so both are spelled the same way.
+  assert.match(CRON, /perPage: PAGE_SIZE/);
+  assert.match(CRON, /\},\s*PAGE_SIZE\s*\);/);
+});
+
 test("the students the run could not reach are counted, not cut off mid-list", () => {
   // `continue`, not `break`: everything left is a map lookup, so finishing the
   // walk costs nothing and turns a guess into an exact tally.

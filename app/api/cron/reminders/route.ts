@@ -1,7 +1,7 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { localDateKey, streakFromDays } from "@/lib/dates";
-import { fetchAllRows } from "@/lib/paged";
+import { fetchAllPages, fetchAllRows, PAGE_SIZE } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
@@ -115,13 +115,36 @@ export async function GET(req: Request) {
   const dryRun = !process.env.RESEND_API_KEY;
 
   // ── All users (email lives in auth.users) ──
-  const users: { id: string; email?: string }[] = [];
-  for (let page = 1; page <= 50; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error || !data?.users?.length) break;
-    users.push(...data.users.map((u) => ({ id: u.id, email: u.email })));
-    if (data.users.length < 1000) break;
+  // Through the paging helper rather than a loop that breaks on error, because
+  // this is the read the entire run is built on. A first page that failed used
+  // to leave this list empty, walk a loop over nothing, and answer 200 with
+  // `sent: 0` — which reads exactly like a day when nobody had cards due. Vercel
+  // Cron records that as a success, and the only evidence that the retention
+  // engine did not run at all is a number that has a perfectly ordinary
+  // explanation. `perPage` is the same constant the helper counts in: a short
+  // page is how it knows it has reached the end, so the two cannot drift.
+  const userList = await fetchAllPages<{ id: string; email?: string }>(
+    async (page) => {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: PAGE_SIZE });
+      return { data: data?.users?.map((u) => ({ id: u.id, email: u.email })) ?? null, error };
+    },
+    PAGE_SIZE
+  );
+  if (!userList.complete && userList.rows.length === 0) {
+    // Nothing was read, so there is nothing to report on. Failing loudly is the
+    // point: a 500 shows up in the cron's history, a cheerful zero does not.
+    console.error("[cron/reminders] could not read a single user:", userList.error);
+    return Response.json({ error: "could not read the user list" }, { status: 500 });
   }
+  if (!userList.complete) {
+    // A prefix is still worth emailing — same call the paged reads make — but
+    // the tail of the list is the part sendOrder was added to protect.
+    console.error(
+      `[cron/reminders] user list truncated at ${userList.rows.length}:`,
+      userList.error
+    );
+  }
+  const users = userList.rows;
 
   // ── Profile prefs (opt-out + last-sent + name) ──
   // Keyed by user_id: that's the column linking a profile row to auth.users.id
@@ -165,6 +188,10 @@ export async function GET(req: Request) {
     // platform timeout with no output at all.
     skippedOutOfTime: 0,
     truncated: false,
+    // Whether `users` above is everyone or just the front of the list. Kept
+    // apart from `truncated`, which is about the clock: these fail differently
+    // and a run can do both.
+    truncatedUsers: !userList.complete,
     errors: [] as string[],
   };
   // In dry-run, list who would be contacted (no PII beyond first email char).
