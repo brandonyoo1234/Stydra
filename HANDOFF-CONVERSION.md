@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **147 commits ahead of
-`main`**, 294 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **148 commits ahead of
+`main`**, 295 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (968 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (984 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 147 commits are
+## What the 148 commits are
 
 Roughly, and in the order they landed:
 
@@ -211,6 +211,20 @@ Roughly, and in the order they landed:
   capped or failed is named inside the file and reported on the screen, rather
   than handed over as everything — that file is the copy someone keeps after
   deleting their account.
+- **A failed read is not a celebration** — the three screens a student
+  actually studies on answered a dropped connection with good news, because
+  supabase-js reports failure in `error` rather than by throwing and an
+  unchecked failure arrives as an empty array. `/review` said "All caught up!",
+  which is the one message that sends someone away from the app for the day;
+  `/weak-spots` said they had crushed every card they'd got wrong; and the home
+  said "You're all clear" — or, to a student with a full library, "Create your
+  first pack". The home was the worst of the three, because it doesn't stop at
+  words: its progress ring is filled from what's due, so with that zeroed by
+  the failure the ring read 100% for anyone whose browser remembered a single
+  card reviewed today. All three now say what happened, offer a retry that
+  actually re-reads, and keep whatever did arrive on screen above the warning.
+  A test enumerates the screens from disk, so the next one to page a read is
+  covered without anyone remembering to come back.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -218,7 +232,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (968 tests, `npm test`) where there wasn't one.
+There is a test suite now (984 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -253,7 +267,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 147 commits sit on
+This is the gate everything else is behind. 148 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

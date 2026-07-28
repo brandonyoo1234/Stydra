@@ -7,6 +7,7 @@ import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
+import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
 
@@ -24,6 +25,8 @@ export default function WeakSpotsPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<SessionCard[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function load() {
@@ -43,6 +46,11 @@ export default function WeakSpotsPage() {
             .eq("ease", "hard").range(from, to)
         ),
       ]);
+
+      // A failed read is an empty queue, and an empty queue here reads as
+      // "no weak spots" — congratulating a student for having fixed nothing,
+      // about the cards they got wrong, which is the list they came to see.
+      setLoadFailed(!!packsRes.error || !progressRes.complete);
 
       const packs = (packsRes.data ?? []) as Pack[];
       const progress = progressRes.rows;
@@ -76,7 +84,7 @@ export default function WeakSpotsPage() {
       setLoading(false);
     }
     load();
-  }, []);
+  }, [reloadKey]);
 
   if (loading) {
     return (
@@ -86,6 +94,14 @@ export default function WeakSpotsPage() {
       </div>
     );
   }
+
+  // Same retry as every other screen that can fail to load: clear the banner,
+  // put the spinner back, and run the effect again.
+  const retry = () => {
+    setLoadFailed(false);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
 
   const emptyState = (
     <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
@@ -122,6 +138,9 @@ export default function WeakSpotsPage() {
       </nav>
 
       <main className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+        {/* Above the cards that did arrive; in place of the trophy when none
+            did, because "no weak spots" is a claim about data we don't have. */}
+        {loadFailed && queue.length > 0 && <LoadFailed onRetry={retry} />}
         {queue.length > 0 && (
           <div className="mb-5 rounded-2xl p-4 flex items-start gap-3"
             style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
@@ -142,7 +161,7 @@ export default function WeakSpotsPage() {
           completionEmoji="💪"
           completionTitle={t("weakSpots.crushed")}
           completionSubtitle={(rated, easy) => t("weakSpots.crushedSub", { rated, easy })}
-          empty={emptyState}
+          empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
         />
       </main>
     </div>

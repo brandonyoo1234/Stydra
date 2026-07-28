@@ -32,7 +32,11 @@ export default function LoadFailed({ onRetry }: { onRetry?: () => void }) {
         border: "1px solid color-mix(in srgb, #F87171 40%, var(--bg))",
         color: "#F87171",
       }}>
-      <span className="flex-1 min-w-0">{t("common.loadFailed")}</span>
+      {/* `min-w-0` alone let the sentence squeeze down to a 20-character
+          column beside the button rather than sending the button to the next
+          line. Inside the home hero's padded card on a phone that is five
+          wrapped lines of a one-line message. */}
+      <span className="flex-1 min-w-[12rem]">{t("common.loadFailed")}</span>
       {onRetry && (
         <button onClick={onRetry} className="shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>

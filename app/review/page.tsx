@@ -8,6 +8,7 @@ import { S } from "@/lib/theme-tokens";
 import { localDateKey } from "@/lib/dates";
 import { NavLogo } from "@/components/NavLogo";
 import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
+import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
 
@@ -42,6 +43,8 @@ export default function ReviewPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<SessionCard[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function load() {
@@ -75,6 +78,14 @@ export default function ReviewPage() {
         ),
       ]);
 
+      // supabase-js reports a dropped connection in `error`, not by throwing,
+      // so an unchecked failure arrives here as an empty queue and this screen
+      // answers it with "All caught up!". That is the one message that makes a
+      // student close the tab without studying, and the streak they lose to it
+      // is most of why they came back today. A partial page is the same lie in
+      // miniature: the cards past the cut-off were never offered.
+      setLoadFailed(!!packsRes.error || !progressRes.complete);
+
       setQueue(buildReviewQueue(
         (packsRes.data ?? []) as QueuePack[],
         progressRes.rows,
@@ -83,7 +94,7 @@ export default function ReviewPage() {
       setLoading(false);
     }
     load();
-  }, []);
+  }, [reloadKey]);
 
   if (loading) {
     return (
@@ -93,6 +104,14 @@ export default function ReviewPage() {
       </div>
     );
   }
+
+  // Same retry as every other screen that can fail to load: clear the banner,
+  // put the spinner back, and run the effect again.
+  const retry = () => {
+    setLoadFailed(false);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
 
   const emptyState = (
     <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
@@ -127,6 +146,10 @@ export default function ReviewPage() {
       </nav>
 
       <main className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+        {/* Above what did arrive when there's something to study, in place
+            of the celebration when there isn't — "all caught up" is a claim
+            about data we don't have. */}
+        {loadFailed && queue.length > 0 && <LoadFailed onRetry={retry} />}
         <ReviewSession
           userId={userId}
           cards={queue}
@@ -134,7 +157,7 @@ export default function ReviewPage() {
           completionEmoji="✅"
           completionTitle={t("review.complete")}
           completionSubtitle={(rated, easy) => t("review.completeSub", { rated, easy })}
-          empty={emptyState}
+          empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
         />
       </main>
     </div>

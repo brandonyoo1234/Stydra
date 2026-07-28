@@ -13,6 +13,7 @@ import { StudyHeatmap } from "@/components/StudyHeatmap";
 import UpgradeNudge from "@/components/UpgradeNudge";
 import PendingPackBanner from "@/components/PendingPackBanner";
 import { useScrolled } from "@/lib/use-scrolled";
+import LoadFailed from "@/components/LoadFailed";
 import { getStreak } from "@/lib/streak";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
@@ -88,6 +89,8 @@ export default function SignedInHome({
   const [totalCards, setTotalCards] = useState(0);
   const [lastPack, setLastPack] = useState<{ id: number; title: string; cards: number } | null>(null);
   const [studiedDates, setStudiedDates] = useState<Set<string>>(new Set());
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const scrolled = useScrolled();
 
   useEffect(() => {
@@ -136,6 +139,11 @@ export default function SignedInHome({
         const uname: string = profileRes.row?.username || "";
         setUsername(uname ? uname.charAt(0).toUpperCase() + uname.slice(1) : "");
 
+        // supabase-js reports a dropped read in `error` rather than by
+        // throwing, so an unchecked failure arrives as zero packs and zero
+        // cards due — which this screen states as fact. See the hero below.
+        setLoadFailed(!!packsRes.error || !progressRes.complete || !sessionsRes.complete);
+
         const packs = packsRes.data ?? [];
         setPacksCount(packs.length);
         setTotalCards(packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0));
@@ -153,15 +161,21 @@ export default function SignedInHome({
         // A dropped connection on the stats is not a reason to hide the app from
         // someone who is demonstrably signed in. This used to share a promise
         // chain with the auth check, so one failed `study_sessions` read bounced
-        // a paying subscriber out to the sales page. Now the home renders and
-        // the counters read zero until the next visit.
+        // a paying subscriber out to the sales page. Now the home renders, and
+        // says so rather than presenting the zeroed counters as the truth.
         console.error("[home] could not load study data:", error);
+        if (alive) setLoadFailed(true);
       } finally {
         if (alive) setReady(true);
       }
     })();
     return () => { alive = false; };
-  }, [userId]);
+  }, [userId, reloadKey]);
+
+  const retry = () => {
+    setLoadFailed(false);
+    setReloadKey((k) => k + 1);
+  };
 
   // Derived stats
   const xp = xpFromCards(totalCards);
@@ -263,24 +277,36 @@ export default function SignedInHome({
           <div className="relative grid lg:grid-cols-[1fr_auto] gap-8 items-center">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>{t("home.today")}</p>
-              <h2 className="font-display text-2xl sm:text-[2.1rem] font-bold leading-tight" style={{ color: S.text }}>
-                {dueCount > 0
-                  ? dueCount === 1 ? t("home.dueHeadingOne") : t("home.dueHeading", { count: dueCount })
-                  : packsCount === 0
-                    ? t("home.firstPackHeading")
-                    : t("home.allClearHeading")}
-              </h2>
-              <p className="mt-3 text-sm sm:text-base max-w-md leading-relaxed" style={{ color: S.muted }}>
-                {dueCount > 0
-                  ? streak > 0
-                    ? t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
-                    : t("home.dueNoStreakSub")
-                  : packsCount === 0
-                    ? t("home.firstPackSub")
-                    : streak > 0
-                      ? t("home.aheadStreakSub")
-                      : t("home.aheadNoStreakSub")}
-              </p>
+              {/* Every claim in this hero is computed from reads that come
+                  back empty when the connection drops, and the two things it
+                  then says are the worst two available: "you're all clear"
+                  sends a student away for the day and breaks the streak they
+                  came back for, and "create your first pack" tells someone with
+                  a full library that we lost it. Say what happened instead. */}
+              {loadFailed ? (
+                <LoadFailed onRetry={retry} />
+              ) : (
+                <>
+                  <h2 className="font-display text-2xl sm:text-[2.1rem] font-bold leading-tight" style={{ color: S.text }}>
+                    {dueCount > 0
+                      ? dueCount === 1 ? t("home.dueHeadingOne") : t("home.dueHeading", { count: dueCount })
+                      : packsCount === 0
+                        ? t("home.firstPackHeading")
+                        : t("home.allClearHeading")}
+                  </h2>
+                  <p className="mt-3 text-sm sm:text-base max-w-md leading-relaxed" style={{ color: S.muted }}>
+                    {dueCount > 0
+                      ? streak > 0
+                        ? t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
+                        : t("home.dueNoStreakSub")
+                      : packsCount === 0
+                        ? t("home.firstPackSub")
+                        : streak > 0
+                          ? t("home.aheadStreakSub")
+                          : t("home.aheadNoStreakSub")}
+                  </p>
+                </>
+              )}
               <div className="mt-6 flex flex-wrap gap-3">
                 {dueCount > 0 ? (
                   <>
@@ -297,9 +323,9 @@ export default function SignedInHome({
                   <>
                     <Link href="/upload" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {packsCount === 0 ? t("home.createFirstPack") : t("home.newPackPlus")} <ArrowRight size={15} weight="bold" />
+                      {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")} <ArrowRight size={15} weight="bold" />
                     </Link>
-                    {packsCount > 0 && (
+                    {(packsCount > 0 || loadFailed) && (
                       <Link href="/dashboard" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                         {t("home.browsePacks")}
@@ -309,14 +335,18 @@ export default function SignedInHome({
                 )}
               </div>
             </div>
-            <div className="hidden sm:flex justify-center">
-              <ProgressRing progress={goalProgress} size={132} stroke={11}>
-                <p className="text-xl font-bold leading-tight" style={{ color: S.text }}>
-                  {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
-                </p>
-                <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>{t("home.reviewedToday")}</p>
-              </ProgressRing>
-            </div>
+            {/* The denominator is today's cards due, so a failed read fills
+                the ring: someone who reviewed four cards is shown 4/4 done. */}
+            {!loadFailed && (
+              <div className="hidden sm:flex justify-center">
+                <ProgressRing progress={goalProgress} size={132} stroke={11}>
+                  <p className="text-xl font-bold leading-tight" style={{ color: S.text }}>
+                    {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
+                  </p>
+                  <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>{t("home.reviewedToday")}</p>
+                </ProgressRing>
+              </div>
+            )}
           </div>
         </div>
 
