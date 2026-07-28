@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, Suspense } from "react";
+import { useState, useEffect, useId, useRef, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
@@ -19,6 +19,7 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
+import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -210,22 +211,19 @@ function VoiceTutorInner() {
   const [active, setActive] = useState(false);
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
   const [packMenuOpen, setPackMenuOpen] = useState(false);
-  const packMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const packMenuId = useId();
 
-  // Same contract as the theme picker in the nav: Escape closes the menu and
-  // hands focus back to the trigger. The backdrop below it is a click target
-  // and nothing else, so without this the only way out of an open pack list is
-  // to tab through every pack in the account.
-  useEffect(() => {
-    if (!packMenuOpen) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
-      setPackMenuOpen(false);
-      packMenuTriggerRef.current?.focus();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [packMenuOpen]);
+  // Same contract as the two nav dropdowns, from the same hook: arrow keys and
+  // Home/End move through the list, Escape closes it and hands focus back to
+  // the trigger. The backdrop below it is a click target and nothing else, so
+  // without this the only way out of an open pack list is to tab through every
+  // pack in the account — and this is the longest of the three lists.
+  const {
+    triggerRef: packMenuTriggerRef,
+    listRef: packMenuListRef,
+    close: closePackMenu,
+    onTriggerKeyDown: onPackMenuTriggerKeyDown,
+  } = useDropdownKeys<HTMLDivElement>(packMenuOpen, setPackMenuOpen);
   const lectureStartedRef = useRef(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -571,9 +569,14 @@ Topics to cover: ${topics}. Begin the lecture now.`;
           <button
             ref={packMenuTriggerRef}
             onClick={() => setPackMenuOpen((o) => !o)}
+            onKeyDown={onPackMenuTriggerKeyDown}
             aria-haspopup="listbox"
             aria-expanded={packMenuOpen}
-            aria-label={t("voiceTutor.packPickerAria")}
+            aria-controls={packMenuOpen ? packMenuId : undefined}
+            // The pack title is right there in the button, but an aria-label
+            // replaces the visible text rather than adding to it — so this said
+            // "Choose a pack" and never which one was already chosen.
+            aria-label={`${t("voiceTutor.packPickerAria")}: ${selectedPack ? selectedPack.title : t("voiceTutor.generalPack")}`}
             className="w-full flex items-center justify-between gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all"
             style={{
               background: "color-mix(in srgb, var(--primary) 10%, var(--bg))",
@@ -592,9 +595,11 @@ Topics to cover: ${topics}. Begin the lecture now.`;
 
           {packMenuOpen && (
             <>
-              {/* Click-away backdrop — mouse only; Escape is handled above. */}
+              {/* Click-away backdrop — mouse only; the keyboard is the hook's. */}
               <div className="fixed inset-0" style={{ zIndex: 25 }} onClick={() => setPackMenuOpen(false)} aria-hidden />
               <div
+                ref={packMenuListRef}
+                id={packMenuId}
                 role="listbox"
                 aria-label={t("voiceTutor.packPickerAria")}
                 className="absolute left-0 right-0 mt-2 rounded-2xl overflow-hidden no-scrollbar"
@@ -610,7 +615,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                 <button
                   role="option"
                   aria-selected={selectedPackId === null}
-                  onClick={() => { setSelectedPackId(null); setPackMenuOpen(false); packMenuTriggerRef.current?.focus(); }}
+                  onClick={() => { setSelectedPackId(null); closePackMenu(); }}
                   className="w-full text-left px-4 py-2.5 text-xs transition flex items-center gap-2"
                   style={{
                     background: selectedPackId === null ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
@@ -623,7 +628,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                     key={p.id}
                     role="option"
                     aria-selected={selectedPackId === p.id}
-                    onClick={() => { setSelectedPackId(p.id); setPackMenuOpen(false); packMenuTriggerRef.current?.focus(); }}
+                    onClick={() => { setSelectedPackId(p.id); closePackMenu(); }}
                     className="w-full text-left px-4 py-2.5 text-xs transition flex items-center gap-2"
                     style={{
                       background: selectedPackId === p.id ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",

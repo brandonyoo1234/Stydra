@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "@/app/language-provider";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
+import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 
 /** A small globe mark — signals "language" without relying on flag emojis. */
 function GlobeIcon() {
@@ -30,31 +31,33 @@ export default function LanguageSelector({
   const { locale, setLocale, t } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const { triggerRef, listRef, close, onTriggerKeyDown } =
+    useDropdownKeys<HTMLUListElement>(open, setOpen);
 
   useEffect(() => {
     if (!open) return;
     function onClick(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
     document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("mousedown", onClick);
   }, [open]);
 
   return (
     <div ref={ref} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={t("nav.language")}
+        onKeyDown={onTriggerKeyDown}
+        // The compact variant is a globe and a caret, so with just the word
+        // "Language" here there was nothing to say which language the site was
+        // already in — the one thing someone reaching for this control needs.
+        aria-label={`${t("nav.language")}: ${LOCALE_NAMES[locale]}`}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listId : undefined}
         className="flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors"
         style={{
           background: "color-mix(in srgb, var(--primary) 8%, var(--bg))",
@@ -72,7 +75,10 @@ export default function LanguageSelector({
 
       {open && (
         <ul
+          ref={listRef}
+          id={listId}
           role="listbox"
+          aria-label={t("nav.language")}
           className="absolute z-50 mt-2 min-w-[9rem] overflow-hidden rounded-2xl py-1 shadow-xl"
           style={{
             [align === "end" ? "right" : "left"]: 0,
@@ -81,14 +87,21 @@ export default function LanguageSelector({
           } as React.CSSProperties}
         >
           {LOCALES.map((l) => (
-            <li key={l}>
+            // role="none" drops the list-item role. A listbox owns its options
+            // directly, and an unexpected role in between is enough for a
+            // screen reader to stop presenting these as the choices at all.
+            <li key={l} role="none">
               <button
                 type="button"
                 role="option"
                 aria-selected={l === locale}
+                // Nine names in nine scripts. Without this each one is read in
+                // the voice of whatever language the page is currently in,
+                // which is how "සිංහල" comes out as a string of letter names.
+                lang={l}
                 onClick={() => {
                   setLocale(l);
-                  setOpen(false);
+                  close();
                 }}
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors"
                 style={{
@@ -101,6 +114,7 @@ export default function LanguageSelector({
               >
                 <span className="flex-1">{LOCALE_NAMES[l]}</span>
                 {l === locale && (
+                  // Decorative — aria-selected already says which one is on.
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
                     <path d="M2.5 7.5L5.5 10.5L11.5 3.5" stroke="var(--primary)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
