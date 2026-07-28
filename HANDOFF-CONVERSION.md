@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **134 commits ahead of
-`main`**, 273 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **135 commits ahead of
+`main`**, 274 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (776 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (791 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 134 commits are
+## What the 135 commits are
 
 Roughly, and in the order they landed:
 
@@ -59,6 +59,18 @@ Roughly, and in the order they landed:
   cards: no quiz, no review schedule, nothing in the account, and the pack gone
   when the tab closed. There is now a **Save to my packs** button that copies it
   into the reader's own account and opens it.
+- **The last mile of signing up** — a stranger who liked the demo signs up and
+  lands on `/claim`, which turns the pack they watched being built into the
+  first thing in their new account. It had three ways to stop dead, and the
+  worst of them fired on a timing every cold first visit is a candidate for:
+  the screen re-ran itself when the language finished loading, cancelled the
+  claim mid-flight, and left a brand-new account sitting on "Saving your
+  pack…" with its pack already in the database. A dropped connection during
+  the save did the same thing with no message at all, and the "try again"
+  path was written but never wired to a button. Separately, `/auth` had no
+  signed-in redirect, so everything that links to it — the share gate, the
+  demo, the search-intent pages, the reset panel — dead-ended anyone who
+  already had an account on an empty password field.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -66,7 +78,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (776 tests, `npm test`) where there wasn't one.
+There is a test suite now (791 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -101,7 +113,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 134 commits sit on
+This is the gate everything else is behind. 135 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

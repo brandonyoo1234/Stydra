@@ -8,9 +8,29 @@
  * Reached as /auth?redirect=/claim. Handles the OAuth round-trip too: the
  * Supabase browser client exchanges the code on mount, so we listen for the
  * session rather than reading it once.
+ *
+ * This screen is the last thing standing between a stranger who liked the demo
+ * and an account with something in it, so nothing here may end in a dead stop:
+ * every path lands them on a pack, on onboarding, on /upload, or on a failure
+ * they can retry. It used to have three ways to stop dead —
+ *
+ *   1. `t` was an effect dependency. LanguageProvider resolves the locale in
+ *      its own effect *after* mount, which gives `t` a new identity, which
+ *      re-ran this effect and set its `cancelled` flag while the insert was in
+ *      flight. The pack was saved and the navigation was thrown away, so a new
+ *      account sat on "Saving your pack…" for as long as they were willing to
+ *      wait. The race is gone rather than patched: the failure state is a flag
+ *      now, translated at render, so the effect depends on nothing that
+ *      changes; and nothing cancels the navigation, because a pack that is
+ *      already in the database is a pack the student should be looking at.
+ *   2. Nothing caught a throw. A dropped connection during the insert left
+ *      `claiming` latched on with no error shown and no way back.
+ *   3. There was no retry. `claiming.current = false` on the failure path was
+ *      written for one and nothing ever called it — the only way out was
+ *      "build a new pack", which throws away the one they came here with.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -23,17 +43,22 @@ import { readProfile } from "@/lib/profile";
 export default function ClaimPage() {
   const router = useRouter();
   const { t } = useI18n();
-  const [error, setError] = useState<string | null>(null);
+  // A flag, not a message. The string is looked up at render so it follows the
+  // locale, and so this component's effect never depends on `t`.
+  const [failed, setFailed] = useState(false);
   // Claiming inserts a row, so it must never run twice (auth events can fire
   // more than once during the OAuth exchange).
   const claiming = useRef(false);
+  // Kept so the retry button knows whose account to save into without waiting
+  // on another session read.
+  const claimedBy = useRef<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function claim(userId: string) {
+  const claim = useCallback(
+    async (userId: string) => {
       if (claiming.current) return;
       claiming.current = true;
+      claimedBy.current = userId;
+      setFailed(false);
 
       const pending = readPendingPack();
       if (!pending) {
@@ -41,28 +66,41 @@ export default function ClaimPage() {
         return;
       }
 
-      const { data, error: insertError } = await supabase
-        .from("packs")
-        .insert({
-          user_id: userId,
-          title: pending.title,
-          // The demo only generates flashcards; the guide and concepts fill in
-          // when they generate a full pack from the app.
-          study_guide: [],
-          key_concepts: [],
-          flashcards: pending.flashcards,
-        })
-        .select()
-        .single();
+      let packId: number;
+      try {
+        const { data, error: insertError } = await supabase
+          .from("packs")
+          .insert({
+            user_id: userId,
+            title: pending.title,
+            // The demo only generates flashcards; the guide and concepts fill in
+            // when they generate a full pack from the app.
+            study_guide: [],
+            key_concepts: [],
+            flashcards: pending.flashcards,
+          })
+          // The id is the only thing this page does with the row. It used to
+          // ask for all of it, which sent the flashcards it had just uploaded
+          // straight back down again, usually to a phone.
+          .select("id")
+          .single();
 
-      if (cancelled) return;
-
-      if (insertError || !data) {
-        // Not insertError.message: PostgREST's text is English regardless of
-        // the visitor's language, and it names our columns and policies. This
-        // is the first screen of a brand-new account — say what happened, in
-        // their language, and offer the way forward.
-        setError(t("growth.claim.failed"));
+        if (insertError || !data) {
+          // Not insertError.message: PostgREST's text is English regardless of
+          // the visitor's language, and it names our columns and policies. This
+          // is the first screen of a brand-new account — say what happened, in
+          // their language, and offer the way forward.
+          console.error("[claim] insert failed:", insertError);
+          setFailed(true);
+          claiming.current = false;
+          return;
+        }
+        packId = data.id;
+      } catch (e) {
+        // A dropped connection throws rather than returning an error. Without
+        // this, `claiming` stayed latched on and the page never changed again.
+        console.error("[claim] insert threw:", e);
+        setFailed(true);
         claiming.current = false;
         return;
       }
@@ -75,37 +113,52 @@ export default function ClaimPage() {
       // Not .maybeSingle() — that fails with PGRST116 for two rows just as
       // .single() does, which would march a user who already has a username
       // back through onboarding.
-      const { row: profile } = await readProfile<{ username?: string | null }>(
-        supabase, userId, "username"
-      );
+      //
+      // The pack is saved by this point, so nothing below may leave them here.
+      // A username lookup that fails falls through to onboarding, which is
+      // where a brand-new account belongs anyway and which reads the profile
+      // again itself.
+      let username: string | null | undefined;
+      try {
+        const { row } = await readProfile<{ username?: string | null }>(
+          supabase, userId, "username"
+        );
+        username = row?.username;
+      } catch (e) {
+        console.error("[claim] username lookup failed:", e);
+      }
 
-      if (cancelled) return;
-      router.replace(
-        profile?.username ? `/pack/${data.id}` : `/onboarding?next=/pack/${data.id}`,
-      );
-    }
+      router.replace(username ? `/pack/${packId}` : `/onboarding?next=/pack/${packId}`);
+    },
+    [router],
+  );
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (cancelled) return;
-      if (data.session?.user) void claim(data.session.user.id);
-    });
+  useEffect(() => {
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (data.session?.user) void claim(data.session.user.id);
+      })
+      .catch((e) => {
+        // The timeout below is the backstop: no session read, no claim, and
+        // after four seconds they are sent to sign in.
+        console.error("[claim] session lookup failed:", e);
+      });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (cancelled) return;
       if (session?.user) void claim(session.user.id);
     });
 
     // If no session materialises, the visitor needs to sign in first.
     const timeout = setTimeout(() => {
-      if (!cancelled && !claiming.current) router.replace("/auth?redirect=/claim");
+      if (!claiming.current) router.replace("/auth?redirect=/claim");
     }, 4000);
 
     return () => {
-      cancelled = true;
       clearTimeout(timeout);
       sub.subscription.unsubscribe();
     };
-  }, [router, t]);
+  }, [router, claim]);
 
   return (
     <main
@@ -113,31 +166,46 @@ export default function ClaimPage() {
       style={{ background: S.bg, color: S.text }}
     >
       <NavLogo size={56} />
-      {error ? (
-        <>
+      {failed ? (
+        // role="alert" — nothing here moves focus, so without it the first
+        // screen of a new account goes from "saving" to "didn't save" in
+        // silence.
+        <div role="alert">
           <h1 className="mt-6 font-display text-xl font-bold tracking-tight">
             {t("growth.claim.failedHeading")}
           </h1>
           <p className="mt-2 text-sm max-w-sm" style={{ color: S.muted }}>
-            {error}
+            {t("growth.claim.failed")}
           </p>
-          <Link
-            href="/upload"
-            className="btn-glow mt-6 rounded-full px-6 py-3 text-sm font-semibold"
-            style={{ background: S.primary, color: S.primaryDark }}
-          >
-            {t("growth.claim.buildInstead")}
-          </Link>
-        </>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {/* First, because the pack is still in this browser and one tap
+                saves it. "Build a new pack" throws away the one they came
+                here with, and for a long time it was the only way out. */}
+            <button
+              onClick={() => { if (claimedBy.current) void claim(claimedBy.current); }}
+              className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"
+              style={{ background: S.primary, color: S.primaryDark }}
+            >
+              {t("common.retry")}
+            </button>
+            <Link
+              href="/upload"
+              className="btn-ghost rounded-full px-6 py-3 text-sm font-medium no-underline"
+              style={{ color: S.accent }}
+            >
+              {t("growth.claim.buildInstead")}
+            </Link>
+          </div>
+        </div>
       ) : (
-        <>
+        <div role="status">
           <h1 className="mt-6 font-display text-xl font-bold tracking-tight">
             {t("growth.claim.saving")}
           </h1>
           <p className="mt-2 text-sm" style={{ color: S.muted }}>
             {t("growth.claim.savingSub")}
           </p>
-        </>
+        </div>
       )}
     </main>
   );

@@ -131,7 +131,10 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           <span className="text-lg font-semibold tracking-tight">Stydra</span>
         </Link>
         {!signedIn && (
-          <Link href="/auth" className="text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
+          // The redirect, like the two automatic pushes above: signing in from
+          // here used to land on the homepage, with the invite they were
+          // reading about nowhere in sight.
+          <Link href={`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`} className="text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
         )}
       </nav>
 

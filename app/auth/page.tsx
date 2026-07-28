@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useRef, useState, Suspense } from "react";
+import { FormEvent, useEffect, useRef, useState, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
@@ -42,6 +42,43 @@ function AuthForm() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+
+  /**
+   * Someone who is already signed in has no business being shown a sign-in
+   * form. Every /auth link in the app can be followed by a reader who already
+   * has an account — the share gate, the demo, the search-intent pages, the
+   * expired-reset panel, /claim's own timeout — and until this existed all of
+   * them dead-ended on "Welcome back" and an empty password field.
+   *
+   * Deliberately not gating the form on this check. This is the most important
+   * form in the app and almost everyone who reaches it is signed out; making
+   * all of them wait on a session read before they can see it would cost more
+   * than the redirect saves. A signed-in visitor sees it for a moment instead.
+   *
+   * `getUser`, not `getSession`, and the difference is a redirect loop.
+   * `getSession` reads localStorage; every route guard in this app asks the
+   * server. A token that is present and unexpired locally but rejected by the
+   * server — revoked, user deleted, project keys rotated — would then make
+   * /dashboard bounce here and this bounce it straight back, forever, with no
+   * way left to sign in. Asking the same question the guards ask costs one
+   * round trip and cannot disagree with them.
+   *
+   * One read, not `onAuthStateChange`: the sign-in and sign-up handlers below
+   * navigate themselves, and a listener would race them.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (!cancelled && data.user) router.replace(redirect ?? "/dashboard");
+      })
+      .catch((e) => {
+        // Couldn't tell — leave the form up. Signing in again works.
+        console.error("[auth] session check failed:", e);
+      });
+    return () => { cancelled = true; };
+  }, [router, redirect]);
 
   /**
    * Google is the fast path: no password to invent and no email-confirmation
