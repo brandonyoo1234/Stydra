@@ -13,6 +13,7 @@ import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } fro
 import { useI18n } from "@/app/language-provider";
 import { storedCardCount } from "@/lib/pack-shape";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
+import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 
 export default function ProfilePage() {
   const { t } = useI18n();
@@ -140,24 +141,33 @@ export default function ProfilePage() {
   }
 
   async function uploadAvatar(file: File) {
-    if (!userId) return;
-    const ext = file.name.split(".").pop();
-    const path = `${userId}.${ext}`;
     setSaveError(null);
+    // Same rules as /settings, and from the same module — this screen had its
+    // own copy of the upload and would otherwise have kept its own holes.
+    const ready = await prepareAvatar(file, userId);
+    if (!ready.ok) {
+      setSaveError(t(avatarProblemKey(ready.problem, "profile"), { mb: MAX_AVATAR_MB }));
+      return;
+    }
+    const { body, path, contentType } = ready;
     try {
       // getPublicUrl builds a URL from the path whether or not the object
       // exists, so skipping this check saved a link to a file that isn't there
       // and left the avatar permanently broken.
-      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(path, body, { upsert: true, contentType });
       if (uploadError) {
+        console.error("[profile] avatar upload failed:", uploadError);
         setSaveError(t("profile.avatarFailed"));
         return;
       }
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-      const url = data.publicUrl;
+      const url = cacheBusted(data.publicUrl);
 
       const { error } = await saveProfile(supabase, userId, { avatar_url: url });
       if (error) {
+        console.error("[profile] avatar not saved to profile:", error);
         setSaveError(t("profile.avatarFailed"));
         return;
       }
@@ -201,8 +211,12 @@ export default function ProfilePage() {
               </div>
               <p className="text-xs mb-3 cursor-pointer" style={{ color: S.muted }}
                 onClick={() => fileRef.current?.click()}>{t("profile.clickToChangePhoto")}</p>
-              <input ref={fileRef} type="file" accept="image/*" className="hidden"
-                onChange={(e) => { const file = e.target.files?.[0]; if (file) { setSaveError(null); void uploadAvatar(file); } }} />
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) { setSaveError(null); void uploadAvatar(file); }
+                }} />
 
               {saveError && (
                 <p role="alert" className="mb-3 text-xs" style={{ color: "#F87171" }}>{saveError}</p>

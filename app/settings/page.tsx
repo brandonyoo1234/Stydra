@@ -12,6 +12,7 @@ import { useI18n } from "@/app/language-provider";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 
 
 
@@ -213,21 +214,33 @@ export default function SettingsPage() {
   }
 
   async function uploadAvatar(file: File) {
-    const ext = file.name.split(".").pop();
-    const path = `${userId}.${ext}`;
+    // `accept="image/*"` on the input below is a filter for the file picker,
+    // not a check — see lib/avatar.ts for what used to get through it.
+    const ready = await prepareAvatar(file, userId);
+    if (!ready.ok) {
+      setAvatarMsg(t(avatarProblemKey(ready.problem, "settings"), { mb: MAX_AVATAR_MB }));
+      return;
+    }
+    const { body, path, contentType } = ready;
     try {
       // getPublicUrl builds a URL from the path whether or not the object
       // exists, so skipping this check saved a link to a file that isn't there
       // and left the avatar permanently broken.
-      const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(path, body, { upsert: true, contentType });
       if (uploadError) {
+        console.error("[settings] avatar upload failed:", uploadError);
         setAvatarMsg(t("settings.avatarFailed"));
         return;
       }
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-      const url = data.publicUrl;
+      // The key is derived from the user id, so a replacement reuses the old
+      // URL exactly and every cache in between keeps the old photo.
+      const url = cacheBusted(data.publicUrl);
       const { error } = await saveProfile(supabase, userId, { avatar_url: url });
       if (error) {
+        console.error("[settings] avatar not saved to profile:", error);
         setAvatarMsg(t("settings.avatarFailed"));
         return;
       }
@@ -334,11 +347,18 @@ export default function SettingsPage() {
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                 {t("settings.changePhoto")}
               </button>
-              <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint")}</p>
+              <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint", { mb: MAX_AVATAR_MB })}</p>
               {avatarMsg && <p className="text-xs mt-1" style={{ color: "#F87171" }}>{avatarMsg}</p>}
             </div>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => { const file = e.target.files?.[0]; if (file) { setAvatarMsg(null); void uploadAvatar(file); } }} />
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Cleared so choosing the same file again after a refusal still
+                // fires — otherwise "pick a smaller one" does nothing when the
+                // smaller one happens to have the same name.
+                e.target.value = "";
+                if (file) { setAvatarMsg(null); void uploadAvatar(file); }
+              }} />
           </div>
 
           <label htmlFor="settings-username" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.username")}</label>
