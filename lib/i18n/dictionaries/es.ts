@@ -1087,6 +1087,7 @@ const es: Dictionary = {
     edit: "Editar",
     invite: "Invitar",
     copied: "¡Copiado!",
+    copyFailed: "No se pudo copiar",
     clickToReveal: "Haz clic para ver la respuesta",
     lastRated: "Última valoración:",
     recallComplete: "Repaso completado",

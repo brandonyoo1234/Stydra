@@ -1164,6 +1164,10 @@ const en = {
     edit: "Edit",
     invite: "Invite",
     copied: "Copied!",
+    // Shown when the clipboard write actually failed. The link itself is
+    // on screen next to every one of these buttons, so this is a nudge to
+    // select it — not a dead end.
+    copyFailed: "Copy failed",
     dueForReview: "{count} due for review",
     clickToReveal: "Click to reveal answer",
     lastRated: "Last rated:",

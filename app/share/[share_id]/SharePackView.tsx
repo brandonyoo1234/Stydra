@@ -6,6 +6,7 @@ import { getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { copyText, type CopyState } from "@/lib/clipboard";
 import { readApi } from "@/lib/api-response";
 
 import { coerceCards, type Flashcard } from "@/lib/pack-shape";
@@ -51,7 +52,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // a first-time visitor their friend's pack doesn't exist because of a 504 is
   // a worse first impression than admitting the load failed.
   const [loadError, setLoadError] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<CopyState>("idle");
 
   useEffect(() => {
     async function load() {
@@ -88,10 +89,12 @@ export default function SharePackView({ share_id }: { share_id: string }) {
     load();
   }, [share_id]);
 
-  function copyLink() {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  // The URL is in the address bar either way, so a failure here costs the
+  // student a keystroke. Telling them it worked when it didn't costs them the
+  // share — they paste something else into the chat and never find out.
+  async function copyLink() {
+    setCopied((await copyText(window.location.href)) ? "ok" : "failed");
+    setTimeout(() => setCopied("idle"), 2000);
   }
 
   return (
@@ -176,9 +179,9 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
                 <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
               </div>
-              <button onClick={copyLink} className="rounded-full px-4 py-2 text-sm font-medium transition shrink-0"
+              <button onClick={() => void copyLink()} className="rounded-full px-4 py-2 text-sm font-medium transition shrink-0"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                {copied ? t("pack.copied") : t("pack.copyLink")}
+                {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
               </button>
             </div>
 

@@ -1087,6 +1087,7 @@ const de: Dictionary = {
     edit: "Bearbeiten",
     invite: "Einladen",
     copied: "Kopiert!",
+    copyFailed: "Kopieren fehlgeschlagen",
     clickToReveal: "Zum Aufdecken der Antwort klicken",
     lastRated: "Zuletzt bewertet:",
     recallComplete: "Abruf abgeschlossen",

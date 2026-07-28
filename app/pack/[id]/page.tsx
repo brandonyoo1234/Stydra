@@ -17,6 +17,7 @@ import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { wroteNothing } from "@/lib/wrote";
 import { useSingleFlight } from "@/lib/single-flight";
+import { copyText, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import {
   coerceConcepts,
@@ -563,7 +564,10 @@ function PackScreen({ id }: { id: string }) {
   const [dueMode, setDueMode] = useState(false);
   const [duePairs, setDuePairs] = useState<{ card: Flashcard; idx: number }[]>([]);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  // Three states, not two. "Copied!" used to show whether or not anything was
+  // copied, which is the worst of the three outcomes: the student stops
+  // looking and pastes whatever was in their clipboard before.
+  const [copied, setCopied] = useState<CopyState>("idle");
   const [sharing, setSharing] = useState(false);
   const [saving, setSaving] = useState(false);
   // One banner for "the database refused a write". Distinct from the study-plan
@@ -592,7 +596,7 @@ function PackScreen({ id }: { id: string }) {
   const [memberCount, setMemberCount] = useState(0);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [inviteLoading, setInviteLoading] = useState(false);
-  const [inviteCopied, setInviteCopied] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState<CopyState>("idle");
   const [showInvite, setShowInvite] = useState(false);
 
   // ── Computed ────────────────────────────────────────────────────
@@ -841,11 +845,10 @@ function PackScreen({ id }: { id: string }) {
     }
   }
 
-  function copyLink() {
+  async function copyLink() {
     if (!shareUrl) return;
-    navigator.clipboard.writeText(shareUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopied((await copyText(shareUrl)) ? "ok" : "failed");
+    setTimeout(() => setCopied("idle"), 2000);
   }
 
   async function generateInviteLink() {
@@ -869,11 +872,10 @@ function PackScreen({ id }: { id: string }) {
     }
   }
 
-  function copyInviteLink() {
+  async function copyInviteLink() {
     if (!inviteUrl) return;
-    navigator.clipboard.writeText(inviteUrl);
-    setInviteCopied(true);
-    setTimeout(() => setInviteCopied(false), 2000);
+    setInviteCopied((await copyText(inviteUrl)) ? "ok" : "failed");
+    setTimeout(() => setInviteCopied("idle"), 2000);
   }
 
   // ── Remap helpers for filtered study modes ───────────────────────
@@ -1050,10 +1052,10 @@ function PackScreen({ id }: { id: string }) {
                           👥 {memberCount > 0 ? memberCount : t("pack.invite")}
                         </button>
                         {shareUrl ? (
-                          <button onClick={copyLink}
+                          <button onClick={() => void copyLink()}
                             className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
                             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                            {copied ? t("pack.copied") : t("pack.share")}
+                            {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.share")}
                           </button>
                         ) : (
                           <button onClick={generateShareLink} disabled={sharing}
@@ -1133,10 +1135,10 @@ function PackScreen({ id }: { id: string }) {
                       {inviteUrl}
                     </div>
                     <div className="flex gap-2">
-                      <button onClick={copyInviteLink}
+                      <button onClick={() => void copyInviteLink()}
                         className="flex-1 rounded-xl py-2.5 text-sm font-medium transition"
-                        style={{ background: inviteCopied ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.primary, color: inviteCopied ? S.primary : S.primaryDark, border: inviteCopied ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
-                        {inviteCopied ? `✓ ${t("pack.copied")}` : t("pack.copyLink")}
+                        style={{ background: inviteCopied === "ok" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.primary, color: inviteCopied === "ok" ? S.primary : S.primaryDark, border: inviteCopied === "ok" ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
+                        {inviteCopied === "ok" ? `✓ ${t("pack.copied")}` : inviteCopied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
                       </button>
                       <button onClick={generateInviteLink}
                         className="rounded-xl px-4 py-2.5 text-sm transition"

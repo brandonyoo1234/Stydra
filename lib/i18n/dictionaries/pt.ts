@@ -1087,6 +1087,7 @@ const pt: Dictionary = {
     edit: "Editar",
     invite: "Convidar",
     copied: "Copiado!",
+    copyFailed: "Falha ao copiar",
     clickToReveal: "Clique para ver a resposta",
     lastRated: "Última avaliação:",
     recallComplete: "Revisão concluída",

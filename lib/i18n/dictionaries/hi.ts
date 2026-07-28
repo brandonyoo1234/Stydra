@@ -1087,6 +1087,7 @@ const hi: Dictionary = {
     edit: "संपादित करें",
     invite: "आमंत्रित करें",
     copied: "कॉपी हुआ!",
+    copyFailed: "कॉपी नहीं हुआ",
     clickToReveal: "उत्तर देखने के लिए क्लिक करें",
     lastRated: "पिछली रेटिंग:",
     recallComplete: "रिकॉल पूरा हुआ",

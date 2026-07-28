@@ -1087,6 +1087,7 @@ const ja: Dictionary = {
     edit: "編集",
     invite: "招待",
     copied: "コピーしました！",
+    copyFailed: "コピーできません",
     clickToReveal: "クリックして答えを表示",
     lastRated: "前回の評価：",
     recallComplete: "リコール完了",

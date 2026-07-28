@@ -1087,6 +1087,7 @@ const si: Dictionary = {
     edit: "සංස්කරණය",
     invite: "ආරාධනා",
     copied: "පිටපත් කළා!",
+    copyFailed: "පිටපත් වුණේ නැහැ",
     clickToReveal: "පිළිතුර බැලීමට ක්ලික් කරන්න",
     lastRated: "අවසන් ශ්‍රේණිගත කිරීම:",
     recallComplete: "සිහිකැඳවීම සම්පූර්ණයි",

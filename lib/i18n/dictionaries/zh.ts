@@ -1087,6 +1087,7 @@ const zh: Dictionary = {
     edit: "编辑",
     invite: "邀请",
     copied: "已复制！",
+    copyFailed: "复制失败",
     clickToReveal: "点击查看答案",
     lastRated: "上次评分：",
     recallComplete: "回忆完成",
