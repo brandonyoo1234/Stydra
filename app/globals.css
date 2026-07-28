@@ -346,11 +346,22 @@ button:focus-visible,
   outline-offset: 2px;
 }
 
-/* Text inputs — themed focus ring (inputs use outline-none inline) */
-input[type="text"]:focus,
-input[type="email"]:focus,
-input[type="password"]:focus,
-input[type="number"]:focus,
+/* Text inputs — themed focus ring (inputs use outline-none inline).
+ *
+ * Named by what it is not, because the list of what it is was wrong. This used
+ * to read input[type="text"], input[type="email"], input[type="password"],
+ * input[type="number"] — and an attribute selector matches the attribute, not
+ * the effective type. `<input value={title} …>` with no type= is a text field
+ * that no selector here saw: it kept Tailwind's outline-none and got nothing
+ * back, so tabbing into it moved focus somewhere invisible. That was the pack
+ * title on two screens, the card question and answer editors, and both exam
+ * date pickers — the fields you edit in, reached by keyboard, showing no sign
+ * of being reached.
+ *
+ * An exclusion can't drift the same way: a field type nobody thought of is
+ * covered rather than skipped, and the types listed are the ones that draw
+ * their own control and would look wrong wearing a text ring. */
+input:not([type="checkbox"], [type="radio"], [type="file"], [type="submit"], [type="button"], [type="reset"], [type="image"], [type="range"], [type="color"], [type="hidden"]):focus,
 textarea:focus,
 select:focus {
   border-color: color-mix(in srgb, var(--primary) 60%, var(--border)) !important;
