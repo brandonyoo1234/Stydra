@@ -11,7 +11,7 @@ import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline"
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
-import { scopedKey } from "@/lib/user-scope";
+import { readDraft, persistDraft } from "@/lib/notes-draft";
 import {
   createRecognition,
   speechRecognitionSupported,
@@ -19,33 +19,6 @@ import {
   type SpeechRecognitionEvent,
   type SpeechRecognitionErrorEvent,
 } from "@/lib/speech-recognition";
-
-
-// Transcript autosave, so a refresh mid-lecture isn't a lost lecture.
-//
-// Keyed per account (see lib/user-scope.ts). On a shared computer this screen
-// used to greet the next student who opened it with the previous one's lecture,
-// restored into their editor under a banner offering to carry on where they
-// left off — the most private thing this app stores, handed to a stranger.
-const DRAFT_KEY = "stydra-live-transcript";
-
-/**
- * Adopt a draft written before drafts were keyed to an account.
- *
- * Once, to whoever opens this screen first: the legacy key is removed either
- * way, so the draft stops being shown to every account on the machine. On a
- * shared computer that can hand one real lecture to the wrong student, which
- * is worse than nothing and better than the two alternatives — deleting it
- * outright throws away fifty minutes that can't be recorded again, and leaving
- * it in place is the bug, in perpetuity.
- */
-function claimLegacyDraft(scoped: string): string | null {
-  const legacy = localStorage.getItem(DRAFT_KEY);
-  if (legacy === null) return null;
-  localStorage.removeItem(DRAFT_KEY);
-  if (legacy.trim()) localStorage.setItem(scoped, legacy);
-  return legacy;
-}
 
 type GeneratedPack = {
   title: string;
@@ -104,18 +77,14 @@ export default function LiveNotesPage() {
       const id = data.session?.user?.id;
       if (cancelled || !id) return;
       userIdRef.current = id;
-      const key = scopedKey(DRAFT_KEY, id);
-      if (!key) return;
-      try {
-        const saved = localStorage.getItem(key) ?? claimLegacyDraft(key);
-        // Nothing typed or spoken in the moment this took to resolve — the
-        // restore must never overwrite live audio.
-        if (saved && saved.trim().length > 0 && !transcriptRef.current) {
-          transcriptRef.current = saved;
-          setTranscript(saved);
-          setRestored(true);
-        }
-      } catch {}
+      const saved = readDraft(id);
+      // Nothing typed or spoken in the moment this took to resolve — the
+      // restore must never overwrite live audio.
+      if (saved && !transcriptRef.current) {
+        transcriptRef.current = saved;
+        setTranscript(saved);
+        setRestored(true);
+      }
     }).catch((e) => {
       // A draft that can't be restored is bad enough without an unhandled
       // rejection hiding why: this is the read that decides whether 50 minutes
@@ -177,7 +146,7 @@ export default function LiveNotesPage() {
         key_concepts: keyConcepts,
         flashcards,
       });
-      if (stored) persistDraft("");
+      if (stored) persistDraft(userIdRef.current, "");
       else setError(t("notes.notSaved"));
     } catch (e) {
       // This button is the second chance at saving a lecture that only
@@ -188,15 +157,6 @@ export default function LiveNotesPage() {
     } finally {
       setSavingPack(false);
     }
-  }
-
-  function persistDraft(text: string) {
-    const key = scopedKey(DRAFT_KEY, userIdRef.current);
-    if (!key) return;
-    try {
-      if (text.trim()) localStorage.setItem(key, text);
-      else localStorage.removeItem(key);
-    } catch {}
   }
 
   /**
@@ -229,7 +189,7 @@ export default function LiveNotesPage() {
       if (final) {
         transcriptRef.current += final;
         setTranscript(transcriptRef.current);
-        persistDraft(transcriptRef.current);
+        persistDraft(userIdRef.current, transcriptRef.current);
       }
       setInterimTranscript(interim);
     };
@@ -343,7 +303,7 @@ export default function LiveNotesPage() {
 
       if (await savePack(data)) {
         // The pack is in the library now — the draft has served its purpose.
-        persistDraft("");
+        persistDraft(userIdRef.current, "");
       } else {
         // A lecture can't be recorded twice. Until the pack is actually in the
         // database the draft is the only copy of it, so it stays, and the
@@ -370,7 +330,7 @@ export default function LiveNotesPage() {
     setTimer(0);
     setRestored(false);
     transcriptRef.current = "";
-    persistDraft("");
+    persistDraft(userIdRef.current, "");
   }
 
   function formatTime(seconds: number) {
