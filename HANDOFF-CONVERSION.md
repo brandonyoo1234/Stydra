@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **144 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **145 commits ahead of
 `main`**, 289 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (911 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (925 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 144 commits are
+## What the 145 commits are
 
 Roughly, and in the order they landed:
 
@@ -168,6 +168,18 @@ Roughly, and in the order they landed:
   dashboard, so a delete that failed says so instead of hiding the pack from the
   one screen that would have shown you it was still there. Deep dives whose pack
   is gone no longer appear in the library as untitled articles linking nowhere.
+- **Deleting an account left rows on other people's screens** — the cleanup
+  deleted nine tables by "this account's id" and left the rest to a database
+  foreign key that a comment claimed swept up the rest. Nothing here had ever
+  checked that claim, and the rows in question are not the deleted person's
+  anyway: a classmate who accepted an invite has a membership row and card
+  progress on a pack they don't own, and neither is reachable by that id.
+  Their profile counts those memberships for an achievement, so it credited them
+  with joining packs that stopped existing. All five tables are now cleaned up
+  explicitly for every pack the account owned — correct either way, since if the
+  cascade is real those deletes match nothing — in batches, over a paged list of
+  packs rather than the first thousand. The invites the account sent go too;
+  they were keyed on a different column and no list ever named them.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -175,7 +187,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (911 tests, `npm test`) where there wasn't one.
+There is a test suite now (925 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -210,7 +222,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 144 commits sit on
+This is the gate everything else is behind. 145 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

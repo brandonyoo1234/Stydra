@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
 import { requireAuth } from "@/lib/auth-api";
+import { deletePackChildren, readOwnedPackIds } from "@/lib/pack-delete";
 
 /** The id is verified from the JWT, but it is interpolated into a PostgREST
  *  filter string below, so it gets checked rather than trusted. */
@@ -41,13 +42,24 @@ export async function POST(req: Request) {
     }
   }
 
-  // Best-effort data cleanup (service role bypasses RLS). Deleting the user's
-  // packs cascades to that pack's invites/members; we also clear their own
-  // rows in every user-scoped table. Per-table errors don't stop the account
-  // deletion below — a half-cleaned account that can still be logged into is
-  // worse than one with leftover rows — but they are logged, because silently
-  // leaving someone's data behind after they asked for it to go is not a
-  // failure anyone should have to discover later.
+  // Which packs are about to stop existing, read before anything deletes them.
+  // Rows hang off a pack that this account does not own a single one of: a
+  // classmate who accepted an invite has a membership row and card progress on
+  // this user's pack, and "delete where user_id is this account" reaches
+  // neither. Paged, because a select that quietly stops at 1000 rows would
+  // leave every pack after the thousandth uncleaned and say nothing.
+  const owned = await readOwnedPackIds(admin, uid);
+  if (!owned.ok) {
+    console.error(
+      `[delete-account] couldn't list every pack owned by ${uid}; cleaning up the ${owned.ids.length} found`,
+    );
+  }
+
+  // Best-effort data cleanup (service role bypasses RLS). Per-table errors
+  // don't stop the account deletion below — a half-cleaned account that can
+  // still be logged into is worse than one with leftover rows — but they are
+  // logged, because silently leaving someone's data behind after they asked for
+  // it to go is not a failure anyone should have to discover later.
   const userScopedTables = [
     "packs",
     "profiles",
@@ -66,6 +78,31 @@ export async function POST(req: Request) {
     if (tableError) {
       console.error(`[delete-account] ${table} cleanup failed for ${uid}: ${tableError.message}`);
     }
+  }
+
+  // Everything that hung off those packs, including the rows belonging to the
+  // people they shared them with. The comment that used to be here said
+  // deleting `packs` cascaded to its invites and members. Nothing in this repo
+  // has ever checked whether that foreign key exists, let alone what it does on
+  // delete, and the cost of being wrong was a classmate's dashboard counting a
+  // pack that isn't there any more. lib/pack-delete.ts does it explicitly, and
+  // is correct either way: if the cascade is real these match nothing.
+  const orphans = await deletePackChildren(admin, owned.ids);
+  if (orphans.length > 0) {
+    console.error(`[delete-account] rows left in ${orphans.join(", ")} for ${uid}`);
+  }
+
+  // `pack_invites` is keyed on `created_by`, not `user_id`, so the loop above
+  // never saw it and the list of tables in it never named it. An invite that
+  // outlives its author is not a way into anything — app/api/invite/[token]
+  // /route.ts answers 404 once the pack has gone — but it is a row with this
+  // person's id in it, still sitting there after they asked for all of it to go.
+  const { error: inviteError } = await admin
+    .from("pack_invites")
+    .delete()
+    .eq("created_by", uid);
+  if (inviteError) {
+    console.error(`[delete-account] pack_invites cleanup failed for ${uid}: ${inviteError.message}`);
   }
 
   // Friendships name two people, and only one of them is `user_id`. Deleting

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readPackOwner } from "@/lib/pack-members";
+import { fetchAllRows } from "@/lib/paged";
 
 /**
  * Deleting a pack.
@@ -84,16 +85,54 @@ export async function deletePack(
     return { ok: false, reason: "failed" };
   }
 
-  return { ok: true, removed, orphans: await deletePackChildren(db, packId) };
+  return { ok: true, removed, orphans: await deletePackChildren(db, [packId]) };
 }
 
 /**
- * The five child tables, best-effort.
+ * Every pack one account owns.
  *
- * Best-effort on purpose, and only reachable once the pack itself is gone. A
- * failure here is logged and does not fail the deletion: the student asked for
- * the pack to go, the pack has gone, and telling them it didn't work would be
- * false. What is left behind is rows nothing reads.
+ * Paged, because PostgREST caps a select at 1000 rows and says nothing about
+ * the rest — and the caller of this is account deletion, where a silently
+ * truncated list means the 1001st pack's children are never cleaned up and
+ * nobody ever finds out.
+ *
+ * @returns `ok` false when a page failed, in which case `ids` is a prefix. The
+ *   caller cleans up what it got and logs the rest; refusing to clean anything
+ *   because the list might be short helps nobody.
+ */
+export async function readOwnedPackIds(
+  db: SupabaseClient,
+  userId: string,
+): Promise<{ ok: boolean; ids: number[] }> {
+  try {
+    const { rows, complete } = await fetchAllRows<{ id?: unknown }>((from, to) =>
+      db.from("packs").select("id").eq("user_id", userId).range(from, to),
+    );
+    return {
+      ok: complete,
+      ids: rows.map((r) => r.id).filter((v): v is number => typeof v === "number"),
+    };
+  } catch {
+    return { ok: false, ids: [] };
+  }
+}
+
+/** How many pack ids go into one `in.(...)`, which lands in the request URL. */
+const ID_CHUNK = 200;
+
+/**
+ * The five child tables, for one pack or for all of an account's packs.
+ *
+ * Best-effort on purpose, and only reachable once the pack rows themselves are
+ * gone. A failure here is logged and does not fail the deletion: the student
+ * asked for the pack to go, the pack has gone, and telling them it didn't work
+ * would be false. What is left behind is rows nothing reads.
+ *
+ * These rows are not all the owner's. A classmate who accepted an invite has a
+ * membership row and card progress on a pack that is not theirs, and neither is
+ * reachable by "delete where user_id is the owner". app/api/delete-account
+ * /route.ts used to assume a foreign key swept those up, in a comment, and that
+ * assumption has never been checked — which is the other reason this exists.
  *
  * The one leftover that used to be visible is a deep dive — app/deepdive
  * /page.tsx lists every dive the user owns and looks the pack up for its title,
@@ -101,20 +140,32 @@ export async function deletePack(
  * whose pack it can't find, which covers this and the pre-existing case of a
  * pack deleted straight from the database.
  *
- * @returns the tables that refused, for the caller to log. Empty is clean.
+ * @returns the tables that refused, named once each however many chunks of ids
+ *   failed. Empty is clean.
  */
 export async function deletePackChildren(
   db: SupabaseClient,
-  packId: number,
+  packIds: readonly number[],
 ): Promise<string[]> {
-  const failed: string[] = [];
+  // The loop below already issues nothing for an empty list. This says so out
+  // loud because the cost of a rewrite losing it is an unfiltered `in.()`, whose
+  // behaviour is not worth finding out, on five tables belonging to every
+  // account in the app.
+  if (packIds.length === 0) return [];
+
+  const failed = new Set<string>();
   for (const table of PACK_CHILD_TABLES) {
-    try {
-      const { error } = await db.from(table).delete().eq("pack_id", packId);
-      if (error) failed.push(table);
-    } catch {
-      failed.push(table);
+    for (let i = 0; i < packIds.length; i += ID_CHUNK) {
+      try {
+        const { error } = await db
+          .from(table)
+          .delete()
+          .in("pack_id", packIds.slice(i, i + ID_CHUNK));
+        if (error) failed.add(table);
+      } catch {
+        failed.add(table);
+      }
     }
   }
-  return failed;
+  return [...failed];
 }

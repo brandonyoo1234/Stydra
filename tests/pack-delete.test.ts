@@ -21,11 +21,20 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PostgrestError } from "@supabase/supabase-js";
-import { PACK_CHILD_TABLES, deletePack, deletePackChildren } from "../lib/pack-delete";
+import {
+  PACK_CHILD_TABLES,
+  deletePack,
+  deletePackChildren,
+  readOwnedPackIds,
+} from "../lib/pack-delete";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
 const ROUTE = readFileSync(join(import.meta.dirname, "../app/api/pack/[id]/route.ts"), "utf8");
 const DIVES = readFileSync(join(import.meta.dirname, "../app/deepdive/page.tsx"), "utf8");
+const ACCOUNT = readFileSync(
+  join(import.meta.dirname, "../app/api/delete-account/route.ts"),
+  "utf8",
+);
 
 const denied = new PostgrestError({
   message: "permission denied", details: "", hint: "", code: "42501",
@@ -40,6 +49,8 @@ type Op = {
   table: string;
   columns: string | null;
   filters: [string, unknown][];
+  /** The page asked for, when the statement was a paged read. */
+  range?: [number, number];
 };
 
 /**
@@ -65,6 +76,8 @@ function fakeDb(answers: Record<string, Answer[]>) {
 
         const chain = {
           eq(col: string, val: unknown) { record.filters.push([col, val]); return chain; },
+          in(col: string, vals: unknown) { record.filters.push([col, vals]); return chain; },
+          range(from: number, to: number) { record.range = [from, to]; return chain; },
           limit() { return chain; },
           select(cols: string) { record.columns = cols; return chain; },
           then: (res: (v: unknown) => unknown) => Promise.resolve(settled).then(res),
@@ -199,7 +212,7 @@ test("each child delete names the pack it is cleaning up after", async () => {
   await deletePack(client, 7, "u1");
   for (const op of ops.filter((o) => o.table !== "packs")) {
     // An unfiltered delete here empties the table for every user in the app.
-    assert.deepEqual(op.filters, [["pack_id", 7]], `${op.table} was aimed at one pack`);
+    assert.deepEqual(op.filters, [["pack_id", [7]]], `${op.table} was aimed at one pack`);
   }
 });
 
@@ -222,20 +235,20 @@ test("a child table that refuses does not stop the ones after it", async () => {
 
 test("a child delete that never reached the database is an orphan, not a crash", async () => {
   const orphans = await deletePackChildren(
-    fakeDb({ pack_members: [{ throws: true }] }).client, 7,
+    fakeDb({ pack_members: [{ throws: true }] }).client, [7],
   );
   assert.deepEqual(orphans, ["pack_members"]);
 });
 
 test("every table that refused is named, not just the first", async () => {
   const orphans = await deletePackChildren(
-    fakeDb({ card_progress: [{ error: denied }], pack_invites: [{ error: denied }] }).client, 7,
+    fakeDb({ card_progress: [{ error: denied }], pack_invites: [{ error: denied }] }).client, [7],
   );
   assert.deepEqual(orphans, ["card_progress", "pack_invites"]);
 });
 
 test("nothing is reported left behind when every table agrees", async () => {
-  assert.deepEqual(await deletePackChildren(fakeDb({}).client, 7), []);
+  assert.deepEqual(await deletePackChildren(fakeDb({}).client, [7]), []);
 });
 
 // ── the route ─────────────────────────────────────────────────────────
@@ -314,4 +327,128 @@ test("a deep dive whose pack is gone is not listed", () => {
   // over a link to a pack that answers "not found".
   assert.match(DIVES, /const livePackIds = new Set\(/);
   assert.match(DIVES, /\.filter\(\(d\) => livePackIds\.has\(d\.pack_id\)\)/);
+});
+
+// ── a whole account being deleted ─────────────────────────────────────
+//
+// The same five tables, for every pack an account owns. app/api/delete-account
+// /route.ts deleted nine tables by `user_id` and left the rest to a foreign key
+// that a comment claimed cascaded — a claim nothing in this repo has ever
+// checked. The rows it would have had to sweep up are not the deleted user's:
+// they belong to the classmates they shared a pack with, so "delete where
+// user_id is this account" was never going to reach them however many tables it
+// named. app/profile/page.tsx counts `pack_members` rows for an achievement, so
+// being wrong meant a classmate permanently credited with joining a pack that
+// no longer exists.
+
+/** `n` pack rows, numbered from `start`. */
+const packRows = (n: number, start = 1) =>
+  Array.from({ length: n }, (_, i) => ({ id: start + i }));
+
+test("every pack an account owns is read, not the first thousand", async () => {
+  const { client, ops } = fakeDb({
+    packs: [{ data: packRows(1000) }, { data: packRows(3, 1001) }],
+  });
+  const owned = await readOwnedPackIds(client, "u1");
+  assert.equal(owned.ok, true);
+  assert.equal(owned.ids.length, 1003);
+  assert.deepEqual(ops.map((o) => o.range), [[0, 999], [1000, 1999]]);
+});
+
+test("a pack list that stopped short is not reported as the whole list", async () => {
+  const { client } = fakeDb({ packs: [{ data: packRows(1000) }, { error: denied }] });
+  const owned = await readOwnedPackIds(client, "u1");
+  // The prefix is still worth cleaning up. What it must not do is claim to be
+  // all of them, because then nobody ever finds out about the rest.
+  assert.equal(owned.ok, false);
+  assert.equal(owned.ids.length, 1000);
+});
+
+test("a pack list that never reached the database is empty, not a crash", async () => {
+  const { client } = fakeDb({ packs: [{ throws: true }] });
+  assert.deepEqual(await readOwnedPackIds(client, "u1"), { ok: false, ids: [] });
+});
+
+test("the pack list asks for this account's packs and nothing else", async () => {
+  const { client, ops } = fakeDb({ packs: [{ data: packRows(2) }] });
+  await readOwnedPackIds(client, "u1");
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].columns, "id", "a select(*) here pulls every card in every pack");
+  assert.deepEqual(ops[0].filters, [["user_id", "u1"]]);
+});
+
+test("a pack row without a usable id is left out of the cleanup", async () => {
+  // `in.(undefined)` is a filter nobody can predict, and this list is about to
+  // be handed to five DELETE statements.
+  const { client } = fakeDb({ packs: [{ data: [{ id: 1 }, { id: null }, {}, { id: "2" }] }] });
+  assert.deepEqual((await readOwnedPackIds(client, "u1")).ids, [1]);
+});
+
+test("an account's packs are cleaned up in batches, not one enormous request", async () => {
+  // The ids land in the request URL. A student with hundreds of packs would
+  // otherwise produce a URL long enough to be refused by something in the
+  // middle, and the refusal would arrive as a table that "failed".
+  const ids = packRows(250).map((r) => r.id);
+  const { client, ops } = fakeDb({});
+  await deletePackChildren(client, ids);
+  const progress = ops.filter((o) => o.table === "card_progress");
+  assert.equal(progress.length, 2);
+  assert.deepEqual(progress.map((o) => (o.filters[0][1] as number[]).length), [200, 50]);
+  assert.deepEqual(progress.flatMap((o) => o.filters[0][1] as number[]), ids);
+});
+
+test("a batch that refused does not stop the batches after it", async () => {
+  // Giving up on the rest of card_progress because the first two hundred packs
+  // failed leaves progress rows for every pack after them, and the tally of what
+  // was left behind names the table either way, so nothing looks different.
+  const { client, ops } = fakeDb({ card_progress: [{ error: denied }] });
+  await deletePackChildren(client, packRows(250).map((r) => r.id));
+  assert.equal(ops.filter((o) => o.table === "card_progress").length, 2);
+});
+
+test("a table that refused on two batches is named once", async () => {
+  const { client } = fakeDb({ card_progress: [{ error: denied }, { error: denied }] });
+  const orphans = await deletePackChildren(client, packRows(250).map((r) => r.id));
+  assert.deepEqual(orphans, ["card_progress"]);
+});
+
+test("an account with no packs issues no delete at all", async () => {
+  const { client, ops } = fakeDb({});
+  assert.deepEqual(await deletePackChildren(client, []), []);
+  // An empty `in.()` is not reliably a filter that matches nothing, and the one
+  // thing this must never do is empty card_progress for the whole app.
+  assert.equal(ops.length, 0);
+});
+
+test("an account's packs are listed before they are deleted", () => {
+  const read = ACCOUNT.indexOf("readOwnedPackIds(admin, uid)");
+  const del = ACCOUNT.indexOf("const userScopedTables");
+  const clean = ACCOUNT.indexOf("deletePackChildren(admin, owned.ids)");
+  assert.ok(read > 0, "the packs about to go are never listed");
+  assert.ok(read < del, "read after the delete and the list is empty every time");
+  assert.ok(del < clean, "the pack rows go first, as lib/pack-delete.ts argues");
+});
+
+test("a pack list that came back short is written down", () => {
+  assert.match(ACCOUNT, /if \(!owned\.ok\) \{\s*console\.error\(/);
+});
+
+test("rows left behind by a deleted account are written down", () => {
+  assert.match(ACCOUNT, /orphans\.length > 0[\s\S]{0,120}console\.error\(/);
+});
+
+test("the invites a deleted account sent go by the column that names it", () => {
+  // `created_by`, not `user_id` — which is why the loop over user-scoped tables
+  // could never have included it, and why it named eight tables and not nine.
+  assert.match(
+    ACCOUNT,
+    /from\("pack_invites"\)\s*\.delete\(\)\s*\.eq\("created_by", uid\)/,
+  );
+});
+
+test("no account deletion trusts a foreign key nobody has checked", () => {
+  // The comment this replaces said deleting `packs` cascaded to its invites and
+  // members. It may well. The point is that it was written down as fact and
+  // never verified, and five tables of other people's rows rode on it.
+  assert.equal(/cascades to/.test(ACCOUNT), false);
 });
