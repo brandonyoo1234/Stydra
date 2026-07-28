@@ -1179,6 +1179,12 @@ const zh: Dictionary = {
       failedHeading: "没有保存成功",
       buildInstead: "新建一个学习包",
     },
+    pending: {
+      heading: "你在体验版里做的学习包还在",
+      body: "\u201c{title}\u201d——你在体验版里做的 {count} 张卡片。保存到你的库里，好好学一遍。",
+      bodyOne: "\u201c{title}\u201d——你在体验版里做的那张卡片。保存到你的库里，好好学一遍。",
+      cta: "保存到我的库",
+    },
     proof: {
       eyebrow: "为什么有效",
       title: "把笔记再读一遍，不叫学习。",

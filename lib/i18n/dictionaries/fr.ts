@@ -1179,6 +1179,12 @@ const fr: Dictionary = {
       failedHeading: "L'enregistrement a échoué",
       buildInstead: "Créer un nouveau pack",
     },
+    pending: {
+      heading: "Votre pack de la démo est toujours là",
+      body: "\u00ab {title} \u00bb \u2014 {count} cartes que vous avez créées dans la démo. Enregistrez-le dans votre bibliothèque et travaillez-le pour de bon.",
+      bodyOne: "\u00ab {title} \u00bb \u2014 la carte que vous avez créée dans la démo. Enregistrez-le dans votre bibliothèque et travaillez-le pour de bon.",
+      cta: "L'enregistrer dans ma bibliothèque",
+    },
     proof: {
       eyebrow: "Pourquoi ça marche",
       title: "Relire vos notes, ce n'est pas réviser.",

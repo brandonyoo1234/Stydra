@@ -11,6 +11,8 @@
  */
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   savePendingPack,
   readPendingPack,
@@ -18,8 +20,11 @@ import {
   hasPendingPack,
 } from "../lib/pending-pack";
 
+const ROOT = join(import.meta.dirname, "..");
 const KEY = "stydra-pending-pack";
 const DAY = 24 * 60 * 60 * 1000;
+
+const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 const CARDS = [
   { question: "What splits water in photosynthesis?", answer: "Photolysis, in the thylakoid." },
@@ -160,4 +165,73 @@ test("private mode is a funnel that doesn't carry over, not one that breaks", ()
   assert.equal(readPendingPack(), null);
   assert.equal(hasPendingPack(), false);
   assert.doesNotThrow(() => clearPendingPack());
+});
+
+// ── the route back to the pack ────────────────────────────────────────────
+//
+// Everything above is about the value surviving. These are about the visitor
+// arriving somewhere that reads it. Neither can be checked at runtime without
+// a live Supabase project and a real inbox, and both fail silently in a way
+// nobody notices until a month of signups have come through empty-handed.
+
+test("the confirmation email comes back to where the pack is claimed", () => {
+  // Without emailRedirectTo, Supabase sends the confirmation link to the
+  // project's Site URL. A visitor who watched /try build them a pack, clicked
+  // "Save my pack", and signed up by email then landed on the homepage: /claim
+  // never ran, and the pack they came back for expired in localStorage seven
+  // days later. It is the one step of the funnel where the tokens were already
+  // spent — and the only symptom is a new account with an empty library.
+  const auth = src("app/auth/page.tsx");
+  const call = auth.slice(auth.indexOf("auth.signUp("));
+  assert.ok(call, "the signup call moved");
+  assert.match(
+    call.slice(0, call.indexOf("});")),
+    /emailRedirectTo/,
+    "signUp sends the visitor to the Site URL, not back to ?redirect=",
+  );
+  // The vetted path, never the raw parameter — this value is a URL we hand to
+  // an email, which is the last place to discover an open redirect.
+  assert.match(auth, /emailRedirectTo: `\$\{window\.location\.origin\}\$\{redirect/);
+});
+
+test("a pack stranded in the browser is still offered somewhere", () => {
+  // The link in an email is opened on a phone while the pack sits on a laptop;
+  // the redirect isn't allowlisted in the Supabase dashboard and the fallback
+  // is silent; the tab gets closed and they sign in properly a day later. In
+  // all three the pack is still here and still valid, so /claim must not be
+  // the only door to it.
+  const banner = src("components/PendingPackBanner.tsx");
+  assert.match(banner, /readPendingPack\(\)/);
+  assert.match(banner, /href="\/claim"/);
+  assert.match(
+    src("app/signed-in-home.tsx"),
+    /<PendingPackBanner\s*\/>/,
+    "the recovery banner isn't mounted on the screen a confirmed signup lands on",
+  );
+});
+
+test("/claim throws the pack away only once it is safely in the database", () => {
+  // Clearing first would turn a failed insert — a dropped connection, an RLS
+  // policy, a full disk — into the permanent loss of the thing the visitor
+  // created. The failure screen offers to build a new pack; there would be
+  // nothing left to retry.
+  const claim = src("app/claim/page.tsx");
+  const insertFailed = claim.indexOf("insertError");
+  const cleared = claim.indexOf("clearPendingPack()");
+  assert.ok(insertFailed > 0 && cleared > 0, "the claim flow was restructured");
+  assert.ok(cleared > insertFailed, "the pending pack is cleared before the insert is known to have worked");
+});
+
+test("the claim tab says what it is doing", () => {
+  // It said "Claim your username", copied from /onboarding — the screen that
+  // actually picks one. Worth a guard because of where this title is read:
+  // someone arriving from a confirmation email has Stydra open in two tabs and
+  // is looking for the one holding their pack.
+  const file = src("app/claim/layout.tsx");
+  // The exported object only — the comment above it names the mistake, and a
+  // guard that forbade saying so would be a guard against explaining itself.
+  const meta = file.slice(file.indexOf("export const metadata"));
+  assert.ok(meta, "the metadata export moved");
+  assert.ok(!/username/i.test(meta), "the /claim tab title is /onboarding's");
+  assert.match(meta, /title: "Saving your pack"/);
 });

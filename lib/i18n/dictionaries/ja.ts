@@ -1179,6 +1179,12 @@ const ja: Dictionary = {
       failedHeading: "保存できませんでした",
       buildInstead: "新しいパックを作る",
     },
+    pending: {
+      heading: "デモで作ったパックがまだ残っています",
+      body: "「{title}」——デモで作った{count}枚のカードです。ライブラリに保存して、しっかり覚えましょう。",
+      bodyOne: "「{title}」——デモで作ったカードです。ライブラリに保存して、しっかり覚えましょう。",
+      cta: "ライブラリに保存する",
+    },
     proof: {
       eyebrow: "なぜ効くのか",
       title: "ノートを読み返すのは勉強ではありません。",

@@ -1179,6 +1179,12 @@ const pt: Dictionary = {
       failedHeading: "Não foi salvo",
       buildInstead: "Criar um pacote novo",
     },
+    pending: {
+      heading: "Seu pacote da demonstração ainda está aqui",
+      body: "\u201c{title}\u201d \u2014 {count} cartões que você criou na demonstração. Salve na sua biblioteca e estude de verdade.",
+      bodyOne: "\u201c{title}\u201d \u2014 o cartão que você criou na demonstração. Salve na sua biblioteca e estude de verdade.",
+      cta: "Salvar na minha biblioteca",
+    },
     proof: {
       eyebrow: "Por que funciona",
       title: "Reler suas anotações não é estudar.",

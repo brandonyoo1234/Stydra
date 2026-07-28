@@ -1260,6 +1260,12 @@ const en = {
       failedHeading: "That didn't save",
       buildInstead: "Build a new pack",
     },
+    pending: {
+      heading: "Your demo pack is still here",
+      body: "\u201c{title}\u201d \u2014 {count} flashcards you made on the demo. Save it to your library and study it properly.",
+      bodyOne: "\u201c{title}\u201d \u2014 the card you made on the demo. Save it to your library and study it properly.",
+      cta: "Save it to my library",
+    },
     proof: {
       eyebrow: "Why it works",
       title: "Reading your notes again isn't studying.",

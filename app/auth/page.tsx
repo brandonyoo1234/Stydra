@@ -79,7 +79,17 @@ function AuthForm() {
         router.push(redirect ?? "/");
         return;
       }
-      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({ email, password });
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email,
+        password,
+        // Where the confirmation email lands. Without it Supabase falls back to
+        // the project's Site URL, which meant a visitor who had just watched
+        // the /try demo build them a pack, clicked "Save my pack", and signed
+        // up by email came back to a blank homepage: /claim never ran, and the
+        // pack they came for sat unclaimed in localStorage until it expired.
+        // The one place in the funnel where we had already spent the tokens.
+        options: { emailRedirectTo: `${window.location.origin}${redirect ?? "/onboarding"}` },
+      });
       if (signUpError) throw signUpError;
       if (signUpData.user && !signUpData.user.email_confirmed_at) {
         setMessage(t("auth.checkEmail"));

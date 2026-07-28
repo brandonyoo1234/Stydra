@@ -1179,6 +1179,12 @@ const de: Dictionary = {
       failedHeading: "Das wurde nicht gespeichert",
       buildInstead: "Neues Paket erstellen",
     },
+    pending: {
+      heading: "Dein Paket aus der Demo ist noch da",
+      body: "\u201e{title}\u201c \u2014 {count} Karten, die du in der Demo erstellt hast. Leg es in deine Bibliothek und lerne richtig damit.",
+      bodyOne: "\u201e{title}\u201c \u2014 die Karte, die du in der Demo erstellt hast. Leg es in deine Bibliothek und lerne richtig damit.",
+      cta: "In meine Bibliothek legen",
+    },
     proof: {
       eyebrow: "Warum es funktioniert",
       title: "Deine Notizen nochmal zu lesen ist kein Lernen.",

@@ -1179,6 +1179,12 @@ const es: Dictionary = {
       failedHeading: "No se guardó",
       buildInstead: "Crear un pack nuevo",
     },
+    pending: {
+      heading: "Tu pack de la demo sigue aquí",
+      body: "\u00ab{title}\u00bb \u2014 {count} tarjetas que creaste en la demo. Guárdalo en tu biblioteca y estúdialo en serio.",
+      bodyOne: "\u00ab{title}\u00bb \u2014 la tarjeta que creaste en la demo. Guárdalo en tu biblioteca y estúdialo en serio.",
+      cta: "Guardarlo en mi biblioteca",
+    },
     proof: {
       eyebrow: "Por qué funciona",
       title: "Releer tus apuntes no es estudiar.",

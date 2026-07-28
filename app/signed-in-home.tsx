@@ -10,6 +10,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import UpgradeNudge from "@/components/UpgradeNudge";
+import PendingPackBanner from "@/components/PendingPackBanner";
 import { useScrolled } from "@/lib/use-scrolled";
 import { getStreak } from "@/lib/streak";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
@@ -246,6 +247,9 @@ export default function SignedInHome({
             {greeting}{username ? `, ${username}` : ""}
           </h1>
         </div>
+
+        {/* A pack from the /try demo that never made it into the account */}
+        <PendingPackBanner />
 
         {/* Action zone (left) + momentum rail (right) */}
         <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start mb-10">
