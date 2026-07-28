@@ -337,6 +337,7 @@ const ja: Dictionary = {
     streamGuide: "学習ガイドを作成しています…",
     streamConcepts: "重要な概念を抽出しています…",
     streamCards: "フラッシュカードを書いています…",
+    streamCounts: "ここまで {steps} ステップ · {concepts} 概念 · {cards} 枚のカード",
     errNoContent: "まず内容を追加してください。",
     errQuotaFree: "今月の無料パック 3 個をすべて使いました。Pro にアップグレードすると無制限に作れます — 既存のパックはそのまま残ります。",
     errSignedOutSave: "サインアウトしているようで、パックを保存できませんでした。サインインしてもう一度お試しください。",

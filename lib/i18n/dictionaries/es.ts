@@ -337,6 +337,7 @@ const es: Dictionary = {
     streamGuide: "Creando tu guía de estudio…",
     streamConcepts: "Extrayendo los conceptos clave…",
     streamCards: "Escribiendo tus tarjetas…",
+    streamCounts: "{steps} pasos · {concepts} conceptos · {cards} tarjetas hasta ahora",
     errNoContent: "Añade tu contenido primero.",
     errQuotaFree: "Has usado los 3 packs gratis de este mes. Pasa a Pro para tener packs ilimitados: tus packs actuales no se pierden.",
     errSignedOutSave: "Parece que has cerrado sesión, así que no se pudo guardar el pack. Inicia sesión e inténtalo de nuevo.",

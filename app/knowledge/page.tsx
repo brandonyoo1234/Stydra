@@ -7,7 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
-import { formatDate } from "@/lib/i18n";
+import { formatDate, formatNumber } from "@/lib/i18n";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 
@@ -119,7 +119,7 @@ export default function KnowledgePage() {
                     border: `1px solid ${stat.highlight ? S.primary : S.border}`,
                   }}>
                   <p className="text-4xl font-semibold" style={{ color: stat.highlight ? S.primary : S.text }}>
-                    {stat.value}
+                    {formatNumber(locale, stat.value)}
                   </p>
                   <p className="mt-1 text-sm" style={{ color: stat.highlight ? S.accent : S.muted }}>
                     {stat.label}
@@ -134,7 +134,7 @@ export default function KnowledgePage() {
                   {t("knowledge.progressTo", { name: level.next ? lvlName(level.index + 1) : t("knowledge.maxLevel") })}
                 </span>
                 <span className="text-sm" style={{ color: S.muted }}>
-                  {xp} / {level.next?.min ?? xp} XP
+                  {formatNumber(locale, xp)} / {formatNumber(locale, level.next?.min ?? xp)} XP
                 </span>
               </div>
               <div className="h-3 w-full rounded-full" style={{ background: S.border }}>

@@ -48,11 +48,25 @@ function safely<T>(run: () => T, fallback: () => T): T {
   }
 }
 
-/** A number with the reader's own grouping: 1,000 · 1.000 · 1 000 · 1,000 (hi). */
-export function formatNumber(locale: Locale, value: number): string {
+/**
+ * A number with the reader's own grouping: 1,000 · 1.000 · 1 000 · 1,000 (hi).
+ *
+ * `options` is for the few numbers that aren't counts. A file size needs its
+ * decimals pinned, and "4.20 MB" shown to a German reader is this same bug one
+ * separator over — they write it "4,20".
+ */
+export function formatNumber(
+  locale: Locale,
+  value: number,
+  options?: Intl.NumberFormatOptions,
+): string {
   if (!Number.isFinite(value)) return "";
+  // Options are half the identity of a formatter, so they belong in the key.
+  // One entry per locale would hand every later caller whatever decimals the
+  // first one happened to ask for.
+  const key = `n:${locale}:${options ? JSON.stringify(options) : ""}`;
   return safely(
-    () => get(`n:${locale}`, () => new Intl.NumberFormat(bcp47(locale))).format(value),
+    () => get(key, () => new Intl.NumberFormat(bcp47(locale), options)).format(value),
     () => String(value),
   );
 }

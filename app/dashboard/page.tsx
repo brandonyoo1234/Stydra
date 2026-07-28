@@ -420,7 +420,7 @@ export default function Dashboard() {
                   <span className="text-3xl sm:text-4xl leading-none"
                     style={{ filter: streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
                   <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
-                    {streak} <span className="text-base font-semibold" style={{ color: S.muted }}>
+                    {formatNumber(locale, streak)} <span className="text-base font-semibold" style={{ color: S.muted }}>
                       {streak === 1 ? t("dashboard.dayUnitOne") : t("dashboard.dayUnit")}
                     </span>
                   </p>
@@ -484,7 +484,7 @@ export default function Dashboard() {
                 <p className="mt-2 text-xs" style={{ color: S.muted }}>
                   {nextLevel
                     ? t("dashboard.xpToNext", {
-                        xp: formatNumber(locale, xpLeft),
+                        xp: xpLeft,
                         level: `${nextLevel.emoji} ${lvlName(nextLevel)}`,
                       })
                     : t("dashboard.maxLevel")}
@@ -495,9 +495,9 @@ export default function Dashboard() {
             {/* Quick stats strip */}
             <div className="relative mt-5 pt-4 grid grid-cols-4 gap-3" style={{ borderTop: `1px solid ${S.border}` }}>
               {[
-                { label: t("dashboard.statPacks"), value: packs.length },
-                { label: t("dashboard.statMastered"), value: masteredCount },
-                { label: t("dashboard.statTotalCards"), value: totalCards },
+                { label: t("dashboard.statPacks"), value: formatNumber(locale, packs.length) },
+                { label: t("dashboard.statMastered"), value: formatNumber(locale, masteredCount) },
+                { label: t("dashboard.statTotalCards"), value: formatNumber(locale, totalCards) },
                 { label: t("dashboard.statBadges"), value: `${achUnlocked}/${ACHIEVEMENTS.length}` },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
@@ -529,7 +529,7 @@ export default function Dashboard() {
               {ACHIEVEMENTS.map((a) => {
                 const unlocked = isUnlocked(a, achStats);
                 const title = t(achievementTitleKey(a));
-                const desc = t(achievementDescKey(a), { n: formatNumber(locale, a.goal) });
+                const desc = t(achievementDescKey(a), { n: a.goal });
                 return (
                   <div key={a.id}
                     title={`${title} — ${desc}`}
@@ -801,7 +801,7 @@ export default function Dashboard() {
               <h2 className="text-xl font-semibold tracking-tight">{t("dashboard.sharedWithMe")}</h2>
               <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                {sharedPacks.length}
+                {formatNumber(locale, sharedPacks.length)}
               </span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

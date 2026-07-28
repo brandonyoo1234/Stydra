@@ -9,7 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
-import { overUploadLimit } from "@/lib/upload-limits";
+import { formatMb, overUploadLimit } from "@/lib/upload-limits";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
@@ -167,7 +167,7 @@ function UploadForm() {
     // while they're still looking at the file picker, rather than after
     // watching a progress bar climb to a 413 they can't act on.
     const chosen = docs.length > 0 ? [docs[0]] : images;
-    const tooBig = overUploadLimit(chosen);
+    const tooBig = overUploadLimit(chosen, locale);
     if (tooBig) {
       setError(t(docs.length > 0 ? "uploads.tooBig" : "uploads.photosTooBig", tooBig));
       return;
@@ -524,13 +524,13 @@ function UploadForm() {
                   {docFiles.length === 1 ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{docFiles[0].name}</p>
-                      <p className="text-sm mt-1" style={{ color: S.muted }}>{(docFiles[0].size / 1024 / 1024).toFixed(2)} MB</p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>{formatMb(locale, docFiles[0].size)}</p>
                     </>
                   ) : docFiles.length > 1 ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{t("uploads.selectedPhotos", { n: docFiles.length })}</p>
                       <p className="text-sm mt-1" style={{ color: S.muted }}>
-                        {(docFiles.reduce((sum, f) => sum + f.size, 0) / 1024 / 1024).toFixed(2)} MB
+                        {formatMb(locale, docFiles.reduce((sum, f) => sum + f.size, 0))}
                       </p>
                     </>
                   ) : (
@@ -614,7 +614,11 @@ function UploadForm() {
                           : t("upload.streamReading")}
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-                    {studyGuide.length} steps · {keyConcepts.length} concepts · {flashcards.length} cards so far
+                    {t("upload.streamCounts", {
+                      steps: studyGuide.length,
+                      concepts: keyConcepts.length,
+                      cards: flashcards.length,
+                    })}
                   </p>
                 </div>
               </div>

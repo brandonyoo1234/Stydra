@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **156 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **157 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1132 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1145 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 156 commits are
+## What the 157 commits are
 
 Roughly, and in the order they landed:
 
@@ -225,6 +225,25 @@ Roughly, and in the order they landed:
   actually re-reads, and keep whatever did arrive on screen above the warning.
   A test enumerates the screens from disk, so the next one to page a read is
   covered without anyone remembering to come back.
+- **Every number printed in a language that wasn't the reader's.** `t()` takes
+  the reader's locale as its first argument and then filled the `{n}` holes in a
+  sentence with `String()`. So the locale was right there, in the same function,
+  and the numbers came out English anyway: forty-six `{count}` keys plus every
+  XP total, streak, achievement goal and character count. A German student read
+  `48,210 characters` where German writes `48.210`, and 48,210 in German means
+  forty-eight point two. An earlier pass had fixed the ten call sites that were
+  remembered and missed the forty-odd that weren't — which is the ratio you get
+  from a rule nothing enforces. The rule now lives in the interpolator, so every
+  existing and future `{ count: n }` is correct by construction and the
+  remembered call sites got their manual formatting taken back off. Six more
+  renders never went through `t()` at all — bare `{xp}` and `{stat.value}` in
+  JSX, which the resolver can't reach — and file sizes used `toFixed`, which
+  writes a full stop in every language; `4.2 MB` reads as four thousand two
+  hundred where the decimal mark is a comma. One line of the upload panel was
+  still hardcoded English, on screen for the whole wait the student came for.
+  Tests read the screens off disk and assert the raw forms are *gone*, since
+  "this file formats something somewhere" is satisfied by whichever call site is
+  still correct.
 - **The photo solver telling the API a PNG was a GIF.** `/solve` redraws every
   upload through a canvas to downscale it, then reported the format it *asked*
   `toDataURL` for. That is a request, not an instruction: PNG is the only format
@@ -355,7 +374,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1132 tests, `npm test`) where there wasn't one.
+There is a test suite now (1145 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -390,7 +409,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 156 commits sit on
+This is the gate everything else is behind. 157 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

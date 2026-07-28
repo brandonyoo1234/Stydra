@@ -337,6 +337,7 @@ const zh: Dictionary = {
     streamGuide: "正在生成你的学习指南…",
     streamConcepts: "正在提取核心概念…",
     streamCards: "正在编写你的卡片…",
+    streamCounts: "已完成 {steps} 个步骤 · {concepts} 个概念 · {cards} 张卡片",
     errNoContent: "请先添加你的内容。",
     errQuotaFree: "本月 3 个免费学习包已用完。升级到 Pro 即可无限创建 — 现有的学习包不会受影响。",
     errSignedOutSave: "你似乎已退出登录，所以这个学习包没能保存。请登录后重试。",

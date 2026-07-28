@@ -337,6 +337,7 @@ const fr: Dictionary = {
     streamGuide: "Construction de ton guide d'étude…",
     streamConcepts: "Extraction des concepts clés…",
     streamCards: "Rédaction de tes cartes…",
+    streamCounts: "{steps} étapes · {concepts} concepts · {cards} cartes jusqu’ici",
     errNoContent: "Ajoute d'abord ton contenu.",
     errQuotaFree: "Tu as utilisé les 3 packs gratuits de ce mois. Passe à Pro pour des packs illimités — tes packs actuels restent intacts.",
     errSignedOutSave: "Tu sembles déconnecté, le pack n'a donc pas pu être enregistré. Connecte-toi et réessaie.",

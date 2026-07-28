@@ -406,7 +406,7 @@ export default function SignedInHome({
             <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.muted }}>{t("home.momentum")}</p>
             <div className="flex items-baseline gap-2">
               <span className="font-display text-5xl font-bold leading-none" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>
-                {streak}
+                {formatNumber(locale, streak)}
               </span>
               <span className="text-sm font-medium" style={{ color: S.muted }}>
                 {t("home.dayStreak")} {streak > 0 && <Flame size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
@@ -440,7 +440,7 @@ export default function SignedInHome({
               <div className="h-full rounded-full" style={{ width: `${lvlProgress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
             </div>
             <p className="mt-2 text-xs" style={{ color: S.muted }}>
-              {nextLevel ? t("home.xpToNext", { xp: formatNumber(locale, toNext), level: `${nextLevel.emoji} ${nextLevel.name}` }) : t("home.maxLevel")}
+              {nextLevel ? t("home.xpToNext", { xp: toNext, level: `${nextLevel.emoji} ${nextLevel.name}` }) : t("home.maxLevel")}
             </p>
           </div>
         </aside>

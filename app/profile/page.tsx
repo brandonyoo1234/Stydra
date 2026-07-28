@@ -284,7 +284,7 @@ export default function ProfilePage() {
 
               <div className="mt-6">
                 <div className="mb-1 flex justify-between text-xs" style={{ color: S.muted }}>
-                  <span>{xp} XP</span>
+                  <span>{formatNumber(locale, xp)} XP</span>
                   <span>{level.next ? t("profile.xpToNext", { xp: level.next.min, name: lvlName(level.index + 1) }) : t("profile.maxLevelShort")}</span>
                 </div>
                 <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
@@ -295,10 +295,10 @@ export default function ProfilePage() {
 
             <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
               {[
-                { value: packs, label: t("profile.packsCreated") },
-                { value: totalCards, label: t("profile.totalFlashcards") },
-                { value: xp, label: t("profile.totalXp") },
-                { value: `${streak}🔥`, label: t("profile.dayStreak") },
+                { value: formatNumber(locale, packs), label: t("profile.packsCreated") },
+                { value: formatNumber(locale, totalCards), label: t("profile.totalFlashcards") },
+                { value: formatNumber(locale, xp), label: t("profile.totalXp") },
+                { value: `${formatNumber(locale, streak)}🔥`, label: t("profile.dayStreak") },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center"
                   style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -341,7 +341,7 @@ export default function ProfilePage() {
                       const done = isUnlocked(a, stats);
                       const prog = achievementProgress(a, stats);
                       const title = t(achievementTitleKey(a));
-                      const desc = t(achievementDescKey(a), { n: formatNumber(locale, a.goal) });
+                      const desc = t(achievementDescKey(a), { n: a.goal });
                       return (
                         <div key={a.id} className="rounded-2xl p-4 flex flex-col gap-2"
                           style={{

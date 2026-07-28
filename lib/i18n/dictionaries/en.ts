@@ -352,6 +352,7 @@ const en = {
     streamGuide: "Building your study guide…",
     streamConcepts: "Pulling out the key concepts…",
     streamCards: "Writing your flashcards…",
+    streamCounts: "{steps} steps · {concepts} concepts · {cards} cards so far",
     errNoContent: "Please add your content first.",
     errQuotaFree: "You've used all 3 free packs this month. Upgrade to Pro for unlimited packs — your existing packs are safe.",
     errSignedOutSave: "You appear to be signed out, so this pack couldn't be saved. Please sign in and try again.",

@@ -337,6 +337,7 @@ const de: Dictionary = {
     streamGuide: "Dein Lernleitfaden entsteht…",
     streamConcepts: "Kernbegriffe werden herausgezogen…",
     streamCards: "Deine Karteikarten werden geschrieben…",
+    streamCounts: "{steps} Schritte · {concepts} Konzepte · {cards} Karten bisher",
     errNoContent: "Füge zuerst deinen Inhalt hinzu.",
     errQuotaFree: "Du hast alle 3 kostenlosen Pakete dieses Monats genutzt. Mit Pro gibt es unbegrenzt viele — deine bestehenden Pakete bleiben erhalten.",
     errSignedOutSave: "Du scheinst abgemeldet zu sein, deshalb konnte das Paket nicht gespeichert werden. Melde dich an und versuche es erneut.",

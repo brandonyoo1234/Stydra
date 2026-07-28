@@ -13,14 +13,65 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { LOCALES, bcp47, speechLang, type Locale } from "../lib/i18n/config";
 import { formatDate, formatMonthShort, formatNumber } from "../lib/i18n/format";
+import { loadDictionary, translate } from "../lib/i18n";
+import { MAX_UPLOAD_BYTES, formatMb, overUploadLimit } from "../lib/upload-limits";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+/** The same code with its comments taken out. */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+}
+
+/** Every screen in the app, so a new one can't quietly opt out of these rules. */
+function screenSources(): [string, string][] {
+  const out: [string, string][] = [];
+  for (const dir of ["app", "components"]) {
+    for (const rel of readdirSync(join(ROOT, dir), { recursive: true }) as string[]) {
+      if (rel.endsWith(".tsx")) out.push([`${dir}/${rel}`, src(`${dir}/${rel}`)]);
+    }
+  }
+  return out;
+}
+
+/**
+ * The argument list of every `t(...)` call in `code`, parentheses balanced.
+ *
+ * A regex can't do this: the calls that matter span four lines and carry object
+ * literals. Quotes are skipped rather than parsed — enough to keep a `)` inside
+ * a string from closing the call, which is the only way our own source could
+ * fool it, and a misparse here fails loudly rather than passing quietly.
+ */
+function tCallArgs(code: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < code.length - 1; i++) {
+    if (code[i] !== "t" || code[i + 1] !== "(") continue;
+    if (i > 0 && /[A-Za-z0-9_$.]/.test(code[i - 1])) continue; // `format(`, `.split(`
+    let depth = 0;
+    let quote = "";
+    for (let j = i + 1; j < code.length; j++) {
+      const c = code[j];
+      if (quote) {
+        if (c === "\\") j++;
+        else if (c === quote) quote = "";
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") quote = c;
+      else if (c === "(") depth++;
+      else if (c === ")" && --depth === 0) {
+        out.push(code.slice(i + 2, j));
+        break;
+      }
+    }
+  }
+  return out;
+}
 
 // ── The tags ───────────────────────────────────────────────────────────────
 
@@ -159,4 +210,157 @@ test("the heatmap names itself to a screen reader", () => {
   const code = src("components/StudyHeatmap.tsx");
   assert.match(code, /role="img"/);
   assert.match(code, /aria-label=\{t\("common\.heatmapLabel"/);
+});
+
+// ── Numbers inside sentences ───────────────────────────────────────────────
+//
+// The half of this the first pass missed. `translate(locale, key, vars)` filled
+// its `{name}` holes with `String(vars[name])` — the browser's answer, which is
+// English digits and English grouping in all nine languages. Forty-six `{count}`
+// keys go through it, plus every xp, streak, achievement goal and character
+// count in the app. Ten call sites had wrapped their value in `formatNumber`
+// and forty-odd hadn't, which is the ratio a rule gets when nothing enforces
+// it. The locale was already an argument; it just never reached the one line
+// that turns a value into text.
+
+test("a count inside a sentence is grouped the way the reader groups it", () => {
+  assert.match(translate("en", "upload.charCount", { n: 48210 }), /48,210/);
+  assert.match(translate("de", "upload.charCount", { n: 48210 }), /48\.210/);
+  // U+202F, the narrow no-break space French groups with.
+  assert.match(translate("fr", "upload.charCount", { n: 48210 }), /48[\s  ]210/);
+});
+
+test("a variable that is already text is passed through untouched", () => {
+  // Names, titles and plans go through the same hole. Anything that reformats
+  // them is a bug of its own — a pack called "1000 Words" must not come back
+  // as "1,000 Words".
+  const out = translate("de", "growth.pending.body", { title: "1000 Words", count: 1000 });
+  assert.match(out, /1000 Words/);
+  assert.match(out, /1\.000/);
+});
+
+test("a hole with no variable for it is left as it was written", () => {
+  // Better a visible `{count}` than a silent gap: one is a missing argument,
+  // the other looks like the sentence was always that way.
+  assert.match(translate("en", "upload.charCount", { other: 1 }), /\{n\}/);
+  // And a sentence asked for with no variables at all is still the sentence.
+  assert.equal(translate("en", "upload.charCount"), "{n} characters");
+});
+
+test("a number that isn't one leaves a gap rather than the word NaN", () => {
+  // xp arrives from arithmetic on a nullable column. "NaN characters" is worse
+  // than a space, and it reaches the student either way.
+  assert.doesNotMatch(translate("en", "upload.charCount", { n: Number.NaN }), /NaN/);
+});
+
+test("a real German sentence gets German numbers, not just a German-looking one", async () => {
+  // The rest of these read English wording with German grouping, because only
+  // English is bundled eagerly and nothing in a test process ever loads the
+  // other eight. That is the fallback path, and passing on it alone would say
+  // nothing about the path a German student is actually on.
+  //
+  // (`translate` uses the locale it was handed rather than the dictionary's,
+  // deliberately: the reader is still the person the sentence is printed for
+  // even on the fallback, so the numbers in it are still theirs. Key parity is
+  // enforced by tests/i18n.test.ts, so that only ever applies mid-load.)
+  await loadDictionary("de");
+  const real = translate("de", "upload.charCount", { n: 48210 });
+  assert.doesNotMatch(real, /characters/, "German never loaded — this proves nothing");
+  assert.match(real, /48\.210/);
+});
+
+test("no screen formats a number before handing it to a translation", () => {
+  // Now that the resolver does it, a `formatNumber` inside a `t()` call is a
+  // call site carrying a rule that moved. Leaving them would say the rule is
+  // still the caller's, which is exactly how forty of them came to be missing.
+  for (const [rel, code] of screenSources()) {
+    for (const args of tCallArgs(withoutComments(code))) {
+      assert.ok(
+        !args.includes("formatNumber("),
+        `${rel} formats a number before passing it to t(): ${args.slice(0, 90)}`,
+      );
+    }
+  }
+});
+
+test("the numbers a student accumulates are printed in their language", () => {
+  // These never went through `t()` at all — bare `{xp}` and `{stat.value}` in
+  // JSX, which no amount of work in the resolver can reach. Written as the
+  // shapes that must be *gone*, because "somewhere in this file there is a
+  // formatNumber" is satisfied by whichever call site is still correct.
+  const raw: [string, RegExp[]][] = [
+    ["app/knowledge/page.tsx", [/\{stat\.value\}/, /\{xp\} \//, /\?\? xp\} XP/]],
+    ["app/profile/page.tsx", [/<span>\{xp\} XP<\/span>/, /value: totalCards,/, /value: packs,/, /\$\{streak\}/]],
+    ["app/dashboard/page.tsx", [/\{streak\} <span/, /value: totalCards \}/, /value: masteredCount \}/, /\{sharedPacks\.length\}\n/]],
+    ["app/signed-in-home.tsx", [/^\s*\{streak\}$/m]],
+  ];
+  for (const [rel, patterns] of raw) {
+    const code = withoutComments(src(rel));
+    for (const p of patterns) {
+      assert.doesNotMatch(code, p, `${rel} prints a raw number: ${p}`);
+    }
+    assert.match(code, /formatNumber\(locale, /, `${rel} formats nothing at all`);
+  }
+});
+
+test("the upload progress line is translated like the rest of the panel", () => {
+  // It read "12 steps · 40 concepts · 60 cards so far", in English, in the
+  // middle of a panel that is otherwise fully translated — and it is on screen
+  // for the entire wait a student came to the app for.
+  const code = withoutComments(src("app/upload/page.tsx"));
+  assert.doesNotMatch(code, /cards so far/, "the streaming counts are still hardcoded English");
+  assert.match(code, /t\("upload\.streamCounts"/, "nothing translates the streaming counts");
+});
+
+// ── Sizes ──────────────────────────────────────────────────────────────────
+
+test("a file size uses the decimal mark the reader writes", () => {
+  // `toFixed` writes a full stop in every language. Most of Europe reads one
+  // as a thousands separator.
+  assert.equal(formatMb("en", 4_500_000), "4.3 MB");
+  assert.equal(formatMb("de", 4_500_000), "4,3 MB");
+  assert.equal(formatMb("fr", 4_500_000), "4,3 MB");
+});
+
+test("a size always keeps its one decimal, even on a round number", () => {
+  // Intl drops trailing zeros unless told not to, and "4 MB" next to "4.5 MB"
+  // in a list of files reads as two different kinds of measurement.
+  assert.equal(formatMb("en", 4 * 1024 * 1024), "4.0 MB");
+});
+
+test("the size a student is shown never prints equal to the cap they are shown", () => {
+  // One byte over: rounding both to nearest produced "that file is 4.3 MB and
+  // the limit is 4.3 MB", the app refusing something it had just allowed.
+  const over = MAX_UPLOAD_BYTES + 1;
+  assert.notEqual(formatMb("en", over, "up"), formatMb("en", MAX_UPLOAD_BYTES, "down"));
+  assert.equal(formatMb("en", over, "up"), "4.3 MB");
+  assert.equal(formatMb("en", MAX_UPLOAD_BYTES, "down"), "4.2 MB");
+
+  // Through the function the screens actually call, because which way each of
+  // the two numbers rounds is the whole point and only this reads them together.
+  const files = (...sizes: number[]) => sizes.map((size) => ({ size }) as File);
+  assert.equal(overUploadLimit(files(MAX_UPLOAD_BYTES), "en"), null);
+  assert.equal(overUploadLimit(files(1_000_000, 1_000_000), "en"), null);
+  assert.deepEqual(overUploadLimit(files(over), "en"), { size: "4.3 MB", limit: "4.2 MB" });
+  assert.deepEqual(overUploadLimit(files(3_000_000, 3_000_000), "en"), {
+    size: "5.8 MB",
+    limit: "4.2 MB",
+  });
+  assert.deepEqual(overUploadLimit(files(over), "de"), { size: "4,3 MB", limit: "4,2 MB" });
+});
+
+test("a size is measured against the same locale the sentence around it uses", () => {
+  const code = withoutComments(src("app/upload/page.tsx"));
+  assert.doesNotMatch(code, /\.toFixed\(/, "a size is still formatted with toFixed");
+  assert.match(code, /overUploadLimit\(chosen, locale\)/, "the too-big message ignores the locale");
+});
+
+test("asking for decimals doesn't change what the next caller gets", () => {
+  // The formatters are cached, and options are half of what makes one. A key
+  // that ignored them would hand every later call whatever the first one asked
+  // for — one file size would silently re-format every count on the page.
+  assert.equal(formatNumber("en", 4.25, { minimumFractionDigits: 2 }), "4.25");
+  assert.equal(formatNumber("en", 1234), "1,234");
+  assert.equal(formatNumber("en", 1234.5678, { maximumFractionDigits: 1 }), "1,234.6");
+  assert.equal(formatNumber("en", 1234.5678), "1,234.568");
 });

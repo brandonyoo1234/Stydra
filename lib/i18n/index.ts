@@ -1,6 +1,7 @@
 // i18n resolver: pick a dictionary for a locale and resolve dot-path keys.
 import en, { type Dictionary } from "./dictionaries/en";
 import { DEFAULT_LOCALE, type Locale } from "./config";
+import { formatNumber } from "./format";
 
 export * from "./config";
 export * from "./format";
@@ -79,11 +80,33 @@ function resolvePath(obj: unknown, path: string): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-function interpolate(template: string, vars?: Record<string, string | number>): string {
+/**
+ * Fill the `{name}` holes, printing numbers the way the reader writes them.
+ *
+ * This was `String(vars[name])`, which is to say English digits and English
+ * grouping for all nine languages: forty-six `{count}` keys, plus every xp,
+ * streak, achievement goal and character count in the app, printed 10000 to a
+ * German reader who writes it 10.000. The locale was already an argument to
+ * `translate` — it just never reached the one place in this file that turns a
+ * value into text.
+ *
+ * Here rather than at the call sites, deliberately. A caller who has to
+ * remember `formatNumber(locale, n)` is a caller who will forget, and the
+ * forgetting is invisible: the sentence still renders, still in the right
+ * language, with one number in the wrong one. Ten call sites remembered and
+ * forty-odd didn't, which is the ratio you get from a rule nothing enforces.
+ */
+function interpolate(
+  locale: Locale,
+  template: string,
+  vars?: Record<string, string | number>,
+): string {
   if (!vars) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name) =>
-    name in vars ? String(vars[name]) : match,
-  );
+  return template.replace(/\{(\w+)\}/g, (match, name) => {
+    if (!(name in vars)) return match;
+    const value = vars[name];
+    return typeof value === "number" ? formatNumber(locale, value) : value;
+  });
 }
 
 /**
@@ -101,5 +124,8 @@ export function translate(
     resolvePath(dict, key) ??
     resolvePath(getDictionary(DEFAULT_LOCALE), key) ??
     key;
-  return interpolate(value, vars);
+  // `locale`, not the locale the sentence came from: when a key is missing and
+  // this falls back to English, the reader is still the person it is being
+  // printed for, and the numbers in it are still theirs.
+  return interpolate(locale, value, vars);
 }

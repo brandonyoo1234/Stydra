@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { localDateKey } from "@/lib/dates";
-import { formatDate, formatMonthShort, formatNumber } from "@/lib/i18n";
+import { formatDate, formatMonthShort } from "@/lib/i18n";
 import { useI18n } from "@/app/language-provider";
 
 /**
@@ -86,8 +86,8 @@ export function StudyHeatmap({
         className="inline-flex flex-col gap-1 min-w-full"
         role="img"
         aria-label={t("common.heatmapLabel", {
-          weeks: formatNumber(locale, weeks),
-          count: formatNumber(locale, studiedShown),
+          weeks,
+          count: studiedShown,
         })}
       >
         {/* Month labels */}

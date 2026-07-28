@@ -1,3 +1,6 @@
+import { formatNumber } from "@/lib/i18n/format";
+import type { Locale } from "@/lib/i18n/config";
+
 /**
  * The real ceiling on anything the browser POSTs to an /api route.
  *
@@ -44,10 +47,20 @@ export function totalBytes(files: File[]): number {
  * so the two can never print equal, and a student who trims to the stated cap
  * is always under the real one.
  */
-export function formatMb(bytes: number, round: "up" | "down" | "near" = "near"): string {
+export function formatMb(
+  locale: Locale,
+  bytes: number,
+  round: "up" | "down" | "near" = "near",
+): string {
   const mb = bytes / 1024 / 1024;
   const fn = round === "up" ? Math.ceil : round === "down" ? Math.floor : Math.round;
-  return `${(fn(mb * 10) / 10).toFixed(1)} MB`;
+  // `toFixed` writes a full stop whatever the reader's language. Most of Europe
+  // writes 4,2 MB, and a decimal point reads there the way a thousands
+  // separator reads here.
+  return `${formatNumber(locale, fn(mb * 10) / 10, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })} MB`;
 }
 
 /**
@@ -55,8 +68,14 @@ export function formatMb(bytes: number, round: "up" | "down" | "near" = "near"):
  * do the wording, because the copy differs between one document and a batch of
  * photos and both have to be translatable.
  */
-export function overUploadLimit(files: File[]): { size: string; limit: string } | null {
+export function overUploadLimit(
+  files: File[],
+  locale: Locale,
+): { size: string; limit: string } | null {
   const total = totalBytes(files);
   if (total <= MAX_UPLOAD_BYTES) return null;
-  return { size: formatMb(total, "up"), limit: formatMb(MAX_UPLOAD_BYTES, "down") };
+  return {
+    size: formatMb(locale, total, "up"),
+    limit: formatMb(locale, MAX_UPLOAD_BYTES, "down"),
+  };
 }
