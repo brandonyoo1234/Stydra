@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import UpgradeWall from "@/components/UpgradeWall";
+import PlanUnknown from "@/components/PlanUnknown";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
@@ -44,6 +45,13 @@ export default function FriendsPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [tab, setTab] = useState<"friends" | "requests" | "search">("friends");
   const [plan, setPlan] = useState<string | null>(null);
+  // Distinct from `loadFailed`, which is about the friend list. This one is
+  // about whether the viewer is allowed to see a friend list at all.
+  const [planFailed, setPlanFailed] = useState(false);
+  // Bumped by the retry on that failure — the friend list has its own retry,
+  // which calls loadFriends directly, but that never runs while the plan is
+  // unknown because the read below returns before it.
+  const [reloadKey, setReloadKey] = useState(0);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
 
@@ -53,13 +61,19 @@ export default function FriendsPage() {
       if (!userData.user) return;
       setUserId(userData.user.id);
 
-      setPlan((await readPlan(supabase, userData.user.id)) ?? "free");
+      // Null is "the read failed", not "this account is free". Everything on
+      // this screen is behind a Pro wall, and that wall offers to sell Pro —
+      // to somebody who may already have it. Stay unknown and offer a retry.
+      const userPlan = await readPlan(supabase, userData.user.id);
+      setPlanFailed(userPlan === null);
+      if (userPlan === null) return;
+      setPlan(userPlan);
 
       await loadFriends(userData.user.id);
       setLoading(false);
     }
     load();
-  }, []);
+  }, [reloadKey]);
 
   async function loadFriends(uid: string) {
     // Only the four columns this page reads, like every other list read here.
@@ -217,9 +231,7 @@ export default function FriendsPage() {
   };
 
   if (plan === null) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
-      <p className="text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>
-    </div>
+    <PlanUnknown failed={planFailed} onRetry={() => setReloadKey((k) => k + 1)} />
   );
 
   return (

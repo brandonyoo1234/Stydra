@@ -316,6 +316,12 @@ function useAITutor() {
       // and it survives whatever the render condition becomes later.
       // Not .single() — that reads a duplicated profile as no profile, which
       // here would refuse a paying subscriber the tutor they pay for.
+      //
+      // `=== "free"` rather than `!== "pro"`: readPlan answers null when the
+      // read failed, and refusing on that would leave a subscriber with a
+      // tutor that knows none of their material. Letting it through costs
+      // nothing, because a failed read also leaves the shell's own plan below
+      // at "free" — so the tutor these packs feed isn't reachable anyway.
       if ((await readPlan(supabase, userData.user.id)) === "free") return;
       const { data, error } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
       // supabase-js reports a failed read in `error` rather than by throwing,
@@ -844,7 +850,14 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       setAuth(user ? "in" : "out");
       setUserId(user?.id ?? null);
       if (user) {
-        setPlan((await readPlan(supabase, user.id)) ?? "free");
+        // The one place a free default is the right one: this is chrome, and
+        // hiding a tab is a smaller wrong than showing a locked one. But it is
+        // the *initial* value that says so — writing a failed read in as free
+        // is a different claim, and it would take the tutor and the sidebar
+        // away from a subscriber until they reloaded. Leave it; usePlanRefresh
+        // above re-reads on the next tab switch.
+        const p = await readPlan(supabase, user.id);
+        if (p) setPlan(p);
       }
       // Signing out, or a refresh token that expired while a tab sat open, has
       // to move the gate too — otherwise the shell keeps showing Pro chrome to

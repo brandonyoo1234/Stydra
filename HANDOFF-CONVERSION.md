@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **165 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **166 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1258 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1267 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -29,7 +29,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 165 commits are
+## What the 166 commits are
 
 Roughly, and in the order they landed:
 
@@ -246,6 +246,23 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **A dropped request showed the upgrade wall to people who had already paid.**
+  `readPlan` answers null for exactly one thing — the query failed — and its own
+  docblock has always said callers must treat that as "unknown", never as
+  "free". All six callers wrote `?? "free"` anyway. So a timeout on the four
+  screens that put their whole body behind a plan check produced the upgrade
+  wall, with a live checkout button on it, in front of a subscriber: `/deepdive`
+  and `/friends` offered Pro to a Pro subscriber, `/podcast` offered Max to a
+  Max one, `/voice-tutor` showed the Pro pitch — and it started at "free", so
+  every subscriber saw that pitch flash on every visit — and `/upload` told a
+  Pro account with three packs this month that it had used up free packs it
+  doesn't have. The cheap outcome is a confused student; the expensive one is a
+  second subscription to the plan they already pay for. The plan now stays
+  unknown until an answer arrives, and a new `PlanUnknown` stands in its place
+  with a retry, because the alternative for somebody staring at a wall they
+  already own is to buy it again. `/upload` lets the request through instead and
+  the server decides — `enforcePlanQuota` has the service role and is what
+  actually refuses.
 - **Both paywalls sent a subscriber to a form instead of their own account.**
   A student who already pays doesn't go through checkout to change tiers — a
   second checkout charges them twice for overlapping months — so they go to
@@ -530,7 +547,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1258 tests, `npm test`) where there wasn't one.
+There is a test suite now (1267 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -565,7 +582,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 165 commits sit on
+This is the gate everything else is behind. 166 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

@@ -20,6 +20,7 @@ import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
+import PlanUnknown from "@/components/PlanUnknown";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -201,7 +202,12 @@ function VoiceTutorInner() {
   // session, and a banner across it would interrupt something in progress.
   const [packsFailed, setPacksFailed] = useState(false);
   const [selectedPackId, setSelectedPackId] = useState<number | null>(urlPackId ? Number(urlPackId) : null);
-  const [plan, setPlan] = useState("free");
+  // Null until the read answers. It used to start at "free", so every Pro
+  // subscriber got the "upgrade to Pro" pitch for the length of an auth round
+  // trip, on every visit — and a failed read left them there for good.
+  const [plan, setPlan] = useState<string | null>(null);
+  const [planFailed, setPlanFailed] = useState(false);
+  const [planKey, setPlanKey] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
@@ -286,7 +292,12 @@ function VoiceTutorInner() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.replace("/auth"); return; }
       setUserId(data.user.id);
-      const p = (await readPlan(supabase, data.user.id)) ?? "free";
+      // Null is "the read failed", not "this account is free" — see the state
+      // above. The pitch this screen shows a free account is the wrong answer
+      // for a subscriber, and it has no retry on it.
+      const p = await readPlan(supabase, data.user.id);
+      setPlanFailed(p === null);
+      if (p === null) return;
       setPlan(p);
       if (p === "free") return;
       const { data: packsData, error: packsError } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", data.user.id).order("created_at", { ascending: false });
@@ -300,7 +311,7 @@ function VoiceTutorInner() {
       }
       setPacks(coerceStoredPacks(packsData));
     });
-  }, [router]);
+  }, [router, planKey]);
 
   const selectedPack = packs.find((p) => p.id === selectedPackId) ?? null;
   // `selectedPack` is derived, so it gets a fresh identity on every render.
@@ -482,6 +493,10 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       toggleSession();
     }
   }, [active, phase, toggleSession, startListening]);
+
+  if (plan === null) {
+    return <PlanUnknown failed={planFailed} onRetry={() => setPlanKey((k) => k + 1)} />;
+  }
 
   if (plan === "free") {
     return (

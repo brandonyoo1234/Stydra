@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
+import PlanUnknown from "@/components/PlanUnknown";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
@@ -48,6 +49,9 @@ export default function PodcastPage() {
   // a podcast from, and a failed usage count reads as 0 of 7 used — so a Max
   // subscriber starts a generation the server has already decided to refuse.
   const [loadFailed, setLoadFailed] = useState(false);
+  // Read before `loadFailed` and shown instead of it: that banner lives inside
+  // the Max-only main, so while the plan is unknown it is unreachable.
+  const [planFailed, setPlanFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   // The script comes back in the student's language, so it has to be read by a
@@ -87,8 +91,13 @@ export default function PodcastPage() {
       // Both columns in one read. `plan` is in the list because readProfile
       // resolves duplicate rows by plan rank, and without it the portal URL
       // could come off whichever row PostgREST happened to return first.
-      const { row: profile } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
+      const { row: profile, error: profileError } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
         supabase, userData.user.id, "plan, customer_portal_url");
+      // A null row with a null error is a real account with no profile yet, and
+      // that is a free account. An error is not: this screen is behind the Max
+      // wall, and the wall it would put in front of a Max subscriber sells Max.
+      setPlanFailed(profileError !== null);
+      if (profileError) return;
       setPlan(profile?.plan ?? "free");
       setPortalUrl(profile?.customer_portal_url ?? null);
 
@@ -215,9 +224,7 @@ export default function PodcastPage() {
   }
 
   if (plan === null) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
-      <p className="text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>
-    </div>
+    <PlanUnknown failed={planFailed} onRetry={() => setReloadKey((k) => k + 1)} />
   );
 
   return (

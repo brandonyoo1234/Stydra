@@ -257,7 +257,7 @@ function UploadForm() {
     // app most likely to be a purchase was the one least able to be credited.
     if (uid && uid !== userId) setUserId(uid);
     if (uid) {
-      const userPlan = (await readPlan(supabase, uid)) ?? "free";
+      const userPlan = await readPlan(supabase, uid);
 
       // Count generations this month from api_usage (not current packs), so the
       // quota can't be reset by deleting packs — matches the server's check.
@@ -274,6 +274,14 @@ function UploadForm() {
 
       // Only the free plan has a visible pack cap now — Pro and Max are
       // unlimited, guarded server-side by the fair-use caps in lib/rate-limit.
+      //
+      // `=== "free"` and not `!== "pro" && !== "max"`, because readPlan answers
+      // null when the read failed. This check is a courtesy that saves a
+      // round trip; enforcePlanQuota in lib/rate-limit.ts is what actually
+      // refuses, with the service role and no client to lie to it. So an
+      // unknown plan goes to the server and the server decides — guessing
+      // "free" here would tell a subscriber they had run out of free packs
+      // they don't have, and hand them an upgrade button for their own plan.
       if (userPlan === "free" && used >= 3) {
         setError(t("upload.errQuotaFree"));
         setQuota("free");

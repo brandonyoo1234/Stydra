@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
+import PlanUnknown from "@/components/PlanUnknown";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
@@ -50,6 +51,9 @@ export default function DeepDivePage() {
   // offer "Deep dive →" for articles they already have — spending a Pro
   // generation to rewrite one. Neither is worth showing, so neither is.
   const [loadFailed, setLoadFailed] = useState(false);
+  // Separate from `loadFailed`, and read before it: the two reads above only
+  // run once this one has said the viewer is allowed to see them.
+  const [planFailed, setPlanFailed] = useState(false);
 
   // Bumped by Retry. Keeping the loader inside the effect is what lets it stay
   // a plain dependency-free mount effect; a useCallback hoisted out of it trips
@@ -64,7 +68,14 @@ export default function DeepDivePage() {
       if (!userData.user) return;
       setUserId(userData.user.id);
 
-      setPlan((await readPlan(supabase, userData.user.id)) ?? "free");
+      // Null is "the read failed", not "this account is free" — and this
+      // screen's entire body is behind a Pro wall, so writing the failure in
+      // as free shows a subscriber the wall for what they already bought,
+      // with a live checkout button on it. Stay unknown and offer a retry.
+      const userPlan = await readPlan(supabase, userData.user.id);
+      setPlanFailed(userPlan === null);
+      if (userPlan === null) return;
+      setPlan(userPlan);
 
       setLoadFailed(false);
       // Not select("*"): the pack picker needs a title and a card count, not
@@ -206,9 +217,7 @@ export default function DeepDivePage() {
   }
 
   if (plan === null) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
-      <p className="text-sm" style={{ color: S.muted }}>{t("deepdive.loading")}</p>
-    </div>
+    <PlanUnknown failed={planFailed} onRetry={() => setReloadKey((k) => k + 1)} loadingText={t("deepdive.loading")} />
   );
 
   return (
