@@ -16,7 +16,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
-import { savePendingPack } from "@/lib/pending-pack";
+import { savePendingPack, clearPendingPack } from "@/lib/pending-pack";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
@@ -138,6 +138,13 @@ export default function TryPage() {
     setOfferAccount(false);
     setCards([]);
     setTitle("");
+    // The pack that was on screen is being replaced, so it stops being what
+    // /claim should save. A run that succeeds overwrites the stash anyway; this
+    // is for the run that doesn't. Without it, a second attempt that hits the
+    // daily cap or an outage shows a signup panel offering to keep "your pack"
+    // while the only pack in storage is the one they just discarded — they
+    // create an account and are handed the wrong material.
+    clearPendingPack();
     setStreaming(true);
 
     /**
@@ -428,6 +435,12 @@ export default function TryPage() {
                       setCards([]);
                       setTitle("");
                       setNotes("");
+                      // "Try again" is the one control on this page that means
+                      // "not this one". Leaving it stashed lets the banner on
+                      // every other page go on nagging about a pack they
+                      // rejected, and hands it to /claim if they sign up
+                      // without generating a second one.
+                      clearPendingPack();
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                     className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"

@@ -247,3 +247,41 @@ test("the claim tab says what it is doing", () => {
   assert.ok(!/username/i.test(meta), "the /claim tab title is /onboarding's");
   assert.match(meta, /title: "Saving your pack"/);
 });
+
+test("a pack the visitor rejected is not the pack they get handed", () => {
+  // "Try again" is the one control on /try that means "not this one". It
+  // cleared the screen and left the stash, so the pack survived the rejection:
+  // the recovery banner went on nagging about it from every other page, and a
+  // visitor who signed up without generating a replacement had it inserted into
+  // their brand-new account as the first thing they ever saw.
+  const page = src("app/try/page.tsx");
+  const again = page.indexOf('t("growth.try.again")');
+  assert.ok(again > 0, "the Try again button moved");
+  // Its handler sits above its label; take the block between the previous
+  // onClick and the label rather than guessing at line offsets.
+  const handler = page.slice(page.lastIndexOf("onClick={", again), again);
+  assert.match(handler, /clearPendingPack\(\)/, "Try again keeps the pack it just discarded");
+  assert.match(handler, /setCards\(\[\]\)/, "the block found isn't the Try again handler");
+});
+
+test("a second attempt that fails doesn't offer the first attempt's pack", () => {
+  // runGenerate clears cards and title before it streams. A run that works
+  // overwrites the stash on its own; this is about the run that doesn't — the
+  // daily cap, an outage, a dropped stream. The signup panel that follows
+  // offers to keep "your pack", and without this the only pack in storage is
+  // the superseded one.
+  const page = src("app/try/page.tsx");
+  const reset = page.indexOf("setStreaming(true);");
+  assert.ok(reset > 0, "runGenerate's reset moved");
+  const block = page.slice(page.indexOf("setError(null);"), reset);
+  assert.match(block, /clearPendingPack\(\)/, "the stale pack outlives the run that replaced it");
+});
+
+test("the demo writes and clears through the same module", () => {
+  // Both halves of the rule live in lib/pending-pack.ts, which is where the
+  // seven-day bound and the coercion are. A page reaching past it to
+  // localStorage would be a second implementation of the same key.
+  const page = src("app/try/page.tsx");
+  assert.match(page, /import \{ savePendingPack, clearPendingPack \} from "@\/lib\/pending-pack";/);
+  assert.doesNotMatch(page, /localStorage/, "/try touches the key directly again");
+});
