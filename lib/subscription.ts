@@ -69,6 +69,30 @@ export function subscriptionUpdatedAt(raw: unknown): string | null {
   return new Date(ms).toISOString();
 }
 
+/**
+ * Which subscription this event is about.
+ *
+ * `updated_at` orders events within one subscription, and gets it wrong across
+ * two — a student who bought Max from an upgrade wall while still on Pro has
+ * two, and Pro's expiry then arrives with the later timestamp and cancels the
+ * plan Max is paying for. So the id travels with the write, and a downgrade
+ * from a subscription that isn't the one of record is refused. See
+ * db/plan-subscription.sql.
+ *
+ * Lemon Squeezy sends numeric ids as JSON:API `data.id`, a string. Anything
+ * else is null, which means "no ownership check" rather than "refuse": a
+ * payload we can't read the id from must not cost somebody their upgrade.
+ *
+ * The shape is checked because the value is interpolated into a PostgREST
+ * filter, where a comma or a quote ends it early. Wider than the digits Lemon
+ * Squeezy actually sends — this is here to keep the expression intact, not to
+ * predict their id format — and capped, because the filter goes in a URL.
+ */
+export function subscriptionRef(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  return /^[\w-]{1,64}$/.test(raw) ? raw : null;
+}
+
 export function planForSubscriptionEvent(
   event: string,
   status: string,

@@ -1,6 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { updateOrInsert } from "@/lib/upsert";
-import { planRank, type Plan } from "@/lib/plan";
+import { PLANS, planRank, type Plan } from "@/lib/plan";
 
 /**
  * Read a user's profile. The single sanctioned way to do it from the client.
@@ -143,12 +143,50 @@ export async function saveProfile(
  *  payload below have to agree, and a typo in either is silent. */
 export const PLAN_UPDATED_AT = "plan_updated_at";
 
+/** The column db/plan-subscription.sql adds, for the same reason. */
+export const PLAN_SUBSCRIPTION_ID = "plan_subscription_id";
+
 /**
  * PostgREST for a column that isn't there — 42703 from Postgres when it's named
  * in a filter, PGRST204 from the client's schema cache when it's in the payload.
- * Either one means db/plan-updated-at.sql hasn't been run on this database yet.
+ * Either one means one of the two migrations above hasn't been run yet.
  */
 const NO_SUCH_COLUMN = new Set(["42703", "PGRST204"]);
+
+/**
+ * "This event still owns the plan, or it isn't taking anything away."
+ *
+ * The watermark orders events inside one subscription and is exactly wrong
+ * across two. A student on Pro who buys Max from an upgrade wall has two, and
+ * cancelling the Pro one then sends an expiry whose timestamp is genuinely the
+ * newest thing on the row — so it passes the watermark and sets a Max customer
+ * to free. A Pro renewal does the same thing more quietly, demoting them a
+ * tier without anybody cancelling anything.
+ *
+ * So an event may lower the plan only when it comes from the subscription that
+ * granted it. Two deliberate escapes, both fail-open:
+ *
+ *   - A null id means we don't know which subscription this plan came from,
+ *     which is true of every row predating db/plan-subscription.sql and of any
+ *     plan set by hand. Refusing those would keep cancelled accounts paid-up
+ *     forever.
+ *   - An event that grants the same tier or a stronger one is never checked at
+ *     all, so an upgrade is never held back by the subscription it replaces —
+ *     and it takes over the record, which is what makes the next expiry from
+ *     the old one land on the right side of this.
+ *
+ * `plan` is the tier the event grants; the recorded plan is compared against
+ * the plans that tier is at least as strong as. A name planRank doesn't know
+ * ranks above max, so it is in no list and the check passes — a tier added
+ * above Max must not have its subscribers downgraded by this file's ignorance.
+ */
+function ownsOrRaises(subscriptionId: string, plan: string): string {
+  const notStronger = PLANS.filter((p) => planRank(p) <= planRank(plan));
+  return (
+    `${PLAN_SUBSCRIPTION_ID}.is.null,${PLAN_SUBSCRIPTION_ID}.eq."${subscriptionId}",` +
+    `plan.is.null,plan.in.(${notStronger.map((p) => `"${p}"`).join(",")})`
+  );
+}
 
 /**
  * Write a subscription's effect on a profile, unless something newer is already
@@ -164,35 +202,73 @@ const NO_SUCH_COLUMN = new Set(["42703", "PGRST204"]);
  * It is compared inside the UPDATE's filter, not read first and compared here,
  * so two deliveries racing can't both decide they're the newer one.
  *
- * `ungated` says the comparison didn't happen because the column doesn't exist
- * yet. The write still goes through — a deploy that reached production before
- * the SQL did must not start refusing purchases — and the caller logs it.
+ * `subscriptionId` is the subscription the event is about, and adds the second
+ * guard: an event from a different subscription may not lower the plan. See
+ * ownsOrRaises above and db/plan-subscription.sql.
+ *
+ * `ungated` and `unlinked` say which comparison didn't happen because its
+ * column doesn't exist yet. The write still goes through — a deploy that
+ * reached production before the SQL did must not start refusing purchases —
+ * and the caller logs which file to run. They are separate because the two
+ * migrations are, and telling somebody to run the one they already ran is how
+ * a warning gets ignored.
  */
 export async function saveProfileIfNewer(
   client: SupabaseClient,
   userId: string,
   fields: Record<string, unknown>,
-  at: string
-): Promise<{ error: PostgrestError | null; created: boolean; skipped: boolean; ungated: boolean }> {
+  at: string,
+  subscriptionId?: string | null
+): Promise<{
+  error: PostgrestError | null;
+  created: boolean;
+  skipped: boolean;
+  ungated: boolean;
+  unlinked: boolean;
+}> {
   // "nothing applied yet, or something older". A row whose watermark is null has
   // never had a subscription event written to it, and every event is newer than
   // that. `lt` and not `lte`: an event equal to the one already applied is the
   // re-delivery this exists to refuse.
-  const onlyIf = `${PLAN_UPDATED_AT}.is.null,${PLAN_UPDATED_AT}.lt."${at}"`;
+  const newer = `${PLAN_UPDATED_AT}.is.null,${PLAN_UPDATED_AT}.lt."${at}"`;
+
+  // Only when the write touches the plan. A payload that just refreshes the
+  // portal URL can't take a tier away, so there is nothing to own.
+  const owns =
+    subscriptionId && typeof fields.plan === "string"
+      ? ownsOrRaises(subscriptionId, fields.plan)
+      : null;
+
+  let unlinked = false;
+  if (owns) {
+    const linked = await updateOrInsert(
+      client,
+      "profiles",
+      { user_id: userId },
+      { ...fields, [PLAN_UPDATED_AT]: at, [PLAN_SUBSCRIPTION_ID]: subscriptionId },
+      [newer, owns]
+    );
+    if (!linked.error || !NO_SUCH_COLUMN.has(linked.error.code)) {
+      return { ...linked, ungated: false, unlinked: false };
+    }
+    // The column isn't there. Nothing was written — a statement naming a column
+    // that doesn't exist fails whole — so fall through to the watermark alone.
+    unlinked = true;
+  }
 
   const guarded = await updateOrInsert(
     client,
     "profiles",
     { user_id: userId },
     { ...fields, [PLAN_UPDATED_AT]: at },
-    onlyIf
+    [newer]
   );
   if (!guarded.error || !NO_SUCH_COLUMN.has(guarded.error.code)) {
-    return { ...guarded, ungated: false };
+    return { ...guarded, ungated: false, unlinked };
   }
 
   const plain = await saveProfile(client, userId, fields);
-  return { ...plain, skipped: false, ungated: true };
+  return { ...plain, skipped: false, ungated: true, unlinked };
 }
 
 /**

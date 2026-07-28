@@ -194,7 +194,7 @@ test("every other profile write still writes unconditionally", async () => {
 test("the webhook orders deliveries by the subscription, not by arrival", () => {
   const code = src(ROUTE);
   assert.match(code, /subscriptionUpdatedAt\(payload\.data\?\.attributes\?\.updated_at\)/);
-  assert.match(code, /saveProfileIfNewer\(admin, userId, fields, changedAt\)/);
+  assert.match(code, /saveProfileIfNewer\(admin, userId, fields, changedAt, subscription\)/);
 });
 
 test("a stale delivery is answered 200, not retried forever", () => {
@@ -215,10 +215,8 @@ test("what the ordering check couldn't do is written down where it happened", ()
   // Sliced to the branch, because the comment at the top of the file names the
   // migration too — and a comment is not what somebody reading a production log
   // at 2am has in front of them.
-  const missing = code.slice(
-    code.indexOf("if (ungated)"),
-    code.indexOf("return NextResponse.json({ ok: true, plan: newPlan })"),
-  );
+  const missing = code.slice(code.indexOf("if (ungated)"), code.indexOf("if (unlinked)"));
   assert.notEqual(missing.length, 0, "nothing acts on the ungated result");
   assert.match(missing, /db\/plan-updated-at\.sql/, "the warning doesn't say which file to run");
+  assert.doesNotMatch(missing, /db\/plan-subscription\.sql/, "that one is a different column");
 });

@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **163 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **164 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1225 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1248 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -18,17 +18,18 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 | **2** | Run [`db/invite-tokens.sql`](db/invite-tokens.sql) | 🔒 Security. Every invite token in the project is readable by anyone holding the publishable key, which ships inside the JS bundle. **Run after the deploy, not before.** |
 | **3** | Run [`db/profiles-unique.sql`](db/profiles-unique.sql) | ❗ Money. A duplicate profile row silently voids a paid subscription — the webhook 500s, the retry 500s, and the customer paid for nothing |
 | **4** | Run [`db/plan-updated-at.sql`](db/plan-updated-at.sql) | ❗ Money. A Lemon Squeezy delivery that failed is retried with the *original* payload, so an expiry can land after the resubscription that replaced it and set a paying customer to free. This column is what lets the webhook refuse it |
-| **5** | Click through Google sign-in once | The button goes live with this deploy (flag confirmed `true` in Production). Nobody has ever completed the flow end to end |
-| **6** | Delete the unused older Google OAuth client secret (`****WahB`) | Housekeeping. Two secrets exist for one client; the spare is just a second key that can leak |
-| **7** | Run [`db/feedback.sql`](db/feedback.sql) | ➕ Confirms the one channel students have when something breaks actually accepts a write. The table exists but its insert policy was never written down — if it's wrong, every bug report and refund request fails and you never hear about it |
-| **8** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug |
+| **5** | Run [`db/plan-subscription.sql`](db/plan-subscription.sql) | ❗ Money. Buying Max from an upgrade wall while still on Pro creates a *second* subscription. Cancelling the Pro one then sends an expiry whose timestamp is genuinely the newest thing on the row — so it passes the watermark in (4) and sets a Max customer to free. This column is what tells the two subscriptions apart |
+| **6** | Click through Google sign-in once | The button goes live with this deploy (flag confirmed `true` in Production). Nobody has ever completed the flow end to end |
+| **7** | Delete the unused older Google OAuth client secret (`****WahB`) | Housekeeping. Two secrets exist for one client; the spare is just a second key that can leak |
+| **8** | Run [`db/feedback.sql`](db/feedback.sql) | ➕ Confirms the one channel students have when something breaks actually accepts a write. The table exists but its insert policy was never written down — if it's wrong, every bug report and refund request fails and you never hear about it |
+| **9** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug |
 
 Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
 
 ---
 
-## What the 163 commits are
+## What the 164 commits are
 
 Roughly, and in the order they landed:
 
@@ -245,6 +246,28 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **One subscription expiring cancelled the plan another one was paying for.**
+  The watermark above applies subscription events in the order the subscription
+  changed rather than the order they arrived, which is right for one
+  subscription and exactly wrong for two — and a student on Pro who buys Max
+  from an upgrade wall has two, because a fresh checkout is a fresh
+  subscription. Cancel the Pro one, wait out its grace period, and its expiry
+  arrives carrying a timestamp genuinely newer than anything on the row. It
+  passed the watermark and set a Max customer to free, and nothing corrected it
+  until the Max subscription renewed weeks later. A Pro *renewal* did the same
+  thing more quietly, demoting them a tier with nobody having cancelled
+  anything. Time can't tell those apart because time isn't what's wrong: the
+  event is about a subscription that no longer pays for the account. The id now
+  travels with the write, and an event may lower the plan only when it comes
+  from the subscription that granted it. Two things fail open on purpose — an
+  event granting the same tier or better is never checked at all, so an upgrade
+  is never stuck behind the subscription it replaces, and a row that doesn't
+  know which subscription paid still lets a downgrade through, since refusing
+  those would keep cancelled accounts paid-up forever. The two conditions are
+  separate `or=` parameters rather than one merged expression, because PostgREST
+  ANDs its query parameters and folding them together would have turned the
+  watermark into something a stale event could satisfy by merely owning the
+  plan.
 - **A bad checkout id looked exactly like a database outage.**
   The webhook identifies the buyer from the `user_id` our own checkout links
   attach, and that value goes to Supabase as a filter on a uuid column. If it
@@ -490,7 +513,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1225 tests, `npm test`) where there wasn't one.
+There is a test suite now (1248 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -525,7 +548,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 163 commits sit on
+This is the gate everything else is behind. 164 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
@@ -716,7 +739,60 @@ file — so deploying ahead of the SQL is safe, it just leaves the hole open.
 
 ---
 
-## 5 and 6. Google sign-in — ✅ CONFIGURED, ⏳ UNVERIFIED
+## 5. Run `db/plan-subscription.sql` in Supabase — ❗ MONEY
+
+**Why:** the watermark in (4) orders events *within one subscription*. It is
+exactly the wrong rule across two — and a student ends up with two by doing
+something completely ordinary:
+
+1. They are on Pro. Call it subscription A.
+2. They hit a Max feature and buy Max from the upgrade wall. That's a fresh
+   checkout, so Lemon Squeezy creates subscription B. B's event is the newest
+   thing on the row, so it applies: `plan = max`. Correct so far.
+3. They cancel Pro, because nobody wants to pay for two.
+4. A's grace period ends. `subscription_expired` arrives for A carrying a
+   timestamp genuinely *later* than B's creation — because it happened later.
+5. It clears the watermark, and a Max customer is set to free. Nothing corrects
+   it until B renews, weeks later.
+
+A renewal does the same thing more quietly. A merely renewing sends
+`subscription_updated`, active, Pro variant — and demotes a Max customer a tier
+without anyone having cancelled anything.
+
+Time can't tell those apart, because time isn't what's wrong: the event is about
+a subscription that is no longer the one paying for this account. So the column
+records *which* subscription granted the plan, and the webhook refuses an event
+from a different one when applying it would take the plan **down**. An event
+granting the same tier or better is never checked and takes over the record, so
+an upgrade is never stuck behind the subscription it's replacing.
+
+**Where:** Supabase dashboard → your project → **SQL Editor** → New query.
+
+**What:** paste [db/plan-subscription.sql](db/plan-subscription.sql) and Run.
+Idempotent and reversible — one nullable column, no data touched. Compacted, in
+case the editor re-indents it:
+
+```sql
+alter table profiles add column if not exists plan_subscription_id text;
+```
+
+**Verify:** the column exists, and starts out null everywhere.
+
+```sql
+select plan, plan_subscription_id, count(*) from profiles group by 1, 2;
+```
+
+Null means "we don't know which subscription this plan came from", which is true
+of every row today and of any plan you set by hand. Null lets a downgrade
+through on purpose — refusing one would keep cancelled accounts on a paid tier
+forever, and there's nothing to backfill from: the id was never stored.
+
+**If you don't run it:** nothing breaks. The webhook notices the column is
+missing, falls back to the watermark alone, and logs a line naming this file.
+
+---
+
+## 6 and 7. Google sign-in — ✅ CONFIGURED, ⏳ UNVERIFIED
 
 You enabled 2-Step Verification, created the OAuth client, and put the real
 client ID and secret into the Supabase Google provider. The secret was moved by
@@ -750,7 +826,7 @@ Site URL instead, and the pack they came for sits unclaimed until it expires.
 
 ---
 
-## 7. Run `db/feedback.sql` — ➕ WORTH IT
+## 8. Run `db/feedback.sql` — ➕ WORTH IT
 
 Same place, same method: paste [db/feedback.sql](db/feedback.sql) into the
 Supabase SQL editor and Run. Idempotent.
@@ -770,7 +846,7 @@ a user who is gone.
 
 ---
 
-## 8. Run `db/one-row-per-key.sql` — ➕ OPTIONAL
+## 9. Run `db/one-row-per-key.sql` — ➕ OPTIONAL
 
 Same idea as step 3, for the two smaller tables that also store one row per key
 with nothing in the schema saying so: `exam_dates` (one date per user per pack)

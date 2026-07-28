@@ -4,6 +4,17 @@ export type Plan = "free" | "pro" | "max";
 const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, max: 2 };
 
 /**
+ * Every plan name, weakest first.
+ *
+ * The Lemon Squeezy webhook needs the set as well as the ordering: the filter
+ * that stops one subscription's expiry from cancelling another's plan asks the
+ * database whether the recorded plan is one of those this event is at least as
+ * strong as, and that list has to be enumerated. tests/plan-rank.test.ts holds
+ * it to PLAN_RANK so a tier added to one and not the other is caught.
+ */
+export const PLANS: readonly Plan[] = ["free", "pro", "max"];
+
+/**
  * How strong a plan name is.
  *
  * Used for two things, both of which turn on the same ordering: deciding

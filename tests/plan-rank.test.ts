@@ -8,11 +8,22 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planRank } from "../lib/plan";
+import { PLANS, planRank } from "../lib/plan";
 
 test("the three plans sort weakest to strongest", () => {
   assert.ok(planRank("free") < planRank("pro"));
   assert.ok(planRank("pro") < planRank("max"));
+});
+
+test("the list of plans and the ordering of them agree", () => {
+  // The webhook's ownership filter enumerates the plans an event is at least
+  // as strong as, so it needs the set as well as the order. A tier added to
+  // one and not the other would silently drop out of that filter — which fails
+  // open, so it would take somebody's plan away without an error anywhere.
+  assert.deepEqual([...PLANS].sort((a, b) => planRank(a) - planRank(b)), [...PLANS]);
+  for (const plan of PLANS) assert.ok(planRank(plan) < planRank("ultra"), plan);
+  assert.equal(new Set(PLANS).size, PLANS.length, "a plan is listed twice");
+  assert.deepEqual([...PLANS], ["free", "pro", "max"], "a tier was added without telling the webhook");
 });
 
 test("a plan name we don't know outranks max", () => {

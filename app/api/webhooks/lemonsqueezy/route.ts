@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
 import { saveProfile, saveProfileIfNewer } from "@/lib/profile";
-import { planForSubscriptionEvent, subscriptionUpdatedAt, type Plan } from "@/lib/subscription";
+import { planForSubscriptionEvent, subscriptionRef, subscriptionUpdatedAt, type Plan } from "@/lib/subscription";
 import { isUuid, forLog } from "@/lib/uuid";
 
 /**
@@ -30,6 +30,11 @@ import { isUuid, forLog } from "@/lib/uuid";
  * they arrive. A failed delivery is retried by re-sending the original payload,
  * so an expiry can land after the resubscription that replaced it and take away
  * a plan somebody is paying for. See db/plan-updated-at.sql.
+ *
+ * That order is right within one subscription and wrong across two, and a
+ * student who bought Max while still on Pro has two. So a downgrade also has to
+ * come from the subscription that granted the plan it is lowering. See
+ * db/plan-subscription.sql.
  */
 
 export async function POST(req: Request) {
@@ -50,7 +55,7 @@ export async function POST(req: Request) {
 
   let payload: {
     meta?: { event_name?: string; custom_data?: { user_id?: string } };
-    data?: { attributes?: { variant_name?: string; status?: string; user_email?: string; updated_at?: string; urls?: { customer_portal?: string } } };
+    data?: { id?: string; attributes?: { variant_name?: string; status?: string; user_email?: string; updated_at?: string; urls?: { customer_portal?: string } } };
   };
   try {
     payload = JSON.parse(rawBody);
@@ -66,6 +71,8 @@ export async function POST(req: Request) {
   const portalUrl = payload.data?.attributes?.urls?.customer_portal ?? null;
   // When the subscription changed, which is not when we heard about it.
   const changedAt = subscriptionUpdatedAt(payload.data?.attributes?.updated_at);
+  // And which subscription changed. A student can have two.
+  const subscription = subscriptionRef(payload.data?.id);
 
   const decision = planForSubscriptionEvent(event, status, variantName);
 
@@ -154,9 +161,9 @@ export async function POST(req: Request) {
   // `changedAt` there is nothing to order by, so the write goes through as it
   // always did — refusing it would leave somebody who just paid on free, which
   // is the worse of the two ways to be wrong.
-  const { error, created, skipped, ungated } = changedAt
-    ? await saveProfileIfNewer(admin, userId, fields, changedAt)
-    : { ...(await saveProfile(admin, userId, fields)), skipped: false, ungated: false };
+  const { error, created, skipped, ungated, unlinked } = changedAt
+    ? await saveProfileIfNewer(admin, userId, fields, changedAt, subscription)
+    : { ...(await saveProfile(admin, userId, fields)), skipped: false, ungated: false, unlinked: false };
 
   if (error) {
     console.error(`[ls-webhook] failed to set plan=${newPlan} for ${userId}: ${error.message}`);
@@ -165,10 +172,14 @@ export async function POST(req: Request) {
   }
 
   if (skipped) {
-    // A retry of a delivery that has since been overtaken, or a second copy of
-    // one already applied. 200, not 500: the delivery is handled, and retrying
-    // it would only produce this again.
-    console.log(`[ls-webhook] ${event}: user ${userId} — stale (${changedAt}), plan left as it is`);
+    // Either guard can be the one that refused: a retry of a delivery already
+    // overtaken, or an event from a subscription that no longer holds this
+    // plan — the Pro one expiring after they moved to Max. 200, not 500: the
+    // delivery is handled, and retrying it would only produce this again.
+    console.log(
+      `[ls-webhook] ${event}: user ${userId} — not applied (${changedAt}, subscription ` +
+        `${subscription ?? "unknown"}); something newer or stronger is already recorded`
+    );
     return NextResponse.json({ ok: true, stale: true, event });
   }
 
@@ -178,6 +189,13 @@ export async function POST(req: Request) {
   if (ungated) {
     console.warn("[ls-webhook] profiles.plan_updated_at is missing — run db/plan-updated-at.sql; " +
       "until then a retried delivery can overwrite a newer one");
+  }
+  if (unlinked) {
+    console.warn("[ls-webhook] profiles.plan_subscription_id is missing — run db/plan-subscription.sql; " +
+      "until then one subscription expiring can cancel a plan another one is paying for");
+  }
+  if (!subscription) {
+    console.warn(`[ls-webhook] ${event}: no subscription id in the payload — applied without an ownership check`);
   }
 
   console.log(`[ls-webhook] ${event}: user ${userId} → ${newPlan} (${created ? "created" : "updated"})`);
