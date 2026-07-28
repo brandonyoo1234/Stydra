@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
-import { getAuthHeaders } from "@/lib/supabase";
+import { getAuthHeaders, supabase } from "@/lib/supabase";
+import { useSingleFlight } from "@/lib/single-flight";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
@@ -41,8 +43,27 @@ function FlashcardItem({ question, answer }: Flashcard) {
   );
 }
 
+/**
+ * A shared pack, seen by the classmate it was sent to.
+ *
+ * Read the API route next door before changing this: the pack only ever
+ * reaches this page for a signed-in visitor, because packs are owner-only
+ * under RLS and /api/share answers an anonymous request with a 401 and a
+ * teaser. So the flashcards below are, without exception, being read by
+ * someone who already has an account — which is why every call to action on
+ * this page used to be wrong. All three said "Sign up free" and pointed at
+ * /auth, a page that has no signed-in redirect and would have shown them a
+ * sign-in form.
+ *
+ * The gate underneath promises "you can study this pack and build your own".
+ * Until `savePack` existed, signing in bought a wall of read-only flip cards:
+ * no quiz, no spaced repetition, nothing in the reader's account, and an
+ * empty dashboard the moment they closed the tab. This is the end of the one
+ * acquisition loop that costs nothing to run, and it terminated in a dead end.
+ */
 export default function SharePackView({ share_id }: { share_id: string }) {
   const { t } = useI18n();
+  const router = useRouter();
   const [pack, setPack] = useState<Pack | null>(null);
   // Set when the pack exists but the visitor isn't signed in
   const [gate, setGate] = useState<Gate | null>(null);
@@ -53,6 +74,13 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // a worse first impression than admitting the load failed.
   const [loadError, setLoadError] = useState(false);
   const [copied, setCopied] = useState<CopyState>("idle");
+  // null until the load settles. The nav's button says opposite things to a
+  // signed-in and a signed-out reader, and showing the wrong one for a frame
+  // on the page strangers meet this app through is worse than showing none.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [savedId, setSavedId] = useState<number | null>(null);
+  const [savingPack, setSavingPack] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -61,10 +89,18 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         // Packs are owner-only under RLS, so shared reads go through the API,
         // which returns the full pack to any signed-in user.
         const headers = await getAuthHeaders();
+        // A first guess, from the same session read that decides what we
+        // send. Both arms below correct it from what the route actually
+        // answered — a token can be present and expired, and the route is the
+        // only thing that knows.
+        setSignedIn(Boolean(headers.Authorization));
         const res = await fetch(`/api/share/${share_id}`, { headers });
         const r = await readApi<{ pack?: Pack; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
         if (r.ok && r.data.pack) {
           const p = r.data.pack;
+          // The route only hands the pack over to a verified user, so this is
+          // the answer settling what the request only guessed.
+          setSignedIn(true);
           setPack({ ...p, flashcards: coerceCards(p.flashcards) });
         }
         else if (!r.ok && r.status === 401) {
@@ -72,6 +108,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           // enough of the pack to make signing in worth it.
           const g = (r.body ?? {}) as { requiresAuth?: unknown; title?: unknown; cardCount?: unknown };
           if (g.requiresAuth) {
+            setSignedIn(false);
             setGate({
               title: typeof g.title === "string" ? g.title : "",
               cardCount: typeof g.cardCount === "number" ? g.cardCount : 0,
@@ -89,6 +126,73 @@ export default function SharePackView({ share_id }: { share_id: string }) {
     load();
   }, [share_id]);
 
+  /**
+   * Take a copy. This is the whole point of the page.
+   *
+   * The copy carries the title and the cards — exactly what this page shows.
+   * The study guide and key concepts of the original stay with the original:
+   * a share link renders its pack as flashcards, and quietly handing over
+   * material the sharer's own link never displayed gives away more than they
+   * chose to share. /claim does the same thing for the same reason, and
+   * /pack/[id] renders an empty guide without complaint.
+   *
+   * Saving twice across two visits makes two packs. Telling them apart would
+   * need a column recording where a pack came from, and a migration is not
+   * worth it to save a student from a duplicate they can delete — but within
+   * a visit the button turns into a link to the copy, so it takes going away
+   * and coming back.
+   */
+  async function runSavePack() {
+    if (!pack) return;
+    setSaveError(null);
+    setSavingPack(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user?.id;
+      if (!userId) {
+        // Read for long enough and the session can lapse underneath them.
+        // Back here afterwards, not to the dashboard — they came for this pack.
+        router.push(`/auth?redirect=${encodeURIComponent(`/share/${share_id}`)}`);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("packs")
+        .insert({
+          user_id: userId,
+          title: pack.title,
+          study_guide: [],
+          key_concepts: [],
+          flashcards: pack.flashcards,
+        })
+        .select("id")
+        .single();
+
+      if (error || !data) {
+        // Not error.message: PostgREST answers in English whoever is asking,
+        // and names our columns and policies while it does it.
+        console.error("[share] save failed:", error);
+        setSaveError(t("share.saveFailed"));
+        return;
+      }
+
+      setSavedId(data.id);
+      // Into the real study screen — quiz, spaced repetition, tutor. Landing
+      // back on the read-only copy would be the same dead end with one more
+      // row in the database.
+      router.push(`/pack/${data.id}`);
+    } catch (e) {
+      console.error("[share] save threw:", e);
+      setSaveError(t("share.saveFailed"));
+    } finally {
+      setSavingPack(false);
+    }
+  }
+
+  // One pack per click: `savingPack` is state and reads false for a frame
+  // after the first, which is long enough for a double tap on a phone.
+  const savePack = useSingleFlight(runSavePack);
+
   // The URL is in the address bar either way, so a failure here costs the
   // student a keystroke. Telling them it worked when it didn't costs them the
   // share — they paste something else into the chat and never find out.
@@ -104,10 +208,12 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           <NavLogo size={40} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/auth" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-          {t("share.signUpFree")}
-        </Link>
+        {signedIn !== null && (
+          <Link href={signedIn ? "/dashboard" : "/auth"} className="rounded-full px-4 py-2 text-sm font-medium transition"
+            style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+            {signedIn ? t("share.myDashboard") : t("share.signUpFree")}
+          </Link>
+        )}
       </nav>
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
@@ -185,15 +291,33 @@ export default function SharePackView({ share_id }: { share_id: string }) {
               </button>
             </div>
 
-            <div className="mt-4 rounded-2xl p-4 flex items-center justify-between"
+            <div className="mt-4 rounded-2xl p-4"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-              <p className="text-sm" style={{ color: S.accent }}>
-                {t("share.saveOwnPrompt")}
-              </p>
-              <Link href="/auth" className="rounded-full px-4 py-2 text-sm font-medium shrink-0 ml-4"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                {t("share.signUpFree")}
-              </Link>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm" style={{ color: S.accent }}>
+                  {t("share.saveIntro")}
+                </p>
+                {savedId === null ? (
+                  <button onClick={() => void savePack()} disabled={savingPack}
+                    className="btn-glow rounded-full px-4 py-2 text-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-60"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {savingPack ? t("common.saving") : t("share.saveToMyPacks")}
+                  </button>
+                ) : (
+                  <Link href={`/pack/${savedId}`} className="rounded-full px-4 py-2 text-sm shrink-0"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {t("share.openMyCopy")}
+                  </Link>
+                )}
+              </div>
+              {saveError && (
+                // Nothing moves focus when this appears, and the button it
+                // belongs to goes back to reading "Save to my packs" — without
+                // role="alert" a failed save is completely silent.
+                <p role="alert" className="mt-3 text-sm" style={{ color: "#F87171" }}>
+                  {saveError}
+                </p>
+              )}
             </div>
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -212,7 +336,8 @@ export default function SharePackView({ share_id }: { share_id: string }) {
               <p className="mt-1 text-sm" style={{ color: S.muted }}>
                 {t("share.ctaBody")}
               </p>
-              <Link href="/auth" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-semibold"
+              {/* /upload, not /auth: whoever is reading this is signed in. */}
+              <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-semibold"
                 style={{ background: S.primary, color: S.primaryDark }}>
                 {t("share.ctaButton")}
               </Link>
