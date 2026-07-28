@@ -86,6 +86,10 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
 
   // Not a key at all: the fallback salt for hashing an anonymous visitor's IP.
   "stydra-anon-try": "NOT_STORAGE",
+  // Nor these: the name a downloaded file lands under, and the tag inside it
+  // that says what kind of file it is. Nothing is stored in this browser.
+  "stydra-cards": "NOT_STORAGE",
+  "stydra-account-export": "NOT_STORAGE",
 };
 
 /** Every .ts/.tsx under app/, components/ and lib/, as { file, src }. */

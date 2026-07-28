@@ -16,12 +16,14 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { MIN_PASSWORD } from "@/lib/password";
+import { buildAccountExport } from "@/lib/account-export";
+import { downloadFile, exportFilename } from "@/lib/export";
 
 
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
@@ -52,6 +54,7 @@ export default function SettingsPage() {
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [savingReminders, setSavingReminders] = useState(false);
   const [remindersMsg, setRemindersMsg] = useState<string | null>(null);
+  const [exportState, setExportState] = useState<"idle" | "working" | "done" | "partial" | "failed">("idle");
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -273,6 +276,41 @@ export default function SettingsPage() {
   // second press writes a second copy of the leaving reason, and races the
   // first request to delete an account that is already half gone.
   const deleteAccount = useSingleFlight(runDeleteAccount);
+
+  // Also single-flight, for a duller reason: a second press while the first is
+  // still paging costs another few hundred rows over the wire and hands the
+  // browser a second copy of the same file.
+  const downloadData = useSingleFlight(runDownloadData);
+
+  async function runDownloadData() {
+    setExportState("working");
+    try {
+      // Read with the signed-in user's own client, so RLS decides what comes
+      // back rather than a service-role key this page has no business holding.
+      const { bundle, missing } = await buildAccountExport(
+        supabase,
+        { id: userId, email },
+        { username, plan, language: locale },
+      );
+      downloadFile(
+        JSON.stringify(bundle, null, 2),
+        exportFilename(`stydra-${username || "account"}-${bundle.exportedAt.slice(0, 10)}`, "json"),
+        "application/json",
+      );
+      // A copy handed over as "everything" while a table is quietly missing is
+      // the worst outcome here — it's the file someone keeps after deleting
+      // the account. So a short read says so, and the list is in the file too.
+      if (missing.length > 0) {
+        console.error(`[settings] export incomplete: ${missing.join(", ")}`);
+        setExportState("partial");
+      } else {
+        setExportState("done");
+      }
+    } catch (e) {
+      console.error("[settings] export failed:", e);
+      setExportState("failed");
+    }
+  }
 
   async function runDeleteAccount() {
     if (deleteInput !== "DELETE") return;
@@ -563,6 +601,30 @@ export default function SettingsPage() {
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
             {t("settings.sendFeedback")}
           </Link>
+        </div>
+
+        {/* Your data — the other half of the delete button below. The privacy
+            policy tells the reader they can get a copy of their personal data
+            and points them at this page, where the only thing that had ever
+            acted on their data destroyed it. Built in the browser under RLS,
+            so it costs nothing to run and adds no route holding a key. */}
+        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+          <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.dataTitle")}</h2>
+          <p className="text-sm mt-0.5 mb-4" style={{ color: S.muted }}>{t("settings.dataBlurb")}</p>
+          <button onClick={downloadData} disabled={exportState === "working"}
+            className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-40"
+            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+            {exportState === "working" ? t("settings.preparingData") : t("settings.downloadData")}
+          </button>
+          {exportState === "done" && (
+            <p className="text-sm mt-3" style={{ color: S.accent }}>{t("settings.dataReady")}</p>
+          )}
+          {exportState === "partial" && (
+            <p className="text-sm mt-3" style={{ color: "#F87171" }}>{t("settings.dataPartial")}</p>
+          )}
+          {exportState === "failed" && (
+            <p className="text-sm mt-3" style={{ color: "#F87171" }}>{t("settings.dataFailed")}</p>
+          )}
         </div>
 
         {/* Danger Zone */}

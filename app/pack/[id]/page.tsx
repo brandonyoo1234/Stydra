@@ -17,6 +17,7 @@ import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
+import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export";
 import { replaceInvite, revokeInvites } from "@/lib/pack-invite";
 import { parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -891,6 +892,16 @@ function PackScreen({ id }: { id: string }) {
     }
   }
 
+  // No network, no spend, nothing to guard against a double press: the cards
+  // are already in memory because they're on the screen behind this button.
+  function exportCards() {
+    downloadFile(
+      CSV_BOM + cardsToCsv(flashcards),
+      exportFilename(pack?.title ?? "", "csv", "stydra-cards"),
+      "text/csv",
+    );
+  }
+
   async function generateShareLink() {
     if (!pack) return;
     setSharing(true);
@@ -1477,10 +1488,24 @@ function PackScreen({ id }: { id: string }) {
             {/* ── Flashcards ─────────────────────────────────────── */}
             {flashcards.length > 0 && (
               <section>
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                   <h2 className="text-xl font-semibold">🃏 {t("pack.flashcards")}</h2>
                   {!editMode && (
-                    <div className="flex gap-2">
+                    // Three pills beside a heading is already tight on a phone,
+                    // and "Export cards" is "Karten exportieren" in German and
+                    // longer again in Sinhala. Wrap rather than overflow.
+                    <div className="flex flex-wrap justify-end gap-2">
+                    {/* Anki, Quizlet and a spreadsheet all read this file. A
+                        student who can take the cards out is a student who
+                        doesn't have to bet a term's revision on us still being
+                        here — and it's the question the sceptical ones ask
+                        before typing anything in. Not owner-only: a classmate
+                        studying a shared pack is revising from these cards too. */}
+                    <button onClick={exportCards}
+                      className="rounded-full px-4 py-1.5 text-xs font-medium transition"
+                      style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                      {t("pack.exportCards")}
+                    </button>
                     <button onClick={() => setRecallMode(true)}
                       className="rounded-full px-4 py-1.5 text-xs font-medium transition"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>

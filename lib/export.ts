@@ -1,0 +1,117 @@
+/**
+ * Letting a student leave with their work.
+ *
+ * Settings had a button that permanently deletes everything and no button that
+ * gives you a copy of it, while /privacy told the reader they have "the right
+ * to get a copy of your personal data" and pointed them at that same settings
+ * page. So the only exit was the destructive one, and the promise on the legal
+ * page had nothing behind it.
+ *
+ * It is also the thing a sceptical student asks before typing anything in: a
+ * pack you can export to Anki, Quizlet or a spreadsheet is a pack that isn't
+ * hostage to whether this app is still here next term. Neither Turbo AI nor
+ * Solvely advertise an export.
+ *
+ * Everything here is a pure string function so it can be tested without a
+ * browser; `downloadFile` is the one piece that touches the DOM.
+ */
+
+/**
+ * Excel and Sheets read a leading `=`, `+`, `-` or `@` as the start of a
+ * formula, so a card whose answer begins with one is executed rather than
+ * displayed — and packs get shared, so the author of the text and the person
+ * opening the file are not always the same person. The standard fix is a
+ * leading apostrophe.
+ *
+ * Numbers are exempt. `-273.15` and `+44 7911` are not formulas, they are the
+ * answers to real flashcards, and quoting them corrupts the card for the Anki
+ * import that is the main reason this file exists. A sign followed by a digit
+ * cannot begin a function call, so nothing is given up by letting it through.
+ */
+const FORMULA_START = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^[+-]?[\d.,]/;
+
+export function csvCell(value: unknown): string {
+  let text =
+    value === null || value === undefined
+      ? ""
+      : typeof value === "string"
+        ? value
+        : String(value);
+
+  if (FORMULA_START.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`;
+
+  // RFC 4180: a field containing a quote, a comma or a line break is quoted,
+  // and quotes inside it are doubled. Anki, Quizlet and Excel all read this.
+  if (/["\n\r,]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
+  return text;
+}
+
+/** RFC 4180 says CRLF, and it is the one both Excel and Anki are happiest with. */
+export function toCsv(rows: readonly (readonly unknown[])[]): string {
+  return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+}
+
+/**
+ * Anki reads `#`-prefixed lines at the top of a file as instructions and does
+ * not import them as a note, which is how the columns get names without the
+ * first card of every export being a card that says "Question, Answer".
+ */
+export function cardsToCsv(cards: readonly { question: string; answer: string }[]): string {
+  const header = "#separator:comma\r\n#html:false\r\n#columns:Question,Answer\r\n";
+  return header + toCsv(cards.map((c) => [c.question, c.answer])) + "\r\n";
+}
+
+/**
+ * Excel on Windows reads a file without a byte-order mark as the local
+ * codepage, which turns every Sinhala, Hindi, Japanese and Chinese card into
+ * mojibake — and this app is in nine languages. Anki ignores the mark.
+ */
+export const CSV_BOM = "\uFEFF";
+
+/**
+ * A filename built from a pack title the student chose.
+ *
+ * Path separators and the Windows reserved characters go, because a downloaded
+ * file lands in a real directory. Leading dots go too: `.zshrc` is a hidden
+ * file on macOS and Linux, and a download that vanishes is worse than one with
+ * an ugly name. Length is capped well under any filesystem's limit, and an
+ * empty result falls back rather than producing a file called `.csv`.
+ */
+export function exportFilename(title: string, extension: string, fallback = "stydra"): string {
+  const cleaned = title
+    .normalize("NFC")
+    .replace(/[\u0000-\u001F\u007F<>:"/\\|?*]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\.+/, "")
+    .slice(0, 80)
+    // Trailing dots and spaces are silently dropped by Windows, which would
+    // leave "notes ." and "notes" as the same file.
+    .replace(/[. ]+$/, "");
+  return `${cleaned || fallback}.${extension}`;
+}
+
+/**
+ * Hand the browser a file. Split out so everything above stays testable.
+ *
+ * The object URL is revoked on a timer rather than immediately — Safari has
+ * never reliably started a download from a URL revoked in the same tick — and
+ * in a `finally`, so a browser that refuses the click doesn't leak the blob
+ * for the life of the tab.
+ */
+export function downloadFile(contents: string, filename: string, mime: string): void {
+  const url = URL.createObjectURL(new Blob([contents], { type: `${mime};charset=utf-8` }));
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.rel = "noopener";
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+}

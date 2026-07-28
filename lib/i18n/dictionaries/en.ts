@@ -714,6 +714,15 @@ const en = {
     feedbackHint: "Found a bug or want a feature? We read everything.",
     sendFeedback: "Send feedback",
     // Danger zone
+    // /privacy promises the reader a copy of their data and points them
+    // here, where the only control for it used to be the delete button.
+    dataTitle: "Your data",
+    dataBlurb: "Download everything in your account — packs, cards, review history, exam dates and deep dives — as one file.",
+    downloadData: "Download a copy",
+    preparingData: "Preparing…",
+    dataReady: "Downloaded.",
+    dataFailed: "Couldn’t build the file. Try again.",
+    dataPartial: "Part of your data couldn’t be read, so this copy is incomplete. Try again in a moment.",
     dangerZone: "Danger Zone",
     dangerBlurb: "Permanently delete your account and all your data. This cannot be undone.",
     deleteMyAccount: "Delete my account",
@@ -1240,6 +1249,7 @@ const en = {
     leaveConfirm: "Leave for good?",
     deletePack: "Delete pack",
     deletePackConfirm: "Delete forever",
+    exportCards: "Export cards",
     deletePackBlurb: "This removes the cards, your progress on them, any deep dives written from them, and everyone you invited. It can’t be undone.",
     linkExpires: "Link expires in 7 days",
     creatingPlan: "Creating your personalised plan...",

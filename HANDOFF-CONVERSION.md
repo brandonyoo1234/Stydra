@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **146 commits ahead of
-`main`**, 291 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **147 commits ahead of
+`main`**, 294 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (937 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (968 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 146 commits are
+## What the 147 commits are
 
 Roughly, and in the order they landed:
 
@@ -194,6 +194,23 @@ Roughly, and in the order they landed:
   product's own public pages and now lives in one file with the URL and date it
   was read from; both pages render from it, and a test fails the build if the
   date under the table stops matching, in any of the nine languages.
+- **The only thing the settings screen could do with a student's work was
+  destroy it** — /privacy tells the reader they have "the right to obtain a
+  copy" of their personal data and points them at settings, where the one
+  control that had ever acted on their data deleted the account. There is now a
+  **Download** button there that writes a JSON copy of every pack, exam date,
+  study session, card rating and deep dive, and an **Export cards** button on
+  every pack that writes a CSV Anki, Quizlet and Excel all read. Both are built
+  in the browser under RLS, so there is no new route, no service-role key and
+  nothing new to pay for. Neither Turbo AI nor Solvely advertise an export, and
+  "can I get my cards back out?" is what a sceptical student asks before typing
+  anything in. The details that quietly ruin an export are covered: a comma or a
+  quote inside an answer, a card starting with `=` that a spreadsheet would
+  execute, a Japanese card that Excel renders as mojibake without a byte-order
+  mark, a pack title that would turn into a path. And a read that came back
+  capped or failed is named inside the file and reported on the screen, rather
+  than handed over as everything — that file is the copy someone keeps after
+  deleting their account.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -201,7 +218,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (937 tests, `npm test`) where there wasn't one.
+There is a test suite now (968 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -236,7 +253,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 146 commits sit on
+This is the gate everything else is behind. 147 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
