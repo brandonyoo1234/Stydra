@@ -4,9 +4,9 @@ import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
 import { ThemeProvider } from "./theme-provider";
 import { LanguageProvider } from "./language-provider";
-// Imported from ./config, not the i18n barrel, so the server layout doesn't
-// pull the English dictionary in just to read a list of locale codes.
-import { DEFAULT_LOCALE, LOCALES, STORAGE_KEY } from "@/lib/i18n/config";
+// The deep path, not the i18n barrel: the barrel re-exports the English
+// dictionary, and this server layout only needs the list of locale codes.
+import { preHydrationLanguageScript } from "@/lib/i18n/pre-hydration";
 import { THEMES } from "@/lib/themes";
 
 // The pre-hydration script below swaps the favicon and the browser-chrome
@@ -149,23 +149,13 @@ export default function RootLayout({
           }}
         />
         {/*
-          Set the saved language before hydration so text renders in the right
-          script immediately. This matters most for Chinese: the default body
-          font stack lists --font-jp ahead of --font-sc, and only the
-          html[data-lang="zh"] rule flips that order. Without this running
-          pre-hydration, a Chinese reader sees Japanese glyph forms for shared
-          Han characters on first paint.
-
-          The locale list is interpolated from lib/i18n/config so it cannot go
-          stale — the previous hand-written version still only knew about "si"
-          and "en" long after seven more languages shipped. The prefix matching
-          mirrors detectLocale() in that same file.
+          Settle the language before hydration, so text is drawn in the right
+          script on the first paint rather than the second. Lives in
+          lib/i18n/pre-hydration.ts, where it is built from the same locale
+          list as everything else and is executed by a test against the
+          provider it has to agree with.
         */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{var L=${JSON.stringify(LOCALES)};var g=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});if(L.indexOf(g)<0){var n=(navigator.language||"").toLowerCase();g=${JSON.stringify(DEFAULT_LOCALE)};for(var i=0;i<L.length;i++){if(n.indexOf(L[i])===0){g=L[i];break;}}}document.documentElement.setAttribute("lang",g);document.documentElement.setAttribute("data-lang",g);}catch(e){}`,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: preHydrationLanguageScript() }} />
         {/*
           Optimistic answer to "is someone signed in?", before React hydrates.
 

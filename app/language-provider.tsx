@@ -9,6 +9,7 @@ import {
   detectLocale,
   isLocale,
   loadDictionary,
+  localeFromSearch,
   translate,
   type Locale,
 } from "@/lib/i18n";
@@ -43,16 +44,28 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     let chosen: Locale = DEFAULT_LOCALE;
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (isLocale(saved)) {
-        chosen = saved;
-      } else if (typeof navigator !== "undefined") {
-        chosen = detectLocale(navigator.language);
+    // A link that names a language wins over both. The order here has to match
+    // the pre-hydration script in lib/i18n/pre-hydration.ts exactly: where they
+    // disagree, the page paints in one language and hydrates into another.
+    const asked = typeof window !== "undefined" ? localeFromSearch(window.location.search) : null;
+    if (asked) {
+      chosen = asked;
+      // So the choice survives the first click off the landing page.
+      try {
+        localStorage.setItem(STORAGE_KEY, asked);
+      } catch {}
+    } else {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (isLocale(saved)) {
+          chosen = saved;
+        } else if (typeof navigator !== "undefined") {
+          chosen = detectLocale(navigator.language);
+        }
+      } catch {
+        // localStorage blocked (incognito) — fall back to detection
+        if (typeof navigator !== "undefined") chosen = detectLocale(navigator.language);
       }
-    } catch {
-      // localStorage blocked (incognito) — fall back to detection
-      if (typeof navigator !== "undefined") chosen = detectLocale(navigator.language);
     }
 
     (async () => {
@@ -62,7 +75,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       setLocaleState(chosen);
       setReady(true);
 
-      // Cross-device preference: profiles.language wins if it differs.
+      // Cross-device preference: profiles.language wins if it differs — but
+      // not over a link that named a language. Someone who just followed
+      // `?lang=si` watching the page flip back a second later would read as
+      // the app ignoring them, and the picker is still there if they disagree.
+      if (asked) return;
       try {
         // After the dictionary is applied, deliberately: this is a
         // cross-device refinement, and the page must not wait on an auth SDK

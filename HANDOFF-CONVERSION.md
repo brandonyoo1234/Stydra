@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **117 commits ahead of
-`main`**, 237 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **125 commits ahead of
+`main`**, 249 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (538 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (653 tests), and
 `npm run build` compiling all 53 static pages.
 
 ## Do these in this order
@@ -26,7 +26,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 117 commits are
+## What the 125 commits are
 
 Roughly, and in the order they landed:
 
@@ -35,7 +35,9 @@ Roughly, and in the order they landed:
   testimonials, broader upload support (images, scanned PDFs, `.pptx`, `.docx`).
 - **Nine languages, complete** — the study screen, the tutor, every error a
   student can hit, and the server's own messages. Dictionaries are code-split,
-  so a locale costs nothing on the routes that don't use it.
+  so a locale costs nothing on the routes that don't use it. **Any link can now
+  name its language: `https://stydra.xyz/?lang=si` opens in Sinhala and stays
+  that way** — see [Posting a link in someone's own language](#lang-links).
 - **Money and metering** — every route that spends Anthropic tokens is metered,
   size-capped, and refunded on our own failures; the paywall is enforced
   server-side; a renamed Lemon Squeezy variant can no longer void purchases.
@@ -50,7 +52,34 @@ Roughly, and in the order they landed:
   the leaderboard scoring every friend zero, a double-click buying two
   generations.
 
-There is a test suite now (538 tests, `npm test`) where there wasn't one.
+There is a test suite now (653 tests, `npm test`) where there wasn't one.
+
+---
+
+<a id="lang-links"></a>
+
+## Posting a link in someone's own language
+
+Add `?lang=` to any Stydra URL and the page opens in that language, from the
+first paint, and stays there for the rest of the visit:
+
+    https://stydra.xyz/?lang=si          Sinhala
+    https://stydra.xyz/try?lang=hi       Hindi, straight into the free demo
+    https://stydra.xyz/?lang=es          Spanish
+
+Codes: `en si es fr pt de hi zh ja`.
+
+This exists because auto-detection can't do it. It reads the browser's
+language, which is the language of the phone rather than of the person holding
+it — and an English-configured phone is completely normal for someone who reads
+Sinhala or Hindi. So the nine translated dictionaries were being hidden from
+exactly the readers they were written for, who would have had to find the
+picker inside the app to discover it speaks their language, on a landing page
+they'd already decided to leave.
+
+Use it in a bio link, a caption, or anywhere the audience is known. An unknown
+code (`?lang=xx`) is ignored rather than forcing English, so a typo costs
+nothing, and the language a visitor picks themselves still wins afterwards.
 
 ---
 
@@ -58,7 +87,7 @@ There is a test suite now (538 tests, `npm test`) where there wasn't one.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 117 commits sit on
+This is the gate everything else is behind. 125 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
