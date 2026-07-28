@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **157 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **158 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1145 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1164 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 157 commits are
+## What the 158 commits are
 
 Roughly, and in the order they landed:
 
@@ -244,6 +244,25 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **Every AI prompt naming the wrong language, and the photo solver eating half
+  its own answer.** The line that tells the model which language to write in —
+  the one every AI route appends — named it by its endonym, so the prompt said
+  "write in Português" and "write in 中文". Neither of those picks a region or a
+  script, while the app's own dictionaries and date formats are `pt-BR` and
+  `zh-CN`: a Simplified-Chinese interface could come back wrapped around
+  Traditional-character flashcards. `config.ts` already had the English-names
+  table for exactly this, with a comment saying so. Worse, `/solve` ended its
+  prompt with a hardcoded "write the text after each label in Sinhala" — a
+  leftover from when there were two languages — so seven of the nine got a
+  prompt naming their language and then naming a different one. And the screen
+  read that labelled reply with `line.startsWith("HINT:")`, keeping the matching
+  line and discarding the rest: a two-line hint lost its second half, and the
+  student read a complete-looking sentence with no way to tell there was more.
+  A model that bolded the label matched nothing at all, and the whole reply went
+  on screen as the hint, labels included, collapsed into one paragraph. The
+  parser now lives in `lib/solve-hint.ts`, matches a label through its markdown,
+  gives each label every line down to the next one, and if the format didn't
+  hold at all still never shows a student the word SUBJECT.
 - **The photo solver telling the API a PNG was a GIF.** `/solve` redraws every
   upload through a canvas to downscale it, then reported the format it *asked*
   `toDataURL` for. That is a request, not an instruction: PNG is the only format
@@ -374,7 +393,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1145 tests, `npm test`) where there wasn't one.
+There is a test suite now (1164 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -409,7 +428,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 157 commits sit on
+This is the gate everything else is behind. 158 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

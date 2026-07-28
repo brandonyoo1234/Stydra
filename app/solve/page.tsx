@@ -11,6 +11,7 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, readImagePayload } from "@/lib/image-mime";
+import { parseSolveHint } from "@/lib/solve-hint";
 
 
 const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
@@ -187,21 +188,13 @@ export default function SolvePage() {
       }
       const data = r.data;
 
-      // Parse hint response
-      const hintLines = data.hint.split("\n");
-      let subjectLine = "";
-      let problemLine = "";
-      let hintLine = "";
-
-      for (const line of hintLines) {
-        if (line.startsWith("SUBJECT:")) subjectLine = line.replace("SUBJECT:", "").trim();
-        else if (line.startsWith("PROBLEM:")) problemLine = line.replace("PROBLEM:", "").trim();
-        else if (line.startsWith("HINT:")) hintLine = line.replace("HINT:", "").trim();
-      }
-
-      setSubject(subjectLine || null);
-      setProblem(problemLine || null);
-      setHint(hintLine || data.hint);
+      // See lib/solve-hint.ts. This used to be a `startsWith` loop that kept the
+      // matching line and discarded the rest of the field, and matched nothing
+      // at all if the model bolded a label.
+      const parsed = parseSolveHint(data.hint);
+      setSubject(parsed.subject);
+      setProblem(parsed.problem);
+      setHint(parsed.hint);
       setSolution(data.solution);
     } catch (err) {
       console.error("[solve] hint request failed:", err);
@@ -356,7 +349,10 @@ export default function SolvePage() {
                 <span className="text-xl">💡</span>
                 <h2 className="font-semibold" style={{ color: S.text }}>{t("solve.yourHint")}</h2>
               </div>
-              <p className="text-sm leading-relaxed" style={{ color: S.accent }}>{hint}</p>
+              {/* `whitespace-pre-line`: a hint can be more than one line now
+                  that the parser stops throwing the rest away, and a plain <p>
+                  would run them together into one paragraph. */}
+              <p className="text-sm leading-relaxed whitespace-pre-line" style={{ color: S.accent }}>{hint}</p>
               <p className="text-xs mt-3" style={{ color: S.muted }}>
                 {t("solve.thinkFirst")}
               </p>

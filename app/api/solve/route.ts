@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceSolveQuota, refundRateLimit } from "@/lib/rate-limit";
-import { languageInstruction } from "@/lib/i18n/content-language";
+import { contentLanguageName, languageInstruction } from "@/lib/i18n/content-language";
 import { MAX_IMAGE_BYTES } from "@/lib/vision-extract";
 import {
   aiUpstreamFailure,
@@ -28,6 +28,12 @@ export async function POST(req: Request) {
   }
   const { imageBase64, mimeType, language } = parsed;
   const langNote = languageInstruction(language);
+  // The name on its own, for the one sentence that has to say which half of the
+  // labelled format stays English. That sentence used to end "in Sinhala", from
+  // when the app had two languages; the other seven have shipped since, and
+  // each of them was getting a prompt that named their language and then named
+  // Sinhala.
+  const langName = contentLanguageName(language);
 
   // Validate before sending to Anthropic
   if (!imageBase64 || typeof imageBase64 !== "string") {
@@ -114,7 +120,7 @@ The hint should make them think, not just copy.
 Respond in this exact format:
 SUBJECT: [subject name]
 PROBLEM: [one sentence describing what the problem is asking]
-HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${langNote} Keep the labels "SUBJECT:", "PROBLEM:", "HINT:" in English exactly (they are parsed by the app), but write the text after each label in Sinhala.` : ""}`,
+HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${langNote} Keep the labels "SUBJECT:", "PROBLEM:", "HINT:" in English exactly (they are parsed by the app), but write the text after each label in ${langName}.` : ""}`,
               },
             ],
           },
