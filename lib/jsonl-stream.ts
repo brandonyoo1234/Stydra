@@ -16,6 +16,18 @@
  * brackets, commas between objects, prose before or after, and newlines placed
  * anywhere. The non-streaming path in /api/generate already strips fences for
  * the same reason; this is the streaming equivalent.
+ *
+ * The one thing balanced-brace scanning is *not* agnostic to is a brace or a
+ * quote that never closes — and that is the failure this file most needed to
+ * survive, because it is the same prose the fence came wrapped in. One line of
+ * chat ("use {} to denote the empty set", a stray apostrophe-as-quote) opens a
+ * depth the rest of the response never returns from, and every object after it
+ * is swallowed. The student watches a pack generate for thirty seconds, spends
+ * one of their monthly packs, and is told it failed. So a candidate that
+ * doesn't look like JSON is rejected before it can poison the scan, and one
+ * that never closes is abandoned rather than accumulated. Both are recoveries
+ * rather than aborts: the scan resumes one character in and picks up every real
+ * object that was hiding behind the bad brace.
  */
 export type JsonObjectStream = {
   /** Feed the next decoded chunk of the response body. */
@@ -24,16 +36,83 @@ export type JsonObjectStream = {
   flush(): void;
 };
 
+/**
+ * How long an unterminated candidate is allowed to get before it's treated as
+ * junk rather than as an object still arriving.
+ *
+ * The biggest object these routes emit is a study-guide step — a heading and
+ * two to four sentences, comfortably under 1 KB even in a script that costs
+ * more code units per character than English. 16 KB is enough headroom that no
+ * real object can trip this, while still bounding both the memory held and the
+ * rescan the next chunk triggers.
+ */
+export const MAX_OBJECT_CHARS = 16_384;
+
+/**
+ * How many over-length candidates one chunk may abandon before the buffer is
+ * declared garbage and dropped.
+ *
+ * A stream poisoned by a stray brace produces exactly one of these and then
+ * recovers, so this never bites on anything salvageable. It exists because
+ * abandoning a candidate rescans what's left, and text shaped like `{"a{"a{"a`
+ * makes every brace look like a candidate and none of them close — which is
+ * quadratic, on the main thread, on a phone, while the student watches.
+ */
+const MAX_SALVAGE_PER_CHUNK = 4;
+
+/**
+ * Does the `{` at `at` open a JSON object, or is it a brace in a sentence?
+ *
+ * A JSON object is `{"…` or `{}` — with whitespace allowed, since a
+ * pretty-printed object is one of the shapes this parser exists to accept.
+ * Anything else ("{see below}", "{}s are sets") is prose, and letting it into
+ * the scan is what costs the rest of the stream.
+ *
+ * "unknown" means the chunk ended mid-decision: the answer is in bytes that
+ * haven't arrived, so the caller has to wait rather than guess.
+ */
+function objectStart(buf: string, at: number): "yes" | "no" | "unknown" {
+  for (let i = at + 1; i < buf.length; i++) {
+    const c = buf[i];
+    if (c === " " || c === "\t" || c === "\n" || c === "\r") {
+      // A brace followed by more whitespace than a whole object is allowed to
+      // be isn't pretty-printing.
+      if (i - at > MAX_OBJECT_CHARS) return "no";
+      continue;
+    }
+    return c === '"' || c === "}" ? "yes" : "no";
+  }
+  return "unknown";
+}
+
 export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonObjectStream {
   let buf = "";
 
-  function drain() {
+  /** @param final No more input is coming, so waiting for more is not an option. */
+  function drain(final: boolean) {
+    let salvaged = 0;
     for (;;) {
       const start = buf.indexOf("{");
       if (start === -1) {
         // Nothing pending can be the start of an object — this is fence or
         // prose, so it's safe to drop rather than grow the buffer forever.
         buf = "";
+        return;
+      }
+
+      const verdict = objectStart(buf, start);
+      if (verdict === "no") {
+        // Prose. Step over just this brace: a real object may be sitting
+        // immediately behind it, and slicing further would eat it.
+        buf = buf.slice(start + 1);
+        continue;
+      }
+      if (verdict === "unknown") {
+        if (final) {
+          buf = "";
+          return;
+        }
+        buf = buf.slice(start);
         return;
       }
 
@@ -68,10 +147,23 @@ export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonOb
         }
       }
 
-      // Object is still arriving — keep it (and drop anything before it).
       if (end === -1) {
-        buf = buf.slice(start);
-        return;
+        // Still arriving — keep it (and drop anything before it).
+        if (!final && buf.length - start <= MAX_OBJECT_CHARS) {
+          buf = buf.slice(start);
+          return;
+        }
+        // Too long to be one of ours, or the stream is over and it never
+        // closed. Either way this brace opened a depth nothing will close —
+        // an unterminated string is the usual cause, and it reads as valid
+        // right up to the end. Step over it and rescan: every object it was
+        // swallowing is still in the buffer.
+        if (++salvaged > MAX_SALVAGE_PER_CHUNK) {
+          buf = "";
+          return;
+        }
+        buf = buf.slice(start + 1);
+        continue;
       }
 
       const slice = buf.slice(start, end + 1);
@@ -87,10 +179,10 @@ export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonOb
   return {
     push(chunk: string) {
       buf += chunk;
-      drain();
+      drain(false);
     },
     flush() {
-      drain();
+      drain(true);
     },
   };
 }
