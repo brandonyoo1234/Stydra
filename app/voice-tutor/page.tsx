@@ -82,7 +82,9 @@ function TutorOrb({ phase }: { phase: Phase }) {
         }}
       >
         {/* Inner icon */}
-        <span style={{ fontSize: 36, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.4))" }}>
+        {/* The phase this glyph stands for is announced by the status text
+            under the orb, which is a live region. This is the picture of it. */}
+        <span aria-hidden style={{ fontSize: 36, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.4))" }}>
           {phase === "idle" ? "🎓" : phase === "listening" ? "👂" : phase === "thinking" ? "💭" : "🔊"}
         </span>
       </div>
@@ -520,7 +522,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       <main id="main" tabIndex={-1} className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
         <AuroraBackground />
         <div className="relative z-10 text-center space-y-4 px-6">
-          <div style={{ fontSize: 48 }}>🎓</div>
+          <div style={{ fontSize: 48 }} aria-hidden>🎓</div>
           <h1 className="text-2xl font-bold font-display" style={{ color: S.text }}>{t("voiceTutor.title")}</h1>
           <p style={{ color: S.muted }}>{t("voiceTutor.proFeature")}</p>
           <Link href="/settings" className="inline-block rounded-full px-6 py-2.5 text-sm font-semibold btn-glow">{t("voiceTutor.upgradePro")}</Link>
@@ -619,12 +621,12 @@ Topics to cover: ${topics}. Begin the lecture now.`;
               backdropFilter: "blur(8px)",
             }}>
             <span className="flex items-center gap-1.5 min-w-0">
-              <span style={{ fontSize: 13 }}>{selectedPack ? "📚" : "💬"}</span>
+              <span style={{ fontSize: 13 }} aria-hidden>{selectedPack ? "📚" : "💬"}</span>
               <span className="truncate" style={{ color: selectedPack ? S.text : S.muted }}>
                 {selectedPack ? selectedPack.title : t("voiceTutor.generalPack")}
               </span>
             </span>
-            <span style={{ color: S.muted, transition: "transform 0.2s", transform: packMenuOpen ? "rotate(180deg)" : "none" }}>▾</span>
+            <span aria-hidden style={{ color: S.muted, transition: "transform 0.2s", transform: packMenuOpen ? "rotate(180deg)" : "none" }}>▾</span>
           </button>
 
           {packMenuOpen && (
@@ -655,7 +657,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                     background: selectedPackId === null ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
                     color: selectedPackId === null ? S.primary : S.text,
                   }}>
-                  <span>💬</span> {t("voiceTutor.generalNoPack")}
+                  <span aria-hidden>💬</span> {t("voiceTutor.generalNoPack")}
                 </button>
                 {packs.map((p) => (
                   <button
@@ -669,7 +671,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
                       color: selectedPackId === p.id ? S.primary : S.text,
                       borderTop: `1px solid ${S.border}`,
                     }}>
-                    <span>📚</span>
+                    <span aria-hidden>📚</span>
                     <span className="truncate">{p.title}</span>
                   </button>
                 ))}

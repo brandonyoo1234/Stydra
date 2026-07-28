@@ -419,7 +419,7 @@ export default function LiveNotesPage() {
 
               {/* Animated mic */}
               <div className="relative mx-auto mb-6 h-24 w-24">
-                <div className="h-24 w-24 rounded-full flex items-center justify-center text-4xl"
+                <div className="h-24 w-24 rounded-full flex items-center justify-center text-4xl" aria-hidden
                   style={{ background: recording ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg, border: `2px solid ${recording ? S.primary : S.border}` }}>
                   🎙️
                 </div>

@@ -411,16 +411,21 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
     <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-300 hidden md:flex"
       style={{ width: collapsed ? "48px" : "320px", background: S.surface, borderLeft: `1px solid ${S.border}` }}>
 
+      {/* The triangle is the whole of this button. Without a name it is
+          announced as "button", which is a control a screen reader user can
+          find and press but not identify — WCAG 4.1.2, Level A. */}
       <button onClick={() => setCollapsed(!collapsed)}
+        aria-label={collapsed ? t("tutor.expand") : t("tutor.collapse")}
+        aria-expanded={!collapsed}
         className="absolute -left-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full flex items-center justify-center z-10 text-xs transition"
         style={{ background: S.primary, color: S.primaryDark, border: `1px solid ${S.primaryDark}` }}>
-        {collapsed ? "◀" : "▶"}
+        <span aria-hidden>{collapsed ? "◀" : "▶"}</span>
       </button>
 
       {!collapsed && (
         <>
           <div className="flex items-center gap-2 px-4 py-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
-            <div className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0"
+            <div className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0" aria-hidden
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold truncate" style={{ color: S.text }}>{t("tutor.title")}</p>
@@ -435,10 +440,10 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
                 </p>
               )}
             </div>
-            <Link href="/voice-tutor" title={t("nav.voiceTutor")}
+            <Link href="/voice-tutor" aria-label={t("nav.voiceTutor")} title={t("nav.voiceTutor")}
               className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0 transition"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
-              🎤
+              <span aria-hidden>🎤</span>
             </Link>
           </div>
 
@@ -512,10 +517,11 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
                 style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
               <button
                 onClick={listening ? stopListening : startListening}
+                aria-label={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
                 title={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
                 className="rounded-xl px-2.5 py-2 text-sm transition"
                 style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
-                🎤
+                <span aria-hidden>🎤</span>
               </button>
               <button onClick={sendMessage} disabled={loading || !input.trim()} aria-label={t("common.send")}
                 className="rounded-xl px-3 py-2 text-xs font-medium disabled:opacity-50 transition"
@@ -526,7 +532,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
       )}
 
       {collapsed && (
-        <div className="flex flex-col items-center justify-center h-full"><span className="text-lg">🎓</span></div>
+        <div className="flex flex-col items-center justify-center h-full" aria-hidden><span className="text-lg">🎓</span></div>
       )}
     </div>
   );
@@ -594,7 +600,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
         {/* Handle + header */}
         <div className="flex items-center gap-3 px-4 pt-3 pb-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
           <div className="mx-auto w-8 h-1 rounded-full absolute top-2 left-1/2 -translate-x-1/2" style={{ background: S.border }} />
-          <div className="h-8 w-8 rounded-full flex items-center justify-center text-base shrink-0 mt-2"
+          <div className="h-8 w-8 rounded-full flex items-center justify-center text-base shrink-0 mt-2" aria-hidden
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
           <div className="flex-1 min-w-0 mt-2">
             <p className="text-sm font-semibold" style={{ color: S.text }}>{t("tutor.title")}</p>
@@ -678,10 +684,11 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
               style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
             <button
               onClick={listening ? stopListening : startListening}
+              aria-label={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
               title={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
               className="rounded-xl px-3 py-3 text-base transition"
               style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
-              🎤
+              <span aria-hidden>🎤</span>
             </button>
             <button onClick={sendMessage} disabled={loading || !input.trim()} aria-label={t("common.send")}
               className="rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50 transition"
@@ -760,7 +767,11 @@ function BottomNav({
                 <span aria-hidden className="absolute top-0 h-0.5 w-7 rounded-b-full"
                   style={{ background: S.primary }} />
               )}
-              <span className="text-xl leading-none">{item.icon}</span>
+              {/* The icon repeats the label beside it, so it is decoration.
+                  Left audible it made every navigation announce "house Home,
+                  high voltage Review, sparkles Create, brain Quiz" — four words
+                  of Unicode name for four words of label. */}
+              <span className="text-xl leading-none" aria-hidden>{item.icon}</span>
               {/* Kept inside its own cell. The tutor tab makes this a six-column
                   grid, and six columns of a 375px phone is 62.5px each — which
                   the longest label in all nine locales clears, but only just

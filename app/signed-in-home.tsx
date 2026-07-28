@@ -433,14 +433,17 @@ export default function SignedInHome({
 
           <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
             <div className="flex items-center justify-between mb-2.5">
-              <span className="text-sm font-semibold" style={{ color: S.text }}>{level.emoji} {level.name}</span>
+              <span className="text-sm font-semibold" style={{ color: S.text }}><span aria-hidden>{level.emoji}</span> {level.name}</span>
               <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{formatNumber(locale, xp)} XP</span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden" style={{ background: S.border }}>
               <div className="h-full rounded-full" style={{ width: `${lvlProgress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
             </div>
             <p className="mt-2 text-xs" style={{ color: S.muted }}>
-              {nextLevel ? t("home.xpToNext", { xp: toNext, level: `${nextLevel.emoji} ${nextLevel.name}` }) : t("home.maxLevel")}
+              {/* No emoji in the interpolation — inside a translated sentence
+                  there is no element to mark as decoration, and the same badge
+                  is already on the line above. See app/dashboard/page.tsx. */}
+              {nextLevel ? t("home.xpToNext", { xp: toNext, level: nextLevel.name }) : t("home.maxLevel")}
             </p>
           </div>
         </aside>

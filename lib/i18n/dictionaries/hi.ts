@@ -4,6 +4,10 @@ import type { Dictionary } from "./en";
 
 const hi: Dictionary = {
   common: {
+    // The state of an achievement badge, which the padlock and the
+    // grey were carrying on their own. See tests/decorative-emoji.
+    locked: "लॉक",
+    unlocked: "अनलॉक",
     skipToContent: "सामग्री पर जाएँ",
     upgradePro: "Pro में अपग्रेड करें",
     upgradeMax: "Max में अपग्रेड करें",
@@ -91,6 +95,8 @@ const hi: Dictionary = {
     askAnything: "कुछ भी पूछें...",
     stopListening: "सुनना बंद करें",
     speakQuestion: "अपना प्रश्न बोलें",
+    collapse: "ट्यूटर छोटा करें",
+    expand: "ट्यूटर बड़ा करें",
     failed: "ट्यूटर तक पहुँचने में कुछ गड़बड़ हो गई। अपना कनेक्शन जाँचें और फिर से पूछें।",
   },
   landing: {
@@ -880,6 +886,7 @@ const hi: Dictionary = {
     noFriendsSub: "यह देखने के लिए कि आप एक-दूसरे के मुकाबले कहाँ हैं, दोस्त जोड़ें।",
     findFriends: "दोस्त खोजें",
     you: "आप",
+    rank: "रैंक {rank}",
     levelPacks: { one: "{level} · {count} पैक", other: "{level} · {count} पैक" },
     footer: "XP की गणना कुल पढ़े गए फ़्लैशकार्ड से होती है · लीडरबोर्ड बढ़ाने के लिए और दोस्त जोड़ें",
   },

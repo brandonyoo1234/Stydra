@@ -238,11 +238,14 @@ export default function FriendsPage() {
   const pendingReceived = friends.filter((f) => f.status === "pending" && f.direction === "received");
   const pendingSent = friends.filter((f) => f.status === "pending" && f.direction === "sent");
 
-  const Avatar = ({ url, name }: { url: string; name: string }) => (
-    <div className="h-10 w-10 rounded-full flex items-center justify-center overflow-hidden text-lg shrink-0"
+  // No name. Every one of the four places this renders puts the username in
+  // the very next element, so the avatar is a second copy of it — and it read
+  // as one: "Sam, graduation cap, Sam".
+  const Avatar = ({ url }: { url: string }) => (
+    <div className="h-10 w-10 rounded-full flex items-center justify-center overflow-hidden text-lg shrink-0" aria-hidden
       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
-      {url ? <img src={url} alt={name} className="h-full w-full object-cover" /> : "🎓"}
+      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : "🎓"}
     </div>
   );
 
@@ -346,7 +349,7 @@ export default function FriendsPage() {
                         <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
                           style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                           <div className="flex items-center gap-3">
-                            <Avatar url={f.avatar_url} name={displayName(f.username)} />
+                            <Avatar url={f.avatar_url} />
                             <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                           </div>
                           <HoverButton onClick={() => void removeFriend(f.friend_row_id)} variant="danger">{t("friends.remove")}</HoverButton>
@@ -362,7 +365,7 @@ export default function FriendsPage() {
                           <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
                             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                             <div className="flex items-center gap-3">
-                              <Avatar url={f.avatar_url} name={displayName(f.username)} />
+                              <Avatar url={f.avatar_url} />
                               <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                             </div>
                             <span className="text-xs px-3 py-1.5 rounded-full"
@@ -385,7 +388,7 @@ export default function FriendsPage() {
                         <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
                           style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                           <div className="flex items-center gap-3">
-                            <Avatar url={f.avatar_url} name={displayName(f.username)} />
+                            <Avatar url={f.avatar_url} />
                             <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                           </div>
                           <div className="flex gap-2">
@@ -434,7 +437,7 @@ export default function FriendsPage() {
                         <div key={user.user_id} className="flex items-center justify-between rounded-2xl p-4"
                           style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                           <div className="flex items-center gap-3">
-                            <Avatar url={user.avatar_url} name={displayName(user.username)} />
+                            <Avatar url={user.avatar_url} />
                             <span className="font-medium" style={{ color: S.text }}>{displayName(user.username)}</span>
                           </div>
                           {existingFriend ? (

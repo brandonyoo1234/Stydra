@@ -512,8 +512,12 @@ export default function SettingsPage() {
             <label htmlFor="settings-avatar"
               className="h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl cursor-pointer"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
-              {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : "🎓"}
+              {/* Hidden on the fallback rather than on the <label>, which
+                  names the file input — see /profile for the same shape. */}
+              {avatarUrl
+                ? // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale.
+                  <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                : <span aria-hidden>🎓</span>}
             </label>
             <div>
               <button onClick={() => fileRef.current?.click()}

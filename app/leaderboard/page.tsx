@@ -136,7 +136,7 @@ export default function LeaderboardPage() {
 
         {!loading && entries.length === 1 && (
           <div className="mt-16 text-center">
-            <p className="text-4xl mb-4">👥</p>
+            <p className="text-4xl mb-4" aria-hidden>👥</p>
             <p className="font-medium" style={{ color: S.text }}>{t("leaderboard.noFriends")}</p>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
               {t("leaderboard.noFriendsSub")}
@@ -163,17 +163,27 @@ export default function LeaderboardPage() {
                     border: `1px solid ${entry.isYou ? S.primary : isTop3 ? S.border : S.border}`,
                   }}>
 
-                  {/* Rank */}
+                  {/* Rank. The medal replaces the number rather than joining
+                      it, so for the top three the position was announced as
+                      "1st place medal" — an English Unicode name on a screen
+                      that is otherwise translated — and for everyone else as
+                      "number 4". One spoken form for all of them, and the
+                      medal is decoration on top of it. */}
                   <div className="text-2xl w-10 text-center shrink-0">
-                    {getRankEmoji(rank)}
+                    <span aria-hidden>{getRankEmoji(rank)}</span>
+                    <span className="sr-only">
+                      {t("leaderboard.rank", { rank })}
+                    </span>
                   </div>
 
                   {/* Avatar */}
-                  <div className="h-12 w-12 rounded-full flex items-center justify-center overflow-hidden shrink-0 text-xl"
+                  {/* Hidden for the same reason as the friends list's: the
+                      username is the very next element. */}
+                  <div className="h-12 w-12 rounded-full flex items-center justify-center overflow-hidden shrink-0 text-xl" aria-hidden
                     style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${entry.isYou ? S.primary : S.border}` }}>
                     {entry.avatar_url
                       // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; next/image would need remotePatterns and would hard-fail (400) on any unlisted host, breaking the avatar entirely.
-                      ? <img src={entry.avatar_url} alt={entry.username} className="h-full w-full object-cover" />
+                      ? <img src={entry.avatar_url} alt="" className="h-full w-full object-cover" />
                       : "🎓"}
                   </div>
 

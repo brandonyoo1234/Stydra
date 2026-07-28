@@ -4,6 +4,10 @@ import type { Dictionary } from "./en";
 
 const de: Dictionary = {
   common: {
+    // The state of an achievement badge, which the padlock and the
+    // grey were carrying on their own. See tests/decorative-emoji.
+    locked: "Gesperrt",
+    unlocked: "Freigeschaltet",
     skipToContent: "Zum Inhalt springen",
     upgradePro: "Auf Pro upgraden",
     upgradeMax: "Auf Max upgraden",
@@ -94,6 +98,8 @@ const de: Dictionary = {
     askAnything: "Frag irgendetwas...",
     stopListening: "Zuhören beenden",
     speakQuestion: "Sprich deine Frage",
+    collapse: "Tutor einklappen",
+    expand: "Tutor ausklappen",
     failed: "Der Tutor war nicht erreichbar. Prüfe deine Verbindung und frag noch einmal.",
   },
   landing: {
@@ -886,6 +892,7 @@ const de: Dictionary = {
     noFriendsSub: "Füge Freunde hinzu, um zu sehen, wie ihr euch gegeneinander platziert.",
     findFriends: "Freunde finden",
     you: "Du",
+    rank: "Platz {rank}",
     levelPacks: { one: "{level} · {count} Paket", other: "{level} · {count} Pakete" },
     footer: "XP wird aus der Gesamtzahl gelernter Karteikarten berechnet · Füge mehr Freunde hinzu, um die Rangliste zu vergrößern",
   },

@@ -755,7 +755,10 @@ export default function Home() {
                   {t("landing.toolkit.audioDesc")}
                 </p>
                 <div className="mt-5 rounded-lg px-3.5 py-3 flex items-center gap-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                  <div className="h-7 w-7 rounded-full flex items-center justify-center shrink-0 text-[10px]"
+                  {/* A picture of a player, not a player: the whole row is a
+                      still illustration of the podcast feature, and the bars
+                      beside it are already hidden. */}
+                  <div className="h-7 w-7 rounded-full flex items-center justify-center shrink-0 text-[10px]" aria-hidden
                     style={{ background: S.primary, color: S.primaryDark }}>▶</div>
                   <div className="flex items-center gap-[3px] flex-1 h-6" aria-hidden>
                     {[0.5, 0.9, 0.6, 1, 0.7, 0.45, 0.85, 0.6, 0.95, 0.5, 0.75, 0.4, 0.9, 0.65, 0.8].map((h, i) => (

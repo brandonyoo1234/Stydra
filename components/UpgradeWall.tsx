@@ -33,7 +33,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-6">
       <div className="max-w-md w-full text-center">
-        <div className="text-5xl mb-4">🔒</div>
+        <div className="text-5xl mb-4" aria-hidden>🔒</div>
         <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
           {t("upgradeWall.isFeature", { feature, plan: requiredPlan === "max" ? "Max" : "Pro" })}
         </h2>

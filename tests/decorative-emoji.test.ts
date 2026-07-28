@@ -1,0 +1,245 @@
+/**
+ * The emoji are decoration. A screen reader was reading them as content.
+ *
+ * Every glyph in this app is a picture next to a word: 🏠 beside "Home", 🔥
+ * beside the streak count, 🥇 beside a rank. None of them says anything the
+ * text beside it doesn't. Left in the accessibility tree they are announced by
+ * their Unicode name, in English, on a screen that is otherwise translated —
+ * so the bottom nav read out "house Home, high voltage Review, sparkles
+ * Create, brain Quiz" on every single authenticated screen, and the profile
+ * card said "12 fire".
+ *
+ * So the rule is mechanical and has no exceptions: **every emoji this app
+ * renders is `aria-hidden`, and anything the picture was carrying on its own
+ * gets words beside it.** Three of them were carrying something — the medals
+ * that replace the rank number, the padlock that was the only sign an
+ * achievement was locked, and the flame glued into `${streak}🔥` where there
+ * was no element to hide — and those got `sr-only` text instead.
+ *
+ * An emoji reaches the screen two ways, so this file checks both:
+ *
+ *   1. Written into the markup — `<span>🔥</span>`. Checked directly: the tag
+ *      it sits in, or one above it, has to carry `aria-hidden`.
+ *   2. Held in data and rendered through a variable — `NAV_ITEMS[].icon`,
+ *      `level.emoji`, `completionEmoji`. The literal is nowhere near the JSX,
+ *      so the two halves are checked separately: emoji data has to live under
+ *      a name containing icon/emoji/glyph, and any expression rendering such a
+ *      name has to be hidden. The naming convention is the join between them —
+ *      it is not decoration, it is what makes the second half findable.
+ *
+ * The dictionaries are out of scope. Their emoji sit inside translated
+ * sentences, where there is no element to mark and hiding it would take the
+ * sentence with it.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sources, tag, skipString, blockEnd } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+
+/** One code point that renders as a picture. Matched per code point — see below. */
+const EMOJI = /\p{Extended_Pictographic}/u;
+
+/** The naming convention that makes emoji data findable. */
+const ICON_NAME = /\b\w*(icon|emoji|glyph)\w*\b/i;
+
+/** …bound to a local, which is a definition rather than a render. */
+const ICON_BINDING = /\b(const|let|var)\s+\w*(icon|emoji|glyph)\w*\b/i;
+
+type Kind = "text" | "attr" | "data" | "render";
+type Site = { where: string; kind: Kind; text: string; ok: boolean };
+
+/** The nearest enclosing open tag, and everything above it. */
+type Frame = { name: string; open: string };
+
+/**
+ * Walk one file's JSX, keeping the chain of open tags, and report every place
+ * an emoji could reach the screen.
+ *
+ * Line-based scanning does not work here. `SharePackView.tsx` carries its
+ * `aria-hidden` on the parent tag, a line above the glyph, and a wrapper three
+ * levels up is just as valid — `aria-hidden` is inherited by everything below
+ * it. Only the ancestor chain answers the question.
+ */
+function scan(rel: string, raw: string): { sites: Site[]; depth: number; underflow: number } {
+  const s = withoutComments(raw);
+  const stack: Frame[] = [];
+  const sites: Site[] = [];
+  let underflow = 0;
+
+  const at = (i: number) => `${rel}:${s.slice(0, i).split("\n").length}`;
+  const inHidden = () => stack.some((f) => /\baria-hidden\b/.test(f.open));
+  const prevNonSpace = (i: number) => {
+    for (let j = i - 1; j >= 0; j--) if (!/\s/.test(s[j])) return s[j];
+    return "";
+  };
+
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+
+    if (c === "<") {
+      const m = /^<(\/?)([A-Za-z][\w.]*)/.exec(s.slice(i, i + 60));
+      if (!m) continue;
+      if (m[1]) {
+        if (stack.length === 0) underflow++;
+        stack.pop();
+        const gt = s.indexOf(">", i);
+        i = gt < 0 ? s.length : gt;
+        continue;
+      }
+      // Three ways a `<` in a .tsx file is not a tag, and all three appear in
+      // this codebase: `useRef<HTMLDivElement>` (glued to an identifier),
+      // `<HTMLElement | null>` (no attribute could follow), and
+      // `<T extends {…}>` in lib/upsert.ts (a type parameter, not a prop).
+      if (/[\w$]/.test(s[i - 1] ?? "")) continue;
+      const rest = s.slice(i + m[0].length);
+      if (!/^\s*(>|\/|\{|[A-Za-z_])/.test(rest)) continue;
+      if (/^\s*extends\b/.test(rest)) continue;
+
+      const t = tag(s, i);
+      if (EMOJI.test(t)) {
+        // An emoji inside an opening tag is either a prop being passed down —
+        // `completionEmoji="✅"`, which the receiving component renders and is
+        // checked there — or it is in something like `aria-label`, where it
+        // will be read out loud. Blank out the first kind and look at what is
+        // left, rather than letting one well-named prop excuse the whole tag.
+        let rest2 = t;
+        for (const a of t.matchAll(/([\w-]+)\s*=\s*(["'`])/g)) {
+          if (!ICON_NAME.test(a[1])) continue;
+          const from = a.index! + a[0].length;
+          const to = t.indexOf(a[2], from);
+          rest2 = rest2.slice(0, from) + " ".repeat(Math.max(0, to - from)) + rest2.slice(to);
+        }
+        sites.push({ where: at(i), kind: "attr", text: squash(t), ok: inHidden() || !EMOJI.test(rest2) });
+      }
+      if (!t.trimEnd().endsWith("/>")) stack.push({ name: m[2], open: t });
+      i += t.length - 1;
+      continue;
+    }
+
+    if (c === '"' || c === "'" || c === "`") {
+      const end = skipString(s, i);
+      const lit = s.slice(i, end + 1);
+      if (EMOJI.test(lit)) {
+        // Six lines is the reach from `return "🥉"` back up to the
+        // `getRankEmoji` that gives it its name.
+        const named = ICON_NAME.test(s.slice(0, i).split("\n").slice(-6).join("\n"));
+        sites.push({ where: at(i), kind: "data", text: lit.slice(0, 40), ok: inHidden() || named });
+      }
+      i = end;
+      continue;
+    }
+
+    // A JSX expression in text position: `>{…}` or `}{…}`. Not an object in an
+    // argument list, and not `style={{…}}` — those are inside a tag, already
+    // stepped over above.
+    if (c === "{" && stack.length > 0 && />|}/.test(prevNonSpace(i))) {
+      const end = blockEnd(s, i);
+      // `{[ {icon: "📋"}, … ].map(…)}` defines the icons here and renders them
+      // one level in, at `{item.icon}`. This is the definition; walk into it.
+      if (/^\{\s*[[{]/.test(s.slice(i, i + 40))) continue;
+      // `{ const Icon = row.icon; return (<Icon …/>) }` — the landing page's
+      // SVG components, bound and then rendered as a tag. Not a glyph.
+      if (ICON_BINDING.test(s.slice(i, Math.min(end, i + 400)))) continue;
+      // Stop at the first `<`: what's being rendered is the head of the
+      // expression, and the markup after it gets walked on its own.
+      const lt = s.indexOf("<", i);
+      const head = s.slice(i, Math.min(end, lt < 0 ? end : lt, i + 240));
+      if (ICON_NAME.test(head)) {
+        // `{stat.icon && <span aria-hidden>{stat.icon}</span>}` holds its own
+        // hiding inside the expression rather than above it.
+        const ok = inHidden() || /\baria-hidden\b/.test(s.slice(i, end));
+        sites.push({ where: at(i), kind: "render", text: squash(head), ok });
+      }
+      continue;
+    }
+
+    // `s[i]` is one UTF-16 unit, and every emoji above U+FFFF is two of them —
+    // so testing the unit finds ▶ and ✍ and misses 🔥 and 🎉 entirely.
+    const cp = String.fromCodePoint(s.codePointAt(i)!);
+    if (EMOJI.test(cp)) {
+      sites.push({ where: at(i), kind: "text", text: cp, ok: inHidden() });
+      i += cp.length - 1;
+    }
+  }
+
+  return { sites, depth: stack.length, underflow };
+}
+
+const squash = (t: string) => t.replace(/\s+/g, " ").slice(0, 110);
+
+/** Everything the app renders from. The dictionaries are prose; see the header. */
+function scanned(): { rel: string; result: ReturnType<typeof scan> }[] {
+  return sources()
+    .filter(([rel]) => !rel.startsWith("lib/i18n/dictionaries/"))
+    .map(([rel, raw]) => ({ rel, result: scan(rel, raw) }));
+}
+
+const all = scanned();
+const sites = all.flatMap((f) => f.result.sites);
+const failures = (kind: Kind) =>
+  sites.filter((s) => s.kind === kind && !s.ok).map((s) => `${s.where}  ${s.text}`);
+
+test("the walker understands the markup it is reading", () => {
+  // A scan that silently stops finding tags passes every test below it. Two
+  // things say it is still working: the tag stack comes back to zero in every
+  // file, and it is still finding roughly as many emoji as the app has.
+  for (const { rel, result } of all) {
+    assert.equal(result.depth, 0, `${rel}: ${result.depth} tags left open — the walker lost its place`);
+    assert.equal(result.underflow, 0, `${rel}: closed more tags than it opened`);
+  }
+  assert.ok(sites.length > 80, `only ${sites.length} emoji sites found — did the scan break?`);
+});
+
+test("every emoji written into the markup is hidden from a screen reader", () => {
+  // The bottom nav, the streak flame, the empty-state glyphs, the transport
+  // controls on the podcast player: all picture-beside-a-word, all announced
+  // by Unicode name until this rule.
+  assert.deepEqual(failures("text"), []);
+});
+
+test("no emoji reaches a screen reader through an attribute", () => {
+  // `aria-label="🔥 Streak"` is the shape this catches: an attribute whose
+  // whole job is to be read out, with a picture in it.
+  assert.deepEqual(failures("attr"), []);
+});
+
+test("emoji held as data live under a name that says so", () => {
+  // `icon`, `emoji`, `glyph`. Not style — it is the only handle the rule below
+  // has on data that is nowhere near the JSX that renders it.
+  assert.deepEqual(failures("data"), []);
+});
+
+test("every place an icon is rendered from data is hidden too", () => {
+  // `{item.icon}`, `{level.emoji}`, `{getRankEmoji(rank)}`, `{completionEmoji}`
+  // — the far end of the ones above.
+  assert.deepEqual(failures("render"), []);
+});
+
+test("the three glyphs that carried meaning have words beside them", () => {
+  // Hiding these three would have deleted information rather than noise, so
+  // each got a translated `sr-only` equivalent instead. If someone hides the
+  // glyph and drops the text, the tests above stay green and the meaning is
+  // gone — which is what this one is here to stop.
+  const has = (rel: string, key: string) => {
+    const s = withoutComments(sources().find(([r]) => r === rel)![1]);
+    assert.match(s, new RegExp(`sr-only[^]{0,220}${key.replace(".", "\\.")}`), `${rel} lost ${key}`);
+  };
+  // 🥇🥈🥉 replace the rank number outright for the top three.
+  has("app/leaderboard/page.tsx", "leaderboard.rank");
+  // 🔒 was the only difference between a locked achievement and an earned one.
+  has("app/dashboard/page.tsx", "common.locked");
+  has("app/profile/page.tsx", "common.locked");
+});
+
+test("the tutor's collapse toggle says what it does", () => {
+  // It renders one triangle and nothing else. Without a name it is announced
+  // as "button" — a control a screen reader user can find and press but not
+  // identify. WCAG 4.1.2, Level A.
+  const s = withoutComments(sources().find(([r]) => r === "app/loading-wrapper.tsx")![1]);
+  const i = s.indexOf("setCollapsed(!collapsed)");
+  assert.ok(i > 0, "the toggle moved");
+  const open = tag(s, s.lastIndexOf("<button", i));
+  assert.match(open, /aria-label=\{collapsed \? t\("tutor\.expand"\) : t\("tutor\.collapse"\)\}/);
+  // Collapsed or not is state, not a second label.
+  assert.match(open, /aria-expanded=\{!collapsed\}/);
+});

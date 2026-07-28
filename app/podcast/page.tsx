@@ -334,7 +334,7 @@ export default function PodcastPage() {
                     style={{ background: S.surface, border: `1px solid ${S.border}` }}
                     onMouseEnter={(e) => { if (podcastsUsed < 7) e.currentTarget.style.borderColor = S.primary; }}
                     onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                    <div className="text-2xl mb-2">🎧</div>
+                    <div className="text-2xl mb-2" aria-hidden>🎧</div>
                     <p className="font-semibold" style={{ color: S.text }}>{pack.title}</p>
                     <p className="text-xs mt-1" style={{ color: S.muted }}>
                       {t("podcast.packRecapMeta", { count: pack.flashcards.length })}
@@ -348,7 +348,7 @@ export default function PodcastPage() {
           {generating && (
             <div className="text-center mt-16">
               <div className="relative mx-auto mb-6 h-24 w-24">
-                <div className="h-24 w-24 rounded-full flex items-center justify-center text-4xl"
+                <div className="h-24 w-24 rounded-full flex items-center justify-center text-4xl" aria-hidden
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `2px solid ${S.primary}` }}>
                   🎙️
                 </div>
@@ -396,18 +396,18 @@ export default function PodcastPage() {
                   {!playing ? (
                     <button onClick={playScript}
                       className="rounded-full h-14 w-14 flex items-center justify-center text-2xl transition hover:scale-105"
-                      style={{ background: S.primary, color: S.primaryDark }} aria-label={t("podcast.play")}>▶</button>
+                      style={{ background: S.primary, color: S.primaryDark }} aria-label={t("podcast.play")}><span aria-hidden>▶</span></button>
                   ) : (
                     <button onClick={pauseScript}
                       className="rounded-full h-14 w-14 flex items-center justify-center text-2xl transition hover:scale-105"
-                      style={{ background: S.primary, color: S.primaryDark }} aria-label={t("podcast.pause")}>⏸</button>
+                      style={{ background: S.primary, color: S.primaryDark }} aria-label={t("podcast.pause")}><span aria-hidden>⏸</span></button>
                   )}
                   <button onClick={stopScript}
                     className="rounded-full h-10 w-10 flex items-center justify-center text-lg transition"
-                    style={{ border: `1px solid ${S.border}`, color: S.muted }} aria-label={t("podcast.stop")}>⏹</button>
+                    style={{ border: `1px solid ${S.border}`, color: S.muted }} aria-label={t("podcast.stop")}><span aria-hidden>⏹</span></button>
                   <button onClick={() => { stopScript(); setTimeout(playScript, 100); }}
                     className="rounded-full h-10 w-10 flex items-center justify-center text-lg transition"
-                    style={{ border: `1px solid ${S.border}`, color: S.muted }} aria-label={t("podcast.restart")}>↩</button>
+                    style={{ border: `1px solid ${S.border}`, color: S.muted }} aria-label={t("podcast.restart")}><span aria-hidden>↩</span></button>
                   <span className="ml-auto text-xs px-3 py-1.5 rounded-full"
                     style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                     {t("podcast.betaVoiceChip")}
@@ -418,7 +418,7 @@ export default function PodcastPage() {
               {/* Beta voice note — sets expectation + teases the upgrade */}
               <div className="rounded-2xl p-4 flex items-start gap-3"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
-                <span className="text-lg shrink-0">🚧</span>
+                <span className="text-lg shrink-0" aria-hidden>🚧</span>
                 <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
                   <span style={{ color: S.accent, fontWeight: 600 }}>{t("podcast.betaTitle")}</span> {t("podcast.betaBody")}
                 </p>

@@ -136,7 +136,7 @@ export function ReviewSession({
           <div className="absolute inset-0 pointer-events-none"
             style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
           <div className="relative">
-            <div className="text-6xl mb-4">{completionEmoji}</div>
+            <div className="text-6xl mb-4" aria-hidden>{completionEmoji}</div>
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>{completionTitle}</h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
               {completionSubtitle

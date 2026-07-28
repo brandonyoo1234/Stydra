@@ -277,7 +277,7 @@ export default function SolvePage() {
               }}
               onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
               onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-              <div className="text-5xl mb-4">📸</div>
+              <div className="text-5xl mb-4" aria-hidden>📸</div>
               <p className="font-medium text-lg" style={{ color: S.text }}>{t("solve.dropPhoto")}</p>
               <p className="text-sm mt-1" style={{ color: S.muted }}>{t("solve.orBrowse")}</p>
               <p className="text-xs mt-3" style={{ color: S.muted }}>{t("solve.supports")}</p>
@@ -365,7 +365,7 @@ export default function SolvePage() {
             {/* Hint */}
             <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2 mb-3">
-                <span className="text-xl">💡</span>
+                <span className="text-xl" aria-hidden>💡</span>
                 <h2 className="font-semibold" style={{ color: S.text }}>{t("solve.yourHint")}</h2>
               </div>
               {/* `whitespace-pre-line`: a hint can be more than one line now
@@ -390,7 +390,7 @@ export default function SolvePage() {
             ) : (
               <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center gap-2 mb-4">
-                  <span className="text-xl">✅</span>
+                  <span className="text-xl" aria-hidden>✅</span>
                   <h2 className="font-semibold" style={{ color: S.text }}>{t("solve.fullSolution")}</h2>
                 </div>
                 {renderText(solution ?? "")}

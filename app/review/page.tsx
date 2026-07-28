@@ -127,7 +127,7 @@ export default function ReviewPage() {
       <div className="absolute inset-0 pointer-events-none"
         style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
       <div className="relative">
-        <div className="text-6xl mb-4">🎉</div>
+        <div className="text-6xl mb-4" aria-hidden>🎉</div>
         <h1 className="text-2xl font-semibold tracking-tight">{t("review.allCaughtUp")}</h1>
         <p className="mt-2 text-sm" style={{ color: S.muted }}>
           {t("review.allCaughtUpSub")}

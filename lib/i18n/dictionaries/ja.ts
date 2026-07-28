@@ -4,6 +4,10 @@ import type { Dictionary } from "./en";
 
 const ja: Dictionary = {
   common: {
+    // The state of an achievement badge, which the padlock and the
+    // grey were carrying on their own. See tests/decorative-emoji.
+    locked: "未獲得",
+    unlocked: "獲得済み",
     skipToContent: "本文へスキップ",
     upgradePro: "Pro にアップグレード",
     upgradeMax: "Max にアップグレード",
@@ -88,6 +92,8 @@ const ja: Dictionary = {
     askAnything: "何でも聞いてください...",
     stopListening: "聞き取りを停止",
     speakQuestion: "質問を話す",
+    collapse: "チューターを折りたたむ",
+    expand: "チューターを開く",
     failed: "チューターに接続できませんでした。通信状況を確認してもう一度質問してください。",
   },
   landing: {
@@ -862,6 +868,7 @@ const ja: Dictionary = {
     noFriendsSub: "友達を追加して、互いの順位を見ましょう。",
     findFriends: "友達を探す",
     you: "あなた",
+    rank: "{rank}位",
     levelPacks: { other: "{level} · {count}パック" },
     footer: "XP は学んだフラッシュカードの合計から計算されます · 友達を増やしてランキングを広げましょう",
   },

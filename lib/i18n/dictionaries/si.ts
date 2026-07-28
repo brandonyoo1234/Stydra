@@ -4,6 +4,10 @@ import type { Dictionary } from "./en";
 
 const si: Dictionary = {
   common: {
+    // The state of an achievement badge, which the padlock and the
+    // grey were carrying on their own. See tests/decorative-emoji.
+    locked: "අගුළු දමා ඇත",
+    unlocked: "අගුළු ඇරී ඇත",
     skipToContent: "අන්තර්ගතයට යන්න",
     upgradePro: "Pro වෙත උත්ශ්‍රේණි කරන්න",
     upgradeMax: "Max වෙත උත්ශ්‍රේණි කරන්න",
@@ -94,6 +98,8 @@ const si: Dictionary = {
     askAnything: "ඕනෑම දෙයක් අහන්න...",
     stopListening: "සවන් දීම නවත්වන්න",
     speakQuestion: "ඔබේ ප්‍රශ්නය කථා කරන්න",
+    collapse: "උපදේශකයා හකුළන්න",
+    expand: "උපදේශකයා දිග හරින්න",
     failed: "උපදේශකයා වෙත සම්බන්ධ වීමේදී දෝෂයක් ඇති විය. ඔබේ සම්බන්ධතාව පරීක්ෂා කර නැවත අසන්න.",
   },
   landing: {
@@ -892,6 +898,7 @@ const si: Dictionary = {
     noFriendsSub: "එකිනෙකාට එරෙහිව ඔබ ශ්‍රේණිගත වන ආකාරය බැලීමට මිතුරන් එක් කරන්න.",
     findFriends: "මිතුරන් සොයන්න",
     you: "ඔබ",
+    rank: "ශ්‍රේණිය {rank}",
     levelPacks: { one: "{level} · පැකේජ {count}ක්", other: "{level} · පැකේජ {count}ක්" },
     footer: "XP ගණනය කරන්නේ අධ්‍යයනය කළ මුළු ෆ්ලෑෂ්කාඩ් වලිනි · ප්‍රමුඛ ලැයිස්තුව වර්ධනය කිරීමට තවත් මිතුරන් එක් කරන්න",
   },

@@ -168,7 +168,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       <main id="main" tabIndex={-1} className="mx-auto max-w-lg px-6 pb-24 pt-8">
         {errorKey ? (
           <div className="text-center mt-16">
-            <div className="text-5xl mb-5">🔗</div>
+            <div className="text-5xl mb-5" aria-hidden>🔗</div>
             <h1 className="text-2xl font-semibold" style={{ color: S.text }}>
               {/* "Invalid invite" over "something went wrong" sends someone
                   back to whoever invited them to argue about a link that's
@@ -189,7 +189,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           </div>
         ) : invite ? (
           <div className="text-center mt-8">
-            <div className="text-5xl mb-5">📚</div>
+            <div className="text-5xl mb-5" aria-hidden>📚</div>
             <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>{t("invite.invitedToStudy")}</p>
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
               {invite.title}

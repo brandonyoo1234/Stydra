@@ -264,7 +264,7 @@ function QuizScreen({ id }: { id: string }) {
         {/* Start screen */}
         {!loading && pack && questions.length === 0 && !generating && (
           <div className="text-center mt-16">
-            <div className="text-5xl mb-6">🧠</div>
+            <div className="text-5xl mb-6" aria-hidden>🧠</div>
             <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
             <p className="mt-3 text-lg" style={{ color: S.muted }}>
               {t("quiz.subtitle")}
@@ -393,7 +393,7 @@ function QuizScreen({ id }: { id: string }) {
                   </div>
                 ) : explanation ? (
                   <div className="flex gap-3">
-                    <span className="text-base shrink-0">💡</span>
+                    <span className="text-base shrink-0" aria-hidden>💡</span>
                     <p className="text-sm leading-relaxed" style={{ color: S.accent }}>{explanation}</p>
                   </div>
                 ) : null}
@@ -414,7 +414,7 @@ function QuizScreen({ id }: { id: string }) {
         {/* Results */}
         {finished && (
           <div className="text-center mt-8">
-            <div className="text-6xl mb-4">{result.emoji}</div>
+            <div className="text-6xl mb-4" aria-hidden>{result.emoji}</div>
             <h1 className="text-4xl font-semibold tracking-tight" style={{ color: S.primary }}>
               {result.score}/{result.total}
             </h1>

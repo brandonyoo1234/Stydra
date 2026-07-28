@@ -116,7 +116,7 @@ export default function WeakSpotsPage() {
       <div className="absolute inset-0 pointer-events-none"
         style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
       <div className="relative">
-        <div className="text-6xl mb-4">🎯</div>
+        <div className="text-6xl mb-4" aria-hidden>🎯</div>
         <h1 className="text-2xl font-semibold tracking-tight">{t("weakSpots.noWeakSpots")}</h1>
         <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
           {t("weakSpots.noWeakSpotsSub")
@@ -151,7 +151,7 @@ export default function WeakSpotsPage() {
         {queue.length > 0 && (
           <div className="mb-5 rounded-2xl p-4 flex items-start gap-3"
             style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
-            <span className="text-xl shrink-0">🎯</span>
+            <span className="text-xl shrink-0" aria-hidden>🎯</span>
             <div>
               <p className="text-sm font-semibold" style={{ color: "#F87171" }}>{t("weakSpots.mistakeJournal")}</p>
               <p className="text-xs mt-0.5" style={{ color: S.muted }}>

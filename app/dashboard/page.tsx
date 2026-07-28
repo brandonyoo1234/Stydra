@@ -55,7 +55,7 @@ function MilestoneModal({ days, onClose }: { days: number; onClose: () => void }
         <div className="absolute inset-0 pointer-events-none"
           style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 25%, transparent), transparent 65%)" }} />
         <div className="relative">
-          <div className="text-6xl mb-3">🔥</div>
+          <div className="text-6xl mb-3" aria-hidden>🔥</div>
           <h2 className="text-2xl font-bold tracking-tight" style={{ color: S.text }}>
             {t("dashboard.milestoneTitle", { count: days })}
           </h2>
@@ -413,7 +413,7 @@ export default function Dashboard() {
               {/* Daily goal ring */}
               <div className="flex items-center gap-5 lg:flex-col lg:items-center lg:justify-center shrink-0">
                 <ProgressRing progress={goalProgress} size={128} stroke={11}>
-                  <span className="text-3xl leading-none">{goalMet ? "🎉" : "🎯"}</span>
+                  <span className="text-3xl leading-none" aria-hidden>{goalMet ? "🎉" : "🎯"}</span>
                   <p className="text-lg font-bold leading-tight mt-1" style={{ color: S.text }}>
                     {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
                   </p>
@@ -429,7 +429,7 @@ export default function Dashboard() {
                     : t("dashboard.greetingPlain", { greeting })}
                 </p>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <span className="text-3xl sm:text-4xl leading-none"
+                  <span className="text-3xl sm:text-4xl leading-none" aria-hidden
                     style={{ filter: streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
                   <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
                     {formatNumber(locale, streak)} <span className="text-base font-semibold" style={{ color: S.muted }}>
@@ -483,7 +483,7 @@ export default function Dashboard() {
               <div className="lg:w-60 shrink-0 rounded-2xl p-4 self-center w-full" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
-                    <span>{level.emoji}</span> {lvlName(level)}
+                    <span aria-hidden>{level.emoji}</span> {lvlName(level)}
                   </span>
                   <span className="text-xs font-medium" style={{ color: S.primary }}>{formatNumber(locale, xp)} XP</span>
                 </div>
@@ -493,10 +493,11 @@ export default function Dashboard() {
                 </div>
                 <p className="mt-2 text-xs" style={{ color: S.muted }}>
                   {nextLevel
-                    ? t("dashboard.xpToNext", {
-                        xp: xpLeft,
-                        level: `${nextLevel.emoji} ${lvlName(nextLevel)}`,
-                      })
+                    ? // No emoji in the interpolation. Inside a translated
+                      // sentence there is no element to mark as decoration, so
+                      // it came out as "120 XP to graduation cap Scholar" — and
+                      // the same badge is already on the line above this one.
+                      t("dashboard.xpToNext", { xp: xpLeft, level: lvlName(nextLevel) })
                     : t("dashboard.maxLevel")}
                 </p>
               </div>
@@ -554,11 +555,18 @@ export default function Dashboard() {
                       background: unlocked ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
                       border: `1px solid ${unlocked ? S.primary : S.border}`,
                     }}>
-                    <span className="text-2xl leading-none" style={{ filter: unlocked ? "none" : "grayscale(1)" }}>
+                    <span className="text-2xl leading-none" aria-hidden style={{ filter: unlocked ? "none" : "grayscale(1)" }}>
                       {unlocked ? a.icon : "🔒"}
                     </span>
                     <span className="text-[9px] leading-tight font-medium" style={{ color: unlocked ? S.accent : S.muted }}>
                       {title}
+                    </span>
+                    {/* Locked was carried by the padlock, the grey and the
+                        border — three things a screen reader cannot see. The
+                        padlock does get announced, but as its Unicode name, in
+                        English, on a screen that is otherwise translated. */}
+                    <span className="sr-only">
+                      {unlocked ? t("common.unlocked") : t("common.locked")}
                     </span>
                   </div>
                 );
@@ -630,7 +638,7 @@ export default function Dashboard() {
         </div>
 
         <div className="relative mb-8">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg" aria-hidden>🔍</span>
           {/* The placeholder is the only thing that says what this box is,
               and a placeholder is not a name: it is gone the moment there is
               anything in the box. Same string, so the name matches what a
@@ -671,7 +679,7 @@ export default function Dashboard() {
             <div className="absolute inset-0 pointer-events-none"
               style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
             <div className="relative">
-              <div className="text-5xl mb-4">📚</div>
+              <div className="text-5xl mb-4" aria-hidden>📚</div>
               <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
                 {t("dashboard.emptyTitle")}
               </h2>
@@ -687,7 +695,7 @@ export default function Dashboard() {
                 ].map((s, i) => (
                   <div key={s.label} className="rounded-2xl p-3 flex items-center gap-2"
                     style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                    <span className="text-lg">{s.icon}</span>
+                    <span className="text-lg" aria-hidden>{s.icon}</span>
                     <span className="text-xs font-medium" style={{ color: S.accent }}>
                       <span style={{ color: S.muted }}>{i + 1}. </span>{s.label}
                     </span>
@@ -735,7 +743,7 @@ export default function Dashboard() {
                       border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
                       color: isUrgent ? "#F59E0B" : S.primary,
                     }}>
-                    {isUrgent ? "⚠️" : "📅"}{" "}
+                    <span aria-hidden>{isUrgent ? "⚠️" : "📅"}</span>{" "}
                     {t("dashboard.examIn", { count: daysLeft ?? 0 })}
                   </div>
                 )}
@@ -845,7 +853,7 @@ export default function Dashboard() {
                   onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                   onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
                   <div className="flex items-center gap-2">
-                    <span className="text-lg">👥</span>
+                    <span className="text-lg" aria-hidden>👥</span>
                     <span className="text-xs font-medium rounded-full px-2 py-0.5"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", color: S.primary, border: `1px solid ${S.primary}` }}>
                       {t("dashboard.sharedBadge")}

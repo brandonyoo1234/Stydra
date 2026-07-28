@@ -4,6 +4,10 @@ import type { Dictionary } from "./en";
 
 const zh: Dictionary = {
   common: {
+    // The state of an achievement badge, which the padlock and the
+    // grey were carrying on their own. See tests/decorative-emoji.
+    locked: "未解锁",
+    unlocked: "已解锁",
     skipToContent: "跳到正文",
     upgradePro: "升级到 Pro",
     upgradeMax: "升级到 Max",
@@ -88,6 +92,8 @@ const zh: Dictionary = {
     askAnything: "随便问点什么...",
     stopListening: "停止聆听",
     speakQuestion: "说出你的问题",
+    collapse: "收起导师",
+    expand: "展开导师",
     failed: "连接辅导助手时出错。请检查网络后重新提问。",
   },
   landing: {
@@ -862,6 +868,7 @@ const zh: Dictionary = {
     noFriendsSub: "添加好友，看看你们彼此的排名。",
     findFriends: "查找好友",
     you: "你",
+    rank: "第 {rank} 名",
     levelPacks: { other: "{level} · {count} 个学习包" },
     footer: "XP 根据累计学习的抽认卡数量计算 · 添加更多好友以扩大排行榜",
   },

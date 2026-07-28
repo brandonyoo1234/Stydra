@@ -207,7 +207,7 @@ function Onboarding() {
           <div className="relative flex justify-center mb-8">
             <div className="absolute h-32 w-32 rounded-full"
               style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 25%, transparent), transparent 70%)", filter: "blur(20px)" }} />
-            <div className="relative text-5xl">🎓</div>
+            <div className="relative text-5xl" aria-hidden>🎓</div>
           </div>
 
           <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 mb-4 text-xs font-medium"
@@ -237,7 +237,7 @@ function Onboarding() {
                 { icon: "🎯", title: t("onboarding.feat4Title"), desc: t("onboarding.feat4Desc") },
               ].map((item) => (
                 <div key={item.title} className="flex items-start gap-3">
-                  <span className="text-xl shrink-0 mt-0.5">{item.icon}</span>
+                  <span className="text-xl shrink-0 mt-0.5" aria-hidden>{item.icon}</span>
                   <div>
                     <p className="text-sm font-medium" style={{ color: S.text }}>{item.title}</p>
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>{item.desc}</p>

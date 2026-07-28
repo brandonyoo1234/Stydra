@@ -593,7 +593,7 @@ function UploadForm() {
                   style={{ background: S.surface, border: `2px dashed ${docFiles.length > 0 ? S.primary : S.border}` }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => { e.preventDefault(); acceptFiles(e.dataTransfer.files); }}>
-                  <div className="text-4xl mb-3">{docFiles[0]?.type.startsWith("image/") ? "🖼️" : "📄"}</div>
+                  <div className="text-4xl mb-3" aria-hidden>{docFiles[0]?.type.startsWith("image/") ? "🖼️" : "📄"}</div>
                   {docFiles.length === 1 ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{docFiles[0].name}</p>
@@ -711,7 +711,7 @@ function UploadForm() {
 
                 <div className="relative">
                   <div className="flex items-center gap-3 mb-1">
-                    <span className="text-2xl">🎉</span>
+                    <span className="text-2xl" aria-hidden>🎉</span>
                     <h2 className="text-lg font-semibold" style={{ color: S.text }}>
                       {t("upload.readyTitle")}
                     </h2>
@@ -746,7 +746,7 @@ function UploadForm() {
             {!saved && !streaming && (
               <div className="mb-8 rounded-2xl p-5" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <div className="flex items-start gap-3">
-                  <span className="text-xl shrink-0">⚠️</span>
+                  <span className="text-xl shrink-0" aria-hidden>⚠️</span>
                   <div className="flex-1">
                     <p className="text-sm font-semibold" style={{ color: "#F87171" }}>
                       {t("upload.notSavedTitle")}

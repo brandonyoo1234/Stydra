@@ -29,6 +29,10 @@ export type Plural = {
 
 const en = {
   common: {
+    // The state of an achievement badge, which the padlock and the
+    // grey were carrying on their own. See tests/decorative-emoji.
+    locked: "Locked",
+    unlocked: "Unlocked",
     skipToContent: "Skip to content",
     upgradePro: "Upgrade to Pro",
     upgradeMax: "Upgrade to Max",
@@ -124,6 +128,8 @@ const en = {
     askAnything: "Ask anything…",
     stopListening: "Stop listening",
     speakQuestion: "Speak your question",
+    collapse: "Collapse tutor",
+    expand: "Expand tutor",
     failed: "Something went wrong reaching the tutor. Check your connection and ask again.",
   },
   landing: {
@@ -985,6 +991,7 @@ const en = {
     noFriendsSub: "Add friends to see how you rank against each other.",
     findFriends: "Find friends",
     you: "You",
+    rank: "Rank {rank}",
     levelPacks: { one: "{level} · {count} pack", other: "{level} · {count} packs" },
     footer: "XP is calculated from total flashcards studied · Add more friends to grow the leaderboard",
   },

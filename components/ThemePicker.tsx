@@ -47,7 +47,7 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
           style={{ background: current.primary }}
         />
         <span className="hidden sm:inline">{t("themes.label")}</span>
-        <span className="sm:hidden">{current.emoji}</span>
+        <span className="sm:hidden" aria-hidden>{current.emoji}</span>
       </button>
 
       {/* Backdrop — mouse dismissal only; the keyboard is handled by the hook. */}
@@ -99,7 +99,7 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
                     }}
                   />
                   <span className="font-medium">
-                    {def.emoji} {t(`themes.${key}`)}
+                    <span aria-hidden>{def.emoji}</span> {t(`themes.${key}`)}
                   </span>
                   {active && (
                     // Decorative — aria-selected already announces the state,

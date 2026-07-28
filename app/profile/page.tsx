@@ -282,8 +282,14 @@ export default function ProfilePage() {
               <label htmlFor="profile-avatar"
                 className="mx-auto mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full text-3xl overflow-hidden hover:opacity-80 transition"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
-                {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : "🎓"}
+                {/* The hiding goes on the fallback, not on the <label>: this
+                    label is one of the two that name the file input, and a
+                    hidden label is a name that may or may not survive the
+                    browser's name computation. */}
+                {avatarUrl
+                  ? // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale.
+                    <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                  : <span aria-hidden>🎓</span>}
               </label>
               <label htmlFor="profile-avatar" className="block text-xs mb-3 cursor-pointer peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
                 style={{ color: S.muted }}>{t("profile.clickToChangePhoto")}</label>
@@ -373,11 +379,16 @@ export default function ProfilePage() {
                 { value: formatNumber(locale, packs), label: t("profile.packsCreated") },
                 { value: formatNumber(locale, totalCards), label: t("profile.totalFlashcards") },
                 { value: formatNumber(locale, xp), label: t("profile.totalXp") },
-                { value: `${formatNumber(locale, streak)}🔥`, label: t("profile.dayStreak") },
+                // The flame used to be inside the string — `${streak}🔥` —
+                // where there is no element to mark as decoration and the
+                // number came out as "12 fire".
+                { value: formatNumber(locale, streak), icon: "🔥", label: t("profile.dayStreak") },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center"
                   style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                  <p className="text-3xl font-semibold" style={{ color: S.primary }}>{stat.value}</p>
+                  <p className="text-3xl font-semibold" style={{ color: S.primary }}>
+                    {stat.value}{stat.icon && <span aria-hidden>{stat.icon}</span>}
+                  </p>
                   <p className="mt-1 text-sm" style={{ color: S.muted }}>{stat.label}</p>
                 </div>
               ))}
@@ -428,10 +439,15 @@ export default function ProfilePage() {
                             border: `1px solid ${done ? S.primary : S.border}`,
                           }}>
                           <div className="flex items-center gap-2">
-                            <span className="text-2xl leading-none" style={{ filter: done ? "none" : "grayscale(1)" }}>
+                            <span className="text-2xl leading-none" aria-hidden style={{ filter: done ? "none" : "grayscale(1)" }}>
                               {done ? a.icon : "🔒"}
                             </span>
-                            {done && <span className="ml-auto text-xs font-medium" style={{ color: S.primary }}>✓</span>}
+                            {/* See the dashboard's strip: the padlock, the grey
+                                and the tick are three visual cues and no words. */}
+                            <span className="sr-only">
+                              {done ? t("common.unlocked") : t("common.locked")}
+                            </span>
+                            {done && <span aria-hidden className="ml-auto text-xs font-medium" style={{ color: S.primary }}>✓</span>}
                           </div>
                           <div>
                             <p className="text-sm font-semibold leading-tight" style={{ color: done ? S.text : S.muted }}>{title}</p>

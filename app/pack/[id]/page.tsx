@@ -216,7 +216,7 @@ function StudyMode({
         {allDone ? (
           /* ── Session complete summary ───────────────────────────── */
           <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
-            <div className="text-5xl mb-3">🎉</div>
+            <div className="text-5xl mb-3" aria-hidden>🎉</div>
             <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.sessionComplete")}</h2>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.reviewedAll", { total })}</p>
             <div className="mt-6 grid grid-cols-3 gap-3">
@@ -421,10 +421,14 @@ function RecallMode({
         <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
-          <span className="text-xs font-medium" style={{ color: S.primary }}>✍️ {t("pack.recallMode")}</span>
+          <span className="text-xs font-medium" style={{ color: S.primary }}><span aria-hidden>✍️</span> {t("pack.recallMode")}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{Math.min(current + 1, total)} / {total}</span>
         </div>
-        <span className="text-xs font-medium" style={{ color: S.primary }}>{tally.correct} ✓</span>
+        <span className="text-xs font-medium" style={{ color: S.primary }}>
+          {tally.correct} <span aria-hidden>✓</span>
+          {/* The tick is the only thing saying what the number counts. */}
+          <span className="sr-only">{t("pack.correct")}</span>
+        </span>
       </div>
 
       <div className="h-1 w-full" style={{ background: S.border }}>
@@ -436,7 +440,7 @@ function RecallMode({
         {done ? (
           /* ── Recall summary ── */
           <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
-            <div className="text-5xl mb-3">🧠</div>
+            <div className="text-5xl mb-3" aria-hidden>🧠</div>
             <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.recallComplete")}</h2>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.recalledFromMemory", { correct: tally.correct, total })}</p>
             <div className="mt-6 grid grid-cols-3 gap-3">
@@ -496,7 +500,7 @@ function RecallMode({
               return (
                 <div className="mt-4 rounded-2xl p-5" style={{ background: vs.tint, border: `1px solid ${vs.border}`, animation: "splashRise 0.3s ease both" }}>
                   <div className="flex items-center gap-2">
-                    <span className="text-lg font-bold" style={{ color: vs.color }}>{vs.icon}</span>
+                    <span className="text-lg font-bold" aria-hidden style={{ color: vs.color }}>{vs.icon}</span>
                     <span className="text-sm font-semibold" style={{ color: vs.color }}>{vs.label}</span>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed" style={{ color: S.text }}>{result.feedback}</p>
@@ -1291,14 +1295,14 @@ function PackScreen({ id }: { id: string }) {
                       <button onClick={() => setRecallMode(true)}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                         style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
-                        ✍️ {t("pack.recall")}
+                        <span aria-hidden>✍️</span> {t("pack.recall")}
                       </button>
                     )}
                     {flashcards.length > 0 && (
                       <Link href={`/voice-tutor?pack=${id}&mode=lecture`}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition flex items-center gap-1.5"
                         style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
-                        🎤 {t("pack.studyWithTutor")}
+                        <span aria-hidden>🎤</span> {t("pack.studyWithTutor")}
                       </Link>
                     )}
                     <Link href={`/quiz/${id}`}
@@ -1316,10 +1320,15 @@ function PackScreen({ id }: { id: string }) {
                         <button onClick={() => setEditMode(true)}
                           className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.edit")}</button>
+                        {/* Once anyone joins, the label is a bare number beside a
+                            silhouette — "3", with nothing saying three of what. */}
                         <button onClick={() => setShowInvite((v) => !v)}
+                          aria-label={members.length > 0
+                            ? t("pack.membersStudying", { count: members.length })
+                            : t("pack.inviteCollaborators")}
                           className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                          👥 {members.length > 0 ? members.length : t("pack.invite")}
+                          <span aria-hidden>👥</span> {members.length > 0 ? members.length : t("pack.invite")}
                         </button>
                         {shareUrl ? (
                           <button onClick={() => void copyLink()}
@@ -1374,7 +1383,7 @@ function PackScreen({ id }: { id: string }) {
                   <button onClick={() => { setWeakSpotsPairs([...hardCardPairs]); setWeakSpotsMode(true); }}
                     className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
                     style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
-                    🎯 {t("pack.weakSpotsCount", { count: hardCardPairs.length })}
+                    <span aria-hidden>🎯</span> {t("pack.weakSpotsCount", { count: hardCardPairs.length })}
                   </button>
                 )}
               </div>
@@ -1417,7 +1426,7 @@ function PackScreen({ id }: { id: string }) {
                   {members.length > 0 && (
                     <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      👥 {t("pack.joinedCount", { count: members.length })}
+                      <span aria-hidden>👥</span> {t("pack.joinedCount", { count: members.length })}
                     </div>
                   )}
                 </div>
@@ -1499,7 +1508,7 @@ function PackScreen({ id }: { id: string }) {
             {/* ── Study Guide ────────────────────────────────────── */}
             {studyGuide.length > 0 && (
               <section className="mb-10">
-                <h2 className="text-xl font-semibold mb-4">📖 {t("pack.stepByStep")}</h2>
+                <h2 className="text-xl font-semibold mb-4"><span aria-hidden>📖</span> {t("pack.stepByStep")}</h2>
                 <div className="space-y-3">
                   {studyGuide.map((step, i) => (
                     <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -1530,7 +1539,7 @@ function PackScreen({ id }: { id: string }) {
             {/* ── Key Concepts ───────────────────────────────────── */}
             {keyConcepts.length > 0 && (
               <section className="mb-10">
-                <h2 className="text-xl font-semibold mb-4">🔑 {t("pack.concepts")}</h2>
+                <h2 className="text-xl font-semibold mb-4"><span aria-hidden>🔑</span> {t("pack.concepts")}</h2>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {keyConcepts.map((concept, i) => (
                     <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -1561,7 +1570,7 @@ function PackScreen({ id }: { id: string }) {
             {flashcards.length > 0 && (
               <section>
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                  <h2 className="text-xl font-semibold">🃏 {t("pack.flashcards")}</h2>
+                  <h2 className="text-xl font-semibold"><span aria-hidden>🃏</span> {t("pack.flashcards")}</h2>
                   {!editMode && (
                     // Three pills beside a heading is already tight on a phone,
                     // and "Export cards" is "Karten exportieren" in German and
@@ -1581,12 +1590,12 @@ function PackScreen({ id }: { id: string }) {
                     <button onClick={() => setRecallMode(true)}
                       className="rounded-full px-4 py-1.5 text-xs font-medium transition"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      ✍️ {t("pack.recall")}
+                      <span aria-hidden>✍️</span> {t("pack.recall")}
                     </button>
                     <button onClick={() => setStudyMode(true)}
                       className="rounded-full px-4 py-1.5 text-xs font-medium transition"
                       style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
-                      {t("pack.studyMode")} →
+                      {t("pack.studyMode")} <span aria-hidden>→</span>
                     </button>
                     </div>
                   )}
@@ -1629,7 +1638,7 @@ function PackScreen({ id }: { id: string }) {
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h2 className="text-xl font-semibold">📋 {t("pack.studyPlan")}</h2>
+                    <h2 className="text-xl font-semibold"><span aria-hidden>📋</span> {t("pack.studyPlan")}</h2>
                     <p className="text-sm mt-0.5" style={{ color: S.muted }}>
                       {t("pack.studyPlanBlurb")}
                     </p>
@@ -1638,7 +1647,7 @@ function PackScreen({ id }: { id: string }) {
                     <button onClick={() => { setSettingExamHere(true); setExamInputHere(examDate); }}
                       className="text-xs transition"
                       style={{ color: S.muted }}>
-                      ✏️ {t("pack.changeDate")}
+                      <span aria-hidden>✏️</span> {t("pack.changeDate")}
                     </button>
                   )}
                 </div>
@@ -1648,7 +1657,7 @@ function PackScreen({ id }: { id: string }) {
                   <button onClick={() => setSettingExamHere(true)}
                     className="flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-medium transition"
                     style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                    📅 {t("pack.setExamPrompt")}
+                    <span aria-hidden>📅</span> {t("pack.setExamPrompt")}
                   </button>
                 )}
 
@@ -1677,7 +1686,7 @@ function PackScreen({ id }: { id: string }) {
                             border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
                             color: isUrgent ? "#F59E0B" : S.primary,
                           }}>
-                          {isUrgent ? "⚠️" : "📅"}{" "}
+                          <span aria-hidden>{isUrgent ? "⚠️" : "📅"}</span>{" "}
                           {daysLeft === 0
                             ? t("pack.examToday")
                             : daysLeft !== null && daysLeft < 0
