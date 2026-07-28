@@ -1022,6 +1022,13 @@ const ja: Dictionary = {
     sessionFooter: "このセッションで{reviewed}枚復習 · この後{left}枚残り",
   },
   quiz: {
+    pickTitle: "自分をテストする",
+    pickSub: "パックを選んでください。問題はそのカードから作られます。",
+    pickCards: { other: "{count}枚のカード" },
+    noCards: "カードはまだありません",
+    noPacks: "まだ出題できるものがありません",
+    noPacksSub: "ノート、PDF、講義からパックを作れば、クイズは自動で作成されます。",
+    noPacksCta: "パックを作成",
     myPacks: "マイパック",
     notFound: "このパックは存在しないか、削除されています。",
     loadFailed: "このクイズを読み込めませんでした。接続を確認してからもう一度お試しください。",

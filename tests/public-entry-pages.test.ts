@@ -27,8 +27,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { routesOnDisk } from "./source-scan";
 import { safeInternalPath } from "../lib/safe-path";
 import { uploadModeFrom } from "../lib/upload-mode";
 import { PUBLIC_PAGES } from "../lib/public-pages";
@@ -41,24 +42,6 @@ const wrapper = readFileSync(join(ROOT, WRAPPER), "utf8");
 /** The same code with its comments taken out. */
 function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
-
-/** Every route with a page on disk, as the pathname the wrapper would see. */
-function routesOnDisk(): string[] {
-  const out: string[] = [];
-  const walk = (dir: string, urlPath: string) => {
-    if (existsSync(join(dir, "page.tsx"))) out.push(urlPath || "/");
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      // Route groups and private folders don't appear in the URL; /api has no
-      // pages and never reaches the wrapper.
-      if (entry.name === "api" || entry.name.startsWith("_")) continue;
-      if (entry.name.startsWith("(") ) { walk(join(dir, entry.name), urlPath); continue; }
-      walk(join(dir, entry.name), `${urlPath}/${entry.name}`);
-    }
-  };
-  walk(join(ROOT, "app"), "");
-  return out.sort();
 }
 
 /**

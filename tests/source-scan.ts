@@ -13,7 +13,7 @@
  * Comments are not stripped here. A caller decides that, because
  * `withoutComments` costs a pass over every file and not every scan needs it.
  */
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -33,6 +33,34 @@ export function sources(): [string, string][] {
     }
   }
   return out;
+}
+
+/**
+ * Every route with a page on disk, as the pathname a browser would ask for.
+ *
+ * Dynamic segments stay as written — `/pack/[id]`, `/share/[share_id]` — so a
+ * caller decides whether a concrete path matching one of them counts. Route
+ * groups and `_private` folders don't appear in a URL, and `app/api` holds
+ * handlers rather than pages.
+ *
+ * Lived in tests/public-entry-pages.test.ts, which was the only file that
+ * needed it until a second one did. A copy would be two walkers that have to
+ * agree about what a route is, and the one that is wrong stops finding the
+ * thing it was written to find without failing.
+ */
+export function routesOnDisk(): string[] {
+  const out: string[] = [];
+  const walk = (dir: string, urlPath: string) => {
+    if (existsSync(join(dir, "page.tsx"))) out.push(urlPath || "/");
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (entry.name === "api" || entry.name.startsWith("_")) continue;
+      if (entry.name.startsWith("(")) { walk(join(dir, entry.name), urlPath); continue; }
+      walk(join(dir, entry.name), `${urlPath}/${entry.name}`);
+    }
+  };
+  walk(join(ROOT, "app"), "");
+  return out.sort();
 }
 
 /**

@@ -1022,6 +1022,13 @@ const zh: Dictionary = {
     sessionFooter: "本次会话已复习 {reviewed} 张 · 之后还剩 {left} 张",
   },
   quiz: {
+    pickTitle: "来测测自己",
+    pickSub: "选一个学习包——题目由它的卡片生成。",
+    pickCards: { other: "{count} 张卡片" },
+    noCards: "还没有卡片",
+    noPacks: "还没有可以出题的内容",
+    noPacksSub: "用你的笔记、PDF 或课堂录音建一个学习包，测验会自动生成。",
+    noPacksCta: "创建学习包",
     myPacks: "我的学习包",
     notFound: "这个学习包不存在或已被删除。",
     loadFailed: "暂时无法加载这个测验。请检查网络连接后重试。",

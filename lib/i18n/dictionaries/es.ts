@@ -1046,6 +1046,13 @@ const es: Dictionary = {
     sessionFooter: "{reviewed} repasadas en esta sesión · {left} restantes",
   },
   quiz: {
+    pickTitle: "Ponte a prueba",
+    pickSub: "Elige un pack: las preguntas salen de sus tarjetas.",
+    pickCards: { one: "{count} tarjeta", other: "{count} tarjetas" },
+    noCards: "Aún sin tarjetas",
+    noPacks: "Todavía no hay nada que preguntarte",
+    noPacksSub: "Crea un pack con tus apuntes, un PDF o una clase, y el test se escribe solo.",
+    noPacksCta: "Crear un pack",
     myPacks: "Mis packs",
     notFound: "Este pack no existe o ha sido eliminado.",
     loadFailed: "No pudimos cargar este test ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",

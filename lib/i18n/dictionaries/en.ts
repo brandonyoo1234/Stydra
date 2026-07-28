@@ -1149,6 +1149,13 @@ const en = {
     sessionFooter: "{reviewed} reviewed this session · {left} left after this",
   },
   quiz: {
+    pickTitle: "Quiz yourself",
+    pickSub: "Pick a pack — the questions are written from its cards.",
+    pickCards: { one: "{count} card", other: "{count} cards" },
+    noCards: "No cards yet",
+    noPacks: "Nothing to quiz you on yet",
+    noPacksSub: "Make a pack from your notes, a PDF or a lecture, and the quiz writes itself.",
+    noPacksCta: "Create a pack",
     myPacks: "My packs",
     notFound: "This pack doesn’t exist or has been removed.",
     loadFailed: "We couldn’t load this quiz just now. Check your connection and try again.",

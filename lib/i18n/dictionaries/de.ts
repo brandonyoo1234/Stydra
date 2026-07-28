@@ -1049,6 +1049,13 @@ const de: Dictionary = {
     sessionFooter: "{reviewed} in dieser Sitzung wiederholt · {left} übrig",
   },
   quiz: {
+    pickTitle: "Teste dich selbst",
+    pickSub: "Wähle ein Paket — die Fragen entstehen aus seinen Karten.",
+    pickCards: { one: "{count} Karte", other: "{count} Karten" },
+    noCards: "Noch keine Karten",
+    noPacks: "Noch nichts zum Abfragen",
+    noPacksSub: "Erstelle ein Paket aus deinen Notizen, einem PDF oder einer Vorlesung — das Quiz schreibt sich dann von selbst.",
+    noPacksCta: "Paket erstellen",
     myPacks: "Meine Pakete",
     notFound: "Dieses Paket existiert nicht oder wurde entfernt.",
     loadFailed: "Dieses Quiz konnte gerade nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",

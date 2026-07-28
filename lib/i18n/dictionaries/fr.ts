@@ -1046,6 +1046,13 @@ const fr: Dictionary = {
     sessionFooter: "{reviewed} révisées cette session · {left} restantes",
   },
   quiz: {
+    pickTitle: "Teste-toi",
+    pickSub: "Choisis un pack — les questions viennent de ses cartes.",
+    pickCards: { one: "{count} carte", other: "{count} cartes" },
+    noCards: "Pas encore de cartes",
+    noPacks: "Rien à te demander pour l’instant",
+    noPacksSub: "Crée un pack à partir de tes notes, d’un PDF ou d’un cours, et le quiz s’écrit tout seul.",
+    noPacksCta: "Créer un pack",
     myPacks: "Mes packs",
     notFound: "Ce pack n’existe pas ou a été supprimé.",
     loadFailed: "Impossible de charger ce quiz pour le moment. Vérifiez votre connexion et réessayez.",

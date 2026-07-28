@@ -1305,11 +1305,17 @@ function PackScreen({ id }: { id: string }) {
                         <span aria-hidden>🎤</span> {t("pack.studyWithTutor")}
                       </Link>
                     )}
-                    <Link href={`/quiz/${id}`}
-                      className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      {t("pack.quiz")}
-                    </Link>
+                    {/* Guarded like Recall and the tutor above it. The quiz is
+                        built by joining every card into one prompt, so on a
+                        pack with no cards this button spent the student's quota
+                        to ask the model about nothing. */}
+                    {flashcards.length > 0 && (
+                      <Link href={`/quiz/${id}`}
+                        className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
+                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                        {t("pack.quiz")}
+                      </Link>
+                    )}
                     {/* Owner-only. This screen is reachable by anyone a pack
                         was shared with — the dashboard links their shared packs
                         straight here — and rewriting or sharing someone else's
