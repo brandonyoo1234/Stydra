@@ -215,9 +215,12 @@ export default function SolvePage() {
     } catch (err) {
       console.error("[solve] hint request failed:", err);
       setError(userMessage(err, t("common.error")));
+    } finally {
+      // In a finally, not after the catch: a throw from inside the catch is
+      // the one path that skipped this, and the button is disabled while the
+      // flag is true. The rule has no exceptions — see tests/stuck-button.test.ts.
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   function reset() {

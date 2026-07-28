@@ -37,6 +37,21 @@ export class RequestTimeoutError extends UserFacingError {
   }
 }
 
+/**
+ * What to tell somebody about a throw that reached a catch.
+ *
+ * A deadline is the one failure here worth naming: "that took too long" tells
+ * a student to check their connection and try again, where "something went
+ * wrong" sends them looking for something they did. Everything else — a dead
+ * network, storage a browser refuses, a row that changed shape — is genuinely
+ * indistinguishable from here, and guessing at it would be worse than the
+ * honest sentence. Returns the key rather than the string so callers keep
+ * translating through their own `t`.
+ */
+export function thrownMessageKey(e: unknown): "common.timedOut" | "common.error" {
+  return e instanceof RequestTimeoutError ? "common.timedOut" : "common.error";
+}
+
 /** A read or a small write with no model behind it: /api/leaderboard, an
  *  invite lookup, removing a member. These answer in well under a second. */
 export const REQUEST_DEADLINE_MS = 30_000;

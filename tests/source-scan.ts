@@ -1,0 +1,75 @@
+/**
+ * Reading the app's own source as text, for the guards that check a shape
+ * rather than a value.
+ *
+ * There is no DOM in this suite, so a rule like "every screen's loader has
+ * somewhere for a crash to go" can only be checked by reading the wiring. Two
+ * files now do that, and both needed the same four things: the list of source
+ * files, and a brace/paren walker that doesn't get lost inside a string. The
+ * walker is the part worth having in one place — a copy that skips strings and
+ * a copy that doesn't disagree about where a function ends, and the one that's
+ * wrong stops finding the thing it was written to find without failing.
+ *
+ * Comments are not stripped here. A caller decides that, because
+ * `withoutComments` costs a pass over every file and not every scan needs it.
+ */
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dirname, "..");
+
+/** One file, by repo-relative path. */
+export const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+/**
+ * Every file the app is built from, so a new screen can't opt out of a rule
+ * by being new.
+ */
+export function sources(): [string, string][] {
+  const out: [string, string][] = [];
+  for (const dir of ["app", "components", "lib"]) {
+    for (const rel of readdirSync(join(ROOT, dir), { recursive: true }) as string[]) {
+      if (rel.endsWith(".ts") || rel.endsWith(".tsx")) out.push([`${dir}/${rel}`, src(`${dir}/${rel}`)]);
+    }
+  }
+  return out;
+}
+
+/** The index just past the closing quote of the literal opening at `start`. */
+export function skipString(source: string, start: number): number {
+  const quote = source[start];
+  for (let i = start + 1; i < source.length; i++) {
+    if (source[i] === "\\") { i++; continue; }
+    if (source[i] === quote) return i;
+  }
+  return source.length;
+}
+
+/** The index just past the `}` closing the `{` at `open`, quotes stepped over. */
+export function blockEnd(source: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    const c = source[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(source, i); continue; }
+    if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return i + 1;
+  }
+  return source.length;
+}
+
+/** The `{…}` block that opens at `open`, braces balanced. */
+export function block(source: string, open: number): string {
+  return source.slice(open, blockEnd(source, open));
+}
+
+/** The index just past the `)` closing the `(` at `open`, quotes stepped over. */
+export function closeParen(source: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    const c = source[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(source, i); continue; }
+    if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return i + 1;
+  }
+  return source.length;
+}

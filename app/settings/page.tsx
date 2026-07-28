@@ -15,7 +15,7 @@ import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorMessage } from "@/lib/auth-errors";
-import { fetchWithDeadline } from "@/lib/fetch-deadline";
+import { fetchWithDeadline, thrownMessageKey } from "@/lib/fetch-deadline";
 import { userMessage } from "@/lib/user-error";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { MIN_PASSWORD } from "@/lib/password";
@@ -117,17 +117,26 @@ export default function SettingsPage() {
     if (!newEmail || newEmail === email) return;
     setSavingEmail(true);
     setEmailMsg(null);
-    const { error } = await supabase.auth.updateUser({ email: newEmail });
-    if (error) {
-      // `error.message` is Supabase's, written for whoever integrated it and
-      // English on a page that ships in nine languages. authErrorMessage turns
-      // the stable code into one of ours, and keeps the real text for us.
-      console.error("[settings] email change failed:", error);
-      setEmailMsg({ type: "error", text: authErrorMessage(error, t) });
-    } else {
-      setEmailMsg({ type: "success", text: t("settings.emailConfirmSent") });
+    try {
+      const { error } = await supabase.auth.updateUser({ email: newEmail });
+      if (error) {
+        // `error.message` is Supabase's, written for whoever integrated it and
+        // English on a page that ships in nine languages. authErrorMessage turns
+        // the stable code into one of ours, and keeps the real text for us.
+        console.error("[settings] email change failed:", error);
+        setEmailMsg({ type: "error", text: authErrorMessage(error, t) });
+      } else {
+        setEmailMsg({ type: "success", text: t("settings.emailConfirmSent") });
+      }
+    } catch (e) {
+      // The SDK hands most failures back as that `error` value; a dead network
+      // throws instead. Unwrapped, the throw skipped the clear below — and the
+      // Save button is disabled for as long as the flag is true.
+      console.error("[settings] email change failed:", e);
+      setEmailMsg({ type: "error", text: t(thrownMessageKey(e)) });
+    } finally {
+      setSavingEmail(false);
     }
-    setSavingEmail(false);
   }
 
   async function toggleReminders() {
@@ -136,19 +145,29 @@ export default function SettingsPage() {
     setRemindersEnabled(next);
     setSavingReminders(true);
     setRemindersMsg(null);
-    // Update-only would report success and save nothing when the profile row
-    // isn't there yet — so the switch would read "off" while the emails kept
-    // arriving, which is the one thing an unsubscribe control must never do.
-    const { error } = await saveProfile(supabase, userId, { reminders_enabled: next });
-    if (error) {
-      // The switch snapping back on its own looks like a bug in the switch. It
-      // matters most in the off direction: someone unsubscribing watches the
-      // control refuse them and has no idea the emails are still coming.
-      console.error("[settings] reminder preference not saved:", error);
+    try {
+      // Update-only would report success and save nothing when the profile row
+      // isn't there yet — so the switch would read "off" while the emails kept
+      // arriving, which is the one thing an unsubscribe control must never do.
+      const { error } = await saveProfile(supabase, userId, { reminders_enabled: next });
+      if (error) {
+        // The switch snapping back on its own looks like a bug in the switch. It
+        // matters most in the off direction: someone unsubscribing watches the
+        // control refuse them and has no idea the emails are still coming.
+        console.error("[settings] reminder preference not saved:", error);
+        setRemindersEnabled(!next);
+        setRemindersMsg(t("settings.remindersFailed"));
+      }
+    } catch (e) {
+      // The same revert, for a failure that arrives as a throw. The switch was
+      // flipped optimistically several lines up, so leaving it alone would tell
+      // somebody the emails had stopped when nothing had been saved.
+      console.error("[settings] reminder preference not saved:", e);
       setRemindersEnabled(!next);
       setRemindersMsg(t("settings.remindersFailed"));
+    } finally {
+      setSavingReminders(false);
     }
-    setSavingReminders(false);
   }
 
   async function runUpdatePassword() {
@@ -161,6 +180,21 @@ export default function SettingsPage() {
     setSavingPassword(true);
     setPasswordMsg(null);
 
+    try {
+      await changePassword();
+    } catch (e) {
+      // Two round-trips below, and a throw from either used to skip every
+      // setSavingPassword(false) in the function — leaving Save disabled with
+      // all three fields still full of what was typed into them.
+      console.error("[settings] password change failed:", e);
+      setPasswordMsg({ type: "error", text: t(thrownMessageKey(e)) });
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
+  /** The round-trips, split out so the flag above has one place it's cleared. */
+  async function changePassword() {
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email,
       password: currentPassword,
@@ -176,7 +210,6 @@ export default function SettingsPage() {
         type: "error",
         text: wrong ? t("settings.currentPasswordWrong") : authErrorMessage(signInError, t),
       });
-      setSavingPassword(false);
       return;
     }
 
@@ -190,7 +223,6 @@ export default function SettingsPage() {
       setConfirmPassword("");
       setCurrentPassword("");
     }
-    setSavingPassword(false);
   }
 
   async function runForgotPassword() {
@@ -346,26 +378,31 @@ export default function SettingsPage() {
   async function runDeleteAccount() {
     if (deleteInput !== "DELETE") return;
     setDeletingAccount(true);
-    // Capture the leaving reason before the account (and its rows) are gone.
-    // Best effort on purpose: someone who has typed DELETE and pressed the
-    // button is owed their deletion whatever happens to our churn notes, so a
-    // failure here must not stop what follows. But it is written with the
-    // user's own JWT under RLS, and supabase-js reports that as `{ error }`
-    // rather than throwing — so a missing insert policy would mean every
-    // reason ever given was dropped, with the only symptom being a table that
-    // stays empty and looks like nobody bothered to answer.
-    if (deleteReason.trim()) {
-      const { error } = await supabase.from("feedback").insert({
-        user_id: userId, email, type: "deletion", message: deleteReason.trim(),
-      });
-      if (error) console.error(`[settings] deletion feedback not saved: ${error.message}`);
-    }
-    // The actual auth account can only be removed server-side (service role).
-    // Wrapped, because nothing caught a rejection here: the button was already
-    // disabled by `setDeletingAccount(true)`, so a dropped connection left it
-    // that way — a student who had just typed DELETE and pressed the button
-    // watching a spinner with no error and no second attempt available.
+    // Wrapped, because nothing caught a rejection in here: the button was
+    // already disabled by `setDeletingAccount(true)`, so a dropped connection
+    // left it that way — a student who had just typed DELETE and pressed the
+    // button watching a spinner with no error and no second attempt available.
     try {
+      // Capture the leaving reason before the account (and its rows) are gone.
+      // Best effort on purpose: someone who has typed DELETE and pressed the
+      // button is owed their deletion whatever happens to our churn notes, so a
+      // failure here must not stop what follows — hence the inner try, which
+      // swallows a throw the same way the `if (error)` swallows an error. It is
+      // written with the user's own JWT under RLS, and supabase-js reports that
+      // as `{ error }` rather than throwing, so a missing insert policy would
+      // mean every reason ever given was dropped, with the only symptom being a
+      // table that stays empty and looks like nobody bothered to answer.
+      if (deleteReason.trim()) {
+        try {
+          const { error } = await supabase.from("feedback").insert({
+            user_id: userId, email, type: "deletion", message: deleteReason.trim(),
+          });
+          if (error) console.error(`[settings] deletion feedback not saved: ${error.message}`);
+        } catch (e) {
+          console.error("[settings] deletion feedback not saved:", e);
+        }
+      }
+      // The actual auth account can only be removed server-side (service role).
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetchWithDeadline("/api/delete-account", {
         method: "POST",

@@ -61,18 +61,29 @@ export default function PodcastPage() {
   async function speak(text: string) {
     setProgress(0);
     setPlaying(true);
-    const outcome = await speakText(text, {
-      lang: speechLang(locale),
-      onProgress: (f) => setProgress(Math.round(f * 100)),
-      onEnd: () => { setPlaying(false); setProgress(100); },
-      onError: () => setPlaying(false),
-    });
-    if (outcome === "superseded") return; // a newer play took over; it owns the state now
-    if (outcome !== "ok") {
+    // A catch rather than a finally, and the difference is the point: on the
+    // good path this returns while the audio is still going, and `playing`
+    // belongs to the engine's callbacks until `onEnd` fires. A throw is the one
+    // exit where nobody is left to clear it — and `playing` is what puts the
+    // progress bar and the Stop button on screen.
+    try {
+      const outcome = await speakText(text, {
+        lang: speechLang(locale),
+        onProgress: (f) => setProgress(Math.round(f * 100)),
+        onEnd: () => { setPlaying(false); setProgress(100); },
+        onError: () => setPlaying(false),
+      });
+      if (outcome === "superseded") return; // a newer play took over; it owns the state now
+      if (outcome !== "ok") {
+        setPlaying(false);
+        // The script is still on screen and still readable — only the audio is
+        // unavailable — so this is a notice, not a failure of the generation.
+        setError(outcome === "no-voice" ? t("podcast.noVoice") : t("podcast.noAudio"));
+      }
+    } catch (e) {
+      console.error("[podcast] the narration never started:", e);
       setPlaying(false);
-      // The script is still on screen and still readable — only the audio is
-      // unavailable — so this is a notice, not a failure of the generation.
-      setError(outcome === "no-voice" ? t("podcast.noVoice") : t("podcast.noAudio"));
+      setError(t("podcast.noAudio"));
     }
   }
 
@@ -176,15 +187,20 @@ export default function PodcastPage() {
     setError(null);
     setPlaying(false);
     setProgress(0);
-    stopSpeaking();
-
-    const notes = [
-      ...pack.study_guide.map((s) => `${s.heading}: ${s.content}`),
-      ...pack.key_concepts.map((c) => `${c.term}: ${c.definition}`),
-      ...pack.flashcards.map((f) => `${f.question} - ${f.answer}`),
-    ].join("\n");
-
+    // Everything from here down is inside the try. What used to sit above it —
+    // the cancel, and the three `.map`s below — is exactly the code a throw
+    // could get out of without `generating` ever coming back down.
     try {
+      stopSpeaking();
+      // Three array fields off a row that arrived over the network: a pack
+      // saved by an older version of the generator is one `.map` of undefined
+      // away from wedging the screen.
+      const notes = [
+        ...pack.study_guide.map((s) => `${s.heading}: ${s.content}`),
+        ...pack.key_concepts.map((c) => `${c.term}: ${c.definition}`),
+        ...pack.flashcards.map((f) => `${f.question} - ${f.answer}`),
+      ].join("\n");
+
       const res = await fetchWithDeadline("/api/podcast", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
@@ -200,8 +216,12 @@ export default function PodcastPage() {
       console.error("[podcast] script request failed:", err);
       setError(userMessage(err, t("common.error")));
       setSelectedPack(null);
+    } finally {
+      // `generating` doesn't grey out a button on this screen — it replaces the
+      // whole of it with "Generating…". Left true by a throw, that is the
+      // podcast page from then on: no error, no pack list, nothing to press.
+      setGenerating(false);
     }
-    setGenerating(false);
   }
 
   function playScript() {

@@ -135,23 +135,34 @@ function Onboarding() {
     if (!userId) return;
     setOpeningDemo(true);
     setError(null);
-    const { data, error: insErr } = await supabase
-      .from("packs")
-      .insert({
-        user_id: userId,
-        title: DEMO_PACK.title,
-        study_guide: DEMO_PACK.study_guide,
-        key_concepts: DEMO_PACK.key_concepts,
-        flashcards: DEMO_PACK.flashcards,
-      })
-      .select()
-      .single();
-    if (insErr || !data) {
+    try {
+      const { data, error: insErr } = await supabase
+        .from("packs")
+        .insert({
+          user_id: userId,
+          title: DEMO_PACK.title,
+          study_guide: DEMO_PACK.study_guide,
+          key_concepts: DEMO_PACK.key_concepts,
+          flashcards: DEMO_PACK.flashcards,
+        })
+        .select()
+        .single();
+      if (insErr || !data) {
+        setError(t("onboarding.demoFailed"));
+        return;
+      }
+      router.push(`/pack/${data.id}`);
+    } catch (e) {
+      // A throw left the button disabled with "Opening…" on it — and this is
+      // the only thing to press on the last screen of signup, so the account
+      // was finished before it started.
+      console.error("[onboarding] demo pack insert failed:", e);
       setError(t("onboarding.demoFailed"));
+    } finally {
+      // Cleared even on the path that navigates away: the push is a promise
+      // this doesn't wait on, and the screen is still here until it lands.
       setOpeningDemo(false);
-      return;
     }
-    router.push(`/pack/${data.id}`);
   }
 
   // Both of these write a row, and both used to be guarded by state that reads

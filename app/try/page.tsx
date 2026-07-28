@@ -236,9 +236,13 @@ export default function TryPage() {
       // last thing this product ever said to them.
       setError(userMessage(err, t("growth.try.failed")));
       setOfferAccount(ours);
+    } finally {
+      // In a finally: a throw from inside the catch — `userMessage`, the
+      // dictionary lookup — skipped this, and the demo's one button is
+      // disabled while `streaming` is true. This page is a stranger's first
+      // and possibly only look at the product.
+      setStreaming(false);
     }
-
-    setStreaming(false);
   }
 
   const hasResult = cards.length > 0 || streaming;

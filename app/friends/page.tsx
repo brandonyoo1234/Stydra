@@ -132,29 +132,38 @@ export default function FriendsPage() {
     setSearching(true);
     setSearchFailed(false);
 
-    // `containsPattern`, not `%${query}%`: an underscore is a wildcard to
-    // Postgres and an ordinary character to whoever typed it, and usernames
-    // are full of underscores. See lib/like-pattern.ts.
-    //
-    // More rows than the ten shown, ranked here. A `limit` takes whichever
-    // rows the query plan reaches first, so searching a username you know
-    // could show you ten people who aren't them and not the one who is.
-    const { data, error } = await supabase.from("profiles").select("user_id, username, avatar_url")
-      .ilike("username", containsPattern(query)).neq("user_id", userId).limit(50);
+    try {
+      // `containsPattern`, not `%${query}%`: an underscore is a wildcard to
+      // Postgres and an ordinary character to whoever typed it, and usernames
+      // are full of underscores. See lib/like-pattern.ts.
+      //
+      // More rows than the ten shown, ranked here. A `limit` takes whichever
+      // rows the query plan reaches first, so searching a username you know
+      // could show you ten people who aren't them and not the one who is.
+      const { data, error } = await supabase.from("profiles").select("user_id, username, avatar_url")
+        .ilike("username", containsPattern(query)).neq("user_id", userId).limit(50);
 
-    // The error used to be dropped, so a failed read rendered as an empty
-    // list — which on this screen reads as "nobody by that name", i.e. as an
-    // answer about the person rather than about us.
-    if (error) {
-      console.error("[friends] username search failed:", error);
+      // The error used to be dropped, so a failed read rendered as an empty
+      // list — which on this screen reads as "nobody by that name", i.e. as an
+      // answer about the person rather than about us.
+      if (error) {
+        console.error("[friends] username search failed:", error);
+        setSearchFailed(true);
+        setSearchResults([]);
+      } else {
+        setSearchResults(rankByMatch(data ?? [], query, (row) => row.username ?? "").slice(0, 10));
+      }
+    } catch (e) {
+      // Same answer for a failure that throws rather than coming back as a
+      // value. Without this the search button stayed disabled and the student
+      // could not so much as try the name again.
+      console.error("[friends] username search failed:", e);
       setSearchFailed(true);
       setSearchResults([]);
-    } else {
-      setSearchResults(rankByMatch(data ?? [], query, (row) => row.username ?? "").slice(0, 10));
+    } finally {
+      setSearched(true);
+      setSearching(false);
     }
-
-    setSearched(true);
-    setSearching(false);
   }
   const searchUsers = useSingleFlight(runSearchUsers);
 

@@ -218,8 +218,9 @@ function UploadForm() {
     } catch (err) {
       console.error("[upload] text extraction failed:", err);
       setError(userMessage(err, t("uploads.failed")));
+    } finally {
+      setExtracting(false);
     }
-    setExtracting(false);
   }
 
   // Guarded like the generate button below: `extracting` is state, and a
@@ -244,8 +245,9 @@ function UploadForm() {
     } catch (err) {
       console.error("[upload] youtube transcript failed:", err);
       setError(userMessage(err, t("upload.errTranscript")));
+    } finally {
+      setExtracting(false);
     }
-    setExtracting(false);
   }
 
   /**
@@ -417,8 +419,9 @@ function UploadForm() {
     } catch (err) {
       console.error("[upload] generation failed:", err);
       setError(userMessage(err, t("common.error")));
+    } finally {
+      setStreaming(false);
     }
-    setStreaming(false);
   }
 
   // Autosave on blur / on closing an inline editor. Surfacing the failure
@@ -452,21 +455,29 @@ function UploadForm() {
   async function runRetrySave() {
     setRetrying(true);
     setError(null);
-    const { data: { session } } = await supabase.auth.getSession();
-    const uid = session?.user?.id;
-    if (!uid) {
-      setError(t("upload.errSignedOutRetry"));
-      setRetrying(false);
-      return;
-    }
-    const { data: savedData, error: saveError } = await supabase.from("packs").insert({
-      user_id: uid, title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards,
-    }).select().single();
-    if (saveError) {
-      console.error("[upload] retry save failed:", saveError);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user?.id;
+      if (!uid) {
+        setError(t("upload.errSignedOutRetry"));
+        return;
+      }
+      const { data: savedData, error: saveError } = await supabase.from("packs").insert({
+        user_id: uid, title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards,
+      }).select().single();
+      if (saveError) {
+        console.error("[upload] retry save failed:", saveError);
+        setError(t("upload.errSaveFailed"));
+      } else if (savedData) { setPackId(savedData.id); setSaved(true); }
+    } catch (e) {
+      // The last chance at keeping a pack that has already been paid for in
+      // model tokens and monthly quota. A throw used to leave this button
+      // disabled, which is the same as losing the pack.
+      console.error("[upload] retry save failed:", e);
       setError(t("upload.errSaveFailed"));
-    } else if (savedData) { setPackId(savedData.id); setSaved(true); }
-    setRetrying(false);
+    } finally {
+      setRetrying(false);
+    }
   }
 
   const hasContent = studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0;

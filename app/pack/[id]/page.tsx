@@ -351,33 +351,45 @@ function RecallMode({
   async function runCheck() {
     if (!answer.trim() || grading || result) return;
     setGrading(true);
-    let verdict: Verdict = "partial";
-    let feedback = "";
+    // One try around all of it. The grade and the clear used to be two separate
+    // trys, one after the other, which meant the inner catch below — where
+    // `userMessage` walks an unknown value and reaches into the dictionary —
+    // was itself outside the guard that puts `grading` back down.
     try {
-      const res = await fetchWithDeadline("/api/grade", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ question: card.question, correctAnswer: card.answer, userAnswer: answer, language: locale }),
-      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
-      const r = await readApi<{ verdict?: string; feedback?: string }>(res);
-      if (r.ok) {
-        verdict = (["correct", "partial", "incorrect"].includes(r.data.verdict ?? "") ? r.data.verdict : "partial") as Verdict;
-        // A graded answer with no words is the auto-grader stepping aside —
-        // an upstream failure it turned into a self-check, or a model reply
-        // missing the field. Same sentence as the two branches below, so the
-        // student reads their own language whichever way grading falls over.
-        feedback = apiTextOr(r.data.feedback, t("pack.gradeFailed"));
-      } else {
-        feedback = apiErrorMessage(r, t, "pack.gradeFailed");
+      let verdict: Verdict = "partial";
+      let feedback = "";
+      try {
+        const res = await fetchWithDeadline("/api/grade", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+          body: JSON.stringify({ question: card.question, correctAnswer: card.answer, userAnswer: answer, language: locale }),
+        }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
+        const r = await readApi<{ verdict?: string; feedback?: string }>(res);
+        if (r.ok) {
+          verdict = (["correct", "partial", "incorrect"].includes(r.data.verdict ?? "") ? r.data.verdict : "partial") as Verdict;
+          // A graded answer with no words is the auto-grader stepping aside —
+          // an upstream failure it turned into a self-check, or a model reply
+          // missing the field. Same sentence as the two branches below, so the
+          // student reads their own language whichever way grading falls over.
+          feedback = apiTextOr(r.data.feedback, t("pack.gradeFailed"));
+        } else {
+          feedback = apiErrorMessage(r, t, "pack.gradeFailed");
+        }
+      } catch (err) {
+        feedback = userMessage(err, t("pack.gradeFailed"));
       }
-    } catch (err) {
-      feedback = userMessage(err, t("pack.gradeFailed"));
+
+      setResult({ verdict, feedback });
+      setTally((t) => ({ ...t, [verdict]: t[verdict] + 1 }));
+      // Feed the verdict into spaced repetition: correct→easy, partial→medium, incorrect→hard.
+      onRate(current, verdict === "correct" ? "easy" : verdict === "partial" ? "medium" : "hard");
+    } finally {
+      // `onRate` writes the card's schedule, so it reaches past this component
+      // and can throw. It used to throw straight past the clear below, and
+      // Check is disabled while `grading` is true — one failed write and the
+      // card in front of the student could not be answered or moved on from.
+      setGrading(false);
     }
-    setResult({ verdict, feedback });
-    setTally((t) => ({ ...t, [verdict]: t[verdict] + 1 }));
-    // Feed the verdict into spaced repetition: correct→easy, partial→medium, incorrect→hard.
-    onRate(current, verdict === "correct" ? "easy" : verdict === "partial" ? "medium" : "hard");
-    setGrading(false);
   }
 
   function next() {
@@ -946,8 +958,11 @@ function PackScreen({ id }: { id: string }) {
     if (!pack) return;
     setSharing(true);
     setWriteError(null);
-    const shareId = newShareId();
     try {
+      // Inside the try: `crypto.getRandomValues` is undefined outside a secure
+      // context, so on any plain-http origin this threw before the request was
+      // ever made and left Share spinning with nothing said.
+      const shareId = newShareId();
       // shareId is generated locally, so showing the URL without checking the
       // write handed out links to /share/<id> that nothing resolves — the
       // recipient saw "pack not found" and the sharer had no idea why.

@@ -170,15 +170,24 @@ export default function LiveNotesPage() {
   async function runRetrySave() {
     setSavingPack(true);
     setError(null);
-    const stored = await savePack({
-      title,
-      study_guide: studyGuide,
-      key_concepts: keyConcepts,
-      flashcards,
-    });
-    if (stored) persistDraft("");
-    else setError(t("notes.notSaved"));
-    setSavingPack(false);
+    try {
+      const stored = await savePack({
+        title,
+        study_guide: studyGuide,
+        key_concepts: keyConcepts,
+        flashcards,
+      });
+      if (stored) persistDraft("");
+      else setError(t("notes.notSaved"));
+    } catch (e) {
+      // This button is the second chance at saving a lecture that only
+      // happened once, and the draft in storage is the only other copy. A
+      // throw used to leave it disabled — no save, no retry, nothing said.
+      console.error("[notes] retry save failed:", e);
+      setError(t("notes.notSaved"));
+    } finally {
+      setSavingPack(false);
+    }
   }
 
   function persistDraft(text: string) {
@@ -344,9 +353,9 @@ export default function LiveNotesPage() {
     } catch (err) {
       console.error("[notes] generation failed:", err);
       setError(userMessage(err, t("common.error")));
+    } finally {
+      setGenerating(false);
     }
-
-    setGenerating(false);
   }
 
   function reset() {

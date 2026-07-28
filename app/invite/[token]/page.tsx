@@ -8,7 +8,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi } from "@/lib/api-response";
-import { fetchWithDeadline, RequestTimeoutError } from "@/lib/fetch-deadline";
+import { fetchWithDeadline, RequestTimeoutError, thrownMessageKey } from "@/lib/fetch-deadline";
 import { backToAppHref } from "@/lib/protected-routes";
 
 /**
@@ -112,36 +112,34 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
     // Expiry is re-checked by the route on the way in, not here: a page left
     // open past its expiry had a working Join button, and the clock this
     // decision hangs on shouldn't be the visitor's.
-    let result;
     try {
       const res = await fetchWithDeadline(`/api/invite/${encodeURIComponent(token)}`, {
         method: "POST",
         headers: await authHeaders(),
       });
-      result = await readApi<{ packId: number }>(res);
-    } catch (err) {
-      // Same shape as the load: without this the Join button stayed disabled
-      // and said nothing, on the one screen whose entire job is one press.
-      console.error("[invite] the join request never got an answer:", err);
-      setErrorKey(err instanceof RequestTimeoutError ? "common.timedOut" : "common.error");
-      setJoining(false);
-      return;
-    }
+      const result = await readApi<{ packId: number }>(res);
 
-    if (!result.ok) {
-      if (result.status === 401) {
-        // The session expired between load and click.
-        router.push(`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`);
+      if (!result.ok) {
+        if (result.status === 401) {
+          // The session expired between load and click.
+          router.push(`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`);
+          return;
+        }
+        // A 404 here is treated like a server error rather than a bad link: the
+        // link resolved a moment ago on the load, so "invalid link" would be
+        // blaming the visitor for something that changed underneath them.
+        setErrorKey(result.status === 410 ? "invite.expiredLink" : "common.error");
         return;
       }
-      // A 404 here is treated like a server error rather than a bad link: the
-      // link resolved a moment ago on the load, so "invalid link" would be
-      // blaming the visitor for something that changed underneath them.
-      setErrorKey(result.status === 410 ? "invite.expiredLink" : "common.error");
+      router.push(`/pack/${result.data.packId}`);
+    } catch (err) {
+      // Without this the Join button stayed disabled and said nothing, on the
+      // one screen whose entire job is one press.
+      console.error("[invite] the join request never got an answer:", err);
+      setErrorKey(thrownMessageKey(err));
+    } finally {
       setJoining(false);
-      return;
     }
-    router.push(`/pack/${result.data.packId}`);
   }
 
   if (loading) {
