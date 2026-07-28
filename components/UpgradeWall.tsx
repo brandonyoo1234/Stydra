@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
-import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 
 type Props = {
@@ -12,9 +12,15 @@ type Props = {
   description: string;
   /** The viewer's current plan — lets a Pro user switch (prorated) instead of double-buying. */
   currentPlan?: "free" | "pro" | "max";
+  /**
+   * The viewer's own `profiles.customer_portal_url`, when the screen has read
+   * it. Only the switch-plans button uses it, so a wall shown to a free user
+   * needs nothing here. See managePlanUrl for what its absence costs.
+   */
+  portalUrl?: string | null;
 };
 
-export default function UpgradeWall({ feature, requiredPlan, description, currentPlan = "free" }: Props) {
+export default function UpgradeWall({ feature, requiredPlan, description, currentPlan = "free", portalUrl }: Props) {
   const { t } = useI18n();
 
   // This wall used to read the session itself and patch two hrefs when it came
@@ -35,7 +41,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
         <div className="mt-8 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           {isProUpgradingToMax ? (
             <div className="space-y-3">
-              <a href={MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer"
+              <a href={managePlanUrl(portalUrl)} target="_blank" rel="noopener noreferrer"
                 className="block w-full rounded-full py-3 text-sm transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                 {t("upgradeWall.switchMax")}

@@ -9,7 +9,7 @@ import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, achi
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
-import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useI18n } from "@/app/language-provider";
@@ -401,7 +401,7 @@ export default function ProfilePage() {
                         </CheckoutLink>
                       </>
                     ) : (
-                      <a href={portalUrl ?? MANAGE_SUBSCRIPTION}
+                      <a href={managePlanUrl(portalUrl)}
                         target="_blank" rel="noopener noreferrer"
                         className="rounded-full px-5 py-2.5 text-sm transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -411,7 +411,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 <p className="text-xs mt-4" style={{ color: S.muted }}>
-                  <a href={portalUrl ?? MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer"
+                  <a href={managePlanUrl(portalUrl)} target="_blank" rel="noopener noreferrer"
                     className="underline" style={{ color: S.muted }}>{t("profile.manageSub")}</a>
                 </p>
               </div>

@@ -9,7 +9,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
-import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -579,7 +579,7 @@ export default function SettingsPage() {
                 {plan === "pro" ? t("settings.onPro") : t("settings.onMax")}
               </p>
               <div className="flex flex-wrap gap-3">
-                <a href={portalUrl ?? MANAGE_SUBSCRIPTION}
+                <a href={managePlanUrl(portalUrl)}
                   target="_blank" rel="noopener noreferrer"
                   className="rounded-full px-5 py-2.5 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>

@@ -21,7 +21,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { MANAGE_SUBSCRIPTION, checkoutUrl, type PaidPlan } from "../lib/checkout";
+import { MANAGE_SUBSCRIPTION, checkoutUrl, managePlanUrl, type PaidPlan } from "../lib/checkout";
 import { isBillingHref } from "../lib/plan-refresh";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -175,4 +175,113 @@ test("/upload learns the buyer before the branch that sells to them", () => {
 test("/solve reads the buyer from the session, not the network", () => {
   const code = src("app/solve/page.tsx");
   assert.ok(!/auth\.getUser\(/.test(code), "a transient null here is an unattributed checkout");
+});
+
+// ── The other money button: switching a plan somebody already pays for ─────
+//
+// A subscriber changing tiers doesn't go through checkout — a second checkout
+// would charge them twice for overlapping months. They go to Lemon Squeezy's
+// customer portal, which prorates. There are two URLs that could mean "the
+// portal", and only one of them is a link:
+//
+//   customer_portal_url  — signed, per-subscription, stored on the profile by
+//                          the webhook. Opens on their subscription with the
+//                          plan switch right there.
+//   MANAGE_SUBSCRIPTION  — /my-orders. Asks for an email address and mails back
+//                          a signed link, so the upgrade finishes in an inbox
+//                          rather than in the tab they're standing in.
+//
+// The wall on /podcast and the paid-cap prompt on /solve used the second one
+// unconditionally — the two highest-intent upgrade moments in the app, both
+// handed a form by a product that already had the link.
+
+const PORTAL = "https://stydra.lemonsqueezy.com/billing?expires=1&signature=abc";
+
+test("a subscriber is sent to their own subscription, not to a lookup form", () => {
+  assert.equal(managePlanUrl(PORTAL), PORTAL);
+});
+
+test("with no portal stored, the lookup form is the fallback", () => {
+  // Rows written before the webhook stored the URL, and plans set by hand.
+  for (const missing of [null, undefined]) {
+    assert.equal(managePlanUrl(missing), MANAGE_SUBSCRIPTION, String(missing));
+  }
+});
+
+test("an empty portal URL is not a destination", () => {
+  // `??` would keep it, and an empty href navigates to the current page — the
+  // paywall the student is trying to leave.
+  assert.equal(managePlanUrl(""), MANAGE_SUBSCRIPTION);
+});
+
+test("both portal answers are recognised as billing, so the plan refreshes after one", () => {
+  // The click listener in lib/use-plan-refresh.ts starts the post-purchase poll
+  // off this predicate and nothing else. A portal href it doesn't recognise
+  // leaves the student looking at the tier they just changed.
+  assert.ok(isBillingHref(managePlanUrl(PORTAL)), "the stored portal URL");
+  assert.ok(isBillingHref(managePlanUrl(null)), "the fallback");
+});
+
+test("the lookup form is named in exactly one file", () => {
+  // Same shape as the checkout-base guard above: if no screen can name the
+  // second-best URL, no screen can quietly prefer it.
+  const offenders = APP_FILES.filter((f) => src(f).includes("MANAGE_SUBSCRIPTION"));
+  assert.deepEqual(offenders, [], `these name the fallback directly: ${offenders.join(", ")}`);
+});
+
+test("no screen writes the fallback into an href by hand", () => {
+  // What six of them used to say, before managePlanUrl existed to say it once.
+  const offenders = APP_FILES.filter((f) => /portalUrl\s*(\?\?|\|\|)/.test(src(f)));
+  assert.deepEqual(offenders, [], `these decide the fallback themselves: ${offenders.join(", ")}`);
+});
+
+test("every screen with a portal link routes it through managePlanUrl", () => {
+  // .tsx only: the webhook route has a `portalUrl` of its own, which is the URL
+  // arriving from Lemon Squeezy rather than a link being rendered.
+  const linking = APP_FILES.filter((f) => f.endsWith(".tsx") && src(f).includes("portalUrl"));
+  assert.ok(linking.length >= 5, `only ${linking.length} screens link to the portal`);
+  for (const f of linking) {
+    assert.match(src(f), /managePlanUrl\(portalUrl\)|portalUrl=\{portalUrl\}/, f);
+  }
+});
+
+test("the two paywalls take the portal from the screen that read it", () => {
+  // Not from a session read of their own: these render at the moment the
+  // request was refused, and a component that fetches on mount shows the wrong
+  // href until it answers.
+  for (const f of ["components/UpgradeWall.tsx", "components/UpgradePrompt.tsx"]) {
+    const code = src(f);
+    assert.match(code, /portalUrl\?: string \| null/, `${f} has no portal prop`);
+    assert.match(code, /href=\{managePlanUrl\(portalUrl\)\}/, `${f} doesn't use it`);
+  }
+});
+
+test("the two screens behind those paywalls read the column", () => {
+  // /podcast's wall is the one a Pro subscriber reaching for Max lands on, and
+  // /solve's prompt is the one a Pro subscriber hits at 40 solves. Neither read
+  // customer_portal_url at all, which is why both sent everyone to the form.
+  for (const [file, prop] of [
+    ["app/podcast/page.tsx", "portalUrl={portalUrl}"],
+    ["app/solve/page.tsx", "portalUrl={portalUrl}"],
+  ]) {
+    const code = src(file);
+    assert.ok(code.includes("customer_portal_url"), `${file} never reads the column`);
+    assert.ok(code.includes(prop), `${file} reads it but doesn't pass it down`);
+  }
+});
+
+test("a column list asking for the portal URL asks for the plan too", () => {
+  // readProfile resolves duplicate profile rows by plan rank, and says so: with
+  // `plan` absent from the list any row will do and the order is arbitrary. A
+  // free duplicate sitting next to the paid row has no portal URL on it, so
+  // asking for the column alone is how a subscriber gets the form anyway.
+  for (const f of APP_FILES) {
+    // Column lists only. A bare `[^"]*` between quotes matches spans that were
+    // never a literal at all — the quote that ends one string and the quote that
+    // starts the next, with a type annotation in between.
+    for (const literal of src(f).match(/"[a-z_]+(?:,\s*[a-z_]+)*"/g) ?? []) {
+      if (!literal.includes("customer_portal_url")) continue;
+      assert.match(literal, /\bplan\b/, `${f}: ${literal} can pick the wrong duplicate row`);
+    }
+  }
 });

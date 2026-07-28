@@ -1,6 +1,6 @@
 "use client";
 
-import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
@@ -22,10 +22,17 @@ import { useI18n } from "@/app/language-provider";
 export function UpgradePrompt({
   kind,
   userId,
+  portalUrl,
 }: {
   /** "free" — out of a free allowance. "plan" — a paid plan's own cap. */
   kind: "free" | "plan";
   userId: string | null;
+  /**
+   * The viewer's own `profiles.customer_portal_url`. Only the "plan" branch
+   * uses it — /upload only ever reaches the free one and passes nothing. See
+   * managePlanUrl for what happens when it's missing.
+   */
+  portalUrl?: string | null;
 }) {
   const { t } = useI18n();
 
@@ -35,7 +42,7 @@ export function UpgradePrompt({
     return (
       <div className="mt-3 flex items-center gap-2 flex-wrap">
         <a
-          href={MANAGE_SUBSCRIPTION}
+          href={managePlanUrl(portalUrl)}
           target="_blank"
           rel="noopener noreferrer"
           className="rounded-full px-4 py-2 text-xs"

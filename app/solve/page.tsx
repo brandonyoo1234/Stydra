@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useRef } from "react";
 import { getAuthHeaders, supabase } from "@/lib/supabase";
+import { readProfile } from "@/lib/profile";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -133,6 +134,8 @@ export default function SolvePage() {
   // Pro for 40 a month" on a screen with nothing to click.
   const [upsell, setUpsell] = useState<"free" | "plan" | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  // Read in the same branch as the id below, for the same reason.
+  const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
@@ -181,8 +184,17 @@ export default function SolvePage() {
           // can transiently answer null, and a null here is a checkout with no
           // buyer on it.
           const { data } = await supabase.auth.getSession();
-          setUserId(data.session?.user?.id ?? null);
+          const uid = data.session?.user?.id ?? null;
+          setUserId(uid);
           setUpsell(r.code === "quota_solve_free" ? "free" : "plan");
+          // Only the paid-cap prompt sends anyone to billing, and only
+          // somebody already subscribed has a portal to be sent to. `plan`
+          // rides along so a duplicate row can't pick the wrong URL.
+          if (uid && r.code === "quota_solve_plan") {
+            const { row } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
+              supabase, uid, "plan, customer_portal_url");
+            setPortalUrl(row?.customer_portal_url ?? null);
+          }
         }
         throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       }
@@ -319,7 +331,7 @@ export default function SolvePage() {
           <div className="mt-4 rounded-2xl px-4 py-3"
             style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p className="text-sm" style={{ color: "#F87171" }}>{error}</p>
-            {upsell && <UpgradePrompt kind={upsell} userId={userId} />}
+            {upsell && <UpgradePrompt kind={upsell} userId={userId} portalUrl={portalUrl} />}
           </div>
         )}
 

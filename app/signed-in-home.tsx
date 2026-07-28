@@ -18,7 +18,7 @@ import { getStreak } from "@/lib/streak";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
 import { localDateKey } from "@/lib/dates";
-import { MANAGE_SUBSCRIPTION } from "@/lib/checkout";
+import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { readProfile } from "@/lib/profile";
@@ -505,7 +505,7 @@ export default function SignedInHome({
                     prorates what they've already paid. A second checkout would
                     charge them twice for overlapping months. */}
                 {badge === "Max" && plan === "pro" ? (
-                  <a href={portalUrl ?? MANAGE_SUBSCRIPTION}
+                  <a href={managePlanUrl(portalUrl)}
                     target="_blank" rel="noopener noreferrer"
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -548,7 +548,7 @@ export default function SignedInHome({
         {plan === "pro" && (
           <p className="text-xs" style={{ color: S.muted }}>
             {t("home.onProPrefix")}{" "}
-            <a href={portalUrl ?? MANAGE_SUBSCRIPTION} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: S.accent }}>
+            <a href={managePlanUrl(portalUrl)} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: S.accent }}>
               {t("home.onProLink")}
             </a>{" "}
             {t("home.onProSuffix")}

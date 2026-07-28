@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **164 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **165 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1248 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1258 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -29,7 +29,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 164 commits are
+## What the 165 commits are
 
 Roughly, and in the order they landed:
 
@@ -246,6 +246,23 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **Both paywalls sent a subscriber to a form instead of their own account.**
+  A student who already pays doesn't go through checkout to change tiers — a
+  second checkout charges them twice for overlapping months — so they go to
+  Lemon Squeezy's customer portal, which prorates. There are two URLs that could
+  mean "the portal". One is `customer_portal_url`: signed, per-subscription,
+  already stored on the profile row by the webhook, and it opens on their
+  subscription with the plan switch right there. The other is `/my-orders`,
+  which knows nothing about who is looking at it — it asks for an email address
+  and mails back a link, so the upgrade finishes in an inbox rather than in the
+  tab they were standing in. The Max wall on `/podcast` and the paid-cap prompt
+  on `/solve` used the second one unconditionally, and those are the two
+  highest-intent upgrade moments in the app: a Pro subscriber who just tried to
+  use Max, and a Pro subscriber who just ran out of solves. Neither screen read
+  the column at all. Three other screens did read it and each wrote the fallback
+  by hand, six times over. The choice now lives in one function, both screens
+  read the column, and the tests fail if any file outside `lib/checkout.ts`
+  names the lookup form again.
 - **One subscription expiring cancelled the plan another one was paying for.**
   The watermark above applies subscription events in the order the subscription
   changed rather than the order they arrived, which is right for one
@@ -513,7 +530,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1248 tests, `npm test`) where there wasn't one.
+There is a test suite now (1258 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -548,7 +565,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 164 commits sit on
+This is the gate everything else is behind. 165 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

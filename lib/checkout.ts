@@ -20,7 +20,36 @@ const CHECKOUT_BASE: Record<PaidPlan, string> = {
   max: "https://stydra.lemonsqueezy.com/checkout/buy/45142fc4-e687-4842-aafb-43ed379d5d96",
 };
 
+/**
+ * The order-lookup page, and a distant second best. It knows nothing about who
+ * is looking at it: it asks for an email address and mails back a signed link,
+ * so the student ends up finishing in their inbox rather than in the tab they
+ * were standing in. Use managePlanUrl, not this.
+ */
 export const MANAGE_SUBSCRIPTION = "https://app.lemonsqueezy.com/my-orders";
+
+/**
+ * Where to send somebody who already pays us and wants to change that.
+ *
+ * `customer_portal_url` is Lemon Squeezy's signed, per-subscription link. The
+ * webhook stores it on the profile row the moment a subscription is created
+ * (app/api/webhooks/lemonsqueezy/route.ts), and it opens directly on that
+ * subscription with the plan switch right there — prorated against what they
+ * have already paid, which is the whole reason a Pro subscriber is sent to a
+ * portal instead of a second checkout.
+ *
+ * The fallback exists for rows written before the webhook stored the URL and
+ * for plans set by hand. It is not a neutral default: two paywalls used to use
+ * it unconditionally — the Max wall on /podcast and the paid-cap prompt on
+ * /solve, which are the two highest-intent upgrade moments in the app — so a
+ * subscriber who had a working one-click link was handed a form instead.
+ *
+ * `||` rather than `??`, because an empty string is a stored value that
+ * navigates nowhere.
+ */
+export function managePlanUrl(portalUrl: string | null | undefined): string {
+  return portalUrl || MANAGE_SUBSCRIPTION;
+}
 
 /** The two things anyone can buy. */
 export type PaidPlan = "pro" | "max";

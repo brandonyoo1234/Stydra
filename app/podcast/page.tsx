@@ -13,7 +13,7 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
-import { readPlan } from "@/lib/profile";
+import { readProfile } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceConcepts, coerceSteps, coerceStoredCards } from "@/lib/pack-shape";
 
@@ -32,6 +32,9 @@ export default function PodcastPage() {
   const [packs, setPacks] = useState<Pack[]>([]);
   const [plan, setPlan] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  // Only the wall reads this, and only when a Pro subscriber hits the Max
+  // one — but it comes off the same row as the plan, so it costs no query.
+  const [portalUrl, setPortalUrl] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
   const [podcastsUsed, setPodcastsUsed] = useState(0);
@@ -81,7 +84,13 @@ export default function PodcastPage() {
       if (!userData.user) return;
 
       setUserId(userData.user.id);
-      setPlan((await readPlan(supabase, userData.user.id)) ?? "free");
+      // Both columns in one read. `plan` is in the list because readProfile
+      // resolves duplicate rows by plan rank, and without it the portal URL
+      // could come off whichever row PostgREST happened to return first.
+      const { row: profile } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
+        supabase, userData.user.id, "plan, customer_portal_url");
+      setPlan(profile?.plan ?? "free");
+      setPortalUrl(profile?.customer_portal_url ?? null);
 
       const thisMonth = new Date();
       thisMonth.setDate(1);
@@ -229,6 +238,7 @@ export default function PodcastPage() {
           feature={t("podcast.wallFeature")}
           requiredPlan="max"
           currentPlan={(plan as "free" | "pro" | "max") ?? "free"}
+          portalUrl={portalUrl}
           description={t("podcast.wallDesc")}
         />
       ) : (
