@@ -435,15 +435,23 @@ export default function SignedInHome({
             );
             if (accessible) {
               if (item.href === "#ai-tutor") {
+                // The one card here that isn't a destination — the tutor is
+                // already on this page, so this opens it rather than navigating.
+                // It still has to be a real <button>: a <div onClick> takes no
+                // focus and answers no key, which made the single card only
+                // paying students can see the single card a keyboard couldn't
+                // reach. As a button it gets Enter, Space and the focus ring in
+                // globals.css for free; `text-left` because a button centres its
+                // text and the <Link> siblings beside it don't.
                 return (
-                  <div key={item.href}
+                  <button key={item.href} type="button"
                     onClick={() => window.dispatchEvent(new CustomEvent("open-ai-tutor"))}
-                    className="rounded-2xl p-5 transition-colors cursor-pointer"
+                    className="w-full text-left rounded-2xl p-5 transition-colors"
                     style={{ background: S.surface, border: `1px solid ${S.border}` }}
                     onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
                     onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
                     {inner}
-                  </div>
+                  </button>
                 );
               }
               return (

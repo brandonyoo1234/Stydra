@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **139 commits ahead of
-`main`**, 278 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **140 commits ahead of
+`main`**, 279 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (822 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (825 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 139 commits are
+## What the 140 commits are
 
 Roughly, and in the order they landed:
 
@@ -121,6 +121,12 @@ Roughly, and in the order they landed:
   of a homework problem on `/solve`, no avatar. The fix has no JavaScript in it
   — the input is hidden the accessible way and the zone is a `<label>`, which is
   how a click has opened a file picker since 1999.
+- **So did the AI tutor** — the toolkit grid on the signed-in home renders seven
+  cards. Six are links. The seventh, the AI tutor, opens a panel already on the
+  page rather than navigating, so it was written as a `<div onClick>` — meaning
+  the one card in the toolkit that only a paying subscriber can see was the one
+  card a keyboard tabbed straight past. It's a real `<button>` now, and a test
+  checks every `onClick` in the app the same way rather than just this one.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -128,7 +134,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (822 tests, `npm test`) where there wasn't one.
+There is a test suite now (825 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -163,7 +169,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 139 commits sit on
+This is the gate everything else is behind. 140 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
