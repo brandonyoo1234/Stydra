@@ -35,55 +35,43 @@ export function planRank(plan: unknown): number {
   return PLAN_RANK[plan] ?? Infinity;
 }
 
-export const PLAN_LIMITS = {
-  free: {
-    maxPacks: 3,
-    maxFlashcards: 10,
-    deepDives: false,
-    friends: false,
-    // Sharing is FREE on purpose. A shared pack is the only organic acquisition
-    // channel this product has — a classmate opening it is a warm signup.
-    // Paywalling the ad channel was costing more than it earned.
-    share: true,
-    quiz: true,
-    podcast: false,
-    liveNotes: true,
-    problemSolver: true,
-    knowledgeMap: true,
-  },
-  pro: {
-    // Unlimited on purpose: a visible "10 packs/month" cap made the plan feel
-    // like rationing exactly when a student needs it most (exam week), which
-    // drove churn and refunds. Spend is protected by the hidden fair-use caps
-    // in lib/rate-limit.ts instead, which real students never reach.
-    maxPacks: Infinity,
-    maxFlashcards: 25,
-    deepDives: true,
-    friends: true,
-    share: true,
-    quiz: true,
-    podcast: false,
-    liveNotes: true,
-    problemSolver: true,
-    knowledgeMap: true,
-  },
-  max: {
-    maxPacks: Infinity,
-    maxFlashcards: Infinity,
-    deepDives: true,
-    friends: true,
-    share: true,
-    quiz: true,
-    podcast: true,
-    liveNotes: true,
-    problemSolver: true,
-    knowledgeMap: true,
-  },
+/**
+ * How many flashcards a pack is built with, per plan.
+ *
+ * This is a promise the pricing table makes in all nine languages — "10
+ * flashcards per pack" on Free, "25 flashcards per pack" on Pro, "unlimited
+ * packs & flashcards" on Max — and until now nothing in the product read it.
+ * The generation prompt asked for 15-24 cards for everybody, so a free account
+ * already got more than one of the seven things Pro is sold on, and a Max
+ * subscriber paying $24.99 for "unlimited" got the same pack as somebody paying
+ * nothing. The differentiator existed only on the page selling it.
+ *
+ * So the number lives here, the route asks the model for it, and
+ * tests/plan-cards.test.ts holds every dictionary to it — a copy of a number in
+ * nine translations is exactly the kind of thing that drifts silently, and this
+ * one had already drifted from a product that never implemented it.
+ *
+ * Max is Infinity rather than a large number because "unlimited" is what is
+ * advertised, and a hidden 40 would be the same bug in a smaller font. In
+ * practice the pack is bounded by the material and by max_tokens, which is the
+ * honest meaning of the claim.
+ */
+export const PLAN_CARDS: Record<Plan, number> = {
+  free: 10,
+  pro: 25,
+  max: Infinity,
 };
 
-export function canUsePodcast(plan: Plan) { return plan === "max"; }
-export function canUseDeepDives(plan: Plan) { return plan === "pro" || plan === "max"; }
-export function canUseFriends(plan: Plan) { return plan === "pro" || plan === "max"; }
-export function canSharePacks(plan: Plan) { return plan === "pro" || plan === "max"; }
-export function getMaxPacks(plan: Plan) { return PLAN_LIMITS[plan].maxPacks; }
-export function getMaxFlashcards(plan: Plan) { return PLAN_LIMITS[plan].maxFlashcards; }
+/**
+ * The card count to build for a caller, given whatever the plan read returned.
+ *
+ * An unreadable plan, a missing profile row or a tier this table hasn't heard
+ * of all resolve to the most generous target, for the same reason `planRank`
+ * sorts an unknown name above max: not recognising what somebody is paying for
+ * should cost us margin, not cost them the thing they bought. Free is the
+ * common case, so the common case is still the cheap one.
+ */
+export function cardTarget(plan: unknown): number {
+  if (typeof plan !== "string") return PLAN_CARDS.max;
+  return plan in PLAN_CARDS ? PLAN_CARDS[plan as Plan] : PLAN_CARDS.max;
+}

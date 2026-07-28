@@ -140,6 +140,17 @@ async function planOf(token: string, userId: string): Promise<string | null> {
   }, "free");
 }
 
+/**
+ * The caller's plan for a route that needs to know it, or null if the read
+ * failed. Pass the result back into the quota check so the profiles row is read
+ * once per request rather than once per thing that asks about it.
+ */
+export async function callerPlan(req: Request, userId: string): Promise<string | null> {
+  const token = bearer(req);
+  if (!token) return null;
+  return planOf(token, userId);
+}
+
 /** What metering decided, and whether a usage row came of it. */
 export type Metered = {
   verdict: "ok" | "burst" | "month";
@@ -330,14 +341,17 @@ async function enforcePlanQuota(
   userId: string,
   route: RouteName,
   quotas: Record<string, number>,
-  describe: (plan: string, quota: number) => { error: string; code: string }
+  describe: (plan: string, quota: number) => { error: string; code: string },
+  knownPlan?: string | null
 ): Promise<Response | null> {
   const token = bearer(req);
   if (!token) return null;
 
   try {
     const supabase = callerClient(token);
-    const plan = await planOf(token, userId);
+    // `undefined` means nobody has looked yet; `null` means somebody looked and
+    // the read failed, which is not a reason to look again.
+    const plan = knownPlan === undefined ? await planOf(token, userId) : knownPlan;
     if (plan === null) return null; // couldn't read the plan — never charge a quota on a guess
     const quota = quotas[plan] ?? quotas.free;
     if (!isFinite(quota)) return null; // unlimited — fair-use cap handles it
@@ -388,12 +402,20 @@ async function enforcePlanQuota(
  */
 export async function enforceGenerateQuota(
   req: Request,
-  userId: string
+  userId: string,
+  knownPlan?: string | null
 ): Promise<Response | null> {
-  return enforcePlanQuota(req, userId, "generate", PLAN_PACK_QUOTA, (_plan, quota) => ({
-    error: `You've used all ${quota} free packs this month. Upgrade to Pro for unlimited packs — and don't worry, your existing packs are safe.`,
-    code: "quota_packs_free",
-  }));
+  return enforcePlanQuota(
+    req,
+    userId,
+    "generate",
+    PLAN_PACK_QUOTA,
+    (_plan, quota) => ({
+      error: `You've used all ${quota} free packs this month. Upgrade to Pro for unlimited packs — and don't worry, your existing packs are safe.`,
+      code: "quota_packs_free",
+    }),
+    knownPlan
+  );
 }
 
 /**

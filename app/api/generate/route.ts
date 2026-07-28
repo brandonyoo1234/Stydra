@@ -1,5 +1,11 @@
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforceGenerateQuota, refundRateLimit } from "@/lib/rate-limit";
+import {
+  enforceRateLimit,
+  enforceGenerateQuota,
+  refundRateLimit,
+  callerPlan,
+} from "@/lib/rate-limit";
+import { cardTarget } from "@/lib/plan";
 import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import {
@@ -27,7 +33,7 @@ study_guide (6-9 steps):
 key_concepts (8-12 terms):
 - The exact vocabulary a student MUST be able to define cold. Prioritize terms that are easy to confuse with each other and clarify the distinction.
 
-flashcards (15-24 cards — generate MORE for richer source material):
+flashcards (the count is given with the source material — build exactly that many):
 - Each card tests exactly ONE idea. Never staple two concepts into one card.
 - Favor understanding over recall: ask "why," "how," "what happens if," "how does X differ from Y," "predict the result of…" Around a third can be direct definition/fact cards for foundational vocab; the rest should make the student reason.
 - Answers are self-contained and correct — no "see above," no hedging.
@@ -65,6 +71,25 @@ Emit the objects in EXACTLY this order:
 
 Do not pretty-print. Keep every object on a single line. Start streaming immediately with the title line.`;
 
+/**
+ * How many cards to build, as a line for the user turn.
+ *
+ * Deliberately not part of the system prompt. That block carries
+ * `cache_control: ephemeral`, and a plan-varying system prompt is three cache
+ * entries where there is one today — paid for on every generation, to say one
+ * sentence that changes. The user turn isn't cached anyway.
+ *
+ * The wording matters as much as the number. "Exactly 10" on its own produces
+ * the first ten ideas in the source, which on a free plan is a pack that covers
+ * the opening of a lecture and stops.
+ */
+function cardCountInstruction(plan: string | null): string {
+  const target = cardTarget(plan);
+  return isFinite(target)
+    ? `FLASHCARD COUNT: build exactly ${target} flashcards — no more, no fewer. With only ${target} to spend, choose the ${target} highest-value cards for an exam and spread them across the WHOLE source, not the first ${target} ideas you meet.`
+    : `FLASHCARD COUNT: build as many flashcards as the material genuinely supports — usually 25-40. Never pad with filler or near-duplicates to reach a number.`;
+}
+
 type GenItem =
   | { t: "title"; title: string }
   | { t: "step"; step: number; heading: string; content: string }
@@ -95,9 +120,13 @@ export async function POST(request: Request) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("generate");
 
+  // Read once, used twice: the monthly pack quota and how many cards the pack
+  // is built with are both plan policy, and this is the only profiles read.
+  const plan = await callerPlan(request, user.id);
+
   // Plan quota (free 3 / pro 10 / max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.
-  const quotaExceeded = await enforceGenerateQuota(request, user.id);
+  const quotaExceeded = await enforceGenerateQuota(request, user.id, plan);
   if (quotaExceeded) return quotaExceeded;
 
   // From here the attempt is spent, because the count has to move before the
@@ -126,7 +155,7 @@ export async function POST(request: Request) {
         messages: [
           {
             role: "user",
-            content: `Build the study pack from this source material.\n\nSOURCE MATERIAL:\n${notes}`,
+            content: `Build the study pack from this source material.\n\n${cardCountInstruction(plan)}\n\nSOURCE MATERIAL:\n${notes}`,
           },
         ],
       }),

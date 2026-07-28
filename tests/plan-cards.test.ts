@@ -1,0 +1,136 @@
+/**
+ * The number of flashcards a plan actually buys.
+ *
+ * The pricing table has promised "10 flashcards per pack" on Free and "25
+ * flashcards per pack" on Pro since launch, in nine languages, and the upgrade
+ * nudge sells the 25 by name. The generation prompt asked for 15-24 cards for
+ * everybody. So a free account already got more than one of the seven things
+ * Pro is listed as unlocking, and a Max subscriber paying $24.99 a month for
+ * "unlimited packs & flashcards" got the same pack as somebody paying nothing.
+ *
+ * That is a claim on the page the entire funnel lands on, and there was nothing
+ * in the repo that could have noticed — the number lived in translated prose,
+ * and `PLAN_LIMITS.maxFlashcards`, the one place in code that agreed with it,
+ * had zero callers in the whole app.
+ *
+ * So: one table, read by the route that builds the pack, and held here against
+ * every dictionary that quotes it. A number copied into nine translations is
+ * exactly the kind of thing that drifts, and this one had drifted from a
+ * product that never implemented it in the first place.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { PLAN_CARDS, cardTarget } from "../lib/plan";
+import { src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+
+const DICT_DIR = "lib/i18n/dictionaries";
+
+const dictionaries = () =>
+  readdirSync(`${import.meta.dirname}/../${DICT_DIR}`)
+    .filter((f) => f.endsWith(".ts") && f !== "index.ts")
+    .map((f) => [f.replace(/\.ts$/, ""), src(`${DICT_DIR}/${f}`)] as const);
+
+/** `10` as a number in prose, not the `10` inside `100` or `2010`. */
+const says = (text: string, n: number) => new RegExp(`(?<!\\d)${n}(?!\\d)`).test(text);
+
+/** One `key: "…"` string out of a dictionary. */
+function entry(source: string, key: string): string {
+  const m = new RegExp(`\\b${key}:\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(source);
+  assert.ok(m, `${key} is missing`);
+  return m[1];
+}
+
+test("the plans form the ladder the pricing table sells", () => {
+  // Free strictly below Pro strictly below Max is the entire argument for
+  // paying. Equal numbers wouldn't fail anything else here.
+  assert.ok(PLAN_CARDS.free < PLAN_CARDS.pro, "Pro has to be worth more than free");
+  assert.ok(PLAN_CARDS.pro < PLAN_CARDS.max, "Max has to be worth more than Pro");
+  assert.equal(isFinite(PLAN_CARDS.max), false, "Max is sold as unlimited");
+});
+
+test("every language quotes the free plan's real card count", () => {
+  const dicts = dictionaries();
+  assert.ok(dicts.length >= 9, `only ${dicts.length} dictionaries found`);
+  for (const [locale, source] of dicts) {
+    const claim = entry(source, "freeF2");
+    assert.ok(says(claim, PLAN_CARDS.free), `${locale} freeF2 promises something else: ${claim}`);
+  }
+});
+
+test("every language quotes the Pro plan's real card count", () => {
+  for (const [locale, source] of dictionaries()) {
+    const claim = entry(source, "proF2");
+    assert.ok(says(claim, PLAN_CARDS.pro), `${locale} proF2 promises something else: ${claim}`);
+  }
+});
+
+test("the upgrade nudge sells a number the product delivers", () => {
+  // nudge.body is the sentence shown to a free account that has run out of
+  // packs — the single highest-intent moment in the funnel, and it names the
+  // Pro card count outright in all nine languages.
+  for (const [locale, source] of dictionaries()) {
+    const i = source.indexOf("nudge: {");
+    assert.ok(i > 0, `${locale} has no upgrade-nudge block`);
+    const body = entry(source.slice(i), "body");
+    assert.ok(says(body, PLAN_CARDS.pro), `${locale} nudge.body promises something else: ${body}`);
+  }
+});
+
+test("a plan nobody can read costs us margin, not the student their cards", () => {
+  // `callerPlan` returns null when the profiles read fails, and an account with
+  // a tier this table hasn't heard of is the same situation. Both resolve to the
+  // most generous target — the rule lib/plan.ts already applies to planRank,
+  // for the same reason: not recognising what somebody pays for must not take
+  // away what they bought.
+  assert.equal(cardTarget(null), PLAN_CARDS.max);
+  assert.equal(cardTarget(undefined), PLAN_CARDS.max);
+  assert.equal(cardTarget("enterprise"), PLAN_CARDS.max);
+  assert.equal(cardTarget(""), PLAN_CARDS.max);
+  // And the plans it does know are read exactly.
+  assert.equal(cardTarget("free"), PLAN_CARDS.free);
+  assert.equal(cardTarget("pro"), PLAN_CARDS.pro);
+});
+
+test("the route asks the model for the caller's number", () => {
+  // The whole fix is one interpolation. Without it every plan gets whatever the
+  // system prompt happens to say, which is how this started.
+  const route = withoutComments(src("app/api/generate/route.ts"));
+  assert.match(route, /cardTarget\(/, "the route no longer reads the plan's card count");
+  assert.match(
+    route,
+    /content: `Build the study pack[^`]*\$\{cardCountInstruction\(plan\)\}[^`]*SOURCE MATERIAL/,
+    "the card count isn't in the message the model is given",
+  );
+});
+
+test("the plan is known before the pack is built", () => {
+  // Reading it after the model call would typecheck, run, and produce the same
+  // pack for everybody.
+  const route = withoutComments(src("app/api/generate/route.ts"));
+  const read = route.indexOf("await callerPlan(");
+  const call = route.indexOf("await anthropicFetch(");
+  assert.ok(read > 0 && call > 0, "the route stopped doing one of these");
+  assert.ok(read < call, "the plan is read after the model has already answered");
+});
+
+test("the cached system prompt does not vary by plan", () => {
+  // The system block carries `cache_control: ephemeral`. Putting a per-plan
+  // sentence in it turns one cache entry into three, paid for on every
+  // generation — so the count goes in the user turn, which isn't cached.
+  const route = withoutComments(src("app/api/generate/route.ts"));
+  const system = /const system = `[^`]*`/.exec(route);
+  assert.ok(system, "the system prompt moved");
+  assert.equal(
+    /plan|cardTarget|cardCountInstruction/.test(system[0]),
+    false,
+    "the system prompt now varies by plan, and every plan pays a cache miss for it",
+  );
+  // And the old fixed range is gone from the guidance it used to live in.
+  assert.equal(
+    /flashcards \(\d+-\d+ cards/.test(route),
+    false,
+    "the prompt still hardcodes a card count that ignores the plan",
+  );
+});
