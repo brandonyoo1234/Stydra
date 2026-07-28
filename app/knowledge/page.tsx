@@ -8,26 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { coerceStoredPacks } from "@/lib/pack-shape";
-
-
-
-const LEVELS = [
-  { name: "Curious", min: 0 },
-  { name: "Beginner", min: 100 },
-  { name: "Student", min: 300 },
-  { name: "Scholar", min: 600 },
-  { name: "Expert", min: 1000 },
-  { name: "Master", min: 1500 },
-];
-
-function getLevel(xp: number) {
-  let level = LEVELS[0];
-  for (const l of LEVELS) { if (xp >= l.min) level = l; }
-  const index = LEVELS.indexOf(level);
-  const next = LEVELS[index + 1];
-  const progress = next ? ((xp - level.min) / (next.min - level.min)) * 100 : 100;
-  return { ...level, next, progress, index };
-}
+import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 
 type Pack = {
   id: number;
@@ -53,11 +34,9 @@ const ACCENT_COLORS = [
   { border: "#14B8A6", text: "#5EEAD4", bar: "#14B8A6", bg: "#0A1A18" },
 ];
 
-const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
-
 export default function KnowledgePage() {
   const { t } = useI18n();
-  const lvlName = (i: number) => t(`profile.${LEVEL_KEYS[i] ?? "lvlCurious"}`);
+  const lvlName = (i: number) => t(`profile.${levelKey(LEVELS[i] ?? LEVELS[0])}`);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCards, setTotalCards] = useState(0);
@@ -89,13 +68,13 @@ export default function KnowledgePage() {
       setPacks(packList);
       const cards = packList.reduce((acc: number, p: Pack) => acc + p.flashcards.length, 0);
       setTotalCards(cards);
-      setXp(cards * 10);
+      setXp(xpFromCards(cards));
       setLoading(false);
     }
     load();
   }, [reloadKey]);
 
-  const level = getLevel(xp);
+  const level = levelStanding(xp);
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -175,8 +154,8 @@ export default function KnowledgePage() {
                 <h2 className="mt-10 text-xl font-semibold">{t("knowledge.yourSubjects")}</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {packs.map((pack, i) => {
-                    const packXp = pack.flashcards.length * 10;
-                    const packLevel = getLevel(packXp);
+                    const packXp = xpFromCards(pack.flashcards.length);
+                    const packLevel = levelStanding(packXp);
                     const accent = ACCENT_COLORS[i % ACCENT_COLORS.length];
                     return (
                       <Link key={pack.id} href={`/pack/${pack.id}`}

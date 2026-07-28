@@ -9,18 +9,8 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readApi } from "@/lib/api-response";
 import { readProfiles } from "@/lib/profile";
-import { LEVELS, getLevel, xpFromCards } from "@/lib/gamification";
+import { levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 import type { Standing } from "@/lib/leaderboard";
-
-
-
-// Levels used to be redeclared here, one entry short of the shared list's
-// emoji and free to drift from the dashboard's and the profile's. lib is the
-// home the file's own first line already claimed.
-const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
-
-/** Which rung, as an index into LEVEL_KEYS — `getLevel` returns the entry. */
-const levelIndex = (xp: number) => LEVELS.indexOf(getLevel(xp));
 
 type LeaderboardEntry = {
   user_id: string;
@@ -33,7 +23,9 @@ type LeaderboardEntry = {
 
 export default function LeaderboardPage() {
   const { t } = useI18n();
-  const lvlName = (i: number) => t(`profile.${LEVEL_KEYS[i] ?? "lvlCurious"}`);
+  // The ladder used to be redeclared here, one entry short of the shared
+  // list's emoji and free to drift from the dashboard's and the profile's.
+  const lvlName = (xp: number) => t(`profile.${levelKey(levelStanding(xp))}`);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   // Both reads below fail to an empty result, and the board is built from them:
@@ -190,7 +182,7 @@ export default function LeaderboardPage() {
                       )}
                     </div>
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-                      {t("leaderboard.levelPacks", { level: lvlName(levelIndex(entry.xp)), count: entry.packs })}
+                      {t("leaderboard.levelPacks", { level: lvlName(entry.xp), count: entry.packs })}
                     </p>
                   </div>
 

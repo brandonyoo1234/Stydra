@@ -12,32 +12,11 @@ import LoadFailed from "@/components/LoadFailed";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import { useI18n } from "@/app/language-provider";
 import { storedCardCount } from "@/lib/pack-shape";
-
-
-
-const LEVELS = [
-  { name: "Curious", min: 0 },
-  { name: "Beginner", min: 100 },
-  { name: "Student", min: 300 },
-  { name: "Scholar", min: 600 },
-  { name: "Expert", min: 1000 },
-  { name: "Master", min: 1500 },
-];
-
-function getLevel(xp: number) {
-  let level = LEVELS[0];
-  for (const l of LEVELS) { if (xp >= l.min) level = l; }
-  const index = LEVELS.indexOf(level);
-  const next = LEVELS[index + 1];
-  const progress = next ? ((xp - level.min) / (next.min - level.min)) * 100 : 100;
-  return { ...level, next, progress, index };
-}
-
-const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
+import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 
 export default function ProfilePage() {
   const { t } = useI18n();
-  const lvlName = (i: number) => t(`profile.${LEVEL_KEYS[i] ?? "lvlCurious"}`);
+  const lvlName = (i: number) => t(`profile.${levelKey(LEVELS[i] ?? LEVELS[0])}`);
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
   const [username, setUsername] = useState("");
@@ -113,7 +92,7 @@ export default function ProfilePage() {
       setPacks(packList.length);
       const cards = packList.reduce((acc: number, p: { flashcards: unknown }) => acc + storedCardCount(p.flashcards), 0);
       setTotalCards(cards);
-      setXp(cards * 10);
+      setXp(xpFromCards(cards));
 
       const currentStreak = await getStreak(uid);
       setStreak(currentStreak);
@@ -188,7 +167,7 @@ export default function ProfilePage() {
     }
   }
 
-  const level = getLevel(xp);
+  const level = levelStanding(xp);
   const displayName = username && username.trim() !== "" ? username : email;
 
   return (

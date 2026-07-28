@@ -42,3 +42,43 @@ export function xpToNext(xp: number): number {
   const next = getNextLevel(xp);
   return next ? next.min - xp : 0;
 }
+
+/**
+ * The dictionary key for a level's translated name, in the `profile` namespace.
+ *
+ * Derived from the name rather than kept as a parallel list. Four screens each
+ * carried their own copy of that list, so a seventh rung would have rendered as
+ * "Curious" on all of them — the `?? "lvlCurious"` fallback every one of them
+ * had would have hidden it. Now the key can't be missing, only untranslated,
+ * and tests/gamification.test.ts fails when it is.
+ */
+export function levelKey(level: Level): string {
+  return `lvl${level.name}`;
+}
+
+/** A level plus where the student is inside it. */
+export type LevelStanding = Level & {
+  /** The rung above, or null at the top. */
+  next: Level | null;
+  /** 0–100 across the current rung; 100 at the top. */
+  progress: number;
+  /** Position in LEVELS — the badge shows `index + 1`. */
+  index: number;
+};
+
+/**
+ * Everything a progress bar needs, in one call.
+ *
+ * The profile and knowledge screens each had this function inline, along with
+ * their own copy of the ladder — identical to this one except for the emoji,
+ * and free to drift from it the day a rung moves.
+ */
+export function levelStanding(xp: number): LevelStanding {
+  const level = getLevel(xp);
+  return {
+    ...level,
+    next: getNextLevel(xp),
+    progress: levelProgress(xp),
+    index: LEVELS.indexOf(level),
+  };
+}

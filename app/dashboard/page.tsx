@@ -11,7 +11,7 @@ import { coerceStoredPacks } from "@/lib/pack-shape";
 import { getStreak } from "@/lib/streak";
 import { localDateKey } from "@/lib/dates";
 import { buildReviewQueue } from "@/lib/review-queue";
-import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, LEVELS } from "@/lib/gamification";
+import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
@@ -21,7 +21,6 @@ import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import { useI18n } from "@/app/language-provider";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
-
 
 /**
  * Streak milestone celebration.
@@ -74,9 +73,6 @@ function MilestoneModal({ days, onClose }: { days: number; onClose: () => void }
     </div>
   );
 }
-
-// Maps a LEVELS index to its key in the `profile` dictionary namespace.
-const LEVEL_KEYS = ["lvlCurious", "lvlBeginner", "lvlStudent", "lvlScholar", "lvlExpert", "lvlMaster"];
 
 type Pack = {
   id: number;
@@ -299,8 +295,7 @@ export default function Dashboard() {
   const xpLeft = xpToNext(xp);
   // Level names live in the `profile` namespace — reuse them so the dashboard
   // and the profile page don't disagree about what a level is called.
-  const lvlName = (l: (typeof LEVELS)[number]) =>
-    t(`profile.${LEVEL_KEYS[LEVELS.indexOf(l)] ?? "lvlCurious"}`);
+  const lvlName = (l: Level) => t(`profile.${levelKey(l)}`);
 
   // Cards mastered (rated easy) for a sense of accomplishment
   const masteredCount = cardProgress.filter((c) => c.ease === "easy").length;
