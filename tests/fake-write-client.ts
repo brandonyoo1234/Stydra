@@ -5,7 +5,7 @@ export type Result = { data?: unknown; error?: { code?: string; message: string 
 
 /** One write the code under test issued. */
 export type Call = {
-  op: "update" | "insert";
+  op: "update" | "insert" | "delete";
   table: string;
   payload: Record<string, unknown>;
   filters: [string, unknown][];
@@ -31,7 +31,7 @@ export function fakeWriteClient(answers: Result[]) {
 
   const client = {
     from(table: string) {
-      const build = (op: "update" | "insert", payload: Record<string, unknown>) => {
+      const build = (op: Call["op"], payload: Record<string, unknown>) => {
         const a = answers[next++] ?? { data: [], error: null };
         const settled = { data: a.data ?? null, error: a.error ?? null };
         const call: Call = { op, table, payload, filters: [] };
@@ -42,7 +42,15 @@ export function fakeWriteClient(answers: Result[]) {
             call.filters.push([col, val]);
             return chain;
           },
-          select: () => Promise.resolve(settled),
+          select: () => ({
+            ...chain,
+            single: () => Promise.resolve(
+              Array.isArray(settled.data)
+                ? { data: settled.data[0] ?? null, error: settled.error }
+                : settled,
+            ),
+            then: (res: (v: Result) => unknown) => Promise.resolve(settled).then(res),
+          }),
           then: (res: (v: Result) => unknown) => Promise.resolve(settled).then(res),
         };
         return chain;
@@ -50,6 +58,9 @@ export function fakeWriteClient(answers: Result[]) {
       return {
         update: (payload: Record<string, unknown>) => build("update", payload),
         insert: (payload: Record<string, unknown>) => build("insert", payload),
+        // A delete carries no payload; what it deletes is entirely in the
+        // filters, which is exactly the part worth checking.
+        delete: () => build("delete", {}),
       };
     },
   } as unknown as SupabaseClient;

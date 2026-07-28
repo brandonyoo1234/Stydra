@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **141 commits ahead of
-`main`**, 281 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **142 commits ahead of
+`main`**, 283 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (837 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (849 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 141 commits are
+## What the 142 commits are
 
 Roughly, and in the order they landed:
 
@@ -137,6 +137,15 @@ Roughly, and in the order they landed:
   so rather than claiming the pack is private while the link still works. Share
   ids are also minted from `crypto.getRandomValues` instead of `Math.random()`
   now; they are the only thing standing between a pack and the internet.
+- **"New link" meant "another link"** — the invite panel's **New link** button
+  inserted a second row into `pack_invites` and showed the new token, leaving
+  the first one valid for the rest of its seven days. So an owner who pressed it
+  because they had posted the link somewhere they regretted came away with two
+  working links instead of none — and nothing in the app deleted an invite at
+  all, so there was no way to close the door either. A new link now withdraws
+  the old one first, and a withdrawal the database refuses stops the new link
+  being created rather than quietly leaving both alive. There is a **Cancel this
+  link** button beside it for when the answer is no link at all.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -144,7 +153,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (837 tests, `npm test`) where there wasn't one.
+There is a test suite now (849 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -179,7 +188,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 141 commits sit on
+This is the gate everything else is behind. 142 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
@@ -222,9 +231,9 @@ visitor can read". `packs` is properly locked down — it answers `[]`. But:
 GET /rest/v1/pack_invites?select=*   →   every row, tokens included
 ```
 
-Two rows today, both with a live token in them. Anyone can list every invite
-token in the project and walk into any pack that has ever been shared, without
-having been sent a link.
+Two rows today. Both have since expired, but the read is still open: anyone
+can list every invite token in the project and walk into any pack whose link is
+still live, without having been sent one.
 
 The same query found the other half of the problem: the invite page embedded
 `packs(title, flashcards, user_id)` in that read, and the pack came back **null**

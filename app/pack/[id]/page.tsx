@@ -17,6 +17,7 @@ import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
+import { replaceInvite, revokeInvites } from "@/lib/pack-invite";
 import { useSingleFlight } from "@/lib/single-flight";
 import { copyText, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
@@ -599,6 +600,7 @@ function PackScreen({ id }: { id: string }) {
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteCopied, setInviteCopied] = useState<CopyState>("idle");
+  const [revoking, setRevoking] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
 
   // ── Computed ────────────────────────────────────────────────────
@@ -870,19 +872,41 @@ function PackScreen({ id }: { id: string }) {
     setInviteLoading(true);
     setWriteError(null);
     try {
-      const { data } = await supabase
-        .from("pack_invites")
-        .insert({ pack_id: parseInt(id), created_by: userId })
-        .select("token")
-        .single();
+      // Replace, not add. The button beside this one says "New link", and it
+      // used to mean "another link" — see lib/pack-invite.ts.
+      const token = await replaceInvite(supabase, parseInt(id), userId);
       // No token means no invite. Without the else the button just stopped
       // spinning and produced nothing, which reads as a dead button.
-      if (data?.token) setInviteUrl(`${window.location.origin}/invite/${data.token}`);
+      if (token) setInviteUrl(`${window.location.origin}/invite/${token}`);
       else setWriteError(t("pack.inviteFailed"));
-    } catch {
-      setWriteError(t("pack.inviteFailed"));
     } finally {
       setInviteLoading(false);
+    }
+  }
+
+  /**
+   * Close the door.
+   *
+   * The panel only takes the link off screen once the database says the row is
+   * gone. Zero rows deleted counts as a failure here even though it is what a
+   * second tab that already revoked would see: the common cause of zero is a
+   * policy filtering the delete out, and "revoked" over a link that still
+   * works is the answer nobody checks again.
+   */
+  async function revokeInviteLink() {
+    if (!userId) return;
+    setRevoking(true);
+    setWriteError(null);
+    try {
+      const { ok, removed } = await revokeInvites(supabase, parseInt(id), userId);
+      if (!ok || removed === 0) {
+        setWriteError(t("pack.revokeInviteFailed"));
+        return;
+      }
+      setInviteUrl(null);
+      setInviteCopied("idle");
+    } finally {
+      setRevoking(false);
     }
   }
 
@@ -1169,13 +1193,22 @@ function PackScreen({ id }: { id: string }) {
                         style={{ background: inviteCopied === "ok" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.primary, color: inviteCopied === "ok" ? S.primary : S.primaryDark, border: inviteCopied === "ok" ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
                         {inviteCopied === "ok" ? `✓ ${t("pack.copied")}` : inviteCopied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
                       </button>
-                      <button onClick={generateInviteLink}
-                        className="rounded-xl px-4 py-2.5 text-sm transition"
+                      <button onClick={generateInviteLink} disabled={inviteLoading || revoking}
+                        className="rounded-xl px-4 py-2.5 text-sm transition disabled:opacity-50"
                         style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                         {t("pack.newLink")}
                       </button>
                     </div>
+                    {/* Beside "New link", because they are the same decision
+                        asked two ways: this link should stop working, and I do
+                        or don't want another one in its place. */}
+                    <button onClick={() => void revokeInviteLink()} disabled={revoking || inviteLoading}
+                      className="w-full rounded-xl py-2.5 text-sm transition disabled:opacity-50"
+                      style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                      {revoking ? t("common.loading") : t("pack.revokeInvite")}
+                    </button>
                     <p className="text-xs" style={{ color: S.muted }}>{t("pack.linkExpires")}</p>
+                    <p className="text-xs" style={{ color: S.muted }}>{t("pack.newLinkBlurb")}</p>
                   </div>
                 )}
               </div>
