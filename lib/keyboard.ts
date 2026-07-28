@@ -36,3 +36,21 @@ export function isShortcutBlocked(e: KeyboardEvent): boolean {
 
   return false;
 }
+
+/**
+ * Which rating the 1/2/3 shortcut asks for, or null for any other key.
+ *
+ * Read off `e.code` — the physical key — and not `e.key`, which is the
+ * character the layout produces. On the AZERTY keyboard most of France types
+ * on, the top row unshifted gives "&", "é", '"'; on a Russian or Greek layout
+ * it gives letters. The app ships in nine languages, so `e.key === "1"` meant
+ * the documented shortcut simply did nothing for a large share of the people
+ * reading the "1" printed on the Hard button. `e.code` is "Digit1" on all of
+ * them. The keypad is here because it is the same digit under the same finger.
+ */
+export function ratingKey(e: KeyboardEvent): "hard" | "medium" | "easy" | null {
+  if (e.code === "Digit1" || e.code === "Numpad1") return "hard";
+  if (e.code === "Digit2" || e.code === "Numpad2") return "medium";
+  if (e.code === "Digit3" || e.code === "Numpad3") return "easy";
+  return null;
+}

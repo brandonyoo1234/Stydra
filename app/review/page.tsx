@@ -20,8 +20,9 @@ import { buildReviewQueue, type QueuePack, type QueueProgress } from "@/lib/revi
  * home has, and `process.env.NODE_ENV` folds it out of a production build along
  * with everything it references.
  *
- * It doesn't advance: rating writes to the database, and the preview has no
- * account. The first card is the one to look at.
+ * It advances — the session moves through its cards on its own and only the
+ * write needs an account — so the whole flow, including the summary at the
+ * end, can be looked at without one.
  */
 const MOCK_QUEUE: SessionCard[] = [
   {

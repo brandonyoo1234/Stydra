@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **148 commits ahead of
-`main`**, 295 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **149 commits ahead of
+`main`**, 297 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (984 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1005 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 148 commits are
+## What the 149 commits are
 
 Roughly, and in the order they landed:
 
@@ -225,6 +225,18 @@ Roughly, and in the order they landed:
   actually re-reads, and keep whatever did arrive on screen above the warning.
   A test enumerates the screens from disk, so the next one to page a read is
   covered without anyone remembering to come back.
+- **The double-press that lost a card** — the daily review waited for the
+  network before moving on, so on a slow connection the card a student had just
+  rated stayed on screen, answer showing, buttons live. The second press that
+  invites rated the *same* card again: written twice, counted twice, and
+  advanced twice — so the card after it was never shown. Nothing said so. The
+  session state is now a small reducer of its own, the card moves first and the
+  write follows it, and a rating that fails to save is said out loud and stays
+  said instead of being cleared by the next card that worked. The same screen
+  also read `e.key === "1"` for the shortcut printed on its own buttons, which
+  on the AZERTY keyboard France types on is "&" — the shortcut simply did
+  nothing in a language we ship. Both study loops now read the physical key,
+  and the number pad works.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -232,7 +244,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (984 tests, `npm test`) where there wasn't one.
+There is a test suite now (1005 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -267,7 +279,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 148 commits sit on
+This is the gate everything else is behind. 149 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

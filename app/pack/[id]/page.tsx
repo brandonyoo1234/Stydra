@@ -7,7 +7,7 @@ import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
 import { saveCardRating } from "@/lib/card-progress";
 import { gradeCard, getDaysUntilExam } from "@/lib/spaced-repetition";
-import { isShortcutBlocked } from "@/lib/keyboard";
+import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
 import { localDateKey } from "@/lib/dates";
 import { isReadFailure } from "@/lib/supabase-errors";
@@ -172,11 +172,8 @@ function StudyMode({
       if (e.code === "ArrowRight") { goNext(); return; }
       if (e.code === "ArrowLeft") { goPrev(); return; }
       // Quick-rate with number keys once the answer is showing — power-user flow
-      if (flipped) {
-        if (e.code === "Digit1" || e.code === "Numpad1") handleRate("hard");
-        else if (e.code === "Digit2" || e.code === "Numpad2") handleRate("medium");
-        else if (e.code === "Digit3" || e.code === "Numpad3") handleRate("easy");
-      }
+      const rating = flipped ? ratingKey(e) : null;
+      if (rating) handleRate(rating);
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);

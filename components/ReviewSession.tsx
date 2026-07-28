@@ -1,7 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
-import { useState, useEffect, useCallback, type ReactNode } from "react";
+import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
 import { gradeCard } from "@/lib/spaced-repetition";
 import { saveCardRating } from "@/lib/card-progress";
 import type { QueuedCard } from "@/lib/review-queue";
@@ -10,7 +10,8 @@ import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
 import { Confetti } from "@/components/Confetti";
 import { useI18n } from "@/app/language-provider";
-import { isShortcutBlocked } from "@/lib/keyboard";
+import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
+import { START, flipCard, rateCard, type Ease } from "@/lib/review-session";
 
 
 /** Named here because this is the component that consumes it. */
@@ -34,20 +35,45 @@ export function ReviewSession({
   empty: ReactNode;
 }) {
   const { t } = useI18n();
-  const [current, setCurrent] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [ratedCount, setRatedCount] = useState(0);
-  const [easyCount, setEasyCount] = useState(0);
-  const [finished, setFinished] = useState(false);
+  const [session, setSession] = useState(START);
   const [confetti, setConfetti] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
 
+  // The card whose rating is already on its way. Turning the card back over is
+  // the real guard against a second press — `rateCard` won't rate a face-down
+  // card — and React flushes a keydown before delivering the next one, so this
+  // is the belt to that pair of braces: two presses inside a single batch see
+  // the same `session`, but they cannot both get past this.
+  const ratedAt = useRef(-1);
+
   const total = cards.length;
+  const { current, flipped, finished } = session;
   const card = cards[current];
 
   const rate = useCallback(
-    async (ease: "easy" | "medium" | "hard") => {
-      if (!userId || !card) return;
+    (ease: Ease) => {
+      if (!card) return;
+      const next = rateCard(session, ease, total);
+      // Nothing to apply this to: no answer is showing, the session is over, or
+      // this card's rating is already in flight. Either way the press is the
+      // tail of a double-tap, and honouring it would write the card twice and
+      // step straight over the one after it.
+      if (!next || ratedAt.current === current) return;
+      ratedAt.current = current;
+
+      // The card moves now; the write follows it. Awaiting the write here is
+      // what used to hold a rated card on screen for the length of a slow
+      // round trip, with its answer still showing and its buttons still live.
+      setSession(next);
+      if (next.finished) setConfetti(true);
+
+      // Everything from here is persistence, and the dev-only `?mock` preview
+      // has no account to persist to. Moving through the cards is not something
+      // it needs an account for, which is the point of splitting the two.
+      if (!userId) return;
+      incrementReviewedToday(userId);
+      logStudySession(userId);
+
       const { reviewCount, nextReview } = gradeCard(ease, card.reviewCount);
 
       // The session carries on either way — interrupting a review over a
@@ -61,31 +87,22 @@ export function ReviewSession({
       // The queue is built once when the page loads, and this screen draws from
       // every pack at once, so it is exactly the place where that flag goes
       // stale under an open pack page in another tab. See `saveCardRating`.
-      const { error } = await saveCardRating(supabase, {
+      const failed = () => setWriteError(t("pack.progressNotSaved"));
+      saveCardRating(supabase, {
         userId,
         packId: card.packId,
         cardIndex: card.cardIndex,
         ease,
         reviewCount,
         nextReview,
-      });
-      // Same sentence as the pack screen — the same thing went wrong.
-      setWriteError(error ? t("pack.progressNotSaved") : null);
-
-      incrementReviewedToday(userId);
-      logStudySession(userId);
-      setRatedCount((n) => n + 1);
-      if (ease === "easy") setEasyCount((n) => n + 1);
-
-      setFlipped(false);
-      if (current < total - 1) {
-        setCurrent((c) => c + 1);
-      } else {
-        setFinished(true);
-        setConfetti(true);
-      }
+      }).then(({ error }) => {
+        // Sticky, and only ever set. Clearing it on the next card that saved
+        // said "saved" about a card that wasn't — and the student walks away
+        // believing a schedule that lost one.
+        if (error) failed();
+      }, failed);
     },
-    [userId, card, current, total, t]
+    [userId, card, session, current, total, t]
   );
 
   useEffect(() => {
@@ -96,12 +113,13 @@ export function ReviewSession({
       if (isShortcutBlocked(e)) return;
       if (e.code === "Space") {
         e.preventDefault();
-        setFlipped((f) => !f);
-      } else if (flipped) {
-        if (e.key === "1") rate("hard");
-        if (e.key === "2") rate("medium");
-        if (e.key === "3") rate("easy");
+        setSession(flipCard);
+        return;
       }
+      // Physical keys, same as the pack screen: `e.key === "1"` asked an
+      // AZERTY keyboard for Shift+& and a Russian one for a letter.
+      const rating = flipped ? ratingKey(e) : null;
+      if (rating) rate(rating);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -122,16 +140,16 @@ export function ReviewSession({
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>{completionTitle}</h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
               {completionSubtitle
-                ? completionSubtitle(ratedCount, easyCount)
-                : t("review.completeSub", { rated: ratedCount, easy: easyCount })}
+                ? completionSubtitle(session.rated, session.easy)
+                : t("review.completeSub", { rated: session.rated, easy: session.easy })}
             </p>
             <div className="mt-6 grid grid-cols-2 gap-3 max-w-xs mx-auto">
               <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <p className="text-2xl font-bold" style={{ color: S.primary }}>{ratedCount}</p>
+                <p className="text-2xl font-bold" style={{ color: S.primary }}>{session.rated}</p>
                 <p className="text-xs" style={{ color: S.muted }}>{t("review.reviewed")}</p>
               </div>
               <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <p className="text-2xl font-bold" style={{ color: S.primary }}>{easyCount}</p>
+                <p className="text-2xl font-bold" style={{ color: S.primary }}>{session.easy}</p>
                 <p className="text-xs" style={{ color: S.muted }}>{t("review.mastered")}</p>
               </div>
             </div>
@@ -184,7 +202,7 @@ export function ReviewSession({
       {/* Both faces stay mounted for the 3D flip, so without aria-hidden a
           screen reader reads the answer straight after the question and the
           card stops being a flashcard at all. */}
-      <button type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped} className="w-full [perspective:1200px] text-left">
+      <button type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full [perspective:1200px] text-left">
         <div className={`relative h-72 sm:h-80 w-full rounded-3xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
           <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -219,7 +237,7 @@ export function ReviewSession({
             </button>
           </div>
         ) : (
-          <button onClick={() => setFlipped(true)} className="w-full rounded-2xl py-4 text-sm font-semibold transition"
+          <button onClick={() => setSession(flipCard)} className="w-full rounded-2xl py-4 text-sm font-semibold transition"
             style={{ background: S.primary, color: S.primaryDark }}>
             {t("review.showAnswer")}
           </button>
@@ -227,7 +245,7 @@ export function ReviewSession({
       </div>
 
       <p className="mt-5 text-center text-xs" style={{ color: S.muted }}>
-        {t("review.sessionFooter", { reviewed: ratedCount, left: total - current - 1 })}
+        {t("review.sessionFooter", { reviewed: session.rated, left: total - current - 1 })}
       </p>
     </div>
   );
