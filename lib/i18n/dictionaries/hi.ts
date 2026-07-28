@@ -72,6 +72,7 @@ const hi: Dictionary = {
     packsLoaded: "{count} पैक लोड हुए",
     packsLoadedOne: "1 पैक लोड हुआ",
     askMeAnything: "मुझसे कुछ भी पूछें",
+    packsUnavailable: "आपके पैक तक नहीं पहुँच सका — दोबारा कोशिश करने के लिए टैप करें",
     suggestQuiz: "मेरी परीक्षा लें",
     suggestSummarize: "मेरे पैक का सारांश दें",
     suggestFocus: "मुझे किस पर ध्यान देना चाहिए?",

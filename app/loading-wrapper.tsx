@@ -274,6 +274,14 @@ function useAITutor() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [packs, setPacks] = useState<Pack[]>([]);
+  // A tutor that can't reach your material still answers, fluently, from
+  // general knowledge — and the subtitle below said "Ask me anything", which
+  // is exactly what it says when a student genuinely has no packs. So the one
+  // feature Pro is sold on could be silently absent and look normal.
+  const [packsFailed, setPacksFailed] = useState(false);
+  // Bumped by the retry in the header. The loader stays inside the effect so
+  // this can be a plain dependency.
+  const [packsKey, setPacksKey] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
   const { locale, t } = useI18n();
 
@@ -308,11 +316,19 @@ function useAITutor() {
       // Not .single() — that reads a duplicated profile as no profile, which
       // here would refuse a paying subscriber the tutor they pay for.
       if ((await readPlan(supabase, userData.user.id)) === "free") return;
-      const { data } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
+      const { data, error } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
+      // supabase-js reports a failed read in `error` rather than by throwing,
+      // so this used to leave `packs` empty and say nothing at all.
+      if (error) {
+        console.error("[tutor] couldn't load the packs:", error);
+        setPacksFailed(true);
+        return;
+      }
+      setPacksFailed(false);
       setPacks(coerceStoredPacks(data));
     }
     loadPacks();
-  }, []);
+  }, [packsKey]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -359,13 +375,15 @@ function useAITutor() {
     sendMessageText(input.trim());
   }
 
-  return { ...speech, messages, input, setInput, loading, packs, bottomRef, sendMessage, t };
+  const retryPacks = useCallback(() => setPacksKey((k) => k + 1), []);
+
+  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, bottomRef, sendMessage, t };
 }
 
 /** Desktop right sidebar (hidden on mobile) */
 function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (v: boolean) => void }) {
   const {
-    messages, input, setInput, loading, packs, bottomRef, sendMessage, t,
+    messages, input, setInput, loading, packs, packsFailed, retryPacks, bottomRef, sendMessage, t,
     listening, speaking, startListening, stopListening, stopSpeaking,
   } = useAITutor();
 
@@ -386,11 +404,18 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold truncate" style={{ color: S.text }}>{t("tutor.title")}</p>
-              <p className="text-xs truncate" style={{ color: S.muted }}>
-                {packs.length === 0 ? t("tutor.askMeAnything")
-                  : packs.length === 1 ? t("tutor.packsLoadedOne")
-                  : t("tutor.packsLoaded", { count: packs.length })}
-              </p>
+              {packsFailed ? (
+                <button onClick={retryPacks}
+                  className="text-xs truncate underline text-left" style={{ color: "#F87171" }}>
+                  {t("tutor.packsUnavailable")}
+                </button>
+              ) : (
+                <p className="text-xs truncate" style={{ color: S.muted }}>
+                  {packs.length === 0 ? t("tutor.askMeAnything")
+                    : packs.length === 1 ? t("tutor.packsLoadedOne")
+                    : t("tutor.packsLoaded", { count: packs.length })}
+                </p>
+              )}
             </div>
             <Link href="/voice-tutor" title={t("nav.voiceTutor")}
               className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0 transition"
@@ -486,7 +511,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
 /** Mobile AI tutor — bottom sheet */
 function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const {
-    messages, input, setInput, loading, bottomRef, sendMessage, t,
+    messages, input, setInput, loading, packsFailed, retryPacks, bottomRef, sendMessage, t,
     listening, speaking, startListening, stopListening, stopSpeaking,
   } = useAITutor();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -547,8 +572,14 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
           <div className="mx-auto w-8 h-1 rounded-full absolute top-2 left-1/2 -translate-x-1/2" style={{ background: S.border }} />
           <div className="h-8 w-8 rounded-full flex items-center justify-center text-base shrink-0 mt-2"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
-          <div className="flex-1 mt-2">
+          <div className="flex-1 min-w-0 mt-2">
             <p className="text-sm font-semibold" style={{ color: S.text }}>{t("tutor.title")}</p>
+            {packsFailed && (
+              <button onClick={retryPacks}
+                className="text-xs truncate underline text-left" style={{ color: "#F87171" }}>
+                {t("tutor.packsUnavailable")}
+              </button>
+            )}
           </div>
           <button onClick={onClose} aria-label={t("common.close")} className="mt-2 h-8 w-8 flex items-center justify-center rounded-full text-sm"
             style={{ background: S.bg, color: S.muted }}>✕</button>

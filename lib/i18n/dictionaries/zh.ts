@@ -72,6 +72,7 @@ const zh: Dictionary = {
     packsLoaded: "已加载 {count} 个卡包",
     packsLoadedOne: "已加载 1 个卡包",
     askMeAnything: "随便问我",
+    packsUnavailable: "无法读取你的学习包 — 点按重试",
     suggestQuiz: "考考我",
     suggestSummarize: "总结我的卡包",
     suggestFocus: "我该重点复习什么？",

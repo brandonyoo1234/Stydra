@@ -72,6 +72,7 @@ const fr: Dictionary = {
     packsLoaded: "{count} paquets chargés",
     packsLoadedOne: "1 paquet chargé",
     askMeAnything: "Pose-moi une question",
+    packsUnavailable: "Impossible d’accéder à tes packs — touche pour réessayer",
     suggestQuiz: "Interroge-moi",
     suggestSummarize: "Résume mes paquets",
     suggestFocus: "Sur quoi devrais-je me concentrer ?",

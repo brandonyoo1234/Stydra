@@ -72,6 +72,7 @@ const ja: Dictionary = {
     packsLoaded: "{count} 個のパックを読み込みました",
     packsLoadedOne: "1 個のパックを読み込みました",
     askMeAnything: "何でも聞いてください",
+    packsUnavailable: "パックを読み込めませんでした — タップで再試行",
     suggestQuiz: "問題を出して",
     suggestSummarize: "パックを要約して",
     suggestFocus: "何に集中すべき？",
