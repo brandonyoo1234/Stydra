@@ -9,6 +9,7 @@ import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n/format";
 import { useSingleFlight } from "@/lib/single-flight";
 import { backToAppHref } from "@/lib/protected-routes";
+import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 
 const TYPES = [
@@ -225,6 +226,8 @@ export default function FeedbackPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   aria-label={t("feedback.emailLabel")}
                   autoComplete="email"
+                  {...NOT_A_SENTENCE}
+                  enterKeyHint="send"
                   placeholder={t("feedback.emailPlaceholder")}
                   className="mt-3 w-full rounded-2xl px-4 py-3 text-sm outline-none transition"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />

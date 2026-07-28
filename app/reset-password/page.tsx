@@ -12,6 +12,7 @@ import { authErrorMessage, rejects } from "@/lib/auth-errors";
 import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { MIN_PASSWORD } from "@/lib/password";
 import { hasRecoveryCredentials } from "@/lib/recovery-link";
+import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 /**
  * Where an emailed password-reset link lands.
@@ -251,6 +252,8 @@ export default function ResetPasswordPage() {
                     required
                     minLength={MIN_PASSWORD}
                     autoComplete="new-password"
+                    {...NOT_A_SENTENCE}
+                    enterKeyHint="next"
                     placeholder={t("settings.newPasswordPlaceholder")}
                     className="w-full rounded-2xl py-3 pl-4 pr-20 text-base outline-none transition-colors"
                     style={field}
@@ -279,6 +282,8 @@ export default function ResetPasswordPage() {
                   required
                   minLength={MIN_PASSWORD}
                   autoComplete="new-password"
+                  {...NOT_A_SENTENCE}
+                  enterKeyHint="go"
                   placeholder={t("settings.confirmPasswordPlaceholder")}
                   className="w-full rounded-2xl px-4 py-3 text-base outline-none transition-colors"
                   style={field}

@@ -23,6 +23,7 @@ import { MIN_PASSWORD } from "@/lib/password";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { buildAccountExport } from "@/lib/account-export";
 import { downloadFile, exportFilename } from "@/lib/export";
+import { NOT_A_SENTENCE, SHOUTED } from "@/lib/field-keyboard";
 
 
 
@@ -541,6 +542,8 @@ export default function SettingsPage() {
               <span className="px-3 text-sm" style={{ color: S.muted }}>@</span>
               <input type="text" id="settings-username" value={newUsername}
                 maxLength={USERNAME_MAX}
+                {...NOT_A_SENTENCE}
+                enterKeyHint="done"
                 {...soleFieldError(usernameMsg, "settings-username", "settings-username-msg")}
                 onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
                 onKeyDown={(e) => { if (e.key === "Enter") void updateUsername(); }}
@@ -574,6 +577,8 @@ export default function SettingsPage() {
           <label htmlFor="settings-email" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.emailAddress")}</label>
           <div className="flex gap-2 mb-2">
             <input type="email" id="settings-email" autoComplete="email" value={newEmail}
+              {...NOT_A_SENTENCE}
+              enterKeyHint="done"
               {...soleFieldError(emailMsg, "settings-email", "settings-email-msg")}
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
               onKeyDown={(e) => { if (e.key === "Enter") void updateEmail(); }}
@@ -596,6 +601,8 @@ export default function SettingsPage() {
             <label htmlFor="settings-current-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.currentPassword")}</label>
             <input type="password" id="settings-current-password" autoComplete="current-password" value={currentPassword}
               {...groupFieldError(passwordMsg, "settings-current-password", "settings-password-msg")}
+              {...NOT_A_SENTENCE}
+              enterKeyHint="next"
               onChange={(e) => { setCurrentPassword(e.target.value); setPasswordMsg(null); }}
               placeholder={t("settings.currentPasswordPlaceholder")}
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
@@ -604,6 +611,8 @@ export default function SettingsPage() {
             <label htmlFor="settings-new-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.newPassword")}</label>
             <input type="password" id="settings-new-password" autoComplete="new-password" value={newPassword}
               {...groupFieldError(passwordMsg, "settings-new-password", "settings-password-msg")}
+              {...NOT_A_SENTENCE}
+              enterKeyHint="next"
               onChange={(e) => { setNewPassword(e.target.value); setPasswordMsg(null); }}
               placeholder={t("settings.newPasswordPlaceholder")}
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
@@ -613,6 +622,8 @@ export default function SettingsPage() {
             <div className="flex gap-2">
               <input type="password" id="settings-confirm-password" autoComplete="new-password" value={confirmPassword}
                 {...groupFieldError(passwordMsg, "settings-confirm-password", "settings-password-msg")}
+              {...NOT_A_SENTENCE}
+              enterKeyHint="go"
                 onChange={(e) => { setConfirmPassword(e.target.value); setPasswordMsg(null); }}
                 placeholder={t("settings.confirmPasswordPlaceholder")}
                 className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
@@ -807,6 +818,7 @@ export default function SettingsPage() {
                   where getting it wrong deletes everything. */}
               <input type="text" value={deleteInput}
                 aria-labelledby="settings-delete-confirm"
+                {...SHOUTED}
                 onChange={(e) => setDeleteInput(e.target.value)}
                 placeholder={t("settings.typeDeletePlaceholder")}
                 className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"

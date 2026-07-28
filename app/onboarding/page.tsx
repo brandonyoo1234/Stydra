@@ -12,6 +12,7 @@ import { safeInternalPath } from "@/lib/safe-path";
 import { useSingleFlight } from "@/lib/single-flight";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { type FieldMsg, soleFieldError } from "@/lib/field-error";
+import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 
 function Onboarding() {
@@ -307,6 +308,8 @@ function Onboarding() {
               id="onboarding-username"
               type="text"
               autoComplete="username"
+              {...NOT_A_SENTENCE}
+              enterKeyHint="go"
               value={username}
               onChange={(e) => { setUsername(e.target.value.toLowerCase()); setError(null); }}
               {...soleFieldError(error, "onboarding-username", "onboarding-username-msg")}

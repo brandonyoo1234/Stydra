@@ -15,6 +15,7 @@ import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useSingleFlight } from "@/lib/single-flight";
 import { isUuid } from "@/lib/uuid";
+import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 
 
@@ -402,6 +403,8 @@ export default function FriendsPage() {
                 <div className="mt-6">
                   <div className="flex gap-2">
                     <input type="text" value={searchQuery}
+                      {...NOT_A_SENTENCE}
+                      enterKeyHint="search"
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") void searchUsers(); }}
                       aria-label={t("friends.searchPlaceholder")}

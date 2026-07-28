@@ -23,6 +23,7 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { readPlan } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
+import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import {
   coerceCard,
   coerceConcept,
@@ -630,6 +631,9 @@ function UploadForm() {
                 <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                   <label htmlFor="upload-youtube-url" className="block text-sm font-medium mb-2" style={{ color: S.accent }}>{t("upload.youtubeLabel")}</label>
                   <input type="text" id="upload-youtube-url" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)}
+                    inputMode="url"
+                    {...NOT_A_SENTENCE}
+                    enterKeyHint="go"
                     onKeyDown={(e) => { if (e.key === "Enter") void extractFromYoutube(); }}
                     placeholder={t("upload.youtubePlaceholder")}
                     className="w-full rounded-xl px-4 py-3 text-sm outline-none"

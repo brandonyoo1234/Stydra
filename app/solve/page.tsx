@@ -283,7 +283,7 @@ export default function SolvePage() {
               <p className="text-xs mt-3" style={{ color: S.muted }}>{t("solve.supports")}</p>
             </label>
 
-            <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
+            <input ref={cameraRef} id="solve-camera" type="file" accept="image/*" capture="environment" className="hidden"
               onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleFile(file); }} />
 
             <button

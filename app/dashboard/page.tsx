@@ -22,6 +22,7 @@ import { StudyHeatmap } from "@/components/StudyHeatmap";
 import { useI18n } from "@/app/language-provider";
 import { formatDate, formatNumber } from "@/lib/i18n";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
+import { NOT_MISSPELLED } from "@/lib/field-keyboard";
 
 /**
  * Streak milestone celebration.
@@ -627,7 +628,13 @@ export default function Dashboard() {
               and a placeholder is not a name: it is gone the moment there is
               anything in the box. Same string, so the name matches what a
               sighted student reads — WCAG 2.5.3. */}
+          {/* NOT_MISSPELLED rather than NOT_A_SENTENCE: a pack is called
+              "Photosynthesis", and the match folds case anyway, so a capital
+              first letter costs nothing. And `enterKeyHint="done"` rather than
+              "search", because this filters as you type: the key closes the
+              keyboard and there is nothing further for it to do. */}
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+            {...NOT_MISSPELLED} enterKeyHint="done"
             aria-label={t("dashboard.searchPlaceholder")}
             placeholder={t("dashboard.searchPlaceholder")}
             className="w-full rounded-2xl pl-11 pr-4 py-3 text-sm outline-none transition"

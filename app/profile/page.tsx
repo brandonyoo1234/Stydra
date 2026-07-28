@@ -20,6 +20,7 @@ import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/l
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { useSingleFlight } from "@/lib/single-flight";
 import { type FieldMsg, soleFieldError } from "@/lib/field-error";
+import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 export default function ProfilePage() {
   const { t, locale } = useI18n();
@@ -296,6 +297,8 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-center gap-2 mt-2">
                   <input type="text" id="profile-username" value={newUsername}
                     maxLength={USERNAME_MAX}
+                    {...NOT_A_SENTENCE}
+                    enterKeyHint="done"
                     {...soleFieldError(usernameMsg, "profile-username", "profile-username-msg")}
                     onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
                     onKeyDown={(e) => { if (e.key === "Enter") void saveUsername(); }}

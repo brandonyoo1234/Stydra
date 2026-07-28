@@ -11,6 +11,7 @@ import { safeInternalPath, signupDestination } from "@/lib/safe-path";
 import { authErrorMessage, rejectedValues } from "@/lib/auth-errors";
 import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { useSingleFlight } from "@/lib/single-flight";
+import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -305,6 +306,8 @@ function AuthForm() {
               {...groupFieldError(error, "email", "auth-error")}
               required
               autoComplete="email"
+              {...NOT_A_SENTENCE}
+              enterKeyHint="next"
               placeholder="you@example.com"
               className="w-full rounded-2xl px-4 py-3 text-base outline-none transition-colors"
               style={{
@@ -328,6 +331,8 @@ function AuthForm() {
               {...groupFieldError(error, "password", "auth-error")}
               required
               autoComplete="current-password"
+              {...NOT_A_SENTENCE}
+              enterKeyHint="go"
               placeholder="••••••••"
               className="w-full rounded-2xl py-3 pl-4 pr-20 text-base outline-none transition-colors"
               style={{

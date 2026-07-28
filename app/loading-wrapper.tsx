@@ -505,6 +505,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
               <input type="text" value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+                enterKeyHint="send"
                 aria-label={t("tutor.askAnything")}
                 placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
                 className="flex-1 rounded-xl px-3 py-2 text-xs outline-none"
@@ -670,6 +671,7 @@ function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }
             <input ref={inputRef} type="text" value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+              enterKeyHint="send"
               aria-label={t("tutor.askAnything")}
               placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
               className="flex-1 rounded-xl px-3 py-3 text-sm outline-none"
