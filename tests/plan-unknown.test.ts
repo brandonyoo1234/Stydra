@@ -3,7 +3,7 @@
  *
  * `readPlan` answers null for exactly one thing: the query failed. Its docblock
  * has said since it was written that callers "should treat as unknown, never as
- * free". Every caller wrote `?? "free"` anyway, and on the four screens that put
+ * free". Every caller wrote `?? "free"` anyway, and on the screens that put
  * their whole body behind a plan check that turns a dropped request into the
  * upgrade wall — shown to somebody already subscribed, with a live checkout
  * button on it. The cheapest outcome is a confused subscriber; the expensive one
@@ -11,7 +11,7 @@
  *
  * These are source guards. The rule they protect is a two-line pattern spread
  * across six files, so what has to hold is that no seventh caller writes it the
- * old way, and that the four walled screens keep a way back from a failed read.
+ * old way, and that every walled screen keeps a way back from a failed read.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -35,16 +35,26 @@ function walk(dir: string, out: string[] = []): string[] {
 const SOURCES = [...walk(join(ROOT, "app")), ...walk(join(ROOT, "lib")), ...walk(join(ROOT, "components"))];
 
 /**
- * The four screens whose entire body is behind a plan check, with the exact
+ * Every screen whose entire body is behind a plan check, with the exact
  * comparison that decides what a student sees. Each one reads null-as-free as
  * "show the wall", which is why each one has to catch null before it.
+ *
+ * /friends was the fourth until the paywall on it came off. It was the one
+ * entry here that guarded nothing a subscriber pays for — the wall in front of
+ * it was a client `if` over a PostgREST table that RLS governs, and RLS cannot
+ * see a plan. Deleting the wall deleted this whole failure mode with it: there
+ * is no plan read left on that screen to fail.
  */
 const WALLED = [
   { file: "app/deepdive/page.tsx", wall: 'plan === "free" ? (', key: "setReloadKey" },
-  { file: "app/friends/page.tsx", wall: 'plan === "free" ? (', key: "setReloadKey" },
   { file: "app/podcast/page.tsx", wall: 'plan !== "max" ? (', key: "setReloadKey" },
   { file: "app/voice-tutor/page.tsx", wall: 'if (plan === "free") {', key: "setPlanKey" },
 ];
+
+test("the walled screens are the ones this file thinks they are", () => {
+  // Every guard that iterates a hand-written list can be emptied by a rename.
+  assert.equal(WALLED.length, 3);
+});
 
 /** Comments describe the bug — several of them quote it. Only code counts. */
 function withoutComments(s: string) {
@@ -60,7 +70,7 @@ test("a failed plan read is never written in as the free plan", () => {
   assert.deepEqual(guilty, [], "these show the upgrade wall when a query times out");
 });
 
-test("the four walled screens hold the plan as unknown, not as free", () => {
+test("the walled screens hold the plan as unknown, not as free", () => {
   for (const { file } of WALLED) {
     assert.match(
       src(file),
@@ -70,7 +80,7 @@ test("the four walled screens hold the plan as unknown, not as free", () => {
   }
 });
 
-test("the four walled screens decide the unknown case before the wall", () => {
+test("the walled screens decide the unknown case before the wall", () => {
   for (const { file, wall } of WALLED) {
     const s = src(file);
     const unknown = s.indexOf("plan === null");
@@ -112,7 +122,7 @@ test("the retry is on screen instead of the wall, not above it", () => {
   const s = src("components/PlanUnknown.tsx");
   assert.match(s, /<LoadFailed onRetry=\{onRetry\} \/>/, "no way out of a failed read");
   // The failed branch and the loading branch have to be different things. A
-  // spinner that never resolves is bug #25 all over again, on four screens.
+  // spinner that never resolves is bug #25 all over again, on every one.
   assert.match(s, /failed \?/, "the failure isn't distinguished from still-loading");
   for (const { file } of WALLED) {
     assert.match(src(file), /import PlanUnknown from "@\/components\/PlanUnknown";/, `${file} doesn't use it`);

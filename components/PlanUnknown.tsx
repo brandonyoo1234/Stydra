@@ -28,7 +28,7 @@ export default function PlanUnknown({
 }: {
   /** The read answered with a failure rather than with a plan. */
   failed: boolean;
-  /** Re-runs the read. Bump the loader's key — see any of the four callers. */
+  /** Re-runs the read. Bump the loader's key — see any of the three callers. */
   onRetry: () => void;
   /** Overrides the generic line shown while the read is still in flight. */
   loadingText?: string;

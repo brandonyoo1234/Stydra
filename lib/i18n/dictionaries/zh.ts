@@ -884,8 +884,6 @@ const zh: Dictionary = {
     leaderboard: "🏆 排行榜",
     myPacks: "我的学习包",
     noUsername: "未设置用户名",
-    wallFeature: "好友与排行榜",
-    wallDesc: "添加好友，一起学习，在 XP 排行榜上一较高下。Pro 和 Max 方案可用。",
     title: "好友",
     subtitle: "一起学习，看看你的好友在学什么。",
     tabFriends: "好友（{count}）",

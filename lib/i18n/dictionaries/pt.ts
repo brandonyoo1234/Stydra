@@ -905,8 +905,6 @@ const pt: Dictionary = {
     leaderboard: "🏆 Ranking",
     myPacks: "Meus pacotes",
     noUsername: "Sem nome de utilizador",
-    wallFeature: "Amigos e ranking",
-    wallDesc: "Adicione amigos, estudem juntos e compitam no ranking de XP. Disponível nos planos Pro e Max.",
     title: "Amigos",
     subtitle: "Estudem juntos e vejam o que seus amigos estão aprendendo.",
     tabFriends: "Amigos ({count})",

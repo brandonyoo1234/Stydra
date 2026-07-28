@@ -80,7 +80,7 @@ const DIFFERENT: { title: string; body: string }[] = [
 const QA: { q: string; a: string }[] = [
   {
     q: "Is Stydra free?",
-    a: "There is a free plan, and it isn't a trial — it doesn't expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, the AI chat on your own material, and five photo-solver questions a month. Deep dives, the live voice tutor and study groups are on Pro; the audio recap of your notes is on Max. The demo needs no account at all.",
+    a: "There is a free plan, and it isn't a trial — it doesn't expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, and the social side in full: shared packs, study groups, friends and the XP leaderboard. The AI tutor — typed or spoken — and deep-dive articles are on Pro; the audio recap of your notes is on Max. The demo needs no account at all.",
   },
   {
     q: "Can I move my TurboLearn notes into Stydra?",

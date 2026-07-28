@@ -3,14 +3,11 @@
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import UpgradeWall from "@/components/UpgradeWall";
-import PlanUnknown from "@/components/PlanUnknown";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
-import { readPlan, readProfiles } from "@/lib/profile";
-import { usePlanRefresh } from "@/lib/use-plan-refresh";
+import { readProfiles } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -46,30 +43,12 @@ export default function FriendsPage() {
   // you, and it hides invitations you're expected to answer.
   const [loadFailed, setLoadFailed] = useState(false);
   const [tab, setTab] = useState<"friends" | "requests" | "search">("friends");
-  const [plan, setPlan] = useState<string | null>(null);
-  // Distinct from `loadFailed`, which is about the friend list. This one is
-  // about whether the viewer is allowed to see a friend list at all.
-  const [planFailed, setPlanFailed] = useState(false);
-  // Bumped by the retry on that failure — the friend list has its own retry,
-  // which calls loadFriends directly, but that never runs while the plan is
-  // unknown because the read below returns before it.
-  const [reloadKey, setReloadKey] = useState(0);
-  // Someone who just paid in the checkout tab comes back to this one.
-  usePlanRefresh(userId, plan, setPlan);
 
   useEffect(() => {
     async function load() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
       setUserId(userData.user.id);
-
-      // Null is "the read failed", not "this account is free". Everything on
-      // this screen is behind a Pro wall, and that wall offers to sell Pro —
-      // to somebody who may already have it. Stay unknown and offer a retry.
-      const userPlan = await readPlan(supabase, userData.user.id);
-      setPlanFailed(userPlan === null);
-      if (userPlan === null) return;
-      setPlan(userPlan);
 
       await loadFriends(userData.user.id);
       setLoading(false);
@@ -82,7 +61,7 @@ export default function FriendsPage() {
       setLoadFailed(true);
       setLoading(false);
     });
-  }, [reloadKey]);
+  }, []);
 
   async function loadFriends(uid: string) {
     // Only the four columns this page reads, like every other list read here.
@@ -268,10 +247,6 @@ export default function FriendsPage() {
     );
   };
 
-  if (plan === null) return (
-    <PlanUnknown failed={planFailed} onRetry={() => setReloadKey((k) => k + 1)} />
-  );
-
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
@@ -291,173 +266,165 @@ export default function FriendsPage() {
         </div>
       </nav>
 
-      {plan === "free" ? (
-        <UpgradeWall
-          feature={t("friends.wallFeature")}
-          requiredPlan="pro"
-          description={t("friends.wallDesc")}
-        />
-      ) : (
-        <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
-          <h1 className="text-3xl font-semibold tracking-tight">{t("friends.title")}</h1>
-          <p className="mt-2" style={{ color: S.muted }}>{t("friends.subtitle")}</p>
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
+        <h1 className="text-3xl font-semibold tracking-tight">{t("friends.title")}</h1>
+        <p className="mt-2" style={{ color: S.muted }}>{t("friends.subtitle")}</p>
 
-          {loadFailed && <LoadFailed onRetry={() => { if (userId) void loadFriends(userId); }} />}
+        {loadFailed && <LoadFailed onRetry={() => { if (userId) void loadFriends(userId); }} />}
 
-          {actionError && (
-            <p role="alert" className="mt-4 rounded-2xl px-4 py-3 text-sm" style={{
-              background: "color-mix(in srgb, #F87171 10%, var(--bg))",
-              border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
-              color: "#F87171",
-            }}>{actionError}</p>
-          )}
+        {actionError && (
+          <p role="alert" className="mt-4 rounded-2xl px-4 py-3 text-sm" style={{
+            background: "color-mix(in srgb, #F87171 10%, var(--bg))",
+            border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
+            color: "#F87171",
+          }}>{actionError}</p>
+        )}
 
-          <div className="mt-8 flex gap-2">
-            {([
-              { key: "friends", label: t("friends.tabFriends", { count: acceptedFriends.length }) },
-              { key: "requests", label: pendingReceived.length > 0 ? t("friends.tabRequestsCount", { count: pendingReceived.length }) : t("friends.tabRequests") },
-              { key: "search", label: t("friends.findFriends") },
-            ] as const).map((tabItem) => (
-              <button key={tabItem.key} onClick={() => setTab(tabItem.key)}
-                className="rounded-full px-4 py-2 text-sm font-medium transition"
-                style={tab === tabItem.key
-                  ? { background: S.primary, color: S.primaryDark, fontWeight: 600 }
-                  : { border: `1px solid ${S.border}`, color: S.accent }}>
-                {tabItem.label}
-              </button>
-            ))}
-          </div>
+        <div className="mt-8 flex gap-2">
+          {([
+            { key: "friends", label: t("friends.tabFriends", { count: acceptedFriends.length }) },
+            { key: "requests", label: pendingReceived.length > 0 ? t("friends.tabRequestsCount", { count: pendingReceived.length }) : t("friends.tabRequests") },
+            { key: "search", label: t("friends.findFriends") },
+          ] as const).map((tabItem) => (
+            <button key={tabItem.key} onClick={() => setTab(tabItem.key)}
+              className="rounded-full px-4 py-2 text-sm font-medium transition"
+              style={tab === tabItem.key
+                ? { background: S.primary, color: S.primaryDark, fontWeight: 600 }
+                : { border: `1px solid ${S.border}`, color: S.accent }}>
+              {tabItem.label}
+            </button>
+          ))}
+        </div>
 
-          {loading ? (
-            <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("friends.loading")}</p>
-          ) : (
-            <>
-              {tab === "friends" && (
-                <div className="mt-6">
-                  {acceptedFriends.length === 0 ? (
-                    <div className="text-center mt-12">
-                      <p style={{ color: S.muted }}>{t("friends.noFriends")}</p>
-                      <button onClick={() => setTab("search")}
-                        className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                        {t("friends.findFriends")}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {acceptedFriends.map((f) => (
-                        <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
-                          style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                          <div className="flex items-center gap-3">
-                            <Avatar url={f.avatar_url} />
-                            <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
-                          </div>
-                          <HoverButton onClick={() => void removeFriend(f.friend_row_id)} variant="danger">{t("friends.remove")}</HoverButton>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {pendingSent.length > 0 && (
-                    <div className="mt-8">
-                      <h2 className="text-sm font-medium mb-3" style={{ color: S.muted }}>{t("friends.pendingSent")}</h2>
-                      <div className="space-y-3">
-                        {pendingSent.map((f) => (
-                          <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
-                            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                            <div className="flex items-center gap-3">
-                              <Avatar url={f.avatar_url} />
-                              <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
-                            </div>
-                            <span className="text-xs px-3 py-1.5 rounded-full"
-                              style={{ border: `1px solid ${S.border}`, color: S.muted }}>{t("friends.pending")}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {tab === "requests" && (
-                <div className="mt-6">
-                  {pendingReceived.length === 0 ? (
-                    <p className="text-sm" style={{ color: S.muted }}>{t("friends.noRequests")}</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {pendingReceived.map((f) => (
-                        <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
-                          style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                          <div className="flex items-center gap-3">
-                            <Avatar url={f.avatar_url} />
-                            <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
-                          </div>
-                          <div className="flex gap-2">
-                            <HoverButton onClick={() => void acceptRequest(f.friend_row_id)} variant="primary">{t("friends.accept")}</HoverButton>
-                            <HoverButton onClick={() => void removeFriend(f.friend_row_id)} variant="danger">{t("friends.decline")}</HoverButton>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {tab === "search" && (
-                <div className="mt-6">
-                  <div className="flex gap-2">
-                    <input type="text" value={searchQuery}
-                      {...NOT_A_SENTENCE}
-                      enterKeyHint="search"
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Enter") void searchUsers(); }}
-                      aria-label={t("friends.searchPlaceholder")}
-                      placeholder={t("friends.searchPlaceholder")}
-                      className="flex-1 rounded-full px-4 py-2.5 text-sm outline-none"
-                      style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
-                    <button onClick={() => void searchUsers()} disabled={searching}
-                      className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-50"
+        {loading ? (
+          <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("friends.loading")}</p>
+        ) : (
+          <>
+            {tab === "friends" && (
+              <div className="mt-6">
+                {acceptedFriends.length === 0 ? (
+                  <div className="text-center mt-12">
+                    <p style={{ color: S.muted }}>{t("friends.noFriends")}</p>
+                    <button onClick={() => setTab("search")}
+                      className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {searching ? t("friends.searching") : t("friends.search")}
+                      {t("friends.findFriends")}
                     </button>
                   </div>
-                  {searchFailed && (
-                    <p role="alert" className="mt-4 text-sm" style={{ color: S.muted }}>
-                      {t("friends.searchFailed")}
-                    </p>
-                  )}
-                  {!searchFailed && searched && searchResults.length === 0 && (
-                    <p className="mt-4 text-sm" style={{ color: S.muted }}>
-                      {t("friends.noResults")}
-                    </p>
-                  )}
-                  <div className="mt-4 space-y-3">
-                    {searchResults.map((user) => {
-                      const existingFriend = friends.find((f) => f.id === user.user_id);
-                      return (
-                        <div key={user.user_id} className="flex items-center justify-between rounded-2xl p-4"
+                ) : (
+                  <div className="space-y-3">
+                    {acceptedFriends.map((f) => (
+                      <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
+                        style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                        <div className="flex items-center gap-3">
+                          <Avatar url={f.avatar_url} />
+                          <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
+                        </div>
+                        <HoverButton onClick={() => void removeFriend(f.friend_row_id)} variant="danger">{t("friends.remove")}</HoverButton>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {pendingSent.length > 0 && (
+                  <div className="mt-8">
+                    <h2 className="text-sm font-medium mb-3" style={{ color: S.muted }}>{t("friends.pendingSent")}</h2>
+                    <div className="space-y-3">
+                      {pendingSent.map((f) => (
+                        <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
                           style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                           <div className="flex items-center gap-3">
-                            <Avatar url={user.avatar_url} />
-                            <span className="font-medium" style={{ color: S.text }}>{displayName(user.username)}</span>
+                            <Avatar url={f.avatar_url} />
+                            <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                           </div>
-                          {existingFriend ? (
-                            <span className="text-xs px-3 py-1.5 rounded-full"
-                              style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                              {existingFriend.status === "accepted" ? t("friends.friendsStatus") : t("friends.pending")}
-                            </span>
-                          ) : (
-                            <HoverButton onClick={() => void sendRequest(user.user_id)} variant="primary">{t("friends.addFriend")}</HoverButton>
-                          )}
+                          <span className="text-xs px-3 py-1.5 rounded-full"
+                            style={{ border: `1px solid ${S.border}`, color: S.muted }}>{t("friends.pending")}</span>
                         </div>
-                      );
-                    })}
+                      ))}
+                    </div>
                   </div>
+                )}
+              </div>
+            )}
+
+            {tab === "requests" && (
+              <div className="mt-6">
+                {pendingReceived.length === 0 ? (
+                  <p className="text-sm" style={{ color: S.muted }}>{t("friends.noRequests")}</p>
+                ) : (
+                  <div className="space-y-3">
+                    {pendingReceived.map((f) => (
+                      <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
+                        style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                        <div className="flex items-center gap-3">
+                          <Avatar url={f.avatar_url} />
+                          <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <HoverButton onClick={() => void acceptRequest(f.friend_row_id)} variant="primary">{t("friends.accept")}</HoverButton>
+                          <HoverButton onClick={() => void removeFriend(f.friend_row_id)} variant="danger">{t("friends.decline")}</HoverButton>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === "search" && (
+              <div className="mt-6">
+                <div className="flex gap-2">
+                  <input type="text" value={searchQuery}
+                    {...NOT_A_SENTENCE}
+                    enterKeyHint="search"
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") void searchUsers(); }}
+                    aria-label={t("friends.searchPlaceholder")}
+                    placeholder={t("friends.searchPlaceholder")}
+                    className="flex-1 rounded-full px-4 py-2.5 text-sm outline-none"
+                    style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
+                  <button onClick={() => void searchUsers()} disabled={searching}
+                    className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-50"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {searching ? t("friends.searching") : t("friends.search")}
+                  </button>
                 </div>
-              )}
-            </>
-          )}
-        </main>
-      )}
+                {searchFailed && (
+                  <p role="alert" className="mt-4 text-sm" style={{ color: S.muted }}>
+                    {t("friends.searchFailed")}
+                  </p>
+                )}
+                {!searchFailed && searched && searchResults.length === 0 && (
+                  <p className="mt-4 text-sm" style={{ color: S.muted }}>
+                    {t("friends.noResults")}
+                  </p>
+                )}
+                <div className="mt-4 space-y-3">
+                  {searchResults.map((user) => {
+                    const existingFriend = friends.find((f) => f.id === user.user_id);
+                    return (
+                      <div key={user.user_id} className="flex items-center justify-between rounded-2xl p-4"
+                        style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                        <div className="flex items-center gap-3">
+                          <Avatar url={user.avatar_url} />
+                          <span className="font-medium" style={{ color: S.text }}>{displayName(user.username)}</span>
+                        </div>
+                        {existingFriend ? (
+                          <span className="text-xs px-3 py-1.5 rounded-full"
+                            style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                            {existingFriend.status === "accepted" ? t("friends.friendsStatus") : t("friends.pending")}
+                          </span>
+                        ) : (
+                          <HoverButton onClick={() => void sendRequest(user.user_id)} variant="primary">{t("friends.addFriend")}</HoverButton>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 }

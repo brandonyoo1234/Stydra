@@ -28,8 +28,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
+import type { GatedFeature } from "../lib/rate-limit";
 import { PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA } from "../lib/rate-limit";
-import { apiRoutes, src } from "./source-scan";
+import { apiRoutes, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import en from "../lib/i18n/dictionaries/en";
 
@@ -211,23 +212,133 @@ test("the paste-to-pack promise contains nothing only Max can do", () => {
   }
 });
 
-test("friends and the leaderboard are not sold as an upgrade", () => {
-  // They are free for everyone, and should be: the free tier is the ad channel,
-  // and a leaderboard nobody can join is a leaderboard nobody sees. If this
-  // ever becomes a paid unlock, the gate goes in first and this test names the
-  // file it goes in.
-  const gates = withoutComments(src("lib/rate-limit.ts")) + withoutComments(src("lib/plan.ts"));
-  const gated = /friend|leaderboard/i.test(gates);
-  const paid = [4, 5, 6, 7, 8]
-    .flatMap((i) => [`proF${i}`, `maxF${i}`])
-    .map((k) => String((en.landing.pricing as Record<string, unknown>)[k] ?? ""))
-    .join("\n");
-  const sold = /friend|leaderboard/i.test(paid);
-  assert.equal(
-    sold && !gated,
-    false,
-    "a paid column claims friends or the leaderboard, and nothing in the app gates either",
+/**
+ * Every plan comparison the client makes, and what it does with the answer.
+ *
+ * The first version of the test below read lib/rate-limit.ts and lib/plan.ts,
+ * found no mention of friends, and concluded nothing gated them — while
+ * app/friends/page.tsx put an <UpgradeWall requiredPlan="pro"> over the whole
+ * page. It passed, and the pricing table was edited to sell friends as free on
+ * the strength of it. A guard that searches one of the two places a paywall can
+ * live is worse than no guard, because it gets quoted as evidence.
+ *
+ * `withholds` is what a free account cannot reach through this file, in the
+ * words the pricing table would use. `feature` is the GatedFeature the server
+ * enforces for it — a client gate with no server feature behind it is not a
+ * paywall, it is an `if` in a bundle the customer controls, and /friends is
+ * what that looks like: walled in the UI, wide open through PostgREST, and
+ * sold in nine languages as something Pro unlocks.
+ *
+ * `null` means the file reads the plan without withholding anything — a badge,
+ * a nudge, an upgrade button. Those still have to be listed, because the
+ * difference between showing a plan and enforcing one is a line of code.
+ */
+const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeature }[] = [
+  { file: "app/deepdive/page.tsx", withholds: "deep dive", feature: "deepdive" },
+  { file: "app/podcast/page.tsx", withholds: "audio recap", feature: "podcast" },
+  { file: "app/voice-tutor/page.tsx", withholds: "voice tutor", feature: "tutor" },
+  // The tutor sidebar and its mobile sheet, mounted behind one flag.
+  { file: "app/loading-wrapper.tsx", withholds: "ai tutor", feature: "tutor" },
+  // Locks the cards for the three above, and prints the plan's name. It
+  // withholds nothing of its own — the test below holds it to mirroring.
+  { file: "app/signed-in-home.tsx", withholds: null },
+  { file: "app/settings/page.tsx", withholds: null },
+  { file: "app/profile/page.tsx", withholds: null },
+  { file: "components/UpgradeNudge.tsx", withholds: null },
+];
+
+/**
+ * Client files that compare the plan to a literal, or draw the wall.
+ *
+ * lib/ is excluded because lib/rate-limit.ts is the server policy the test
+ * below reads as its authority — listing the rule alongside the screens that
+ * are checked against it would let the rule excuse itself.
+ */
+function planAware(): string[] {
+  const hits: string[] = [];
+  for (const [rel, raw] of sources()) {
+    if (rel.startsWith("lib/")) continue;
+    const code = withoutComments(raw);
+    if (/\bplan\w*\s*[!=]==\s*"(free|pro|max)"/.test(code) || /<UpgradeWall/.test(code)) {
+      hits.push(rel);
+    }
+  }
+  return hits.sort();
+}
+
+test("every screen that reads the plan is declared", () => {
+  const declared = new Set(PLAN_AWARE.map((g) => g.file));
+  const found = planAware();
+  assert.ok(found.length >= 8, `only ${found.length} plan-aware files found`);
+  assert.deepEqual(
+    found.filter((f) => !declared.has(f)),
+    [],
+    "a new paywall, or a new place to forget one — say which above",
   );
+  assert.deepEqual(
+    [...declared].filter((f) => !found.includes(f)),
+    [],
+    "declared as plan-aware and no longer reading the plan",
+  );
+});
+
+test("nothing is withheld that the server does not enforce", () => {
+  // UpgradeWall is a component. The table behind /friends is PostgREST with
+  // RLS in front of it, and RLS cannot see a plan — so the wall there withheld
+  // nothing from anyone who opened devtools, while withholding the whole
+  // feature from every free account that didn't.
+  const rateLimit = withoutComments(src("lib/rate-limit.ts"));
+  for (const gate of PLAN_AWARE) {
+    if (gate.withholds === null) continue;
+    assert.ok(gate.feature, `${gate.file} withholds ${gate.withholds} with nothing behind it`);
+    assert.match(
+      rateLimit,
+      new RegExp(`\\b${gate.feature}:\\s*"(pro|max)"`),
+      `${gate.file} withholds ${gate.withholds}, and FEATURE_PLAN has no ${gate.feature}`,
+    );
+  }
+});
+
+test("the free column promises nothing a screen takes away", () => {
+  // The two ends meet here: what the table sells for nothing, against what the
+  // app refuses to show a free account.
+  const free = [1, 2, 3, 4, 5, 6, 7, 8]
+    .map((i) => String((en.landing.pricing as Record<string, unknown>)[`freeF${i}`] ?? ""))
+    .join("\n")
+    .toLowerCase();
+  for (const gate of PLAN_AWARE) {
+    if (gate.withholds === null) continue;
+    for (const word of gate.withholds.split(" ")) {
+      assert.equal(
+        new RegExp(`\\b${word}s?\\b`).test(free),
+        false,
+        `the free column names "${word}", and ${gate.file} withholds ${gate.withholds}`,
+      );
+    }
+  }
+});
+
+test("a card is locked only if the page it opens locks too", () => {
+  // The home grid draws each tool with an `access` level. It is the only place
+  // a student learns a feature is paid before they click it, and it is a second
+  // copy of the paywall — /friends and /leaderboard were both marked "pro"
+  // there, one in front of a wall and one in front of nothing at all.
+  const home = withoutComments(src("app/signed-in-home.tsx"));
+  const cards = [...home.matchAll(/href: "([^"]+)"[^}]*access: "(free|pro|max)"/g)];
+  assert.ok(cards.length >= 6, `only ${cards.length} tool cards found`);
+  const gatedHrefs: Record<string, string> = {
+    "/deepdive": "app/deepdive/page.tsx",
+    "/podcast": "app/podcast/page.tsx",
+    "#ai-tutor": "app/loading-wrapper.tsx",
+  };
+  for (const [, href, access] of cards) {
+    const gate = PLAN_AWARE.find((g) => g.file === gatedHrefs[href] && g.withholds !== null);
+    if (!gate) {
+      assert.equal(access, "free", `${href} is locked to ${access} and nothing behind it locks`);
+      continue;
+    }
+    assert.notEqual(access, "free", `${href} opens a wall the card says is free`);
+  }
 });
 
 test("nothing claims a speed the plans cannot deliver", () => {

@@ -1007,8 +1007,6 @@ const en = {
     leaderboard: "🏆 Leaderboard",
     myPacks: "My packs",
     noUsername: "No username set",
-    wallFeature: "Friends & Leaderboard",
-    wallDesc: "Add friends, study together and compete on the XP leaderboard. Available on Pro and Max plans.",
     title: "Friends",
     subtitle: "Study together and see what your friends are learning.",
     tabFriends: "Friends ({count})",

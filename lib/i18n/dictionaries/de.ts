@@ -908,8 +908,6 @@ const de: Dictionary = {
     leaderboard: "🏆 Rangliste",
     myPacks: "Meine Pakete",
     noUsername: "Kein Benutzername",
-    wallFeature: "Freunde & Rangliste",
-    wallDesc: "Füge Freunde hinzu, lernt zusammen und tretet in der XP-Rangliste gegeneinander an. Verfügbar in den Plänen Pro und Max.",
     title: "Freunde",
     subtitle: "Lernt zusammen und seht, was deine Freunde lernen.",
     tabFriends: "Freunde ({count})",

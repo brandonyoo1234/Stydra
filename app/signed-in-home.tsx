@@ -196,8 +196,8 @@ export default function SignedInHome({
     { href: "/notes", icon: Microphone, title: t("home.tkNotesTitle"), desc: t("home.tkNotesDesc"), access: "free" },
     { href: "#ai-tutor", icon: ChatCircleDots, title: t("home.tkTutorTitle"), desc: t("home.tkTutorDesc"), access: "pro" },
     { href: "/deepdive", icon: Flask, title: t("home.tkDeepDiveTitle"), desc: t("home.tkDeepDiveDesc"), access: "pro" },
-    { href: "/friends", icon: Users, title: t("home.tkFriendsTitle"), desc: t("home.tkFriendsDesc"), access: "pro" },
-    { href: "/leaderboard", icon: Trophy, title: t("home.tkLeaderboardTitle"), desc: t("home.tkLeaderboardDesc"), access: "pro" },
+    { href: "/friends", icon: Users, title: t("home.tkFriendsTitle"), desc: t("home.tkFriendsDesc"), access: "free" },
+    { href: "/leaderboard", icon: Trophy, title: t("home.tkLeaderboardTitle"), desc: t("home.tkLeaderboardDesc"), access: "free" },
     { href: "/podcast", icon: Headphones, title: t("home.tkPodcastTitle"), desc: t("home.tkPodcastDesc"), access: "max" },
   ];
 
