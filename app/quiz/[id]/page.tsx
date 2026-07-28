@@ -6,7 +6,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
-import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -183,7 +183,7 @@ function QuizScreen({ id }: { id: string }) {
         const r = await readApi<{ explanation?: string }>(res);
         setExplanation(
           r.ok
-            ? r.data.explanation || t("quiz.explainFailed")
+            ? apiTextOr(r.data.explanation, t("quiz.explainFailed"))
             : apiErrorMessage(r, t, "quiz.explainFailed")
         );
       } catch {

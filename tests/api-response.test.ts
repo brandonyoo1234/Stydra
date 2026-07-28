@@ -7,7 +7,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readApi, apiErrorMessage } from "../lib/api-response";
+import { readApi, apiErrorMessage, apiTextOr } from "../lib/api-response";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
 
@@ -134,4 +136,82 @@ test("every AI failure code produces a translated sentence, not a code", async (
     // An unresolved key renders as the key itself — "errors.aiBusy".
     assert.ok(!/^[a-z]+\.[a-zA-Z]+$/.test(message), `${code} rendered a raw key: ${message}`);
   }
+});
+
+// ── prose a 2xx sent, or ours when it sent none ────────────────────────
+//
+// apiErrorMessage covers the failure path. A 200 has no such convention:
+// whatever text is in the body goes straight onto the screen, in whatever
+// language the route wrote it in. /api/grade used to answer every upstream
+// failure — a bad gateway, a 45s timeout, model output JSON.parse choked on —
+// with a 200 carrying an English sentence, on a screen whose other two failure
+// branches both read pack.gradeFailed in the student's own language.
+
+test("a sentence the route sent is the one the student reads", () => {
+  assert.equal(apiTextOr("You nailed the key idea.", "fallback"), "You nailed the key idea.");
+});
+
+test("a route that said nothing gets our words instead of a blank", () => {
+  // The whole point: an empty string renders as empty space where an
+  // explanation belongs, and it is what a route sends when it has none.
+  assert.equal(apiTextOr("", "Couldn't grade that"), "Couldn't grade that");
+  assert.equal(apiTextOr(undefined, "Couldn't grade that"), "Couldn't grade that");
+  assert.equal(apiTextOr(null, "Couldn't grade that"), "Couldn't grade that");
+});
+
+test("whitespace is not a sentence", () => {
+  // A model reply of "\n\n" is not an answer, and `||` alone would keep it.
+  assert.equal(apiTextOr("   ", "fallback"), "fallback");
+  assert.equal(apiTextOr("\n\t ", "fallback"), "fallback");
+});
+
+test("a value that isn't text at all falls back rather than rendering", () => {
+  // React refuses to render an object child; a number is not a sentence.
+  assert.equal(apiTextOr({ text: "hi" }, "fallback"), "fallback");
+  assert.equal(apiTextOr(42, "fallback"), "fallback");
+  assert.equal(apiTextOr(["a"], "fallback"), "fallback");
+});
+
+// ── the routes and screens this rule exists for ───────────────────────
+
+const ROOT = join(import.meta.dirname, "..");
+const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+test("the grader answers with a verdict and no words of its own", () => {
+  // The sentence lives in nine dictionaries on the other side. A route that
+  // writes its own is a route that writes it in one language.
+  const grade = read("app/api/grade/route.ts");
+  assert.match(grade, /return NextResponse\.json\(\{ verdict: "partial", feedback: "" \}\);/);
+  assert.doesNotMatch(grade, /feedback: "[^"]+"/, "the route is writing prose again");
+});
+
+test("every model-written string a screen renders has a translated fallback", () => {
+  // `?? ""` and `|| ""` both leave a blank on the screen, and `?? t(...)` keeps
+  // an empty string. One helper so there is one rule rather than five spellings.
+  for (const [file, field] of [
+    ["app/pack/[id]/page.tsx", "feedback"],
+    ["app/pack/[id]/page.tsx", "plan"],
+    ["app/loading-wrapper.tsx", "reply"],
+    ["app/quiz/[id]/page.tsx", "explanation"],
+    ["app/voice-tutor/page.tsx", "reply"],
+  ] as const) {
+    const src = read(file);
+    assert.match(
+      src,
+      new RegExp(`apiTextOr\\(r\\.data\\.${field},`),
+      `${file}: ${field} is rendered without a translated fallback`,
+    );
+  }
+});
+
+test("the grader's fallback is the sentence the screen already had in nine languages", () => {
+  // Not a tenth translation of the same idea: pack.gradeFailed is what the
+  // network-failure and error-response branches on that screen already use.
+  const pack = read("app/pack/[id]/page.tsx");
+  assert.match(pack, /apiTextOr\(r\.data\.feedback, t\("pack\.gradeFailed"\)\)/);
+  assert.equal(
+    (pack.match(/pack\.gradeFailed/g) ?? []).length,
+    3,
+    "all three grading failures should read the same key",
+  );
 });

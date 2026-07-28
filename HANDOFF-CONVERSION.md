@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **153 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **154 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1079 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1086 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 153 commits are
+## What the 154 commits are
 
 Roughly, and in the order they landed:
 
@@ -225,6 +225,20 @@ Roughly, and in the order they landed:
   actually re-reads, and keep whatever did arrive on screen above the warning.
   A test enumerates the screens from disk, so the next one to page a read is
   covered without anyone remembering to come back.
+- **The auto-grader answering in English when it couldn't grade**
+  — free recall is the part of the app a student types into, and every way the
+  grading call can fail — a bad gateway, the 45-second deadline, a model reply
+  JSON.parse can't read — landed on the same fallback: a 200 carrying an
+  English sentence, which the screen printed verbatim. The other two failures
+  on that screen were already translated, and the sentence they use says the
+  same thing in all nine languages. So the likeliest failure was the one that
+  answered in the wrong language, mid-session, to someone who had just written
+  an answer in theirs. The suite that checks translated failures couldn't see
+  it: it reads `error` and `code` pairs, and this was a success with prose in
+  it. The route now sends a verdict and no words, the screen supplies them, and
+  the same helper covers the other four places a model-written string reaches a
+  screen — including one that would have rendered a blank message and spoken
+  silence on the voice tutor.
 - **The retention cron reporting a quiet day when it had read nothing at all**
   — the run starts by listing every account, and that read was a hand-rolled
   loop that broke on error without recording it. A failure on the first page
@@ -311,7 +325,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1079 tests, `npm test`) where there wasn't one.
+There is a test suite now (1086 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -346,7 +360,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 153 commits sit on
+This is the gate everything else is behind. 154 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

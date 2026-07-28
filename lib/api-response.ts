@@ -210,3 +210,21 @@ export function apiErrorMessage(
   const key = transportKey(failure.status);
   return t(key ?? fallbackKey);
 }
+
+/**
+ * Prose a 2xx sent, or our own sentence when it sent none.
+ *
+ * `apiErrorMessage` above covers the failure path: a route names its failure
+ * with a code and the browser picks the words. A 200 has no such convention —
+ * whatever text is in the body goes straight onto the screen, in whatever
+ * language the route wrote it in. So a route with nothing to say should say
+ * nothing, and the sentence for "nothing" belongs on this side, where the
+ * dictionary is.
+ *
+ * Written down because it is easy to get half right: `?? fallback` keeps an
+ * empty string, and an empty string renders as a blank space where an
+ * explanation should be.
+ */
+export function apiTextOr(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.trim() ? value : fallback;
+}

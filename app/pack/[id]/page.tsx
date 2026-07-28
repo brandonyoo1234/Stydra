@@ -14,7 +14,7 @@ import { isReadFailure } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
-import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
 import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export";
@@ -360,7 +360,11 @@ function RecallMode({
       const r = await readApi<{ verdict?: string; feedback?: string }>(res);
       if (r.ok) {
         verdict = (["correct", "partial", "incorrect"].includes(r.data.verdict ?? "") ? r.data.verdict : "partial") as Verdict;
-        feedback = r.data.feedback ?? "";
+        // A graded answer with no words is the auto-grader stepping aside —
+        // an upstream failure it turned into a self-check, or a model reply
+        // missing the field. Same sentence as the two branches below, so the
+        // student reads their own language whichever way grading falls over.
+        feedback = apiTextOr(r.data.feedback, t("pack.gradeFailed"));
       } else {
         feedback = apiErrorMessage(r, t, "pack.gradeFailed");
       }
@@ -850,7 +854,9 @@ function PackScreen({ id }: { id: string }) {
       // limiter explains itself far better than "couldn't build a plan".
       const r = await readApi<{ plan?: string }>(res);
       setStudyPlan(
-        r.ok ? r.data.plan || t("pack.planFailed") : apiErrorMessage(r, t, "pack.planFailed")
+        r.ok
+          ? apiTextOr(r.data.plan, t("pack.planFailed"))
+          : apiErrorMessage(r, t, "pack.planFailed")
       );
     } catch {
       setStudyPlan(t("pack.planFailed"));

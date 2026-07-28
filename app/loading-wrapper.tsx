@@ -11,7 +11,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
 import { createRecognition, type SpeechRecognitionLike } from "@/lib/speech-recognition";
 import { speechLang } from "@/lib/i18n";
-import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
@@ -361,7 +361,7 @@ function useAITutor() {
       });
       const r = await readApi<{ reply?: string }>(res);
       reply = r.ok
-        ? r.data.reply || t("tutor.failed")
+        ? apiTextOr(r.data.reply, t("tutor.failed"))
         : apiErrorMessage(r, t, "tutor.failed");
     } catch {
       reply = t("tutor.failed");

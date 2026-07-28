@@ -100,10 +100,17 @@ Grade the student's answer.`;
   }
 }
 
-/** Never block studying on a grading hiccup — let the student self-check. */
+/**
+ * Never block studying on a grading hiccup — let the student self-check.
+ *
+ * No sentence, on purpose. This used to send one, in English, and it is the
+ * likeliest thing this route ever says: it covers every upstream failure and
+ * every model reply we can't parse. The screen has that sentence already
+ * (`pack.gradeFailed`) in all nine languages, and uses it for the two failures
+ * that never reach here — so writing an English one here meant the common case
+ * was the untranslated one. The words belong to the screen; this route only
+ * knows it has nothing to add.
+ */
 function selfCheck() {
-  return NextResponse.json({
-    verdict: "partial",
-    feedback: "Couldn't auto-grade that one — compare your answer with the model answer below.",
-  });
+  return NextResponse.json({ verdict: "partial", feedback: "" });
 }

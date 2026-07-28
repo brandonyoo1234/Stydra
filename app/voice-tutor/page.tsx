@@ -15,7 +15,7 @@ import {
   type SpeechRecognitionEvent,
   type SpeechRecognitionErrorEvent,
 } from "@/lib/speech-recognition";
-import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
@@ -365,8 +365,10 @@ function VoiceTutorInner() {
       // orb, not a console, and "the tutor went quiet" is indistinguishable
       // from a hit rate limit unless we say so out loud.
       const r = await readApi<{ reply?: string }>(res);
+      // apiTextOr, not `??`: a blank reply is spoken as silence on a screen
+      // whose only output is speech, and `??` lets an empty string through.
       const reply = r.ok
-        ? r.data.reply ?? tRef.current("voiceTutor.noResponse")
+        ? apiTextOr(r.data.reply, tRef.current("voiceTutor.noResponse"))
         : apiErrorMessage(r, tRef.current, "voiceTutor.wentWrong");
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       speak(reply);
