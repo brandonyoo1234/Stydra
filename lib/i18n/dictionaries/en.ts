@@ -1146,6 +1146,7 @@ const en = {
     shareFailed: "Couldn’t create the share link. Try again in a moment.",
     unshareFailed: "Couldn’t stop sharing. The link still works — check your connection and try again.",
     inviteFailed: "Couldn’t create the invite link. Try again in a moment.",
+    inviteReplaceFailed: "The old link was cancelled but the new one couldn’t be created. Nobody can use the old one — press New link to try again.",
     revokeInviteFailed: "Couldn’t cancel the link. It still works — check your connection and try again.",
     removeMemberFailed: "Couldn’t remove them. They still have the pack — check your connection and try again.",
     membersLoadFailed: "Couldn’t load who’s in this pack. Check your connection and try again.",

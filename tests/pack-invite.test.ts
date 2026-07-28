@@ -20,6 +20,8 @@ import { join } from "node:path";
 import { PostgrestError } from "@supabase/supabase-js";
 import { replaceInvite, revokeInvites } from "../lib/pack-invite";
 import { fakeWriteClient } from "./fake-write-client";
+import { LOCALES } from "../lib/i18n/config";
+import { loadDictionary, translate } from "../lib/i18n";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
 
@@ -35,7 +37,7 @@ test("a new link deletes the old one before it exists", async () => {
     { data: [{ id: 1 }] },
     { data: [{ token: "tok-2" }] },
   ]);
-  assert.equal(await replaceInvite(client, 42, "user-1"), "tok-2");
+  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: true, token: "tok-2" });
 
   assert.deepEqual(
     calls.map((c) => c.op), ["delete", "insert"],
@@ -58,7 +60,9 @@ test("a refused delete stops the new link being created", async () => {
   // Otherwise the error path restores the exact bug: two live links behind a
   // button that says "New link".
   const { client, calls } = fakeWriteClient([{ data: null, error: denied }]);
-  assert.equal(await replaceInvite(client, 42, "user-1"), null);
+  // `kept`, because nothing was deleted: the link the owner already has still
+  // resolves, and the panel must go on showing it.
+  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: false, previous: "kept" });
   assert.deepEqual(calls.map((c) => c.op), ["delete"], "it inserted anyway");
 });
 
@@ -66,20 +70,20 @@ test("a first link is created even though there was nothing to delete", async ()
   // Zero rows deleted is the ordinary case here — nobody has an invite open
   // the first time — so this is the one place it must not read as failure.
   const { client, calls } = fakeWriteClient([{ data: [] }, { data: [{ token: "tok-1" }] }]);
-  assert.equal(await replaceInvite(client, 42, "user-1"), "tok-1");
+  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: true, token: "tok-1" });
   assert.deepEqual(calls.map((c) => c.op), ["delete", "insert"]);
 });
 
 test("an insert that came back with no token is not a link", async () => {
   const { client } = fakeWriteClient([{ data: [] }, { data: [] }]);
-  assert.equal(await replaceInvite(client, 42, "user-1"), null);
+  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: false, previous: "gone" });
 });
 
 test("an insert that came back with an empty token is not a link either", async () => {
   // `origin + "/invite/" + ""` is `/invite/`, which is a different route
   // entirely. The panel would show it as the link to send.
   const { client } = fakeWriteClient([{ data: [] }, { data: [{ token: "" }] }]);
-  assert.equal(await replaceInvite(client, 42, "user-1"), null);
+  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: false, previous: "gone" });
 });
 
 test("a revoke reports how many links stopped working", async () => {
@@ -136,4 +140,104 @@ test("the screen never inserts an invite behind the model's back", () => {
     PAGE, /from\("pack_invites"\)/,
     "the study screen is writing to pack_invites directly again",
   );
+});
+
+test("a failed insert after a successful revoke says the old link is gone", async () => {
+  // The sharp case. The delete went through, so the token the panel is still
+  // printing was deleted a moment ago; the insert that was meant to replace it
+  // didn't happen. Reporting this the same as a failed revoke would leave a
+  // dead link on screen for the owner to copy and send.
+  const { client, calls } = fakeWriteClient([{ data: [{ id: 1 }] }, { data: null, error: denied }]);
+  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: false, previous: "gone" });
+  assert.deepEqual(calls.map((c) => c.op), ["delete", "insert"], "it never got as far as the insert");
+});
+
+test("the two failures are told apart, because the owner is in opposite situations", async () => {
+  // Guards the distinction itself rather than either branch: a refactor that
+  // collapsed both back to one value would still pass every other test here.
+  const refused = fakeWriteClient([{ data: null, error: denied }]);
+  const halfDone = fakeWriteClient([{ data: [{ id: 1 }] }, { data: null, error: denied }]);
+  const a = await replaceInvite(refused.client, 42, "user-1");
+  const b = await replaceInvite(halfDone.client, 42, "user-1");
+  assert.equal(a.ok, false);
+  assert.equal(b.ok, false);
+  assert.notDeepEqual(a, b, "both failures report the same thing, so the panel can't tell them apart");
+});
+
+test("the panel takes a link off screen once it stops resolving", () => {
+  // pack.revokeInviteFailed promises "It still works". That promise is what
+  // makes the other branch dangerous: the same panel, the same button, and a
+  // link that specifically does not still work.
+  const fn = PAGE.slice(PAGE.indexOf("async function generateInviteLink"));
+  const body = fn.slice(0, fn.indexOf("\n  }"));
+  assert.match(body, /previous === "gone"/, "the panel treats both failures alike again");
+  assert.match(body, /setInviteUrl\(null\)/, "the revoked token stays on screen");
+  assert.match(body, /t\("pack\.inviteReplaceFailed"\)/, "it reuses the message that says the link survived");
+});
+
+test("the message for a lost link says the old one stopped working", async () => {
+  // Both halves matter: the reassurance in revokeInviteFailed must not be
+  // copied here, and the sentence has to say what to do next.
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    const s = translate(locale, "pack.inviteReplaceFailed");
+    assert.notEqual(s, "pack.inviteReplaceFailed", `${locale} has no inviteReplaceFailed`);
+    assert.notEqual(
+      s,
+      translate(locale, "pack.revokeInviteFailed"),
+      `${locale} reuses the message that promises the link still works`,
+    );
+  }
+});
+
+test("an insert that never reached the database also loses the old link", async () => {
+  // A dropped connection between the delete and the insert leaves exactly the
+  // same wreckage as a refused insert: the row is gone and nothing replaced it.
+  // The catch has to report it that way rather than as the harmless failure.
+  const halfDone = {
+    from: () => ({
+      delete: () => ({ eq: () => ({ eq: () => ({ select: () => Promise.resolve({ data: [{ id: 1 }], error: null }) }) }) }),
+      insert: () => ({ select: () => ({ single: () => Promise.reject(new Error("offline")) }) }),
+    }),
+  } as never;
+  assert.deepEqual(await replaceInvite(halfDone, 42, "user-1"), { ok: false, previous: "gone" });
+});
+
+test("the branch where a link was lost leaves a trace of why", async () => {
+  // This was the swallowed one: `const { data } = await db...` discarded the
+  // insert's error entirely. It is the single path in this module where
+  // somebody ends up with less than they started with, and it was the only one
+  // that said nothing about it anywhere.
+  const seen: unknown[][] = [];
+  const real = console.error;
+  console.error = (...args: unknown[]) => void seen.push(args);
+  try {
+    const { client } = fakeWriteClient([{ data: [{ id: 1 }] }, { data: null, error: denied }]);
+    await replaceInvite(client, 42, "user-1");
+  } finally {
+    console.error = real;
+  }
+  assert.equal(seen.length, 1, "the insert failure was swallowed again");
+  assert.match(String(seen[0][0]), /pack-invite/, "the log doesn't say where it came from");
+  // The PostgrestError itself, not just a sentence about it — "permission
+  // denied" vs a dropped connection are different problems to go and fix.
+  assert.equal(seen[0][1], denied, "the log throws away the error it was handed");
+});
+
+test("the ordinary paths stay quiet", async () => {
+  // A log on every successful New link press would bury the one that matters.
+  const seen: unknown[][] = [];
+  const real = console.error;
+  console.error = (...args: unknown[]) => void seen.push(args);
+  try {
+    const ok = fakeWriteClient([{ data: [{ id: 1 }] }, { data: [{ token: "tok-2" }] }]);
+    await replaceInvite(ok.client, 42, "user-1");
+    // A refused revoke, too: nothing was lost, and revokeInvites already
+    // reports it to a caller that acts on it.
+    const refused = fakeWriteClient([{ data: null, error: denied }]);
+    await replaceInvite(refused.client, 42, "user-1");
+  } finally {
+    console.error = real;
+  }
+  assert.deepEqual(seen, [], "a path where nothing was lost is logging as though something was");
 });

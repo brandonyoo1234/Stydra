@@ -1067,6 +1067,7 @@ const zh: Dictionary = {
     shareFailed: "无法创建分享链接。请稍后再试。",
     unshareFailed: "无法停止分享。链接仍然有效——请检查网络后重试。",
     inviteFailed: "无法创建邀请链接。请稍后再试。",
+    inviteReplaceFailed: "旧链接已作废，但新链接创建失败。旧链接已不能使用——请再次点击“新链接”。",
     revokeInviteFailed: "无法取消该链接。它仍然有效——请检查网络后重试。",
     removeMemberFailed: "没能移除对方，卡包仍在他们那里——请检查网络后重试。",
     membersLoadFailed: "没能加载这个卡包里有谁，请检查网络后重试。",

@@ -1067,6 +1067,7 @@ const pt: Dictionary = {
     shareFailed: "Não foi possível criar o link de partilha. Tenta de novo num instante.",
     unshareFailed: "Não foi possível parar de compartilhar. O link ainda funciona — verifica a tua ligação e tenta de novo.",
     inviteFailed: "Não foi possível criar o link de convite. Tenta de novo num instante.",
+    inviteReplaceFailed: "O link antigo foi cancelado, mas o novo não pôde ser criado. O antigo não funciona mais — toque em Novo link para tentar de novo.",
     revokeInviteFailed: "Não foi possível cancelar o link. Ele ainda funciona — verifica a tua ligação e tenta de novo.",
     removeMemberFailed: "Não foi possível remover essa pessoa. Ela ainda tem o pacote — verifica a tua ligação e tenta de novo.",
     membersLoadFailed: "Não foi possível carregar quem está neste pacote. Verifica a tua ligação e tenta de novo.",

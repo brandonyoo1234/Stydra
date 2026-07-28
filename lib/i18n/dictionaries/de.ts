@@ -1067,6 +1067,7 @@ const de: Dictionary = {
     shareFailed: "Der Freigabelink konnte nicht erstellt werden. Versuche es in einem Moment erneut.",
     unshareFailed: "Die Freigabe konnte nicht beendet werden. Der Link funktioniert weiterhin — prüfe deine Verbindung und versuche es erneut.",
     inviteFailed: "Der Einladungslink konnte nicht erstellt werden. Versuche es in einem Moment erneut.",
+    inviteReplaceFailed: "Der alte Link wurde widerrufen, der neue konnte aber nicht erstellt werden. Der alte funktioniert nicht mehr — tippe auf Neuer Link, um es noch einmal zu versuchen.",
     revokeInviteFailed: "Der Link konnte nicht deaktiviert werden. Er funktioniert weiterhin — prüfe deine Verbindung und versuche es erneut.",
     removeMemberFailed: "Konnte die Person nicht entfernen. Sie hat das Paket noch — prüfe deine Verbindung und versuch es erneut.",
     membersLoadFailed: "Konnte nicht laden, wer in diesem Paket ist. Prüfe deine Verbindung und versuch es erneut.",

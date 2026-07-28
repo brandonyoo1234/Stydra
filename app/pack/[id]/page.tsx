@@ -983,11 +983,22 @@ function PackScreen({ id }: { id: string }) {
     try {
       // Replace, not add. The button beside this one says "New link", and it
       // used to mean "another link" — see lib/pack-invite.ts.
-      const token = await replaceInvite(supabase, parseInt(id), userId);
+      const result = await replaceInvite(supabase, parseInt(id), userId);
       // No token means no invite. Without the else the button just stopped
       // spinning and produced nothing, which reads as a dead button.
-      if (token) setInviteUrl(`${window.location.origin}/invite/${token}`);
-      else setWriteError(t("pack.inviteFailed"));
+      if (result.ok) {
+        setInviteUrl(`${window.location.origin}/invite/${result.token}`);
+      } else if (result.previous === "gone") {
+        // The old row was deleted and the new one never arrived. The token
+        // still printed above this message stopped resolving a moment ago, so
+        // it comes off the screen — otherwise the owner copies it, sends it,
+        // and hears about it from the classmate it 404s for.
+        setInviteUrl(null);
+        setInviteCopied("idle");
+        setWriteError(t("pack.inviteReplaceFailed"));
+      } else {
+        setWriteError(t("pack.inviteFailed"));
+      }
     } finally {
       setInviteLoading(false);
     }

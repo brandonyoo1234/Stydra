@@ -1067,6 +1067,7 @@ const fr: Dictionary = {
     shareFailed: "Impossible de créer le lien de partage. Réessaie dans un instant.",
     unshareFailed: "Impossible d'arrêter le partage. Le lien fonctionne toujours — vérifie ta connexion et réessaie.",
     inviteFailed: "Impossible de créer le lien d’invitation. Réessaie dans un instant.",
+    inviteReplaceFailed: "L’ancien lien a été annulé mais le nouveau n’a pas pu être créé. L’ancien ne fonctionne plus — appuyez sur Nouveau lien pour réessayer.",
     revokeInviteFailed: "Impossible d'annuler le lien. Il fonctionne toujours — vérifie ta connexion et réessaie.",
     removeMemberFailed: "Impossible de le retirer. Le paquet est toujours chez lui : vérifie ta connexion et réessaie.",
     membersLoadFailed: "Impossible de charger la liste des membres de ce paquet. Vérifie ta connexion et réessaie.",

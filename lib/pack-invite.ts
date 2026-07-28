@@ -50,6 +50,24 @@ export async function revokeInvites(
 }
 
 /**
+ * What happened, in the terms the panel has to redraw itself in.
+ *
+ * `previous` is the whole reason this isn't `string | null`. The two failures
+ * leave the owner in opposite situations, and the screen has to tell them
+ * apart:
+ *
+ * - `kept` — the revoke failed, so nothing was deleted. The link on screen is
+ *   the link that was there and it still resolves. Leave it up.
+ * - `gone` — the revoke worked and the insert didn't. The token still printed
+ *   in the panel was deleted a moment ago. Leaving it up hands the owner a
+ *   dead link to copy and send, and they find out from the classmate who
+ *   clicks it.
+ */
+export type ReplaceInviteResult =
+  | { ok: true; token: string }
+  | { ok: false; previous: "kept" | "gone" };
+
+/**
  * Replace whatever invite is open with a fresh one.
  *
  * The revoke comes first and a failed revoke stops the whole thing. Creating
@@ -57,24 +75,42 @@ export async function revokeInvites(
  * "New link" — the precise bug this exists to fix, restored by an error path.
  * Nothing is lost by refusing: the owner still has the link they had, and
  * pressing the button again retries the whole sequence.
+ *
+ * Once the revoke has gone through, though, that reassurance stops being true.
+ * The old row is deleted whether or not the insert that follows works, so a
+ * failure there is not "nothing happened" — it is one fewer working link than
+ * the owner started with, which is the safe direction to fail in but not one
+ * to fail in quietly.
  */
 export async function replaceInvite(
   db: SupabaseClient,
   packId: number,
   userId: string,
-): Promise<string | null> {
+): Promise<ReplaceInviteResult> {
   const revoked = await revokeInvites(db, packId, userId);
-  if (!revoked.ok) return null;
+  if (!revoked.ok) return { ok: false, previous: "kept" };
 
   try {
-    const { data } = await db
+    const { data, error } = await db
       .from("pack_invites")
       .insert({ pack_id: packId, created_by: userId })
       .select("token")
       .single();
+    // Logged, not swallowed. By this point the owner's old link is already
+    // gone, so this is the branch where somebody has lost something — and it
+    // was the one branch here that left no trace of why.
+    if (error) {
+      console.error("[pack-invite] insert failed after revoke", error);
+      return { ok: false, previous: "gone" };
+    }
     const token = (data as { token?: unknown } | null)?.token;
-    return typeof token === "string" && token ? token : null;
-  } catch {
-    return null;
+    if (typeof token === "string" && token) return { ok: true, token };
+    // No error and no usable token: the row may or may not exist, and a token
+    // this function can't read is a token the owner can't use either.
+    console.error("[pack-invite] insert returned no token after revoke");
+    return { ok: false, previous: "gone" };
+  } catch (err) {
+    console.error("[pack-invite] insert threw after revoke", err);
+    return { ok: false, previous: "gone" };
   }
 }
