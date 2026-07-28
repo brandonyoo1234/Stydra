@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **167 commits ahead of
-`main`**, 303 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **168 commits ahead of
+`main`**, 324 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1277 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1285 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -29,7 +29,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 167 commits are
+## What the 168 commits are
 
 Roughly, and in the order they landed:
 
@@ -562,8 +562,17 @@ Roughly, and in the order they landed:
   `Forgot password?` on the sign-in page and a `/reset-password` page for the
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
+- **The way out of a public page** — `/feedback` is linked twice from the
+  landing page footer and exists so a student locked out of their account has
+  somewhere to write from. Both its exits, "← Back" and "Back to studying",
+  pointed at `/dashboard`, which the signed-out gate bounces to `/auth`: the way
+  out of the app's one support channel was a sign-in form. The dead-invite card
+  was worse — one control, "Go to dashboard", shown to the one person an invite
+  is ever for, a classmate who by definition hasn't got an account. All three
+  now go home instead, with the label following the destination, and a test
+  walks the import graph from every route to catch the next one.
 
-There is a test suite now (1277 tests, `npm test`) where there wasn't one.
+There is a test suite now (1285 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -598,7 +607,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 167 commits sit on
+This is the gate everything else is behind. 168 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
