@@ -92,3 +92,57 @@ export function authErrorMessage(err: unknown, t: (key: string) => string): stri
   const key = typeof code === "string" ? AUTH_CODE_KEYS[code] : undefined;
   return t(key ?? "auth.genericError");
 }
+
+/** The kinds of value the screens above ask for and the API can refuse. */
+export type RejectedValue = "email" | "password";
+
+/**
+ * Which of those a failure is a verdict on, when it is a verdict on one.
+ *
+ * `aria-invalid` is a claim about what somebody typed, so it needs a stricter
+ * test than "an error appeared". Most of the codes above are about the account
+ * or about us: an unconfirmed address is a correct address, a rate limit is a
+ * correct password arriving too soon after the last one, and signups being off
+ * is nothing to do with the person trying. Marking the box red for any of them
+ * sends someone off to fix a value that was right — the same mistake this file
+ * already fixed once for the settings screen, where every sign-in failure read
+ * as "wrong password" including the rate limit.
+ *
+ * A code that names a value is left out here rather than guessed at, so the
+ * default is silence. Only what's listed makes the claim.
+ *
+ * Exported so tests/error-describes-field.test.ts can check every key against
+ * AUTH_CODE_KEYS: a typo here is dead data that never matches, which is the
+ * same silent failure the comment on that map warns about.
+ */
+export const REJECTED_BY_CODE: Record<string, readonly RejectedValue[]> = {
+  // Either one, and the API deliberately won't say which — telling an attacker
+  // that an address exists is the point of the single message. Both boxes are
+  // marked because the student has to check both.
+  invalid_credentials: ["email", "password"],
+
+  // The address is the problem: it's already spoken for, or it isn't one.
+  user_already_exists: ["email"],
+  email_exists: ["email"],
+  email_address_invalid: ["email"],
+
+  // The password is the problem: too short, or the one already on the account.
+  weak_password: ["password"],
+  same_password: ["password"],
+};
+
+/**
+ * The fields a failure is a verdict on — empty for a failure that isn't one.
+ *
+ * `unknown` for the same reason `authErrorMessage` takes it: this runs on
+ * whatever came out of a catch.
+ */
+export function rejectedValues(err: unknown): readonly RejectedValue[] {
+  const code = (err as { code?: unknown } | null | undefined)?.code;
+  return (typeof code === "string" ? REJECTED_BY_CODE[code] : undefined) ?? [];
+}
+
+/** True when `err` is a verdict on the named field's value. */
+export function rejects(err: unknown, value: RejectedValue): boolean {
+  return rejectedValues(err).includes(value);
+}

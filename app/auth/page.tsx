@@ -8,7 +8,8 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { safeInternalPath, signupDestination } from "@/lib/safe-path";
-import { authErrorMessage } from "@/lib/auth-errors";
+import { authErrorMessage, rejectedValues } from "@/lib/auth-errors";
+import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { useSingleFlight } from "@/lib/single-flight";
 
 /**
@@ -39,7 +40,7 @@ function AuthForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState<"login" | "signup" | "google" | "reset" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FieldMsg | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -81,6 +82,18 @@ function AuthForm() {
   }, [router, redirect]);
 
   /**
+   * A failed auth call, and which of the two boxes it is a verdict on.
+   *
+   * Only the codes that name a value get to mark one — see rejectedValues.
+   * An unconfirmed address is a correct address, and a rate limit is usually a
+   * correct password arriving too soon after the last one; marking either box
+   * red for those sends somebody off to change something that was right.
+   */
+  function authFieldError(err: unknown): FieldMsg {
+    return { type: "error", text: authErrorMessage(err, t), invalid: rejectedValues(err) };
+  }
+
+  /**
    * Google is the fast path: no password to invent and no email-confirmation
    * round-trip, which is where most student signups were dropping off.
    * Requires the Google provider to be enabled in the Supabase dashboard.
@@ -103,7 +116,7 @@ function AuthForm() {
       // On success the browser navigates to Google — no state to reset.
     } catch (err) {
       console.error("[auth] google sign-in failed:", err);
-      setError(authErrorMessage(err, t));
+      setError({ type: "error", text: authErrorMessage(err, t) });
       setLoading(null);
     }
   }
@@ -124,7 +137,7 @@ function AuthForm() {
     const address = email.trim();
     if (!address) {
       setMessage(null);
-      setError(t("auth.forgotNeedsEmail"));
+      setError({ type: "error", text: t("auth.forgotNeedsEmail"), invalid: "email" });
       return;
     }
     setLoading("reset");
@@ -138,7 +151,7 @@ function AuthForm() {
       setMessage(t("auth.resetSent"));
     } catch (err) {
       console.error("[auth] reset email failed:", err);
-      setError(authErrorMessage(err, t));
+      setError(authFieldError(err));
     } finally {
       setLoading(null);
     }
@@ -150,7 +163,7 @@ function AuthForm() {
     // "invalid login credentials" — which reads as a wrong password.
     const address = email.trim();
     if (!address || !password) {
-      setError(t("auth.missingFields"));
+      setError({ type: "error", text: t("auth.missingFields") });
       return;
     }
     setLoading(action);
@@ -189,7 +202,7 @@ function AuthForm() {
       // English on a page that ships in nine languages — at the one gate every
       // customer passes through exactly once. See lib/auth-errors.ts.
       console.error(`[auth] ${action} failed:`, err);
-      setError(authErrorMessage(err, t));
+      setError(authFieldError(err));
     } finally {
       setLoading(null);
     }
@@ -289,6 +302,7 @@ function AuthForm() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              {...groupFieldError(error, "email", "auth-error")}
               required
               autoComplete="email"
               placeholder="you@example.com"
@@ -311,6 +325,7 @@ function AuthForm() {
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              {...groupFieldError(error, "password", "auth-error")}
               required
               autoComplete="current-password"
               placeholder="••••••••"
@@ -383,8 +398,8 @@ function AuthForm() {
         </form>
 
         {error && (
-          <p role="alert" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
-            {error}
+          <p id="auth-error" role="alert" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
+            {error.text}
           </p>
         )}
 

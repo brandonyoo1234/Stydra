@@ -8,7 +8,8 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { useSingleFlight } from "@/lib/single-flight";
-import { authErrorMessage } from "@/lib/auth-errors";
+import { authErrorMessage, rejects } from "@/lib/auth-errors";
+import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { MIN_PASSWORD } from "@/lib/password";
 import { hasRecoveryCredentials } from "@/lib/recovery-link";
 
@@ -54,7 +55,7 @@ export default function ResetPasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FieldMsg | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
 
@@ -118,8 +119,9 @@ export default function ResetPasswordPage() {
     // The browser has already enforced `required` and `minLength` by the time
     // a submit reaches here. It cannot express "these two must match", so that
     // one is ours.
-    if (password.length < MIN_PASSWORD) { setError(t("settings.passwordMin")); return; }
-    if (password !== confirm) { setError(t("settings.passwordsNoMatch")); return; }
+    // Two boxes, one sentence — so each refusal names the box it is about.
+    if (password.length < MIN_PASSWORD) { setError({ type: "error", text: t("settings.passwordMin"), invalid: "new-password" }); return; }
+    if (password !== confirm) { setError({ type: "error", text: t("settings.passwordsNoMatch"), invalid: "confirm-password" }); return; }
 
     setSaving(true);
     setError(null);
@@ -127,7 +129,13 @@ export default function ResetPasswordPage() {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) {
         console.error("[reset] password update failed:", updateError);
-        setError(authErrorMessage(updateError, t));
+        setError({
+          type: "error",
+          text: authErrorMessage(updateError, t),
+          // Too short, or the password already on the account. A dead
+          // session or a rate limit is not a verdict on what was typed.
+          invalid: rejects(updateError, "password") ? "new-password" : undefined,
+        });
         return;
       }
       setPhase("done");
@@ -135,7 +143,7 @@ export default function ResetPasswordPage() {
       // A dropped connection throws rather than returning an error, and
       // without this the button would stay on "Saving…" until a reload.
       console.error("[reset] password update threw:", e);
-      setError(t("auth.genericError"));
+      setError({ type: "error", text: t("auth.genericError") });
     } finally {
       setSaving(false);
     }
@@ -239,6 +247,7 @@ export default function ResetPasswordPage() {
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => { setPassword(e.target.value); setError(null); }}
+                    {...groupFieldError(error, "new-password", "reset-password-msg")}
                     required
                     minLength={MIN_PASSWORD}
                     autoComplete="new-password"
@@ -266,6 +275,7 @@ export default function ResetPasswordPage() {
                   type={showPassword ? "text" : "password"}
                   value={confirm}
                   onChange={(e) => { setConfirm(e.target.value); setError(null); }}
+                  {...groupFieldError(error, "confirm-password", "reset-password-msg")}
                   required
                   minLength={MIN_PASSWORD}
                   autoComplete="new-password"
@@ -279,6 +289,7 @@ export default function ResetPasswordPage() {
                 // role="alert" — nothing moves focus when this appears, so
                 // without it a failed save is silent to a screen reader.
                 <p
+                  id="reset-password-msg"
                   role="alert"
                   className="rounded-2xl px-4 py-3 text-sm"
                   style={{
@@ -287,7 +298,7 @@ export default function ResetPasswordPage() {
                     color: "#F87171",
                   }}
                 >
-                  {error}
+                  {error.text}
                 </p>
               )}
 

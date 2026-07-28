@@ -14,7 +14,8 @@ import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
-import { authErrorMessage } from "@/lib/auth-errors";
+import { authErrorMessage, rejects } from "@/lib/auth-errors";
+import { type FieldMsg, soleFieldError, groupFieldError } from "@/lib/field-error";
 import { fetchWithDeadline, thrownMessageKey } from "@/lib/fetch-deadline";
 import { userMessage } from "@/lib/user-error";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
@@ -47,9 +48,9 @@ export default function SettingsPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteInput, setDeleteInput] = useState("");
   const [deleteReason, setDeleteReason] = useState("");
-  const [emailMsg, setEmailMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [passwordMsg, setPasswordMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [usernameMsg, setUsernameMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [emailMsg, setEmailMsg] = useState<FieldMsg | null>(null);
+  const [passwordMsg, setPasswordMsg] = useState<FieldMsg | null>(null);
+  const [usernameMsg, setUsernameMsg] = useState<FieldMsg | null>(null);
   // Separate from usernameMsg so the message renders next to the avatar the
   // user just picked, not under the username field further down.
   const [avatarMsg, setAvatarMsg] = useState<string | null>(null);
@@ -124,7 +125,13 @@ export default function SettingsPage() {
         // English on a page that ships in nine languages. authErrorMessage turns
         // the stable code into one of ours, and keeps the real text for us.
         console.error("[settings] email change failed:", error);
-        setEmailMsg({ type: "error", text: authErrorMessage(error, t) });
+        setEmailMsg({
+          type: "error",
+          text: authErrorMessage(error, t),
+          // Taken, or not an address. A rate limit or a dead session is
+          // not a verdict on what's in the box, so it doesn't mark it.
+          invalid: rejects(error, "email") ? "settings-email" : undefined,
+        });
       } else {
         setEmailMsg({ type: "success", text: t("settings.emailConfirmSent") });
       }
@@ -171,11 +178,19 @@ export default function SettingsPage() {
   }
 
   async function runUpdatePassword() {
-    if (!currentPassword) { setPasswordMsg({ type: "error", text: t("settings.enterCurrentPassword") }); return; }
-    if (!newPassword) { setPasswordMsg({ type: "error", text: t("settings.enterNewPassword") }); return; }
-    if (newPassword !== confirmPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordsNoMatch") }); return; }
-    if (newPassword.length < MIN_PASSWORD) { setPasswordMsg({ type: "error", text: t("settings.passwordMin") }); return; }
-    if (currentPassword === newPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordMustDiffer") }); return; }
+    // One sentence sits under all three boxes, so each refusal says which
+    // box it is about — "your passwords don't match" is about the confirm
+    // box, and used to point at nothing.
+    //
+    // Written out rather than routed through a local helper: the id next to an
+    // `invalid:` key is what tests/error-describes-field.test.ts reads to check
+    // that every field this app blames is one it renders, and a helper would
+    // hide these five from it.
+    if (!currentPassword) { setPasswordMsg({ type: "error", text: t("settings.enterCurrentPassword"), invalid: "settings-current-password" }); return; }
+    if (!newPassword) { setPasswordMsg({ type: "error", text: t("settings.enterNewPassword"), invalid: "settings-new-password" }); return; }
+    if (newPassword !== confirmPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordsNoMatch"), invalid: "settings-confirm-password" }); return; }
+    if (newPassword.length < MIN_PASSWORD) { setPasswordMsg({ type: "error", text: t("settings.passwordMin"), invalid: "settings-new-password" }); return; }
+    if (currentPassword === newPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordMustDiffer"), invalid: "settings-new-password" }); return; }
 
     setSavingPassword(true);
     setPasswordMsg(null);
@@ -209,6 +224,9 @@ export default function SettingsPage() {
       setPasswordMsg({
         type: "error",
         text: wrong ? t("settings.currentPasswordWrong") : authErrorMessage(signInError, t),
+        // Same distinction the sentence above already makes: only the
+        // wrong password marks the box, not the rate limit behind it.
+        invalid: wrong ? "settings-current-password" : undefined,
       });
       return;
     }
@@ -216,7 +234,11 @@ export default function SettingsPage() {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) {
       console.error("[settings] password change failed:", error);
-      setPasswordMsg({ type: "error", text: authErrorMessage(error, t) });
+      setPasswordMsg({
+        type: "error",
+        text: authErrorMessage(error, t),
+        invalid: rejects(error, "password") ? "settings-new-password" : undefined,
+      });
     } else {
       setPasswordMsg({ type: "success", text: t("settings.passwordUpdated") });
       setNewPassword("");
@@ -252,7 +274,7 @@ export default function SettingsPage() {
     // A blank name used to `return` with no message, so Save on a field holding
     // only spaces did nothing at all and said nothing about it.
     const { name, error: rule } = checkUsername(newUsername);
-    if (rule) { setUsernameMsg({ type: "error", text: t(`settings.${rule}`) }); return; }
+    if (rule) { setUsernameMsg({ type: "error", text: t(`settings.${rule}`), invalid: "settings-username" }); return; }
 
     setSavingUsername(true);
     setUsernameMsg(null);
@@ -261,7 +283,13 @@ export default function SettingsPage() {
       const { taken, error: checkError } = await isUsernameTaken(supabase, name, userId);
       if (checkError || taken) {
         // A check that failed is not a name that's free.
-        setUsernameMsg({ type: "error", text: t(checkError ? "settings.usernameFailed" : "settings.usernameTaken") });
+        setUsernameMsg({
+          type: "error",
+          text: t(checkError ? "settings.usernameFailed" : "settings.usernameTaken"),
+          // A check that failed is not a name that's taken, so it doesn't
+          // get to call the name wrong either.
+          invalid: checkError ? undefined : "settings-username",
+        });
         return;
       }
 
@@ -271,7 +299,11 @@ export default function SettingsPage() {
       const { error } = await saveProfile(supabase, userId, { username: name });
       if (error) {
         // Losing the race to the same name is "taken", not a mystery failure.
-        setUsernameMsg({ type: "error", text: t(error.code === DUPLICATE_KEY ? "settings.usernameTaken" : "settings.usernameFailed") });
+        setUsernameMsg({
+          type: "error",
+          text: t(error.code === DUPLICATE_KEY ? "settings.usernameTaken" : "settings.usernameFailed"),
+          invalid: error.code === DUPLICATE_KEY ? "settings-username" : undefined,
+        });
         return;
       }
       setUsername(name);
@@ -509,6 +541,7 @@ export default function SettingsPage() {
               <span className="px-3 text-sm" style={{ color: S.muted }}>@</span>
               <input type="text" id="settings-username" value={newUsername}
                 maxLength={USERNAME_MAX}
+                {...soleFieldError(usernameMsg, "settings-username", "settings-username-msg")}
                 onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
                 onKeyDown={(e) => { if (e.key === "Enter") void updateUsername(); }}
                 className="flex-1 py-2.5 pr-3 text-sm bg-transparent outline-none"
@@ -528,7 +561,7 @@ export default function SettingsPage() {
               unmounts and a fresh one carries the right role in, rather than a
               live region changing role under a screen reader mid-life. */}
           {usernameMsg && (
-            <p role={usernameMsg.type === "success" ? "status" : "alert"} className="mt-2 text-xs" style={{ color: usernameMsg.type === "success" ? S.primary : "#F87171" }}>
+            <p id="settings-username-msg" role={usernameMsg.type === "success" ? "status" : "alert"} className="mt-2 text-xs" style={{ color: usernameMsg.type === "success" ? S.primary : "#F87171" }}>
               {usernameMsg.text}
             </p>
           )}
@@ -541,6 +574,7 @@ export default function SettingsPage() {
           <label htmlFor="settings-email" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.emailAddress")}</label>
           <div className="flex gap-2 mb-2">
             <input type="email" id="settings-email" autoComplete="email" value={newEmail}
+              {...soleFieldError(emailMsg, "settings-email", "settings-email-msg")}
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
               onKeyDown={(e) => { if (e.key === "Enter") void updateEmail(); }}
               className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
@@ -552,7 +586,7 @@ export default function SettingsPage() {
             </button>
           </div>
           {emailMsg && (
-            <p role={emailMsg.type === "success" ? "status" : "alert"} className="text-xs mb-4" style={{ color: emailMsg.type === "success" ? S.primary : "#F87171" }}>
+            <p id="settings-email-msg" role={emailMsg.type === "success" ? "status" : "alert"} className="text-xs mb-4" style={{ color: emailMsg.type === "success" ? S.primary : "#F87171" }}>
               {emailMsg.text}
             </p>
           )}
@@ -561,6 +595,7 @@ export default function SettingsPage() {
             className="mt-6 pt-6" style={{ borderTop: `1px solid ${S.border}` }}>
             <label htmlFor="settings-current-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.currentPassword")}</label>
             <input type="password" id="settings-current-password" autoComplete="current-password" value={currentPassword}
+              {...groupFieldError(passwordMsg, "settings-current-password", "settings-password-msg")}
               onChange={(e) => { setCurrentPassword(e.target.value); setPasswordMsg(null); }}
               placeholder={t("settings.currentPasswordPlaceholder")}
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
@@ -568,6 +603,7 @@ export default function SettingsPage() {
 
             <label htmlFor="settings-new-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.newPassword")}</label>
             <input type="password" id="settings-new-password" autoComplete="new-password" value={newPassword}
+              {...groupFieldError(passwordMsg, "settings-new-password", "settings-password-msg")}
               onChange={(e) => { setNewPassword(e.target.value); setPasswordMsg(null); }}
               placeholder={t("settings.newPasswordPlaceholder")}
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
@@ -576,6 +612,7 @@ export default function SettingsPage() {
             <label htmlFor="settings-confirm-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.confirmPassword")}</label>
             <div className="flex gap-2">
               <input type="password" id="settings-confirm-password" autoComplete="new-password" value={confirmPassword}
+                {...groupFieldError(passwordMsg, "settings-confirm-password", "settings-password-msg")}
                 onChange={(e) => { setConfirmPassword(e.target.value); setPasswordMsg(null); }}
                 placeholder={t("settings.confirmPasswordPlaceholder")}
                 className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
@@ -594,7 +631,7 @@ export default function SettingsPage() {
             </button>
 
             {passwordMsg && (
-              <p role={passwordMsg.type === "success" ? "status" : "alert"} className="mt-2 text-xs" style={{ color: passwordMsg.type === "success" ? S.primary : "#F87171" }}>
+              <p id="settings-password-msg" role={passwordMsg.type === "success" ? "status" : "alert"} className="mt-2 text-xs" style={{ color: passwordMsg.type === "success" ? S.primary : "#F87171" }}>
                 {passwordMsg.text}
               </p>
             )}

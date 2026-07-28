@@ -163,10 +163,15 @@ test("a failed sign-in is announced, not just drawn", () => {
   // Nothing moves focus when these appear. `alert` for the failure, `status`
   // for "check your email" — the second is not an emergency and shouldn't
   // interrupt what is being read.
+  //
+  // `[^>]*` because these paragraphs also carry the `id` the fields point at
+  // with aria-describedby, and it is written first. Announced once as it
+  // appears, and still readable from the field afterwards — see
+  // tests/error-describes-field.test.ts.
   const code = src(AUTH);
-  assert.match(code, /\{error && \(\s*\n?\s*<p role="alert"/);
-  assert.match(code, /\{message && \(\s*\n?\s*<p role="status"/);
-  assert.match(src(RESET), /<p\s+role="alert"/);
+  assert.match(code, /\{error && \(\s*\n?\s*<p\b[^>]*\srole="alert"/);
+  assert.match(code, /\{message && \(\s*\n?\s*<p\b[^>]*\srole="status"/);
+  assert.match(src(RESET), /<p\b[^>]*\srole="alert"/);
 });
 
 test("the reset page moves focus to what just changed", () => {
