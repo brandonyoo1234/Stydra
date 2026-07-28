@@ -12,6 +12,7 @@ import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useSingleFlight } from "@/lib/single-flight";
 import { isUuid } from "@/lib/uuid";
+import { planFriendRequest } from "@/lib/friend-request";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 
@@ -153,6 +154,43 @@ export default function FriendsPage() {
   async function runSendRequest(toUserId: string) {
     if (!userId) return;
     setActionError(null);
+
+    // Ask the server what already exists between these two before writing a
+    // row that assumes nothing does. `friends` state hides the Add button once
+    // this page knows about a row, but it only knows what was true at load —
+    // see lib/friend-request.ts for what pressing Add on a waiting request
+    // used to leave behind.
+    //
+    // Two `in`s rather than an interpolated `or`: this is the same pair filter
+    // either way, and a value handed to the client is a value, where a value
+    // pasted into a filter string is syntax. It also matches self-rows, which
+    // is why planFriendRequest filters the pair itself instead of counting.
+    const { data: existing, error: readError } = await supabase
+      .from("friends")
+      .select("id, user_id, friend_id, status")
+      .in("user_id", [userId, toUserId])
+      .in("friend_id", [userId, toUserId]);
+
+    // A read that failed says nothing about whether a row exists, so it falls
+    // through to the insert rather than refusing to send. A duplicate row is
+    // rare and both people can clear it; a button that quietly stops adding
+    // friends is neither rare nor clearable.
+    const plan = readError
+      ? ({ kind: "send" } as const)
+      : planFriendRequest(userId, toUserId, existing ?? []);
+
+    if (plan.kind === "accept") {
+      await runAcceptRequest(plan.rowId);
+      return;
+    }
+    if (plan.kind === "nothing") {
+      // Silent on purpose: there is nothing wrong here, only something already
+      // done. The reload is what says so, by replacing the button with the
+      // state that made it unnecessary.
+      await loadFriends(userId);
+      return;
+    }
+
     const { error } = await supabase.from("friends").insert({ user_id: userId, friend_id: toUserId, status: "pending" });
     if (error) setActionError(t("friends.requestFailed"));
     await loadFriends(userId);
@@ -408,7 +446,13 @@ export default function FriendsPage() {
                           <Avatar url={user.avatar_url} />
                           <span className="font-medium" style={{ color: S.text }}>{displayName(user.username)}</span>
                         </div>
-                        {existingFriend ? (
+                        {existingFriend?.status === "pending" && existingFriend.direction === "received" ? (
+                          // Their request, waiting. This said "Pending", which
+                          // reads as "you asked, sit tight" — the one thing it
+                          // isn't. The answer is one press away and this is
+                          // where the student is looking for them.
+                          <HoverButton onClick={() => void acceptRequest(existingFriend.friend_row_id)} variant="primary">{t("friends.accept")}</HoverButton>
+                        ) : existingFriend ? (
                           <span className="text-xs px-3 py-1.5 rounded-full"
                             style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                             {existingFriend.status === "accepted" ? t("friends.friendsStatus") : t("friends.pending")}
