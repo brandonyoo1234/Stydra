@@ -206,8 +206,11 @@ const en = {
       eyebrow: "Side by side", title: "Where Stydra is actually different.",
       note: "Compared on publicly listed features, July 2026. These tools ship changes constantly — check their own sites for the latest.",
       capability: "Capability",
+      // Row labels only. Who has what is in lib/comparison.ts, with the date
+      // and URL each claim was read from — these used to be booleans sitting
+      // next to the text, and they said Anki has no spaced repetition.
       // Rows 1-4 are honest parity: pretending competitors lack the basics
-      // reads as a lie and costs more trust than it wins. Rows 5-9 are the
+      // reads as a lie and costs more trust than it wins. Rows 5-10 are the
       // genuine differentiators, all of which are built in this repo.
       r1: "Notes, flashcards & quizzes from your material",
       r2: "Spaced repetition scheduling",

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { S } from "@/lib/theme-tokens";
 import { MarketingNav, SiblingLinks } from "@/components/UseCasePage";
+import { TURBO_PARITY } from "@/lib/comparison";
 
 /**
  * Deliberately English-only and hardcoded — this page exists to catch English
@@ -37,15 +38,10 @@ const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 25%, transparent)";
 
 // Things both products genuinely do. Saying so out loud is what makes the
-// second table believable.
-const SAME = [
-  "Turn notes, PDFs, slides and lecture recordings into study material",
-  "Auto-generated flashcards and quizzes",
-  "Spaced repetition scheduling",
-  "An AI chat you can ask about your own uploaded material",
-  "An audio version of your notes to listen to",
-  "Web and mobile-friendly, works on a phone",
-];
+// second table believable — and it lives in lib/comparison.ts next to the
+// landing page's table, because for a while the two disagreed and the table
+// was the one that was wrong.
+const SAME = TURBO_PARITY.map((p) => p.text);
 
 // Things Stydra does that TurboLearn does not advertise. Each one maps to a
 // route that actually exists in this app.

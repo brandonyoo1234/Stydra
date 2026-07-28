@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **145 commits ahead of
-`main`**, 289 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **146 commits ahead of
+`main`**, 291 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (925 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (937 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 145 commits are
+## What the 146 commits are
 
 Roughly, and in the order they landed:
 
@@ -180,6 +180,20 @@ Roughly, and in the order they landed:
   cascade is real those deletes match nothing — in batches, over a paged list of
   packs rather than the first thousand. The invites the account sent go too;
   they were keyed on a different column and no list ever named them.
+- **The comparison table said things about competitors that aren't true** —
+  the landing page's side-by-side marked Turbo AI as unable to make flashcards
+  from your material and unable to chat about your notes, Anki as having no
+  spaced repetition, and Solvely as having no photo solver. Those are the three
+  products' headline features. The code comment directly above the table said
+  pretending competitors lack the basics "reads as a lie and costs more trust
+  than it wins", and the `/vs/turbolearn` page listed those same four
+  capabilities under "What both tools do" — so the site contradicted itself, and
+  the page a visitor sees first was the wrong one. A student who has used any of
+  those three catches it and stops believing the six rows that are true, which
+  are the actual reason to switch. Every claim was re-checked against each
+  product's own public pages and now lives in one file with the URL and date it
+  was read from; both pages render from it, and a test fails the build if the
+  date under the table stops matching, in any of the nine languages.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -187,7 +201,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (925 tests, `npm test`) where there wasn't one.
+There is a test suite now (937 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -222,7 +236,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 145 commits sit on
+This is the gate everything else is behind. 146 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

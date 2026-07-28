@@ -13,6 +13,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { ScrollStory } from "@/components/ScrollStory";
 import { useScrolled } from "@/lib/use-scrolled";
 import { useIsMobile } from "@/lib/use-is-mobile";
+import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
 import {
   ArrowRight,
   Brain,
@@ -241,20 +242,14 @@ function AppPreview() {
 }
 
 // ── COMPARISON TABLE ──────────────────────────────────────────────
+/**
+ * Rendered from lib/comparison.ts, which is where the claims about other
+ * products live and where the note explaining why they live in one place is.
+ * The short version: this table used to say Turbo AI can't make flashcards,
+ * Anki has no spaced repetition and Solvely has no photo solver.
+ */
 function ComparisonTable() {
   const { t } = useI18n();
-  const rows: [string, boolean, boolean, boolean, boolean][] = [
-    [t("landing.comparison.r1"), true, false, false, false],
-    [t("landing.comparison.r2"), true, false, false, false],
-    [t("landing.comparison.r3"), true, false, false, false],
-    [t("landing.comparison.r4"), true, false, true, false],
-    [t("landing.comparison.r5"), true, false, false, false],
-    [t("landing.comparison.r6"), true, true, false, false],
-    [t("landing.comparison.r7"), true, false, false, true],
-    [t("landing.comparison.r8"), true, false, false, false],
-    [t("landing.comparison.r9"), true, false, false, false],
-    [t("landing.comparison.r10"), true, true, true, true],
-  ];
   const Cell = ({ on, hero }: { on: boolean; hero?: boolean }) => (
     <td className="px-4 py-3.5 text-center" style={hero ? { background: TINT } : undefined}>
       {on ? (
@@ -272,19 +267,21 @@ function ComparisonTable() {
             <tr style={{ background: S.surface }}>
               <th className="text-left px-4 py-4 text-xs font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("landing.comparison.capability")}</th>
               <th className="px-4 py-4 text-sm font-semibold" style={{ color: S.primary, background: TINT }}>Stydra</th>
-              <th className="px-4 py-4 text-sm font-medium" style={{ color: S.muted }}>Turbo AI</th>
-              <th className="px-4 py-4 text-sm font-medium" style={{ color: S.muted }}>Anki</th>
-              <th className="px-4 py-4 text-sm font-medium" style={{ color: S.muted }}>Solvely</th>
+              {RIVALS.map((rival) => (
+                <th key={rival.name} className="px-4 py-4 text-sm font-medium" style={{ color: S.muted }}>{rival.name}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map(([feature, a, b, c, d]) => (
-              <tr key={feature} style={{ borderTop: `1px solid ${S.border}` }}>
-                <td className="px-4 py-3.5 text-xs sm:text-sm" style={{ color: S.text }}>{feature}</td>
-                <Cell on={a} hero />
-                <Cell on={b} />
-                <Cell on={c} />
-                <Cell on={d} />
+            {CAPABILITIES.map((capability) => (
+              <tr key={capability} style={{ borderTop: `1px solid ${S.border}` }}>
+                <td className="px-4 py-3.5 text-xs sm:text-sm" style={{ color: S.text }}>
+                  {t(`landing.comparison.${capabilityKey(capability)}`)}
+                </td>
+                <Cell on hero />
+                {RIVALS.map((rival) => (
+                  <Cell key={rival.name} on={rivalHas(rival, capability)} />
+                ))}
               </tr>
             ))}
           </tbody>
