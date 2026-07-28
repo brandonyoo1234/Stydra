@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **154 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **155 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1086 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1103 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 154 commits are
+## What the 155 commits are
 
 Roughly, and in the order they landed:
 
@@ -225,6 +225,20 @@ Roughly, and in the order they landed:
   actually re-reads, and keep whatever did arrive on screen above the warning.
   A test enumerates the screens from disk, so the next one to page a read is
   covered without anyone remembering to come back.
+- **The sitemap telling Google every page changed on every build**
+  — `lastmod` was `new Date()`, so each deploy submitted all eight public URLs
+  as having changed that minute, including a privacy policy declared
+  `changefreq: yearly` two lines down. Google's answer to a `lastmod` it can
+  show to be wrong is to stop believing the value for the whole property, so
+  the cost lands on the pages that really did change — the demo and the three
+  search landing pages this branch exists to rank. Separately the homepage was
+  submitted as `https://stydra.xyz/` while the page itself declares
+  `rel="canonical" https://stydra.xyz`; same resource, two strings, and the
+  string is what "Submitted URL not selected as canonical" compares — on the
+  one URL that matters most. The page list, its dates and the canonical form
+  now live in one module that both `sitemap.ts` and `robots.ts` read, so a URL
+  can't be submitted in one spelling and declared in another. Dates are
+  hand-set and date-only; the rule for bumping them is written next to them.
 - **The auto-grader answering in English when it couldn't grade**
   — free recall is the part of the app a student types into, and every way the
   grading call can fail — a bad gateway, the 45-second deadline, a model reply
@@ -325,7 +339,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1086 tests, `npm test`) where there wasn't one.
+There is a test suite now (1103 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -360,7 +374,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 154 commits sit on
+This is the gate everything else is behind. 155 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

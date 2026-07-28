@@ -26,6 +26,7 @@ import {
   chipRowWidth,
   headlineFontSize,
 } from "../lib/og-copy";
+import { PUBLIC_PAGES } from "../lib/public-pages";
 
 const cards = Object.entries(OG_CARDS);
 
@@ -38,16 +39,14 @@ const HEADER_PREFIX = 56 + 18 + 114 + 18 + 12;
 const EYEBROW_CHAR = 22 * 0.57 + 4;
 
 test("every public page in the sitemap has a card", () => {
-  // app/sitemap.ts, minus the two legal pages, which fall back to the site-wide
-  // card set in app/layout.tsx.
-  for (const route of [
-    "/",
-    "/try",
-    "/free-flashcard-maker",
-    "/pdf-to-flashcards",
-    "/youtube-to-notes",
-    "/vs/turbolearn",
-  ]) {
+  // Read from PUBLIC_PAGES rather than restating it, so a page added to the
+  // sitemap tomorrow is checked here without anyone remembering to come back.
+  // The two legal pages are exempt: they fall back to the site-wide card set in
+  // app/layout.tsx, and nobody shares a privacy policy into a group chat.
+  const LEGAL = ["/privacy", "/terms"];
+  const wantCards = PUBLIC_PAGES.map((p) => p.path).filter((p) => !LEGAL.includes(p));
+  assert.ok(wantCards.length >= 6, `only ${wantCards.length} pages want a card`);
+  for (const route of wantCards) {
     assert.ok(route in OG_CARDS, `${route} has no entry in OG_CARDS`);
   }
 });

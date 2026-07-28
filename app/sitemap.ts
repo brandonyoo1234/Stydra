@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PUBLIC_PAGES, canonicalUrl } from "@/lib/public-pages";
 
 /**
  * Public, indexable marketing/legal pages. (App routes behind auth are
@@ -8,21 +9,17 @@ import type { MetadataRoute } from "next";
  * and its own layout sets robots.index = false, which Search Console reports
  * as "Submitted URL marked noindex" — an error on the property for a page we
  * never wanted in the index anyway.
+ *
+ * The list itself lives in lib/public-pages.ts, next to the `canonicalUrl` a
+ * page resolves to, so a URL cannot be submitted in one spelling and declared
+ * canonical in another. That file also explains why `lastModified` is a
+ * hand-set date rather than `new Date()`.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://stydra.xyz";
-  const now = new Date();
-  return [
-    { url: `${base}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
-    // The no-signup demo is the highest-intent entry point we have.
-    { url: `${base}/try`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
-    // Non-branded search intent — someone with this problem who has never
-    // heard of Stydra. See components/UseCasePage.tsx.
-    { url: `${base}/free-flashcard-maker`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/pdf-to-flashcards`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/youtube-to-notes`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/vs/turbolearn`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${base}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
-    { url: `${base}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
-  ];
+  return PUBLIC_PAGES.map((page) => ({
+    url: canonicalUrl(page.path),
+    lastModified: page.updated,
+    changeFrequency: page.changeFrequency,
+    priority: page.priority,
+  }));
 }

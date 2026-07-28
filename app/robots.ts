@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { canonicalUrl } from "@/lib/public-pages";
 
 /**
  * Allow indexing of public pages; keep authed app + API out of the index.
@@ -49,6 +50,9 @@ export default function robots(): MetadataRoute.Robots {
         "/reset-password",
       ],
     },
-    sitemap: "https://stydra.xyz/sitemap.xml",
+    // Through the same helper the sitemap builds its own URLs with: the origin
+    // is written down once, so a domain change can't leave this line pointing
+    // at the old one.
+    sitemap: canonicalUrl("/sitemap.xml"),
   };
 }

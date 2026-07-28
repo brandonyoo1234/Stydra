@@ -30,6 +30,7 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { safeInternalPath } from "../lib/safe-path";
 import { uploadModeFrom } from "../lib/upload-mode";
+import { PUBLIC_PAGES } from "../lib/public-pages";
 
 const ROOT = join(import.meta.dirname, "..");
 const WRAPPER = "app/loading-wrapper.tsx";
@@ -162,21 +163,19 @@ test("no page a stranger can land on starts invisible", () => {
 
 test("every page we submit to Google opens immediately", () => {
   // The sharpest form of the same rule. A URL in the sitemap is one we asked to
-  // be crawled and ranked, and LCP is a ranking input.
-  const sitemap = readFileSync(join(ROOT, "app/sitemap.ts"), "utf8");
-  const urls = [...sitemap.matchAll(/\$\{base\}(\/[^`]*)`/g)].map((m) => m[1]);
-  assert.ok(urls.length >= 8, `only parsed ${urls.length} sitemap URLs`);
-  for (const url of urls) {
-    const route = url === "/" ? "/" : url.replace(/\/$/, "");
-    assert.ok(!showsSplash(route), `${route} is in the sitemap and starts at opacity 0`);
+  // be crawled and ranked, and LCP is a ranking input. Read from the list the
+  // sitemap is built from rather than scraped back out of its source.
+  assert.ok(PUBLIC_PAGES.length >= 8, `only ${PUBLIC_PAGES.length} public pages`);
+  for (const { path } of PUBLIC_PAGES) {
+    assert.ok(!showsSplash(path), `${path} is in the sitemap and starts at opacity 0`);
   }
 });
 
 test("the three search landing pages are in the sitemap they are checked against", () => {
   // The test above is only worth anything if these are in it.
-  const sitemap = readFileSync(join(ROOT, "app/sitemap.ts"), "utf8");
+  const paths = PUBLIC_PAGES.map((p) => p.path);
   for (const p of ["/free-flashcard-maker", "/pdf-to-flashcards", "/youtube-to-notes"]) {
-    assert.ok(sitemap.includes(`\${base}${p}\``), `${p} is not submitted for crawling`);
+    assert.ok(paths.includes(p), `${p} is not submitted for crawling`);
   }
 });
 
