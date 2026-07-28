@@ -74,8 +74,10 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
       }}>
       <div className="pointer-events-none absolute inset-0" aria-hidden
         style={{ background: "radial-gradient(420px 200px at 100% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)" }} />
+      {/* Full opacity. `opacity-60` on a `--muted` glyph is under the 3:1
+          WCAG 1.4.11 asks of a control's icon, and this is the dismiss. */}
       <button onClick={dismiss} aria-label={t("common.dismiss")}
-        className="absolute top-3 right-3 rounded-full p-1.5 transition-opacity opacity-60 hover:opacity-100"
+        className="absolute top-3 right-3 rounded-full p-1.5"
         style={{ color: S.muted }}>
         <X size={15} weight="bold" />
       </button>

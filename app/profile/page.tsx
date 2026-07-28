@@ -418,11 +418,14 @@ export default function ProfilePage() {
                       const title = t(achievementTitleKey(a));
                       const desc = t(achievementDescKey(a), { n: a.goal });
                       return (
+                        // See the same strip on the dashboard: the card used
+                        // to fade to 0.7 when locked, which put its name and
+                        // description at 3.31:1. Background, border and the
+                        // greyed icon already say locked.
                         <div key={a.id} className="rounded-2xl p-4 flex flex-col gap-2"
                           style={{
                             background: done ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
                             border: `1px solid ${done ? S.primary : S.border}`,
-                            opacity: done ? 1 : 0.7,
                           }}>
                           <div className="flex items-center gap-2">
                             <span className="text-2xl leading-none" style={{ filter: done ? "none" : "grayscale(1)" }}>

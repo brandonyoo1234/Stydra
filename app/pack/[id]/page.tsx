@@ -1172,8 +1172,9 @@ function PackScreen({ id }: { id: string }) {
             color: "#F87171",
           }}>
             <span className="flex-1">{writeError}</span>
+            {/* Full opacity — see the matching banner on the dashboard. */}
             <button onClick={() => setWriteError(null)} aria-label={t("common.close")}
-              className="shrink-0 font-medium opacity-70 transition hover:opacity-100">✕</button>
+              className="shrink-0 font-medium">✕</button>
           </div>
         </div>
       )}

@@ -23,7 +23,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { THEMES, type ThemeName } from "../lib/themes";
-import { sources } from "./source-scan";
+import { sources, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -267,15 +267,29 @@ for (const name of themeNames) {
  * text does not get one at all. Hierarchy is what `--muted`, `--prose`, size
  * and weight are for, and those are the levers this file can actually check.
  *
- * Two shapes are scanned, both of which are unambiguous in source:
+ * The first version of this scan looked for two shapes: a style object setting
+ * a colour and an opacity together, and a Tailwind `opacity-N` on an element
+ * that also carried a text size. Both are real, and between them they missed
+ * five more sites, because a fade does not have to sit on the thing it fades:
  *
- *   1. a style object that sets a colour and an opacity together, and
- *   2. a Tailwind `opacity-N` on an element that also carries a text size.
+ *   app/dashboard/page.tsx   the achievement strip, 0.55 on the card  → 2.47:1
+ *   app/profile/page.tsx     the same strip, 0.7 on the card          → 3.31:1
+ *   app/dashboard/page.tsx   the ✕ closing an error banner, 0.7       → 3.25:1
+ *   app/pack/[id]/page.tsx   the same banner's ✕                      → 3.25:1
+ *   app/landing-page.tsx     the — for a row TurboLearn lacks, 0.5    → 2.25:1
  *
- * A parent that fades coloured children — `<div style={{ opacity: 0.55 }}>` —
- * is the third shape and is not mechanically detectable, so the two places that
- * had one are named below instead. That gap is the reason this is a scan plus a
- * list, not a scan alone.
+ * The first two put the opacity on a card and the colour on its children. The
+ * next two carry no size class, so nothing in the className says "text". The
+ * last is an icon component taking `color` as a prop, so its style object holds
+ * the opacity alone.
+ *
+ * What all five have in common with the original twelve is not their shape but
+ * their subject: every one of them fades something a person is meant to read.
+ * So the scan asks that instead. An element with a partial opacity is a defect
+ * when it has children or carries a colour, and decoration otherwise — which is
+ * exactly the difference between `<div style={{ opacity: 0.5 }}>text</div>` and
+ * the eleven self-closing gradient washes, ping rings, heat-map cells and
+ * progress fills that legitimately have one. Nothing is listed by name now.
  */
 
 /**
@@ -294,58 +308,77 @@ function opacities(source: string): number[] {
 /** Fully transparent and fully opaque are the two ends of a fade, not a fade. */
 const partial = (n: number) => n > 0 && n < 1;
 
-/** Every `<x style={{ … color … opacity … }}>`, as the places they are. */
-function styledOpacity(): string[] {
+/** The partial opacity a JSX opening tag sets, by any route, or null. */
+function fade(openTag: string): number | null {
+  const inline = opacities(openTag).find(partial);
+  if (inline !== undefined) return inline;
+  // Tailwind. `opacity-0` and `opacity-100` are the ends of a fade, and
+  // `hover:opacity-100` restores rather than fades, so only the bare utility
+  // counts.
+  for (const m of openTag.matchAll(/className="([^"]*)"/g)) {
+    for (const c of m[1].split(/\s+/)) {
+      const n = /^opacity-(\d+)$/.exec(c);
+      if (n && partial(Number(n[1]) / 100)) return Number(n[1]) / 100;
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether a faded element is showing somebody something, as against decorating
+ * what is already there.
+ *
+ * Children is the stronger half: a wrapper with content inside it fades that
+ * content, however the content is coloured, which is the case a scan looking
+ * only at the wrapper's own colours cannot see. Colour is the other half, for
+ * the leaf that paints itself — including an icon component that takes `color`
+ * as a prop rather than a CSS key, which is how the comparison table's "—" hid.
+ */
+function carriesContent(openTag: string): boolean {
+  if (!openTag.trimEnd().endsWith("/>")) return true;
+  return /\bcolor[:=]/.test(openTag);
+}
+
+/** Every JSX tag in the app that fades something legible, as the places it is. */
+function fadedContent(): string[] {
   const out: string[] = [];
   for (const [rel, raw] of sources()) {
     const s = withoutComments(raw);
-    for (const m of s.matchAll(/style=\{\{([^{}]|\{[^{}]*\})*\}\}/g)) {
-      if (!/\bcolor:/.test(m[0])) continue;
-      if (!opacities(m[0]).some(partial)) continue;
-      out.push(`${rel}:${s.slice(0, m.index).split("\n").length}`);
+    // Components as well as host elements: <Minus color=… style={{ opacity }} />
+    for (const m of s.matchAll(/<[A-Za-z][\w.]*/g)) {
+      const openTag = tag(s, m.index);
+      const f = fade(openTag);
+      if (f === null || !carriesContent(openTag)) continue;
+      out.push(`${rel}:${s.slice(0, m.index).split("\n").length} (${f})`);
     }
   }
   return out;
 }
 
-test("no style object fades the text it is colouring", () => {
-  assert.deepEqual(styledOpacity(), []);
+test("nothing legible is faded", () => {
+  assert.deepEqual(fadedContent(), []);
 });
 
-test("no Tailwind opacity is applied to something sized as text", () => {
-  // `text-xs`, `text-[10px]`, `text-sm` — a size, not `text-center` and not a
-  // colour utility, because only a size proves the element is type.
-  const bad: string[] = [];
+test("the scan still allows the decoration that legitimately fades", () => {
+  // The counterpart to the test above, and the reason it can be trusted: a rule
+  // that flagged every opacity would pass just as green once the five sites
+  // were fixed, and would then be a rule nobody could keep. These are the
+  // gradient washes, ping rings, heat-map cells and progress fills — every one
+  // self-closing, painting a background and nothing else — that must stay
+  // legal, or the next person deletes the guard instead of the fade.
+  const decorative: string[] = [];
   for (const [rel, raw] of sources()) {
     const s = withoutComments(raw);
-    for (const m of s.matchAll(/className="([^"]*)"/g)) {
-      const classes = m[1].split(/\s+/);
-      // `opacity-0` and `opacity-100` are the ends of a fade, not a fade.
-      const fade = classes.find((c) => /^opacity-\d+$/.test(c) && partial(Number(c.slice(8)) / 100));
-      const sized = classes.some((c) => /^text-(xs|sm|base|lg|xl|\d?xl|\[)/.test(c));
-      if (fade && sized) bad.push(`${rel}:${s.slice(0, m.index).split("\n").length} (${fade})`);
+    for (const m of s.matchAll(/<[A-Za-z][\w.]*/g)) {
+      const openTag = tag(s, m.index);
+      if (fade(openTag) !== null && !carriesContent(openTag)) decorative.push(rel);
     }
   }
-  assert.deepEqual(bad, []);
-});
-
-test("the two wrappers that used to fade their children no longer do", () => {
-  // Not reachable by the scan above — the opacity was on a parent and the
-  // colours on its children — so they are named. Both were the same mistake:
-  // a state that was already being expressed some other way (a `--muted`
-  // heading, a "Pro" badge, a coloured label) got a dimming on top, and the
-  // dimming was the part that made it unreadable.
-  for (const [rel, why] of [
-    ["app/loading-wrapper.tsx", "the bottom nav marks the current tab"],
-    ["app/signed-in-home.tsx", "the locked upgrade cards"],
-  ] as const) {
-    const s = withoutComments(readFileSync(new URL(`../${rel}`, import.meta.url), "utf8"));
-    // Partial values only. app/loading-wrapper.tsx crossfades the splash with
-    // `opacity: exiting ? 0 : 1`, which is an animation between the two ends
-    // and never leaves text sitting at a fraction.
-    const faded = opacities(s).filter(partial);
-    assert.deepEqual(faded, [], `${rel}: an inline opacity is back — ${why}`);
-  }
+  // A floor rather than a census: decoration comes and goes, and the thing
+  // being asserted is that `carriesContent` still discriminates. Eleven today.
+  assert.ok(decorative.length >= 8,
+    `only ${decorative.length} decorative fades left — the scan is flagging everything, ` +
+    `or it stopped finding tags`);
 });
 
 test("the bottom nav says which tab is the page you are on", () => {

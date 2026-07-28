@@ -362,8 +362,10 @@ export default function Dashboard() {
             color: "#F87171",
           }}>
             <span className="flex-1">{t(`dashboard.${loadError}`)}</span>
+            {/* Full opacity. This is the only way to dismiss the banner, and
+                at `opacity-70` the glyph sat at 3.25:1 on its own tint. */}
             <button onClick={() => setLoadError(null)} aria-label={t("common.close")}
-              className="shrink-0 font-medium opacity-70 transition hover:opacity-100">✕</button>
+              className="shrink-0 font-medium">✕</button>
           </div>
         </div>
       )}
@@ -539,13 +541,18 @@ export default function Dashboard() {
                 const title = t(achievementTitleKey(a));
                 const desc = t(achievementDescKey(a), { n: a.goal });
                 return (
+                  // Locked is carried by the background, the border, the
+                  // greyed icon and the muted name — four cues. It used to
+                  // carry a fifth, `opacity: 0.55` on the card, and that one
+                  // took the name down to 2.47:1. A locked achievement is the
+                  // half of this strip that is meant to be read: it is the
+                  // thing a student has not done yet.
                   <div key={a.id}
                     title={`${title} — ${desc}`}
                     className="shrink-0 w-16 sm:w-20 rounded-2xl p-2.5 flex flex-col items-center gap-1 text-center transition"
                     style={{
                       background: unlocked ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
                       border: `1px solid ${unlocked ? S.primary : S.border}`,
-                      opacity: unlocked ? 1 : 0.55,
                     }}>
                     <span className="text-2xl leading-none" style={{ filter: unlocked ? "none" : "grayscale(1)" }}>
                       {unlocked ? a.icon : "🔒"}

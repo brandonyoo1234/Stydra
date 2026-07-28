@@ -255,7 +255,10 @@ function ComparisonTable() {
       {on ? (
         <Check size={16} weight="bold" color={hero ? "var(--primary)" : "var(--accent)"} style={{ display: "inline" }} />
       ) : (
-        <Minus size={14} color="var(--muted)" style={{ display: "inline", opacity: 0.5 }} />
+        // No fade. This mark is the whole content of the cell — it is what
+        // says the competitor does not have the row — and at 0.5 it sat at
+        // 2.25:1 where WCAG 1.4.11 asks 3:1 of a graphic that carries meaning.
+        <Minus size={14} color="var(--muted)" style={{ display: "inline" }} />
       )}
     </td>
   );
