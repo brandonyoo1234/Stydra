@@ -670,6 +670,7 @@ const zh: Dictionary = {
     usernameCharset: "仅限字母、数字和下划线。",
     usernameTaken: "该用户名已被占用。",
     usernameUpdated: "用户名已更新！",
+    enterUsername: "请输入一个用户名。",
     usernameFailed: "用户名保存失败，请重试。",
     avatarTooBig: "这张图片超过 {mb}MB，请换一张小一点的。",
     avatarWrongType: "这不是我们能使用的图片格式，请试试 JPG、PNG、WebP 或 GIF。",

@@ -16,6 +16,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { MIN_PASSWORD } from "@/lib/password";
+import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { buildAccountExport } from "@/lib/account-export";
 import { downloadFile, exportFilename } from "@/lib/export";
 
@@ -187,12 +188,14 @@ export default function SettingsPage() {
 
   async function runUpdateUsername() {
     // Check and save the same string — the length and charset rules used to run
-    // against the raw input while the trimmed one was what got written.
-    const name = newUsername.trim();
-    if (!name) return;
-    if (name.length < 3) { setUsernameMsg({ type: "error", text: t("settings.usernameMin") }); return; }
-    if (name.length > 20) { setUsernameMsg({ type: "error", text: t("settings.usernameMax") }); return; }
-    if (!/^[a-zA-Z0-9_]+$/.test(name)) { setUsernameMsg({ type: "error", text: t("settings.usernameCharset") }); return; }
+    // against the raw input while the trimmed one was what got written. The
+    // rules live in lib/username.ts now; /onboarding runs the same ladder and
+    // the two were kept in step by hand.
+    //
+    // A blank name used to `return` with no message, so Save on a field holding
+    // only spaces did nothing at all and said nothing about it.
+    const { name, error: rule } = checkUsername(newUsername);
+    if (rule) { setUsernameMsg({ type: "error", text: t(`settings.${rule}`) }); return; }
 
     setSavingUsername(true);
     setUsernameMsg(null);
@@ -419,6 +422,7 @@ export default function SettingsPage() {
               style={{ background: S.bg, border: `1px solid ${S.border}` }}>
               <span className="px-3 text-sm" style={{ color: S.muted }}>@</span>
               <input type="text" id="settings-username" value={newUsername}
+                maxLength={USERNAME_MAX}
                 onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
                 className="flex-1 py-2.5 pr-3 text-sm bg-transparent outline-none"
                 style={{ color: S.text }} />

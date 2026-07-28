@@ -670,6 +670,7 @@ const ja: Dictionary = {
     usernameCharset: "英字、数字、アンダースコアのみ。",
     usernameTaken: "そのユーザー名はすでに使われています。",
     usernameUpdated: "ユーザー名を更新しました！",
+    enterUsername: "ユーザー名を入力してください。",
     usernameFailed: "ユーザー名を保存できませんでした。もう一度お試しください。",
     avatarTooBig: "この画像は {mb}MB を超えています。もっと小さいものを選んでください。",
     avatarWrongType: "使用できる画像形式ではありません。JPG、PNG、WebP、GIF をお試しください。",

@@ -670,6 +670,7 @@ const fr: Dictionary = {
     usernameCharset: "Uniquement lettres, chiffres et tirets bas.",
     usernameTaken: "Ce nom d'utilisateur est déjà pris.",
     usernameUpdated: "Nom d'utilisateur mis à jour !",
+    enterUsername: "Veuillez saisir un nom d'utilisateur.",
     usernameFailed: "Impossible d’enregistrer votre nom d’utilisateur. Réessayez.",
     avatarTooBig: "Cette image dépasse {mb} Mo. Choisis-en une plus petite.",
     avatarWrongType: "Ce n’est pas une image que nous pouvons utiliser. Essaie un JPG, PNG, WebP ou GIF.",

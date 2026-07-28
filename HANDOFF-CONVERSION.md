@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **150 commits ahead of
-`main`**, 299 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **151 commits ahead of
+`main`**, 301 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1026 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1046 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 150 commits are
+## What the 151 commits are
 
 Roughly, and in the order they landed:
 
@@ -225,6 +225,25 @@ Roughly, and in the order they landed:
   actually re-reads, and keep whatever did arrive on screen above the warning.
   A test enumerates the screens from disk, so the next one to page a read is
   covered without anyone remembering to come back.
+- **The duplicate profile row, still reachable from the screen everyone uses**
+  — two earlier fixes went and removed every hand-rolled "select, then insert
+  if nothing came back" in the app, because a second `profiles` row is not
+  cosmetic: reads use `.single()`, which PostgREST answers with PGRST116 for
+  "more than one row" exactly as it does for "no rows", so the second row makes
+  a paid plan read as free and nothing logs an error. /onboarding could still
+  open that window by itself. Its guard was `saving`, which is React state and
+  reads false for a frame after the first call — and the guard was on the
+  button only. The Enter handler called through directly, and a held Enter key
+  auto-repeats about thirty times a second, so the fastest route to two profile
+  rows was leaning on a key. `db/profiles-unique.sql` is the backstop for
+  exactly this and it is item 3 on your list below, still not run. Both writes
+  on that screen now go through the same ref-based guard the spending buttons
+  use, and the demo-pack insert with them — that one put two identical packs in
+  a brand-new library. The username rules moved into one module on the way
+  past: /onboarding and /settings each carried their own copy of the same
+  min/max/charset ladder and had already drifted — only one input had a
+  `maxLength`, and /settings' Save button matched `if (!name) return;` on a
+  field of spaces and did nothing at all, with no message.
 - **The quiz that paid in a currency we don't have** — the results screen
   announced "+{score × 15} XP earned" and no account anywhere received it.
   Every level in Stydra is derived, not banked: the home, the dashboard, the
@@ -260,7 +279,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1026 tests, `npm test`) where there wasn't one.
+There is a test suite now (1046 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -295,7 +314,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 150 commits sit on
+This is the gate everything else is behind. 151 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

@@ -9,6 +9,8 @@ import { DEMO_PACK } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
 import { isUsernameTaken, readProfile, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
 import { safeInternalPath } from "@/lib/safe-path";
+import { useSingleFlight } from "@/lib/single-flight";
+import { checkUsername, USERNAME_MAX } from "@/lib/username";
 
 
 function Onboarding() {
@@ -52,15 +54,13 @@ function Onboarding() {
     // flag that can drop it is how /claim used to strand a new account.
   }, [router, next]);
 
-  async function saveUsername() {
+  async function runSaveUsername() {
     // Validate and save the same string. This used to check availability on the
     // raw input and save the trimmed one, so "brandon " passed a check that
     // "brandon" would have failed and then collided on the unique index.
-    const name = username.trim();
-    if (!name) { setError(t("onboarding.enterUsername")); return; }
-    if (name.length < 3) { setError(t("onboarding.usernameMin")); return; }
-    if (name.length > 20) { setError(t("onboarding.usernameMax")); return; }
-    if (!/^[a-zA-Z0-9_]+$/.test(name)) { setError(t("onboarding.usernameCharset")); return; }
+    // `checkUsername` hands back what it validated so the two can't drift again.
+    const { name, error: rule } = checkUsername(username);
+    if (rule) { setError(t(`onboarding.${rule}`)); return; }
     if (!userId) { setError(t("onboarding.saveFailed")); return; }
 
     setSaving(true);
@@ -98,8 +98,8 @@ function Onboarding() {
 
   // Instant activation: create a complete, ready-made pack and drop the user
   // straight into it — flipping real flashcards in ~1s, no generation wait.
-  async function openDemoPack() {
-    if (!userId || openingDemo) return;
+  async function runOpenDemoPack() {
+    if (!userId) return;
     setOpeningDemo(true);
     setError(null);
     const { data, error: insErr } = await supabase
@@ -120,6 +120,22 @@ function Onboarding() {
     }
     router.push(`/pack/${data.id}`);
   }
+
+  // Both of these write a row, and both used to be guarded by state that reads
+  // false for a frame after the first call. `saving` never guarded the keyboard
+  // at all: the Enter handler called straight through, and a held Enter key
+  // auto-repeats about thirty times a second.
+  //
+  // Two overlapping saves is not two of the same write. `saveProfile` updates
+  // and then inserts what the update didn't match, so two callers that both
+  // find no row both insert one — and a second profiles row is the thing that
+  // silently voids a subscription on every screen at once (see lib/upsert.ts).
+  // db/profiles-unique.sql is the backstop and it isn't deployed yet, so today
+  // this ref is the only thing standing there. Two overlapping demo packs is
+  // milder and still wrong: a brand-new library opening with the same pack
+  // twice, on the screen whose whole job is the first good impression.
+  const saveUsername = useSingleFlight(runSaveUsername);
+  const openDemoPack = useSingleFlight(runOpenDemoPack);
 
   if (step === 2) {
     return (
@@ -189,7 +205,7 @@ function Onboarding() {
           </div>
 
           <button
-            onClick={openDemoPack}
+            onClick={() => void openDemoPack()}
             disabled={openingDemo || !userId}
             className="w-full rounded-full py-3.5 text-sm font-medium transition flex items-center justify-center gap-2 disabled:opacity-50"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
@@ -236,9 +252,9 @@ function Onboarding() {
               type="text"
               value={username}
               onChange={(e) => { setUsername(e.target.value.toLowerCase()); setError(null); }}
-              onKeyDown={(e) => e.key === "Enter" && saveUsername()}
+              onKeyDown={(e) => { if (e.key === "Enter") void saveUsername(); }}
               placeholder={t("onboarding.usernamePlaceholder")}
-              maxLength={20}
+              maxLength={USERNAME_MAX}
               className="flex-1 py-3 pr-4 text-sm bg-transparent outline-none"
               style={{ color: S.text }}
               autoFocus
@@ -256,7 +272,7 @@ function Onboarding() {
           )}
 
           <button
-            onClick={saveUsername}
+            onClick={() => void saveUsername()}
             disabled={saving || !username.trim()}
             className="w-full rounded-full py-3.5 text-sm font-medium transition disabled:opacity-50"
             style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>

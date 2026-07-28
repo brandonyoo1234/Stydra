@@ -748,6 +748,7 @@ const en = {
     usernameCharset: "Only letters, numbers and underscores.",
     usernameTaken: "That username is already taken.",
     usernameUpdated: "Username updated!",
+    enterUsername: "Please enter a username.",
     usernameFailed: "Couldn’t save your username. Please try again.",
     avatarTooBig: "That picture is over {mb}MB. Pick a smaller one.",
     avatarWrongType: "That’s not a picture we can use. Try a JPG, PNG, WebP or GIF.",

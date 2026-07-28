@@ -670,6 +670,7 @@ const hi: Dictionary = {
     usernameCharset: "केवल अक्षर, अंक और अंडरस्कोर।",
     usernameTaken: "वह उपयोगकर्ता नाम पहले से लिया जा चुका है।",
     usernameUpdated: "उपयोगकर्ता नाम अपडेट हुआ!",
+    enterUsername: "कृपया एक उपयोगकर्ता नाम दर्ज करें।",
     usernameFailed: "आपका यूज़रनेम सेव नहीं हो सका। कृपया फिर कोशिश करें।",
     avatarTooBig: "यह तस्वीर {mb}MB से बड़ी है। कोई छोटी चुनें।",
     avatarWrongType: "यह ऐसी तस्वीर नहीं है जिसे हम इस्तेमाल कर सकें। JPG, PNG, WebP या GIF आज़माएँ।",

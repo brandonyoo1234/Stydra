@@ -670,6 +670,7 @@ const si: Dictionary = {
     usernameCharset: "අකුරු, ඉලක්කම් සහ යටිඉරි පමණි.",
     usernameTaken: "එම පරිශීලක නාමය දැනටමත් ගෙන ඇත.",
     usernameUpdated: "පරිශීලක නාමය යාවත්කාලීන කරන ලදී!",
+    enterUsername: "කරුණාකර පරිශීලක නාමයක් ඇතුළත් කරන්න.",
     usernameFailed: "ඔබේ පරිශීලක නාමය සුරැකිය නොහැකි විය. නැවත උත්සාහ කරන්න.",
     avatarTooBig: "එම පින්තූරය {mb}MB ට වඩා විශාලයි. කුඩා එකක් තෝරන්න.",
     avatarWrongType: "එය අපට භාවිත කළ හැකි පින්තූරයක් නොවේ. JPG, PNG, WebP හෝ GIF එකක් උත්සාහ කරන්න.",

@@ -670,6 +670,7 @@ const pt: Dictionary = {
     usernameCharset: "Apenas letras, números e sublinhados.",
     usernameTaken: "Esse nome de usuário já está em uso.",
     usernameUpdated: "Nome de usuário atualizado!",
+    enterUsername: "Digite um nome de usuário.",
     usernameFailed: "Não foi possível guardar o teu nome de utilizador. Tenta de novo.",
     avatarTooBig: "Essa imagem tem mais de {mb}MB. Escolhe uma mais pequena.",
     avatarWrongType: "Esse ficheiro não é uma imagem que possamos usar. Tenta um JPG, PNG, WebP ou GIF.",
