@@ -195,7 +195,7 @@ function Onboarding() {
 
   if (step === 2) {
     return (
-      <main className="min-h-screen font-sans flex items-center justify-center px-6"
+      <main id="main" tabIndex={-1} className="min-h-screen font-sans flex items-center justify-center px-6"
         style={{ background: S.bg, color: S.text }}>
         <div className="max-w-md w-full text-center">
           {/* Progress */}
@@ -279,7 +279,7 @@ function Onboarding() {
   }
 
   return (
-    <main className="min-h-screen font-sans flex items-center justify-center px-6"
+    <main id="main" tabIndex={-1} className="min-h-screen font-sans flex items-center justify-center px-6"
       style={{ background: S.bg, color: S.text }}>
       <div className="max-w-md w-full">
         {/* Progress */}

@@ -170,7 +170,7 @@ export default function ResetPasswordPage() {
         <LanguageSelector />
       </nav>
 
-      <main className="mx-auto max-w-md px-6 pb-24">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-md px-6 pb-24">
         {phase === "checking" && (
           <p className="mt-12 text-sm" style={{ color: S.muted }} role="status">
             {t("reset.checking")}

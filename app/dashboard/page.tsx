@@ -383,7 +383,7 @@ export default function Dashboard() {
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {/* Skeleton hero while loading */}
         {loading && (
           <div className="mb-6 rounded-3xl p-5 sm:p-7 skeleton" style={{ height: 220 }}>

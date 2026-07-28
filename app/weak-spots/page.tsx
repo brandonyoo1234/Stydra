@@ -144,7 +144,7 @@ export default function WeakSpotsPage() {
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("review.dashboardNav")}</Link>
       </nav>
 
-      <main className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {/* Above the cards that did arrive; in place of the trophy when none
             did, because "no weak spots" is a claim about data we don't have. */}
         {loadFailed && queue.length > 0 && <LoadFailed onRetry={retry} />}

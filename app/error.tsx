@@ -63,7 +63,9 @@ export default function Error({
   const t = (key: string) => translate(locale, key);
 
   return (
-    <div
+    <main
+      id="main"
+      tabIndex={-1}
       className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
       style={{ background: "var(--bg)", color: "var(--text)" }}
     >
@@ -108,6 +110,6 @@ export default function Error({
           {t("errors.reference")}: {error.digest}
         </p>
       )}
-    </div>
+    </main>
   );
 }

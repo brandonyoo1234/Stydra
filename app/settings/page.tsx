@@ -484,7 +484,7 @@ export default function SettingsPage() {
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-3xl px-6 pb-24 pt-8 space-y-6">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8 space-y-6">
         <h1 className="text-3xl font-semibold tracking-tight">{t("settings.title")}</h1>
         {/* Above everything, because a failed read leaves the fields below
             empty and the emptiness is not the answer. */}

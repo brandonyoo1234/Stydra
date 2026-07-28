@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const si: Dictionary = {
   common: {
+    skipToContent: "අන්තර්ගතයට යන්න",
     upgradePro: "Pro වෙත උත්ශ්‍රේණි කරන්න",
     upgradeMax: "Max වෙත උත්ශ්‍රේණි කරන්න",
     send: "යවන්න",
@@ -95,7 +96,6 @@ const si: Dictionary = {
     failed: "උපදේශකයා වෙත සම්බන්ධ වීමේදී දෝෂයක් ඇති විය. ඔබේ සම්බන්ධතාව පරීක්ෂා කර නැවත අසන්න.",
   },
   landing: {
-    skipToContent: "අන්තර්ගතයට යන්න",
     nav: {
       howItWorks: "එය ක්‍රියා කරන ආකාරය",
       toolkit: "මෙවලම්",

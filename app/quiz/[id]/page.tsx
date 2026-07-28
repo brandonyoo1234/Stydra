@@ -238,7 +238,7 @@ function QuizScreen({ id }: { id: string }) {
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>}
 
         {!loading && !pack && (

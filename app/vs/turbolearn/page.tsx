@@ -138,7 +138,7 @@ export default function VsTurbolearnPage() {
 
       <MarketingNav />
 
-      <main className="mx-auto max-w-3xl px-5 pb-24 pt-14 sm:px-6">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-5 pb-24 pt-14 sm:px-6">
         <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em]" style={{ color: S.primary }}>
           Comparison · July 2026
         </p>

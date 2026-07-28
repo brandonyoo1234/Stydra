@@ -161,7 +161,7 @@ export default function ClaimPage() {
   }, [router, claim]);
 
   return (
-    <main
+    <main id="main" tabIndex={-1}
       className="min-h-screen font-sans flex flex-col items-center justify-center px-6 text-center"
       style={{ background: S.bg, color: S.text }}
     >

@@ -295,7 +295,7 @@ export default function FriendsPage() {
           description={t("friends.wallDesc")}
         />
       ) : (
-        <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
+        <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
           <h1 className="text-3xl font-semibold tracking-tight">{t("friends.title")}</h1>
           <p className="mt-2" style={{ color: S.muted }}>{t("friends.subtitle")}</p>
 

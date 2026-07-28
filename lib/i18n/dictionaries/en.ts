@@ -29,6 +29,7 @@ export type Plural = {
 
 const en = {
   common: {
+    skipToContent: "Skip to content",
     upgradePro: "Upgrade to Pro",
     upgradeMax: "Upgrade to Max",
     send: "Send",
@@ -125,7 +126,6 @@ const en = {
     failed: "Something went wrong reaching the tutor. Check your connection and ask again.",
   },
   landing: {
-    skipToContent: "Skip to content",
     nav: {
       howItWorks: "How it works",
       toolkit: "Toolkit",

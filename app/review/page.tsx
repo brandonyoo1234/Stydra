@@ -153,7 +153,7 @@ export default function ReviewPage() {
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("review.dashboardNav")}</Link>
       </nav>
 
-      <main className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {/* Above what did arrive when there's something to study, in place
             of the celebration when there isn't — "all caught up" is a claim
             about data we don't have. */}

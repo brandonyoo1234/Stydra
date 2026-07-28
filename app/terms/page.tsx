@@ -25,7 +25,7 @@ export default function TermsPage() {
       </nav>
 
       {/* Content */}
-      <main style={{ maxWidth: 800, margin: "0 auto", padding: "56px 24px 96px" }}>
+      <main id="main" tabIndex={-1} style={{ maxWidth: 800, margin: "0 auto", padding: "56px 24px 96px" }}>
         <div style={{ marginBottom: 40 }}>
           <div style={{
             display: "inline-block",

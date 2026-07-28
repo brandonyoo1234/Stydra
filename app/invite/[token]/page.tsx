@@ -165,7 +165,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
         )}
       </nav>
 
-      <main className="mx-auto max-w-lg px-6 pb-24 pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-lg px-6 pb-24 pt-8">
         {errorKey ? (
           <div className="text-center mt-16">
             <div className="text-5xl mb-5">🔗</div>

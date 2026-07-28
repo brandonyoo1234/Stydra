@@ -8,7 +8,9 @@ import { useI18n } from "@/app/language-provider";
 export default function NotFound() {
   const { t } = useI18n();
   return (
-    <div
+    <main
+      id="main"
+      tabIndex={-1}
       className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
       style={{ background: "var(--bg)", color: "var(--text)" }}
     >
@@ -49,6 +51,6 @@ export default function NotFound() {
           {t("notFound.myPacks")}
         </Link>
       </div>
-    </div>
+    </main>
   );
 }

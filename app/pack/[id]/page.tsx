@@ -1158,7 +1158,7 @@ function PackScreen({ id }: { id: string }) {
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       {/* A failed write has to be visible from inside the study and recall
           overlays too — they're fixed z-50 and cover the page — so this sits
-          above them rather than inside <main>. */}
+          above them rather than inside <main id="main" tabIndex={-1}>. */}
       {writeError && (
         <div role="alert" className="fixed inset-x-0 top-0 z-[60] flex items-start justify-center px-4 pt-4">
           <div className="flex max-w-md items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-lg" style={{
@@ -1220,7 +1220,7 @@ function PackScreen({ id }: { id: string }) {
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("pack.loadingPack")}</p>}
         {!loading && !pack && !loadFailed && <p className="text-sm" style={{ color: S.muted }}>{t("pack.packNotFound")}</p>}
         {!loading && !pack && loadFailed && (

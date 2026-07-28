@@ -256,7 +256,7 @@ function AuthForm() {
         <LanguageSelector />
       </nav>
 
-      <main className="relative mx-auto max-w-md px-6 pb-24">
+      <main id="main" tabIndex={-1} className="relative mx-auto max-w-md px-6 pb-24">
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
           {t("auth.welcomeBack")}
         </h1>

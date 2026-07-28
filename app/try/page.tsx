@@ -289,7 +289,7 @@ export default function TryPage() {
         </div>
       </nav>
 
-      <main className="relative mx-auto max-w-3xl px-4 sm:px-6 pb-24">
+      <main id="main" tabIndex={-1} className="relative mx-auto max-w-3xl px-4 sm:px-6 pb-24">
         <div className="pt-4 sm:pt-8">
           <p
             className="text-xs font-medium uppercase tracking-[0.2em] mb-3"

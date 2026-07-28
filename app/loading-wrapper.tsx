@@ -781,6 +781,7 @@ function showsSplash(pathname: string) {
 export default function LoadingWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useI18n();
   // The splash is a brand moment worth having inside the app, but on a public
   // page it is pure cost: it holds the content at opacity 0 for 750ms, and a
   // browser doesn't count opacity-0 content as painted. So it pushes FCP and LCP
@@ -917,6 +918,27 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
 
   return (
     <>
+      {/* The first tab stop on every screen, and for a long time only the
+          landing page had one. Everywhere else a keyboard user tabbed through
+          the wordmark, the nav links, the language selector and the theme
+          picker again on every single navigation before reaching the page —
+          and on a phone the bottom nav after that. WCAG 2.4.1.
+
+          It lives here rather than on each page for the reason the splash list
+          does: one copy that covers every route, instead of a rule 32 files
+          have to remember. `sr-only` until focused, so it costs a sighted
+          student nothing.
+
+          The target is `<main id="main" tabIndex={-1}>`, which every screen now
+          renders — `tests/skip-link.test.ts` is what keeps that true. Without
+          the tabIndex the browser scrolls there but leaves focus on the link,
+          so the next Tab resumes at the top of the nav: exactly the block this
+          exists to bypass. */}
+      <a href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] rounded-full px-4 py-2 text-sm font-medium"
+        style={{ background: S.primary, color: S.primaryDark }}>
+        {t("common.skipToContent")}
+      </a>
       {loading && <LoadingScreen exiting={splash === "exit"} />}
       <div
         className={`main-content${loggedIn ? " has-bottom-nav" : ""}`}

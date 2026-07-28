@@ -36,7 +36,7 @@ export default function PlanUnknown({
   const { t } = useI18n();
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-6" style={{ background: S.bg }}>
+    <main id="main" tabIndex={-1} className="min-h-screen flex items-center justify-center px-6" style={{ background: S.bg }}>
       {failed ? (
         // LoadFailed is built to sit above content and carries its own top
         // margin; centred alone on a page it needs a width to wrap inside.
@@ -46,6 +46,6 @@ export default function PlanUnknown({
       ) : (
         <p className="text-sm" style={{ color: S.muted }}>{loadingText ?? t("common.loading")}</p>
       )}
-    </div>
+    </main>
   );
 }

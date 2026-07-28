@@ -258,7 +258,7 @@ export default function ProfilePage() {
         </div>
       </nav>
 
-      <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         {loading ? (
           <p className="text-sm" style={{ color: S.muted }}>{t("profile.loading")}</p>
         ) : loadFailed ? (

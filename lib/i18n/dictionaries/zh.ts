@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const zh: Dictionary = {
   common: {
+    skipToContent: "跳到正文",
     upgradePro: "升级到 Pro",
     upgradeMax: "升级到 Max",
     send: "发送",
@@ -89,7 +90,6 @@ const zh: Dictionary = {
     failed: "连接辅导助手时出错。请检查网络后重新提问。",
   },
   landing: {
-    skipToContent: "跳到正文",
     nav: {
       howItWorks: "工作原理",
       toolkit: "工具箱",

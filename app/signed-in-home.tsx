@@ -253,7 +253,7 @@ export default function SignedInHome({
       </div>
       </nav>
 
-      <main className="mx-auto max-w-6xl px-6 pb-24 pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-6 pb-24 pt-8">
         {/* Greeting */}
         <div className="mb-8">
           <p className="text-sm mb-1.5" style={{ color: S.muted }}>{dateStr}</p>

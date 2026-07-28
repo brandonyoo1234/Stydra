@@ -408,13 +408,6 @@ export default function Home() {
   return (
     <div data-anon-home className="min-h-screen font-sans overflow-x-clip" style={{ background: S.bg, color: S.text }}>
 
-      {/* Keyboard users can jump straight past the nav */}
-      <a href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] rounded-full px-4 py-2 text-sm font-medium"
-        style={{ background: S.primary, color: S.primaryDark }}>
-        {t("landing.skipToContent")}
-      </a>
-
       {/* Scroll progress bar */}
       {!reduced && (
         <motion.div

@@ -145,7 +145,7 @@ export default function FeedbackPage() {
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-2xl px-6 pb-24 pt-6">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 pb-24 pt-6">
         {sent ? (
           <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${S.primary}` }}>

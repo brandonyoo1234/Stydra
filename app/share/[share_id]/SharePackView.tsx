@@ -223,7 +223,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         )}
       </nav>
 
-      <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("share.loadingPack")}</p>}
 
         {!loading && !pack && !gate && loadError && (

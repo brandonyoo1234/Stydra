@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const ja: Dictionary = {
   common: {
+    skipToContent: "本文へスキップ",
     upgradePro: "Pro にアップグレード",
     upgradeMax: "Max にアップグレード",
     send: "送信",
@@ -89,7 +90,6 @@ const ja: Dictionary = {
     failed: "チューターに接続できませんでした。通信状況を確認してもう一度質問してください。",
   },
   landing: {
-    skipToContent: "本文へスキップ",
     nav: {
       howItWorks: "使い方",
       toolkit: "ツール",

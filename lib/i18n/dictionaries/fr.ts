@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const fr: Dictionary = {
   common: {
+    skipToContent: "Aller au contenu",
     upgradePro: "Passer à Pro",
     upgradeMax: "Passer à Max",
     send: "Envoyer",
@@ -95,7 +96,6 @@ const fr: Dictionary = {
     failed: "Impossible de joindre le tuteur. Vérifiez votre connexion et reposez la question.",
   },
   landing: {
-    skipToContent: "Aller au contenu",
     nav: {
       howItWorks: "Comment ça marche",
       toolkit: "Outils",

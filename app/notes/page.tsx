@@ -394,7 +394,7 @@ export default function LiveNotesPage() {
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-3xl px-6 pb-24 pt-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         <div className="mb-8">
           <h1 className="text-3xl font-semibold tracking-tight">{t("notes.title")}</h1>
           <p className="mt-2" style={{ color: S.muted }}>

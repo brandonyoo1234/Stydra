@@ -4,6 +4,7 @@ import type { Dictionary } from "./en";
 
 const hi: Dictionary = {
   common: {
+    skipToContent: "सामग्री पर जाएँ",
     upgradePro: "Pro में अपग्रेड करें",
     upgradeMax: "Max में अपग्रेड करें",
     send: "भेजें",
@@ -92,7 +93,6 @@ const hi: Dictionary = {
     failed: "ट्यूटर तक पहुँचने में कुछ गड़बड़ हो गई। अपना कनेक्शन जाँचें और फिर से पूछें।",
   },
   landing: {
-    skipToContent: "सामग्री पर जाएँ",
     nav: {
       howItWorks: "यह कैसे काम करता है",
       toolkit: "टूलकिट",

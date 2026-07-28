@@ -24,7 +24,7 @@ export default function PrivacyPage() {
         </Link>
       </nav>
 
-      <main className="mx-auto max-w-4xl px-6 pb-24 pt-4">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-4xl px-6 pb-24 pt-4">
         <div className="rounded-2xl p-8 sm:p-12" style={{ background: S.surface, border: "1px solid var(--border)" }}>
           <style>{`
             .privacy-content h1 { font-size: 1.75rem; font-weight: 700; color: var(--text); margin-bottom: 0.5rem; }

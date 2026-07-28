@@ -517,7 +517,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
 
   if (plan === "free") {
     return (
-      <main className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
+      <main id="main" tabIndex={-1} className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
         <AuroraBackground />
         <div className="relative z-10 text-center space-y-4 px-6">
           <div style={{ fontSize: 48 }}>🎓</div>
@@ -530,7 +530,7 @@ Topics to cover: ${topics}. Begin the lecture now.`;
   }
 
   return (
-    <main className="min-h-screen flex flex-col" style={{ background: S.bg, position: "relative" }}>
+    <main id="main" tabIndex={-1} className="min-h-screen flex flex-col" style={{ background: S.bg, position: "relative" }}>
       <AuroraBackground />
 
       {/* Keyframes */}
