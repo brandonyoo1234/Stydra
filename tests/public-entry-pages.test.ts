@@ -1,0 +1,258 @@
+/**
+ * The pages a stranger lands on first do not start invisible.
+ *
+ * app/loading-wrapper.tsx opens with a splash: `.main-content` is rendered at
+ * `opacity: 0` for 750ms, then crossfaded in over 400ms. Inside the app that is
+ * a brand moment. On a page someone reached from a search result it is 1150ms
+ * of a blank screen before the first word appears, and a browser does not count
+ * an opacity-0 paint as a contentful one — so it moves FCP and LCP out by the
+ * whole animation on exactly the pages where a first-time visitor decides
+ * whether to stay.
+ *
+ * The wrapper knew that. It skipped the splash for a hand-written list of
+ * public routes — and that list had six entries while nine more routes a
+ * signed-out visitor can reach were missing from it, including all three
+ * non-branded search landing pages. `/pdf-to-flashcards` exists for no reason
+ * other than being the first thing a stranger from Google sees, and it opened
+ * with its `<h1>` in the DOM at `opacity: 0`.
+ *
+ * Two lists that have to agree will stop agreeing. There is one now: the
+ * splash belongs to the routes that need a session, because those are the
+ * routes belonging to someone already signed in. These tests enumerate the
+ * routes from disk rather than restating them, so a public page added tomorrow
+ * is covered without anyone remembering to come back here.
+ *
+ * There is no DOM here, so the wiring is checked by reading it.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dirname, "..");
+const WRAPPER = "app/loading-wrapper.tsx";
+const wrapper = readFileSync(join(ROOT, WRAPPER), "utf8");
+
+/** The same code with its comments taken out. */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+}
+
+/** Every route with a page on disk, as the pathname the wrapper would see. */
+function routesOnDisk(): string[] {
+  const out: string[] = [];
+  const walk = (dir: string, urlPath: string) => {
+    if (existsSync(join(dir, "page.tsx"))) out.push(urlPath || "/");
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      // Route groups and private folders don't appear in the URL; /api has no
+      // pages and never reaches the wrapper.
+      if (entry.name === "api" || entry.name.startsWith("_")) continue;
+      if (entry.name.startsWith("(") ) { walk(join(dir, entry.name), urlPath); continue; }
+      walk(join(dir, entry.name), `${urlPath}/${entry.name}`);
+    }
+  };
+  walk(join(ROOT, "app"), "");
+  return out.sort();
+}
+
+/** PROTECTED_ROUTES as the wrapper declares it. */
+function protectedRoutes(): string[] {
+  const m = wrapper.match(/const PROTECTED_ROUTES = \[([\s\S]*?)\];/);
+  assert.ok(m, "PROTECTED_ROUTES moved");
+  return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+}
+
+/**
+ * The wrapper's real decision, lifted out of the file and run.
+ *
+ * Restating the rule here instead would leave the tests below agreeing with a
+ * copy of it — which is the failure mode that produced this bug in the first
+ * place. Compiled from the actual source of the list and the two functions, so
+ * a splash routed through anything else (a second list, a negation, a new
+ * helper) either fails to extract or throws when it is called.
+ *
+ * The type annotations are the only thing stripped; `new Function` parses JS.
+ */
+function compileDecision(): { needsSession: (p: string) => boolean; showsSplash: (p: string) => boolean } {
+  const grab = (re: RegExp, what: string) => {
+    const m = wrapper.match(re);
+    assert.ok(m, `${what} moved — the splash decision is no longer where these tests read it`);
+    return m[0];
+  };
+  const src = [
+    grab(/const PROTECTED_ROUTES = \[[\s\S]*?\];/, "PROTECTED_ROUTES"),
+    grab(/function needsSession\(pathname: string\) \{[\s\S]*?\n\}/, "needsSession"),
+    grab(/function showsSplash\(pathname: string\) \{[\s\S]*?\n\}/, "showsSplash"),
+    "return { needsSession, showsSplash };",
+  ].join("\n");
+  return new Function(src.replaceAll(": string", ""))() as ReturnType<typeof compileDecision>;
+}
+
+const { needsSession, showsSplash } = compileDecision();
+
+// ── One list, not two ──────────────────────────────────────────────────────
+
+test("the splash list and the sign-in list are the same list", () => {
+  const code = withoutComments(wrapper);
+  // The bug was a second, hand-written list of public routes. Its absence is
+  // the fix; anything reintroducing one puts these pages back at opacity 0.
+  assert.doesNotMatch(code, /isMarketingRoute/, "a second list of public routes is back");
+  assert.match(code, /function showsSplash\(pathname: string\) \{\s*return needsSession\(pathname\);\s*\}/);
+  assert.match(code, /const skipSplash = !showsSplash\(pathname\);/);
+  // And nothing between the rule and the decision names a path of its own, so
+  // the two checks above can't be satisfied by something that quietly consults
+  // a different set of routes on the way past. It starts after `needsSession`,
+  // whose own body is pinned character for character by the test below —
+  // including the "/" it appends to match a route's children.
+  //
+  // Sliced, not file-wide: BottomNav further down compares `pathname` to its
+  // own hrefs to draw the active tab, which is not route classification and is
+  // none of this test's business.
+  const decision = code.slice(
+    code.indexOf("function showsSplash"),
+    code.indexOf("const skipSplash = !showsSplash(pathname);"),
+  );
+  assert.notEqual(decision.length, 0, "the splash decision moved");
+  assert.doesNotMatch(decision, /"\//, "a route is being matched by hand outside PROTECTED_ROUTES");
+});
+
+test("the matching rule covers a route's children", () => {
+  // /pack is in the list and the route on disk is /pack/[id]; without the
+  // prefix arm the study screen would be public.
+  assert.match(
+    withoutComments(wrapper),
+    /PROTECTED_ROUTES\.some\(\(r\) => pathname === r \|\| pathname\.startsWith\(r \+ "\/"\)\)/,
+  );
+  assert.ok(needsSession("/pack/[id]"), "a child route escapes the gate");
+  assert.ok(!needsSession("/packages"), "a route matches on a name prefix rather than a path segment");
+});
+
+// ── Nothing public opens on a blank screen ─────────────────────────────────
+
+test("no page a stranger can land on starts invisible", () => {
+  const routes = routesOnDisk();
+  assert.ok(routes.length > 20, `only found ${routes.length} routes — the walk is wrong`);
+  for (const route of routes) {
+    // The implication the fix establishes: a page only opens on a blank screen
+    // if it belongs to someone who is already signed in.
+    if (!showsSplash(route)) continue;
+    assert.ok(needsSession(route), `${route} costs 750ms of blank screen and is gated by nothing`);
+  }
+  // Named individually, because "all of them pass" is what the old six-entry
+  // list also reported. These nine are the ones that were regressed.
+  const wereBroken = [
+    "/free-flashcard-maker",
+    "/pdf-to-flashcards",
+    "/youtube-to-notes",
+    "/auth",
+    "/claim",
+    "/invite/[token]",
+    "/reset-password",
+    "/offline",
+    "/feedback",
+  ];
+  for (const route of wereBroken) {
+    assert.ok(routes.includes(route), `${route} is not a route any more — update this list`);
+    assert.ok(!showsSplash(route), `${route} opens with 750ms of blank screen again`);
+  }
+});
+
+test("every page we submit to Google opens immediately", () => {
+  // The sharpest form of the same rule. A URL in the sitemap is one we asked to
+  // be crawled and ranked, and LCP is a ranking input.
+  const sitemap = readFileSync(join(ROOT, "app/sitemap.ts"), "utf8");
+  const urls = [...sitemap.matchAll(/\$\{base\}(\/[^`]*)`/g)].map((m) => m[1]);
+  assert.ok(urls.length >= 8, `only parsed ${urls.length} sitemap URLs`);
+  for (const url of urls) {
+    const route = url === "/" ? "/" : url.replace(/\/$/, "");
+    assert.ok(!showsSplash(route), `${route} is in the sitemap and starts at opacity 0`);
+  }
+});
+
+test("the three search landing pages are in the sitemap they are checked against", () => {
+  // The test above is only worth anything if these are in it.
+  const sitemap = readFileSync(join(ROOT, "app/sitemap.ts"), "utf8");
+  for (const p of ["/free-flashcard-maker", "/pdf-to-flashcards", "/youtube-to-notes"]) {
+    assert.ok(sitemap.includes(`\${base}${p}\``), `${p} is not submitted for crawling`);
+  }
+});
+
+// ── The cost being avoided is the cost the comments claim ──────────────────
+
+test("the splash really is the content held at zero", () => {
+  const code = withoutComments(wrapper);
+  assert.match(code, /opacity: splash === "show" \? 0 : 1/, "the splash no longer hides the content");
+  // Both timers pinned whole, one assertion each. `skipSplash ? undefined :
+  // setTimeout` on its own passes while either one of them arms unconditionally,
+  // because the other still matches it.
+  assert.match(
+    code,
+    /const exitTimer = skipSplash \? undefined : setTimeout\(\(\) => setSplash\("exit"\), 750\);/,
+    "the 750ms the comments cite moved, or a skipped splash still arms its exit",
+  );
+  assert.match(
+    code,
+    /const doneTimer = skipSplash \? undefined : setTimeout\(\(\) => setSplash\("done"\), 1200\);/,
+    "the 1200ms the comments cite moved, or a skipped splash still arms its finish",
+  );
+  // Skipping starts at the end state rather than racing the timers.
+  assert.match(code, /useState<"show" \| "exit" \| "done">\(skipSplash \? "done" : "show"\)/);
+});
+
+// ── The list can't rot in the other direction ──────────────────────────────
+
+test("every protected route is a route that exists", () => {
+  const routes = routesOnDisk();
+  for (const r of protectedRoutes()) {
+    assert.ok(
+      routes.some((route) => route === r || route.startsWith(r + "/")),
+      `PROTECTED_ROUTES names ${r}, which has no page — it now also decides the splash`,
+    );
+  }
+});
+
+test("every screen that isn't deliberately public is behind the gate", () => {
+  // The one list now decides two things, so an entry dropped from it costs the
+  // auth gate as well as the splash. Stated as the inverse — these are the
+  // routes a signed-out visitor is *meant* to reach — because that way a new
+  // page under app/ is gated by default and making it public is a deliberate
+  // edit to this list rather than an omission from the other one.
+  const PUBLIC = new Set([
+    "/", // landing
+    "/try", // the no-signup demo
+    "/auth",
+    "/claim", // where signing up from the demo lands
+    "/reset-password",
+    "/feedback",
+    "/offline", // the service worker's fallback
+    "/privacy",
+    "/terms",
+    "/free-flashcard-maker", // search intent
+    "/pdf-to-flashcards",
+    "/youtube-to-notes",
+    "/vs/turbolearn", // the comparison page
+    "/share/[share_id]", // a shared pack
+    "/invite/[token]", // a friend's invite
+  ]);
+  for (const route of routesOnDisk()) {
+    if (PUBLIC.has(route)) {
+      assert.ok(!needsSession(route), `${route} is listed here as public but the gate bounces it`);
+      continue;
+    }
+    assert.ok(needsSession(route), `${route} is reachable signed out and isn't in the public list`);
+  }
+  for (const route of PUBLIC) {
+    assert.ok(routesOnDisk().includes(route), `${route} has no page — take it out of this list`);
+  }
+});
+
+test("the signed-out gate still sends them where they were going", () => {
+  // Same list, so a mistake here is now a mistake in two places at once. The
+  // path goes through /auth's safeInternalPath, which is what keeps this from
+  // being an open redirect.
+  assert.match(
+    withoutComments(wrapper),
+    /router\.replace\(`\/auth\?redirect=\$\{encodeURIComponent\(pathname\)\}`\)/,
+  );
+});

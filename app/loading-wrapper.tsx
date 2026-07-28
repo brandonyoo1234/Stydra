@@ -724,21 +724,6 @@ function BottomNav({
 }
 
 /**
- * Public pages a visitor can land on before they've ever signed in. The splash
- * is skipped here — see the comment where it's read.
- */
-function isMarketingRoute(pathname: string) {
-  return (
-    pathname === "/" ||
-    pathname === "/try" ||
-    pathname === "/privacy" ||
-    pathname === "/terms" ||
-    pathname.startsWith("/vs/") ||
-    pathname.startsWith("/share/")
-  );
-}
-
-/**
  * Routes that need a session, listed by hand.
  *
  * [app/dashboard/page.tsx] has said "the signed-out case is handled by the
@@ -767,6 +752,36 @@ function needsSession(pathname: string) {
   return PROTECTED_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
 }
 
+/**
+ * Whether to skip the splash. Derived from the list above rather than kept as a
+ * second list of public routes, because there was a second list and the two had
+ * already stopped agreeing.
+ *
+ * It named six routes — `/`, `/try`, `/privacy`, `/terms`, `/vs/*`, `/share/*`
+ * — and every other page a signed-out visitor can reach was missing from it:
+ * the three non-branded search landing pages, `/auth`, `/claim`,
+ * `/invite/[token]`, `/reset-password`, `/offline`. Each of those started at
+ * `opacity: 0` for 750ms and finished fading in at 1150ms, which is precisely
+ * the cost the splash comment says is not worth paying "on exactly the pages
+ * where a first-time visitor from search or an ad decides whether to stay".
+ * `/pdf-to-flashcards` — a page that exists only to be the first thing a
+ * stranger from Google sees — was one of them.
+ *
+ * A page needing a session and a page deserving the splash are the same
+ * question asked twice: the splash is a brand moment *inside* the app, and
+ * every route outside it belongs to someone who has not signed in yet. Asking
+ * it once means a public page added tomorrow cannot be forgotten here, which is
+ * how all nine of these were.
+ *
+ * Getting the list wrong now costs the same thing in both directions and only
+ * once: an app screen left out of PROTECTED_ROUTES already loses its auth gate,
+ * and now also loses a 750ms animation. That is the failure the list is already
+ * maintained against.
+ */
+function showsSplash(pathname: string) {
+  return needsSession(pathname);
+}
+
 export default function LoadingWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -778,8 +793,10 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   //
   // Read once as the initial state rather than in an effect: the wrapper doesn't
   // remount on client-side navigation, so the splash only ever runs on a hard
-  // load anyway, and this keeps the marketing pages from flashing it first.
-  const skipSplash = isMarketingRoute(pathname);
+  // load anyway, and this keeps the public pages from flashing it first. A hard
+  // load is what a visitor from a search result gets, so it is the only case
+  // that ever mattered.
+  const skipSplash = !showsSplash(pathname);
   // Splash phases: "show" (full splash) → "exit" (crossfade out) → "done" (unmounted)
   const [splash, setSplash] = useState<"show" | "exit" | "done">(skipSplash ? "done" : "show");
   // Three states, not a boolean. "Not signed in" and "haven't asked yet" look

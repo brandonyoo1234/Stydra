@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **135 commits ahead of
-`main`**, 274 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **136 commits ahead of
+`main`**, 275 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (791 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (800 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 135 commits are
+## What the 136 commits are
 
 Roughly, and in the order they landed:
 
@@ -71,6 +71,18 @@ Roughly, and in the order they landed:
   signed-in redirect, so everything that links to it — the share gate, the
   demo, the search-intent pages, the reset panel — dead-ended anyone who
   already had an account on an empty password field.
+- **The pages a stranger sees first opened on a blank screen** — the app opens
+  with a 750ms splash, which is a brand moment once you're inside it and a
+  blank screen if you just arrived from a Google result. The wrapper skipped it
+  for a hand-written list of public pages, and that list named six routes while
+  nine others a signed-out visitor can reach were missing from it — including
+  all three of the search-intent landing pages, whose only job is to be the
+  first thing a stranger sees. `/pdf-to-flashcards` was loading with its
+  headline in the page at `opacity: 0`, and a browser doesn't count an
+  invisible paint as a contentful one, so the delay landed on the two speed
+  numbers Google ranks with. There are no longer two lists that have to agree:
+  a page gets the splash if it needs you to be signed in, which is the same
+  question asked once.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -78,7 +90,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (791 tests, `npm test`) where there wasn't one.
+There is a test suite now (800 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -113,7 +125,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 135 commits sit on
+This is the gate everything else is behind. 136 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
