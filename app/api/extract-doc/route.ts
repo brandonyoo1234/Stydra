@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { extractDocx, extractPptx, officeKind, ArchiveTooLargeError } from "@/lib/office-text";
 import { checkExtracted } from "@/lib/input-limits";
+import { megabytes } from "@/lib/upload-limits";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 // Purely local parsing (ZIP + XML), no model call — so the cap here is about
@@ -9,6 +10,11 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 // the upload cap bounds the compressed bytes only; lib/office-text.ts caps what
 // they may inflate to, which is the number that actually costs us memory.
 const MAX_BYTES = 25 * 1024 * 1024;
+
+/** The same cap as the message states it: rounded down so it never claims to
+ *  allow more than the check does, and a number so the browser prints it in the
+ *  reader's own digits rather than ours. See lib/upload-limits.ts. */
+const MAX_MB = megabytes(MAX_BYTES, "down");
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -23,9 +29,9 @@ export async function POST(req: Request) {
     if (file.size > MAX_BYTES) {
       return NextResponse.json(
         {
-          error: `That file is too large. Keep it under ${MAX_BYTES / 1024 / 1024} MB.`,
+          error: `That file is too large. Keep it under ${MAX_MB} MB.`,
           code: "file_too_large",
-          vars: { name: file.name, limit: `${MAX_BYTES / 1024 / 1024} MB` },
+          vars: { name: file.name, limit: MAX_MB },
         },
         { status: 400 },
       );

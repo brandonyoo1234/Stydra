@@ -4,11 +4,16 @@ import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { extractText } from "unpdf";
 import { MAX_PDF_BYTES, transcribeScannedPdf } from "@/lib/vision-extract";
 import { MAX_PDF_UPLOAD_BYTES, checkExtracted } from "@/lib/input-limits";
+import { megabytes } from "@/lib/upload-limits";
 
 // A PDF exported from slides can legitimately be text-light, but under this
 // much text across the whole document it's a scan (or an image-only export) and
 // the text layer is useless.
 const MIN_USEFUL_CHARS = 200;
+
+/** The scan cap as the message states it, rounded down, and a number so the
+ *  browser writes it in the reader's digits. See lib/upload-limits.ts. */
+const MAX_SCAN_MB = megabytes(MAX_PDF_BYTES, "down");
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -29,11 +34,14 @@ export async function POST(req: Request) {
     // guards the vision branch, which is reached once the whole upload has
     // already been buffered and handed to unpdf.
     if (file.size > MAX_PDF_UPLOAD_BYTES) {
+      // Rounded up, so the number never reads as smaller than the cap it just
+      // failed — "that PDF is 40 MB, the limit is 40 MB" is not an explanation.
+      const sizeMb = megabytes(file.size, "up");
       return NextResponse.json(
         {
-          error: `That PDF is ${Math.round(file.size / 1024 / 1024)} MB — too large to read in one go. Split it by chapter, or upload the pages you're actually studying.`,
+          error: `That PDF is ${sizeMb} MB — too large to read in one go. Split it by chapter, or upload the pages you're actually studying.`,
           code: "pdf_too_large",
-          vars: { size: `${Math.round(file.size / 1024 / 1024)} MB` },
+          vars: { size: sizeMb },
         },
         { status: 413 },
       );
@@ -61,9 +69,9 @@ export async function POST(req: Request) {
     if (buffer.byteLength > MAX_PDF_BYTES) {
       return NextResponse.json(
         {
-          error: `This PDF has no selectable text, so we'd need to read it as images — but it's too large for that. Keep scans under ${Math.floor(MAX_PDF_BYTES / 1024 / 1024)} MB, or upload the pages as photos.`,
+          error: `This PDF has no selectable text, so we'd need to read it as images — but it's too large for that. Keep scans under ${MAX_SCAN_MB} MB, or upload the pages as photos.`,
           code: "pdf_scan_too_large",
-          vars: { limit: `${Math.floor(MAX_PDF_BYTES / 1024 / 1024)} MB` },
+          vars: { limit: MAX_SCAN_MB },
         },
         { status: 400 },
       );

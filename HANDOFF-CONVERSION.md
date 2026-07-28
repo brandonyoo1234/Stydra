@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **160 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **161 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1193 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1207 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -28,7 +28,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 160 commits are
+## What the 161 commits are
 
 Roughly, and in the order they landed:
 
@@ -245,6 +245,28 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **The upload limits told most of the world their own numbers in English.**
+  A route has no idea who is reading it, which is the entire reason a failure
+  travels as a code plus the numbers to fill the sentence in: the browser picks
+  the words and writes "41,9 MB" to a German reader and "8,50,000 characters" to
+  a Hindi one. Six places turned their numbers into text before sending them —
+  four megabyte counts built with `toFixed(1)`, `Math.round` and a bare
+  division, and a helper that rounded character counts to "80k" and "1.5M". The
+  formatter only touches a value that is still a number, so those passed
+  straight through: a fully translated Japanese or German sentence with Latin
+  digits, an English magnitude suffix, and a full stop where most of Europe
+  writes a comma, sitting in the middle of it. The size cap is the first thing a
+  new student can trip over, so for some of them that was the first sentence
+  they ever read from us. The numbers now travel as numbers, and the unit moved
+  out of the code and into all nine templates. Two smaller things fell out of
+  it. The megabyte rounding lives in one place instead of five, with sizes
+  rounding up and caps rounding down, so a file one byte over can no longer
+  produce "that file is 4.3 MB and the cap is 4.3 MB" — the app refusing
+  something it had just finished saying was allowed. And the character counts
+  are exact rather than rounded, which retires the same collision at "80k, and
+  the limit is 80k"; two exact numbers can't read as equal, and grouped digits
+  are no harder to read than a suffix. The English `error` sentence still spells
+  its numbers out, because that one is written for the log.
 - **A retried Lemon Squeezy delivery could set a paying customer back to free.**
   Lemon Squeezy retries a delivery that failed by re-sending the payload it
   already sent, and the webhook applied whatever arrived, in arrival order. So:
@@ -434,7 +456,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1193 tests, `npm test`) where there wasn't one.
+There is a test suite now (1207 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -469,7 +491,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 160 commits sit on
+This is the gate everything else is behind. 161 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

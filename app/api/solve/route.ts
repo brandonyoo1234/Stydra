@@ -13,6 +13,11 @@ import {
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 import { normalizeImageMime } from "@/lib/image-mime";
+import { megabytes } from "@/lib/upload-limits";
+
+/** Same cap, same reason as /api/extract-image: the number goes to the browser
+ *  unformatted so the reader's language decides how it's written. */
+const MAX_IMAGE_MB = megabytes(MAX_IMAGE_BYTES, "down");
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -46,9 +51,9 @@ export async function POST(req: Request) {
   if (imageBase64.length > MAX_IMAGE_BYTES * 1.37) {
     return NextResponse.json(
       {
-        error: `That photo is too large. Keep it under ${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB — a normal phone photo of one page is well within that.`,
+        error: `That photo is too large. Keep it under ${MAX_IMAGE_MB} MB — a normal phone photo of one page is well within that.`,
         code: "photo_too_large",
-        vars: { limit: `${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB` },
+        vars: { limit: MAX_IMAGE_MB },
       },
       { status: 413 },
     );

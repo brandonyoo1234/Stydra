@@ -18,6 +18,30 @@
 import { NextResponse } from "next/server";
 
 /**
+ * Numbers in `vars` travel as numbers, never as text.
+ *
+ * A route has no idea who is reading it. It names a failure with a `code`, the
+ * browser picks the words (lib/api-response.ts), and `interpolate` in lib/i18n
+ * prints each numeric var the way the reader's language writes it — 80.000 to a
+ * German reader, 8,50,000 to a Hindi one. It can only do that to a value that is
+ * still a number when it arrives.
+ *
+ * These two counts used to be rounded to "80k" and "1.5M" here, which
+ * translated the sentence and left the number inside it in English — an English
+ * magnitude suffix and a full stop, in the middle of a Japanese message, on the
+ * upload screen a student meets before anything else.
+ *
+ * Exact rather than rounded, which also retires the reason the rounding needed a
+ * direction: at 80,001 characters "80k, and the limit is 80k" read as the app
+ * refusing something it had just said was allowed. Two exact numbers can't
+ * collide, and grouped digits are no harder to read than a suffix.
+ */
+
+/** The English `error` sentence is for logs and non-browser callers, so it is
+ *  the one place a number here is formatted rather than sent. */
+const enUs = (n: number) => n.toLocaleString("en-US");
+
+/**
  * ~20k tokens, or roughly 40 pages of dense text. Beyond this the pack doesn't
  * get better — max_tokens is 8000 and the prompt asks for 15-24 cards either
  * way — it only gets more expensive.
@@ -73,11 +97,11 @@ export function checkExtracted(text: string): NextResponse | null {
   if (text.length <= MAX_EXTRACTED_CHARS) return null;
   return NextResponse.json(
     {
-      error: `That file has about ${approx(
+      error: `That file has ${enUs(
         text.length
       )} characters of text in it — too much for one study pack. Split it into smaller files (a chapter or a lecture each) and you'll get better cards anyway.`,
       code: "text_too_long",
-      vars: { size: approx(text.length), limit: approx(MAX_EXTRACTED_CHARS) },
+      vars: { size: text.length, limit: MAX_EXTRACTED_CHARS },
     },
     { status: 413 }
   );
@@ -109,29 +133,19 @@ export function checkText(
   if (value.length > max) {
     return NextResponse.json(
       {
-        error: `That's a lot of material — ${approx(value.length)} characters, and the limit is ${approx(
+        error: `That's a lot of material — ${enUs(value.length)} characters, and the limit is ${enUs(
           max
         )}. Split it into a few smaller uploads and you'll get better packs anyway.`,
         code: "text_too_long",
         // The two numbers are the whole point of this message, and the label
         // ("notes", "topics") is ours rather than the student's — so the sizes
         // travel and the label doesn't.
-        vars: { size: approx(value.length), limit: approx(max) },
+        vars: { size: value.length, limit: max },
       },
       { status: 413 }
     );
   }
   return null;
-}
-
-/**
- * Rounds a character count for display. Rounding UP past the cap matters: at
- * 80,001 chars, rounding down produced "80k characters, and the limit is 80k",
- * which reads like the app is refusing something it just said was allowed.
- */
-function approx(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  return `${Math.ceil(n / 1000)}k`;
 }
 
 /**

@@ -15,6 +15,12 @@ import type { Locale } from "@/lib/i18n/config";
  * happily accepts a 30 MB body. In production it meant a normal 12 MB lecture
  * PDF uploaded for thirty seconds and then failed with a JSON parse error.
  *
+ * `megabytes` and `formatMb` at the bottom are the other half of the file's
+ * job — turning a byte count into something a person reads — and the routes
+ * import the first of them. That is deliberate: the rule for which way a size
+ * rounds belongs in one place whether the number ends up in a page or in an
+ * error payload.
+ *
  * The server-side caps in lib/input-limits.ts and lib/vision-extract.ts are
  * deliberately left where they are. They're larger than this, which now reads
  * oddly, but they're the backstop for a request that didn't come from our own
@@ -39,7 +45,15 @@ export function totalBytes(files: File[]): number {
 }
 
 /**
- * "4.2 MB" — one decimal, because whole megabytes round a 4.6 MB file to "5 MB".
+ * Bytes as a number of megabytes, rounded to one decimal.
+ *
+ * A number, not a string, because the server is a caller too and it has no idea
+ * who is reading. An /api route names a failure with a `code` and hands the
+ * browser the numbers to fill the sentence in — see lib/api-response.ts — and
+ * `interpolate` in lib/i18n prints a var in the reader's own digits and decimal
+ * mark only while it is still a number. Four routes used to build "3.5 MB" here
+ * and send that, which translated the sentence and not the number inside it: a
+ * fully German message with an English decimal point in the middle of it.
  *
  * `round` is not cosmetic. Rounding both numbers to nearest produced "that file
  * is 4.3 MB and the cap is 4.3 MB" for a file one byte over — the app refusing
@@ -47,17 +61,21 @@ export function totalBytes(files: File[]): number {
  * so the two can never print equal, and a student who trims to the stated cap
  * is always under the real one.
  */
+export function megabytes(bytes: number, round: "up" | "down" | "near" = "near"): number {
+  const fn = round === "up" ? Math.ceil : round === "down" ? Math.floor : Math.round;
+  return fn((bytes / 1024 / 1024) * 10) / 10;
+}
+
+/** "4.2 MB" — one decimal, because whole megabytes round a 4.6 MB file to "5 MB". */
 export function formatMb(
   locale: Locale,
   bytes: number,
   round: "up" | "down" | "near" = "near",
 ): string {
-  const mb = bytes / 1024 / 1024;
-  const fn = round === "up" ? Math.ceil : round === "down" ? Math.floor : Math.round;
   // `toFixed` writes a full stop whatever the reader's language. Most of Europe
   // writes 4,2 MB, and a decimal point reads there the way a thousands
   // separator reads here.
-  return `${formatNumber(locale, fn(mb * 10) / 10, {
+  return `${formatNumber(locale, megabytes(bytes, round), {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   })} MB`;

@@ -3,6 +3,11 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { MAX_IMAGE_BYTES, transcribeImage } from "@/lib/vision-extract";
 import { normalizeImageMime, type ImageMime } from "@/lib/image-mime";
+import { megabytes } from "@/lib/upload-limits";
+
+/** The photo cap as the message states it — a number, so it reaches the student
+ *  in their own digits and decimal mark. See lib/upload-limits.ts. */
+const MAX_IMAGE_MB = megabytes(MAX_IMAGE_BYTES, "down");
 
 /**
  * Photo → study text. This is the path most students actually have: their notes
@@ -52,9 +57,9 @@ export async function POST(req: Request) {
       if (file.size > MAX_IMAGE_BYTES) {
         return NextResponse.json(
           {
-            error: `"${file.name}" is too large. Keep photos under ${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB.`,
+            error: `"${file.name}" is too large. Keep photos under ${MAX_IMAGE_MB} MB.`,
             code: "file_too_large",
-            vars: { name: file.name, limit: `${(MAX_IMAGE_BYTES / 1024 / 1024).toFixed(1)} MB` },
+            vars: { name: file.name, limit: MAX_IMAGE_MB },
           },
           { status: 400 },
         );

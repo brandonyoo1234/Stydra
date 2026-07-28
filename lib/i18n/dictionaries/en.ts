@@ -634,9 +634,9 @@ const en = {
     aiEmpty: "The AI came back empty. Try that once more — it usually works on a second go.",
     proRequired: "That’s a Pro feature. Upgrade to unlock it.",
     maxRequired: "That’s a Max feature. Upgrade to unlock it.",
-    fileTooLarge: "“{name}” is too large. Keep files under {limit}.",
+    fileTooLarge: "“{name}” is too large. Keep files under {limit} MB.",
     photoTooLarge:
-      "That photo is too large. Keep it under {limit} — a normal phone photo of one page is well within that.",
+      "That photo is too large. Keep it under {limit} MB — a normal phone photo of one page is well within that.",
     tooManyPhotos: "Up to {max} photos at a time, please.",
     unsupportedImage: "Unsupported image format: {format}. Please use JPG, PNG, GIF or WebP.",
     unsupportedDoc:
@@ -644,9 +644,9 @@ const en = {
     photoUnreadable:
       "We couldn't read enough text from that photo. Try better lighting, or get closer to the page.",
     pdfTooLarge:
-      "That PDF is {size} — too large to read in one go. Split it by chapter, or upload the pages you're actually studying.",
+      "That PDF is {size} MB — too large to read in one go. Split it by chapter, or upload the pages you're actually studying.",
     pdfScanTooLarge:
-      "This PDF has no selectable text, so we'd need to read it as images — but it's too large for that. Keep scans under {limit}, or upload the pages as photos.",
+      "This PDF has no selectable text, so we'd need to read it as images — but it's too large for that. Keep scans under {limit} MB, or upload the pages as photos.",
     pdfNoText:
       "We couldn't find any readable text in that PDF. If it's a scan, try a clearer copy or paste the text directly.",
     pdfUnreadable:

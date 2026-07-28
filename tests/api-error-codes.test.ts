@@ -58,7 +58,7 @@ function skipString(src: string, start: number): number {
     if (src[i] === quote) return i + 1;
     if (quote === "`" && src[i] === "$" && src[i + 1] === "{") {
       // A substitution is real code: brace-match through it so a `}` inside
-      // `${approx(n)}` doesn't close the literal we're standing in.
+      // `${enUs(n)}` doesn't close the literal we're standing in.
       let depth = 1;
       i += 2;
       while (i < src.length && depth > 0) {
