@@ -5,34 +5,105 @@
  *  - Navigations (HTML): network-first, falling back to /offline when the
  *    network is unreachable. Pages are NEVER served from cache when online,
  *    so a deploy is always picked up immediately.
- *  - /_next/static/* (content-hashed, immutable) and app icons: cache-first,
- *    keyed on the path so a cache-busting query can't multiply the entry.
+ *  - /_next/static/* : content-hashed and immutable, so cache-first. A new
+ *    build gives every changed chunk a new path; nothing here can go stale.
+ *  - Icons and logos: stale-while-revalidate. These live at fixed paths, so
+ *    cache-first with no revalidation meant that replacing the logo reached
+ *    nobody who had already loaded the old one — not on a reload, not on a
+ *    deploy, not ever, short of a CACHE_VERSION bump somebody remembered.
  *  - Everything else (API calls, Supabase, POSTs): untouched — straight to
  *    the network.
  *
  * Bump CACHE_VERSION to invalidate old caches on deploy of this file.
  */
-const CACHE_VERSION = "stydra-sw-v2";
+const CACHE_VERSION = "stydra-sw-v3";
 const OFFLINE_URL = "/offline";
 const PRECACHE = [OFFLINE_URL, "/icon-192.png", "/logo.png"];
 
+/*
+ * A ceiling on stored assets.
+ *
+ * Every deploy hands out a fresh set of content-hashed chunk paths, and the
+ * old set stays cached under its own paths forever — nothing ever requests
+ * them again, so nothing ever evicts them. Twenty deploys is twenty builds
+ * held on a student's phone. Eventually the origin's storage quota refuses a
+ * write, and the casualty is whatever was being added at the time: on a bad
+ * day, the offline page this whole file exists to serve.
+ *
+ * A few hundred entries is far more than one build of this app needs, and
+ * small enough that the browser never has to make the choice for us.
+ */
+const MAX_ENTRIES = 150;
+
+/** The precached paths, which must survive eviction — offline is the point. */
+function isPinned(request) {
+  try {
+    return PRECACHE.includes(new URL(request.url).pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Drop the oldest entries once the cache is over the ceiling.
+ *
+ * `cache.keys()` resolves in insertion order, so the front of the list is the
+ * least recently *added* — for build assets that is exactly the oldest deploy
+ * still hanging around.
+ */
+async function trim(cache) {
+  const keys = await cache.keys();
+  const over = keys.length - MAX_ENTRIES;
+  if (over <= 0) return;
+  const evictable = keys.filter((request) => !isPinned(request));
+  await Promise.all(evictable.slice(0, over).map((request) => cache.delete(request)));
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_VERSION)
-      .then((cache) => cache.addAll(PRECACHE))
-      .then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(CACHE_VERSION);
+      // The offline page is the one thing that has to be there; without it
+      // this worker offers nothing the network doesn't. The icons are a
+      // nicety, and `addAll` rejects as a unit — one 404 among them failed the
+      // whole install, and a failed install leaves the previous worker in
+      // charge with nothing anywhere to say so.
+      await cache.add(OFFLINE_URL);
+      await Promise.allSettled(
+        PRECACHE.filter((path) => path !== OFFLINE_URL).map((path) => cache.add(path)),
+      );
+      await self.skipWaiting();
+    })(),
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)));
+      // Also prune within the current version: a long-lived install whose
+      // CACHE_VERSION never changes is the case this ceiling exists for.
+      await trim(await caches.open(CACHE_VERSION));
+      await self.clients.claim();
+    })(),
   );
 });
+
+/** Store a response copy under `key`, then keep the cache inside its ceiling. */
+function store(key, response) {
+  if (!response.ok) return;
+  const copy = response.clone();
+  // Storage can refuse. That's a slower app, not a broken one, and an
+  // unhandled rejection in here is noise in every user's console.
+  caches
+    .open(CACHE_VERSION)
+    .then(async (cache) => {
+      await cache.put(key, copy);
+      await trim(cache);
+    })
+    .catch(() => {});
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -48,39 +119,49 @@ self.addEventListener("fetch", (event) => {
       fetch(request).catch(async () => {
         const cached = await caches.match(OFFLINE_URL);
         return cached ?? Response.error();
-      })
+      }),
     );
     return;
   }
 
-  // Immutable build assets + icons: cache-first
-  const isImmutable =
-    url.pathname.startsWith("/_next/static/") ||
-    /^\/(icon-|logo).*\.png$/.test(url.pathname);
-  if (isImmutable) {
-    // Keyed on the path alone. A query string here is a cache-busting tag, not
-    // a different file — the theme favicon carries one so a theme switch gets
-    // re-read — and keying on the full URL stored another copy of the same PNG
-    // for every tag ever issued. That grows until the origin's storage quota
-    // gives out, and the first thing it takes with it is the offline page.
-    const key = url.origin + url.pathname;
+  // Keyed on the path alone. A query string here is a cache-busting tag, not a
+  // different file — the theme favicon carries one so a theme switch gets
+  // re-read — and keying on the full URL stored another copy of the same PNG
+  // for every tag ever issued.
+  const key = url.origin + url.pathname;
+
+  // Build assets: content-hashed, so whatever is cached under a path is what
+  // that path means. Cache-first, and never revalidated.
+  if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(
-      caches.match(key).then(
+      caches.match(key, { cacheName: CACHE_VERSION }).then(
         (cached) =>
           cached ??
           fetch(request).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              // Storage can refuse. That's a slower app, not a broken one, and
-              // an unhandled rejection in here is noise in every user's console.
-              caches
-                .open(CACHE_VERSION)
-                .then((cache) => cache.put(key, copy))
-                .catch(() => {});
-            }
+            store(key, res);
+            return res;
+          }),
+      ),
+    );
+    return;
+  }
+
+  // Icons and logos: fixed paths whose contents can change. Answer from the
+  // cache for speed and replace it in the background, so the next load is
+  // current — under the old cache-first rule a new logo reached nobody who had
+  // ever seen the old one.
+  if (/^\/(icon-|logo).*\.png$/.test(url.pathname)) {
+    event.respondWith(
+      caches.match(key, { cacheName: CACHE_VERSION }).then((cached) => {
+        const fresh = fetch(request)
+          .then((res) => {
+            store(key, res);
             return res;
           })
-      )
+          // Offline with nothing cached is a broken image, same as no worker.
+          .catch(() => cached ?? Response.error());
+        return cached ?? fresh;
+      }),
     );
   }
 });
