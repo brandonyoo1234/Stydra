@@ -7,15 +7,20 @@
  * clear a three-card queue and you were shown 3/10, no celebration, for
  * finishing everything the app asked of you.
  *
- * The count underneath it had two of its own: it returned 0 whenever
+ * The count underneath it had three of its own: it returned 0 whenever
  * localStorage was blocked (Safari private mode), so a real review session
- * showed an empty ring; and its key is date-stamped, so it left one dead key
- * per study day, forever, in the 5 MB store it shares with the auth session.
+ * showed an empty ring; its key is date-stamped, so it left one dead key per
+ * study day, forever, in the 5 MB store it shares with the auth session; and
+ * the key belonged to the browser rather than to the student, so on a school
+ * computer the second person to sign in that day opened a ring already full of
+ * someone else's work — and never saw their own streak badge, because the
+ * account before them had claimed it once and forever.
  */
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  claimMilestoneOnce,
   dailyGoal,
   getReviewedToday,
   incrementReviewedToday,
@@ -119,64 +124,152 @@ let fake: ReturnType<typeof fakeStorage>;
 beforeEach(() => {
   fake = fakeStorage();
   (globalThis as { localStorage?: unknown }).localStorage = fake.store;
+  // The blocked-storage fallback is module state and outlives a test. One
+  // successful write is what clears it in the product, so use that rather than
+  // letting a test inherit the previous one's private-mode session.
+  incrementReviewedToday("reset");
+  fake.map.clear();
 });
 
+/** Two students who share a computer. Real UUID shape: hyphens, no "::". */
+const ALICE = "11111111-1111-4111-8111-111111111111";
+const BOB = "22222222-2222-4222-8222-222222222222";
+
+/** Where Alice's count for today actually lives. Pins the wire format. */
+function aliceToday(): string {
+  return `stydra-reviewed-${todayKey()}::${ALICE}`;
+}
+
 test("a review is counted and survives a reload", () => {
-  assert.equal(incrementReviewedToday(1), 1);
-  assert.equal(incrementReviewedToday(1), 2);
-  assert.equal(getReviewedToday(), 2);
-  assert.equal(fake.map.get(`stydra-reviewed-${todayKey()}`), "2");
+  assert.equal(incrementReviewedToday(ALICE, 1), 1);
+  assert.equal(incrementReviewedToday(ALICE, 1), 2);
+  assert.equal(getReviewedToday(ALICE), 2);
+  assert.equal(fake.map.get(aliceToday()), "2");
 });
 
 test("blocked storage still counts this session's reviews", () => {
   fake.block(true);
-  assert.equal(incrementReviewedToday(1), 1, "a real review reported as none done");
-  assert.equal(incrementReviewedToday(1), 2);
-  assert.equal(getReviewedToday(), 2, "the ring reads empty after a study session");
+  assert.equal(incrementReviewedToday(ALICE, 1), 1, "a real review reported as none done");
+  assert.equal(incrementReviewedToday(ALICE, 1), 2);
+  assert.equal(getReviewedToday(ALICE), 2, "the ring reads empty after a study session");
 });
 
 test("a session counted in memory yields to storage once it works again", () => {
   fake.block(true);
-  incrementReviewedToday(5);
+  incrementReviewedToday(ALICE, 5);
   fake.block(false);
-  fake.map.set(`stydra-reviewed-${todayKey()}`, "12");
-  assert.equal(getReviewedToday(), 12);
+  fake.map.set(aliceToday(), "12");
+  assert.equal(getReviewedToday(ALICE), 12);
 });
 
 test("yesterday's keys don't pile up forever", () => {
   for (const day of ["2026-07-01", "2026-07-02", "2026-07-03", "2025-01-01"]) {
-    fake.map.set(`stydra-reviewed-${day}`, "9");
+    fake.map.set(`stydra-reviewed-${day}::${ALICE}`, "9");
   }
   fake.map.set("stydra-theme", "dark");
-  fake.map.set("stydra-milestone-7", "1");
+  fake.map.set(`stydra-milestone-7::${ALICE}`, "1");
 
-  incrementReviewedToday(1);
+  incrementReviewedToday(ALICE, 1);
 
   const left = [...fake.map.keys()].filter((k) => k.startsWith("stydra-reviewed-"));
-  assert.deepEqual(left, [`stydra-reviewed-${todayKey()}`]);
+  assert.deepEqual(left, [aliceToday()]);
   assert.equal(fake.map.get("stydra-theme"), "dark", "pruned an unrelated key");
-  assert.equal(fake.map.get("stydra-milestone-7"), "1", "pruned a milestone");
+  assert.equal(fake.map.get(`stydra-milestone-7::${ALICE}`), "1", "pruned a milestone");
 });
 
 test("pruning several old days removes all of them, not every other one", () => {
   // Removing while walking by index skips entries — the classic version of this bug.
   for (let d = 1; d <= 10; d++) {
-    fake.map.set(`stydra-reviewed-2026-06-${String(d).padStart(2, "0")}`, "1");
+    fake.map.set(`stydra-reviewed-2026-06-${String(d).padStart(2, "0")}::${ALICE}`, "1");
   }
-  incrementReviewedToday(1);
+  incrementReviewedToday(ALICE, 1);
   const left = [...fake.map.keys()].filter((k) => k.startsWith("stydra-reviewed-"));
-  assert.deepEqual(left, [`stydra-reviewed-${todayKey()}`]);
+  assert.deepEqual(left, [aliceToday()]);
 });
 
 test("a tampered count reads as zero rather than poisoning the ring", () => {
   for (const junk of ["abc", "-5", "", "NaN", "1e400"]) {
-    fake.map.set(`stydra-reviewed-${todayKey()}`, junk);
-    const n = getReviewedToday();
+    fake.map.set(aliceToday(), junk);
+    const n = getReviewedToday(ALICE);
     assert.ok(Number.isInteger(n) && n >= 0, `${junk} → ${n}`);
   }
 });
 
 test("today's count is read for today, not whatever was written last", () => {
-  fake.map.set("stydra-reviewed-2026-07-01", "40");
-  assert.equal(getReviewedToday(), 0);
+  fake.map.set(`stydra-reviewed-2026-07-01::${ALICE}`, "40");
+  assert.equal(getReviewedToday(ALICE), 0);
+});
+
+// ── One computer, two students ─────────────────────────────────────────────
+
+test("two students sharing a computer keep their own counts", () => {
+  incrementReviewedToday(ALICE, 7);
+  // Bob signs in after Alice signs out. Signing out clears the Supabase
+  // session and nothing this app wrote, so an unscoped count would greet him
+  // with seven reviews he didn't do — and a ring that says his day is done.
+  assert.equal(getReviewedToday(BOB), 0, "Bob inherited Alice's day");
+  incrementReviewedToday(BOB, 2);
+  assert.equal(getReviewedToday(ALICE), 7, "Bob's session overwrote Alice's count");
+  assert.equal(getReviewedToday(BOB), 2);
+});
+
+test("pruning old days never touches the other student's count", () => {
+  fake.map.set(`stydra-reviewed-2026-07-01::${BOB}`, "9");
+  fake.map.set(`stydra-reviewed-${todayKey()}::${BOB}`, "4");
+  // Alice studying today sweeps her own stale days. Deleting Bob's is the same
+  // bug pointed the other way: his ring resets to zero mid-session.
+  incrementReviewedToday(ALICE, 1);
+  assert.equal(fake.map.get(`stydra-reviewed-${todayKey()}::${BOB}`), "4");
+  assert.equal(fake.map.get(`stydra-reviewed-2026-07-01::${BOB}`), "9");
+});
+
+test("the in-memory fallback is per student too", () => {
+  fake.block(true);
+  incrementReviewedToday(ALICE, 3);
+  assert.equal(getReviewedToday(BOB), 0, "Bob was handed Alice's in-memory count");
+  assert.equal(getReviewedToday(ALICE), 3);
+});
+
+test("a milestone one student claimed is still there for the next", () => {
+  assert.equal(claimMilestoneOnce(ALICE, 7), true);
+  assert.equal(claimMilestoneOnce(ALICE, 7), false, "Alice was congratulated twice");
+  // Bob reaching seven days on the same computer used to get nothing at all:
+  // the claim is once per key, forever, and the key wasn't his.
+  assert.equal(claimMilestoneOnce(BOB, 7), true, "Bob's seven-day streak passed in silence");
+  assert.equal(claimMilestoneOnce(BOB, 3), true);
+});
+
+test("a milestone claim survives a reload, and blocked storage claims nothing", () => {
+  assert.equal(fake.map.get(`stydra-milestone-7::${ALICE}`), undefined);
+  claimMilestoneOnce(ALICE, 7);
+  assert.equal(fake.map.get(`stydra-milestone-7::${ALICE}`), "1");
+  fake.block(true);
+  // Private mode can't remember a claim, so it must not spend one either —
+  // returning true here fires the confetti on every single dashboard load.
+  assert.equal(claimMilestoneOnce(BOB, 7), false);
+});
+
+test("no signed-in student means nothing is counted or claimed", () => {
+  // The window between mount and the session resolving. Writing to a shared
+  // key here is the whole bug, so these are no-ops rather than fallbacks.
+  for (const nobody of [null, undefined, ""]) {
+    assert.equal(getReviewedToday(nobody), 0);
+    assert.equal(incrementReviewedToday(nobody, 1), 0);
+    assert.equal(claimMilestoneOnce(nobody, 7), false);
+  }
+  assert.deepEqual([...fake.map.keys()], [], "wrote to a browser-wide key");
+});
+
+test("keys left by the version before this one are cleaned up, once", () => {
+  fake.map.set(`stydra-reviewed-${todayKey()}`, "40");
+  fake.map.set("stydra-reviewed-2026-07-01", "9");
+  fake.map.set("stydra-milestone-7", "1");
+
+  // Unscoped, so there is no telling whose they were — and every account on
+  // the machine reads them. Alice's first review today clears them out.
+  assert.equal(getReviewedToday(ALICE), 0, "read a browser-wide count as her own");
+  incrementReviewedToday(ALICE, 1);
+
+  assert.deepEqual([...fake.map.keys()], [aliceToday()]);
+  assert.equal(claimMilestoneOnce(ALICE, 7), true, "a legacy claim silenced her badge");
 });

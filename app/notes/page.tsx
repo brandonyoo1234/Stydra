@@ -10,6 +10,7 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
+import { scopedKey } from "@/lib/user-scope";
 import {
   createRecognition,
   speechRecognitionSupported,
@@ -20,7 +21,30 @@ import {
 
 
 // Transcript autosave, so a refresh mid-lecture isn't a lost lecture.
+//
+// Keyed per account (see lib/user-scope.ts). On a shared computer this screen
+// used to greet the next student who opened it with the previous one's lecture,
+// restored into their editor under a banner offering to carry on where they
+// left off — the most private thing this app stores, handed to a stranger.
 const DRAFT_KEY = "stydra-live-transcript";
+
+/**
+ * Adopt a draft written before drafts were keyed to an account.
+ *
+ * Once, to whoever opens this screen first: the legacy key is removed either
+ * way, so the draft stops being shown to every account on the machine. On a
+ * shared computer that can hand one real lecture to the wrong student, which
+ * is worse than nothing and better than the two alternatives — deleting it
+ * outright throws away fifty minutes that can't be recorded again, and leaving
+ * it in place is the bug, in perpetuity.
+ */
+function claimLegacyDraft(scoped: string): string | null {
+  const legacy = localStorage.getItem(DRAFT_KEY);
+  if (legacy === null) return null;
+  localStorage.removeItem(DRAFT_KEY);
+  if (legacy.trim()) localStorage.setItem(scoped, legacy);
+  return legacy;
+}
 
 type GeneratedPack = {
   title: string;
@@ -60,23 +84,40 @@ export default function LiveNotesPage() {
   const wantRecordingRef = useRef(false);
   const watchdogRef = useRef<NodeJS.Timeout | null>(null);
   const lastResultAtRef = useRef(0);
+  // Whose draft this is. A ref rather than state because the autosave runs from
+  // recognition event handlers, which close over the render that made them.
+  const userIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!speechRecognitionSupported()) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot browser capability check; can't run during render without a hydration mismatch
       setSupported(false);
     }
+    let cancelled = false;
     // A lecture is 50 minutes of unrepeatable audio; a refresh or a crashed tab
-    // must not take it with it.
-    try {
-      const saved = localStorage.getItem(DRAFT_KEY);
-      if (saved && saved.trim().length > 0) {
-        transcriptRef.current = saved;
-        setTranscript(saved);
-        setRestored(true);
-      }
-    } catch {}
+    // must not take it with it. `getSession` reads the session out of storage —
+    // `getUser` would put a network round-trip in front of the restore, and a
+    // student who just refreshed mid-lecture would watch an empty editor until
+    // it came back.
+    supabase.auth.getSession().then(({ data }) => {
+      const id = data.session?.user?.id;
+      if (cancelled || !id) return;
+      userIdRef.current = id;
+      const key = scopedKey(DRAFT_KEY, id);
+      if (!key) return;
+      try {
+        const saved = localStorage.getItem(key) ?? claimLegacyDraft(key);
+        // Nothing typed or spoken in the moment this took to resolve — the
+        // restore must never overwrite live audio.
+        if (saved && saved.trim().length > 0 && !transcriptRef.current) {
+          transcriptRef.current = saved;
+          setTranscript(saved);
+          setRestored(true);
+        }
+      } catch {}
+    });
     return () => {
+      cancelled = true;
       wantRecordingRef.current = false;
       recognitionRef.current?.abort?.();
       if (timerRef.current) clearInterval(timerRef.current);
@@ -135,9 +176,11 @@ export default function LiveNotesPage() {
   }
 
   function persistDraft(text: string) {
+    const key = scopedKey(DRAFT_KEY, userIdRef.current);
+    if (!key) return;
     try {
-      if (text.trim()) localStorage.setItem(DRAFT_KEY, text);
-      else localStorage.removeItem(DRAFT_KEY);
+      if (text.trim()) localStorage.setItem(key, text);
+      else localStorage.removeItem(key);
     } catch {}
   }
 

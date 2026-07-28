@@ -5,6 +5,7 @@ import { ArrowRight, X, Sparkle } from "@phosphor-icons/react";
 import { S } from "@/lib/theme-tokens";
 import type { Plan } from "@/lib/plan";
 import { useI18n } from "@/app/language-provider";
+import { scopedKey } from "@/lib/user-scope";
 
 const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
 // Re-surface at most once every 7 days after a dismiss, so it nudges without nagging.
@@ -14,6 +15,12 @@ type Props = {
   plan: Plan;
   packsCount: number;
   checkoutUrl: string;
+  /**
+   * Whose dismissal to remember. Per-account rather than per-browser: on a
+   * school computer one student clicking "later" used to silence this for
+   * everyone who signed in on that machine for the next week.
+   */
+  userId: string | null;
   /** Free users who've built at least this many packs are engaged upgrade candidates. */
   threshold?: number;
 };
@@ -27,25 +34,31 @@ type Props = {
  * clearly getting value (they've built several packs). Renders nothing for
  * non-free plans, for users below the engagement threshold, or once dismissed.
  */
-export default function UpgradeNudge({ plan, packsCount, checkoutUrl, threshold = 3 }: Props) {
+export default function UpgradeNudge({ plan, packsCount, checkoutUrl, userId, threshold = 3 }: Props) {
   const { t } = useI18n();
   const [hidden, setHidden] = useState(true);
 
   useEffect(() => {
     if (plan !== "free" || packsCount < threshold) return;
+    const key = scopedKey(DISMISS_KEY, userId);
+    // No account resolved yet: wait for one rather than showing this to nobody
+    // in particular, since the dismissal would have nowhere to go.
+    if (!key) return;
     try {
-      const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
+      const dismissedAt = Number(localStorage.getItem(key) || 0);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the dismissal from localStorage once; hidden until then by design
       if (Date.now() - dismissedAt > SNOOZE_MS) setHidden(false);
     } catch {
       setHidden(false);
     }
-  }, [plan, packsCount, threshold]);
+  }, [plan, packsCount, threshold, userId]);
 
   function dismiss() {
     setHidden(true);
+    const key = scopedKey(DISMISS_KEY, userId);
+    if (!key) return;
     try {
-      localStorage.setItem(DISMISS_KEY, String(Date.now()));
+      localStorage.setItem(key, String(Date.now()));
     } catch {
       /* ignore quota/private-mode errors — worst case it re-shows next load */
     }

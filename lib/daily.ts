@@ -5,10 +5,19 @@
 // rated today, and adding a column means a migration the owner has to run by
 // hand. So this counts locally and every screen that shows it says "today",
 // not "total".
+//
+// Browser-local and per-account, which are not the same thing. On a shared
+// computer the count and the milestone claims used to belong to the browser
+// rather than to the student, so the second person to sign in that day opened
+// a ring already full of someone else's work and never saw their own seven-day
+// badge — it had been claimed, once and forever, by the account before them.
+// Hence the user id in every key; see lib/user-scope.ts.
 
 import { localDateKey } from "@/lib/dates";
+import { SCOPE, scopedKey } from "@/lib/user-scope";
 
 const PREFIX = "stydra-reviewed-";
+const MILESTONE_PREFIX = "stydra-milestone-";
 
 /**
  * The count for this browsing session, when localStorage isn't usable.
@@ -18,8 +27,12 @@ const PREFIX = "stydra-reviewed-";
  * and watch the ring sit at empty, in the one place the app tells them their
  * effort counted. It can't survive a reload without storage, but it can at
  * least be true for as long as the tab is open.
+ *
+ * Carries the account for the same reason the keys do: without storage, two
+ * students signing in one after the other in the same tab would otherwise
+ * share this one.
  */
-let memory: { day: string; count: number } | null = null;
+let memory: { userId: string; day: string; count: number } | null = null;
 
 export function todayKey(): string {
   return localDateKey();
@@ -30,27 +43,39 @@ function clean(value: number): number {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
-export function getReviewedToday(): number {
+/**
+ * Cards this student has rated today.
+ *
+ * No user means no count. Every caller is behind the sign-in gate, so that
+ * only happens in the moment before the session resolves — and answering with
+ * a shared browser-wide count there is precisely the bug.
+ */
+export function getReviewedToday(userId: string | null | undefined): number {
+  if (!userId) return 0;
   const day = todayKey();
+  const key = scopedKey(PREFIX + day, userId);
   try {
-    const raw = localStorage.getItem(PREFIX + day);
-    if (raw !== null) return clean(parseInt(raw, 10));
+    const raw = key && localStorage.getItem(key);
+    if (raw != null) return clean(parseInt(raw, 10));
   } catch {
     // Storage blocked — fall through to the in-memory count.
   }
-  return memory?.day === day ? memory.count : 0;
+  return memory?.userId === userId && memory.day === day ? memory.count : 0;
 }
 
-export function incrementReviewedToday(n = 1): number {
+export function incrementReviewedToday(userId: string | null | undefined, n = 1): number {
+  if (!userId) return 0;
   const day = todayKey();
-  const count = getReviewedToday() + clean(n);
-  memory = { day, count };
+  const key = scopedKey(PREFIX + day, userId);
+  const count = getReviewedToday(userId) + clean(n);
+  memory = { userId, day, count };
   try {
-    localStorage.setItem(PREFIX + day, String(count));
+    if (!key) return count;
+    localStorage.setItem(key, String(count));
     // Stored, so storage is authoritative again and the fallback would only
     // ever be a stale second answer to the same question.
     memory = null;
-    dropOtherDays(day);
+    sweep(userId, key);
   } catch {
     // Private mode or a full quota. The in-memory count above still holds, so
     // the ring is right for this session even though it won't survive a reload.
@@ -59,28 +84,41 @@ export function incrementReviewedToday(n = 1): number {
 }
 
 /**
- * Keep one key, not one per study day forever.
+ * Keep one count key per student, not one per study day forever.
  *
  * The key is date-stamped so the count resets by itself, which is neat — and
  * meant a daily student left 365 dead keys a year in a 5 MB store they share
  * with their Supabase session. Nothing reads yesterday's, so nothing keeps it.
+ *
+ * @param keep This student's key for today, the one key here that is still live.
  */
-function dropOtherDays(keep: string): void {
+function sweep(userId: string, keep: string): void {
+  const mine = SCOPE + userId;
   const stale: string[] = [];
   // Collect first: removing during the walk shifts every later index.
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k && k.startsWith(PREFIX) && k !== PREFIX + keep) stale.push(k);
+    if (!k || k === keep) continue;
+    const counter = k.startsWith(PREFIX);
+    if (!counter && !k.startsWith(MILESTONE_PREFIX)) continue;
+    // Another account's key is not ours to delete — that is the same bug as
+    // reading it, pointed the other way. Only this student's older days, and
+    // the unscoped keys left behind by the versions before this one.
+    if (!k.includes(SCOPE) || (counter && k.endsWith(mine))) stale.push(k);
   }
   for (const k of stale) localStorage.removeItem(k);
 }
 
-/** Returns true the first time a given milestone is seen, then false forever. */
-export function claimMilestoneOnce(streak: number): boolean {
+/**
+ * Returns true the first time this student sees a given milestone, then false
+ * forever. A milestone nobody can attribute to an account isn't claimed.
+ */
+export function claimMilestoneOnce(userId: string | null | undefined, streak: number): boolean {
+  const key = scopedKey(MILESTONE_PREFIX + streak, userId);
+  if (!key) return false;
   try {
-    const k = `stydra-milestone-${streak}`;
-    if (localStorage.getItem(k)) return false;
-    localStorage.setItem(k, "1");
+    if (localStorage.getItem(key)) return false;
+    localStorage.setItem(key, "1");
     return true;
   } catch {
     return false;

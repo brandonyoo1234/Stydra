@@ -72,7 +72,7 @@ export function ReviewSession({
       // Same sentence as the pack screen — the same thing went wrong.
       setWriteError(error ? t("pack.progressNotSaved") : null);
 
-      incrementReviewedToday(1);
+      incrementReviewedToday(userId);
       logStudySession(userId);
       setRatedCount((n) => n + 1);
       if (ease === "easy") setEasyCount((n) => n + 1);

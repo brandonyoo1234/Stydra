@@ -197,8 +197,12 @@ export default function Dashboard() {
       setStudiedDates(new Set(sessionsRes.rows.map((s) => s.studied_at)));
 
       // Daily progress + milestone celebration
-      setReviewedToday(getReviewedToday());
-      if (streakVal && STREAK_MILESTONES.includes(streakVal) && claimMilestoneOnce(streakVal)) {
+      // `userData.user.id` rather than the `userId` state: the state is set
+      // in this same pass and a stale read here would count the day against
+      // nobody. Both are the same account.
+      const me = userData.user.id;
+      setReviewedToday(getReviewedToday(me));
+      if (streakVal && STREAK_MILESTONES.includes(streakVal) && claimMilestoneOnce(me, streakVal)) {
         setMilestone(streakVal);
         setConfetti(true);
       }

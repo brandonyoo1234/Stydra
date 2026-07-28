@@ -145,7 +145,7 @@ export default function SignedInHome({
         setDueCount(buildReviewQueue(packs as QueuePack[], progressRes.rows, localDateKey()).length);
         setStudiedDates(new Set(sessionsRes.rows.map((s) => s.studied_at)));
         setStreak(streakVal ?? 0);
-        setReviewedToday(getReviewedToday());
+        setReviewedToday(getReviewedToday(userId));
       } catch (error) {
         // A dropped connection on the stats is not a reason to hide the app from
         // someone who is demonstrably signed in. This used to share a promise
@@ -362,7 +362,7 @@ export default function SignedInHome({
         </div>
 
         {/* Contextual upgrade nudge — engaged free users only, dismissible */}
-        <UpgradeNudge plan={plan} packsCount={packsCount} checkoutUrl={proCheckout} />
+        <UpgradeNudge plan={plan} packsCount={packsCount} checkoutUrl={proCheckout} userId={userId} />
 
         </div>{/* end left column */}
 

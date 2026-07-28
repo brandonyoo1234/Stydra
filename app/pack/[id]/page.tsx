@@ -719,7 +719,7 @@ function PackScreen({ id }: { id: string }) {
       return [...filtered, { card_index: cardIndex, ease, review_count: reviewCount, next_review: nextReview }];
     });
 
-    incrementReviewedToday(1);
+    incrementReviewedToday(userId);
   }
 
   // ── Exam date (set from pack page) ──────────────────────────────
