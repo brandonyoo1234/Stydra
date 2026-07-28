@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **140 commits ahead of
-`main`**, 279 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **141 commits ahead of
+`main`**, 281 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (825 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (837 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 140 commits are
+## What the 141 commits are
 
 Roughly, and in the order they landed:
 
@@ -127,6 +127,16 @@ Roughly, and in the order they landed:
   the one card in the toolkit that only a paying subscriber can see was the one
   card a keyboard tabbed straight past. It's a real `<button>` now, and a test
   checks every `onClick` in the app the same way rather than just this one.
+- **Taking a share link back** — sharing a pack wrote a `share_id` to its row,
+  and nothing in the app ever cleared one, so sharing was a one-way door: the
+  button flipped to "copy link" and the pack stayed readable by anyone holding
+  the URL for as long as it existed. A student who shared with one classmate
+  could not undo it after it was forwarded. There is a **Stop sharing** button
+  in the link banner now, and it only takes the banner down once the database
+  confirms the id is gone — a revoke that row-level security filtered out says
+  so rather than claiming the pack is private while the link still works. Share
+  ids are also minted from `crypto.getRandomValues` instead of `Math.random()`
+  now; they are the only thing standing between a pack and the internet.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -134,7 +144,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (825 tests, `npm test`) where there wasn't one.
+There is a test suite now (837 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -169,7 +179,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 140 commits sit on
+This is the gate everything else is behind. 141 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

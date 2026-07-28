@@ -16,6 +16,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { wroteNothing } from "@/lib/wrote";
+import { newShareId, writeShareId } from "@/lib/share-link";
 import { useSingleFlight } from "@/lib/single-flight";
 import { copyText, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
@@ -569,6 +570,7 @@ function PackScreen({ id }: { id: string }) {
   // looking and pastes whatever was in their clipboard before.
   const [copied, setCopied] = useState<CopyState>("idle");
   const [sharing, setSharing] = useState(false);
+  const [unsharing, setUnsharing] = useState(false);
   const [saving, setSaving] = useState(false);
   // One banner for "the database refused a write". Distinct from the study-plan
   // and generation errors because this one means the user's own edits or
@@ -824,24 +826,36 @@ function PackScreen({ id }: { id: string }) {
     if (!pack) return;
     setSharing(true);
     setWriteError(null);
-    const shareId = Math.random().toString(36).substring(2, 10);
+    const shareId = newShareId();
     try {
       // shareId is generated locally, so showing the URL without checking the
       // write handed out links to /share/<id> that nothing resolves — the
       // recipient saw "pack not found" and the sharer had no idea why.
-      const result = await supabase.from("packs")
-        .update({ share_id: shareId })
-        .eq("id", pack.id)
-        .select("id");
-      if (wroteNothing(result)) {
+      if (!(await writeShareId(supabase, pack.id, shareId))) {
         setWriteError(t("pack.shareFailed"));
         return;
       }
       setShareUrl(`${window.location.origin}/share/${shareId}`);
-    } catch {
-      setWriteError(t("pack.shareFailed"));
     } finally {
       setSharing(false);
+    }
+  }
+
+  /** Give the link back. See lib/share-link.ts for why the check matters. */
+  async function stopSharing() {
+    if (!pack) return;
+    setUnsharing(true);
+    setWriteError(null);
+    try {
+      // The banner comes down only once the row says the link is gone.
+      if (!(await writeShareId(supabase, pack.id, null))) {
+        setWriteError(t("pack.unshareFailed"));
+        return;
+      }
+      setShareUrl(null);
+      setCopied("idle");
+    } finally {
+      setUnsharing(false);
     }
   }
 
@@ -1098,6 +1112,21 @@ function PackScreen({ id }: { id: string }) {
               <div className="mb-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{t("pack.shareLink")}</p>
                 <p className="text-sm break-all" style={{ color: S.accent }}>{shareUrl}</p>
+                {/* Next to the link, because this is where the owner comes to
+                    look at it — and the moment they want it back is the moment
+                    they are looking at who they gave it to. Owner only: a
+                    collaborator's update matches no row anyway, so offering
+                    them the button would only produce a confusing failure. */}
+                {isOwner && (
+                  <>
+                    <button onClick={() => void stopSharing()} disabled={unsharing}
+                      className="mt-3 rounded-full px-3 py-1.5 text-xs font-medium transition disabled:opacity-50"
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      {unsharing ? t("common.loading") : t("pack.stopSharing")}
+                    </button>
+                    <p className="mt-2 text-xs" style={{ color: S.muted }}>{t("pack.stopSharingBlurb")}</p>
+                  </>
+                )}
               </div>
             )}
 
