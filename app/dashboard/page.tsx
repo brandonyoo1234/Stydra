@@ -149,7 +149,9 @@ export default function Dashboard() {
         // study_guide and key_concepts — the two biggest fields on the row —
         // for every pack, on a screen that never renders either.
         supabase.from("packs").select("id, title, created_at, flashcards").eq("user_id", uid).order("created_at", { ascending: false }),
-        supabase.from("exam_dates").select("*").eq("user_id", uid),
+        // Same reason as the packs read above: the countdown needs the date
+        // and the pack it belongs to, which is the whole ExamDate type.
+        supabase.from("exam_dates").select("pack_id, exam_date").eq("user_id", uid),
         // Paged: PostgREST caps a select at 1000 rows silently, and a student
         // with about seventeen full packs is already past that. The cut-off
         // rows read as "never studied", so every readiness bar under them was

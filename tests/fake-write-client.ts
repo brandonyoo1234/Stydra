@@ -13,6 +13,11 @@ export type Call = {
    *  update carries one, and which one is the difference between refusing a
    *  stale subscription event and applying it. */
   or: string[];
+  /** The columns a chained `.select()` asked for, when it was given any. A
+   *  write that asks for `*` back ships the whole row to the browser for the
+   *  sake of counting it, which is how a subscription id ends up in a page's
+   *  network response. */
+  columns?: string;
 };
 
 /**
@@ -62,15 +67,18 @@ export function fakeWriteClient(answers: Result[]) {
             call.or.push(filters);
             return chain;
           },
-          select: () => ({
-            ...chain,
-            single: () => Promise.resolve(
-              Array.isArray(settled.data)
-                ? { data: settled.data[0] ?? null, error: settled.error }
-                : settled,
-            ),
-            then: (res: (v: Result) => unknown) => Promise.resolve(settled).then(res),
-          }),
+          select: (columns?: string) => {
+            call.columns = columns;
+            return {
+              ...chain,
+              single: () => Promise.resolve(
+                Array.isArray(settled.data)
+                  ? { data: settled.data[0] ?? null, error: settled.error }
+                  : settled,
+              ),
+              then: (res: (v: Result) => unknown) => Promise.resolve(settled).then(res),
+            };
+          },
           then: (res: (v: Result) => unknown) => Promise.resolve(settled).then(res),
         };
         return chain;

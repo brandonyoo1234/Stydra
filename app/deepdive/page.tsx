@@ -82,7 +82,11 @@ export default function DeepDivePage() {
       // the study guide and key concepts for every pack the user owns.
       const { data: packsData, error: packsError } = await supabase.from("packs").select("id, title, flashcards")
         .eq("user_id", userData.user.id).order("created_at", { ascending: false });
-      const { data: divesData, error: divesError } = await supabase.from("deepdives").select("*")
+      // The four fields the mapping below reads. The list this builds is held
+      // in memory for the whole visit, so `*` kept every column the table has
+      // or later grows there too.
+      const { data: divesData, error: divesError } = await supabase.from("deepdives")
+        .select("id, title, content, pack_id")
         .eq("user_id", userData.user.id).order("created_at", { ascending: false });
 
       // supabase-js reports failure in `error` rather than by throwing, so both

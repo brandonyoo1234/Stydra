@@ -58,9 +58,14 @@ export default function ProfilePage() {
       setEmail(userData.user.email ?? "");
       setUserId(uid);
 
+      // The four fields this screen shows. `*` sent the browser the whole
+      // profile row, which is where the Lemon Squeezy columns live —
+      // plan_subscription_id, plan_updated_at, the customer id. None of them
+      // is rendered anywhere, and a subscription id sitting in a page's
+      // network response is a thing to hand out only on purpose.
       const { data: profiles, error: profileError } = await supabase
         .from("profiles")
-        .select("*")
+        .select("username, avatar_url, plan, customer_portal_url")
         .eq("user_id", uid)
         .order("created_at", { ascending: true });
 

@@ -56,9 +56,17 @@ export async function updateOrInsert(
     return onlyIf.reduce((acc, filter) => acc.or(filter), scoped);
   };
 
+  // Neither of the two updates here reads a row it gets back — both results
+  // are used for their length, to tell "the update matched something" from "it
+  // matched nothing". So they ask for the columns already being filtered on,
+  // which exist on the table by construction, rather than for `*`. profiles is
+  // the widest table this runs against and the one carrying the Lemon Squeezy
+  // subscription fields, and it is written on nearly every settings save.
+  const probe = Object.keys(match).join(", ") || "*";
+
   const { data: updated, error: updateError } = await aim(
     client.from(table).update(fields)
-  ).select("*");
+  ).select(probe);
 
   if (updateError) return { error: updateError, created: false, skipped: false };
   if (updated && updated.length > 0) return { error: null, created: false, skipped: false };
@@ -89,7 +97,7 @@ export async function updateOrInsert(
 
   const { data: retried, error: retryError } = await aim(
     client.from(table).update(fields)
-  ).select("*");
+  ).select(probe);
 
   if (retryError) return { error: retryError, created: false, skipped: false };
   // The row appeared between the read above and the insert. Whoever created it
