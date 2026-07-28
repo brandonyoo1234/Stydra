@@ -49,6 +49,15 @@ function Onboarding() {
         console.error("[onboarding] username lookup failed:", e);
       }
       setUserId(data.user.id);
+    }).catch((e) => {
+      // getUser() is a network round-trip, and nothing used to catch it losing.
+      // `userId` then stayed null for the life of the page, which the save below
+      // read as "no session" and the sample-pack button read as "not ready" —
+      // so one dropped request left the first screen of a new account looking
+      // fine and permanently unable to do either thing on it. Both now resolve
+      // the session for themselves, so the form standing is the right outcome
+      // and this only has to say what happened.
+      console.error("[onboarding] session lookup failed:", e);
     });
     // No cancel flag. The only thing after the await is a navigation, and a
     // flag that can drop it is how /claim used to strand a new account.
@@ -61,39 +70,63 @@ function Onboarding() {
     // `checkUsername` hands back what it validated so the two can't drift again.
     const { name, error: rule } = checkUsername(username);
     if (rule) { setError(t(`onboarding.${rule}`)); return; }
-    if (!userId) { setError(t("onboarding.saveFailed")); return; }
 
     setSaving(true);
     setError(null);
 
-    const { taken, error: checkError } = await isUsernameTaken(supabase, name);
-    if (checkError || taken) {
-      // A failed check isn't an available name. Saying so and letting them retry
-      // beats sending them into the app with no username at all.
-      setError(t(checkError ? "onboarding.saveFailed" : "onboarding.usernameTaken"));
-      setSaving(false);
-      return;
-    }
+    try {
+      // Not `userId`. That is filled by the effect above, one network round-trip
+      // after mount, and the input below is autoFocused — a student who types a
+      // name and presses Enter in the first second gets there first. The old
+      // guard answered that race with "couldn't save your username", which was
+      // a lie twice over: nothing had been tried, and pressing again a moment
+      // later worked. On the first screen of a brand-new account.
+      //
+      // getSession() reads local storage instead of the network, so it has
+      // already settled by the time a human can type, and a null from it means
+      // the session is genuinely gone rather than out of reach — the same
+      // reasoning, for the same reason, as app/upload/page.tsx.
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user?.id ?? userId ?? null;
+      if (!uid) { router.push("/auth"); return; }
+      // Step 2's sample-pack button is disabled until this lands.
+      if (uid !== userId) setUserId(uid);
 
-    // Not a bare upsert: with no conflict target that inserts a second profile
-    // row, and a duplicate profile row is what silently voids a subscription.
-    // The error used to be discarded too, so a failed write still advanced the
-    // user out of onboarding — and they arrived with no username, which is what
-    // the leaderboard and friend search look you up by.
-    const { error: saveError } = await saveProfile(supabase, userId, { username: name });
-    if (saveError) {
-      // Someone claimed the name between the check and the write.
-      setError(t(saveError.code === DUPLICATE_KEY ? "onboarding.usernameTaken" : "onboarding.saveFailed"));
-      setSaving(false);
-      return;
-    }
+      const { taken, error: checkError } = await isUsernameTaken(supabase, name);
+      if (checkError || taken) {
+        // A failed check isn't an available name. Saying so and letting them retry
+        // beats sending them into the app with no username at all.
+        setError(t(checkError ? "onboarding.saveFailed" : "onboarding.usernameTaken"));
+        return;
+      }
 
-    setSaving(false);
-    if (next) {
-      router.replace(next);
-      return;
+      // Not a bare upsert: with no conflict target that inserts a second profile
+      // row, and a duplicate profile row is what silently voids a subscription.
+      // The error used to be discarded too, so a failed write still advanced the
+      // user out of onboarding — and they arrived with no username, which is what
+      // the leaderboard and friend search look you up by.
+      const { error: saveError } = await saveProfile(supabase, uid, { username: name });
+      if (saveError) {
+        // Someone claimed the name between the check and the write.
+        setError(t(saveError.code === DUPLICATE_KEY ? "onboarding.usernameTaken" : "onboarding.saveFailed"));
+        return;
+      }
+
+      if (next) {
+        router.replace(next);
+        return;
+      }
+      setStep(2);
+    } catch (e) {
+      // Whatever the calls above don't hand back as a value — storage a browser
+      // refuses to read, a client that throws on a dead network. Every one of
+      // them used to leave `saving` true, and the button is disabled while it
+      // is: the screen stopped working and said nothing.
+      console.error("[onboarding] username save failed:", e);
+      setError(t("onboarding.saveFailed"));
+    } finally {
+      setSaving(false);
     }
-    setStep(2);
   }
 
   // Instant activation: create a complete, ready-made pack and drop the user

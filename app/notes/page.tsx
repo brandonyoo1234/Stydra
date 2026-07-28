@@ -116,6 +116,11 @@ export default function LiveNotesPage() {
           setRestored(true);
         }
       } catch {}
+    }).catch((e) => {
+      // A draft that can't be restored is bad enough without an unhandled
+      // rejection hiding why: this is the read that decides whether 50 minutes
+      // of lecture comes back after a refresh.
+      console.error("[notes] session lookup failed:", e);
     });
     return () => {
       cancelled = true;

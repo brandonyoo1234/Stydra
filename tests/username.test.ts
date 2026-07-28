@@ -232,8 +232,10 @@ test("both screens save the name the rules handed back", () => {
   for (const [screen, source] of [["onboarding", ONBOARDING], ["settings", SETTINGS]] as const) {
     assert.match(source, /const \{ name, error: rule \} = checkUsername\(/, screen);
     // Not the raw state: saving what was typed rather than what was checked is
-    // the exact bug both screens were fixed for once already.
-    assert.match(source, /saveProfile\(supabase, userId, \{ username: name \}\)/, screen);
+    // the exact bug both screens were fixed for once already. The id in the
+    // middle is deliberately loose — /onboarding resolves its own rather than
+    // reading the state, and tests/session-reads.test.ts is where that lives.
+    assert.match(source, /saveProfile\(supabase, \w+, \{ username: name \}\)/, screen);
     assert.doesNotMatch(source, /\.trim\(\)\.toLowerCase\(\)/, screen);
   }
 });

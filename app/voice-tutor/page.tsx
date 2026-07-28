@@ -312,6 +312,14 @@ function VoiceTutorInner() {
         return;
       }
       setPacks(coerceStoredPacks(packsData));
+    }).catch((e) => {
+      // Nothing used to catch this, and everything below the first await is a
+      // setState: a throw anywhere in it left the screen on its opening state
+      // with no plan, no packs and no way to ask again. `planFailed` is the one
+      // surface here that offers a retry, and "we couldn't check" is what
+      // actually happened.
+      console.error("[voice-tutor] session lookup failed:", e);
+      setPlanFailed(true);
     });
   }, [router, planKey]);
 

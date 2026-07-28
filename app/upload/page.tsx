@@ -134,6 +134,11 @@ function UploadForm() {
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       setUserId(data.user?.id ?? null);
+    }).catch((e) => {
+      // Only a cache: the generate path re-resolves the session for itself
+      // before it writes anything (see the note further down about getSession
+      // over getUser), so losing this costs nothing but a line in the log.
+      console.error("[upload] session lookup failed:", e);
     });
     // Pre-fill sample notes when arriving from onboarding's "try a sample" path.
     try {
