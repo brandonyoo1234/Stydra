@@ -1,6 +1,8 @@
 import crypto from "crypto";
 
 import { anthropicFetch, AI_DEADLINE_MS } from "./ai-error";
+import { loadDictionary, translate } from "./i18n";
+import { DEFAULT_LOCALE, LOCALE_ENGLISH_NAMES, type Locale } from "./i18n/config";
 
 /**
  * Retention re-engagement helpers.
@@ -14,6 +16,13 @@ import { anthropicFetch, AI_DEADLINE_MS } from "./ai-error";
  *
  * Everything degrades safely: no RESEND_API_KEY ⇒ dry-run (nothing sends);
  * no ANTHROPIC_API_KEY ⇒ templated subject instead of an AI-personalized one.
+ *
+ * All of the copy comes from the `email` namespace of the dictionaries. It used
+ * to be written inline, in English, for everyone — in a product that ships in
+ * nine languages and was built for a Sinhala-speaking audience. Someone who
+ * picked their language on every screen in the app got the one message that
+ * actually leaves the product in a language they may not read, and its whole
+ * job is to bring them back.
  */
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://stydra.xyz";
@@ -23,7 +32,22 @@ export type ReminderCtx = {
   due: number;
   streak: number;
   username?: string | null;
+  /** The student's own language, from profiles.language. */
+  locale: Locale;
 };
+
+/**
+ * Copy for this reminder, in the student's language.
+ *
+ * Loading is done here rather than left to the caller. `translate` falls back
+ * to English per key when a dictionary isn't in memory, so forgetting to load
+ * one produces a perfectly ordinary English email and no error anywhere — the
+ * exact failure this module is being changed to stop.
+ */
+export async function copyFor(locale: Locale): Promise<(key: string, vars?: Record<string, string | number>) => string> {
+  await loadDictionary(locale);
+  return (key, vars) => translate(locale, `email.${key}`, vars);
+}
 
 // ── Unsubscribe tokens ────────────────────────────────────────────────────
 // Signed so the one-click unsubscribe link can't be forged. Reuses CRON_SECRET
@@ -55,19 +79,32 @@ export function verifyUnsubToken(token: string): string | null {
 }
 
 // ── Subject line (AI-personalized, with a safe fallback) ───────────────────
-function fallbackSubject({ due, streak }: ReminderCtx): string {
-  const pool = streak >= 2
-    ? [
-        `🔥 Don't break your ${streak}-day streak — ${due} cards due`,
-        `${due} cards standing between you and a ${streak + 1}-day streak`,
-        `Your ${streak}-day streak needs ${due} quick reviews today`,
-      ]
-    : [
-        `${due} cards are due — 5 minutes to lock them in`,
-        `You'll forget these ${due} cards unless you review today`,
-        `${due} cards ready for review on Stydra`,
-      ];
-  return pool[Math.floor(Math.random() * pool.length)];
+
+/**
+ * A mail header is a single line.
+ *
+ * This string is model output and it goes straight into the Subject of an
+ * email. Resend takes it as JSON so a newline can't smuggle in a Bcc, but it
+ * can still produce a subject that renders as a fragment with the rest missing.
+ * One line, no stray quotes, no leading whitespace.
+ */
+export function cleanSubject(raw: string): string {
+  return raw
+    .replace(/[\r\n\t\u2028\u2029]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^["'\s]+|["'\s]+$/g, "");
+}
+
+/** Three per case, picked at random so the same nudge isn't in the inbox daily. */
+const SUBJECT_KEYS = {
+  streak: ["subjectStreak", "subjectStreakNext", "subjectStreakShort"],
+  plain: ["subjectDue", "subjectForget", "subjectReady"],
+} as const;
+
+function fallbackSubject(ctx: ReminderCtx, t: (key: string, vars?: Record<string, string | number>) => string): string {
+  const pool = ctx.streak >= 2 ? SUBJECT_KEYS.streak : SUBJECT_KEYS.plain;
+  const key = pool[Math.floor(Math.random() * pool.length)];
+  return t(key, { due: ctx.due, streak: ctx.streak, next: ctx.streak + 1 });
 }
 
 /**
@@ -75,8 +112,10 @@ function fallbackSubject({ due, streak }: ReminderCtx): string {
  * Falls back to a templated subject on any error or when no key is set.
  */
 export async function buildSubject(ctx: ReminderCtx): Promise<string> {
+  const t = await copyFor(ctx.locale);
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key || process.env.REMINDERS_AI === "0") return fallbackSubject(ctx);
+  if (!key || process.env.REMINDERS_AI === "0") return fallbackSubject(ctx, t);
+  const language = LOCALE_ENGLISH_NAMES[ctx.locale] ?? LOCALE_ENGLISH_NAMES[DEFAULT_LOCALE];
   try {
     const res = await anthropicFetch("reminders", {
       method: "POST",
@@ -92,33 +131,43 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
           {
             role: "user",
             content:
-              `Write ONE email subject line (max 55 chars) nudging a student to review their spaced-repetition flashcards on a study app called Stydra. ` +
+              `Write ONE email subject line (max 55 characters) nudging a student to review their spaced-repetition flashcards on a study app called Stydra. ` +
               `They have ${ctx.due} cards due today and a ${ctx.streak}-day study streak. ` +
               `Casual, a little funny, create urgency about forgetting or losing the streak. ` +
-              `At most one emoji. Return ONLY the subject line, no quotes.`,
+              `At most one emoji. Return ONLY the subject line, on one line, no quotes. ` +
+              // The student picked this language in the app. A perfect English
+              // subject on a Sinhala account is worse than the template.
+              `Write it in ${language}.`,
           },
         ],
       }),
     }, AI_DEADLINE_MS);
-    if (!res.ok) return fallbackSubject(ctx);
+    if (!res.ok) return fallbackSubject(ctx, t);
     const data = await res.json();
-    const text = (data?.content?.[0]?.text || "").trim().replace(/^["']|["']$/g, "");
-    if (!text || text.length > 80) return fallbackSubject(ctx);
+    const text = cleanSubject(String(data?.content?.[0]?.text ?? ""));
+    if (!text || text.length > 80) return fallbackSubject(ctx, t);
     return text;
   } catch {
-    return fallbackSubject(ctx);
+    return fallbackSubject(ctx, t);
   }
 }
 
 // ── Email body ─────────────────────────────────────────────────────────────
-function emailHtml(ctx: ReminderCtx, unsubToken: string): string {
-  const name = ctx.username ? `, ${escapeHtml(ctx.username)}` : "";
+type Translate = (key: string, vars?: Record<string, string | number>) => string;
+
+export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): string {
   const unsubUrl = `${APP_URL}/api/reminders/unsubscribe?token=${unsubToken}`;
   const studyUrl = `${APP_URL}/dashboard`;
-  const streakLine = ctx.streak >= 2
-    ? `<p style="margin:0 0 20px;color:#a1a1aa;font-size:15px;line-height:1.5">You're on a <b style="color:#10B981">${ctx.streak}-day streak</b> — clear today's cards to keep it alive.</p>`
-    : `<p style="margin:0 0 20px;color:#a1a1aa;font-size:15px;line-height:1.5">Review them now while they're still fresh — that's the whole point of spaced repetition.</p>`;
-  return `<!doctype html><html><body style="margin:0;background:#0a0a0a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  // The dictionary string is ours; the username is not. Escape the value going
+  // in, not the sentence coming out, or the markup below gets escaped with it.
+  const greeting = ctx.username
+    ? `<p style="margin:0 0 4px;color:#a1a1aa;font-size:15px">${t("greeting", { name: escapeHtml(ctx.username) })}</p>`
+    : "";
+  const dueLabel = escapeHtml(ctx.due === 1 ? t("cardDue") : t("cardsDue"));
+  const line = ctx.streak >= 2
+    ? t("streakLine", { streak: `<b style="color:#10B981">${ctx.streak}</b>` })
+    : t("freshLine");
+  return `<!doctype html><html lang="${ctx.locale}"><body style="margin:0;background:#0a0a0a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a;padding:32px 16px">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px;background:#111113;border:1px solid #26262b;border-radius:16px;overflow:hidden">
@@ -126,21 +175,42 @@ function emailHtml(ctx: ReminderCtx, unsubToken: string): string {
           <div style="font-size:20px;font-weight:700;color:#fff;letter-spacing:-0.02em">Stydra</div>
         </td></tr>
         <tr><td style="padding:8px 32px 0">
+          ${greeting}
           <div style="font-size:44px;font-weight:800;color:#10B981;letter-spacing:-0.03em">${ctx.due}</div>
-          <div style="font-size:16px;font-weight:600;color:#fff;margin:2px 0 16px">card${ctx.due === 1 ? "" : "s"} due today${name}</div>
-          ${streakLine}
+          <div style="font-size:16px;font-weight:600;color:#fff;margin:2px 0 16px">${dueLabel}</div>
+          <p style="margin:0 0 20px;color:#a1a1aa;font-size:15px;line-height:1.5">${line}</p>
         </td></tr>
         <tr><td style="padding:4px 32px 32px">
-          <a href="${studyUrl}" style="display:inline-block;background:#10B981;color:#04120c;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px">Study now →</a>
+          <a href="${studyUrl}" style="display:inline-block;background:#10B981;color:#04120c;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px">${escapeHtml(t("cta"))}</a>
         </td></tr>
         <tr><td style="padding:16px 32px 28px;border-top:1px solid #1e1e22">
-          <p style="margin:0;color:#5b5b63;font-size:12px;line-height:1.5">You get these because you have reviews waiting on Stydra.
-            <a href="${unsubUrl}" style="color:#7a7a83;text-decoration:underline">Turn off reminders</a>.</p>
+          <p style="margin:0;color:#5b5b63;font-size:12px;line-height:1.5">${escapeHtml(t("why"))}
+            <a href="${unsubUrl}" style="color:#7a7a83;text-decoration:underline">${escapeHtml(t("unsubscribe"))}</a>.</p>
         </td></tr>
       </table>
     </td></tr>
   </table>
   </body></html>`;
+}
+
+/**
+ * The same message as plain text.
+ *
+ * Not decoration: Gmail and Yahoo score a bulk sender partly on whether its
+ * mail is a proper multipart message, and an HTML-only body is one of the
+ * cheapest ways to land in Promotions or worse. It's also what someone reading
+ * on a watch, a screen reader, or a client with images off actually gets.
+ */
+export function emailText(ctx: ReminderCtx, unsubToken: string, t: Translate): string {
+  const unsubUrl = `${APP_URL}/api/reminders/unsubscribe?token=${unsubToken}`;
+  const lines: string[] = [];
+  if (ctx.username) lines.push(t("greeting", { name: ctx.username }), "");
+  lines.push(`${ctx.due} ${ctx.due === 1 ? t("cardDue") : t("cardsDue")}`);
+  lines.push(ctx.streak >= 2 ? t("streakLine", { streak: ctx.streak }) : t("freshLine"));
+  // The arrow is a button affordance; in text it's just a stray character.
+  lines.push("", `${t("cta").replace(/\s*→\s*$/, "")}: ${APP_URL}/dashboard`);
+  lines.push("", "—", `${t("why")} ${t("unsubscribe")}: ${unsubUrl}`);
+  return lines.join("\n");
 }
 
 function escapeHtml(s: string): string {
@@ -157,8 +227,10 @@ export type SendArgs = ReminderCtx & { to: string; userId: string; subject: stri
 export async function sendReminderEmail(args: SendArgs): Promise<string> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return "dry-run";
+  const t = await copyFor(args.locale);
   const token = makeUnsubToken(args.userId);
-  const html = emailHtml(args, token);
+  const html = emailHtml(args, token, t);
+  const text = emailText(args, token, t);
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -168,6 +240,7 @@ export async function sendReminderEmail(args: SendArgs): Promise<string> {
         to: args.to,
         subject: args.subject,
         html,
+        text,
         // Gmail and Yahoo require bulk senders to offer one-click unsubscribe,
         // and both weigh it when deciding what lands in spam. Without these,
         // the whole re-engagement feature quietly stops reaching anyone. The

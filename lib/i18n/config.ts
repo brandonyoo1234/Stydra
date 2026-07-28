@@ -19,6 +19,22 @@ export const LOCALE_NAMES: Record<Locale, string> = {
   si: "සිංහල",
 };
 
+// The same languages named in English, for prompts. The AI-written reminder
+// subject has to be told which language to write in, and the endonyms above
+// are the wrong tool: "සිංහල" inside an English instruction is asking a model
+// to infer from a script sample when the language has a plain name.
+export const LOCALE_ENGLISH_NAMES: Record<Locale, string> = {
+  en: "English",
+  es: "Spanish",
+  fr: "French",
+  pt: "Brazilian Portuguese",
+  de: "German",
+  hi: "Hindi",
+  zh: "Simplified Chinese",
+  ja: "Japanese",
+  si: "Sinhala",
+};
+
 // Short flag/emblem — no longer shown in the selector, kept for reference.
 export const LOCALE_FLAGS: Record<Locale, string> = {
   en: "🇬🇧",

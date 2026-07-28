@@ -1192,6 +1192,23 @@ const si: Dictionary = {
     ember: "ගිනිදැල්",
     arctic: "ආක්ටික්",
   },
+  // The retention email — see lib/reminders.ts.
+  email: {
+    subjectStreak: "🔥 ඔබේ දින {streak} අඛණ්ඩතාව බිඳ ගන්න එපා — කාඩ්පත් {due}ක් ඉතිරියි",
+    subjectStreakNext: "දින {next} අඛණ්ඩතාවට තව කාඩ්පත් {due}ක් විතරයි",
+    subjectStreakShort: "ඔබේ දින {streak} අඛණ්ඩතාවට අද කාඩ්පත් {due}ක් අවශ්‍යයි",
+    subjectDue: "කාඩ්පත් {due}ක් ඉතිරියි — මිනිත්තු පහකින් හිතේ තියාගන්න",
+    subjectForget: "අද පුනරීක්ෂණය නොකළොත් මේ කාඩ්පත් {due} අමතක වෙනවා",
+    subjectReady: "Stydra හි කාඩ්පත් {due}ක් පුනරීක්ෂණයට සූදානම්",
+    greeting: "ආයුබෝවන් {name},",
+    cardsDue: "කාඩ්පත් අද පුනරීක්ෂණයට",
+    cardDue: "කාඩ්පත අද පුනරීක්ෂණයට",
+    streakLine: "ඔබ දින {streak}ක් අඛණ්ඩව ඉගෙන ගනිමින් සිටිනවා — අද කාඩ්පත් ඉවර කර එය රැක ගන්න.",
+    freshLine: "මතකය අලුත් තියෙද්දීම පුනරීක්ෂණය කරන්න. පරතර පුනරාවර්තනයේ අරමුණ එයයි.",
+    cta: "දැන් ඉගෙන ගන්න →",
+    why: "Stydra හි ඔබට පුනරීක්ෂණ ඉතිරි වී ඇති නිසා මෙය ලැබේ.",
+    unsubscribe: "සිහිකැඳවීම් අක්‍රිය කරන්න",
+  },
 };
 
 export default si;

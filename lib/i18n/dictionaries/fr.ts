@@ -1192,6 +1192,23 @@ const fr: Dictionary = {
     ember: "Braise",
     arctic: "Arctique",
   },
+  // The retention email — see lib/reminders.ts.
+  email: {
+    subjectStreak: "🔥 Ne casse pas ta série de {streak} jours — {due} cartes à revoir",
+    subjectStreakNext: "{due} cartes te séparent d'une série de {next} jours",
+    subjectStreakShort: "Ta série de {streak} jours attend {due} révisions rapides",
+    subjectDue: "{due} cartes à revoir — cinq minutes pour les ancrer",
+    subjectForget: "Tu oublieras ces {due} cartes si tu ne révises pas aujourd'hui",
+    subjectReady: "{due} cartes prêtes à être révisées sur Stydra",
+    greeting: "Bonjour {name},",
+    cardsDue: "cartes à revoir aujourd'hui",
+    cardDue: "carte à revoir aujourd'hui",
+    streakLine: "Tu es sur une série de {streak} jours — termine les cartes du jour pour la garder.",
+    freshLine: "Révise-les tant qu'elles sont fraîches. C'est tout l'intérêt de la répétition espacée.",
+    cta: "Étudier maintenant →",
+    why: "Tu reçois ce message parce que des révisions t'attendent sur Stydra.",
+    unsubscribe: "Désactiver les rappels",
+  },
 };
 
 export default fr;

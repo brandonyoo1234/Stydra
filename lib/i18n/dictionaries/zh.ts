@@ -1192,6 +1192,23 @@ const zh: Dictionary = {
     ember: "余烬",
     arctic: "极地",
   },
+  // The retention email — see lib/reminders.ts.
+  email: {
+    subjectStreak: "🔥 别断了 {streak} 天连续记录 —— 还有 {due} 张卡片",
+    subjectStreakNext: "只差 {due} 张卡片，就是 {next} 天连续记录",
+    subjectStreakShort: "{streak} 天连续记录就差今天这 {due} 张卡片",
+    subjectDue: "{due} 张卡片到期了 —— 五分钟就能记牢",
+    subjectForget: "今天不复习，这 {due} 张卡片就忘了",
+    subjectReady: "Stydra 上有 {due} 张卡片等你复习",
+    greeting: "{name}，你好：",
+    cardsDue: "张卡片今天到期",
+    cardDue: "张卡片今天到期",
+    streakLine: "你已经连续学习 {streak} 天了 —— 做完今天的卡片就能保住。",
+    freshLine: "趁记忆还新鲜赶紧复习。间隔重复的意义正在于此。",
+    cta: "立即学习 →",
+    why: "你收到这封邮件，是因为 Stydra 上还有复习等着你。",
+    unsubscribe: "关闭提醒",
+  },
 };
 
 export default zh;

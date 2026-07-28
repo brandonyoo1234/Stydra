@@ -3,6 +3,7 @@ import { adminClient } from "@/lib/supabase-admin";
 import { localDateKey, streakFromDays } from "@/lib/dates";
 import { fetchAllRows } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
+import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
 
 /**
@@ -125,10 +126,11 @@ export async function GET(req: Request) {
     username?: string;
     reminders_enabled?: boolean;
     last_reminder_sent?: string;
+    language?: string;
   }>((from, to) =>
     admin
       .from("profiles")
-      .select("user_id, username, reminders_enabled, last_reminder_sent")
+      .select("user_id, username, reminders_enabled, last_reminder_sent, language")
       .range(from, to)
   );
   const pmap = new Map(profiles.map((p) => [p.user_id, p]));
@@ -153,13 +155,14 @@ export async function GET(req: Request) {
     errors: [] as string[],
   };
   // In dry-run, list who would be contacted (no PII beyond first email char).
-  const wouldEmail: { user: string; due: number; streak: number; subject: string }[] = [];
+  const wouldEmail: { user: string; due: number; streak: number; locale: string; subject: string }[] = [];
 
   for (const u of users) {
     const prof = (pmap.get(u.id) || {}) as {
       username?: string;
       reminders_enabled?: boolean;
       last_reminder_sent?: string;
+      language?: string;
     };
     if (prof.reminders_enabled === false) {
       stats.skippedOptOut++;
@@ -182,14 +185,18 @@ export async function GET(req: Request) {
     stats.withDue++;
 
     const streak = streaks.get(u.id) ?? 0;
-    const subject = await buildSubject({ due: dueToday, streak, username: prof.username });
+    // The one message that leaves the product, in the language the student
+    // chose inside it. profiles.language is free-form text, so anything we
+    // don't have a dictionary for falls back to English rather than throwing.
+    const locale = isLocale(prof.language) ? prof.language : DEFAULT_LOCALE;
+    const subject = await buildSubject({ due: dueToday, streak, username: prof.username, locale });
 
     if (dryRun) {
-      wouldEmail.push({ user: u.id.slice(0, 8), due: dueToday, streak, subject });
+      wouldEmail.push({ user: u.id.slice(0, 8), due: dueToday, streak, locale, subject });
       continue;
     }
 
-    const result = await sendReminderEmail({ to: u.email, userId: u.id, username: prof.username, due: dueToday, streak, subject });
+    const result = await sendReminderEmail({ to: u.email, userId: u.id, username: prof.username, due: dueToday, streak, locale, subject });
     if (result === "sent") {
       stats.sent++;
       // saveProfile, not a bare update: an UPDATE matching no rows is not an

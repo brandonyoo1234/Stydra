@@ -1192,6 +1192,23 @@ const hi: Dictionary = {
     ember: "अंगारा",
     arctic: "आर्कटिक",
   },
+  // The retention email — see lib/reminders.ts.
+  email: {
+    subjectStreak: "🔥 अपनी {streak} दिन की लय मत तोड़िए — {due} कार्ड बाकी हैं",
+    subjectStreakNext: "{next} दिन की लय से आप बस {due} कार्ड दूर हैं",
+    subjectStreakShort: "आपकी {streak} दिन की लय के लिए आज {due} त्वरित रिवीज़न चाहिए",
+    subjectDue: "{due} कार्ड बाकी हैं — पाँच मिनट में पक्के कर लीजिए",
+    subjectForget: "आज रिवीज़न नहीं किया तो ये {due} कार्ड भूल जाएँगे",
+    subjectReady: "Stydra पर {due} कार्ड रिवीज़न के लिए तैयार हैं",
+    greeting: "नमस्ते {name},",
+    cardsDue: "कार्ड आज बाकी हैं",
+    cardDue: "कार्ड आज बाकी है",
+    streakLine: "आपकी {streak} दिन की लय चल रही है — आज के कार्ड पूरे कीजिए और इसे बनाए रखिए।",
+    freshLine: "अभी दोहरा लीजिए, जब तक याद ताज़ा है। स्पेस्ड रिपिटिशन का पूरा मतलब यही है।",
+    cta: "अभी पढ़ें →",
+    why: "यह मेल इसलिए आया क्योंकि Stydra पर आपके रिवीज़न बाकी हैं।",
+    unsubscribe: "रिमाइंडर बंद करें",
+  },
 };
 
 export default hi;

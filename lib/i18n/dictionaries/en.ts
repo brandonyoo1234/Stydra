@@ -1262,6 +1262,33 @@ const en = {
       honestCta: "Try it free — no account",
     },
   },
+  /**
+   * The retention email — lib/reminders.ts.
+   *
+   * The only copy in this app that leaves the product and arrives somewhere
+   * else. It was English for everyone, in a product that ships in nine
+   * languages and was built for a Sinhala-speaking audience, and it is the
+   * message whose entire job is to bring someone back.
+   *
+   * Subjects come in threes and one is picked at random, so the same nudge
+   * doesn't land in the same inbox every morning.
+   */
+  email: {
+    subjectStreak: "🔥 Don't break your {streak}-day streak — {due} cards due",
+    subjectStreakNext: "{due} cards between you and a {next}-day streak",
+    subjectStreakShort: "Your {streak}-day streak needs {due} quick reviews today",
+    subjectDue: "{due} cards are due — five minutes to lock them in",
+    subjectForget: "You'll forget these {due} cards unless you review today",
+    subjectReady: "{due} cards ready for review on Stydra",
+    greeting: "Hi {name},",
+    cardsDue: "cards due today",
+    cardDue: "card due today",
+    streakLine: "You're on a {streak}-day streak — clear today's cards to keep it alive.",
+    freshLine: "Review them now while they're still fresh. That's the whole point of spaced repetition.",
+    cta: "Study now →",
+    why: "You get these because you have reviews waiting on Stydra.",
+    unsubscribe: "Turn off reminders",
+  },
 } as const;
 
 export default en;

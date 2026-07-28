@@ -1,0 +1,237 @@
+/**
+ * The retention email — the one message that leaves the product.
+ *
+ * It was written inline in English for everyone, in an app that ships in nine
+ * languages and was built for a Sinhala-speaking audience: someone who chose
+ * their language on every screen got the re-engagement nudge in a language
+ * they may not read, and bringing them back is its entire job.
+ *
+ * The failure mode these cover is silent in every direction. `translate` falls
+ * back to English per key, so a locale whose dictionary was never loaded sends
+ * a perfectly ordinary English email and logs nothing. A cron that forgets to
+ * select `profiles.language` does the same. And a subject line is model output
+ * going straight into a mail header.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import {
+  buildSubject,
+  cleanSubject,
+  copyFor,
+  emailHtml,
+  emailText,
+  type ReminderCtx,
+} from "../lib/reminders";
+import { LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from "../lib/i18n/config";
+import en from "../lib/i18n/dictionaries/en";
+
+const ROOT = join(import.meta.dirname, "..");
+
+/** No API key ⇒ no network; the templated subject is what we're asserting on. */
+process.env.REMINDERS_AI = "0";
+delete process.env.ANTHROPIC_API_KEY;
+
+function ctx(over: Partial<ReminderCtx> = {}): ReminderCtx {
+  return { due: 12, streak: 0, username: "Nimal", locale: "en", ...over };
+}
+
+// ── The subject is a mail header ───────────────────────────────────────────
+
+test("cleanSubject folds a multi-line answer onto one line", () => {
+  assert.equal(cleanSubject("Line one\nLine two"), "Line one Line two");
+  assert.equal(cleanSubject("a\r\nb\tc d"), "a b c d");
+});
+
+test("cleanSubject strips the quotes a model wraps its answer in", () => {
+  assert.equal(cleanSubject('"12 cards are waiting"'), "12 cards are waiting");
+  assert.equal(cleanSubject("  'Don't lose the streak'  "), "Don't lose the streak");
+});
+
+test("cleanSubject leaves an apostrophe inside the sentence alone", () => {
+  assert.equal(cleanSubject("You'll forget these"), "You'll forget these");
+});
+
+test("cleanSubject collapses runs of whitespace", () => {
+  assert.equal(cleanSubject("12   cards    due"), "12 cards due");
+});
+
+test("cleanSubject survives an empty answer", () => {
+  assert.equal(cleanSubject(""), "");
+  assert.equal(cleanSubject('""'), "");
+});
+
+// ── The fallback subject speaks the student's language ─────────────────────
+
+test("the templated subject is localised for every locale", async () => {
+  // Rendered, not the raw templates: substituting {due} is exactly what makes
+  // an English subject stop looking like the English string it came from.
+  const t = await copyFor("en");
+  const vars = { due: 12, streak: 6, next: 7 };
+  const english = new Set(
+    Object.keys(en.email)
+      .filter((k) => k.startsWith("subject"))
+      .map((k) => t(k, vars)),
+  );
+  for (const locale of LOCALES) {
+    const subject = await buildSubject(ctx({ locale, due: 12, streak: 6 }));
+    assert.ok(subject.length > 0, `${locale}: empty subject`);
+    assert.ok(!subject.includes("{"), `${locale}: unrendered placeholder in ${subject}`);
+    assert.ok(!subject.includes("email."), `${locale}: raw key leaked as ${subject}`);
+    if (locale === "en") assert.ok(english.has(subject), `en: ${subject}`);
+    else assert.ok(!english.has(subject), `${locale}: got the English subject "${subject}"`);
+  }
+});
+
+test("the streak subjects render both the streak and the one after it", async () => {
+  const t = await copyFor("en");
+  const rendered = ["subjectStreak", "subjectStreakNext", "subjectStreakShort"].map((k) =>
+    t(k, { due: 3, streak: 6, next: 7 }),
+  );
+  for (const s of rendered) assert.ok(!s.includes("{"), s);
+  assert.ok(rendered.some((s) => s.includes("7")), "no subject mentions the next streak day");
+});
+
+test("a student with no streak is never offered one they don't have", async () => {
+  const t = await copyFor("en");
+  const plain = new Set(
+    ["subjectDue", "subjectForget", "subjectReady"].map((k) => t(k, { due: 4 })),
+  );
+  const seen = new Set<string>();
+  // Random pick of three, so run it enough times to see all three and nothing else.
+  for (let i = 0; i < 60; i++) {
+    const subject = await buildSubject(ctx({ streak: 0, due: 4 }));
+    assert.ok(plain.has(subject), `offered a streak to someone without one: ${subject}`);
+    seen.add(subject);
+  }
+  assert.equal(seen.size, 3, "the same nudge lands in the inbox every day");
+});
+
+// ── The body ───────────────────────────────────────────────────────────────
+
+test("the HTML declares the language it is written in", async () => {
+  for (const locale of LOCALES) {
+    const t = await copyFor(locale);
+    const html = emailHtml(ctx({ locale }), "tok", t);
+    assert.ok(html.includes(`<html lang="${locale}">`), `${locale}: missing lang attribute`);
+  }
+});
+
+test("no locale leaves an unrendered placeholder in the body", async () => {
+  for (const locale of LOCALES) {
+    const t = await copyFor(locale);
+    for (const streak of [0, 5]) {
+      for (const due of [1, 12]) {
+        const args = ctx({ locale, streak, due });
+        const html = emailHtml(args, "tok", t);
+        const text = emailText(args, "tok", t);
+        assert.ok(!/\{\w+\}/.test(html), `${locale}/${streak}/${due}: placeholder in html`);
+        assert.ok(!/\{\w+\}/.test(text), `${locale}/${streak}/${due}: placeholder in text`);
+        assert.ok(!text.includes("email."), `${locale}: raw key in text`);
+      }
+    }
+  }
+});
+
+test("the body is translated, not just the subject", async () => {
+  const t = await copyFor("si");
+  const text = emailText(ctx({ locale: "si" }), "tok", t);
+  assert.ok(!text.includes(en.email.why), "the English footer survived into Sinhala");
+  assert.ok(!text.includes("cards due today"), "the English count label survived");
+  assert.ok(/[඀-෿]/.test(text), "no Sinhala anywhere in the Sinhala email");
+});
+
+test("one card is singular, twelve are plural", async () => {
+  const t = await copyFor("en");
+  assert.ok(emailHtml(ctx({ due: 1 }), "tok", t).includes(en.email.cardDue));
+  assert.ok(emailHtml(ctx({ due: 12 }), "tok", t).includes(en.email.cardsDue));
+});
+
+test("a streak is mentioned only when there is one", async () => {
+  const t = await copyFor("en");
+  const withStreak = emailHtml(ctx({ streak: 9 }), "tok", t);
+  const without = emailHtml(ctx({ streak: 1 }), "tok", t);
+  assert.ok(withStreak.includes(">9</b>"), "the streak count is not in the body");
+  assert.ok(without.includes(en.email.freshLine), "no streak, so no streak line");
+  assert.ok(!without.includes("<b style"), "a streak was styled into a streakless email");
+});
+
+test("the username is escaped into the HTML and left alone in the text", async () => {
+  const t = await copyFor("en");
+  const args = ctx({ username: '<script>alert("x")</script>' });
+  const html = emailHtml(args, "tok", t);
+  assert.ok(!html.includes("<script>"), "the username went into the markup unescaped");
+  assert.ok(html.includes("&lt;script&gt;"), "the username is missing from the greeting");
+  assert.ok(emailText(args, "tok", t).includes('<script>alert("x")</script>'));
+});
+
+test("the greeting is skipped for a student with no username", async () => {
+  const t = await copyFor("en");
+  const args = ctx({ username: null });
+  assert.ok(!emailHtml(args, "tok", t).includes("Hi "), "greeted a nameless student");
+  assert.ok(!emailText(args, "tok", t).includes("Hi "));
+});
+
+test("both parts carry the unsubscribe link", async () => {
+  const t = await copyFor("en");
+  const args = ctx();
+  const url = "/api/reminders/unsubscribe?token=tok";
+  assert.ok(emailHtml(args, "tok", t).includes(url), "no unsubscribe link in the HTML");
+  assert.ok(emailText(args, "tok", t).includes(url), "no unsubscribe link in the text");
+});
+
+test("the plain-text part is actually plain text", async () => {
+  const t = await copyFor("en");
+  const text = emailText(ctx({ streak: 4 }), "tok", t);
+  assert.ok(!/<[a-z/][^>]*>/i.test(text), `markup in the text part: ${text}`);
+  assert.ok(!text.includes("→"), "the button arrow was carried into the text part");
+  assert.ok(text.includes("12"), "the due count is missing");
+  assert.ok(text.includes("/dashboard"), "nothing to click");
+});
+
+test("the send helper puts a text part in the Resend payload", () => {
+  const src = readFileSync(join(ROOT, "lib", "reminders.ts"), "utf8");
+  const payload = src.slice(src.indexOf("api.resend.com"));
+  assert.match(payload, /\bhtml,/, "no html part");
+  assert.match(payload, /\btext,/, "html-only mail is scored as bulk by Gmail and Yahoo");
+});
+
+// ── The plumbing that makes any of it reach a real inbox ───────────────────
+
+test("every locale has an English name to put in the prompt", () => {
+  for (const locale of LOCALES) {
+    const name = LOCALE_ENGLISH_NAMES[locale as Locale];
+    assert.ok(name && /^[A-Za-z ]+$/.test(name), `${locale}: ${name}`);
+  }
+  assert.equal(Object.keys(LOCALE_ENGLISH_NAMES).length, LOCALES.length);
+});
+
+test("the subject prompt names the language to write in", () => {
+  const src = readFileSync(join(ROOT, "lib", "reminders.ts"), "utf8");
+  assert.match(src, /Write it in \$\{language\}/, "the model is never told the language");
+  assert.match(src, /LOCALE_ENGLISH_NAMES\[ctx\.locale\]/);
+});
+
+test("the cron reads the student's language and passes it on", () => {
+  const src = readFileSync(join(ROOT, "app", "api", "cron", "reminders", "route.ts"), "utf8");
+  const selects = src.match(/\.select\("user_id,[^"]*"\)/g) ?? [];
+  assert.ok(
+    selects.some((s) => s.includes("language")),
+    `profiles.language is never read: ${selects.join(" ")}`,
+  );
+  assert.match(src, /const locale = isLocale\(prof\.language\)/, "language is not read per student");
+  // Shorthand, so `locale: DEFAULT_LOCALE` — passing a locale while ignoring
+  // the one the student picked — reads as the defect it is rather than a pass.
+  for (const fn of ["buildSubject", "sendReminderEmail"]) {
+    const call = new RegExp(`${fn}\\(\\{([^}]*)\\}\\)`).exec(src)?.[1] ?? "";
+    assert.match(call, /\blocale\s*[,}]?\s*$|\blocale\s*,/, `${fn} is not passed the student's locale: ${call}`);
+  }
+});
+
+test("the copy helper loads the dictionary before it binds", async () => {
+  const src = readFileSync(join(ROOT, "lib", "reminders.ts"), "utf8");
+  const body = src.slice(src.indexOf("export async function copyFor"));
+  assert.match(body.slice(0, 260), /await loadDictionary\(locale\)/);
+});

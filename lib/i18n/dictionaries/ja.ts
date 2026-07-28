@@ -1192,6 +1192,23 @@ const ja: Dictionary = {
     ember: "エンバー",
     arctic: "アークティック",
   },
+  // The retention email — see lib/reminders.ts.
+  email: {
+    subjectStreak: "🔥 {streak}日連続を切らさないで — カードが{due}枚",
+    subjectStreakNext: "あと{due}枚で{next}日連続です",
+    subjectStreakShort: "{streak}日連続の記録は、今日の{due}枚次第です",
+    subjectDue: "カードが{due}枚たまっています — 5分で覚え直せます",
+    subjectForget: "今日復習しないと、この{due}枚は忘れます",
+    subjectReady: "Stydraで{due}枚のカードが復習待ちです",
+    greeting: "{name}さん、",
+    cardsDue: "枚が今日の復習対象",
+    cardDue: "枚が今日の復習対象",
+    streakLine: "{streak}日連続で学習中です。今日のカードを終えれば記録は続きます。",
+    freshLine: "記憶が新しいうちに復習しましょう。間隔反復の狙いはそこにあります。",
+    cta: "今すぐ学習 →",
+    why: "Stydraに復習待ちのカードがあるため、このメールが届いています。",
+    unsubscribe: "リマインダーを停止",
+  },
 };
 
 export default ja;

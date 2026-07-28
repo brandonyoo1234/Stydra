@@ -1192,6 +1192,23 @@ const de: Dictionary = {
     ember: "Glut",
     arctic: "Arktis",
   },
+  // The retention email — see lib/reminders.ts.
+  email: {
+    subjectStreak: "🔥 Reiß deine {streak}-Tage-Serie nicht ab — {due} Karten fällig",
+    subjectStreakNext: "{due} Karten trennen dich von einer {next}-Tage-Serie",
+    subjectStreakShort: "Deine {streak}-Tage-Serie braucht heute {due} schnelle Wiederholungen",
+    subjectDue: "{due} Karten sind fällig — fünf Minuten, dann sitzen sie",
+    subjectForget: "Diese {due} Karten vergisst du, wenn du heute nicht wiederholst",
+    subjectReady: "{due} Karten warten auf Stydra auf dich",
+    greeting: "Hallo {name},",
+    cardsDue: "Karten heute fällig",
+    cardDue: "Karte heute fällig",
+    streakLine: "Du bist bei einer {streak}-Tage-Serie — schaff die heutigen Karten, dann bleibt sie.",
+    freshLine: "Wiederhol sie jetzt, solange sie frisch sind. Genau darum geht es beim verteilten Lernen.",
+    cta: "Jetzt lernen →",
+    why: "Du bekommst das, weil auf Stydra Wiederholungen auf dich warten.",
+    unsubscribe: "Erinnerungen abschalten",
+  },
 };
 
 export default de;
