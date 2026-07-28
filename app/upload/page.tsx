@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -9,6 +10,7 @@ import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { overUploadLimit } from "@/lib/upload-limits";
+import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -34,7 +36,12 @@ type GenItem =
   | { t: "card"; question: string; answer: string };
 
 
-type InputMode = "text" | "pdf" | "youtube";
+/**
+ * The tabs, from the one place that names them — the search landing pages build
+ * themselves around the same three values, and this used to be a second
+ * declaration of them with nothing checking the two agreed.
+ */
+type InputMode = UploadMode;
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_PHOTOS = 5;
@@ -54,9 +61,43 @@ function routeFor(f: File) {
   return "/api/extract-image";
 }
 
+/**
+ * `useSearchParams` suspends, and a static page that calls it from a client
+ * component fails the production build without a boundary above it — see
+ * node_modules/next/dist/docs/01-app/03-api-reference/04-functions/use-search-params.md.
+ * Same shape as /onboarding. No fallback: /upload is behind the sign-in gate,
+ * so the pre-hydration HTML is never what anyone reads.
+ */
 export default function UploadPage() {
+  return (
+    <Suspense>
+      <UploadForm />
+    </Suspense>
+  );
+}
+
+function UploadForm() {
   const { locale, t } = useI18n();
-  const [mode, setMode] = useState<InputMode>("text");
+  const searchParams = useSearchParams();
+  /**
+   * What the visitor said they were bringing, if a link said so.
+   *
+   * `/pdf-to-flashcards` is headlined "Turn a PDF into flashcards" and its
+   * first step reads "Upload the PDF — drag it in"; its button now carries
+   * `?mode=pdf` through signup so that promise is still being kept on arrival.
+   * Before this, every route into this page — the landing pages, a bookmark,
+   * the nav — opened the textarea, and the one visitor who had already told us
+   * exactly what they had was treated the same as the one who hadn't.
+   *
+   * Read once, as the initial value rather than in an effect: setting it after
+   * the first paint would show the wrong tab and then swap it, and a student
+   * who started typing in that first frame would lose what they typed.
+   * Unrecognised values fall back to text rather than rendering a tab row with
+   * nothing under it.
+   */
+  const [mode, setMode] = useState<InputMode>(
+    () => uploadModeFrom(searchParams.get("mode")) ?? "text",
+  );
   const [notes, setNotes] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the

@@ -28,6 +28,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { safeInternalPath } from "../lib/safe-path";
+import { uploadModeFrom } from "../lib/upload-mode";
 
 const ROOT = join(import.meta.dirname, "..");
 const WRAPPER = "app/loading-wrapper.tsx";
@@ -247,12 +249,46 @@ test("every screen that isn't deliberately public is behind the gate", () => {
   }
 });
 
-test("the signed-out gate still sends them where they were going", () => {
-  // Same list, so a mistake here is now a mistake in two places at once. The
-  // path goes through /auth's safeInternalPath, which is what keeps this from
-  // being an open redirect.
-  assert.match(
-    withoutComments(wrapper),
-    /router\.replace\(`\/auth\?redirect=\$\{encodeURIComponent\(pathname\)\}`\)/,
+/**
+ * The gate's own redirect rule, run rather than restated.
+ *
+ * It is three lines inside an effect, so there is nothing to import. Compiling
+ * the source means a test that describes the rule wrongly fails, instead of
+ * agreeing with itself. `window` is the only thing it reaches for.
+ */
+function compileGate(): (pathname: string, search: string) => string {
+  const found = withoutComments(wrapper).match(
+    /(?:const search[^\n]*\n\s*)?router\.replace\([^\n]*\);/,
   );
+  assert.ok(found, "the signed-out gate no longer navigates — find where it went");
+  const body = found[0].replace("router.replace(", "return (");
+  const fn = new Function("pathname", "location", `const window = { location };\n${body}`);
+  return (pathname, search) => fn(pathname, { search }) as string;
+}
+
+const ORIGIN = "https://stydra.app";
+
+test("the signed-out gate still sends them where they were going, with what they asked for", () => {
+  const gate = compileGate();
+  /** What /auth will make of the bounce — its own vetting, not a copy of it. */
+  const honoured = (pathname: string, search: string) =>
+    safeInternalPath(new URL(gate(pathname, search), ORIGIN).searchParams.get("redirect"));
+
+  assert.equal(honoured("/dashboard", ""), "/dashboard");
+
+  // usePathname drops the query — the docs give `/dashboard?v=2` as
+  // `'/dashboard'`. For most of these routes the query is the whole request:
+  // someone who opened /upload?mode=pdf from a bookmark, or came back to a
+  // shared link after their session expired, signed in and landed on the
+  // textarea. The page was right and the answer they gave was gone.
+  const upload = honoured("/upload", "?mode=pdf");
+  assert.equal(upload, "/upload?mode=pdf");
+  assert.equal(uploadModeFrom(new URLSearchParams(upload!.split("?")[1]).get("mode")), "pdf");
+
+  // Encoded whole, so the page's own query can't be read as /auth's. Unencoded,
+  // `?tab=quiz` would arrive as a parameter of the sign-in page and the redirect
+  // would truncate to /pack/9.
+  const pack = new URL(gate("/pack/9", "?tab=quiz&card=3"), ORIGIN);
+  assert.equal(pack.searchParams.get("tab"), null, "the page's query leaked into /auth's");
+  assert.equal(pack.searchParams.get("redirect"), "/pack/9?tab=quiz&card=3");
 });

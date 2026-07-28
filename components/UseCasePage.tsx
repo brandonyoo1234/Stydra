@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { S } from "@/lib/theme-tokens";
+import { uploadHref, type UploadMode } from "@/lib/upload-mode";
 
 /**
  * Shared layout for the non-branded search landing pages (`/pdf-to-flashcards`,
@@ -117,18 +118,28 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 25%, transparent)";
  * leads; pasting stays on offer, second, as the thing needing no signup. On the
  * notes page the demo does exactly what the headline says, so it keeps the lead.
  */
-export type UseCaseInput = "text" | "pdf" | "youtube";
+export type UseCaseInput = UploadMode;
 
 type Cta = { href: string; label: string };
 
 /**
- * Signing up here means to upload something, so say where it should land.
+ * Signing up here means to upload something, so say what and where.
  *
  * Without `?redirect=` this dropped a visitor who came to convert a PDF onto a
  * generic empty dashboard, one navigation short of the thing the page had spent
- * eight hundred words persuading them to do.
+ * eight hundred words persuading them to do. Without the `?mode=` inside it they
+ * arrived at /upload's text tab — a textarea — which is the same
+ * page-can't-take-what-you-brought failure one screen further down, and the
+ * harder one to spot, because by then they have an account and it looks like
+ * they simply changed their mind.
+ *
+ * Encoded, so the whole path including its own query survives being carried as
+ * one parameter of another URL — through /auth's `safeInternalPath`, then
+ * through `signupDestination`'s `?next=`, then onboarding's replace.
  */
-const SIGN_UP: Cta["href"] = `/auth?redirect=${encodeURIComponent("/upload")}`;
+function signUpFor(mode: UploadMode): Cta["href"] {
+  return `/auth?redirect=${encodeURIComponent(uploadHref(mode))}`;
+}
 
 /**
  * The buttons, and the sentence under them.
@@ -140,16 +151,16 @@ const SIGN_UP: Cta["href"] = `/auth?redirect=${encodeURIComponent("/upload")}`;
 const HERO: Record<UseCaseInput, { primary: Cta; secondary: Cta; note: string }> = {
   text: {
     primary: { href: "/try", label: "Try it on your own notes" },
-    secondary: { href: SIGN_UP, label: "Create a free account" },
+    secondary: { href: signUpFor("text"), label: "Create a free account" },
     note: "No credit card. The demo doesn't even need an account.",
   },
   pdf: {
-    primary: { href: SIGN_UP, label: "Upload a PDF — it's free" },
+    primary: { href: signUpFor("pdf"), label: "Upload a PDF — it's free" },
     secondary: { href: "/try", label: "Or paste text, no account" },
     note: "Uploading a file — PDF, slides, Word, or photos of pages — needs a free account, no card. The demo takes pasted text and needs no account at all.",
   },
   youtube: {
-    primary: { href: SIGN_UP, label: "Paste a link — it's free" },
+    primary: { href: signUpFor("youtube"), label: "Paste a link — it's free" },
     secondary: { href: "/try", label: "Or paste text, no account" },
     note: "Pasting a YouTube link needs a free account, no card. The demo takes pasted text and needs no account at all.",
   },

@@ -27,6 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { safeInternalPath, signupDestination } from "../lib/safe-path";
+import { UPLOAD_MODES, uploadHref, uploadModeFrom } from "../lib/upload-mode";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -59,15 +60,17 @@ function compileHero(): Record<string, Hero> {
     return m[0];
   };
   const code = [
-    grab(/const SIGN_UP: Cta\["href"\] = (?:`[^`]*`|"[^"]*");/, "SIGN_UP"),
+    grab(/function signUpFor\(mode: UploadMode\): Cta\["href"\] \{[\s\S]*?\n\}/, "signUpFor"),
     grab(/const HERO: Record<UseCaseInput, \{[^}]*\}> = \{[\s\S]*?\n\};/, "HERO"),
     "return HERO;",
   ].join("\n");
-  // Type annotations are all that's stripped; `new Function` parses JS.
+  // Type annotations are all that's stripped; `new Function` parses JS. The
+  // real `uploadHref` is handed in rather than reimplemented, so the ?mode= the
+  // buttons carry is the one /upload is actually read with.
   const js = code
-    .replace(/const SIGN_UP: Cta\["href"\] =/, "const SIGN_UP =")
+    .replace(/function signUpFor\(mode: UploadMode\): Cta\["href"\]/, "function signUpFor(mode)")
     .replace(/const HERO: Record<UseCaseInput, \{[^}]*\}> =/, "const HERO =");
-  return new Function(js)() as Record<string, Hero>;
+  return new Function("uploadHref", js)(uploadHref) as Record<string, Hero>;
 }
 
 const HERO = compileHero();
@@ -115,8 +118,8 @@ test("a page whose headline names a file or a link never leads with the demo", (
     );
     assert.equal(
       afterSignIn(hero.primary.href),
-      "/upload",
-      `the ${input} pages' main button doesn't end up anywhere that takes a ${input}`,
+      `/upload?mode=${input}`,
+      `the ${input} pages' main button doesn't end up on the tab that takes a ${input}`,
     );
     assert.equal(hero.secondary.href, "/try", `${input} stopped offering the no-account demo at all`);
   }
@@ -126,7 +129,7 @@ test("the notes page still leads with the demo, because there the demo is the pr
   // Pasted text is exactly what /try takes, so sending that visitor through a
   // signup instead would be the same mistake pointing the other way.
   assert.equal(HERO.text.primary.href, "/try");
-  assert.equal(afterSignIn(HERO.text.secondary.href), "/upload");
+  assert.equal(afterSignIn(HERO.text.secondary.href), "/upload?mode=text");
 });
 
 test("every page declares which input its headline promises", () => {
@@ -165,7 +168,7 @@ test("no sign-up link on these pages forgets where the visitor was going", () =>
   for (const rest of mentions) {
     assert.match(rest, /redirect=/, `a link to /auth here carries no ?redirect= — found "/auth${rest}"`);
   }
-  assert.match(useCase, /const SIGN_UP: Cta\["href"\] = `\/auth\?redirect=\$\{encodeURIComponent\("\/upload"\)\}`;/);
+  assert.match(useCase, /return `\/auth\?redirect=\$\{encodeURIComponent\(uploadHref\(mode\)\)\}`;/);
 });
 
 test("the redirect these links carry is one /auth will honour", () => {
@@ -180,6 +183,73 @@ test("the redirect these links carry is one /auth will honour", () => {
       assert.ok(raw, `${input}'s sign-up link has no redirect to vet`);
       assert.equal(safeInternalPath(raw), raw, `${input}'s redirect is dropped by /auth's own vetting`);
     }
+  }
+});
+
+// ── the tab the visitor asked for ──────────────────────────────────────────
+
+test("an unrecognised mode falls back to a tab rather than to nothing", () => {
+  // /upload renders its body with `mode === "text"`-style checks, so a value
+  // matching no tab shows a heading, a row of buttons, and nothing underneath.
+  // A stale bookmark or a typo must cost the wrong tab, not an empty form.
+  for (const m of UPLOAD_MODES) assert.equal(uploadModeFrom(m), m);
+  for (const bad of ["", "TEXT", "pdfs", "video", "text ", null, undefined]) {
+    assert.equal(uploadModeFrom(bad), null, `${JSON.stringify(bad)} was accepted as a tab`);
+  }
+});
+
+test("/upload has a tab for every mode, and a mode for every tab", () => {
+  // The two used to be separate declarations of the same three values. A tab
+  // added here without a mode is one no link can open; a mode with no tab is a
+  // link that opens an empty form.
+  const upload = src("app/upload/page.tsx");
+  const tabs = [...upload.matchAll(/\{ key: "([^"]+)", label: t\(/g)].map((m) => m[1]);
+  assert.deepEqual(tabs.sort(), [...UPLOAD_MODES].sort());
+});
+
+test("/upload opens on the tab the link named, from the first paint", () => {
+  const upload = src("app/upload/page.tsx");
+  // As the initial state, not in an effect: setting it after the first paint
+  // shows the wrong tab and then swaps it, and anything typed into that first
+  // frame is thrown away with the tab it was typed into.
+  assert.match(
+    upload,
+    /useState<InputMode>\(\s*\(\) => uploadModeFrom\(searchParams\.get\("mode"\)\) \?\? "text",?\s*\)/,
+    "/upload no longer reads ?mode= as its opening tab",
+  );
+  assert.doesNotMatch(
+    upload,
+    /useEffect\([^)]*setMode\(uploadModeFrom/,
+    "the opening tab moved into an effect, which paints the wrong one first",
+  );
+  // Without a boundary above it, `useSearchParams` fails the production build
+  // on a statically rendered page. This is load-bearing, not decoration.
+  assert.match(upload, /<Suspense>\s*<UploadForm \/>\s*<\/Suspense>/);
+});
+
+test("the mode survives every hop between the landing page and the tab", () => {
+  // Four modules and three redirects separate "I have a PDF" from the tab that
+  // takes one: the button's href, /auth's vetting, signupDestination's ?next=,
+  // and onboarding's replace. Each hop carries the whole path as one parameter
+  // of another URL, and each is a place the query could be eaten. Walked here
+  // with the real functions rather than asserted a step at a time.
+  for (const mode of UPLOAD_MODES) {
+    const href = HERO[mode][mode === "text" ? "secondary" : "primary"].href;
+    assert.ok(href.startsWith("/auth?"), `${mode}'s account button isn't a sign-up link`);
+
+    // 1. /auth reads ?redirect= and vets it.
+    const redirect = safeInternalPath(new URL(`https://x${href}`).searchParams.get("redirect"));
+    assert.equal(redirect, uploadHref(mode), `${mode}'s destination is dropped by /auth's vetting`);
+
+    // 2. Signing up hands it to onboarding as ?next= rather than replacing it.
+    const next = new URL(`https://x${signupDestination(redirect)}`).searchParams.get("next");
+    assert.equal(next, uploadHref(mode), `${mode}'s destination is lost on the way to onboarding`);
+
+    // 3. Onboarding vets it again before replacing, and lands here.
+    const landed = safeInternalPath(next);
+    assert.ok(landed, `${mode}'s destination is dropped by onboarding's vetting`);
+    const opened = uploadModeFrom(new URL(`https://x${landed}`).searchParams.get("mode"));
+    assert.equal(opened, mode, `someone who came with a ${mode} opens on the ${opened} tab`);
   }
 });
 

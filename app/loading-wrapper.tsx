@@ -894,7 +894,20 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     // Where they were going, so they land there instead of on a generic
     // dashboard after signing in. /auth puts this through safeInternalPath
     // before it navigates, so it can only ever be a same-origin path.
-    router.replace(`/auth?redirect=${encodeURIComponent(pathname)}`);
+    //
+    // The query string has to come off the location rather than out of
+    // `usePathname`, which drops it — the docs give `/dashboard?v=2` as
+    // `'/dashboard'` (01-app/03-api-reference/04-functions/use-pathname.md).
+    // Often the query is the point of the link: `/upload?mode=pdf` is which tab
+    // opens, `/pack/x?tab=quiz` is which screen. Sending them back the bare path
+    // returns them to the right page having quietly forgotten what they asked
+    // for, which reads as the app changing its mind rather than as a bug.
+    // `useSearchParams` would be the idiomatic read, but it suspends, and this
+    // wrapper is above every page — a boundary here would put one around the
+    // whole app. The mock check above already reads the location for the same
+    // reason.
+    const search = window.location.search;
+    router.replace(`/auth?redirect=${encodeURIComponent(`${pathname}${search}`)}`);
   }, [auth, pathname, router]);
 
   const showSidebar = loggedIn && plan !== "free";

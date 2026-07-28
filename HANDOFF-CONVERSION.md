@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **137 commits ahead of
-`main`**, 276 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **138 commits ahead of
+`main`**, 277 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (813 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (817 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 137 commits are
+## What the 138 commits are
 
 Roughly, and in the order they landed:
 
@@ -99,6 +99,20 @@ Roughly, and in the order they landed:
   nothing ever asked again — and usernames are what the friends list, the
   leaderboard and shared packs are keyed on. It had stayed hidden because
   `/claim` was the only link that carried one, and it runs onboarding itself.
+- **And then dropped what they came with on the doorstep** — those buttons sent
+  everyone to `/upload`, which always opened on its **text** tab. So the visitor
+  who came from "Turn a PDF into flashcards", read the steps, signed up and
+  waited out an email confirmation arrived at a textarea. The page knew what
+  they were holding and the destination had a tab for it; nobody had connected
+  the two, because the three input kinds were declared twice — once in the
+  upload screen, once in the marketing component — with nothing joining them.
+  They are one list now (`lib/upload-mode.ts`), the links carry `?mode=`, and
+  `/upload` opens on that tab from the first paint. Behind it was one more: the
+  signed-out gate builds its "come back here after signing in" link from
+  `usePathname()`, which drops the query string, so anyone who reached
+  `/upload?mode=pdf` from a bookmark or after their session expired was sent
+  back to the bare page with the answer forgotten. That applied to every
+  protected route with a query — `/pack/x?tab=quiz` too.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -106,7 +120,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (813 tests, `npm test`) where there wasn't one.
+There is a test suite now (817 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -141,7 +155,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 137 commits sit on
+This is the gate everything else is behind. 138 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
