@@ -28,6 +28,7 @@ export const metadata: Metadata = {
 
 const content: UseCaseContent = {
   path: "/youtube-to-notes",
+  input: "youtube",
   eyebrow: "YouTube → notes",
   h1: "Turn a YouTube lecture into notes and flashcards",
   intro:
@@ -85,7 +86,7 @@ const content: UseCaseContent = {
   cta: {
     heading: "Try it on the lecture you didn't follow",
     body:
-      "Paste a chunk of anything you're studying into the demo and watch it become flashcards. No account, no card, nothing to cancel.",
+      "Paste the link and the lecture comes back as an ordered study guide with flashcards — a free account, no card. Or paste some text into the demo first, which needs no account at all.",
   },
 };
 

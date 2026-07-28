@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **136 commits ahead of
-`main`**, 275 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **137 commits ahead of
+`main`**, 276 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (800 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (813 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 136 commits are
+## What the 137 commits are
 
 Roughly, and in the order they landed:
 
@@ -83,6 +83,22 @@ Roughly, and in the order they landed:
   numbers Google ranks with. There are no longer two lists that have to agree:
   a page gets the splash if it needs you to be signed in, which is the same
   question asked once.
+- **The landing pages sent people to a screen that can't take what they came
+  with** — `/pdf-to-flashcards` is headlined "Turn a PDF into flashcards" and
+  its first step reads "Upload the PDF — drag it in"; `/youtube-to-notes` asks
+  for a video link. Both pointed their main button at `/try`, which is a single
+  textarea: no file picker, no URL field. So the visitor who arrived from Google
+  holding exactly the thing the headline named was sent to the one screen in the
+  product that cannot open it, after eight hundred words of persuading. Nothing
+  errored — the closing copy had quietly been reworded to ask for "a few
+  paragraphs from it" pasted in by hand, which is a page apologising for its own
+  button. Those two now lead with `/upload`, which takes files and links, via a
+  sign-up that remembers where they were going. Chasing that turned up a second
+  bug behind it: `/auth` answered any signup carrying a `?redirect=` by skipping
+  onboarding entirely, so the account was created **with no username** and
+  nothing ever asked again — and usernames are what the friends list, the
+  leaderboard and shared packs are keyed on. It had stayed hidden because
+  `/claim` was the only link that carried one, and it runs onboarding itself.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -90,7 +106,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (800 tests, `npm test`) where there wasn't one.
+There is a test suite now (813 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -125,7 +141,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 136 commits sit on
+This is the gate everything else is behind. 137 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

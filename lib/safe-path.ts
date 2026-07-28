@@ -28,3 +28,30 @@ export function safeInternalPath(value: string | null | undefined): string | nul
 
   return path;
 }
+
+/**
+ * Where a brand-new account lands, given where the visitor was heading.
+ *
+ * The two are not the same question and this used to answer only one of them:
+ * `redirect ?? "/onboarding"` meant that the moment a link carried a
+ * `?redirect=`, onboarding was skipped — the account was created with no
+ * username, and nothing anywhere asks again. Usernames are what the friends
+ * list, the leaderboard and shared packs are keyed on, so those features simply
+ * never worked for anyone who arrived through such a link. It went unnoticed
+ * because the only link that carried one was `/claim`, which routes through
+ * onboarding itself.
+ *
+ * Both, in order: the destination is handed to onboarding as `next` instead of
+ * replacing it. `safeInternalPath` has already vetted `redirect`, and encoding
+ * it keeps a nested query string from being read as onboarding's own.
+ *
+ * `/claim` still passes straight through, because it saves the pack the visitor
+ * came with before sending them to onboarding — and a pack sitting in
+ * localStorage behind a form they might abandon is the exact failure the last
+ * round of work on that screen was about.
+ */
+export function signupDestination(redirect: string | null) {
+  if (!redirect) return "/onboarding";
+  if (redirect === "/claim") return redirect;
+  return `/onboarding?next=${encodeURIComponent(redirect)}`;
+}

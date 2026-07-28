@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
-import { safeInternalPath } from "@/lib/safe-path";
+import { safeInternalPath, signupDestination } from "@/lib/safe-path";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { useSingleFlight } from "@/lib/single-flight";
 
@@ -90,9 +90,14 @@ function AuthForm() {
     setError(null);
     setMessage(null);
     try {
+      // Through signupDestination like the email path, because this one button
+      // is both sign-in and sign-up and nothing here can tell which. Onboarding
+      // sends anyone who already has a username straight on, so routing
+      // everybody through it costs a returning user nothing and is the only way
+      // a new Google account gets asked for one at all.
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}${redirect ?? "/"}` },
+        options: { redirectTo: `${window.location.origin}${signupDestination(redirect)}` },
       });
       if (oauthError) throw oauthError;
       // On success the browser navigates to Google — no state to reset.
@@ -167,7 +172,7 @@ function AuthForm() {
         // up by email came back to a blank homepage: /claim never ran, and the
         // pack they came for sat unclaimed in localStorage until it expired.
         // The one place in the funnel where we had already spent the tokens.
-        options: { emailRedirectTo: `${window.location.origin}${redirect ?? "/onboarding"}` },
+        options: { emailRedirectTo: `${window.location.origin}${signupDestination(redirect)}` },
       });
       if (signUpError) throw signUpError;
       if (signUpData.user && !signUpData.user.email_confirmed_at) {
@@ -175,7 +180,8 @@ function AuthForm() {
       } else {
         // Honour ?redirect= on signup too — a visitor arriving from /try has a
         // pack waiting at /claim and must not be dumped on the generic flow.
-        router.push(redirect ?? "/onboarding");
+        // Via signupDestination, so honouring it doesn't cost them a username.
+        router.push(signupDestination(redirect));
       }
     } catch (err) {
       // Supabase's own sentence used to go straight on screen. It is written

@@ -7,7 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { DEMO_PACK } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
-import { isUsernameTaken, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
+import { isUsernameTaken, readProfile, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
 import { safeInternalPath } from "@/lib/safe-path";
 
 
@@ -26,11 +26,31 @@ function Onboarding() {
   const [openingDemo, setOpeningDemo] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.push("/auth"); return; }
+      // Someone who already has a username has nothing to do here, and this
+      // screen is reachable by people who do: /auth now routes new accounts
+      // through it on the way to wherever they were going, and Google sign-in
+      // cannot tell a new account from a returning one, so it sends everyone.
+      // Asking again would have them pick a name their own row already holds —
+      // which the availability check would then report as taken.
+      //
+      // A failed read falls through to the form rather than blocking: showing
+      // it to someone who didn't need it costs one skippable screen, and the
+      // save below handles a name that turns out to be taken.
+      try {
+        const { row } = await readProfile<{ username?: string | null }>(
+          supabase, data.user.id, "username"
+        );
+        if (row?.username) { router.replace(next ?? "/dashboard"); return; }
+      } catch (e) {
+        console.error("[onboarding] username lookup failed:", e);
+      }
       setUserId(data.user.id);
     });
-  }, [router]);
+    // No cancel flag. The only thing after the await is a navigation, and a
+    // flag that can drop it is how /claim used to strand a new account.
+  }, [router, next]);
 
   async function saveUsername() {
     // Validate and save the same string. This used to check availability on the

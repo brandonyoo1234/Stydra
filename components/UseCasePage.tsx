@@ -100,6 +100,61 @@ export function MarketingNav() {
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 25%, transparent)";
 
+/**
+ * What this page's headline promises you can hand over.
+ *
+ * This exists because the demo at `/try` is a single textarea — no file picker,
+ * no URL field — and every one of these pages pointed its main button at it. A
+ * page headlined "Turn a PDF into flashcards", whose first step reads "Upload
+ * the PDF — drag it in", was sending someone holding a PDF to a screen that
+ * cannot take one. The tell was in the closing copy: both file pages had
+ * already been reworded to ask for "a few paragraphs from it" pasted in by
+ * hand, which is the page apologising for its own button.
+ *
+ * `/upload` takes all three — files (PDF, .pptx, .docx, photos) and a YouTube
+ * link as well as text — and sits behind the sign-in gate. So on those two
+ * pages the button that keeps the headline's promise is the account one, and it
+ * leads; pasting stays on offer, second, as the thing needing no signup. On the
+ * notes page the demo does exactly what the headline says, so it keeps the lead.
+ */
+export type UseCaseInput = "text" | "pdf" | "youtube";
+
+type Cta = { href: string; label: string };
+
+/**
+ * Signing up here means to upload something, so say where it should land.
+ *
+ * Without `?redirect=` this dropped a visitor who came to convert a PDF onto a
+ * generic empty dashboard, one navigation short of the thing the page had spent
+ * eight hundred words persuading them to do.
+ */
+const SIGN_UP: Cta["href"] = `/auth?redirect=${encodeURIComponent("/upload")}`;
+
+/**
+ * The buttons, and the sentence under them.
+ *
+ * The note states the limit rather than letting the visitor find it: "No credit
+ * card" was true and beside the point on a page whose real friction is an
+ * account, not a card.
+ */
+const HERO: Record<UseCaseInput, { primary: Cta; secondary: Cta; note: string }> = {
+  text: {
+    primary: { href: "/try", label: "Try it on your own notes" },
+    secondary: { href: SIGN_UP, label: "Create a free account" },
+    note: "No credit card. The demo doesn't even need an account.",
+  },
+  pdf: {
+    primary: { href: SIGN_UP, label: "Upload a PDF — it's free" },
+    secondary: { href: "/try", label: "Or paste text, no account" },
+    note: "Uploading a file — PDF, slides, Word, or photos of pages — needs a free account, no card. The demo takes pasted text and needs no account at all.",
+  },
+  youtube: {
+    primary: { href: SIGN_UP, label: "Paste a link — it's free" },
+    secondary: { href: "/try", label: "Or paste text, no account" },
+    note: "Pasting a YouTube link needs a free account, no card. The demo takes pasted text and needs no account at all.",
+  },
+};
+
 export type UseCaseStep = { title: string; body: string };
 export type UseCaseFaq = { q: string; a: string };
 /**
@@ -112,6 +167,8 @@ export type UseCaseOutput = { text: string; plan?: "Pro" | "Max" };
 export type UseCaseContent = {
   /** Canonical path, e.g. "/pdf-to-flashcards". */
   path: string;
+  /** What the headline promises. Picks the buttons — see UseCaseInput. */
+  input: UseCaseInput;
   /** Small line above the H1. */
   eyebrow: string;
   h1: string;
@@ -162,6 +219,7 @@ export function useCaseJsonLd(c: UseCaseContent) {
 
 export default function UseCasePage({ content }: { content: UseCaseContent }) {
   const c = content;
+  const hero = HERO[c.input];
   return (
     <div style={{ background: S.bg, color: S.text, minHeight: "100vh" }}>
       {/* Escaping `<` guards against HTML injection if copy ever contains
@@ -187,15 +245,15 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
         </p>
 
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/try" className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
-            Try it on your own notes
+          <Link href={hero.primary.href} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
+            {hero.primary.label}
           </Link>
-          <Link href="/auth" className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
-            Create a free account
+          <Link href={hero.secondary.href} className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
+            {hero.secondary.label}
           </Link>
         </div>
-        <p className="mt-3 text-xs" style={{ color: S.muted }}>
-          No credit card. The demo doesn&apos;t even need an account.
+        <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
+          {hero.note}
         </p>
 
         <section className="mt-16">
@@ -309,14 +367,25 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
           <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
             {c.cta.body}
           </p>
+          {/* The same pair as the hero. This used to offer the demo and a
+              pricing link, which on the two file pages meant the closing ask —
+              after the FAQ has answered "does it work on scans" — was still the
+              one screen that can't open a file. Pricing keeps its link below,
+              quieter: someone who reads this far wants to start, not compare. */}
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/try" className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
-              Try the free demo
+            <Link href={hero.primary.href} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
+              {hero.primary.label}
             </Link>
-            <Link href="/#pricing" className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
-              See pricing
+            <Link href={hero.secondary.href} className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
+              {hero.secondary.label}
             </Link>
           </div>
+          <p className="mt-4 text-xs" style={{ color: S.muted }}>
+            <Link href="/#pricing" className="no-underline" style={{ color: S.primary }}>
+              See pricing
+            </Link>{" "}
+            for what the paid plans add.
+          </p>
         </section>
 
         {/* Internal links: these pages are entry points, so they have to offer a

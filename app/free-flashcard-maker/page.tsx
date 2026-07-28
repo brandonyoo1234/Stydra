@@ -34,6 +34,7 @@ export const metadata: Metadata = {
 
 const content: UseCaseContent = {
   path: "/free-flashcard-maker",
+  input: "text",
   eyebrow: "Free flashcard maker",
   h1: "Make flashcards from your notes, free",
   intro:

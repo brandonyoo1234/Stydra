@@ -31,6 +31,7 @@ export const metadata: Metadata = {
 
 const content: UseCaseContent = {
   path: "/pdf-to-flashcards",
+  input: "pdf",
   eyebrow: "PDF → flashcards",
   h1: "Turn a PDF into flashcards",
   intro:
@@ -88,7 +89,7 @@ const content: UseCaseContent = {
   cta: {
     heading: "Try it on the chapter you're avoiding",
     body:
-      "Paste a few paragraphs from it into the demo and watch the cards get written. No account, no card, nothing to cancel.",
+      "Upload it and the cards are written in about a minute — a free account, no card. Or paste a few paragraphs into the demo first, which needs no account at all.",
   },
 };
 

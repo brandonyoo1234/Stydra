@@ -19,6 +19,7 @@ import {
   clearPendingPack,
   hasPendingPack,
 } from "../lib/pending-pack";
+import { signupDestination } from "../lib/safe-path";
 
 const ROOT = join(import.meta.dirname, "..");
 const KEY = "stydra-pending-pack";
@@ -190,8 +191,19 @@ test("the confirmation email comes back to where the pack is claimed", () => {
     "signUp sends the visitor to the Site URL, not back to ?redirect=",
   );
   // The vetted path, never the raw parameter — this value is a URL we hand to
-  // an email, which is the last place to discover an open redirect.
-  assert.match(auth, /emailRedirectTo: `\$\{window\.location\.origin\}\$\{redirect/);
+  // an email, which is the last place to discover an open redirect. It goes
+  // through `signupDestination` rather than being used raw, because honouring
+  // ?redirect= verbatim on the signup path skips onboarding and leaves the new
+  // account without the username the friends list and shared packs are keyed on.
+  assert.match(
+    auth,
+    /emailRedirectTo: `\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`/,
+  );
+  // And the pack's own destination is the one value that must survive that
+  // detour untouched: /claim saves the pack before it hands the visitor on to
+  // onboarding, so routing it through the form first is a form they can abandon
+  // while the pack is still only in localStorage.
+  assert.equal(signupDestination("/claim"), "/claim");
 });
 
 test("a pack stranded in the browser is still offered somewhere", () => {
