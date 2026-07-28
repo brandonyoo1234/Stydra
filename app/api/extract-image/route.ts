@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
-import { IMAGE_MIME, MAX_IMAGE_BYTES, transcribeImage } from "@/lib/vision-extract";
+import { MAX_IMAGE_BYTES, transcribeImage } from "@/lib/vision-extract";
+import { normalizeImageMime, type ImageMime } from "@/lib/image-mime";
 
 /**
  * Photo → study text. This is the path most students actually have: their notes
@@ -33,11 +34,15 @@ export async function POST(req: Request) {
       );
     }
 
+    // Collected with the media type resolved, so the value checked here is the
+    // same one sent below rather than the raw `file.type` it was derived from.
+    const images: { file: File; mediaType: ImageMime }[] = [];
     for (const file of files) {
-      if (!IMAGE_MIME.includes(file.type as (typeof IMAGE_MIME)[number])) {
+      const mediaType = normalizeImageMime(file.type);
+      if (!mediaType) {
         return NextResponse.json(
           {
-            error: `Unsupported image format: ${file.type || "unknown"}. Please use JPG, PNG or WebP.`,
+            error: `Unsupported image format: ${file.type || "unknown"}. Please use JPG, PNG, GIF or WebP.`,
             code: "unsupported_image",
             vars: { format: file.type || "unknown" },
           },
@@ -54,6 +59,7 @@ export async function POST(req: Request) {
           { status: 400 },
         );
       }
+      images.push({ file, mediaType });
     }
 
     const limited = await enforceRateLimit(req, user.id, "extract");
@@ -64,10 +70,10 @@ export async function POST(req: Request) {
     // trips Anthropic's own rate limit, and there are at most 5 here.
     const parts: string[] = [];
     let readable = 0;
-    for (const file of files) {
+    for (const { file, mediaType } of images) {
       const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
       try {
-        const text = await transcribeImage(base64, file.type);
+        const text = await transcribeImage(base64, mediaType);
         readable++;
         if (text) parts.push(text);
       } catch (err) {

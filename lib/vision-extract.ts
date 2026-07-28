@@ -12,8 +12,6 @@ import { anthropicFetch, AI_VISION_DEADLINE_MS } from "./ai-error";
 
 const MODEL = "claude-haiku-4-5-20251001";
 
-export const IMAGE_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
-
 // The Anthropic API rejects images over 5MB base64-encoded. Base64 inflates by
 // ~4/3, so cap the raw bytes below that with room to spare.
 export const MAX_IMAGE_BYTES = 3.5 * 1024 * 1024;

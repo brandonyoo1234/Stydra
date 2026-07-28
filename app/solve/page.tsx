@@ -10,15 +10,21 @@ import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
+import { encodeTargetMime, readImagePayload } from "@/lib/image-mime";
 
 
-const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
 
-/** Convert any image file to a supported base64 string + mimeType via canvas */
+/**
+ * Convert any image file to a base64 string and the media type that string
+ * actually is, via canvas.
+ *
+ * Both halves of that come from lib/image-mime.ts, and the second half is the
+ * one that was wrong: the format handed to `toDataURL` is a request the browser
+ * may decline, so the answer has to be read back off the result. See that file.
+ */
 async function prepareImage(file: File): Promise<{ base64: string; mimeType: string }> {
-  const rawType = file.type.toLowerCase();
-  const needsConversion = !SUPPORTED_MIME.includes(rawType);
+  const outMime = encodeTargetMime(file.type);
 
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
@@ -36,22 +42,47 @@ async function prepareImage(file: File): Promise<{ base64: string; mimeType: str
       }
       canvas.width = w;
       canvas.height = h;
-      const ctx = canvas.getContext("2d")!;
+      const ctx = canvas.getContext("2d");
+      // Asserted non-null until now. A throw in here belongs to the load event,
+      // not to the promise, so it would settle nothing: `handleFile` would wait
+      // on this upload for as long as the page stayed open.
+      if (!ctx) {
+        reject(new Error("Could not read image file"));
+        return;
+      }
+
+      // JPEG has no alpha channel, so transparent pixels encode as black. A
+      // screenshot cropped to a transparent background would reach the model as
+      // a black rectangle; on paper it is white.
+      if (outMime === "image/jpeg") {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+      }
       ctx.drawImage(img, 0, 0, w, h);
 
-      const outMime = needsConversion ? "image/jpeg" : rawType;
-      const dataUrl = canvas.toDataURL(outMime, 0.92);
-      const base64 = dataUrl.split(",")[1];
-      resolve({ base64, mimeType: outMime });
+      const payload = readImagePayload(canvas.toDataURL(outMime, 0.92));
+      if (!payload) {
+        reject(new Error("Could not read image file"));
+        return;
+      }
+      resolve(payload);
     };
 
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      // Last resort: just pass the raw file and hope for the best
+      // Last resort: pass the raw file through, as whatever it says it is. This
+      // used to label every one of them image/jpeg, so a format the browser
+      // couldn't even decode went to the API claiming to be a photo — spending
+      // a round trip to earn an error about our upstream instead of a sentence
+      // about the file. If it isn't a format the API takes, say so here.
       const reader = new FileReader();
       reader.onload = (e) => {
-        const result = e.target?.result as string;
-        resolve({ base64: result.split(",")[1], mimeType: "image/jpeg" });
+        const payload = readImagePayload(e.target?.result);
+        if (!payload) {
+          reject(new Error("Could not read image file"));
+          return;
+        }
+        resolve(payload);
       };
       reader.onerror = () => reject(new Error("Could not read image file"));
       reader.readAsDataURL(file);

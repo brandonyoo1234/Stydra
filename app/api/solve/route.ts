@@ -12,8 +12,7 @@ import {
   AI_DEADLINE_MS,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
-
-const SUPPORTED_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+import { normalizeImageMime } from "@/lib/image-mime";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -48,10 +47,15 @@ export async function POST(req: Request) {
       { status: 413 },
     );
   }
-  if (typeof mimeType !== "string" || !SUPPORTED_MIME.includes(mimeType)) {
+  // Normalised rather than matched, and the normalised form is what gets
+  // forwarded below: the spelling a file arrives with is not always one the API
+  // knows, and re-sending it verbatim is how `image/jpg` fails as an unknown
+  // format. See lib/image-mime.ts.
+  const mediaType = normalizeImageMime(mimeType);
+  if (!mediaType) {
     return NextResponse.json(
       {
-        error: `Unsupported image format: ${mimeType}. Please use JPG, PNG, or WebP.`,
+        error: `Unsupported image format: ${mimeType}. Please use JPG, PNG, GIF or WebP.`,
         code: "unsupported_image",
         vars: { format: String(mimeType || "unknown") },
       },
@@ -82,7 +86,7 @@ export async function POST(req: Request) {
       type: "image",
       source: {
         type: "base64",
-        media_type: mimeType,
+        media_type: mediaType,
         data: imageBase64,
       },
     };

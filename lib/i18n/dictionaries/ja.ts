@@ -577,7 +577,7 @@ const ja: Dictionary = {
     fileTooLarge: "「{name}」は大きすぎます。ファイルは {limit} 以内にしてください。",
     photoTooLarge: "その写真は大きすぎます。{limit} 以内にしてください — 1 ページをスマホで撮った写真なら十分収まります。",
     tooManyPhotos: "一度に送れる写真は {max} 枚までです。",
-    unsupportedImage: "対応していない画像形式です: {format}。JPG、PNG、WebP のいずれかをお使いください。",
+    unsupportedImage: "対応していない画像形式です: {format}。JPG、PNG、GIF、WebP のいずれかをお使いください。",
     unsupportedDoc: "対応していないファイルです。.pptx か .docx をアップロードしてください — 古い .ppt と .doc には対応していないので、PowerPoint か Word で保存し直してください。",
     photoUnreadable: "その写真から十分な文字を読み取れませんでした。明るい場所で撮るか、ページに近づいて撮ってみてください。",
     pdfTooLarge: "この PDF は {size} あり、一度に読むには大きすぎます。章ごとに分けるか、実際に勉強するページだけをアップロードしてください。",

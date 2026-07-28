@@ -634,7 +634,7 @@ const en = {
     photoTooLarge:
       "That photo is too large. Keep it under {limit} — a normal phone photo of one page is well within that.",
     tooManyPhotos: "Up to {max} photos at a time, please.",
-    unsupportedImage: "Unsupported image format: {format}. Please use JPG, PNG or WebP.",
+    unsupportedImage: "Unsupported image format: {format}. Please use JPG, PNG, GIF or WebP.",
     unsupportedDoc:
       "Unsupported file. Upload a .pptx or .docx — older .ppt and .doc files aren't supported, so re-save them from PowerPoint or Word.",
     photoUnreadable:

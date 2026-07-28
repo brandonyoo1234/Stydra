@@ -577,7 +577,7 @@ const zh: Dictionary = {
     fileTooLarge: "“{name}”太大了。请把文件控制在 {limit} 以内。",
     photoTooLarge: "这张照片太大了。请控制在 {limit} 以内 — 手机拍一页笔记通常远低于这个大小。",
     tooManyPhotos: "一次最多 {max} 张照片。",
-    unsupportedImage: "不支持的图片格式：{format}。请使用 JPG、PNG 或 WebP。",
+    unsupportedImage: "不支持的图片格式：{format}。请使用 JPG、PNG、GIF 或 WebP。",
     unsupportedDoc: "不支持的文件。请上传 .pptx 或 .docx — 旧版 .ppt 和 .doc 不受支持，请在 PowerPoint 或 Word 中另存为新格式。",
     photoUnreadable: "这张照片里读不出足够的文字。换个光线更好的地方，或者靠近一点再拍。",
     pdfTooLarge: "这个 PDF 有 {size} — 一次读不完。按章节拆分，或者只上传你真正要学的那几页。",

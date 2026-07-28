@@ -1,0 +1,272 @@
+/**
+ * A photo of a problem, and what we tell Anthropic that photo is.
+ *
+ * `app/solve/page.tsx` redraws every upload through a canvas to downscale it,
+ * and then reported the format it *asked* `toDataURL` for. That is a request,
+ * not an instruction: PNG is the only format the HTML spec requires an
+ * implementation to encode, and for anything it can't do the spec says to
+ * answer PNG instead, silently. No browser encodes GIF — verified in-page:
+ * `toDataURL("image/gif")`, `("image/bmp")` and `("image/avif")` all come back
+ * `data:image/png`. So a GIF, which both image routes explicitly accept, went
+ * up as PNG bytes declared `image/gif`: a request whose own magic bytes
+ * contradict its media type, which fails every time and fails as an *upstream*
+ * error — "the AI is having trouble" to the student, a provider problem in our
+ * logs, for a file we said was fine.
+ *
+ * None of that is visible in a typecheck or a build, and it needs a real GIF
+ * and a real API key to see in a browser. So the decisions live in
+ * lib/image-mime.ts as plain functions and are pinned here.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  IMAGE_MIME,
+  encodeTargetMime,
+  normalizeImageMime,
+  readDataUrl,
+  readImagePayload,
+} from "../lib/image-mime";
+
+const ROOT = join(import.meta.dirname, "..");
+const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+/** The same code with its comments taken out. */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+}
+
+// ── what we can send ────────────────────────────────────────────────────────
+
+test("the accepted formats are the four the vision API takes", () => {
+  assert.deepEqual([...IMAGE_MIME].sort(), [
+    "image/gif",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+  ]);
+});
+
+test("a format the vision API rejects is not normalized into one it accepts", () => {
+  for (const bad of ["image/heic", "image/heif", "image/avif", "image/bmp", "image/svg+xml",
+                     "image/tiff", "application/pdf", "text/html", "", "image/", "jpeg"]) {
+    assert.equal(normalizeImageMime(bad), null, `${bad} should not be sendable`);
+  }
+});
+
+test("a media type is read without its case or its parameters", () => {
+  assert.equal(normalizeImageMime("IMAGE/PNG"), "image/png");
+  assert.equal(normalizeImageMime("  image/webp  "), "image/webp");
+  assert.equal(normalizeImageMime("image/png; charset=binary"), "image/png");
+});
+
+test("jpg and jpeg are the same format", () => {
+  assert.equal(normalizeImageMime("image/jpg"), "image/jpeg");
+  assert.equal(normalizeImageMime("IMAGE/JPG"), "image/jpeg");
+});
+
+test("something that is not a string is not a media type", () => {
+  for (const bad of [null, undefined, 0, {}, [], ["image/png"]]) {
+    assert.equal(normalizeImageMime(bad), null);
+  }
+});
+
+// ── what we ask the canvas for ──────────────────────────────────────────────
+
+test("a gif is encoded as something a canvas can actually produce", () => {
+  // The whole defect: asking for image/gif gets PNG bytes back, and nobody
+  // checked. Ask for what we will actually get.
+  assert.equal(encodeTargetMime("image/gif"), "image/jpeg");
+});
+
+test("a png stays a png, so a screenshot of slides is not made lossy", () => {
+  assert.equal(encodeTargetMime("image/png"), "image/png");
+});
+
+test("a jpeg photo is not re-encoded as a different format", () => {
+  assert.equal(encodeTargetMime("image/jpeg"), "image/jpeg");
+  assert.equal(encodeTargetMime("image/jpg"), "image/jpeg");
+});
+
+test("a webp keeps its own format", () => {
+  assert.equal(encodeTargetMime("image/webp"), "image/webp");
+});
+
+test("a format we cannot send is converted rather than refused", () => {
+  // A phone photo arrives as HEIC. The canvas can still decode and re-encode
+  // it, so this path is the one that makes iPhone uploads work at all.
+  for (const other of ["image/heic", "image/avif", "image/bmp", "", undefined, null]) {
+    assert.equal(encodeTargetMime(other), "image/jpeg", `${other} should convert`);
+  }
+});
+
+test("every format we ask a canvas for is one the vision API accepts", () => {
+  for (const source of [...IMAGE_MIME, "image/heic", "image/bmp", "", "nonsense"]) {
+    assert.ok(
+      (IMAGE_MIME as readonly string[]).includes(encodeTargetMime(source)),
+      `${source} produced an unsendable target`,
+    );
+  }
+});
+
+// ── what the browser actually gave us ───────────────────────────────────────
+
+test("the media type a data url declares is the one that gets read back", () => {
+  assert.deepEqual(readDataUrl("data:image/webp;base64,AAAA"), {
+    mimeType: "image/webp",
+    base64: "AAAA",
+  });
+});
+
+test("a canvas that fell back to png is not reported as the format we asked for", () => {
+  // Exactly what a browser answers for toDataURL("image/gif"). If this ever
+  // reads image/gif again, we are back to posting bytes that contradict their
+  // own label.
+  const fellBack = readImagePayload("data:image/png;base64,iVBORw0KGgo=");
+  assert.equal(fellBack?.mimeType, "image/png");
+  assert.equal(fellBack?.base64, "iVBORw0KGgo=");
+});
+
+test("the whole base64 payload survives, punctuation and all", () => {
+  // Splitting on "," was fine only because base64 has no commas; padding and
+  // the +/ alphabet still have to come through untouched.
+  const payload = "aGk+/wAA==";
+  assert.equal(readDataUrl(`data:image/jpeg;base64,${payload}`)?.base64, payload);
+});
+
+test("a media type carrying parameters is read without them", () => {
+  assert.equal(readDataUrl("data:image/png;charset=utf-8;base64,AA")?.mimeType, "image/png");
+});
+
+test("an empty canvas is refused instead of uploaded as nothing", () => {
+  // A zero-width canvas — an image that decoded to no pixels — answers exactly
+  // this, and `split(",")[1]` on it is an empty string we would have posted.
+  assert.equal(readDataUrl("data:,"), null);
+  assert.equal(readImagePayload("data:,"), null);
+  assert.equal(readDataUrl("data:image/png;base64,"), null);
+});
+
+test("a data url with no media type at all is refused", () => {
+  assert.equal(readDataUrl("data:;base64,AAAA"), null);
+  assert.equal(readImagePayload("data:;base64,AAAA"), null);
+});
+
+test("a payload that is not base64 encoded is refused rather than sent as base64", () => {
+  assert.equal(readDataUrl("data:image/png,%89PNG"), null);
+});
+
+test("something that is not a data url is refused", () => {
+  const bads: unknown[] = ["https://stydra.xyz/x.png", "", "AAAA", null, undefined, 42, {}];
+  // A URL that merely *contains* the shape of one. The prefix check is what
+  // rejects this; without it the parser finds ";base64," and reads the query
+  // string as a media type.
+  bads.push("https://stydra.xyz/x?d=data:image/png;base64,AAAA");
+  for (const bad of bads) {
+    assert.equal(readDataUrl(bad), null);
+    assert.equal(readImagePayload(bad), null);
+  }
+});
+
+test("a real format we still cannot send is refused after decoding", () => {
+  // The FileReader fallback reads whatever the file is. An HEIC read straight
+  // off disk must not become an upload claiming to be a JPEG.
+  assert.equal(readImagePayload("data:image/heic;base64,AAAA"), null);
+  assert.deepEqual(readImagePayload("data:image/jpeg;base64,AAAA"), {
+    mimeType: "image/jpeg",
+    base64: "AAAA",
+  });
+});
+
+test("a payload we accept always carries a media type we can send", () => {
+  for (const type of ["image/png", "IMAGE/PNG", "image/jpg", "image/gif", "image/webp"]) {
+    const payload = readImagePayload(`data:${type};base64,AAAA`);
+    assert.ok(payload, `${type} should be sendable`);
+    assert.ok(
+      (IMAGE_MIME as readonly string[]).includes(payload.mimeType),
+      `${type} normalized to ${payload.mimeType}`,
+    );
+  }
+});
+
+// ── the call sites ──────────────────────────────────────────────────────────
+
+test("the photo solver sends the media type it produced, not the one it asked for", () => {
+  const code = withoutComments(read("app/solve/page.tsx"));
+  assert.match(code, /readImagePayload\(\s*canvas\.toDataURL\(/,
+    "the canvas result is not being read back");
+  assert.match(code, /encodeTargetMime\(file\.type\)/,
+    "the page picks its own encoding format again");
+  assert.doesNotMatch(code, /mimeType:\s*outMime/, "still reporting the requested format");
+  assert.doesNotMatch(code, /mimeType:\s*"image\//, "still hardcoding a format");
+  assert.doesNotMatch(code, /dataUrl\.split\(","\)/, "still splitting the data url by hand");
+});
+
+test("the photo solver checks the canvas context instead of asserting it", () => {
+  // `getContext("2d")!` throwing inside onload settles nothing: the promise
+  // stays pending and the upload waits forever with no error to show.
+  const code = withoutComments(read("app/solve/page.tsx"));
+  assert.doesNotMatch(code, /getContext\("2d"\)!/, "non-null assertion is back");
+  assert.match(code, /if\s*\(!ctx\)/, "no null check on the canvas context");
+});
+
+test("the photo solver paints a background before encoding a format without alpha", () => {
+  // Transparent pixels encode as black in JPEG, so a cropped screenshot would
+  // reach the model as a black rectangle.
+  const code = withoutComments(read("app/solve/page.tsx"));
+  const fill = code.indexOf("fillRect(");
+  const draw = code.indexOf("drawImage(");
+  assert.ok(fill !== -1, "nothing fills the canvas");
+  assert.ok(draw !== -1, "nothing draws the image");
+  assert.ok(fill < draw, "the fill runs after the image, painting over it");
+});
+
+test("the failed-decode fallback does not claim every file is a jpeg", () => {
+  const code = withoutComments(read("app/solve/page.tsx"));
+  const from = code.indexOf("new FileReader()");
+  const to = code.indexOf("readAsDataURL(file)");
+  assert.ok(from !== -1 && to > from, "the FileReader fallback is gone");
+  const reader = code.slice(from, to);
+  assert.doesNotMatch(reader, /"image\/jpeg"/, "the fallback still hardcodes a format");
+  assert.match(reader, /readImagePayload\(/, "the fallback does not read the real format");
+});
+
+test("the solve route forwards the media type it validated", () => {
+  const code = withoutComments(read("app/api/solve/route.ts"));
+  assert.match(code, /normalizeImageMime\(mimeType\)/, "the route does not normalize the type");
+  assert.match(code, /media_type:\s*mediaType/, "the route forwards the unvalidated value");
+});
+
+test("the photo extractor forwards the media type it validated", () => {
+  const code = withoutComments(read("app/api/extract-image/route.ts"));
+  assert.match(code, /normalizeImageMime\(file\.type\)/, "the route does not normalize the type");
+  assert.match(code, /transcribeImage\(base64, mediaType\)/,
+    "the route sends the raw file.type it never checked in that form");
+});
+
+test("the list of image formats has one home", () => {
+  // Three copies of this array is how a format ends up accepted by a route and
+  // refused by the page in front of it.
+  const literal = /\[\s*"image\/jpeg",\s*"image\/png",\s*"image\/gif",\s*"image\/webp"/;
+  for (const rel of [
+    "app/solve/page.tsx",
+    "app/api/solve/route.ts",
+    "app/api/extract-image/route.ts",
+    "lib/vision-extract.ts",
+  ]) {
+    assert.doesNotMatch(withoutComments(read(rel)), literal, `${rel} redefines the format list`);
+  }
+  assert.match(read("lib/image-mime.ts"), literal, "lib/image-mime.ts no longer defines it");
+});
+
+test("every language names all four formats it will accept", () => {
+  // The routes take GIF; all nine dictionaries used to offer three of the four.
+  for (const locale of ["en", "si", "es", "fr", "pt", "de", "hi", "zh", "ja"]) {
+    const dict = read(`lib/i18n/dictionaries/${locale}.ts`);
+    const line = dict.split("\n").find((l) => l.includes("unsupportedImage:"));
+    assert.ok(line, `${locale} has no unsupportedImage string`);
+    for (const format of ["JPG", "PNG", "GIF", "WebP"]) {
+      assert.ok(line.includes(format), `${locale} does not mention ${format}`);
+    }
+  }
+});

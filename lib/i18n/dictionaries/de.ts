@@ -577,7 +577,7 @@ const de: Dictionary = {
     fileTooLarge: "„{name}“ ist zu groß. Halte Dateien unter {limit}.",
     photoTooLarge: "Dieses Foto ist zu groß. Halte es unter {limit} — ein normales Handyfoto einer Seite liegt deutlich darunter.",
     tooManyPhotos: "Bitte höchstens {max} Fotos auf einmal.",
-    unsupportedImage: "Nicht unterstütztes Bildformat: {format}. Bitte nutze JPG, PNG oder WebP.",
+    unsupportedImage: "Nicht unterstütztes Bildformat: {format}. Bitte nutze JPG, PNG, GIF oder WebP.",
     unsupportedDoc: "Nicht unterstützte Datei. Lade eine .pptx oder .docx hoch — ältere .ppt- und .doc-Dateien werden nicht unterstützt, speichere sie also in PowerPoint oder Word neu.",
     photoUnreadable: "Wir konnten auf diesem Foto nicht genug Text lesen. Versuch es mit besserem Licht oder geh näher an die Seite heran.",
     pdfTooLarge: "Dieses PDF ist {size} groß — zu viel, um es in einem Zug zu lesen. Teile es nach Kapiteln auf oder lade nur die Seiten hoch, die du wirklich lernst.",

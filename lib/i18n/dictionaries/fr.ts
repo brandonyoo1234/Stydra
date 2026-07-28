@@ -577,7 +577,7 @@ const fr: Dictionary = {
     fileTooLarge: "« {name} » est trop volumineux. Garde les fichiers sous {limit}.",
     photoTooLarge: "Cette photo est trop lourde. Garde-la sous {limit} — une photo de téléphone d'une page reste largement en dessous.",
     tooManyPhotos: "{max} photos à la fois maximum, s'il te plaît.",
-    unsupportedImage: "Format d'image non pris en charge : {format}. Utilise du JPG, du PNG ou du WebP.",
+    unsupportedImage: "Format d'image non pris en charge : {format}. Utilise du JPG, du PNG, du GIF ou du WebP.",
     unsupportedDoc: "Fichier non pris en charge. Envoie un .pptx ou un .docx — les anciens .ppt et .doc ne sont pas gérés, réenregistre-les depuis PowerPoint ou Word.",
     photoUnreadable: "Nous n'avons pas pu lire assez de texte sur cette photo. Essaie avec plus de lumière, ou rapproche-toi de la page.",
     pdfTooLarge: "Ce PDF fait {size} — trop lourd pour être lu d'un coup. Découpe-le par chapitre, ou envoie seulement les pages que tu étudies.",

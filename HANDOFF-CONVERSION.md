@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **155 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **156 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1103 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1132 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 155 commits are
+## What the 156 commits are
 
 Roughly, and in the order they landed:
 
@@ -225,6 +225,22 @@ Roughly, and in the order they landed:
   actually re-reads, and keep whatever did arrive on screen above the warning.
   A test enumerates the screens from disk, so the next one to page a read is
   covered without anyone remembering to come back.
+- **The photo solver telling the API a PNG was a GIF.** `/solve` redraws every
+  upload through a canvas to downscale it, then reported the format it *asked*
+  `toDataURL` for. That is a request, not an instruction: PNG is the only format
+  the HTML spec requires a browser to encode, and for anything else it silently
+  answers PNG instead. No browser encodes GIF — verified in-page. So a GIF, a
+  format both image routes explicitly accept, went to Anthropic as PNG bytes
+  labelled `image/gif`: a payload its own magic bytes contradict, which failed
+  every time and failed as an *upstream* error, reading as "the AI is broken" to
+  the student and as a provider problem in our logs. The media type is now read
+  back off the data URL the browser actually produced. Also fixed in the same
+  pass: `getContext("2d")!` threw inside a load handler where nothing caught it,
+  leaving the promise unsettled and the upload waiting forever; a zero-pixel
+  image uploaded an empty payload; the failed-decode fallback labelled every
+  file `image/jpeg`; the format list existed in three places; and all nine
+  languages offered three of the four formats the routes accept.
+
 - **The sitemap telling Google every page changed on every build**
   — `lastmod` was `new Date()`, so each deploy submitted all eight public URLs
   as having changed that minute, including a privacy policy declared
@@ -339,7 +355,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1103 tests, `npm test`) where there wasn't one.
+There is a test suite now (1132 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -374,7 +390,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 155 commits sit on
+This is the gate everything else is behind. 156 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
