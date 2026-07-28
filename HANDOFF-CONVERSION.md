@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **131 commits ahead of
-`main`**, 265 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **132 commits ahead of
+`main`**, 268 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (733 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (747 tests), and
 `npm run build` compiling all 53 static pages.
 
 ## Do these in this order
@@ -19,14 +19,15 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 | **3** | Run [`db/profiles-unique.sql`](db/profiles-unique.sql) | ❗ Money. A duplicate profile row silently voids a paid subscription — the webhook 500s, the retry 500s, and the customer paid for nothing |
 | **4** | Click through Google sign-in once | The button goes live with this deploy (flag confirmed `true` in Production). Nobody has ever completed the flow end to end |
 | **5** | Delete the unused older Google OAuth client secret (`****WahB`) | Housekeeping. Two secrets exist for one client; the spare is just a second key that can leak |
-| **6** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug |
+| **6** | Run [`db/feedback.sql`](db/feedback.sql) | ➕ Confirms the one channel students have when something breaks actually accepts a write. The table exists but its insert policy was never written down — if it's wrong, every bug report and refund request fails and you never hear about it |
+| **7** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug |
 
 Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
 
 ---
 
-## What the 131 commits are
+## What the 132 commits are
 
 Roughly, and in the order they landed:
 
@@ -52,7 +53,7 @@ Roughly, and in the order they landed:
   the leaderboard scoring every friend zero, a double-click buying two
   generations.
 
-There is a test suite now (733 tests, `npm test`) where there wasn't one.
+There is a test suite now (747 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -87,7 +88,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 131 commits sit on
+This is the gate everything else is behind. 132 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
@@ -262,7 +263,27 @@ Site URL instead, and the pack they came for sits unclaimed until it expires.
 
 ---
 
-## 6. Run `db/one-row-per-key.sql` — ➕ OPTIONAL
+## 6. Run `db/feedback.sql` — ➕ WORTH IT
+
+Same place, same method: paste [db/feedback.sql](db/feedback.sql) into the
+Supabase SQL editor and Run. Idempotent.
+
+The `feedback` table exists — /feedback has been writing to it — but there is
+no record anywhere in the repo of its columns or its row-level security, so
+there is no way to tell from here whether an insert from a signed-out visitor
+is actually allowed. If it isn't, the student sees "Couldn't send that" and you
+never learn that the report existed. This file states the insert policy
+explicitly and leaves an existing table's columns alone.
+
+One thing it can't do for you: if the table already exists, `create table if
+not exists` skips it, so a missing `on delete set null` on `user_id` stays
+missing. Worth a look in the table editor — it decides whether deleting an
+account anonymises the bug reports that account sent or leaves them pointing at
+a user who is gone.
+
+---
+
+## 7. Run `db/one-row-per-key.sql` — ➕ OPTIONAL
 
 Same idea as step 3, for the two smaller tables that also store one row per key
 with nothing in the schema saying so: `exam_dates` (one date per user per pack)

@@ -2,10 +2,12 @@
 
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { formatNumber } from "@/lib/i18n/format";
+import { useSingleFlight } from "@/lib/single-flight";
 
 
 const TYPES = [
@@ -15,47 +17,113 @@ const TYPES = [
   { key: "other", labelKey: "feedback.typeOther" },
 ] as const;
 
+/**
+ * Long enough for a detailed bug report with a stack trace pasted in, short
+ * enough that an accidental paste of a whole document doesn't get sent as
+ * feedback and fail on the column instead.
+ */
+const MAX_MESSAGE = 5_000;
+
+/** PostgREST and Postgres for "that table isn't there". */
+const MISSING_TABLE = new Set(["PGRST205", "42P01"]);
+
 export default function FeedbackPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [type, setType] = useState<string>("idea");
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
+  // Whether the auth lookup has come back at all. Without this, feedback sent
+  // in the first second after the page loads was written with no user id and
+  // no email — arriving from nobody, with no way to reply.
+  const [authChecked, setAuthChecked] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const thanksRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setUserId(data.user.id);
-        setEmail(data.user.email ?? "");
-      }
-    });
+    let cancelled = false;
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (cancelled) return;
+        if (data.user) {
+          setUserId(data.user.id);
+          setEmail((current) => current || data.user!.email || "");
+        }
+        setAuthChecked(true);
+      })
+      .catch((e) => {
+        // Offline, or the auth host is down. Not knowing who they are is no
+        // reason to refuse the message — it just goes in anonymously.
+        console.error("[feedback] auth lookup failed:", e);
+        if (!cancelled) setAuthChecked(true);
+      });
+    return () => { cancelled = true; };
   }, []);
 
-  async function submit() {
-    if (!message.trim()) { setError(t("feedback.writeFirst")); return; }
+  // The form disappears when it succeeds, so focus would land on the body and
+  // a screen reader would hear nothing at all about it having worked.
+  useEffect(() => {
+    if (sent) thanksRef.current?.focus();
+  }, [sent]);
+
+  async function runSubmit() {
+    const body = message.trim();
+    if (!body) { setError(t("feedback.writeFirst")); return; }
+
     setSending(true);
     setError(null);
-    const { error: insertError } = await supabase.from("feedback").insert({
-      user_id: userId,
-      email: email.trim() || null,
-      type,
-      message: message.trim(),
-    });
-    if (insertError) {
-      console.error("[feedback] insert failed:", insertError);
-      const msg = /relation .*feedback.* does not exist|could not find the table/i.test(insertError.message)
-        ? t("feedback.notSetUp")
-        : t("feedback.couldntSend", { msg: insertError.message });
-      setError(msg);
+    try {
+      // If the auth lookup hasn't landed yet, wait for it here rather than
+      // filing the message as anonymous.
+      let uid = userId;
+      let contact = email.trim();
+      if (!authChecked) {
+        const { data } = await supabase.auth.getUser();
+        uid = data.user?.id ?? null;
+        contact = contact || data.user?.email || "";
+        setUserId(uid);
+        setAuthChecked(true);
+      }
+
+      const { error: insertError } = await supabase.from("feedback").insert({
+        user_id: uid,
+        email: contact || null,
+        type,
+        message: body,
+      });
+
+      if (insertError) {
+        console.error("[feedback] insert failed:", insertError);
+        // On the code, not on the English text of the message: PostgREST's
+        // wording is not a stable interface, and the old regex went looking
+        // for the word "feedback" in it. Nothing else here shows the raw
+        // error — it names our columns and policies, and it is English on a
+        // page that ships in nine languages.
+        setError(MISSING_TABLE.has(insertError.code) ? t("feedback.notSetUp") : t("feedback.couldntSend"));
+        return;
+      }
+      setSent(true);
+    } catch (e) {
+      // supabase-js normally reports failures in `error`, but a dropped
+      // connection mid-request throws. Without this the button stayed on
+      // "Sending…" for good and the only way out was to reload — losing what
+      // they had written.
+      console.error("[feedback] insert threw:", e);
+      setError(t("feedback.couldntSend"));
+    } finally {
       setSending(false);
-      return;
     }
-    setSent(true);
-    setSending(false);
   }
+
+  // One send per click. `sending` is state, so it reads false for a frame
+  // after the first click — long enough for a phone's double tap to file the
+  // same note twice.
+  const submit = useSingleFlight(runSubmit);
+
+  const nearLimit = message.length > MAX_MESSAGE - 250;
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -77,8 +145,10 @@ export default function FeedbackPage() {
             <div className="absolute inset-0 pointer-events-none"
               style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
             <div className="relative">
-              <div className="text-5xl mb-4">🙌</div>
-              <h1 className="text-2xl font-semibold tracking-tight">{t("feedback.thankYou")}</h1>
+              <div className="text-5xl mb-4" aria-hidden>🙌</div>
+              <h1 ref={thanksRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
+                {t("feedback.thankYou")}
+              </h1>
               <p className="mt-2 text-sm max-w-sm mx-auto" style={{ color: S.muted }}>
                 {t("feedback.thankYouSub")}
               </p>
@@ -98,41 +168,69 @@ export default function FeedbackPage() {
               {t("feedback.subtitle")}
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-2">
-              {TYPES.map((typeItem) => (
-                <button key={typeItem.key} onClick={() => setType(typeItem.key)}
-                  className="rounded-full px-4 py-2 text-sm font-medium transition"
-                  style={type === typeItem.key
-                    ? { background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: `1px solid var(--primary)`, color: S.primary }
-                    : { background: S.surface, border: `1px solid ${S.border}`, color: S.accent }}>
-                  {t(typeItem.labelKey)}
-                </button>
-              ))}
-            </div>
+            {/* A real form: Enter sends from the email field, and the browser
+                checks the address in the reader's own language. */}
+            <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+              {/* Native radios rather than styled buttons. Four buttons with no
+                  pressed state announce nothing about which one is chosen, and
+                  a group of radios comes with arrow-key navigation for free. */}
+              <fieldset className="mt-8 flex flex-wrap gap-2 border-0 p-0">
+                <legend className="sr-only">{t("feedback.typeLabel")}</legend>
+                {TYPES.map((typeItem) => (
+                  <label key={typeItem.key}
+                    className="cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition focus-within:[outline:2px_solid_var(--primary)] focus-within:[outline-offset:2px]"
+                    style={type === typeItem.key
+                      ? { background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: `1px solid var(--primary)`, color: S.primary }
+                      : { background: S.surface, border: `1px solid ${S.border}`, color: S.accent }}>
+                    <input type="radio" name="feedback-type" className="sr-only"
+                      value={typeItem.key}
+                      checked={type === typeItem.key}
+                      onChange={() => setType(typeItem.key)} />
+                    {t(typeItem.labelKey)}
+                  </label>
+                ))}
+              </fieldset>
 
-            <textarea value={message} onChange={(e) => setMessage(e.target.value)}
-              placeholder={t("feedback.placeholder")}
-              rows={6}
-              className="mt-4 w-full rounded-2xl px-4 py-3 text-sm outline-none resize-none transition"
-              style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
-
-            {!userId && (
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                placeholder={t("feedback.emailPlaceholder")}
-                className="mt-3 w-full rounded-2xl px-4 py-3 text-sm outline-none transition"
+              <textarea value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                aria-label={t("feedback.messageLabel")}
+                maxLength={MAX_MESSAGE}
+                placeholder={t("feedback.placeholder")}
+                rows={6}
+                className="mt-4 w-full rounded-2xl px-4 py-3 text-sm outline-none resize-none transition"
                 style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
-            )}
 
-            {error && (
-              <p className="mt-3 rounded-xl px-4 py-3 text-sm"
-                style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>{error}</p>
-            )}
+              {/* Only near the cap. A counter on an empty box is noise; a box
+                  that silently stops accepting letters is a broken page. */}
+              {nearLimit && (
+                <p className="mt-1 text-right text-xs" style={{ color: S.muted }}>
+                  {formatNumber(locale, message.length)} / {formatNumber(locale, MAX_MESSAGE)}
+                </p>
+              )}
 
-            <button onClick={submit} disabled={sending || !message.trim()}
-              className="btn-glow mt-5 w-full rounded-full py-3.5 text-sm font-semibold transition disabled:opacity-50"
-              style={{ background: S.primary, color: S.primaryDark }}>
-              {sending ? t("feedback.sending") : t("feedback.send")}
-            </button>
+              {!userId && (
+                <input type="email" value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  aria-label={t("feedback.emailLabel")}
+                  autoComplete="email"
+                  placeholder={t("feedback.emailPlaceholder")}
+                  className="mt-3 w-full rounded-2xl px-4 py-3 text-sm outline-none transition"
+                  style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
+              )}
+
+              {error && (
+                // role="alert" — the message appears without focus moving, so
+                // otherwise a failed send is silent to a screen reader.
+                <p role="alert" className="mt-3 rounded-xl px-4 py-3 text-sm"
+                  style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>{error}</p>
+              )}
+
+              <button type="submit" disabled={sending || !message.trim()}
+                className="btn-glow mt-5 w-full rounded-full py-3.5 text-sm font-semibold transition disabled:opacity-50"
+                style={{ background: S.primary, color: S.primaryDark }}>
+                {sending ? t("feedback.sending") : t("feedback.send")}
+              </button>
+            </form>
           </>
         )}
       </main>
