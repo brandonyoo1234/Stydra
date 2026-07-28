@@ -28,13 +28,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
-import { src, blockEnd, closeParen } from "./source-scan";
+import { apiRoutes, blockEnd, closeParen, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
-
-const ROOT = join(import.meta.dirname, "..");
-const API = join(ROOT, "app", "api");
 
 /**
  * Routes a stranger can reach, and what stands in for the JWT.
@@ -87,17 +82,6 @@ const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
 
 const VERBS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
-/** Every `route.ts` under app/api, so a new one can't opt out by being new. */
-function routeFiles(dir = API): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) out.push(...routeFiles(full));
-    else if (name === "route.ts") out.push(relative(ROOT, full).split(sep).join("/"));
-  }
-  return out.sort();
-}
-
 type Handler = { rel: string; verb: string; body: string };
 
 /**
@@ -109,8 +93,8 @@ type Handler = { rel: string; verb: string; body: string };
  */
 function handlers(): Handler[] {
   const out: Handler[] = [];
-  for (const rel of routeFiles()) {
-    const s = withoutComments(src(rel));
+  for (const [rel, raw] of apiRoutes()) {
+    const s = withoutComments(raw);
     for (const verb of VERBS) {
       const re = new RegExp(`export\\s+async\\s+function\\s+${verb}\\s*\\(`, "g");
       for (const m of s.matchAll(re)) {
@@ -130,7 +114,7 @@ test("the scan is reading the routes it thinks it is", () => {
   // Every guard that walks source can pass by finding nothing. Two things say
   // this one is still working: it found handlers in every route file, and it
   // found the ones we know are there.
-  const files = routeFiles();
+  const files = apiRoutes().map(([rel]) => rel);
   assert.ok(files.length >= 23, `only ${files.length} route files found`);
   const seen = new Set(all.map((h) => h.rel));
   assert.deepEqual(
@@ -188,7 +172,7 @@ test("each public route still carries the credential it was excused for", () => 
 
 test("the public list has no entries for routes that no longer exist", () => {
   // A stale entry is a hole waiting for someone to recreate the path.
-  const files = new Set(routeFiles());
+  const files = new Set(apiRoutes().map(([rel]) => rel));
   assert.deepEqual(
     Object.keys(PUBLIC).filter((rel) => !files.has(rel)),
     [],

@@ -13,25 +13,23 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { apiRoutes, block, closeParen, sources } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
-const API = join(import.meta.dirname, "..", "app", "api");
-
-/** Every route file under app/api, as { name, source }. */
+/**
+ * Every route file under app/api, as { name, source }, where `name` is the
+ * path below app/api with the `/route.ts` dropped: "generate", "pack/[id]".
+ *
+ * This used to be a one-level `readdirSync`, which saw `generate` and missed
+ * every nested route — so a rule stated here stopped applying to a route the
+ * moment somebody put it in a subdirectory, silently, with all of these tests
+ * still green.
+ */
 function routes(): { name: string; src: string }[] {
-  return readdirSync(API, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => ({ name: e.name, path: join(API, e.name, "route.ts") }))
-    .filter((r) => {
-      try {
-        readFileSync(r.path);
-        return true;
-      } catch {
-        return false;
-      }
-    })
-    .map((r) => ({ name: r.name, src: readFileSync(r.path, "utf8") }));
+  return apiRoutes().map(([rel, src]) => ({
+    name: rel.slice("app/api/".length, -"/route.ts".length),
+    src,
+  }));
 }
 
 const metered = () => routes().filter((r) => r.src.includes("enforceRateLimit("));
@@ -43,10 +41,117 @@ function at(src: string, needle: string | RegExp): number {
   return typeof needle === "string" ? code.indexOf(needle) : (code.search(needle) ?? -1);
 }
 
+/**
+ * Every function name that reaches the model, directly or through another.
+ *
+ * The obvious detector — grep the route for `api.anthropic.com` — matches
+ * nothing at all. Not one route names the provider: they call `anthropicFetch`
+ * from lib/ai-error.ts, and `extract-image`, `extract-pdf` and `cron/reminders`
+ * don't even do that, they call `transcribeImage`, `transcribeScannedPdf` and
+ * `buildSubject`. A rule written against the hostname is a rule over an empty
+ * list, and an empty list passes.
+ *
+ * So this walks the call graph instead: seed with `anthropicFetch`, then keep
+ * adding any function in lib/ whose body calls something already in the set,
+ * until it stops growing. A helper added tomorrow that wraps one of these is
+ * picked up without anyone editing this file.
+ *
+ * lib/ai-error.ts is excluded from the walk because it *defines* anthropicFetch
+ * alongside the error helpers nearly every route imports — counting its own
+ * functions would put `aiNotConfigured` in the set and make every route in the
+ * app read as spending.
+ */
+function spendingNames(): Set<string> {
+  const libs = sources()
+    .filter(([rel]) => rel.startsWith("lib/") && rel !== "lib/ai-error.ts")
+    .map(([, raw]) => withoutComments(raw));
+  const names = new Set(["anthropicFetch"]);
+  const calls = (body: string) => [...names].some((n) => new RegExp(`\\b${n}\\s*\\(`).test(body));
+
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const s of libs) {
+      for (const m of s.matchAll(/(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(/g)) {
+        if (names.has(m[1])) continue;
+        const brace = s.indexOf("{", closeParen(s, m.index! + m[0].length - 1));
+        if (brace < 0) continue;
+        if (calls(block(s, brace))) {
+          names.add(m[1]);
+          grew = true;
+        }
+      }
+    }
+  }
+  return names;
+}
+
+const SPENDS = spendingNames();
+
+/**
+ * Routes that call a model, whether or not anyone remembered to meter them.
+ *
+ * Deliberately not derived from `metered()`. Every other test in this file
+ * starts from "routes that call enforceRateLimit" and checks what they do
+ * around it — which means an unmetered one isn't failing them, it is absent
+ * from them. The bill it runs up is the same either way.
+ *
+ * Reading the imported name rather than the module is the difference between
+ * `cron/reminders`, which calls `buildSubject`, and `reminders/unsubscribe`,
+ * which imports `verifyUnsubToken` out of the same file and spends nothing.
+ */
+const spending = () =>
+  routes().filter((r) => {
+    const code = withoutComments(r.src);
+    return [...SPENDS].some((n) => new RegExp(`\\b${n}\\s*\\(`).test(code));
+  });
+
 test("there are metered routes to check", () => {
   // Guards the whole file: a rename that made routes() return nothing would
   // otherwise turn every assertion below into a vacuous pass.
   assert.ok(metered().length >= 10, `only found ${metered().length} metered routes`);
+});
+
+test("the call graph still reaches the routes that spend", () => {
+  // The same guard for the converse test below, and it is the one that has
+  // already failed once: the first version of `spending()` looked for the
+  // provider hostname, matched zero routes, and passed. A detector for
+  // unmetered spending that finds no spending at all is indistinguishable from
+  // a clean bill of health.
+  for (const n of ["transcribeImage", "transcribeScannedPdf", "buildSubject"]) {
+    assert.ok(SPENDS.has(n), `${n} calls the model and the walk didn't find it`);
+  }
+  assert.ok(spending().length >= 12, `only ${spending().length} routes look like they spend`);
+});
+
+test("every route that calls a model counts the call", () => {
+  // The converse of every other test here, and the expensive one. An
+  // authenticated free account on an unmetered AI route is unlimited Anthropic
+  // spend on our card, with nothing in the product looking wrong: it answers
+  // 200, it is fast, and the student gets exactly what they asked for.
+  const exempt = new Set([
+    // Metered per browser instead of per account — it is the one route with no
+    // account behind it. tests/route-auth.test.ts holds it to that.
+    "try",
+    // Nobody's request and nobody's quota: the nightly job, whose bound is one
+    // subject line per user per day, enforced by the last_reminder_sent marker
+    // it writes. A per-caller limiter here would be counting against Vercel.
+    "cron/reminders",
+  ]);
+  const free = spending()
+    .filter((r) => !exempt.has(r.name))
+    .filter((r) => !r.src.includes("enforceRateLimit("))
+    .map((r) => r.name);
+  assert.deepEqual(free, [], "these spend money upstream with no counter in front of them");
+});
+
+test("the scan can see the nested routes too", () => {
+  // The bug this replaced: a flat readdir saw eleven routes and reported no
+  // violations across the other six, which included both of the ones that
+  // handle money.
+  const names = routes().map((r) => r.name);
+  for (const nested of ["pack/[id]", "webhooks/lemonsqueezy", "cron/reminders"]) {
+    assert.ok(names.includes(nested), `${nested} is invisible to this file`);
+  }
 });
 
 test("the body is parsed before the attempt is counted", () => {

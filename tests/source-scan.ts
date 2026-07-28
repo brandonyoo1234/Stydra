@@ -14,7 +14,7 @@
  * `withoutComments` costs a pass over every file and not every scan needs it.
  */
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -33,6 +33,26 @@ export function sources(): [string, string][] {
     }
   }
   return out;
+}
+
+/**
+ * Every API route file, as [repo-relative path, source].
+ *
+ * Recursive, which is the whole reason it is here. A flat read of `app/api`
+ * sees `generate/route.ts` and misses `pack/[id]`, `cron/reminders`,
+ * `webhooks/lemonsqueezy`, `invite/[token]`, `share/[share_id]` and
+ * `reminders/unsubscribe` — a quarter of the routes, including the two that
+ * take money and the one that runs unattended. A rule about routes that skips
+ * those is a rule that stopped applying the first time someone nested one, and
+ * says nothing while it happens.
+ */
+export function apiRoutes(): [string, string][] {
+  const base = join(ROOT, "app", "api");
+  return (readdirSync(base, { recursive: true }) as string[])
+    .filter((rel) => rel.endsWith("route.ts"))
+    .map((rel) => rel.split(sep).join("/"))
+    .sort()
+    .map((rel) => [`app/api/${rel}`, src(`app/api/${rel}`)]);
 }
 
 /** The index just past the closing quote of the literal opening at `start`. */
