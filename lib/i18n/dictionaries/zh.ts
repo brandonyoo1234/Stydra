@@ -359,6 +359,7 @@ const zh: Dictionary = {
     tabNotes: "📝 粘贴笔记",
     tabPdf: "📄 上传 PDF",
     tabYoutube: "▶️ YouTube",
+    notesLabel: "你的笔记",
     notesPlaceholder: "在此粘贴你的课堂笔记、教科书摘录或学习材料…",
     generateBtn: "生成学习包 →",
     dropPdf: "把你的 PDF 拖到这里",
@@ -380,7 +381,9 @@ const zh: Dictionary = {
     keyConceptsHeading: "🔑 核心概念",
     stepLabel: "第 {n} 步",
     charCount: "{n} 个字符",
-    minChars: "为获得最佳效果，最少约 200 个字符",
+    minChars: "最少 {min} 个字符",
+    needMore: "再输入 {count} 个字符——材料越多，卡片越好。",
+    tooLong: "超出了 {count} 个字符。删减一些，或拆成两个小学习包——这样卡片也会更精准。",
   },
   home: {
     goodMorning: "早上好",

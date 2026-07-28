@@ -359,6 +359,7 @@ const de: Dictionary = {
     tabNotes: "📝 Notizen einfügen",
     tabPdf: "📄 PDF hochladen",
     tabYoutube: "▶️ YouTube",
+    notesLabel: "Deine Notizen",
     notesPlaceholder: "Füge hier deine Vorlesungsnotizen, Buchauszüge oder dein Lernmaterial ein...",
     generateBtn: "Lernpaket generieren →",
     dropPdf: "Lege dein PDF hier ab",
@@ -380,7 +381,9 @@ const de: Dictionary = {
     keyConceptsHeading: "🔑 Schlüsselbegriffe",
     stepLabel: "Schritt {n}",
     charCount: "{n} Zeichen",
-    minChars: "Mindestens ~200 Zeichen für beste Ergebnisse",
+    minChars: "Mindestens {min} Zeichen",
+    needMore: "Füge noch {count} Zeichen hinzu — je mehr Material, desto besser die Karten.",
+    tooLong: "Das sind {count} Zeichen zu viel. Kürze den Text oder teile ihn in zwei kleinere Pakete auf — so werden die Karten ohnehin präziser.",
   },
   home: {
     goodMorning: "Guten Morgen",

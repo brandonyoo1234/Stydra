@@ -359,6 +359,7 @@ const hi: Dictionary = {
     tabNotes: "📝 नोट्स पेस्ट करें",
     tabPdf: "📄 PDF अपलोड करें",
     tabYoutube: "▶️ YouTube",
+    notesLabel: "आपके नोट्स",
     notesPlaceholder: "अपने लेक्चर नोट्स, किताब के अंश, या अध्ययन सामग्री यहाँ पेस्ट करें...",
     generateBtn: "अध्ययन पैक जनरेट करें →",
     dropPdf: "अपना PDF यहाँ डालें",
@@ -380,7 +381,9 @@ const hi: Dictionary = {
     keyConceptsHeading: "🔑 मुख्य अवधारणाएँ",
     stepLabel: "चरण {n}",
     charCount: "{n} अक्षर",
-    minChars: "बेहतर नतीजों के लिए न्यूनतम ~200 अक्षर",
+    minChars: "न्यूनतम {min} अक्षर",
+    needMore: "{count} और अक्षर जोड़िए — जितनी ज़्यादा सामग्री, उतने बेहतर कार्ड।",
+    tooLong: "यह {count} अक्षर ज़्यादा है। इसे छोटा कीजिए या दो छोटे पैक में बाँट दीजिए — कार्ड वैसे भी बेहतर बनेंगे।",
   },
   home: {
     goodMorning: "सुप्रभात",

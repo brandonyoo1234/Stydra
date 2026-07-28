@@ -374,6 +374,7 @@ const en = {
     tabNotes: "📝 Paste notes",
     tabPdf: "📄 Upload PDF",
     tabYoutube: "▶️ YouTube",
+    notesLabel: "Your notes",
     notesPlaceholder: "Paste your lecture notes, textbook excerpts, or study material here...",
     generateBtn: "Generate study pack →",
     dropPdf: "Drop your PDF here",
@@ -395,7 +396,9 @@ const en = {
     keyConceptsHeading: "🔑 Key concepts",
     stepLabel: "Step {n}",
     charCount: "{n} characters",
-    minChars: "Minimum ~200 characters for best results",
+    minChars: "Minimum {min} characters",
+    needMore: "Add {count} more characters — the more material, the better the cards.",
+    tooLong: "That's {count} characters too many. Trim it, or split it into a couple of smaller packs — you'll get sharper cards either way.",
   },
   home: {
     goodMorning: "Good morning",

@@ -359,6 +359,7 @@ const pt: Dictionary = {
     tabNotes: "📝 Colar anotações",
     tabPdf: "📄 Enviar PDF",
     tabYoutube: "▶️ YouTube",
+    notesLabel: "Suas anotações",
     notesPlaceholder: "Cole aqui suas anotações de aula, trechos de livros ou material de estudo...",
     generateBtn: "Gerar pacote de estudo →",
     dropPdf: "Solte seu PDF aqui",
@@ -380,7 +381,9 @@ const pt: Dictionary = {
     keyConceptsHeading: "🔑 Conceitos-chave",
     stepLabel: "Passo {n}",
     charCount: "{n} caracteres",
-    minChars: "Mínimo de ~200 caracteres para melhores resultados",
+    minChars: "Mínimo de {min} caracteres",
+    needMore: "Adicione mais {count} caracteres — quanto mais material, melhores as cartas.",
+    tooLong: "São {count} caracteres a mais. Corte um pouco ou divida em dois pacotes menores — as cartas ficam mais precisas assim.",
   },
   home: {
     goodMorning: "Bom dia",

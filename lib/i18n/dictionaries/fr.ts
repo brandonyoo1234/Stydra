@@ -359,6 +359,7 @@ const fr: Dictionary = {
     tabNotes: "📝 Coller des notes",
     tabPdf: "📄 Importer un PDF",
     tabYoutube: "▶️ YouTube",
+    notesLabel: "Vos notes",
     notesPlaceholder: "Collez ici vos notes de cours, extraits de manuel ou support de révision...",
     generateBtn: "Générer le pack de révision →",
     dropPdf: "Déposez votre PDF ici",
@@ -380,7 +381,9 @@ const fr: Dictionary = {
     keyConceptsHeading: "🔑 Notions clés",
     stepLabel: "Étape {n}",
     charCount: "{n} caractères",
-    minChars: "Minimum ~200 caractères pour de meilleurs résultats",
+    minChars: "Minimum {min} caractères",
+    needMore: "Ajoutez {count} caractères de plus — plus il y a de matière, meilleures sont les cartes.",
+    tooLong: "C'est {count} caractères de trop. Réduisez le texte ou divisez-le en deux packs plus petits — les cartes seront plus précises de toute façon.",
   },
   home: {
     goodMorning: "Bonjour",

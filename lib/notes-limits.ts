@@ -1,0 +1,99 @@
+/**
+ * How much material a study pack needs, and how much of it will be read.
+ *
+ * The paste box on /upload had two rules and told the truth about neither.
+ *
+ * Under the sentence "Minimum ~200 characters for best results" sat a button
+ * that unlocked at 50 — a number written nowhere but the JSX, so the figure the
+ * screen showed was not the figure that governed. Nine translated sentences
+ * said 200 and the app meant 50.
+ *
+ * The ceiling was worse, because it was never mentioned at all. /api/generate
+ * refuses anything over MAX_NOTES_CHARS with a 413, and the only way to find
+ * that out was to press Generate and wait for the whole body to go up. On a
+ * phone that is a long wait to be told no.
+ *
+ * And the common way to be over it is not a paste. Both extraction paths on
+ * that screen — files and YouTube — call `setNotes()` with whatever came back
+ * and switch to this tab, and lib/input-limits.ts lets them hand over five
+ * times this many characters on purpose: "someone with a 90k-character deck
+ * should get the chance to trim it into a pack". The chance was real and the
+ * screen never said how much to trim, so the app filled the box past its own
+ * limit and then blamed the student for it.
+ *
+ * Its own file rather than lib/input-limits.ts, where the rest of the caps
+ * live, because that module imports `next/server` and /upload is a client
+ * component — the same reason lib/demo-limits.ts is its own file. That module
+ * imports MAX_NOTES_CHARS from here rather than the other way round, so there
+ * is one number and the browser can read it without pulling a server runtime
+ * into the bundle.
+ */
+
+/**
+ * The floor, and now the only floor.
+ *
+ * 200 rather than the 50 the button used, because 200 is what the screen has
+ * always promised and 50 is three lines of text. The prompt asks for 15-24
+ * cards either way, so under this the model doesn't summarise, it pads — and a
+ * padded pack costs a free account one of the three it gets each month. Better
+ * to say so before the press.
+ *
+ * There is no matching minimum on the server. /api/generate rejects an empty
+ * body and nothing else, which is the right call for a route curl can reach:
+ * refusing a short-but-dense paste at the API is a rule nobody asked for. This
+ * is guidance about quality, so it belongs where the person is.
+ */
+export const NOTES_MIN_CHARS = 200;
+
+/**
+ * The ceiling /api/generate actually enforces.
+ *
+ * Defined here and re-exported by lib/input-limits.ts, which is where it used
+ * to live. Moving it rather than copying it is the point: the browser now
+ * disables Generate on the same number the route answers 413 on, and a copy
+ * would be two numbers that have to agree forever.
+ *
+ * ~20k tokens, or roughly 40 pages of dense text. Beyond this the pack doesn't
+ * get better — max_tokens is 8000 and the prompt asks for 15-24 cards either
+ * way — it only gets more expensive.
+ */
+export const MAX_NOTES_CHARS = 80_000;
+
+/**
+ * What to tell someone about what is in the box, or null when it is fine.
+ *
+ * Both variants carry a distance rather than a position, because a distance is
+ * an instruction: "add 143 more characters" and "12,043 over" are things to do,
+ * while "57 characters" and "92,043 characters" are facts the reader has to do
+ * the arithmetic on. Empty is null, not `short` — a hint under an untouched
+ * textarea is telling somebody off for not having started.
+ */
+export type NotesHint =
+  | { kind: "short"; needed: number }
+  | { kind: "long"; over: number }
+  | null;
+
+export function notesHint(notes: string): NotesHint {
+  // Trimmed for the floor, because the button's own gate is trimmed and
+  // whitespace that doesn't count towards passing must not count towards the
+  // number that says how far off you are.
+  const typed = notes.trim().length;
+  if (typed === 0) return null;
+  if (typed < NOTES_MIN_CHARS) return { kind: "short", needed: NOTES_MIN_CHARS - typed };
+  // Raw for the ceiling, because `checkText` on the server measures the string
+  // it was sent and the browser sends this one untrimmed. Measuring the trimmed
+  // length here would clear a paste the route then refuses.
+  if (notes.length > MAX_NOTES_CHARS) return { kind: "long", over: notes.length - MAX_NOTES_CHARS };
+  return null;
+}
+
+/**
+ * Whether Generate should take the press.
+ *
+ * Derived from the same hint the sentence is drawn from rather than checked
+ * again beside it, so the button and the sentence cannot disagree — which is
+ * exactly what "minimum 200" over a button that unlocked at 50 was.
+ */
+export function canGenerate(notes: string): boolean {
+  return notesHint(notes) === null && notes.trim().length > 0;
+}

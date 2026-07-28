@@ -17,6 +17,16 @@
  */
 import { NextResponse } from "next/server";
 
+import { MAX_NOTES_CHARS } from "./notes-limits";
+
+/**
+ * Re-exported, not defined here, so the ten routes and tests that import it
+ * from this module keep working while the browser can read the same number
+ * without pulling `next/server` into its bundle. See lib/notes-limits.ts —
+ * /upload disables Generate on exactly the value this file answers 413 on.
+ */
+export { MAX_NOTES_CHARS };
+
 /**
  * Numbers in `vars` travel as numbers, never as text.
  *
@@ -40,13 +50,6 @@ import { NextResponse } from "next/server";
 /** The English `error` sentence is for logs and non-browser callers, so it is
  *  the one place a number here is formatted rather than sent. */
 const enUs = (n: number) => n.toLocaleString("en-US");
-
-/**
- * ~20k tokens, or roughly 40 pages of dense text. Beyond this the pack doesn't
- * get better — max_tokens is 8000 and the prompt asks for 15-24 cards either
- * way — it only gets more expensive.
- */
-export const MAX_NOTES_CHARS = 80_000;
 
 /** Quiz and podcast are built from a pack that already went through generate. */
 export const MAX_PACK_TEXT_CHARS = 40_000;

@@ -359,6 +359,7 @@ const si: Dictionary = {
     tabNotes: "📝 සටහන් අලවන්න",
     tabPdf: "📄 PDF උඩුගත කරන්න",
     tabYoutube: "▶️ YouTube",
+    notesLabel: "ඔබේ සටහන්",
     notesPlaceholder: "ඔබේ දේශන සටහන්, පෙළපොත් උපුටා ගැනීම්, හෝ අධ්‍යයන ද්‍රව්‍ය මෙහි අලවන්න...",
     generateBtn: "අධ්‍යයන පැකේජය සාදන්න →",
     dropPdf: "ඔබේ PDF එක මෙහි දමන්න",
@@ -380,7 +381,9 @@ const si: Dictionary = {
     keyConceptsHeading: "🔑 ප්‍රධාන සංකල්ප",
     stepLabel: "පියවර {n}",
     charCount: "අක්ෂර {n}",
-    minChars: "හොඳම ප්‍රතිඵල සඳහා අවම වශයෙන් ~අක්ෂර 200",
+    minChars: "අවම වශයෙන් අක්ෂර {min}",
+    needMore: "තව අකුරු {count}ක් එකතු කරන්න — ද්‍රව්‍ය වැඩි වන තරමට කාඩ්පත් වඩා හොඳයි.",
+    tooLong: "එය අක්ෂර {count}ක් වැඩියි. එය කෙටි කරන්න, නැතහොත් කුඩා පැකේජ දෙකකට බෙදන්න — කාඩ්පත් ඒ ආකාරයෙන් වඩාත් නිරවුල් වේ.",
   },
   home: {
     goodMorning: "සුබ උදෑසනක්",

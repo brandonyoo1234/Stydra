@@ -359,6 +359,7 @@ const ja: Dictionary = {
     tabNotes: "📝 ノートを貼り付け",
     tabPdf: "📄 PDF をアップロード",
     tabYoutube: "▶️ YouTube",
+    notesLabel: "あなたのノート",
     notesPlaceholder: "講義ノート、教科書の抜粋、学習教材をここに貼り付けてください…",
     generateBtn: "学習パックを生成 →",
     dropPdf: "PDF をここにドロップ",
@@ -380,7 +381,9 @@ const ja: Dictionary = {
     keyConceptsHeading: "🔑 重要な概念",
     stepLabel: "ステップ {n}",
     charCount: "{n} 文字",
-    minChars: "最良の結果には最低約200文字",
+    minChars: "最低 {min} 文字",
+    needMore: "あと{count}文字入力してください——教材が多いほどカードの質が上がります。",
+    tooLong: "{count}文字オーバーしています。削るか、小さなパック2つに分けてください——そのほうがカードも的確になります。",
   },
   home: {
     goodMorning: "おはようございます",

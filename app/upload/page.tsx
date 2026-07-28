@@ -11,6 +11,7 @@ import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { formatMb, overUploadLimit } from "@/lib/upload-limits";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
+import { notesHint, canGenerate, NOTES_MIN_CHARS } from "@/lib/notes-limits";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import {
   fetchWithDeadline,
@@ -482,6 +483,17 @@ function UploadForm() {
 
   const hasContent = studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0;
 
+  /**
+   * Both length rules, before the press instead of after it.
+   *
+   * Under the floor the button used to be disabled with no explanation of what
+   * would enable it, beneath a sentence promising a different number. Over the
+   * ceiling the button took the click, sent the body, and came back with a 413
+   * — and the usual way to be over it is not a paste at all but an extraction
+   * that filled this box itself. See lib/notes-limits.ts.
+   */
+  const hint = notesHint(notes);
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
@@ -525,18 +537,36 @@ function UploadForm() {
 
             {mode === "text" && (
               <>
-                <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
+                {/* Named, because a placeholder is not a label: it is gone the
+                    moment there is anything in the box, and this box is the
+                    product's front door. Off-screen rather than drawn, since
+                    the tab above it already says what this is to anyone who
+                    can see it. */}
+                <label htmlFor="upload-notes" className="sr-only">{t("upload.notesLabel")}</label>
+                <textarea id="upload-notes" value={notes} onChange={(e) => setNotes(e.target.value)}
                   placeholder={t("upload.notesPlaceholder")}
+                  aria-describedby="upload-notes-hint"
                   className="min-h-64 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
                 {/* Stacked on phones: side by side, the primary CTA in this app
                     got squeezed into two wrapped lines at 375px, and longer
                     translations of the label make it worse. */}
                 <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
-                  <p className="text-xs" style={{ color: S.muted }}>
-                    {notes.length > 0 ? t("upload.charCount", { n: notes.length }) : t("upload.minChars")}
+                  {/* Not a live region. React rerenders this on every
+                      keystroke and a polite announcement per character is worse
+                      than none, so it hangs off the textarea with
+                      aria-describedby and is read with the field somebody is
+                      standing in. Same call as /try — see lib/notes-limits.ts. */}
+                  <p id="upload-notes-hint" className="text-xs" style={{ color: S.muted }}>
+                    {hint?.kind === "short"
+                      ? t("upload.needMore", { count: hint.needed })
+                      : hint?.kind === "long"
+                        ? t("upload.tooLong", { count: hint.over })
+                        : notes.length > 0
+                          ? t("upload.charCount", { n: notes.length })
+                          : t("upload.minChars", { min: NOTES_MIN_CHARS })}
                   </p>
-                  <button onClick={handleGenerate} disabled={streaming || notes.trim().length < 50}
+                  <button onClick={handleGenerate} disabled={streaming || !canGenerate(notes)}
                     className="btn-glow w-full sm:w-auto rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {t("upload.generateBtn")}
