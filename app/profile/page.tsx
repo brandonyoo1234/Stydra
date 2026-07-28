@@ -349,7 +349,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                   style={{
-                    background: plan === "max" ? "#0F1A3A" : plan === "pro" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.surface,
+                    background: plan === "max" ? "color-mix(in srgb, #6366F1 12%, var(--bg))" : plan === "pro" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.surface,
                     border: `1px solid ${plan === "max" ? "#6366F1" : plan === "pro" ? S.primary : S.border}`,
                     color: plan === "max" ? "#A5B4FC" : plan === "pro" ? S.primary : S.muted,
                   }}>

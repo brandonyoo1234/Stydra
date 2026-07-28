@@ -23,7 +23,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { THEMES, type ThemeName } from "../lib/themes";
-import { sources, tag } from "./source-scan";
+import { sources, src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -86,24 +86,39 @@ const themeNames = Object.keys(THEMES) as ThemeName[];
  * from before the contrast fix, a colour that no longer existed anywhere else
  * in the app. Nothing catches that except a test that reads the files.
  */
-test("the two files that hardcode forest still agree with forest", () => {
-  const forest = THEMES.forest;
-  for (const [file, tokens] of [
-    ["../app/global-error.tsx", ["bg", "text", "border", "primary", "muted"]],
-    ["../app/share/[share_id]/opengraph-image.tsx", ["bg", "primary", "text", "muted"]],
-  ] as const) {
-    const src = readFileSync(new URL(file, import.meta.url), "utf8");
-    const hexes = new Set(
-      [...src.matchAll(/#[0-9A-Fa-f]{6}\b/g)].map((m) => m[0].toUpperCase())
-    );
+const HARDCODES_FOREST = {
+  "app/global-error.tsx": ["bg", "text", "border", "primary", "muted"],
+  "app/share/[share_id]/opengraph-image.tsx": ["bg", "primary", "text", "muted"],
+  "lib/og-card.tsx": ["bg", "surface", "border", "primary", "text"],
+} as const;
+
+test("the files that hardcode forest still agree with forest", () => {
+  for (const [rel, tokens] of Object.entries(HARDCODES_FOREST)) {
+    const hexes = new Set([...src(rel).matchAll(/#[0-9A-Fa-f]{6}\b/g)].map((m) => m[0].toUpperCase()));
     for (const token of tokens) {
-      const want = forest[token].toUpperCase();
+      const want = THEMES.forest[token as keyof typeof THEMES.forest].toUpperCase();
       assert.ok(
         hexes.has(want),
-        `${file} no longer contains forest's ${token} (${want}). It holds ${[...hexes].join(", ")} — one of them is a stale copy of a colour that has since moved.`
+        `${rel} no longer contains forest's ${token} (${want}). It holds ${[...hexes].join(", ")} — one of them is a stale copy of a colour that has since moved.`
       );
     }
   }
+});
+
+test("every file allowed to paint by hand is checked for drift", () => {
+  // Two lists that have to agree, so they are made to. UNTHEMED is permission
+  // to hold a copy of the palette; HARDCODES_FOREST is the check that the copy
+  // is still current. A file in the first and not the second is a copy nothing
+  // reads — which is how both files in the earlier version of this test came to
+  // be carrying the --muted from before the contrast fix, a colour that by then
+  // existed nowhere else in the app.
+  //
+  // lib/themes.ts is the palette rather than a copy of it, and the two email
+  // documents paint the brand green on white rather than a theme, so neither
+  // owes forest anything.
+  const exempt = new Set(["lib/themes.ts", "lib/reminders.ts", "app/api/reminders/unsubscribe/route.ts"]);
+  const unchecked = [...UNTHEMED].filter((f) => !exempt.has(f) && !(f in HARDCODES_FOREST));
+  assert.deepEqual(unchecked, [], "these hold a copy of forest that nothing compares against forest");
 });
 
 for (const name of themeNames) {
@@ -394,55 +409,193 @@ test("the bottom nav says which tab is the page you are on", () => {
 });
 
 /**
- * A near-black `background:` written as a literal hex is one theme's page
- * colour, copied by hand into a component that five themes render.
+ * A near-black hex written as a literal is one theme's page colour, copied by
+ * hand into a component that five themes render.
  *
- * There were four: the Hard and Medium buttons in the review session (#1A0A0A,
- * #1A1000), the wrong-answer panel in the quiz (#1A0A0A) and the streak notice
- * on the profile (#1A0F00). Each is a tint — a red or amber wash over the page
- * — and each had the wash baked into a single frozen black. On ember, whose
- * page is warm brown, the review's Hard button was a cold red-black tile beside
- * an Easy button that tinted correctly; on arctic and ocean, both were warm
- * against a blue-black page. Nothing was unreadable, so nothing complained.
+ * There were four to begin with: the Hard and Medium buttons in the review
+ * session (#1A0A0A, #1A1000), the wrong-answer panel in the quiz (#1A0A0A) and
+ * the streak notice on the profile (#1A0F00). Each is a tint — a red or amber
+ * wash over the page — with the wash baked into a single frozen black. On
+ * ember, whose page is warm brown, the review's Hard button was a cold
+ * red-black tile beside an Easy button that tinted correctly; on arctic and
+ * ocean, both were warm against a blue-black page. Nothing was unreadable, so
+ * nothing complained.
  *
  * The fix each time is the idiom the rest of the app already uses:
- * `color-mix(in srgb, <hue> 12%, var(--bg))`, which is the same wash computed
- * against whatever page it lands on. This test is what keeps the next one from
- * being typed as a hex.
+ * `color-mix(in srgb, <hue> 12%, var(--bg))`, the same wash computed against
+ * whatever page it lands on.
  *
- * Bright literals are left alone deliberately — a solid #F87171 delete button
- * and the #38BDF8 live dot are one colour on purpose, not a surface standing in
- * for the page.
+ * The first version of this test matched `background: "#RRGGBB"` — the literal
+ * in the one position the four known cases happened to occupy. Six more were
+ * standing in plain sight the whole time it was green:
+ *
+ *   app/profile/page.tsx     #0F1A3A, the Max badge, inside a ternary
+ *   app/dashboard/page.tsx   #1A1000, the urgent exam pill, inside a ternary
+ *   app/pack/[id]/page.tsx   #1A1000, the same pill on the study screen
+ *   app/knowledge/page.tsx   five frozen blacks in a `bg:` field, then read
+ *                            back out as `background: accent.bg`
+ *
+ * So the position is not read at all now: any hex dark enough to be a surface
+ * is a frozen surface, wherever in the file it is written. That is a rule about
+ * the value, and a value cannot hide inside an expression.
  */
+
+/**
+ * The lightest thing the app ever paints behind something — a 12% primary tint
+ * over `--surface`, across all five themes.
+ *
+ * This is the line between "a background" and "a colour". Below it a hex is
+ * standing in for the page; above it, it is a hue chosen to be seen. Reading it
+ * off the palette rather than picking a number keeps it honest: the earlier
+ * version thresholded on `--surface` itself, and #0F1A3A — a navy tile behind
+ * the Max badge, unmistakably a background — cleared it by 0.0009.
+ */
+const BACKGROUND_MAX = Math.max(
+  ...themeNames.map((n) => luminance(mix(THEMES[n].primary, THEMES[n].surface, 0.12)))
+);
+
+/**
+ * Files that paint by hand because there are no custom properties where they
+ * render. Not a list of exceptions — a list of runtimes.
+ *
+ * app/global-error.tsx replaces the root layout when the root layout throws,
+ * so it can assume neither globals.css nor any module it would import.
+ *
+ * lib/og-card.tsx and app/share/[share_id]/opengraph-image.tsx render PNGs in
+ * the OG runtime: no document, no custom properties, and no reader whose theme
+ * could be consulted anyway.
+ *
+ * lib/reminders.ts and app/api/reminders/unsubscribe/route.ts write HTML for
+ * mail clients and for a page served outside the app shell. Custom properties
+ * are the first thing a mail client strips.
+ *
+ * lib/themes.ts is the palette. It is supposed to be the only place these
+ * values exist, which is the whole point of the rule.
+ */
+const UNTHEMED = new Set([
+  "app/global-error.tsx",
+  "app/share/[share_id]/opengraph-image.tsx",
+  "app/api/reminders/unsubscribe/route.ts",
+  "lib/og-card.tsx",
+  "lib/reminders.ts",
+  "lib/themes.ts",
+]);
+
 test("no component hardcodes a theme's page colour", () => {
-  // Roughly the luminance of the lightest theme's `--surface`; anything at or
-  // below it is a dark surface rather than a colour of its own.
-  const SURFACE_MAX = Math.max(...themeNames.map((n) => luminance(THEMES[n].surface)));
   const frozen: string[] = [];
   for (const [rel, raw] of sources()) {
-    // The one file that has to hold its own palette, for the reason above.
-    if (rel === "app/global-error.tsx") continue;
-    for (const m of withoutComments(raw).matchAll(/background: "(#[0-9A-Fa-f]{6})"/g)) {
-      if (luminance(m[1]) <= SURFACE_MAX) frozen.push(`${rel}: ${m[1]}`);
+    if (UNTHEMED.has(rel)) continue;
+    for (const m of withoutComments(raw).matchAll(/#[0-9A-Fa-f]{6}\b/g)) {
+      if (luminance(m[0]) <= BACKGROUND_MAX) frozen.push(`${rel}: ${m[0]}`);
     }
   }
   assert.deepEqual(frozen, [], "use color-mix(in srgb, <hue> 12%, var(--bg)) so it follows the theme");
 });
 
-test("the tinted buttons stay readable on every theme", () => {
-  // The washes replacing those literals are computed per theme now, so the
-  // ratio is too. `text-sm font-semibold` is normal-size text: 4.5:1.
-  for (const [label, hue] of [
-    ["danger", "#F87171"],
-    ["warning", "#F59E0B"],
-  ] as const) {
+test("the threshold separates the backgrounds from the hues", () => {
+  // A rule that scans every literal is only as good as the line it draws, and
+  // that line is now doing the work the property name used to do. So: the
+  // darkest hue the app actually paints has to sit clear of it, or the rule is
+  // one palette tweak away from flagging a colour somebody chose on purpose.
+  const hues = ["#6366F1", "#8B5CF6", "#EF4444", "#059669", "#3B82F6", "#EC4899", "#F87171", "#14B8A6", "#F59E0B", "#38BDF8"];
+  const darkest = Math.min(...hues.map(luminance));
+  assert.ok(
+    darkest > BACKGROUND_MAX * 3,
+    `the darkest hue in use is ${darkest.toFixed(4)} against a ${BACKGROUND_MAX.toFixed(4)} threshold — too close to tell a fill from a colour`
+  );
+});
+
+/**
+ * The other way a component pins itself to one theme: not by inventing a dark
+ * fill, but by writing down a colour the palette already holds.
+ *
+ * app/friends/page.tsx did. Its primary button filled with #059669 on hover —
+ * forest's `--primary-hover`, typed out — so on the other four themes the CTA
+ * changed hue under the cursor: blue, violet, orange and cyan buttons all
+ * turning green when you reached for them. components/Confetti.tsx did too,
+ * leading its default burst with forest's `--primary` and `--accent`, so every
+ * celebration in the app was green including on the four themes that are not.
+ *
+ * Neither is dark, so neither is a surface, and the test above cannot see
+ * either. This one reads the palette itself — both halves of it, since
+ * `--primary-hover` and `--surface-hover` exist only in the CSS.
+ */
+const name8 = (m: Map<string, string>, hex: string, as: string) => { if (!m.has(hex)) m.set(hex, as); };
+
+test("no component writes down a colour the palette already holds", () => {
+  const palette = new Map<string, string>();
+  for (const name of themeNames) {
+    for (const [token, hex] of Object.entries(THEMES[name])) {
+      if (/^#[0-9A-Fa-f]{6}$/.test(hex)) name8(palette, hex.toUpperCase(), `${name}'s ${token}`);
+    }
+    // The CSS holds three tokens lib/themes.ts doesn't (--primary-hover,
+    // --surface-hover, --primary-dark) and three legacy aliases that duplicate
+    // hexes it does. First name wins, so a colour is reported as `accent`
+    // rather than as `--text-secondary`.
+    for (const [prop, hex] of Object.entries(cssVars(name))) name8(palette, hex, `${name}'s ${prop}`);
+  }
+  const copies: string[] = [];
+  for (const [rel, raw] of sources()) {
+    if (UNTHEMED.has(rel)) continue;
+    for (const m of new Set([...withoutComments(raw).matchAll(/#[0-9A-Fa-f]{6}\b/g)].map((x) => x[0].toUpperCase()))) {
+      const token = palette.get(m);
+      if (token) copies.push(`${rel}: ${m} is ${token}`);
+    }
+  }
+  assert.deepEqual(copies, [], "use the custom property — var(--primary-hover) and so on — so it follows the theme");
+});
+
+/**
+ * Every fixed hue that is now washed at 12% over the page, and what is read on
+ * top of that wash.
+ *
+ * The washes replacing the frozen blacks are computed per theme, so the ratios
+ * have to be too. All of this is normal-size text: 4.5:1.
+ */
+const WASHED: { label: string; hue: string; on: string[] }[] = [
+  // Rating buttons, the quiz's wrong-answer panel, the streak notice, the
+  // expired-exam pill: the hue labels its own wash.
+  { label: "danger", hue: "#F87171", on: ["#F87171"] },
+  { label: "warning", hue: "#F59E0B", on: ["#F59E0B"] },
+  // The Max badge prints indigo-300 on an indigo-500 wash, not the hue itself.
+  { label: "the Max badge", hue: "#6366F1", on: ["#A5B4FC"] },
+  // The five fixed subject cards. Each carries its own accent for the level
+  // name, plus --text for the title and --muted for the count and the date —
+  // and those two are per theme, so they are added below rather than here.
+  { label: "subject blue", hue: "#3B82F6", on: ["#60A5FA"] },
+  { label: "subject violet", hue: "#8B5CF6", on: ["#A78BFA"] },
+  { label: "subject amber", hue: "#F59E0B", on: ["#FCD34D"] },
+  { label: "subject pink", hue: "#EC4899", on: ["#F9A8D4"] },
+  { label: "subject teal", hue: "#14B8A6", on: ["#5EEAD4"] },
+];
+
+test("everything painted on a 12% wash stays readable on every theme", () => {
+  for (const { label, hue, on } of WASHED) {
     for (const name of themeNames) {
       const bg = mix(hue, THEMES[name].bg, 0.12);
-      const ratio = contrast(hue, bg);
-      assert.ok(
-        ratio >= 4.5,
-        `${label} text on its own 12% wash is ${ratio.toFixed(2)}:1 in ${name}`,
-      );
+      for (const fg of on) {
+        const ratio = contrast(fg, bg);
+        assert.ok(ratio >= 4.5, `${label}: ${fg} on its own 12% wash is ${ratio.toFixed(2)}:1 in ${name}`);
+      }
+    }
+  }
+});
+
+test("the subject cards carry the page's own text on their washes", () => {
+  // app/knowledge/page.tsx sets `background: accent.bg` and then puts --text
+  // (the pack title) and --muted (the card count and the date) on it. Those are
+  // the tokens the top of this file spends its time raising, and a wash is a
+  // background they were never checked against.
+  const hues = WASHED.filter((w) => w.label.startsWith("subject")).map((w) => w.hue);
+  assert.equal(hues.length, 5, "the subject rotation changed size");
+  for (const hue of [...hues, "%primary%"]) {
+    for (const name of themeNames) {
+      const theme = THEMES[name];
+      const bg = mix(hue === "%primary%" ? theme.primary : hue, theme.bg, 0.12);
+      for (const [token, fg] of [["--text", theme.text], ["--muted", theme.muted]] as const) {
+        const ratio = contrast(fg, bg);
+        assert.ok(ratio >= 4.5, `${name}: ${token} on the ${hue} card is ${ratio.toFixed(2)}:1`);
+      }
     }
   }
 });

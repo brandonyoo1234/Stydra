@@ -1682,7 +1682,7 @@ function PackScreen({ id }: { id: string }) {
                       <div className="flex items-center gap-3">
                         <div className="rounded-full px-3 py-1 text-xs font-medium"
                           style={{
-                            background: isUrgent ? "#1A1000" : "color-mix(in srgb, var(--primary) 12%, var(--bg))",
+                            background: isUrgent ? "color-mix(in srgb, #F59E0B 12%, var(--bg))" : "color-mix(in srgb, var(--primary) 12%, var(--bg))",
                             border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
                             color: isUrgent ? "#F59E0B" : S.primary,
                           }}>

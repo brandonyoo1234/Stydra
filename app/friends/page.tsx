@@ -235,7 +235,7 @@ export default function FriendsPage() {
   }) => {
     const [hovered, setHovered] = useState(false);
     const styles = {
-      primary: { background: hovered ? "#059669" : S.primary, color: S.primaryDark, border: "none", fontWeight: 600, cursor: "pointer" },
+      primary: { background: hovered ? "var(--primary-hover)" : S.primary, color: S.primaryDark, border: "none", fontWeight: 600, cursor: "pointer" },
       outline: { background: hovered ? S.surface : "transparent", color: S.accent, border: `1px solid ${hovered ? S.primary : S.border}`, cursor: "pointer" },
       danger: { background: "transparent", color: hovered ? "#F87171" : S.muted, border: hovered ? "1px solid #F87171" : `1px solid transparent`, cursor: "pointer" },
     };

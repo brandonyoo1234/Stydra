@@ -739,7 +739,7 @@ export default function Dashboard() {
                 {exam && !isPast && (
                   <div className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
                     style={{
-                      background: isUrgent ? "#1A1000" : "color-mix(in srgb, var(--primary) 12%, var(--bg))",
+                      background: isUrgent ? "color-mix(in srgb, #F59E0B 12%, var(--bg))" : "color-mix(in srgb, var(--primary) 12%, var(--bg))",
                       border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
                       color: isUrgent ? "#F59E0B" : S.primary,
                     }}>

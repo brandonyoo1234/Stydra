@@ -20,19 +20,29 @@ type Pack = {
 
 /**
  * A subject card gets one of these by position, so a shelf of packs reads as a
- * shelf rather than as six of the same card. The first one is the house
- * colour and follows the theme; the other five are fixed, which is the point —
- * they are a rotation, not a palette, and they have to stay distinguishable
- * from each other and from the theme. All six clear 4.5:1 for --text and
- * --muted in all five themes.
+ * shelf rather than as six of the same card. The first is the house colour;
+ * the other five are fixed hues, which is the point — they are a rotation, not
+ * a palette, and they have to stay distinguishable from each other and from
+ * the theme.
+ *
+ * The hue is fixed. The fill is not: it is that hue at 12% over whatever page
+ * the card lands on, the same wash the rest of the app uses. It used to be a
+ * frozen near-black per row — #0F1829, #17102A, #1A1508, #1A0A12, #0A1A18 —
+ * five blue-and-purple-tinted blacks mixed by hand against a page that only
+ * looks like that in two of the five themes. On ember, whose page is warm
+ * brown, five of the six cards on the shelf were cold tiles beside one that
+ * tinted correctly.
+ *
+ * All six clear 4.5:1 for --text, --muted and their own `text` in all five
+ * themes; tests/theme-contrast.test.ts computes that rather than trusting it.
  */
 const ACCENT_COLORS = [
   { border: "var(--primary)", text: "var(--primary)", bar: "var(--primary)", bg: "color-mix(in srgb, var(--primary) 12%, var(--bg))" },
-  { border: "#3B82F6", text: "#60A5FA", bar: "#3B82F6", bg: "#0F1829" },
-  { border: "#8B5CF6", text: "#A78BFA", bar: "#8B5CF6", bg: "#17102A" },
-  { border: "#F59E0B", text: "#FCD34D", bar: "#F59E0B", bg: "#1A1508" },
-  { border: "#EC4899", text: "#F9A8D4", bar: "#EC4899", bg: "#1A0A12" },
-  { border: "#14B8A6", text: "#5EEAD4", bar: "#14B8A6", bg: "#0A1A18" },
+  { border: "#3B82F6", text: "#60A5FA", bar: "#3B82F6", bg: "color-mix(in srgb, #3B82F6 12%, var(--bg))" },
+  { border: "#8B5CF6", text: "#A78BFA", bar: "#8B5CF6", bg: "color-mix(in srgb, #8B5CF6 12%, var(--bg))" },
+  { border: "#F59E0B", text: "#FCD34D", bar: "#F59E0B", bg: "color-mix(in srgb, #F59E0B 12%, var(--bg))" },
+  { border: "#EC4899", text: "#F9A8D4", bar: "#EC4899", bg: "color-mix(in srgb, #EC4899 12%, var(--bg))" },
+  { border: "#14B8A6", text: "#5EEAD4", bar: "#14B8A6", bg: "color-mix(in srgb, #14B8A6 12%, var(--bg))" },
 ];
 
 export default function KnowledgePage() {

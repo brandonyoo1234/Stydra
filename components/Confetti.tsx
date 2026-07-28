@@ -38,7 +38,20 @@ export function Confetti({
     const W = window.innerWidth;
     const H = window.innerHeight;
 
-    const palette = colors ?? ["#10B981", "#34D399", "#86EFAC", "#FBBF24", "#60A5FA", "#F472B6", "#FFFFFF"];
+    // Canvas takes colours, not custom properties, so the two theme ones are
+    // read off <html> at burst time. The default palette used to lead with
+    // #10B981 and #86EFAC — forest's primary and accent, written out by hand —
+    // so every celebration in the app was green, including the four themes
+    // that are not. :root carries forest, so these always resolve to something.
+    const themed = ["--primary", "--accent"]
+      .map((p) => getComputedStyle(document.documentElement).getPropertyValue(p).trim())
+      .filter(Boolean);
+    // No hardcoded fallback for those two: writing one down is the bug. :root
+    // carries forest, so the only way they come back empty is globals.css not
+    // loading at all, and then the burst is the four fixed ones — which still
+    // reads as a burst. The four stay fixed because a burst wants to be a
+    // rainbow, and two shades of one hue plus white is not one.
+    const palette = colors ?? [...themed, "#FBBF24", "#60A5FA", "#F472B6", "#FFFFFF"];
     const N = 160;
 
     // Two launch points (left-ish and right-ish) for a fuller burst.
