@@ -289,7 +289,7 @@ export default function SignedInHome({
                 <>
                   <h2 className="font-display text-2xl sm:text-[2.1rem] font-bold leading-tight" style={{ color: S.text }}>
                     {dueCount > 0
-                      ? dueCount === 1 ? t("home.dueHeadingOne") : t("home.dueHeading", { count: dueCount })
+                      ? t("home.dueHeading", { count: dueCount })
                       : packsCount === 0
                         ? t("home.firstPackHeading")
                         : t("home.allClearHeading")}

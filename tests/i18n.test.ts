@@ -2,7 +2,7 @@
  * The translation checks TypeScript can't do.
  *
  * `Dictionary = typeof en` already makes a missing key a compile error, so
- * these cover the three ways a translation still breaks silently:
+ * these cover the four ways a translation still breaks silently:
  *
  *  1. `t("a.b.c")` takes a plain string, so a typo in the key type-checks fine
  *     and renders the raw key to the user.
@@ -10,11 +10,14 @@
  *     literal braces in the middle of a sentence.
  *  3. CODE_KEYS maps server error codes to keys as data, not as t() literals,
  *     so nothing checks those resolve either.
+ *  4. A counted sentence can be written in one form only, which reads correctly
+ *     for every number but the one a new student always has.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { bcp47, LOCALES, translate, type Locale } from "../lib/i18n";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
 import es from "../lib/i18n/dictionaries/es";
@@ -30,12 +33,51 @@ const TRANSLATIONS = { si, es, fr, pt, de, hi, zh, ja };
 
 type Nested = { [k: string]: string | Nested };
 
-/** Every leaf as "a.b.c" → value. */
+/** The CLDR plural categories, which are the only keys a plural node may have. */
+const CATEGORIES = ["zero", "one", "two", "few", "many", "other"] as const;
+
+/**
+ * A set of plural forms rather than a nested namespace.
+ *
+ * Both are objects of strings, so the shape alone can't tell them apart — but a
+ * namespace whose every key is a CLDR category and which has an `other` is a
+ * namespace nobody would write by accident, and the dictionaries have none.
+ */
+function isPlural(v: unknown): v is Record<string, string> {
+  if (!v || typeof v !== "object") return false;
+  const keys = Object.keys(v);
+  return (
+    typeof (v as Record<string, unknown>).other === "string" &&
+    keys.every((k) => (CATEGORIES as readonly string[]).includes(k))
+  );
+}
+
+/**
+ * Every leaf as "a.b.c" → value, with a plural node counting as one leaf.
+ *
+ * `other` stands for the key: it is the form every language has, so the
+ * key-parity and placeholder checks compare like with like across nine
+ * dictionaries that don't all declare the same forms. The forms themselves are
+ * checked below, where the rule is per-language rather than shared.
+ */
 function flatten(obj: Nested, prefix = ""): [string, string][] {
   return Object.entries(obj).flatMap(([k, v]): [string, string][] =>
-    typeof v === "object" && v !== null
-      ? flatten(v, `${prefix}${k}.`)
-      : [[`${prefix}${k}`, String(v)]]
+    isPlural(v)
+      ? [[`${prefix}${k}`, v.other]]
+      : typeof v === "object" && v !== null
+        ? flatten(v, `${prefix}${k}.`)
+        : [[`${prefix}${k}`, String(v)]]
+  );
+}
+
+/** Every plural node in a dictionary, as "a.b.c" → its forms. */
+function plurals(obj: Nested, prefix = ""): [string, Record<string, string>][] {
+  return Object.entries(obj).flatMap(([k, v]): [string, Record<string, string>][] =>
+    isPlural(v)
+      ? [[`${prefix}${k}`, v]]
+      : typeof v === "object" && v !== null
+        ? plurals(v, `${prefix}${k}.`)
+        : []
   );
 }
 
@@ -69,7 +111,8 @@ test("every t() key in the app resolves to a string in en", () => {
     // none in the app today.
     for (const m of src.matchAll(/\bt\(\s*"([a-zA-Z][\w.]*)"/g)) {
       total++;
-      if (typeof lookup(en, m[1]) !== "string") {
+      const found = lookup(en, m[1]);
+      if (typeof found !== "string" && !isPlural(found)) {
         const line = src.slice(0, m.index).split("\n").length;
         unresolved.push(`${file.replace(ROOT + "/", "")}:${line} → "${m[1]}"`);
       }
@@ -100,6 +143,122 @@ test("translations keep the placeholders their English original uses", () => {
     }
   }
   assert.deepEqual(mismatches, []);
+});
+
+/** The forms `Intl.PluralRules` will actually select for a locale. */
+const categoriesFor = (locale: Locale) =>
+  new Set(new Intl.PluralRules(bcp47(locale)).resolvedOptions().pluralCategories as string[]);
+
+test("a pluralised key declares exactly the forms its language selects", () => {
+  const wrong: string[] = [];
+  for (const [name, dict] of Object.entries({ en, ...TRANSLATIONS })) {
+    const cats = categoriesFor(name as Locale);
+    for (const [key, forms] of plurals(dict as unknown as Nested)) {
+      for (const form of Object.keys(forms)) {
+        // A form outside the language's own set is a sentence nothing can ever
+        // reach: Japanese selects "other" for every number there is, so a `one`
+        // written there is dead text that reads as a translated key.
+        if (!cats.has(form)) wrong.push(`${name} ${key}: has "${form}", which ${name} never selects`);
+      }
+      // The converse, for `one` only. It is the form the bug was about, and the
+      // one a translator working from the English will otherwise skip because
+      // they translated a sentence rather than a pair of them. The rarer
+      // categories — French "many" for millions, Arabic "few" — are left
+      // optional: no count in this app reaches them.
+      if (cats.has("one") && !("one" in forms)) wrong.push(`${name} ${key}: no singular, and ${name} has one`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("every form of a pluralised key fills the same holes", () => {
+  const wrong: string[] = [];
+  for (const [name, dict] of Object.entries({ en, ...TRANSLATIONS })) {
+    for (const [key, forms] of plurals(dict as unknown as Nested)) {
+      // `count` is excluded: a singular is allowed to name the thing instead of
+      // counting it — "the card you made on the demo" beats "1 flashcard you
+      // made on the demo", and both are the same sentence. Every other hole is
+      // a value a call site sends, and a form that drops one renders a sentence
+      // with a fact missing from it.
+      const holes = (s: string) => placeholders(s).filter((p) => p !== "count").join(",");
+      const want = holes(forms.other);
+      for (const [form, text] of Object.entries(forms)) {
+        if (holes(text) !== want) wrong.push(`${name} ${key}.${form}: {${holes(text)}} vs other's {${want}}`);
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("translate picks the singular, in every language that has one", () => {
+  for (const locale of LOCALES) {
+    const one = translate(locale, "dashboard.examIn", { count: 1 });
+    const many = translate(locale, "dashboard.examIn", { count: 7 });
+    assert.doesNotMatch(one, /\{count\}/, `${locale}: the hole survived interpolation`);
+    if (categoriesFor(locale).has("one")) {
+      assert.notEqual(
+        one.replace(/\d|[^\P{N}]/gu, ""),
+        many.replace(/\d|[^\P{N}]/gu, ""),
+        `${locale}: "Exam in 1 day" and "Exam in 7 days" are the same sentence`,
+      );
+    }
+  }
+  // Without a count there is no question to answer, so `other` stands — the
+  // form that is right for every number but one, rather than a crash.
+  assert.equal(translate("en", "dashboard.examIn"), "Exam in {count} days");
+});
+
+/**
+ * English strings that interpolate `{count}` and are deliberately written one
+ * way.
+ *
+ * Everything not listed here has to be a plural node, so the next counted
+ * sentence someone adds has to decide rather than default — which is how the
+ * app came to say "Exam in 1 days" in nine languages.
+ *
+ * Three things earn a place on this list. A bare number after a label ("42
+ * due", "Current streak: 42") has no noun to agree with. A parenthesised count
+ * ("Flashcards (42)") is a counter, not a sentence. And a compound adjective
+ * ("42-day streak") is already invariant in English. None of them read wrong at
+ * one. A sentence that does read wrong at one does not belong here — pluralise
+ * it instead.
+ */
+const NOT_COUNTED = new Set([
+  "dashboard.milestoneTitle",
+  "dashboard.dailyReview",
+  "dashboard.weakSpotsCta",
+  "dashboard.currentStreak",
+  "dashboard.dueTodayShort",
+  "dashboard.totalPacks",
+  "dashboard.dueBadge",
+  "notes.flashcards",
+  "deepdive.savedDives",
+  "friends.tabFriends",
+  "friends.tabRequestsCount",
+  "profile.dayStreakBadge",
+  "quiz.answered",
+  "quiz.streakSafe",
+  "pack.weakSpotsCount",
+  "pack.hardStat",
+  "pack.dueForReview",
+  "pack.joinedCount",
+]);
+
+test("a counted sentence is written in every form its languages need", () => {
+  const singular: string[] = [];
+  for (const [key, value] of flatten(en as unknown as Nested)) {
+    // flatten() gives a plural node its `other`, so a key that is already
+    // pluralised reaches here too — `plurals` is what tells them apart.
+    if (!value.includes("{count}")) continue;
+    if (NOT_COUNTED.has(key)) continue;
+    singular.push(key);
+  }
+  const pluralised = new Set(plurals(en as unknown as Nested).map(([k]) => k));
+  assert.deepEqual(
+    singular.filter((k) => !pluralised.has(k)),
+    [],
+    "these interpolate a count but have only one form — pluralise them, or add them to NOT_COUNTED and say why",
+  );
 });
 
 /**

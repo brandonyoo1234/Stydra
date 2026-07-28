@@ -15,9 +15,9 @@ import { bcp47, DEFAULT_LOCALE, type Locale } from "./config";
 // Intl formatters are expensive to construct and immutable once built, so they
 // are worth keeping. The heatmap alone asks for one per month label on every
 // render; the study screen prints numbers inside a list.
-const cache = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>();
+const cache = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat | Intl.PluralRules>();
 
-function get<T extends Intl.DateTimeFormat | Intl.NumberFormat>(key: string, build: () => T): T {
+function get<T extends Intl.DateTimeFormat | Intl.NumberFormat | Intl.PluralRules>(key: string, build: () => T): T {
   const hit = cache.get(key);
   if (hit) return hit as T;
   const made = build();
@@ -93,6 +93,33 @@ export function formatDate(
   return safely(
     () => get(key, () => new Intl.DateTimeFormat(bcp47(locale), opts)).format(d),
     () => d.toLocaleDateString(bcp47(DEFAULT_LOCALE), opts),
+  );
+}
+
+/**
+ * Which grammatical form of a sentence `count` needs — "one", "other", and in
+ * some languages "few" or "many".
+ *
+ * The app had no answer to this at all: every counted string was written in its
+ * plural, so a student with one card due read "1 cards due" and a student the
+ * day before an exam read "Exam in 1 days". The single place anyone noticed
+ * chose a singular with `size === 1 ? tOne : tOther` at the call site, which is
+ * the right answer for English and wrong for most of the nine — it is not a
+ * question call sites can answer, because the number of forms isn't the same
+ * from one language to the next.
+ *
+ * Intl knows the rules. Of the nine we ship, six take one/other, Japanese and
+ * Chinese take only other, and French counts 0 as "one". Nothing here needs to
+ * know which is which.
+ */
+export function pluralCategory(locale: Locale, count: number): Intl.LDMLPluralRule {
+  // A NaN count would come back "other", which is a sentence rather than a
+  // crash — but it would also be a sentence about nothing, and every caller
+  // reaches here from a `.length`.
+  if (!Number.isFinite(count)) return "other";
+  return safely(
+    () => get(`p:${locale}`, () => new Intl.PluralRules(bcp47(locale))).select(count),
+    () => (count === 1 ? "one" : "other"),
   );
 }
 

@@ -2,6 +2,30 @@
 // Every other locale must mirror this shape. Keys are grouped by namespace and
 // accessed with dot paths, e.g. t("nav.upload"), t("landing.hero.title").
 // Use {name}-style placeholders for interpolation: t("dashboard.greeting", { name })
+// A sentence that counts something is a set of forms rather than a string — see
+// `Plural` below, and pass the number as `{ count }`.
+
+/**
+ * A sentence whose shape depends on how many of something there are.
+ *
+ * `other` is the form for every count a language doesn't give its own; the rest
+ * are the CLDR categories, and which of them a language actually uses is not
+ * ours to decide — `Intl.PluralRules` picks, and a form nobody selects is a
+ * form nobody should have to write. Of the nine locales here, Japanese and
+ * Chinese never select anything but `other`, so those two write one sentence;
+ * the rest write `one` as well.
+ *
+ * `count` is the variable that drives the choice, always, so a pluralised
+ * sentence interpolates `{count}` and not `{n}`.
+ */
+export type Plural = {
+  zero?: string;
+  one?: string;
+  two?: string;
+  few?: string;
+  many?: string;
+  other: string;
+};
 
 const en = {
   common: {
@@ -43,13 +67,19 @@ const en = {
     loadFailed: "We couldn’t load this just now. Check your connection and try again.",
     // components/StudyHeatmap — a grid of 84 unlabelled squares reads as
     // nothing at all, so the whole thing is announced as one image.
-    heatmapLabel: "Study activity, last {weeks} weeks: {count} days studied.",
+    heatmapLabel: {
+      one: "Study activity, last {weeks} weeks: {count} day studied.",
+      other: "Study activity, last {weeks} weeks: {count} days studied.",
+    },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} — studied",
   },
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {
-    heading: "You’ve built {count} packs — you’re in a groove",
+    heading: {
+      one: "You’ve built {count} pack — you’re in a groove",
+      other: "You’ve built {count} packs — you’re in a groove",
+    },
     body: "Pro unlocks the AI tutor on every page, deep-dive articles, the live voice tutor, 25 flashcards per pack, and unlimited packs — everything to study faster.",
     cta: "Upgrade to Pro — $7.99/mo",
     later: "Maybe later",
@@ -80,8 +110,7 @@ const en = {
   tutor: {
     title: "AI Tutor",
     greeting: "Hey! I’m your Stydra AI tutor. Ask me anything about your study material!",
-    packsLoaded: "{count} packs loaded",
-    packsLoadedOne: "1 pack loaded",
+    packsLoaded: { one: "{count} pack loaded", other: "{count} packs loaded" },
     askMeAnything: "Ask me anything",
     packsUnavailable: "Couldn’t reach your packs — tap to retry",
     suggestQuiz: "Quiz me",
@@ -347,9 +376,9 @@ const en = {
     switchToMax: "Switch to Max — prorated",
     switchToMaxHint: "Change plan in your customer portal; unused Pro time is credited.",
     readyTitle: "Your study pack is ready",
-    readyCards: "{count} flashcards",
-    readySteps: "{count} study steps",
-    readyConcepts: "{count} key concepts",
+    readyCards: { one: "{count} flashcard", other: "{count} flashcards" },
+    readySteps: { one: "{count} study step", other: "{count} study steps" },
+    readyConcepts: { one: "{count} key concept", other: "{count} key concepts" },
     takeQuiz: "Take a quiz",
     notSavedTitle: "This pack isn't saved yet",
     notSavedBody: "It generated fine but didn't save to My Packs. Your pack is still here — tap retry to save it.",
@@ -395,10 +424,16 @@ const en = {
     stepByStepHeading: "📖 Step by step breakdown",
     keyConceptsHeading: "🔑 Key concepts",
     stepLabel: "Step {n}",
-    charCount: "{n} characters",
+    charCount: { one: "{count} character", other: "{count} characters" },
     minChars: "Minimum {min} characters",
-    needMore: "Add {count} more characters — the more material, the better the cards.",
-    tooLong: "That's {count} characters too many. Trim it, or split it into a couple of smaller packs — you'll get sharper cards either way.",
+    needMore: {
+      one: "Add {count} more character — the more material, the better the cards.",
+      other: "Add {count} more characters — the more material, the better the cards.",
+    },
+    tooLong: {
+      one: "That's {count} character too many. Trim it, or split it into a couple of smaller packs — you'll get sharper cards either way.",
+      other: "That's {count} characters too many. Trim it, or split it into a couple of smaller packs — you'll get sharper cards either way.",
+    },
   },
   home: {
     goodMorning: "Good morning",
@@ -407,8 +442,7 @@ const en = {
     signOut: "Sign out",
     profile: "Profile",
     today: "Today",
-    dueHeading: "{count} cards ready for review",
-    dueHeadingOne: "1 card ready for review",
+    dueHeading: { one: "{count} card ready for review", other: "{count} cards ready for review" },
     firstPackHeading: "Build your first study pack",
     allClearHeading: "All clear — you're ahead",
     dueStreakSub: "Clear them to keep your {streak}-day streak alive — it takes about {mins} minutes.",
@@ -422,7 +456,7 @@ const en = {
     browsePacks: "Browse packs",
     reviewedToday: "reviewed today",
     continueStudying: "Continue studying",
-    cardsLabel: "{count} cards",
+    cardsLabel: { one: "{count} card", other: "{count} cards" },
     quickActions: "Quick actions",
     qaNewPack: "New pack",
     qaDailyReview: "Daily review",
@@ -430,7 +464,7 @@ const en = {
     qaPhotoSolver: "Photo solver",
     momentum: "Momentum",
     dayStreak: "day streak",
-    cardsReviewedToday: "{count} cards reviewed today",
+    cardsReviewedToday: { one: "{count} card reviewed today", other: "{count} cards reviewed today" },
     nothingReviewed: "Nothing reviewed yet today",
     packsBuilt: "packs built",
     cardsCreated: "cards created",
@@ -476,11 +510,12 @@ const en = {
     greetingPlain: "{greeting} 👋",
     todayLabel: "today",
     // Rendered next to a large streak number, so these are the bare unit word.
-    dayUnit: "days",
-    dayUnitOne: "day",
+    dayUnit: { one: "day", other: "days" },
     goalMet: "✓ Daily goal smashed. Your streak is locked in for today.",
-    dueLine: "{count} cards due. Clear them to hit today's goal and protect your streak.",
-    dueLineOne: "1 card due. Clear it to hit today's goal and protect your streak.",
+    dueLine: {
+      one: "{count} card due. Clear it to hit today's goal and protect your streak.",
+      other: "{count} cards due. Clear them to hit today's goal and protect your streak.",
+    },
     caughtUp: "All caught up — come back tomorrow to keep your streak going.",
     noStreak: "Study any pack today to start your streak.",
     dailyReview: "⚡ Daily Review · {count}",
@@ -500,14 +535,13 @@ const en = {
     dontBreakChain: "🔗 Don't break the chain",
     less: "Less",
     more: "More",
-    studiedOn: "You've studied on {count} days.",
-    studiedOnOne: "You've studied on {count} day.",
+    studiedOn: { one: "You've studied on {count} day.", other: "You've studied on {count} days." },
     currentStreak: "Current streak: {count} 🔥",
     startNewStreak: "Study today to start a new streak.",
     firstSquare: "Study any pack to light up your first square.",
     // Pack list header + search
     myPacks: "My packs",
-    dueTodayLong: "{count} cards due today",
+    dueTodayLong: { one: "{count} card due today", other: "{count} cards due today" },
     dueTodayShort: "{count} due",
     totalPacks: "{count} total",
     searchPlaceholder: "Search your packs…",
@@ -525,10 +559,9 @@ const en = {
     loadIncomplete: "Some of your progress didn't load, so a few readiness bars may read low. Refresh to try again.",
     loadFailed: "We couldn't load your dashboard. Check your connection and refresh.",
     // Pack card
-    examIn: "Exam in {count} days",
-    examInOne: "Exam in 1 day",
+    examIn: { one: "Exam in {count} day", other: "Exam in {count} days" },
     examPassed: "✓ Exam passed",
-    flashcardsCount: "{count} flashcards",
+    flashcardsCount: { one: "{count} flashcard", other: "{count} flashcards" },
     dueBadge: "{count} due",
     readiness: "Readiness",
     changeExam: "✏️ Change exam date",
@@ -557,7 +590,10 @@ const en = {
     expiredLink: "This invite link has expired.",
     goToDashboard: "Go to dashboard",
     invitedToStudy: "You’ve been invited to study",
-    meta: "{count} flashcards · study guide · AI quiz included",
+    meta: {
+      one: "{count} flashcard · study guide · AI quiz included",
+      other: "{count} flashcards · study guide · AI quiz included",
+    },
     whatYouGet: "What you get",
     perkAccess: "Full access to all flashcards and study guide",
     perkProgress: "Your own spaced repetition progress — tracked separately",
@@ -580,12 +616,14 @@ const en = {
     loadError: "We couldn’t load this pack just now. The link is probably fine — try again in a moment.",
     goToStydra: "Go to Stydra",
     sharedPack: "Shared study pack",
-    gateMeta: "{count} flashcards · shared with you on Stydra",
-    gateMetaOne: "1 flashcard · shared with you on Stydra",
+    gateMeta: {
+      one: "{count} flashcard · shared with you on Stydra",
+      other: "{count} flashcards · shared with you on Stydra",
+    },
     gateBlurb: "Sign in to view this pack. A free account takes about 30 seconds — no card needed — and you can study this pack and build your own.",
     createFreeAccount: "Create free account",
     logIn: "Log in",
-    flashcardCount: "{count} flashcards",
+    flashcardCount: { one: "{count} flashcard", other: "{count} flashcards" },
     myDashboard: "My dashboard",
     saveIntro: "Save this pack to your account to quiz yourself and review it on a schedule.",
     saveToMyPacks: "Save to my packs",
@@ -804,7 +842,7 @@ const en = {
     limitReached: "You've used all 7 podcast recaps for this month. Resets on the 1st!",
     noPacks: "No packs yet.",
     createPackFirst: "Create a pack first",
-    packRecapMeta: "{count} flashcards · ~2 min recap",
+    packRecapMeta: { one: "{count} flashcard · ~2 min recap", other: "{count} flashcards · ~2 min recap" },
     generating: "Generating your podcast...",
     writingScript: "Writing your recap script...",
     goBack: "Go back",
@@ -886,7 +924,7 @@ const en = {
     createFirstPack: "Create first pack",
     exploreSubjects: "Explore subjects",
     savedDives: "Saved dives ({count})",
-    conceptsCount: "{count} concepts",
+    conceptsCount: { one: "{count} concept", other: "{count} concepts" },
     readSaved: "Read saved dive →",
     deepDiveArrow: "Deep dive →",
     noSaved: "No saved dives yet.",
@@ -934,7 +972,7 @@ const en = {
     noSubjects: "No subjects yet — create your first pack to start building your knowledge map.",
     createFirstPack: "Create first pack",
     yourSubjects: "Your subjects",
-    conceptsCount: "{count} concepts",
+    conceptsCount: { one: "{count} concept", other: "{count} concepts" },
     addNewSubject: "Add new subject",
   },
   leaderboard: {
@@ -946,7 +984,7 @@ const en = {
     noFriendsSub: "Add friends to see how you rank against each other.",
     findFriends: "Find friends",
     you: "You",
-    levelPacks: "{level} · {count} packs",
+    levelPacks: { one: "{level} · {count} pack", other: "{level} · {count} packs" },
     footer: "XP is calculated from total flashcards studied · Add more friends to grow the leaderboard",
   },
   upgradeWall: {
@@ -1067,7 +1105,10 @@ const en = {
     goToReview: "Go to Daily Review",
     backToDashboard: "Back to dashboard",
     mistakeJournal: "Mistake Journal",
-    journalSub: "{count} cards you've marked Hard, pulled from every pack. Rate one Easy to retire it from here.",
+    journalSub: {
+      one: "{count} card you've marked Hard, pulled from every pack. Rate it Easy to retire it from here.",
+      other: "{count} cards you've marked Hard, pulled from every pack. Rate one Easy to retire it from here.",
+    },
     crushed: "Weak spots crushed",
     crushedSub: "You drilled {rated} tough cards and retired {easy} from your weak spots. That's where real progress happens.",
   },
@@ -1138,8 +1179,7 @@ const en = {
     changeDate: "Change date",
     setExamPrompt: "Set exam date to get your study plan",
     examToday: "Exam is today!",
-    daysUntilExam: "{count} days until exam",
-    daysUntilExamOne: "1 day until exam",
+    daysUntilExam: { one: "{count} day until exam", other: "{count} days until exam" },
     hidePlan: "Hide",
     showPlan: "Show plan",
     unseen: "Unseen",
@@ -1173,7 +1213,7 @@ const en = {
     share: "Share",
     flashcards: "Flashcards",
     concepts: "Key concepts",
-    cardsCount: "{count} cards",
+    cardsCount: { one: "{count} card", other: "{count} cards" },
     startStudying: "Start studying",
     flip: "Flip",
     easy: "Easy",
@@ -1183,13 +1223,15 @@ const en = {
     // Study mode
     studyMode: "Study mode",
     allCards: "All cards",
-    weakSpotsLabel: "🎯 Weak spots — {count} cards",
-    dueTodayLabel: "📅 Due today — {count} cards",
+    weakSpotsLabel: { one: "🎯 Weak spots — {count} card", other: "🎯 Weak spots — {count} cards" },
+    dueTodayLabel: { one: "📅 Due today — {count} card", other: "📅 Due today — {count} cards" },
     rated: "{done}/{total} rated",
     sessionComplete: "Session complete",
     reviewedAll: "You reviewed all {total} cards. Here's how it went:",
-    focusNext: "{count} cards to focus on next — spaced repetition will resurface them when they're due.",
-    focusNextOne: "1 card to focus on next — spaced repetition will resurface it when it's due.",
+    focusNext: {
+      one: "{count} card to focus on next — spaced repetition will resurface it when it's due.",
+      other: "{count} cards to focus on next — spaced repetition will resurface them when they're due.",
+    },
     perfectRun: "Perfect run — you knew every card. 🔥",
     studyAgain: "Study again",
     done: "Done",
@@ -1238,8 +1280,10 @@ const en = {
     correct: "Correct",
     almost: "Almost",
     missed: "Missed",
-    cardsToRevisit: "{count} cards to revisit — they're marked for spaced repetition.",
-    cardsToRevisitOne: "1 card to revisit — it's marked for spaced repetition.",
+    cardsToRevisit: {
+      one: "{count} card to revisit — it's marked for spaced repetition.",
+      other: "{count} cards to revisit — they're marked for spaced repetition.",
+    },
     flawlessRecall: "Flawless recall — you knew every card cold. 🔥",
     recallAgain: "Recall again",
     recallThis: "Recall this",
@@ -1248,8 +1292,7 @@ const en = {
     stopSharingBlurb: "The link stops working for everyone you gave it to. You can share again later, but it will be a new link.",
     inviteCollaborators: "Invite collaborators",
     inviteBlurb: "Share this pack with friends or classmates",
-    membersStudying: "{count} members studying this pack",
-    membersStudyingOne: "1 member studying this pack",
+    membersStudying: { one: "{count} member studying this pack", other: "{count} members studying this pack" },
     joinedCount: "{count} joined",
     generating: "Generating...",
     generateInviteLink: "Generate invite link",
@@ -1290,7 +1333,7 @@ const en = {
     tabFile: "📄 Upload file",
     dropFile: "Drop a PDF, slides or photos here",
     browseHint: "PDF, PowerPoint, Word, or photos of your notes — handwriting works",
-    selectedPhotos: "{n} photos selected",
+    selectedPhotos: { one: "{count} photo selected", other: "{count} photos selected" },
     readingPhotos: "Reading your photos — this takes a few seconds longer than text.",
     mixedTypes: "Upload one document, or photos — not both at once.",
     tooMany: "Up to {n} photos at a time.",
@@ -1324,7 +1367,10 @@ const en = {
       buildingTitle: "Building your pack…",
       writing: "writing…",
       tooShort: "Add a bit more material — a paragraph or two works best.",
-      needMore: "Add {count} more characters — a paragraph or two works best.",
+      needMore: {
+        one: "Add {count} more character — a paragraph or two works best.",
+        other: "Add {count} more characters — a paragraph or two works best.",
+      },
       willTrim: "The demo reads the first {limit} characters. Create a free account to use all of it.",
       errEmpty: "Paste some notes first.",
       errDayIp: "You've used all {limit} free demo packs for today. Create a free account to build more — no card needed.",
@@ -1348,8 +1394,10 @@ const en = {
     },
     pending: {
       heading: "Your demo pack is still here",
-      body: "\u201c{title}\u201d \u2014 {count} flashcards you made on the demo. Save it to your library and study it properly.",
-      bodyOne: "\u201c{title}\u201d \u2014 the card you made on the demo. Save it to your library and study it properly.",
+      body: {
+        one: "\u201c{title}\u201d \u2014 the card you made on the demo. Save it to your library and study it properly.",
+        other: "\u201c{title}\u201d \u2014 {count} flashcards you made on the demo. Save it to your library and study it properly.",
+      },
       cta: "Save it to my library",
     },
     proof: {
@@ -1421,17 +1469,21 @@ export default en;
 // Widen every string-literal value to `string` while preserving the key
 // structure — so other locales must match the SHAPE of en (all keys present)
 // but supply their own translated strings.
-type DeepStringify<T> = {
-  [K in keyof T]: T[K] extends string ? string : DeepStringify<T[K]>;
-};
+//
+// A `Plural` passes through as itself rather than being walked: which forms a
+// language needs is a fact about that language, so the shape a locale must
+// match here is "a set of plural forms", not "en's set of plural forms".
+type DeepStringify<T> = T extends Plural
+  ? Plural
+  : { [K in keyof T]: T[K] extends string ? string : DeepStringify<T[K]> };
 
 // These namespaces are deliberately OPTIONAL (and partial all the way down):
 // they hold newer copy, and translate() falls back to English per key, so a
 // locale can translate them incrementally instead of all at once. Every other
 // namespace stays mandatory — a locale must cover the core app.
-type DeepPartialStringify<T> = {
-  [K in keyof T]?: T[K] extends string ? string : DeepPartialStringify<T[K]>;
-};
+type DeepPartialStringify<T> = T extends Plural
+  ? Plural
+  : { [K in keyof T]?: T[K] extends string ? string : DeepPartialStringify<T[K]> };
 type OptionalNamespace = "growth" | "uploads" | "live";
 export type Dictionary = DeepStringify<Omit<typeof en, OptionalNamespace>> & {
   [K in OptionalNamespace]?: DeepPartialStringify<(typeof en)[K]>;

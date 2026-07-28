@@ -85,7 +85,9 @@ test("the warning does not read like an empty library", () => {
   // The whole point: these two states looked identical, and one of them is
   // our fault.
   for (const [name, dict] of Object.entries(LOCALES)) {
-    const tutor = dict.tutor as Record<string, string>;
+    // `unknown` first: the namespace holds plural nodes as well as strings now,
+    // and the three keys this test reads are all plain sentences.
+    const tutor = dict.tutor as unknown as Record<string, string>;
     assert.equal(typeof tutor.packsUnavailable, "string", `${name} has no tutor.packsUnavailable`);
     assert.notEqual(tutor.packsUnavailable, tutor.askMeAnything, name);
     assert.doesNotMatch(tutor.packsUnavailable, /\{\w+\}/, `${name}: nothing supplies a variable here`);

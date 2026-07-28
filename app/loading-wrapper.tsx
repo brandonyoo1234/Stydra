@@ -431,9 +431,7 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
                 </button>
               ) : (
                 <p className="text-xs truncate" style={{ color: S.muted }}>
-                  {packs.length === 0 ? t("tutor.askMeAnything")
-                    : packs.length === 1 ? t("tutor.packsLoadedOne")
-                    : t("tutor.packsLoaded", { count: packs.length })}
+                  {packs.length === 0 ? t("tutor.askMeAnything") : t("tutor.packsLoaded", { count: packs.length })}
                 </p>
               )}
             </div>

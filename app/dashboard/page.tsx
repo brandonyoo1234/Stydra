@@ -430,7 +430,7 @@ export default function Dashboard() {
                     style={{ filter: streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
                   <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
                     {formatNumber(locale, streak)} <span className="text-base font-semibold" style={{ color: S.muted }}>
-                      {streak === 1 ? t("dashboard.dayUnitOne") : t("dashboard.dayUnit")}
+                      {t("dashboard.dayUnit", { count: streak })}
                     </span>
                   </p>
                 </div>
@@ -438,9 +438,7 @@ export default function Dashboard() {
                   {goalMet
                     ? t("dashboard.goalMet")
                     : totalDue > 0
-                      ? totalDue === 1
-                        ? t("dashboard.dueLineOne")
-                        : t("dashboard.dueLine", { count: totalDue })
+                      ? t("dashboard.dueLine", { count: totalDue })
                       : streak > 0
                         ? t("dashboard.caughtUp")
                         : t("dashboard.noStreak")}
@@ -581,13 +579,20 @@ export default function Dashboard() {
             <p className="mt-4 text-sm" style={{ color: S.muted }}>
               {studiedDates.size > 0
                 ? <>
-                    {/* Split on the un-interpolated {count} so the number keeps its
-                        highlight while the sentence around it stays translatable. */}
-                    {(studiedDates.size === 1 ? t("dashboard.studiedOnOne") : t("dashboard.studiedOn"))
-                      .split("{count}")
+                    {/* The sentence arrives translated and pluralised with the number
+                        already in it, then splits back apart on that number so it can
+                        keep its highlight. Split on the formatted number rather than
+                        the digits: a Hindi reader's sentence says १२, and `String(12)`
+                        would find nothing to split on and quietly drop the colour. */}
+                    {t("dashboard.studiedOn", { count: studiedDates.size })
+                      .split(formatNumber(locale, studiedDates.size))
                       .map((part, i) => (
                         <span key={i}>
-                          {i > 0 && <span style={{ color: S.primary, fontWeight: 600 }}>{studiedDates.size}</span>}
+                          {i > 0 && (
+                            <span style={{ color: S.primary, fontWeight: 600 }}>
+                              {formatNumber(locale, studiedDates.size)}
+                            </span>
+                          )}
                           {part}
                         </span>
                       ))}{" "}
@@ -717,7 +722,7 @@ export default function Dashboard() {
                       color: isUrgent ? "#F59E0B" : S.primary,
                     }}>
                     {isUrgent ? "⚠️" : "📅"}{" "}
-                    {daysLeft === 1 ? t("dashboard.examInOne") : t("dashboard.examIn", { count: daysLeft ?? 0 })}
+                    {t("dashboard.examIn", { count: daysLeft ?? 0 })}
                   </div>
                 )}
 

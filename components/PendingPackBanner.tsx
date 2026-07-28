@@ -74,9 +74,7 @@ export default function PendingPackBanner() {
             {t("growth.pending.heading")}
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>
-            {pack.count === 1
-              ? t("growth.pending.bodyOne", { title: pack.title })
-              : t("growth.pending.body", { title: pack.title, count: pack.count })}
+            {t("growth.pending.body", { title: pack.title, count: pack.count })}
           </p>
           <Link
             href="/claim"

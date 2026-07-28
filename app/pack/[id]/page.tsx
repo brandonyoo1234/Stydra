@@ -235,7 +235,7 @@ function StudyMode({
             </div>
             {tally.hard + tally.medium > 0 ? (
               <p className="mt-5 text-sm" style={{ color: S.muted }}>
-                {tally.hard + tally.medium === 1 ? t("pack.focusNextOne") : t("pack.focusNext", { count: tally.hard + tally.medium })}
+                {t("pack.focusNext", { count: tally.hard + tally.medium })}
               </p>
             ) : (
               <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>{t("pack.perfectRun")}</p>
@@ -450,9 +450,7 @@ function RecallMode({
             </div>
             {tally.incorrect + tally.partial > 0 ? (
               <p className="mt-5 text-sm" style={{ color: S.muted }}>
-                {tally.incorrect + tally.partial === 1
-                  ? t("pack.cardsToRevisitOne")
-                  : t("pack.cardsToRevisit", { count: tally.incorrect + tally.partial })}
+                {t("pack.cardsToRevisit", { count: tally.incorrect + tally.partial })}
               </p>
             ) : (
               <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>{t("pack.flawlessRecall")}</p>
@@ -1407,9 +1405,7 @@ function PackScreen({ id }: { id: string }) {
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>
                       {members.length === 0
                         ? t("pack.inviteBlurb")
-                        : members.length === 1
-                          ? t("pack.membersStudyingOne")
-                          : t("pack.membersStudying", { count: members.length })}
+                        : t("pack.membersStudying", { count: members.length })}
                     </p>
                   </div>
                   {members.length > 0 && (
@@ -1680,9 +1676,7 @@ function PackScreen({ id }: { id: string }) {
                             ? t("pack.examToday")
                             : daysLeft !== null && daysLeft < 0
                               ? t("pack.examPassed")
-                              : daysLeft === 1
-                                ? t("pack.daysUntilExamOne")
-                                : t("pack.daysUntilExam", { count: daysLeft ?? 0 })}
+                              : t("pack.daysUntilExam", { count: daysLeft ?? 0 })}
                         </div>
                       </div>
                       {!studyPlan && !generatingPlan && (

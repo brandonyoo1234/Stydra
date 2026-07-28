@@ -263,7 +263,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 {gate.title}
               </h1>
               <p className="mt-2 text-sm" style={{ color: S.muted }}>
-                {gate.cardCount === 1 ? t("share.gateMetaOne") : t("share.gateMeta", { count: gate.cardCount })}
+                {t("share.gateMeta", { count: gate.cardCount })}
               </p>
               <p className="mx-auto mt-5 max-w-sm text-sm leading-relaxed" style={{ color: S.muted }}>
                 {t("share.gateBlurb")}

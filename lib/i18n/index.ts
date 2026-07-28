@@ -1,7 +1,7 @@
 // i18n resolver: pick a dictionary for a locale and resolve dot-path keys.
 import en, { type Dictionary } from "./dictionaries/en";
 import { DEFAULT_LOCALE, type Locale } from "./config";
-import { formatNumber } from "./format";
+import { formatNumber, pluralCategory } from "./format";
 
 export * from "./config";
 export * from "./format";
@@ -73,11 +73,39 @@ export function getDictionary(locale: Locale): Dictionary {
 }
 
 // Walk a dot path ("landing.hero.title") into a nested object.
-function resolvePath(obj: unknown, path: string): string | undefined {
-  const value = path
+function resolveNode(obj: unknown, path: string): unknown {
+  return path
     .split(".")
     .reduce<unknown>((acc, key) => (acc && typeof acc === "object" ? (acc as Record<string, unknown>)[key] : undefined), obj);
-  return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * The one sentence out of a key, choosing a grammatical form if the key has
+ * several.
+ *
+ * A counted key is written as `{ one: "…", other: "…" }` rather than as two
+ * sibling keys with a suffix, so the forms of one sentence sit together and a
+ * translator can see at a glance that they are the same sentence twice.
+ *
+ * The count comes from `vars.count` by convention, and only from there. A key
+ * that interpolates two numbers — "{steps} steps · {cards} cards" — has no
+ * single answer to "which form?", so those stay written one way and are not
+ * pluralised; picking one of the two numbers to agree with would just be a
+ * different sentence that is wrong.
+ *
+ * Missing `count` resolves to `other`. It is the form that reads correctly for
+ * every number but one, and the `{count}` hole it leaves unfilled renders
+ * literally — so the mistake shows up on screen rather than as a quietly
+ * singular sentence about eleven cards.
+ */
+function pickForm(node: unknown, locale: Locale, vars?: Record<string, string | number>): string | undefined {
+  if (typeof node === "string") return node;
+  if (!node || typeof node !== "object" || !("other" in node)) return undefined;
+  const forms = node as Record<string, unknown>;
+  const count = vars?.count;
+  const form = typeof count === "number" ? forms[pluralCategory(locale, count)] : undefined;
+  const chosen = form ?? forms.other;
+  return typeof chosen === "string" ? chosen : undefined;
 }
 
 /**
@@ -120,9 +148,13 @@ export function translate(
   vars?: Record<string, string | number>,
 ): string {
   const dict = getDictionary(locale);
+  // The plural form is chosen with `locale` in both branches, including the
+  // English fallback. A German reader whose dictionary hasn't loaded reads an
+  // English sentence, but the number in it is still theirs and so is the rule
+  // that picked which sentence.
   const value =
-    resolvePath(dict, key) ??
-    resolvePath(getDictionary(DEFAULT_LOCALE), key) ??
+    pickForm(resolveNode(dict, key), locale, vars) ??
+    pickForm(resolveNode(getDictionary(DEFAULT_LOCALE), key), locale, vars) ??
     key;
   // `locale`, not the locale the sentence came from: when a key is missing and
   // this falls back to English, the reader is still the person it is being

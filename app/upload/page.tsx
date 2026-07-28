@@ -563,7 +563,7 @@ function UploadForm() {
                       : hint?.kind === "long"
                         ? t("upload.tooLong", { count: hint.over })
                         : notes.length > 0
-                          ? t("upload.charCount", { n: notes.length })
+                          ? t("upload.charCount", { count: notes.length })
                           : t("upload.minChars", { min: NOTES_MIN_CHARS })}
                   </p>
                   <button onClick={handleGenerate} disabled={streaming || !canGenerate(notes)}
@@ -600,7 +600,7 @@ function UploadForm() {
                     </>
                   ) : docFiles.length > 1 ? (
                     <>
-                      <p className="font-medium" style={{ color: S.primary }}>{t("uploads.selectedPhotos", { n: docFiles.length })}</p>
+                      <p className="font-medium" style={{ color: S.primary }}>{t("uploads.selectedPhotos", { count: docFiles.length })}</p>
                       <p className="text-sm mt-1" style={{ color: S.muted }}>
                         {formatMb(locale, docFiles.reduce((sum, f) => sum + f.size, 0))}
                       </p>

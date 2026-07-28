@@ -224,10 +224,10 @@ test("the heatmap names itself to a screen reader", () => {
 // that turns a value into text.
 
 test("a count inside a sentence is grouped the way the reader groups it", () => {
-  assert.match(translate("en", "upload.charCount", { n: 48210 }), /48,210/);
-  assert.match(translate("de", "upload.charCount", { n: 48210 }), /48\.210/);
+  assert.match(translate("en", "upload.charCount", { count: 48210 }), /48,210/);
+  assert.match(translate("de", "upload.charCount", { count: 48210 }), /48\.210/);
   // U+202F, the narrow no-break space French groups with.
-  assert.match(translate("fr", "upload.charCount", { n: 48210 }), /48[\s  ]210/);
+  assert.match(translate("fr", "upload.charCount", { count: 48210 }), /48[\s  ]210/);
 });
 
 test("a variable that is already text is passed through untouched", () => {
@@ -242,15 +242,16 @@ test("a variable that is already text is passed through untouched", () => {
 test("a hole with no variable for it is left as it was written", () => {
   // Better a visible `{count}` than a silent gap: one is a missing argument,
   // the other looks like the sentence was always that way.
-  assert.match(translate("en", "upload.charCount", { other: 1 }), /\{n\}/);
-  // And a sentence asked for with no variables at all is still the sentence.
-  assert.equal(translate("en", "upload.charCount"), "{n} characters");
+  assert.match(translate("en", "upload.charCount", { unrelated: 1 }), /\{count\}/);
+  // And a sentence asked for with no variables at all is still the sentence —
+  // in its plural, the form that is right for every number but one.
+  assert.equal(translate("en", "upload.charCount"), "{count} characters");
 });
 
 test("a number that isn't one leaves a gap rather than the word NaN", () => {
   // xp arrives from arithmetic on a nullable column. "NaN characters" is worse
   // than a space, and it reaches the student either way.
-  assert.doesNotMatch(translate("en", "upload.charCount", { n: Number.NaN }), /NaN/);
+  assert.doesNotMatch(translate("en", "upload.charCount", { count: Number.NaN }), /NaN/);
 });
 
 test("a real German sentence gets German numbers, not just a German-looking one", async () => {
@@ -264,7 +265,7 @@ test("a real German sentence gets German numbers, not just a German-looking one"
   // even on the fallback, so the numbers in it are still theirs. Key parity is
   // enforced by tests/i18n.test.ts, so that only ever applies mid-load.)
   await loadDictionary("de");
-  const real = translate("de", "upload.charCount", { n: 48210 });
+  const real = translate("de", "upload.charCount", { count: 48210 });
   assert.doesNotMatch(real, /characters/, "German never loaded — this proves nothing");
   assert.match(real, /48\.210/);
 });
