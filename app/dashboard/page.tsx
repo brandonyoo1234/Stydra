@@ -231,7 +231,14 @@ export default function Dashboard() {
 
       setLoading(false);
     }
-    loadAll();
+    // Nothing used to be waiting on the far end of this promise, so a throw
+    // anywhere inside left the screen on its spinner with no message and
+    // nothing to press. See tests/loader-crash.test.ts.
+    loadAll().catch((e) => {
+      console.error("[dashboard] couldn't load the dashboard:", e);
+      setLoadError("loadFailed");
+      setLoading(false);
+    });
   }, []);
 
   // Derived, not stored. Mirroring this into state meant every keystroke

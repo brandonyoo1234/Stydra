@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
+import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
@@ -37,6 +38,8 @@ export default function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [savingEmail, setSavingEmail] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [savingUsername, setSavingUsername] = useState(false);
@@ -67,13 +70,26 @@ export default function SettingsPage() {
       setUserId(userData.user.id);
       setEmail(userData.user.email ?? "");
       setNewEmail(userData.user.email ?? "");
-      const { row: profile } = await readProfile<{
+      const { row: profile, error: profileError } = await readProfile<{
         username?: string | null;
         avatar_url?: string | null;
         plan?: string | null;
         customer_portal_url?: string | null;
         reminders_enabled?: boolean | null;
       }>(supabase, userData.user.id);
+      // The error used to be dropped here. `plan` starts at "free", so a read
+      // that failed showed a subscriber the free tier with two live checkout
+      // buttons under it and no way to manage the subscription they have — the
+      // same mistake, on the one screen whose whole job is telling somebody
+      // what they're paying for. A null row with a null error is different:
+      // that is a real account with no profile row yet.
+      if (profileError) {
+        console.error("[settings] couldn't read your profile:", profileError);
+        setLoadFailed(true);
+        setLoading(false);
+        return;
+      }
+      setLoadFailed(false);
       if (profile) {
         setUsername(profile.username ?? "");
         setNewUsername(profile.username ?? "");
@@ -85,10 +101,17 @@ export default function SettingsPage() {
       }
       setLoading(false);
     }
-    load();
+    // Nothing used to be waiting on the far end of this promise, so a throw
+    // anywhere inside left the screen on its spinner with no message and
+    // nothing to press. See tests/loader-crash.test.ts.
+    load().catch((e) => {
+      console.error("[settings] couldn't load your settings:", e);
+      setLoadFailed(true);
+      setLoading(false);
+    });
     // `router` is a stable identity in the App Router, so listing it keeps this
     // a mount-only load while satisfying the exhaustive-deps check.
-  }, [router]);
+  }, [router, reloadKey]);
 
   async function runUpdateEmail() {
     if (!newEmail || newEmail === email) return;
@@ -295,7 +318,10 @@ export default function SettingsPage() {
       const { bundle, missing } = await buildAccountExport(
         supabase,
         { id: userId, email },
-        { username, plan, language: locale },
+        // Not a guess: under a failed read `plan` is still its "free"
+        // default, and a copy of your account is the wrong place to be told
+        // you're on a tier you might not be on.
+        loadFailed ? null : { username, plan, language: locale },
       );
       downloadFile(
         JSON.stringify(bundle, null, 2),
@@ -359,6 +385,14 @@ export default function SettingsPage() {
     }
   }
 
+  // Same retry as every other screen that can fail to load: clear the banner,
+  // put the spinner back, and run the effect again.
+  const retry = () => {
+    setLoadFailed(false);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
@@ -382,6 +416,9 @@ export default function SettingsPage() {
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-8 space-y-6">
         <h1 className="text-3xl font-semibold tracking-tight">{t("settings.title")}</h1>
+        {/* Above everything, because a failed read leaves the fields below
+            empty and the emptiness is not the answer. */}
+        {loadFailed && <LoadFailed onRetry={retry} />}
 
         {/* Language */}
         <div className="rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -561,13 +598,20 @@ export default function SettingsPage() {
         <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
             <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.subscription")}</h2>
-            <span className="rounded-full px-3 py-1 text-xs font-medium"
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-              {plan === "free" ? t("settings.freePlan") : plan === "pro" ? t("settings.proPlan") : t("settings.maxPlan")}
-            </span>
+            {!loadFailed && (
+              <span className="rounded-full px-3 py-1 text-xs font-medium"
+                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+                {plan === "free" ? t("settings.freePlan") : plan === "pro" ? t("settings.proPlan") : t("settings.maxPlan")}
+              </span>
+            )}
           </div>
 
-          {plan === "free" ? (
+          {/* The badge and both branches below read `plan`, which is only a
+              default until the profile arrives. Saying nothing beats telling a
+              subscriber they're on Free next to a button that charges them. */}
+          {loadFailed ? (
+            <p className="text-sm" style={{ color: S.muted }}>{t("common.loadFailed")}</p>
+          ) : plan === "free" ? (
             <>
               <p className="text-sm mb-4" style={{ color: S.muted }}>
                 {t("settings.upgradeBlurb")}

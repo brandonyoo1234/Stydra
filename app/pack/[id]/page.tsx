@@ -782,7 +782,14 @@ function PackScreen({ id }: { id: string }) {
         if (list) setMembers(list);
       }
     }
-    loadPack();
+    // Nothing used to be waiting on the far end of this promise, so a throw
+    // anywhere inside left the screen on its spinner with no message and
+    // nothing to press. See tests/loader-crash.test.ts.
+    loadPack().catch((e) => {
+      console.error("[pack] couldn't load the pack:", e);
+      setLoadFailed(true);
+      setLoading(false);
+    });
   }, [id, reloadKey]);
 
   // ── Rate card ───────────────────────────────────────────────────

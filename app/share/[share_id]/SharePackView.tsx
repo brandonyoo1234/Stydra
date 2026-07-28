@@ -124,7 +124,13 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       }
       setLoading(false);
     }
-    load();
+    // Belt to the try inside, which already covers the request. The rule it
+    // satisfies has no exceptions on purpose — see tests/loader-crash.test.ts.
+    load().catch((e) => {
+      console.error("[share] couldn't load the pack:", e);
+      setLoadError(true);
+      setLoading(false);
+    });
   }, [share_id]);
 
   /**

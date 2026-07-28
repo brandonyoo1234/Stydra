@@ -337,7 +337,13 @@ function useAITutor() {
       setPacksFailed(false);
       setPacks(coerceStoredPacks(data));
     }
-    loadPacks();
+    // Nothing used to be waiting on the far end of this promise, so a throw
+    // anywhere inside left the screen on its spinner with no message and
+    // nothing to press. See tests/loader-crash.test.ts.
+    loadPacks().catch((e) => {
+      console.error("[tutor] couldn't load the packs:", e);
+      setPacksFailed(true);
+    });
   }, [packsKey]);
 
   useEffect(() => {

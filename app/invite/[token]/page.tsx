@@ -85,7 +85,15 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       }
       setLoading(false);
     }
-    load();
+    // The try inside covers both requests and the setLoading below it, so this
+    // is the belt to that pair of braces. The rule it satisfies has no
+    // exceptions on purpose — see tests/loader-crash.test.ts.
+    load().catch((err) => {
+      if (cancelled) return;
+      console.error("[invite] the link never resolved:", err);
+      setErrorKey("common.error");
+      setLoading(false);
+    });
     return () => {
       cancelled = true;
     };

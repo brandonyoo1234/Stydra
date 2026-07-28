@@ -76,8 +76,13 @@ export function usePlanRefresh(
     function poll(step: number, mine: number): void {
       if (cancelled || mine !== generation || step >= RETRY_DELAYS.length) return;
       timer = setTimeout(() => {
-        void read().then((changed) => {
+        // The read reaches the network twice — the auth chunk, then the row —
+        // and either can throw. Unhandled, the schedule simply stopped here,
+        // which is the one thing this hook exists to keep doing.
+        read().then((changed) => {
           if (!changed) poll(step + 1, mine);
+        }).catch((e) => {
+          console.error("[plan-refresh] couldn't re-read the plan:", e);
         });
       }, RETRY_DELAYS[step]);
     }
@@ -91,7 +96,9 @@ export function usePlanRefresh(
         generation++;
         poll(0, generation);
       } else if (isStale(lastReadAt)) {
-        void read();
+        read().catch((e) => {
+          console.error("[plan-refresh] couldn't re-read the plan:", e);
+        });
       }
     }
 

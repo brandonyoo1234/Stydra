@@ -37,18 +37,6 @@ export default function LeaderboardPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    async function load() {
-      try {
-        await loadBoard();
-      } catch (err) {
-        // Nothing here caught anything before. A rejected fetch — a dropped
-        // connection, or now the deadline — went nowhere, and the board stayed
-        // on "Loading…" for as long as the student was willing to wait.
-        console.error("[leaderboard] couldn't load the standings:", err);
-        setLoadFailed(true);
-        setLoading(false);
-      }
-    }
     async function loadBoard() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
@@ -102,7 +90,14 @@ export default function LeaderboardPage() {
       setEntries(leaderboard);
       setLoading(false);
     }
-    load();
+    // Nothing caught this before. A rejected fetch — a dropped connection, or
+    // now the deadline — went nowhere, and the board stayed on "Loading…" for
+    // as long as the student was willing to wait. See tests/loader-crash.test.ts.
+    loadBoard().catch((err) => {
+      console.error("[leaderboard] couldn't load the standings:", err);
+      setLoadFailed(true);
+      setLoading(false);
+    });
   }, [reloadKey]);
 
   const getRankEmoji = (rank: number) => {

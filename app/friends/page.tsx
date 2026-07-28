@@ -73,7 +73,14 @@ export default function FriendsPage() {
       await loadFriends(userData.user.id);
       setLoading(false);
     }
-    load();
+    // Nothing used to be waiting on the far end of this promise, so a throw
+    // anywhere inside left the screen on its spinner with no message and
+    // nothing to press. See tests/loader-crash.test.ts.
+    load().catch((e) => {
+      console.error("[friends] couldn't load your friends:", e);
+      setLoadFailed(true);
+      setLoading(false);
+    });
   }, [reloadKey]);
 
   async function loadFriends(uid: string) {

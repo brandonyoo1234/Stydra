@@ -148,7 +148,13 @@ export default function PodcastPage() {
         })),
       );
     }
-    load();
+    // Nothing used to be waiting on the far end of this promise, so a throw
+    // anywhere inside left the screen on its spinner with no message and
+    // nothing to press. See tests/loader-crash.test.ts.
+    load().catch((e) => {
+      console.error("[podcast] couldn't load the packs:", e);
+      setLoadFailed(true);
+    });
   }, [reloadKey]);
 
   /**
