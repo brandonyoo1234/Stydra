@@ -46,10 +46,15 @@ export default function Error({
     if (!isLocale(saved)) return;
     // Non-English dictionaries are code-split, so the chunk has to land before
     // translate() can return anything but English. If the fetch fails we simply
-    // stay on English rather than leaving the error page half-rendered.
-    loadDictionary(saved).then(() => {
-      if (!cancelled) setLocale(saved as Locale);
-    });
+    // stay on English rather than leaving the error page half-rendered — and
+    // the catch is load-bearing, not tidiness: a chunk that won't load is one
+    // of the reasons this boundary is on screen in the first place, and without
+    // it that becomes an unhandled rejection thrown from the error page.
+    loadDictionary(saved)
+      .then(() => {
+        if (!cancelled) setLocale(saved as Locale);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };

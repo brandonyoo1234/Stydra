@@ -8,16 +8,139 @@
  * theme variables ever loaded, since a failure in any of those is one of the
  * reasons we'd be here.
  *
- * Therefore: no imports beyond React, no CSS classes, no i18n, no theme vars.
- * Every colour is a literal matching the default (forest) theme — deliberately
- * a copy and not an import of lib/themes, because a module that fails to
- * evaluate is one of the reasons we'd be rendering this. The copy is checked
- * against the real palette in tests/theme-contrast.test.ts, which is how the
- * body text here was found still carrying the pre-contrast-fix --muted.
+ * Therefore: no imports beyond React, no CSS classes, no theme vars, and no
+ * i18n module. Every colour is a literal matching the default (forest) theme
+ * and every string is a literal copy of the dictionary — deliberately copies
+ * rather than imports, because a module that fails to evaluate is one of the
+ * reasons we'd be rendering this. Both copies are checked against the real
+ * thing in tests: tests/theme-contrast.test.ts for the palette, which is how
+ * the body text here was found still carrying the pre-contrast-fix --muted,
+ * and tests/global-error.test.ts for the strings.
  * This page's only job is to never be blank.
  */
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+
+/**
+ * The five strings, verbatim from the nine dictionaries.
+ *
+ * This is the screen a student sees when the app has broken hardest, and the
+ * sentence that matters on it is the one saying their work is safe. It was
+ * English to everyone, on a page eight of the nine locales cannot read —
+ * including Sinhala, which is most of who reads it.
+ *
+ * The keys are `errors.title`, `errors.body`, `errors.retry`,
+ * `errors.reference` and `common.backHome`. tests/global-error.test.ts fails if
+ * this table drifts from them or misses a locale, so the dictionary stays the
+ * source of truth without this file having to load it.
+ */
+const TEXT = {
+  en: {
+    title: "Something went wrong.",
+    body: "Stydra hit an unexpected error. Your packs and progress are saved on the server — nothing was lost.",
+    retry: "Try again",
+    reference: "Reference",
+    home: "Back to home",
+  },
+  es: {
+    title: "Algo salió mal.",
+    body: "Stydra encontró un error inesperado. Tus paquetes y tu progreso están guardados en el servidor: no se ha perdido nada.",
+    retry: "Reintentar",
+    reference: "Referencia",
+    home: "Volver al inicio",
+  },
+  fr: {
+    title: "Une erreur est survenue.",
+    body: "Stydra a rencontré une erreur inattendue. Tes paquets et ta progression sont enregistrés sur le serveur — rien n'a été perdu.",
+    retry: "Réessayer",
+    reference: "Référence",
+    home: "Retour à l'accueil",
+  },
+  pt: {
+    title: "Algo deu errado.",
+    body: "O Stydra encontrou um erro inesperado. Os teus pacotes e o teu progresso estão guardados no servidor — nada foi perdido.",
+    retry: "Tentar de novo",
+    reference: "Referência",
+    home: "Voltar ao início",
+  },
+  de: {
+    title: "Etwas ist schiefgelaufen.",
+    body: "Bei Stydra ist ein unerwarteter Fehler aufgetreten. Deine Pakete und dein Fortschritt sind auf dem Server gespeichert — es ist nichts verloren gegangen.",
+    retry: "Erneut versuchen",
+    reference: "Referenz",
+    home: "Zurück zur Startseite",
+  },
+  hi: {
+    title: "कुछ गलत हो गया।",
+    body: "Stydra में एक अप्रत्याशित त्रुटि आई। आपके पैक और आपकी प्रगति सर्वर पर सुरक्षित हैं — कुछ भी नहीं खोया।",
+    retry: "फिर से कोशिश करें",
+    reference: "संदर्भ",
+    home: "होम पर वापस",
+  },
+  zh: {
+    title: "出了点问题。",
+    body: "Stydra 遇到了意外错误。你的学习包和进度已保存在服务器上，没有任何内容丢失。",
+    retry: "重试",
+    reference: "参考编号",
+    home: "返回首页",
+  },
+  ja: {
+    title: "問題が発生しました。",
+    body: "Stydra で予期しないエラーが発生しました。パックと進捗はサーバーに保存されているので、失われたものはありません。",
+    retry: "再試行",
+    reference: "参照番号",
+    home: "ホームへ戻る",
+  },
+  si: {
+    title: "යම් දෙයක් වැරදී ගියා.",
+    body: "Stydra හි අනපේක්ෂිත දෝෂයක් ඇති විය. ඔබේ පැක් සහ ප්‍රගතිය සේවාදායකයේ සුරැකී ඇත — කිසිවක් නැති වී නැත.",
+    retry: "නැවත උත්සාහ කරන්න",
+    reference: "යොමුව",
+    home: "මුල් පිටුවට",
+  },
+} as const;
+
+type Lang = keyof typeof TEXT;
+
+/** Mirrors lib/i18n/config: the query param, the storage key, the fallback. */
+const LANG_PARAM = "lang";
+const STORAGE_KEY = "stydra-lang";
+const DEFAULT: Lang = "en";
+
+const isLang = (v: string | null | undefined): v is Lang => !!v && v in TEXT;
+
+/**
+ * The same order of preference as lib/i18n/pre-hydration.ts — a link that names
+ * a language, then the stored choice, then the browser — reimplemented rather
+ * than imported, for the reason at the top of the file. Each step gets its own
+ * try: a storage read throws in some privacy modes, and this is the one screen
+ * with nothing left to fall back to if a second thing goes wrong.
+ */
+function detect(): Lang {
+  try {
+    const q = new URLSearchParams(location.search).get(LANG_PARAM);
+    const tag = q?.trim().toLowerCase().split(/[-_]/)[0];
+    if (isLang(tag)) return tag;
+  } catch {}
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (isLang(saved)) return saved;
+  } catch {}
+  try {
+    const nav = (navigator.language || "").toLowerCase();
+    // No locale code is a prefix of another, so the order here doesn't matter.
+    for (const l of Object.keys(TEXT) as Lang[]) if (nav.startsWith(l)) return l;
+  } catch {}
+  return DEFAULT;
+}
+
+// getSnapshot is called on every render and compared by identity, so it has to
+// hand back the same value each time — and detect() reads three globals, which
+// is work this screen should do once.
+let cached: Lang | null = null;
+const snapshot = (): Lang => (cached ??= detect());
+const serverSnapshot = (): Lang => DEFAULT;
+const subscribe = () => () => {};
 
 export default function GlobalError({
   error,
@@ -26,12 +149,22 @@ export default function GlobalError({
   error: Error & { digest?: string };
   unstable_retry: () => void;
 }) {
+  // Not useState + useEffect: this renders on the server too, and rendering
+  // English there and switching once mounted is exactly what the server
+  // snapshot is for. Nothing is fetched, so there is no failure mode between
+  // the two paints — the strings are already in this file.
+  const lang = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+  const t = TEXT[lang];
+
   useEffect(() => {
     console.error("[stydra] global error", { digest: error.digest, message: error.message });
   }, [error]);
 
   return (
-    <html lang="en">
+    // `lang` earns more here than on a normal page: with globals.css possibly
+    // never loaded there is no font stack but the system one, and system-ui is
+    // what picks a Sinhala or a Japanese face off the device.
+    <html lang={lang}>
       <body
         style={{
           margin: 0,
@@ -48,7 +181,7 @@ export default function GlobalError({
             "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         }}
       >
-        <title>Something went wrong — Stydra</title>
+        <title>{`${t.title} — Stydra`}</title>
 
         <div
           style={{
@@ -68,7 +201,7 @@ export default function GlobalError({
           ⚠️
         </div>
 
-        <h1 style={{ fontSize: "1.75rem", fontWeight: 700, margin: 0 }}>Something went wrong.</h1>
+        <h1 style={{ fontSize: "1.75rem", fontWeight: 700, margin: 0 }}>{t.title}</h1>
         <p
           style={{
             marginTop: "0.75rem",
@@ -78,8 +211,7 @@ export default function GlobalError({
             color: "#629F7A",
           }}
         >
-          Stydra hit an unexpected error while loading. Your packs and progress are saved on the
-          server — nothing was lost.
+          {t.body}
         </p>
 
         <div
@@ -104,7 +236,7 @@ export default function GlobalError({
               cursor: "pointer",
             }}
           >
-            Try again
+            {t.retry}
           </button>
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a hard navigation is deliberate here: it rebuilds the app shell the error came from. */}
           <a
@@ -119,7 +251,7 @@ export default function GlobalError({
               textDecoration: "none",
             }}
           >
-            Back to home
+            {t.home}
           </a>
         </div>
 
@@ -136,7 +268,7 @@ export default function GlobalError({
               color: "#629F7A",
             }}
           >
-            Reference: {error.digest}
+            {t.reference}: {error.digest}
           </p>
         )}
       </body>
