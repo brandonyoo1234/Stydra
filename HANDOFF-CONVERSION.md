@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **161 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **162 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1207 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1209 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -28,7 +28,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 161 commits are
+## What the 162 commits are
 
 Roughly, and in the order they landed:
 
@@ -245,6 +245,21 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **A pack that failed to load still extended the streak.**
+  The pack screen logged a study day the moment it mounted, before it knew
+  whether there was a pack. So the two mounts that aren't studying counted as
+  studying: a read that failed, where the screen says so and offers a Retry
+  button, and an id that isn't a pack, where it says not found. A student
+  sitting in front of "we couldn't load this" was having their streak extended
+  by the error. The streak is most of why anyone comes back, and one that counts
+  days you couldn't study is worth nothing. It now logs only when a pack
+  actually arrived. It still logs on load rather than behind a click, unlike the
+  quiz and the daily review — this is the screen the study guide is on, and
+  reading it is studying, so there is no click a student who reads and closes
+  the tab would ever make. Rating a card logs the day too now, which it didn't:
+  the load's call is fire-and-forget and swallows its own failures by design, so
+  a Supabase blip during the mount used to cost the whole day even when the
+  student then sat and rated forty cards.
 - **The upload limits told most of the world their own numbers in English.**
   A route has no idea who is reading it, which is the entire reason a failure
   travels as a code plus the numbers to fill the sentence in: the browser picks
@@ -456,7 +471,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1207 tests, `npm test`) where there wasn't one.
+There is a test suite now (1209 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -491,7 +506,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 161 commits sit on
+This is the gate everything else is behind. 162 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

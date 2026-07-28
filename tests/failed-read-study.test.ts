@@ -24,6 +24,11 @@
  * tests hold the other three to the same standard, and the last one holds every
  * screen that pages a read to checking whether it got all of it.
  *
+ * The pack screen is here for the other half of the same mistake. It said the
+ * right thing on a failed read and then logged a study day anyway, on every
+ * mount, whether or not a pack had arrived — so the streak grew while the
+ * student sat looking at "we couldn't load this".
+ *
  * There is no DOM here, so the wiring is checked by reading it.
  */
 import { test } from "node:test";
@@ -132,6 +137,29 @@ test("the one-line failure message is not squeezed into a five-line column", () 
   const banner = read("components/LoadFailed.tsx");
   assert.match(banner, /flex flex-wrap items-center/);
   assert.match(banner, /className="flex-1 min-w-\[\d+rem\]"/);
+});
+
+// ── The pack screen: a failed read used to be a day studied ────────────────
+
+const PACK = read("app/pack/[id]/page.tsx");
+
+test("a pack that never arrived is not counted as a day studied", () => {
+  // The streak is most of why anyone comes back, and this logged a day on
+  // every mount — including the mount that shows LoadFailed, and the one that
+  // says the pack doesn't exist. A student staring at an error was having
+  // their streak extended by the error.
+  assert.match(PACK, /if \(data\) logStudySession\(userData\.user\.id\)/);
+  // And the unconditional form is gone, rather than merely joined by a guard
+  // somewhere else in the file.
+  assert.doesNotMatch(PACK, /^\s*logStudySession\(userData\.user\.id\);/m);
+});
+
+test("rating a card logs the day as well as the count", () => {
+  // The load's call is fire-and-forget and swallows its own failures by
+  // design, so a Supabase blip during the mount cost the whole day even when
+  // the student then sat and rated forty cards. Adjacent to the count, so a
+  // future edit has to notice it.
+  assert.match(PACK, /incrementReviewedToday\(userId\);\s*logStudySession\(userId\);/);
 });
 
 test("each of these screens has something to say when the read fails", () => {

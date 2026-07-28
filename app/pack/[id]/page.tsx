@@ -740,7 +740,19 @@ function PackScreen({ id }: { id: string }) {
       const { data: userData } = await supabase.auth.getUser();
       if (userData.user) {
         setUserId(userData.user.id);
-        logStudySession(userData.user.id);
+        // Only for a pack that is actually here. This fired on every mount,
+        // including the two mounts that aren't studying: a read that failed —
+        // the screen says so and offers Retry — and an id that isn't a pack,
+        // where it says not found. Either one extended the streak while the
+        // student sat looking at an error, and a streak that counts days you
+        // couldn't study is a streak that means nothing.
+        //
+        // It stays on load rather than moving behind a click, unlike the quiz
+        // and the daily review. This is the screen the study guide is on, and
+        // reading it is studying — there is no click a student who reads and
+        // then closes the tab would ever make. Rating a card logs the day too,
+        // so nothing rests on this one call landing.
+        if (data) logStudySession(userData.user.id);
 
         const [progressRes, examRes] = await Promise.all([
           supabase.from("card_progress")
@@ -797,6 +809,12 @@ function PackScreen({ id }: { id: string }) {
     });
 
     incrementReviewedToday(userId);
+    // And the day itself. Rating a card is unambiguously studying, and the
+    // load's call is fire-and-forget: it swallows its own failures by design,
+    // so a Supabase blip during the mount used to cost the whole day even
+    // though the student then sat and rated forty cards. This is a second
+    // chance at it, and it's idempotent per day, so nothing double-counts.
+    logStudySession(userId);
   }
 
   // ── Exam date (set from pack page) ──────────────────────────────
