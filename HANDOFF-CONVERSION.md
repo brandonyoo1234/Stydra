@@ -1,13 +1,13 @@
 # Handoff: what's waiting on you
 
-**Updated 2026-07-28.**
+**Updated 2026-07-29.**
 
-Everything is committed on `feat/conversion-funnel` — **174 commits ahead of
-`main`**, 327 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **177 commits ahead of
+`main`**, 331 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1312 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1334 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -29,7 +29,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 174 commits are
+## What the 177 commits are
 
 Roughly, and in the order they landed:
 
@@ -590,7 +590,21 @@ Roughly, and in the order they landed:
   them. It now asks for the four fields it shows, and a test refuses any read
   that asks for a whole row it isn't going to render.
 
-There is a test suite now (1312 tests, `npm test`) where there wasn't one.
+- **A request that went nowhere left the screen turning forever** — `fetch()`
+  in a browser has no timeout. Not a long one: none. A phone that walks out of
+  wifi mid-upload, a café portal that swallows the connection, a proxy that
+  accepts the socket and answers nothing — the promise simply never settles, so
+  the spinner runs, the button stays disabled, the lecture is still in the box
+  and the only way forward is the reload that loses it. Four screens had no
+  `catch` at all on top of that, so an ordinary dropped connection did the same.
+  All 25 requests the app makes now have a deadline sized to what they're doing
+  — thirty seconds for a read, two and a half minutes for a generation, five
+  for an upload off a phone — and say *"that took too long to answer"* in the
+  reader's own language when it passes. The transcript route got the same
+  treatment server-side, where three providers ran in sequence with no timeout
+  between them: the first one to go quiet meant the other two never got a turn.
+
+There is a test suite now (1334 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -625,7 +639,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 174 commits sit on
+This is the gate everything else is behind. 177 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
