@@ -5,6 +5,7 @@ import { fetchAllRows } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
+import { outOfTime, sendOrder } from "@/lib/reminder-queue";
 
 /**
  * Daily re-engagement cron.
@@ -22,7 +23,11 @@ import { saveProfile } from "@/lib/profile";
  */
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+// Kept in step with REMINDER_MAX_DURATION_S by tests/reminder-queue.test.ts.
+// A literal because route segment config is read without being run — and 60
+// used to sit here, which on Fluid compute was a fifth of the platform's own
+// default rather than the raise it was written to be.
+export const maxDuration = 300;
 
 /**
  * Read every row of a query, not the first thousand.
@@ -49,8 +54,8 @@ async function fetchAll<T>(
  *
  * Narrower than the count the app shows, on purpose. `buildReviewQueue` also
  * offers cards the student has never seen, but knowing how many of those a user
- * has means reading the `flashcards` jsonb of every pack of every user inside a
- * 60-second budget. So this email is about cards with a date on them — which is
+ * has means reading the `flashcards` jsonb of every pack of every user inside
+ * one invocation. So this email is about cards with a date on them — which is
  * what it says — and someone who has never rated a card doesn't get one.
  */
 async function dueCounts(admin: SupabaseClient, today: string): Promise<Map<string, number>> {
@@ -105,6 +110,7 @@ export async function GET(req: Request) {
     return Response.json({ error: "SUPABASE_SERVICE_ROLE_KEY not configured" }, { status: 500 });
   }
 
+  const startedAt = Date.now();
   const today = localDateKey();
   const dryRun = !process.env.RESEND_API_KEY;
 
@@ -137,8 +143,8 @@ export async function GET(req: Request) {
 
   // Both read once, up front. Doing them inside the loop meant two round trips
   // per user in the system — including everyone with nothing due — which is
-  // how a 60-second budget turns into a run that stops partway through and
-  // emails whichever prefix of users it got to.
+  // how one invocation turns into a run that stops partway through and emails
+  // whichever prefix of users it got to.
   const due = await dueCounts(admin, today);
   const streaks = await streaksFor(admin, [...due.keys()]);
 
@@ -152,12 +158,28 @@ export async function GET(req: Request) {
     skippedAlreadyToday: 0,
     skippedNoDue: 0,
     skippedNoEmail: 0,
+    // Students who had cards due and got nothing because the run ran out of
+    // time. Counted rather than inferred: the loop finishes either way (the
+    // remaining work is map lookups) so this number is exact, and a run that
+    // truncates says so in its own response instead of vanishing into a
+    // platform timeout with no output at all.
+    skippedOutOfTime: 0,
+    truncated: false,
     errors: [] as string[],
   };
   // In dry-run, list who would be contacted (no PII beyond first email char).
   const wouldEmail: { user: string; due: number; streak: number; locale: string; subject: string }[] = [];
 
-  for (const u of users) {
+  // Longest wait first. Any order at all is stable across runs, so a run that
+  // can't reach everyone would otherwise serve the same prefix every day and
+  // never reach the tail — the students past the cutoff wouldn't get a late
+  // reminder, they'd get none, ever. Ordering on the mark the loop already
+  // writes turns the cutoff into a rotation.
+  const queue = sendOrder(
+    users.map((u) => ({ ...u, lastSent: pmap.get(u.id)?.last_reminder_sent ?? null })),
+  );
+
+  for (const u of queue) {
     const prof = (pmap.get(u.id) || {}) as {
       username?: string;
       reminders_enabled?: boolean;
@@ -183,6 +205,15 @@ export async function GET(req: Request) {
       continue;
     }
     stats.withDue++;
+
+    // Before the paid work, never during it: stopping cleanly is the whole
+    // point. Everyone past here is counted and skipped, which costs a map
+    // lookup each and gives an exact tally of who is still waiting.
+    if (outOfTime(startedAt, Date.now())) {
+      stats.skippedOutOfTime++;
+      stats.truncated = true;
+      continue;
+    }
 
     const streak = streaks.get(u.id) ?? 0;
     // The one message that leaves the product, in the language the student

@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **151 commits ahead of
-`main`**, 301 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **152 commits ahead of
+`main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1046 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1065 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 151 commits are
+## What the 152 commits are
 
 Roughly, and in the order they landed:
 
@@ -225,6 +225,24 @@ Roughly, and in the order they landed:
   actually re-reads, and keep whatever did arrive on screen above the warning.
   A test enumerates the screens from disk, so the next one to page a read is
   covered without anyone remembering to come back.
+- **The retention email that only ever reached the same few students**
+  — the daily cron spends three round trips on each recipient (a model call for
+  the subject, the send itself, a write marking them done) and had no idea it
+  was on a clock: it kept starting sends until the platform killed the function
+  mid-request. That kill is abrupt, so the run's own summary never got written —
+  a truncated run left a timeout in the log and no number anywhere. The line
+  meant to give it room, `maxDuration = 60`, was doing the opposite: this
+  project runs on Fluid compute, where the platform's own default is 300, so it
+  had been cutting the budget to a fifth. The expensive part was quieter.
+  Supabase returns users in a stable order and the once-a-day guard only knows
+  about today, so every run walked the same list from the same end and stopped
+  in about the same place — the same prefix got a reminder daily and everyone
+  past the cutoff got one never, which is the retention feature simply not
+  existing for them. Recipients are now ordered by who has waited longest, off
+  the mark the cron already writes, so a run that can't reach everyone reaches a
+  different set tomorrow; the ceiling is the platform's real default; and a run
+  that does run short stops before the kill and reports exactly how many people
+  it had to leave.
 - **The duplicate profile row, still reachable from the screen everyone uses**
   — two earlier fixes went and removed every hand-rolled "select, then insert
   if nothing came back" in the app, because a second `profiles` row is not
@@ -279,7 +297,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1046 tests, `npm test`) where there wasn't one.
+There is a test suite now (1065 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -314,7 +332,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 151 commits sit on
+This is the gate everything else is behind. 152 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
