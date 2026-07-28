@@ -7,6 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
+import { formatDate } from "@/lib/i18n";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 
@@ -35,7 +36,7 @@ const ACCENT_COLORS = [
 ];
 
 export default function KnowledgePage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const lvlName = (i: number) => t(`profile.${levelKey(LEVELS[i] ?? LEVELS[0])}`);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [loading, setLoading] = useState(true);
@@ -170,7 +171,7 @@ export default function KnowledgePage() {
                           <div className="h-1.5 rounded-full" style={{ width: `${packLevel.progress}%`, background: accent.bar }} />
                         </div>
                         <p className="mt-2 text-xs" style={{ color: S.muted }}>
-                          {new Date(pack.created_at).toLocaleDateString()}
+                          {formatDate(locale, pack.created_at)}
                         </p>
                       </Link>
                     );

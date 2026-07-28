@@ -39,6 +39,11 @@ const en = {
     comingSoon: "Coming soon",
     dismiss: "Dismiss",
     loadFailed: "We couldn’t load this just now. Check your connection and try again.",
+    // components/StudyHeatmap — a grid of 84 unlabelled squares reads as
+    // nothing at all, so the whole thing is announced as one image.
+    heatmapLabel: "Study activity, last {weeks} weeks: {count} days studied.",
+    heatmapDay: "{date}",
+    heatmapDayStudied: "{date} — studied",
   },
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {

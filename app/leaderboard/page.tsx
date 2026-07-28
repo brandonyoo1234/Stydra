@@ -7,6 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
+import { formatNumber } from "@/lib/i18n";
 import { readApi } from "@/lib/api-response";
 import { readProfiles } from "@/lib/profile";
 import { levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
@@ -22,7 +23,7 @@ type LeaderboardEntry = {
 };
 
 export default function LeaderboardPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // The ladder used to be redeclared here, one entry short of the shared
   // list's emoji and free to drift from the dashboard's and the profile's.
   const lvlName = (xp: number) => t(`profile.${levelKey(levelStanding(xp))}`);
@@ -189,7 +190,7 @@ export default function LeaderboardPage() {
                   {/* XP */}
                   <div className="text-right shrink-0">
                     <p className="font-semibold" style={{ color: entry.isYou ? S.primary : S.text }}>
-                      {entry.xp.toLocaleString()}
+                      {formatNumber(locale, entry.xp)}
                     </p>
                     <p className="text-xs" style={{ color: S.muted }}>XP</p>
                   </div>

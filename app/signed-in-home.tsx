@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { S } from "@/lib/theme-tokens";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
+import { formatDate, formatNumber } from "@/lib/i18n";
 import { NavLogo } from "@/components/NavLogo";
 import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
@@ -174,7 +175,9 @@ export default function SignedInHome({
   const { goal, progress: goalProgress } = dailyGoal(reviewedToday, dueCount);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
-  const dateStr = new Date().toLocaleDateString(locale === "si" ? "si-LK" : "en-US", { weekday: "long", month: "long", day: "numeric" });
+  // Not `locale === "si" ? "si-LK" : "en-US"`, which is what this was: nine
+  // languages in the picker and two of them in the date under the greeting.
+  const dateStr = formatDate(locale, new Date(), { weekday: "long", month: "long", day: "numeric" });
 
   const TOOLKIT = [
     { href: "/dashboard", icon: Books, title: t("home.tkPacksTitle"), desc: t("home.tkPacksDesc"), access: "free" },
@@ -404,13 +407,13 @@ export default function SignedInHome({
           <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
             <div className="flex items-center justify-between mb-2.5">
               <span className="text-sm font-semibold" style={{ color: S.text }}>{level.emoji} {level.name}</span>
-              <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{xp.toLocaleString()} XP</span>
+              <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{formatNumber(locale, xp)} XP</span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden" style={{ background: S.border }}>
               <div className="h-full rounded-full" style={{ width: `${lvlProgress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
             </div>
             <p className="mt-2 text-xs" style={{ color: S.muted }}>
-              {nextLevel ? t("home.xpToNext", { xp: toNext.toLocaleString(), level: `${nextLevel.emoji} ${nextLevel.name}` }) : t("home.maxLevel")}
+              {nextLevel ? t("home.xpToNext", { xp: formatNumber(locale, toNext), level: `${nextLevel.emoji} ${nextLevel.name}` }) : t("home.maxLevel")}
             </p>
           </div>
         </aside>

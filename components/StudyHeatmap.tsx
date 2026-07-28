@@ -2,11 +2,22 @@
 
 import { useMemo } from "react";
 import { localDateKey } from "@/lib/dates";
+import { formatDate, formatMonthShort, formatNumber } from "@/lib/i18n";
+import { useI18n } from "@/app/language-provider";
 
 /**
  * GitHub-style "don't break the chain" study calendar.
  * `studiedDates` is a set of YYYY-MM-DD strings the user studied on.
  * Renders the last `weeks` weeks as a grid (7 rows × N columns).
+ *
+ * Two things this has to get right beyond the arithmetic:
+ *
+ *  - The month headings are printed in the language the student chose, not the
+ *    one their phone is set to. They used to be formatted against the runtime's
+ *    own locale, so a student reading a Japanese dashboard got "Jan Feb Mar".
+ *  - Eighty-four unlabelled squares announce as eighty-four nothings to a
+ *    screen reader, so the grid is one `role="img"` with a sentence for a name.
+ *    Per-cell labels would be worse than silence.
  */
 export function StudyHeatmap({
   studiedDates,
@@ -15,6 +26,8 @@ export function StudyHeatmap({
   studiedDates: Set<string>;
   weeks?: number;
 }) {
+  const { locale, t } = useI18n();
+
   const { columns, monthLabels } = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -27,20 +40,30 @@ export function StudyHeatmap({
     const start = new Date(end);
     start.setDate(start.getDate() - (totalDays - 1));
 
-    const cols: { date: Date; key: string; studied: boolean; future: boolean }[][] = [];
+    const cols: { date: Date; key: string; label: string; studied: boolean; future: boolean }[][] = [];
     const labels: { col: number; label: string }[] = [];
     let lastMonth = -1;
 
     const cursor = new Date(start);
     for (let w = 0; w < weeks; w++) {
-      const col: { date: Date; key: string; studied: boolean; future: boolean }[] = [];
+      const col: { date: Date; key: string; label: string; studied: boolean; future: boolean }[] = [];
       for (let d = 0; d < 7; d++) {
         const key = localDateKey(cursor);
         const future = cursor > today;
-        col.push({ date: new Date(cursor), key, studied: studiedDates.has(key), future });
+        const studied = studiedDates.has(key);
+        // The hover label is a real date in the reader's language, not the
+        // ISO key: "27 July 2026", not "2026-07-27".
+        const date = formatDate(locale, cursor, { year: "numeric", month: "long", day: "numeric" });
+        col.push({
+          date: new Date(cursor),
+          key,
+          label: future ? "" : t(studied ? "common.heatmapDayStudied" : "common.heatmapDay", { date }),
+          studied,
+          future,
+        });
         // Month label when a new month starts in the top row of a column.
         if (d === 0 && cursor.getMonth() !== lastMonth) {
-          labels.push({ col: w, label: cursor.toLocaleString("default", { month: "short" }) });
+          labels.push({ col: w, label: formatMonthShort(locale, cursor) });
           lastMonth = cursor.getMonth();
         }
         cursor.setDate(cursor.getDate() + 1);
@@ -48,11 +71,25 @@ export function StudyHeatmap({
       cols.push(col);
     }
     return { columns: cols, monthLabels: labels };
-  }, [studiedDates, weeks]);
+  }, [studiedDates, weeks, locale, t]);
+
+  // Only the days actually drawn — `studiedDates` holds the user's whole
+  // history, and counting all of it would describe a grid this isn't.
+  const studiedShown = useMemo(
+    () => columns.reduce((n, col) => n + col.filter((c) => c.studied).length, 0),
+    [columns],
+  );
 
   return (
     <div className="w-full overflow-x-auto no-scrollbar">
-      <div className="inline-flex flex-col gap-1 min-w-full">
+      <div
+        className="inline-flex flex-col gap-1 min-w-full"
+        role="img"
+        aria-label={t("common.heatmapLabel", {
+          weeks: formatNumber(locale, weeks),
+          count: formatNumber(locale, studiedShown),
+        })}
+      >
         {/* Month labels */}
         <div className="flex gap-1 pl-0">
           {columns.map((_, w) => {
@@ -71,7 +108,7 @@ export function StudyHeatmap({
               {col.map((cell) => (
                 <div
                   key={cell.key}
-                  title={cell.future ? "" : `${cell.key}${cell.studied ? " · studied" : ""}`}
+                  title={cell.label}
                   className="rounded-[3px]"
                   style={{
                     width: 13,

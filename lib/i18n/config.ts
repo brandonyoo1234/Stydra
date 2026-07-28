@@ -48,10 +48,20 @@ export const LOCALE_FLAGS: Record<Locale, string> = {
   si: "🇱🇰",
 };
 
-// BCP-47 tags for the Web Speech API (lecture capture in /notes, the voice
-// tutor). The API needs a region, not a bare language code, or Chrome quietly
-// falls back to the OS language and transcribes the wrong thing.
-const SPEECH_LANGS: Record<Locale, string> = {
+// The full BCP-47 tag behind each of our two-letter codes.
+//
+// Two callers, both of which need the region rather than the bare language:
+//
+//  - The Web Speech API. Give Chrome "pt" and it quietly falls back to the OS
+//    language and transcribes the wrong thing.
+//  - Intl, for every date and number the app prints. The region is what picks
+//    "27/07/2026" over "7/27/2026" and "1.000" over "1,000" — and the pairings
+//    below are the ones the dictionaries were written in (see
+//    LOCALE_ENGLISH_NAMES: Portuguese here is Brazilian, Chinese is Simplified).
+//
+// One table rather than two, so adding a language is one edit and can't leave
+// half the app formatting in the wrong region.
+const BCP47_TAGS: Record<Locale, string> = {
   en: "en-US",
   es: "es-ES",
   fr: "fr-FR",
@@ -63,8 +73,14 @@ const SPEECH_LANGS: Record<Locale, string> = {
   si: "si-LK",
 };
 
+/** The BCP-47 tag for a locale — for Intl, and for anything else needing one. */
+export function bcp47(locale: Locale): string {
+  return BCP47_TAGS[locale] ?? BCP47_TAGS.en;
+}
+
+/** The tag to hand the Web Speech API for recognition and synthesis. */
 export function speechLang(locale: Locale): string {
-  return SPEECH_LANGS[locale] ?? SPEECH_LANGS.en;
+  return bcp47(locale);
 }
 
 export function isLocale(value: string | null | undefined): value is Locale {

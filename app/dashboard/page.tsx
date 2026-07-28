@@ -20,6 +20,7 @@ import { Confetti } from "@/components/Confetti";
 import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import { useI18n } from "@/app/language-provider";
+import { formatDate, formatNumber } from "@/lib/i18n";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 
 /**
@@ -94,7 +95,7 @@ type CardProgress = {
 };
 
 export default function Dashboard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -474,7 +475,7 @@ export default function Dashboard() {
                   <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
                     <span>{level.emoji}</span> {lvlName(level)}
                   </span>
-                  <span className="text-xs font-medium" style={{ color: S.primary }}>{xp.toLocaleString()} XP</span>
+                  <span className="text-xs font-medium" style={{ color: S.primary }}>{formatNumber(locale, xp)} XP</span>
                 </div>
                 <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: S.border }}>
                   <div className="h-full rounded-full transition-all duration-700"
@@ -483,7 +484,7 @@ export default function Dashboard() {
                 <p className="mt-2 text-xs" style={{ color: S.muted }}>
                   {nextLevel
                     ? t("dashboard.xpToNext", {
-                        xp: xpLeft.toLocaleString(),
+                        xp: formatNumber(locale, xpLeft),
                         level: `${nextLevel.emoji} ${lvlName(nextLevel)}`,
                       })
                     : t("dashboard.maxLevel")}
@@ -726,7 +727,7 @@ export default function Dashboard() {
                     )}
                   </div>
                   <p className="mt-0.5 text-xs" style={{ color: S.muted }}>
-                    {new Date(pack.created_at).toLocaleDateString()}
+                    {formatDate(locale, pack.created_at)}
                   </p>
                 </Link>
 

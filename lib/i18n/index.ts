@@ -3,6 +3,7 @@ import en, { type Dictionary } from "./dictionaries/en";
 import { DEFAULT_LOCALE, type Locale } from "./config";
 
 export * from "./config";
+export * from "./format";
 export type { Dictionary };
 
 /**
