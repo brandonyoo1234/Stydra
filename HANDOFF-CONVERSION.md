@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **138 commits ahead of
-`main`**, 277 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **139 commits ahead of
+`main`**, 278 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (817 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (822 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 138 commits are
+## What the 139 commits are
 
 Roughly, and in the order they landed:
 
@@ -113,6 +113,14 @@ Roughly, and in the order they landed:
   `/upload?mode=pdf` from a bookmark or after their session expired was sent
   back to the bare page with the answer forgotten. That applied to every
   protected route with a query — `/pack/x?tab=quiz` too.
+- **And the upload itself needed a mouse** — the real `<input type="file">` on
+  `/upload`, `/solve` and `/profile` was `display:none`, which takes it out of
+  the tab order, and the drop zone above it was a plain `<div>` with an
+  `onClick`. A div can't be tabbed to and doesn't answer Enter, so there was no
+  sequence of keystrokes that opened the picker: no file on `/upload`, no photo
+  of a homework problem on `/solve`, no avatar. The fix has no JavaScript in it
+  — the input is hidden the accessible way and the zone is a `<label>`, which is
+  how a click has opened a file picker since 1999.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -120,7 +128,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (817 tests, `npm test`) where there wasn't one.
+There is a test suite now (822 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -155,7 +163,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 138 commits sit on
+This is the gate everything else is behind. 139 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

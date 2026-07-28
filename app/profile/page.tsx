@@ -208,20 +208,27 @@ export default function ProfilePage() {
         ) : (
           <>
             <div className="rounded-2xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div className="mx-auto mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full text-3xl overflow-hidden hover:opacity-80 transition"
-                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}
-                onClick={() => fileRef.current?.click()}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
-                {avatarUrl ? <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" /> : "🎓"}
-              </div>
-              <p className="text-xs mb-3 cursor-pointer" style={{ color: S.muted }}
-                onClick={() => fileRef.current?.click()}>{t("profile.clickToChangePhoto")}</p>
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden"
+              {/* `sr-only` rather than `hidden`, because display:none takes the
+                  input out of the tab order and the only two ways to reach the
+                  picker were onClick handlers on a div and a p — neither of
+                  which a keyboard can press. The caption is the label, so it is
+                  also what a screen reader announces the control as; the avatar
+                  itself keeps its click for the mouse. */}
+              <input id="profile-avatar" ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+                className="peer sr-only"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (file) { setSaveError(null); void uploadAvatar(file); }
                 }} />
+              <label htmlFor="profile-avatar"
+                className="mx-auto mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full text-3xl overflow-hidden hover:opacity-80 transition"
+                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
+                {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : "🎓"}
+              </label>
+              <label htmlFor="profile-avatar" className="block text-xs mb-3 cursor-pointer peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
+                style={{ color: S.muted }}>{t("profile.clickToChangePhoto")}</label>
 
               {saveError && (
                 <p role="alert" className="mb-3 text-xs" style={{ color: "#F87171" }}>{saveError}</p>

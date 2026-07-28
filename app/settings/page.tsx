@@ -344,12 +344,17 @@ export default function SettingsPage() {
           <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("settings.profile")}</h2>
 
           <div className="flex items-center gap-4 mb-6">
-            <div className="h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl cursor-pointer"
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}
-              onClick={() => fileRef.current?.click()}>
+            {/* A label rather than a div with a click handler: this screen
+                already has a real button below, so the keyboard has a way in
+                and the input can stay out of the tab order — but a label gets
+                the picture the same click for free, and there is then no
+                element in the app that fakes a button badly. */}
+            <label htmlFor="settings-avatar"
+              className="h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl cursor-pointer"
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
-              {avatarUrl ? <img src={avatarUrl} alt="avatar" className="h-full w-full object-cover" /> : "🎓"}
-            </div>
+              {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : "🎓"}
+            </label>
             <div>
               <button onClick={() => fileRef.current?.click()}
                 className="rounded-full px-4 py-2 text-sm font-medium transition"
@@ -359,7 +364,7 @@ export default function SettingsPage() {
               <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint", { mb: MAX_AVATAR_MB })}</p>
               {avatarMsg && <p className="text-xs mt-1" style={{ color: "#F87171" }}>{avatarMsg}</p>}
             </div>
-            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden"
+            <input id="settings-avatar" ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 // Cleared so choosing the same file again after a refusal still

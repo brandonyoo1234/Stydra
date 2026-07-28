@@ -215,9 +215,16 @@ export default function SolvePage() {
         {/* Upload area */}
         {!image && (
           <div className="space-y-4">
-            <div
-              onClick={() => fileRef.current?.click()}
-              className="rounded-2xl p-12 text-center cursor-pointer transition"
+            {/* See app/upload/page.tsx: the input is `sr-only` rather than
+                `hidden` so it keeps its place in the tab order, and the zone is
+                a label so a click anywhere in it still opens the picker. On this
+                screen it was the only way in — photographing a problem is the
+                whole page — and it took a mouse. */}
+            <input id="solve-photo" ref={fileRef} type="file" accept="image/*" className="peer sr-only"
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleFile(file); }} />
+            <label
+              htmlFor="solve-photo"
+              className="block rounded-2xl p-12 text-center cursor-pointer transition peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
               style={{ background: S.surface, border: `2px dashed ${S.border}` }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -231,10 +238,8 @@ export default function SolvePage() {
               <p className="font-medium text-lg" style={{ color: S.text }}>{t("solve.dropPhoto")}</p>
               <p className="text-sm mt-1" style={{ color: S.muted }}>{t("solve.orBrowse")}</p>
               <p className="text-xs mt-3" style={{ color: S.muted }}>{t("solve.supports")}</p>
-            </div>
+            </label>
 
-            <input ref={fileRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleFile(file); }} />
             <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
               onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleFile(file); }} />
 

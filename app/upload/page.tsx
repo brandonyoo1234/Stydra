@@ -505,8 +505,18 @@ function UploadForm() {
 
             {mode === "pdf" && (
               <div>
-                <div onClick={() => fileRef.current?.click()}
-                  className="rounded-2xl p-12 text-center cursor-pointer transition"
+                {/* The input is the control, not an implementation detail hidden
+                    behind a div. `hidden` is display:none, which takes it out of
+                    the tab order, and the zone was a bare div with an onClick —
+                    so the whole "upload a PDF" path, the one /pdf-to-flashcards
+                    leads with, could only be walked with a mouse. `sr-only`
+                    keeps it reachable and announced; the label opens the picker
+                    from a click anywhere in the zone with no JS at all, and
+                    carries the focus ring for whoever arrived by Tab. */}
+                <input id="upload-file" ref={fileRef} type="file" multiple accept=".pdf,.pptx,.docx,image/jpeg,image/png,image/webp"
+                  className="peer sr-only" onChange={(e) => acceptFiles(e.target.files)} />
+                <label htmlFor="upload-file"
+                  className="block rounded-2xl p-12 text-center cursor-pointer transition peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
                   style={{ background: S.surface, border: `2px dashed ${docFiles.length > 0 ? S.primary : S.border}` }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => { e.preventDefault(); acceptFiles(e.dataTransfer.files); }}>
@@ -529,9 +539,7 @@ function UploadForm() {
                       <p className="text-sm mt-1" style={{ color: S.muted }}>{t("uploads.browseHint")}</p>
                     </>
                   )}
-                </div>
-                <input ref={fileRef} type="file" multiple accept=".pdf,.pptx,.docx,image/jpeg,image/png,image/webp"
-                  className="hidden" onChange={(e) => acceptFiles(e.target.files)} />
+                </label>
                 {docFiles.length > 0 && (
                   <button onClick={extractFromFiles} disabled={extracting}
                     className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
