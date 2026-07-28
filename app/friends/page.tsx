@@ -10,6 +10,8 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readPlan, readProfiles } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
+import { containsPattern, rankByMatch } from "@/lib/like-pattern";
+import { useSingleFlight } from "@/lib/single-flight";
 
 
 
@@ -30,6 +32,10 @@ export default function FriendsPage() {
   const [searchResults, setSearchResults] = useState<{ user_id: string; username: string; avatar_url: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
+  // Three different empty screens used to look identical: a search that found
+  // nobody, a search that failed, and a search box nobody had used yet.
+  const [searched, setSearched] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   // A failed read of the friends table is indistinguishable from having no
   // friends and no pending requests — so it reads as everyone having removed
@@ -95,19 +101,42 @@ export default function FriendsPage() {
     }));
   }
 
-  async function searchUsers() {
-    if (!searchQuery.trim()) return;
+  async function runSearchUsers() {
+    const query = searchQuery.trim();
+    if (!query) return;
     setSearching(true);
-    const { data } = await supabase.from("profiles").select("user_id, username, avatar_url")
-      .ilike("username", `%${searchQuery}%`).neq("user_id", userId).limit(10);
-    setSearchResults(data ?? []);
+    setSearchFailed(false);
+
+    // `containsPattern`, not `%${query}%`: an underscore is a wildcard to
+    // Postgres and an ordinary character to whoever typed it, and usernames
+    // are full of underscores. See lib/like-pattern.ts.
+    //
+    // More rows than the ten shown, ranked here. A `limit` takes whichever
+    // rows the query plan reaches first, so searching a username you know
+    // could show you ten people who aren't them and not the one who is.
+    const { data, error } = await supabase.from("profiles").select("user_id, username, avatar_url")
+      .ilike("username", containsPattern(query)).neq("user_id", userId).limit(50);
+
+    // The error used to be dropped, so a failed read rendered as an empty
+    // list — which on this screen reads as "nobody by that name", i.e. as an
+    // answer about the person rather than about us.
+    if (error) {
+      console.error("[friends] username search failed:", error);
+      setSearchFailed(true);
+      setSearchResults([]);
+    } else {
+      setSearchResults(rankByMatch(data ?? [], query, (row) => row.username ?? "").slice(0, 10));
+    }
+
+    setSearched(true);
     setSearching(false);
   }
+  const searchUsers = useSingleFlight(runSearchUsers);
 
   // Each of these reloads from the server afterwards, so the list can't show a
   // change that didn't happen — but without surfacing the error the button just
   // appears to do nothing at all, which is indistinguishable from a dead UI.
-  async function sendRequest(toUserId: string) {
+  async function runSendRequest(toUserId: string) {
     if (!userId) return;
     setActionError(null);
     const { error } = await supabase.from("friends").insert({ user_id: userId, friend_id: toUserId, status: "pending" });
@@ -115,7 +144,7 @@ export default function FriendsPage() {
     await loadFriends(userId);
   }
 
-  async function acceptRequest(friendRowId: number) {
+  async function runAcceptRequest(friendRowId: number) {
     setActionError(null);
     // The row was listed by a read that the accepting user is the recipient of,
     // but between the two the request can be withdrawn — and an UPDATE that
@@ -127,7 +156,7 @@ export default function FriendsPage() {
     if (userId) await loadFriends(userId);
   }
 
-  async function removeFriend(friendRowId: number) {
+  async function runRemoveFriend(friendRowId: number) {
     setActionError(null);
     // A DELETE that removes nothing is a success too, and the row is one both
     // people can see but only one policy may delete. Without this the button
@@ -137,6 +166,17 @@ export default function FriendsPage() {
     if (wroteNothing(result)) setActionError(t("friends.actionFailed"));
     if (userId) await loadFriends(userId);
   }
+
+  /**
+   * One at a time — see lib/single-flight.ts. `HoverButton` has no disabled
+   * state and these all await a round trip, so a second click landed while the
+   * first was still out. On Add that inserted a second identical row: the other
+   * person got the same request twice, accepting one left the other pending
+   * forever, and their own list showed a stranger they had already accepted.
+   */
+  const sendRequest = useSingleFlight(runSendRequest);
+  const acceptRequest = useSingleFlight(runAcceptRequest);
+  const removeFriend = useSingleFlight(runRemoveFriend);
 
   // A profile with no username yet. Resolved here rather than at load, so
   // switching language redraws it instead of leaving the old sentence in place.
@@ -259,7 +299,7 @@ export default function FriendsPage() {
                             <Avatar url={f.avatar_url} name={displayName(f.username)} />
                             <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                           </div>
-                          <HoverButton onClick={() => removeFriend(f.friend_row_id)} variant="danger">{t("friends.remove")}</HoverButton>
+                          <HoverButton onClick={() => void removeFriend(f.friend_row_id)} variant="danger">{t("friends.remove")}</HoverButton>
                         </div>
                       ))}
                     </div>
@@ -299,8 +339,8 @@ export default function FriendsPage() {
                             <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                           </div>
                           <div className="flex gap-2">
-                            <HoverButton onClick={() => acceptRequest(f.friend_row_id)} variant="primary">{t("friends.accept")}</HoverButton>
-                            <HoverButton onClick={() => removeFriend(f.friend_row_id)} variant="danger">{t("friends.decline")}</HoverButton>
+                            <HoverButton onClick={() => void acceptRequest(f.friend_row_id)} variant="primary">{t("friends.accept")}</HoverButton>
+                            <HoverButton onClick={() => void removeFriend(f.friend_row_id)} variant="danger">{t("friends.decline")}</HoverButton>
                           </div>
                         </div>
                       ))}
@@ -314,16 +354,26 @@ export default function FriendsPage() {
                   <div className="flex gap-2">
                     <input type="text" value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && searchUsers()}
+                      onKeyDown={(e) => { if (e.key === "Enter") void searchUsers(); }}
                       placeholder={t("friends.searchPlaceholder")}
                       className="flex-1 rounded-full px-4 py-2.5 text-sm outline-none"
                       style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
-                    <button onClick={searchUsers} disabled={searching}
+                    <button onClick={() => void searchUsers()} disabled={searching}
                       className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-50"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                       {searching ? t("friends.searching") : t("friends.search")}
                     </button>
                   </div>
+                  {searchFailed && (
+                    <p role="alert" className="mt-4 text-sm" style={{ color: S.muted }}>
+                      {t("friends.searchFailed")}
+                    </p>
+                  )}
+                  {!searchFailed && searched && searchResults.length === 0 && (
+                    <p className="mt-4 text-sm" style={{ color: S.muted }}>
+                      {t("friends.noResults")}
+                    </p>
+                  )}
                   <div className="mt-4 space-y-3">
                     {searchResults.map((user) => {
                       const existingFriend = friends.find((f) => f.id === user.user_id);
@@ -340,7 +390,7 @@ export default function FriendsPage() {
                               {existingFriend.status === "accepted" ? t("friends.friendsStatus") : t("friends.pending")}
                             </span>
                           ) : (
-                            <HoverButton onClick={() => sendRequest(user.user_id)} variant="primary">{t("friends.addFriend")}</HoverButton>
+                            <HoverButton onClick={() => void sendRequest(user.user_id)} variant="primary">{t("friends.addFriend")}</HoverButton>
                           )}
                         </div>
                       );

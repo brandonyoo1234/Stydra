@@ -839,6 +839,8 @@ const zh: Dictionary = {
     search: "搜索",
     friendsStatus: "好友",
     addFriend: "添加好友",
+    searchFailed: "无法完成搜索，请稍后再试。",
+    noResults: "没有找到使用该用户名的人。",
   },
   profile: {
     settings: "⚙️ 设置",

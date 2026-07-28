@@ -839,6 +839,8 @@ const de: Dictionary = {
     search: "Suchen",
     friendsStatus: "Freunde",
     addFriend: "Freund hinzufügen",
+    searchFailed: "Die Suche konnte nicht ausgeführt werden. Versuch es gleich noch einmal.",
+    noResults: "Niemand mit diesem Benutzernamen gefunden.",
   },
   profile: {
     settings: "⚙️ Einstellungen",

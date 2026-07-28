@@ -839,6 +839,8 @@ const hi: Dictionary = {
     search: "खोजें",
     friendsStatus: "दोस्त",
     addFriend: "दोस्त जोड़ें",
+    searchFailed: "वह खोज नहीं चल सकी। कुछ देर बाद फिर कोशिश करें।",
+    noResults: "उस उपयोगकर्ता नाम वाला कोई नहीं मिला।",
   },
   profile: {
     settings: "⚙️ सेटिंग्स",

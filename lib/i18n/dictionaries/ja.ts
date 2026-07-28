@@ -839,6 +839,8 @@ const ja: Dictionary = {
     search: "検索",
     friendsStatus: "友達",
     addFriend: "友達を追加",
+    searchFailed: "検索できませんでした。少し時間をおいて試してください。",
+    noResults: "そのユーザー名の人は見つかりませんでした。",
   },
   profile: {
     settings: "⚙️ 設定",

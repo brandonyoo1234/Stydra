@@ -908,6 +908,8 @@ const en = {
     search: "Search",
     friendsStatus: "Friends",
     addFriend: "Add friend",
+    searchFailed: "Couldn’t run that search. Try again in a moment.",
+    noResults: "No one found with that username.",
   },
   profile: {
     settings: "⚙️ Settings",

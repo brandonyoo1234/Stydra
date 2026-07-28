@@ -839,6 +839,8 @@ const si: Dictionary = {
     search: "සොයන්න",
     friendsStatus: "මිතුරන්",
     addFriend: "මිතුරෙකු එක් කරන්න",
+    searchFailed: "එම සෙවීම කළ නොහැකි විය. මොහොතකින් නැවත උත්සාහ කරන්න.",
+    noResults: "එම පරිශීලක නාමය සහිත කිසිවෙකු හමු නොවීය.",
   },
   profile: {
     settings: "⚙️ සැකසුම්",
