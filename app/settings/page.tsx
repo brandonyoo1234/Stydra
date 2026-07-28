@@ -798,7 +798,7 @@ export default function SettingsPage() {
           ) : (
             <div className="space-y-3">
               <p id="settings-leave-reason" className="text-sm" style={{ color: S.muted }}>
-                {t("settings.leaveReasonPrompt")} <span style={{ color: S.muted, opacity: 0.7 }}>{t("settings.optional")}</span>
+                {t("settings.leaveReasonPrompt")} <span style={{ color: S.muted }}>{t("settings.optional")}</span>
               </p>
               <textarea value={deleteReason}
                 aria-labelledby="settings-leave-reason"

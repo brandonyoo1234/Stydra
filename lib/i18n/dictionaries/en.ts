@@ -106,6 +106,7 @@ const en = {
     language: "Language",
     quiz: "Quiz",
     tutor: "Tutor",
+    sections: "Sections",
   },
   // The AI tutor chat — desktop sidebar and mobile bottom sheet share this copy.
   tutor: {

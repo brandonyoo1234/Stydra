@@ -64,6 +64,7 @@ const hi: Dictionary = {
   nav: {
     quiz: "क्विज़",
     tutor: "ट्यूटर",
+    sections: "अनुभाग",
     home: "होम",
     upload: "बनाएँ",
     review: "समीक्षा",

@@ -61,6 +61,7 @@ const zh: Dictionary = {
   nav: {
     quiz: "测验",
     tutor: "导师",
+    sections: "版块",
     home: "主页",
     upload: "创建",
     review: "复习",

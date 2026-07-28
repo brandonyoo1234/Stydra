@@ -67,6 +67,7 @@ const si: Dictionary = {
   nav: {
     quiz: "ප්‍රශ්නාවලිය",
     tutor: "උපදේශක",
+    sections: "කොටස්",
     home: "මුල් පිටුව",
     upload: "සාදන්න",
     review: "පුනරීක්ෂණය",

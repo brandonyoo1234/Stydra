@@ -129,8 +129,11 @@ export default function GlobalError({
               marginTop: "2rem",
               fontSize: "11px",
               fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+              // No opacity. This screen is what a student sees when the root
+              // layout itself throws, the digest is the only handle support has
+              // to find it in the logs, and they have to read 11px of it off
+              // the screen to quote it. Faded it sat at 3.6:1.
               color: "#629F7A",
-              opacity: 0.7,
             }}
           >
             Reference: {error.digest}

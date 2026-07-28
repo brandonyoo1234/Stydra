@@ -219,21 +219,23 @@ export function ReviewSession({
         </div>
       </button>
 
-      {/* Rating */}
+      {/* Rating. The numerals are keyboard shortcuts; `text-xs` is what makes
+          them secondary. They also carried `opacity-60`, which put them under
+          3.7:1 in every theme — see tests/theme-contrast.test.ts. */}
       <div className="mt-6">
         {flipped ? (
           <div className="flex gap-3">
             <button onClick={() => rate("hard")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
               style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
-              {t("review.hard")} <span className="opacity-60 text-xs">1</span>
+              {t("review.hard")} <span className="text-xs">1</span>
             </button>
             <button onClick={() => rate("medium")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
               style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>
-              {t("review.medium")} <span className="opacity-60 text-xs">2</span>
+              {t("review.medium")} <span className="text-xs">2</span>
             </button>
             <button onClick={() => rate("easy")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-              {t("review.easy")} <span className="opacity-60 text-xs">3</span>
+              {t("review.easy")} <span className="text-xs">3</span>
             </button>
           </div>
         ) : (

@@ -701,6 +701,13 @@ const NAV_ITEMS = [
   { href: "/quiz", icon: "🧠", labelKey: "nav.quiz" },
 ];
 
+/**
+ * The sixth tab, for anyone past the free plan. It renders through the same
+ * loop as the other four rather than beside it: as a hand-written copy it had
+ * drifted to its own inactive opacity, and it was going to keep drifting.
+ */
+const TUTOR_ITEM = { href: "/voice-tutor", icon: "🎤", labelKey: "nav.tutor" };
+
 function BottomNav({
   loggedIn, plan,
 }: { loggedIn: boolean; plan: string }) {
@@ -712,33 +719,60 @@ function BottomNav({
   if (!pathname || ["/", "/auth", "/onboarding"].some((p) => pathname === p)) return null;
 
   const showTutor = plan !== "free";
+  const items = showTutor ? [...NAV_ITEMS, TUTOR_ITEM] : NAV_ITEMS;
 
-  // Always show 5 cols on mobile: Home · Create · Quiz · Deep Dive · (Tutor | Themes)
-  const cols = showTutor ? 6 : 5;
+  // One column per tab plus one for the theme picker, which rides in the bar as
+  // a sixth cell rather than a link. Five columns on free, six with the tutor.
+  const cols = items.length + 1;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 md:hidden bottom-nav"
+    // Named, because this is the second <nav> on every screen it appears on —
+    // the page's own header is the first — and a landmark list reading
+    // "navigation, navigation" tells a screen reader user nothing about which
+    // one to open.
+    <nav aria-label={t("nav.sections")}
+      className="fixed bottom-0 left-0 right-0 z-30 md:hidden bottom-nav"
       style={{ background: S.surface, borderTop: `1px solid ${S.border}` }}>
       <div className="grid h-14" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           return (
+            // Three cues, because the tab a student is on used to have one and
+            // it was the weakest kind.
+            //
+            // `aria-current` is the only one a screen reader can hear: without
+            // it these are four identically-shaped links and nothing says which
+            // is the page already open.
+            //
+            // The bar is the only one that survives colour blindness or a
+            // greyscale display, where primary-vs-muted is two greys.
+            //
+            // And the colour is now the whole of the visual difference, where
+            // it used to be colour plus `opacity: 0.5`. That opacity was the
+            // expensive one: `--muted` is picked to clear 4.5:1 against the
+            // surface it sits on, and halving it left the four labels a student
+            // taps on a phone at 2.25:1 — the least readable text in the app,
+            // in every theme. See tests/theme-contrast.test.ts.
             <Link key={item.href} href={item.href}
-              className="flex flex-col items-center justify-center gap-0.5 transition-opacity"
-              style={{ opacity: active ? 1 : 0.5 }}>
+              aria-current={active ? "page" : undefined}
+              className="relative flex flex-col items-center justify-center gap-0.5">
+              {active && (
+                <span aria-hidden className="absolute top-0 h-0.5 w-7 rounded-b-full"
+                  style={{ background: S.primary }} />
+              )}
               <span className="text-xl leading-none">{item.icon}</span>
-              <span className="text-[10px]" style={{ color: active ? S.primary : S.muted }}>{t(item.labelKey)}</span>
+              {/* Kept inside its own cell. The tutor tab makes this a six-column
+                  grid, and six columns of a 375px phone is 62.5px each — which
+                  the longest label in all nine locales clears, but only just
+                  ("Wiederholen", 57.2px). On a 320px screen it doesn't, and an
+                  unbroken word with nothing holding it in bleeds across the tab
+                  beside it. An ellipsis is legible; two overlapping words are
+                  not. */}
+              <span className="text-[10px] w-full text-center truncate"
+                style={{ color: active ? S.primary : S.muted }}>{t(item.labelKey)}</span>
             </Link>
           );
         })}
-        {showTutor && (
-          <Link href="/voice-tutor"
-            className="flex flex-col items-center justify-center gap-0.5"
-            style={{ opacity: pathname === "/voice-tutor" ? 1 : 0.7 }}>
-            <span className="text-xl leading-none">🎤</span>
-            <span className="text-[10px]" style={{ color: pathname === "/voice-tutor" ? S.primary : S.muted }}>{t("nav.tutor")}</span>
-          </Link>
-        )}
         {/* Theme switcher tab — mobile (popover opens upward) */}
         <div className="flex flex-col items-center justify-center gap-0.5">
           <ThemePicker dropUp />

@@ -61,6 +61,7 @@ const ja: Dictionary = {
   nav: {
     quiz: "クイズ",
     tutor: "チューター",
+    sections: "セクション",
     home: "ホーム",
     upload: "作成",
     review: "復習",

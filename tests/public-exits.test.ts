@@ -164,8 +164,8 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     why: "same as app/error.tsx: 'My packs' beside a 'Back to home' that works for anyone",
   },
   "app/loading-wrapper.tsx": {
-    hrefs: ["/voice-tutor", "/voice-tutor"],
-    why: "the app's own nav, rendered only when loggedIn && plan !== 'free'",
+    hrefs: ["/voice-tutor"],
+    why: "the tutor sidebar's header link, rendered only when loggedIn && plan !== 'free'",
   },
   "app/reset-password/page.tsx": {
     hrefs: ["/dashboard", "/settings"],

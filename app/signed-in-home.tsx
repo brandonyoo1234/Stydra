@@ -500,7 +500,13 @@ export default function SignedInHome({
                   style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                   <Lock size={10} weight="bold" /> {badge}
                 </div>
-                <div style={{ opacity: 0.55 }}>{inner}</div>
+                {/* No dimming. `inner` already says locked — its heading is
+                    painted `--muted` instead of `--text` when `accessible` is
+                    false — and the pitch for a feature is the copy that has to
+                    convince somebody to pay for it. Fading it to 2.5:1 made the
+                    one thing on this screen asking for money the hardest thing
+                    on it to read. */}
+                {inner}
                 {/* A Pro subscriber reaching for Max goes through the portal, which
                     prorates what they've already paid. A second checkout would
                     charge them twice for overlapping months. */}

@@ -104,9 +104,13 @@ export default function Error({
         </Link>
       </div>
 
-      {/* The digest is the only handle support has to find this in the logs. */}
+      {/* The digest is the only handle support has to find this in the logs —
+          which means the student has to be able to read it off the screen and
+          type it into the feedback form. At 11px it is the smallest text in the
+          app, and it carried `opacity: 0.7` on top of `--muted`, putting it at
+          3.3:1 where 11px needs 4.5:1. */}
       {error.digest && (
-        <p className="mt-8 text-[11px] font-mono" style={{ color: "var(--muted)", opacity: 0.7 }}>
+        <p className="mt-8 text-[11px] font-mono" style={{ color: "var(--muted)" }}>
           {t("errors.reference")}: {error.digest}
         </p>
       )}

@@ -67,6 +67,7 @@ const es: Dictionary = {
   nav: {
     quiz: "Test",
     tutor: "Tutor",
+    sections: "Secciones",
     home: "Inicio",
     upload: "Crear",
     review: "Repasar",

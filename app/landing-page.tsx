@@ -843,7 +843,7 @@ export default function Home() {
                         <div className="flex-1">
                           <h3 className="font-semibold text-base sm:text-lg mb-1.5" style={{ color: S.text }}>{row.title}</h3>
                           <p className="text-sm leading-relaxed max-w-xl" style={{ color: S.muted }}>{row.body}</p>
-                          <p className="mt-2.5 text-xs flex items-center gap-1.5" style={{ color: S.muted, opacity: 0.7 }}>
+                          <p className="mt-2.5 text-xs flex items-center gap-1.5" style={{ color: S.muted }}>
                             <Minus size={12} /> {row.them}
                           </p>
                         </div>

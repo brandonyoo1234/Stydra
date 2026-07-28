@@ -23,6 +23,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { THEMES, type ThemeName } from "../lib/themes";
+import { sources } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
@@ -240,3 +242,120 @@ for (const name of themeNames) {
     );
   });
 }
+
+/**
+ * Everything above this line checks a colour. This checks that the colour
+ * checked above is the colour that reaches the screen.
+ *
+ * `opacity` composites an element over its background, so it multiplies the
+ * contrast of every ratio computed here. Twelve places painted text in a
+ * palette token and then set an opacity on it or on its wrapper, and every one
+ * of them landed under the 4.5:1 the token had just been raised to clear:
+ *
+ *   app/loading-wrapper.tsx  the four bottom-nav labels, at 0.5 → 2.25:1
+ *   app/loading-wrapper.tsx  the tutor tab, at 0.7            → 3.23:1
+ *   app/signed-in-home.tsx   the locked upgrade cards, at 0.55 → 2.45:1
+ *   app/error.tsx            the support reference, at 0.7    → 3.31:1
+ *   app/landing-page.tsx     the line under the CTA, at 0.7   → 3.31:1
+ *   app/settings/page.tsx    "(optional)", at 0.7             → 3.31:1
+ *   app/pack/[id]/page.tsx   three shortcut numerals, at 0.5  → 2.23:1
+ *   components/ReviewSession three shortcut numerals, at 0.6  → 2.64:1
+ *
+ * The rule is therefore not "faded text must still clear 4.5:1" — a source scan
+ * cannot know what an element is painted on, and in all twelve cases the right
+ * answer was to delete the opacity rather than to tune it. The rule is that
+ * text does not get one at all. Hierarchy is what `--muted`, `--prose`, size
+ * and weight are for, and those are the levers this file can actually check.
+ *
+ * Two shapes are scanned, both of which are unambiguous in source:
+ *
+ *   1. a style object that sets a colour and an opacity together, and
+ *   2. a Tailwind `opacity-N` on an element that also carries a text size.
+ *
+ * A parent that fades coloured children — `<div style={{ opacity: 0.55 }}>` —
+ * is the third shape and is not mechanically detectable, so the two places that
+ * had one are named below instead. That gap is the reason this is a scan plus a
+ * list, not a scan alone.
+ */
+
+/**
+ * Every value an `opacity:` is set to in some source, as numbers.
+ *
+ * A ternary is a fade too, and it is the shape the bottom nav's bug had:
+ * `opacity: active ? 1 : 0.5` reads as full opacity right up until you notice
+ * the other branch. So this takes the whole declaration and pulls every number
+ * out of it, rather than the first one.
+ */
+function opacities(source: string): number[] {
+  return [...source.matchAll(/\bopacity:\s*([^,}\n]+)/g)]
+    .flatMap((m) => [...m[1].matchAll(/\d*\.?\d+/g)].map((n) => Number(n[0])));
+}
+
+/** Fully transparent and fully opaque are the two ends of a fade, not a fade. */
+const partial = (n: number) => n > 0 && n < 1;
+
+/** Every `<x style={{ … color … opacity … }}>`, as the places they are. */
+function styledOpacity(): string[] {
+  const out: string[] = [];
+  for (const [rel, raw] of sources()) {
+    const s = withoutComments(raw);
+    for (const m of s.matchAll(/style=\{\{([^{}]|\{[^{}]*\})*\}\}/g)) {
+      if (!/\bcolor:/.test(m[0])) continue;
+      if (!opacities(m[0]).some(partial)) continue;
+      out.push(`${rel}:${s.slice(0, m.index).split("\n").length}`);
+    }
+  }
+  return out;
+}
+
+test("no style object fades the text it is colouring", () => {
+  assert.deepEqual(styledOpacity(), []);
+});
+
+test("no Tailwind opacity is applied to something sized as text", () => {
+  // `text-xs`, `text-[10px]`, `text-sm` — a size, not `text-center` and not a
+  // colour utility, because only a size proves the element is type.
+  const bad: string[] = [];
+  for (const [rel, raw] of sources()) {
+    const s = withoutComments(raw);
+    for (const m of s.matchAll(/className="([^"]*)"/g)) {
+      const classes = m[1].split(/\s+/);
+      // `opacity-0` and `opacity-100` are the ends of a fade, not a fade.
+      const fade = classes.find((c) => /^opacity-\d+$/.test(c) && partial(Number(c.slice(8)) / 100));
+      const sized = classes.some((c) => /^text-(xs|sm|base|lg|xl|\d?xl|\[)/.test(c));
+      if (fade && sized) bad.push(`${rel}:${s.slice(0, m.index).split("\n").length} (${fade})`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("the two wrappers that used to fade their children no longer do", () => {
+  // Not reachable by the scan above — the opacity was on a parent and the
+  // colours on its children — so they are named. Both were the same mistake:
+  // a state that was already being expressed some other way (a `--muted`
+  // heading, a "Pro" badge, a coloured label) got a dimming on top, and the
+  // dimming was the part that made it unreadable.
+  for (const [rel, why] of [
+    ["app/loading-wrapper.tsx", "the bottom nav marks the current tab"],
+    ["app/signed-in-home.tsx", "the locked upgrade cards"],
+  ] as const) {
+    const s = withoutComments(readFileSync(new URL(`../${rel}`, import.meta.url), "utf8"));
+    // Partial values only. app/loading-wrapper.tsx crossfades the splash with
+    // `opacity: exiting ? 0 : 1`, which is an animation between the two ends
+    // and never leaves text sitting at a fraction.
+    const faded = opacities(s).filter(partial);
+    assert.deepEqual(faded, [], `${rel}: an inline opacity is back — ${why}`);
+  }
+});
+
+test("the bottom nav says which tab is the page you are on", () => {
+  // Colour alone is not a cue: it is silent to a screen reader, and it is two
+  // greys to anyone whose display or vision does not separate primary from
+  // muted. WCAG 1.4.1 and 4.1.2.
+  const s = withoutComments(readFileSync(new URL("../app/loading-wrapper.tsx", import.meta.url), "utf8"));
+  const nav = s.slice(s.indexOf("function BottomNav"));
+  assert.match(nav, /aria-current=\{active \? "page" : undefined\}/);
+  // The second <nav> on every screen it appears on. Two unnamed navigation
+  // landmarks are one landmark as far as a rotor is concerned.
+  assert.match(nav, /<nav aria-label=\{t\("nav\.sections"\)\}/);
+});
