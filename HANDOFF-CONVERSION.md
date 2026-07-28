@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **149 commits ahead of
-`main`**, 297 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **150 commits ahead of
+`main`**, 299 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1005 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1026 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 149 commits are
+## What the 150 commits are
 
 Roughly, and in the order they landed:
 
@@ -225,6 +225,22 @@ Roughly, and in the order they landed:
   actually re-reads, and keep whatever did arrive on screen above the warning.
   A test enumerates the screens from disk, so the next one to page a read is
   covered without anyone remembering to come back.
+- **The quiz that paid in a currency we don't have** — the results screen
+  announced "+{score × 15} XP earned" and no account anywhere received it.
+  Every level in Stydra is derived, not banked: the home, the dashboard, the
+  leaderboard, the profile and the knowledge map all compute XP as ten per
+  flashcard in the library. So a student who scored 10/10 was told they'd
+  earned 150 XP, opened their profile, and found the number they left with —
+  and the start screen had sold it to them first ("earn XP at the end").
+  The quiz also never logged the study day, which is the thing it genuinely
+  earns. The pack screen logs one when it loads, so pack → quiz was covered by
+  accident; /upload links straight to the quiz from its success screen, and a
+  student who uploaded their notes and went to test themselves lost the day and
+  the streak with it. Now the day is logged from the first answer, and the
+  results screen shows the streak it kept instead of XP it can't grant. The
+  score and the verdict moved into one module on the way past: the score was
+  computed twice, and the trophy and the sentence under it came off two
+  separate copies of the same two thresholds.
 - **The double-press that lost a card** — the daily review waited for the
   network before moving on, so on a slow connection the card a student had just
   rated stayed on screen, answer showing, buttons live. The second press that
@@ -244,7 +260,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1005 tests, `npm test`) where there wasn't one.
+There is a test suite now (1026 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -279,7 +295,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 149 commits sit on
+This is the gate everything else is behind. 150 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

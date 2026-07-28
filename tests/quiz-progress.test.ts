@@ -1,0 +1,247 @@
+/**
+ * The quiz that paid in a currency the app doesn't have.
+ *
+ * The results screen announced "+{score × 15} XP earned" and no account
+ * anywhere received it. Every level in the app is derived, not banked: the
+ * home, the dashboard, the leaderboard, the profile and the knowledge map all
+ * compute XP as `xpFromCards(totalCards)` — ten per flashcard in the library.
+ * Nothing read `xpEarned` beyond the pill that rendered it. A student who
+ * scored 10/10 was told they had earned 150 XP, went to their profile, and
+ * found the same number they left with. The start screen sold it too: "See
+ * your score and earn XP at the end."
+ *
+ * The quiz also never logged the study day, which is the thing it genuinely
+ * does earn. The pack screen logs one when it loads, so pack → quiz was
+ * covered by accident — but /upload links straight to the quiz from its
+ * success screen, and a student who uploaded their notes and went to test
+ * themselves lost the day, and with it the streak the entire retention loop is
+ * built on. So: the day is logged from the first answer, and the results
+ * screen shows the streak it kept instead of XP it does not grant.
+ *
+ * The score and the verdict get one home while they're being moved. The score
+ * was computed twice, and the trophy and the sentence under it came off two
+ * separate copies of the same two thresholds.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { quizScore, quizResult, answeredCount, bandKey } from "../lib/quiz-progress";
+import type { QuizQuestion } from "../lib/quiz-shape";
+import en from "../lib/i18n/dictionaries/en";
+import si from "../lib/i18n/dictionaries/si";
+import es from "../lib/i18n/dictionaries/es";
+import fr from "../lib/i18n/dictionaries/fr";
+import pt from "../lib/i18n/dictionaries/pt";
+import de from "../lib/i18n/dictionaries/de";
+import hi from "../lib/i18n/dictionaries/hi";
+import zh from "../lib/i18n/dictionaries/zh";
+import ja from "../lib/i18n/dictionaries/ja";
+
+const ROOT = join(import.meta.dirname, "..");
+
+/** The same code with its comments taken out, so prose can't satisfy a guard. */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+}
+
+function read(rel: string): string {
+  return withoutComments(readFileSync(join(ROOT, rel), "utf8"));
+}
+
+const QUIZ = read("app/quiz/[id]/page.tsx");
+const UPLOAD = read("app/upload/page.tsx");
+
+const DICTS = { en, si, es, fr, pt, de, hi, zh, ja };
+
+/** `n` questions whose right answer is always option 0. */
+function questions(n: number): QuizQuestion[] {
+  return Array.from({ length: n }, (_, i) => ({
+    question: `Q${i}`,
+    options: ["a", "b", "c", "d"],
+    correct: 0,
+  }));
+}
+
+/** A quiz of `total` questions with `right` of them answered correctly. */
+function answers(total: number, right: number): (number | null)[] {
+  return Array.from({ length: total }, (_, i) => (i < right ? 0 : 1));
+}
+
+// ── the score ─────────────────────────────────────────────────────────
+
+test("a quiz is marked out of every question it asked, not every answer given", () => {
+  // The two arrays are separate pieces of state. Walking the answers meant a
+  // quiz that ended early was marked out of the part the student reached.
+  assert.equal(quizResult([0, 0], questions(10)).total, 10);
+  assert.equal(quizResult([0, 0], questions(10)).score, 2);
+});
+
+test("an unanswered question is a wrong one, not a right one", () => {
+  assert.equal(quizScore([null, null, null], questions(3)), 0);
+  assert.equal(quizScore([0, null, 0], questions(3)), 2);
+});
+
+test("an answer left over from a longer quiz is ignored, not read off the end", () => {
+  // Retake resets both arrays, but they are separate state and only one of
+  // them is sized from the other. Walking the answers would reach for a
+  // question that isn't there and throw on `.correct`.
+  assert.equal(quizScore([0, 0, 0], questions(1)), 1);
+  assert.equal(quizResult([0, 0, 0], questions(1)).total, 1);
+});
+
+test("an answer is marked against its own question", () => {
+  const qs: QuizQuestion[] = [
+    { question: "a", options: ["1", "2", "3", "4"], correct: 0 },
+    { question: "b", options: ["1", "2", "3", "4"], correct: 1 },
+  ];
+  // Both right, in their own slots.
+  assert.equal(quizScore([0, 1], qs), 2);
+  // The same two answers, swapped: neither belongs to the question it landed on.
+  assert.equal(quizScore([1, 0], qs), 0);
+});
+
+test("a perfect quiz is every question, and 100%", () => {
+  const r = quizResult(answers(10, 10), questions(10));
+  assert.equal(r.score, 10);
+  assert.equal(r.percent, 100);
+});
+
+test("a quiz with no questions is 0%, not NaN", () => {
+  const r = quizResult([], []);
+  assert.equal(r.percent, 0);
+  assert.equal(r.score, 0);
+  assert.equal(r.total, 0);
+  assert.ok(Number.isFinite(r.percent));
+});
+
+test("the percentage is rounded, so 2 of 3 is 67", () => {
+  assert.equal(quizResult(answers(3, 2), questions(3)).percent, 67);
+});
+
+// ── the verdict, which used to be two ladders ─────────────────────────
+
+test("the trophy and the sentence under it come off the same ladder", () => {
+  // The bug this module exists to make impossible: moving one threshold and
+  // not the other hands a student a trophy over "Keep going — try again".
+  for (let right = 0; right <= 100; right++) {
+    const r = quizResult(answers(100, right), questions(100));
+    const expected =
+      r.percent >= 80 ? "excellent" : r.percent >= 60 ? "good" : "keep";
+    assert.equal(r.band, expected, `${right}%`);
+    const emoji = { excellent: "🏆", good: "👍", keep: "📚" }[r.band];
+    assert.equal(r.emoji, emoji, `${right}%`);
+  }
+});
+
+test("80% earns the trophy and 79% does not", () => {
+  assert.equal(quizResult(answers(100, 80), questions(100)).band, "excellent");
+  assert.equal(quizResult(answers(100, 79), questions(100)).band, "good");
+});
+
+test("60% earns the thumbs up and 59% does not", () => {
+  assert.equal(quizResult(answers(100, 60), questions(100)).band, "good");
+  assert.equal(quizResult(answers(100, 59), questions(100)).band, "keep");
+});
+
+test("a quiz nobody answered lands in the bottom band rather than off the end", () => {
+  const r = quizResult(answers(10, 0), questions(10));
+  assert.equal(r.band, "keep");
+  assert.equal(r.emoji, "📚");
+});
+
+test("every band has a sentence in every language the app ships", () => {
+  for (const band of ["excellent", "good", "keep"] as const) {
+    const key = bandKey(band);
+    for (const [locale, dict] of Object.entries(DICTS)) {
+      const quiz = dict.quiz as unknown as Record<string, string>;
+      assert.equal(typeof quiz[key], "string", `${locale}.quiz.${key}`);
+      assert.ok(quiz[key].length > 0, `${locale}.quiz.${key} is empty`);
+    }
+  }
+});
+
+test("answeredCount counts what was answered, not what was right", () => {
+  assert.equal(answeredCount([0, 1, 2]), 3);
+  assert.equal(answeredCount([0, null, 2]), 2);
+  assert.equal(answeredCount([null, null]), 0);
+  assert.equal(answeredCount([]), 0);
+});
+
+// ── the wiring, which has no DOM here to check it through ─────────────
+
+test("the quiz no longer promises XP that no account receives", () => {
+  assert.doesNotMatch(QUIZ, /xpEarned/);
+  assert.doesNotMatch(QUIZ, /\* 15/);
+  // And the promise is gone from the start screen's pitch too, in all nine.
+  for (const [locale, dict] of Object.entries(DICTS)) {
+    const quiz = dict.quiz as unknown as Record<string, string>;
+    assert.equal(quiz.xpEarned, undefined, locale);
+    assert.doesNotMatch(quiz.hiw3, /\bXP\b/, `${locale}.quiz.hiw3`);
+  }
+});
+
+test("answering a question logs the study day the quiz used to lose", () => {
+  assert.match(QUIZ, /logStudySession\(userId\)/);
+  // In the answer handler, not on load — opening a quiz and closing it is not
+  // studying, and the load path is exactly what the pack screen already does.
+  const handler = QUIZ.slice(
+    QUIZ.indexOf("async function runHandleAnswer"),
+    QUIZ.indexOf("function handleNext")
+  );
+  assert.ok(handler.length > 100, "couldn't find runHandleAnswer()");
+  assert.match(handler, /logStudySession\(userId\)/);
+  // And it knows whose day it is: this screen never read the session before.
+  assert.match(QUIZ, /setUserId\(userData\.user\?\.id \?\? null\)/);
+});
+
+test("the day is logged once per quiz, not once per question", () => {
+  assert.match(QUIZ, /if \(userId && !studyLogged\.current\)/);
+  assert.match(QUIZ, /const studyLogged = useRef<Promise<void> \| null>\(null\);/);
+  // The guard only holds if the promise is kept — dropping it leaves the ref
+  // null forever and every answer writes again.
+  assert.match(QUIZ, /studyLogged\.current = logStudySession\(userId\)/);
+});
+
+test("the results screen waits for that write before reading the streak back", () => {
+  const show = QUIZ.slice(
+    QUIZ.indexOf("async function showStreak"),
+    QUIZ.indexOf("const result = quizResult")
+  );
+  assert.ok(show.length > 60, "couldn't find showStreak()");
+  assert.match(show, /await studyLogged\.current;/);
+  assert.match(show, /setStreak\(await getStreak\(uid\)\);/);
+  // A four-question quiz outruns the write easily, and reading first shows the
+  // streak the student had before today on the screen that says today counted.
+  assert.ok(
+    show.indexOf("await studyLogged.current;") < show.indexOf("getStreak(uid)"),
+    "the read has to wait for the write"
+  );
+});
+
+test("a streak of zero is a failed read, and gets no badge", () => {
+  assert.match(QUIZ, /const \[streak, setStreak\] = useState\(0\);/);
+  assert.match(QUIZ, /\{streak > 0 && \(/);
+  assert.match(QUIZ, /t\("quiz\.streakSafe", \{ count: streak \}\)/);
+});
+
+test("the quiz does not pour its questions into the daily card ring", () => {
+  // The ring's denominator is today's due queue. Quiz questions are not cards
+  // in it, so counting them there fills the ring with work that left the queue
+  // exactly as long as it was.
+  assert.doesNotMatch(QUIZ, /incrementReviewedToday/);
+});
+
+test("the score is computed once, where it can be tested", () => {
+  assert.match(QUIZ, /const result = quizResult\(answers, questions\);/);
+  assert.doesNotMatch(QUIZ, /answers\.filter\(\(a, i\)/);
+  assert.doesNotMatch(QUIZ, /percentage >= 80/);
+});
+
+test("the upload screen still sends students straight here, skipping the pack", () => {
+  // This is why the quiz has to log the day itself: the path that made the bug
+  // reachable is a link on the success screen, and it never touches the screen
+  // that used to be the only thing logging a study day.
+  assert.match(UPLOAD, /href=\{`\/quiz\/\$\{packId\}`\}/);
+  assert.doesNotMatch(UPLOAD, /logStudySession/);
+});

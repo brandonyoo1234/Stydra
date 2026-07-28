@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, useRef, use } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -10,6 +10,8 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
+import { logStudySession, getStreak } from "@/lib/streak";
+import { quizResult, bandKey } from "@/lib/quiz-progress";
 
 
 
@@ -40,7 +42,10 @@ function QuizScreen({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [xpEarned, setXpEarned] = useState(0);
+  const [userId, setUserId] = useState<string | null>(null);
+  // Read back at the end, and only shown if it is real: 0 means either no
+  // account or a read that failed, and neither is worth a badge.
+  const [streak, setStreak] = useState(0);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [loadingExplanation, setLoadingExplanation] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
@@ -48,17 +53,24 @@ function QuizScreen({ id }: { id: string }) {
   // and only one of them is worth a Retry button.
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Today's study day, in flight from the first answer. Held rather than fired
+  // and forgotten so the results screen can wait on it before reading back the
+  // streak it just extended.
+  const studyLogged = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     async function loadPack() {
-      // Exactly the Pack type above. "*" also pulled study_guide and
-      // key_concepts — the two largest columns on the row — and the quiz is
-      // built from the flashcards alone.
-      const { data, error } = await supabase
-        .from("packs")
-        .select("id, title, flashcards")
-        .eq("id", id)
-        .single();
+      const [{ data, error }, { data: userData }] = await Promise.all([
+        // Exactly the Pack type above. "*" also pulled study_guide and
+        // key_concepts — the two largest columns on the row — and the quiz is
+        // built from the flashcards alone.
+        supabase.from("packs").select("id, title, flashcards").eq("id", id).single(),
+        // This screen has to know whose session this is, because it logs the
+        // study day itself now. /upload links straight here, skipping the pack
+        // screen that used to be the only thing logging it.
+        supabase.auth.getUser(),
+      ]);
+      setUserId(userData.user?.id ?? null);
       // PGRST116 is "no rows", which is a real answer. Anything else is us —
       // a dropped connection, a timeout — and this screen used to render
       // neither: with `pack` null every branch below is false, so the whole
@@ -130,6 +142,20 @@ function QuizScreen({ id }: { id: string }) {
     newAnswers[current] = optionIndex;
     setAnswers(newAnswers);
 
+    // Answering is the moment a quiz becomes studying, and until now it counted
+    // for nothing at all. The pack screen logs the day when it loads, so
+    // pack → quiz was covered by accident; a student who uploaded their notes
+    // and took the quiz straight from the success screen lost the day, and with
+    // it the streak this whole app is built on keeping.
+    //
+    // Not `incrementReviewedToday`, deliberately. That count is cards cleared
+    // from today's due queue and the daily ring divides by it, so feeding it
+    // quiz questions would fill the ring with work that left the queue exactly
+    // as long as it was.
+    if (userId && !studyLogged.current) {
+      studyLogged.current = logStudySession(userId).catch(() => {});
+    }
+
     const q = questions[current];
     const isWrong = optionIndex !== q.correct;
     if (isWrong && pack) {
@@ -173,16 +199,22 @@ function QuizScreen({ id }: { id: string }) {
     if (current < questions.length - 1) {
       setCurrent(current + 1);
       setSelected(null);
-    } else {
-      const score = answers.filter((a, i) => a === questions[i].correct).length;
-      const xp = score * 15;
-      setXpEarned(xp);
-      setFinished(true);
+      return;
     }
+    setFinished(true);
+    if (userId) showStreak(userId);
   }
 
-  const score = answers.filter((a, i) => a === questions[i]?.correct).length;
-  const percentage = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
+  /** The one thing a quiz does earn, read back so the results screen can say it. */
+  async function showStreak(uid: string) {
+    // The write is still in flight from the first answer, and a four-question
+    // quiz outruns it easily. Reading first would show the streak the student
+    // had before today — on the screen that exists to tell them today counted.
+    await studyLogged.current;
+    setStreak(await getStreak(uid));
+  }
+
+  const result = quizResult(answers, questions);
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -373,21 +405,26 @@ function QuizScreen({ id }: { id: string }) {
         {/* Results */}
         {finished && (
           <div className="text-center mt-8">
-            <div className="text-6xl mb-4">
-              {percentage >= 80 ? "🏆" : percentage >= 60 ? "👍" : "📚"}
-            </div>
+            <div className="text-6xl mb-4">{result.emoji}</div>
             <h1 className="text-4xl font-semibold tracking-tight" style={{ color: S.primary }}>
-              {score}/{questions.length}
+              {result.score}/{result.total}
             </h1>
-            <p className="text-xl mt-2" style={{ color: S.text }}>{t("quiz.percentCorrect", { percent: percentage })}</p>
+            <p className="text-xl mt-2" style={{ color: S.text }}>{t("quiz.percentCorrect", { percent: result.percent })}</p>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              {percentage >= 80 ? t("quiz.resultExcellent") : percentage >= 60 ? t("quiz.resultGood") : t("quiz.resultKeep")}
+              {t(`quiz.${bandKey(result.band)}`)}
             </p>
 
-            <div className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5"
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-              <span style={{ color: S.primary }}>{t("quiz.xpEarned", { xp: xpEarned })}</span>
-            </div>
+            {/* What the quiz earned. This pill used to read "+{score × 15} XP
+                earned" and no account anywhere received it — every level in the
+                app is derived from the library by `xpFromCards`, so the number
+                was gone the moment it was rendered. The streak is the thing
+                sitting here that is true. */}
+            {streak > 0 && (
+              <div className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5"
+                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                <span style={{ color: S.primary }}>{t("quiz.streakSafe", { count: streak })}</span>
+              </div>
+            )}
 
             {/* Question review */}
             <div className="mt-10 text-left space-y-4">
@@ -421,7 +458,7 @@ function QuizScreen({ id }: { id: string }) {
             </div>
 
             <div className="mt-8 flex gap-3 justify-center">
-              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); }}
+              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); }}
                 className="rounded-full px-6 py-3 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                 {t("quiz.retakeQuiz")}

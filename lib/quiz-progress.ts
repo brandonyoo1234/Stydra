@@ -1,0 +1,101 @@
+/**
+ * What a finished quiz is worth.
+ *
+ * Two things lived inline on the quiz screen and neither survived contact with
+ * the rest of the app.
+ *
+ * The score was computed twice — once for the header, once inside `handleNext`
+ * — from `answers.filter(...)`, walking the answers rather than the questions.
+ * Two copies of one sum is one copy too many, and walking the shorter of the
+ * two arrays is the wrong denominator the day they disagree.
+ *
+ * The verdict was a pair of parallel ternary ladders: `percentage >= 80 ? "🏆"
+ * : percentage >= 60 ? "👍" : "📚"` for the emoji, and the same two numbers
+ * again for the sentence underneath it. Moving one thumb without the other
+ * would have handed a student a trophy over "Keep going — review the pack and
+ * try again!". One ladder, here.
+ *
+ * There is no XP here on purpose. The results screen used to announce
+ * "+{score × 15} XP earned", and nothing anywhere received it: every screen
+ * that shows a level derives XP from the library with `xpFromCards`, so a
+ * student who scored 10/10 was told they'd earned 150 XP and then watched
+ * their level not move. What a quiz actually earns is the day — see
+ * `logStudySession` — and that is what the results screen says now.
+ */
+import type { QuizQuestion } from "@/lib/quiz-shape";
+
+/** How well it went, in the three bands the results screen has words for. */
+export type Band = "excellent" | "good" | "keep";
+
+export type QuizResult = {
+  /** Questions answered correctly. */
+  score: number;
+  total: number;
+  /** 0–100, rounded. An empty quiz is 0, not NaN. */
+  percent: number;
+  band: Band;
+  emoji: string;
+};
+
+/**
+ * Highest band first — `bandFor` takes the first rung the percentage clears,
+ * so the order here is the order of the ladder.
+ */
+const BANDS: readonly { band: Band; min: number; emoji: string }[] = [
+  { band: "excellent", min: 80, emoji: "🏆" },
+  { band: "good", min: 60, emoji: "👍" },
+  { band: "keep", min: 0, emoji: "📚" },
+];
+
+/**
+ * Answers matching the question they were given to.
+ *
+ * Walks the questions, not the answers: `answers` is sized from `questions`
+ * when the quiz starts, but they are separate pieces of state and a quiz that
+ * ends early must still be marked out of every question it asked. An
+ * unanswered slot is `null`, which matches no `correct` index.
+ */
+export function quizScore(
+  answers: readonly (number | null)[],
+  questions: readonly QuizQuestion[]
+): number {
+  let score = 0;
+  for (let i = 0; i < questions.length; i++) {
+    if (answers[i] === questions[i].correct) score++;
+  }
+  return score;
+}
+
+/** Questions the student has actually answered, right or wrong. */
+export function answeredCount(answers: readonly (number | null)[]): number {
+  return answers.filter((a) => a !== null).length;
+}
+
+function bandFor(percent: number) {
+  // The last rung is min 0, so this cannot fall through — but a `?? BANDS[2]`
+  // would hide a table someone edited into having no floor.
+  for (const b of BANDS) if (percent >= b.min) return b;
+  return BANDS[BANDS.length - 1];
+}
+
+export function quizResult(
+  answers: readonly (number | null)[],
+  questions: readonly QuizQuestion[]
+): QuizResult {
+  const total = questions.length;
+  const score = quizScore(answers, questions);
+  const percent = total > 0 ? Math.round((score / total) * 100) : 0;
+  const { band, emoji } = bandFor(percent);
+  return { score, total, percent, band, emoji };
+}
+
+/**
+ * The dictionary key for a band's sentence, in the `quiz` namespace.
+ *
+ * Derived rather than kept as a second list, for the reason `levelKey` is: a
+ * fourth band added to the table above can then only be untranslated, never
+ * silently mapped to somebody else's sentence.
+ */
+export function bandKey(band: Band): string {
+  return `result${band[0].toUpperCase()}${band.slice(1)}`;
+}
