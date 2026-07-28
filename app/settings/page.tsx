@@ -510,6 +510,7 @@ export default function SettingsPage() {
               <input type="text" id="settings-username" value={newUsername}
                 maxLength={USERNAME_MAX}
                 onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
+                onKeyDown={(e) => { if (e.key === "Enter") void updateUsername(); }}
                 className="flex-1 py-2.5 pr-3 text-sm bg-transparent outline-none"
                 style={{ color: S.text }} />
             </div>
@@ -541,6 +542,7 @@ export default function SettingsPage() {
           <div className="flex gap-2 mb-2">
             <input type="email" id="settings-email" autoComplete="email" value={newEmail}
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
+              onKeyDown={(e) => { if (e.key === "Enter") void updateEmail(); }}
               className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
             <button onClick={() => void updateEmail()} disabled={savingEmail || newEmail === email}
@@ -555,7 +557,8 @@ export default function SettingsPage() {
             </p>
           )}
 
-          <div className="mt-6 pt-6" style={{ borderTop: `1px solid ${S.border}` }}>
+          <form onSubmit={(e) => { e.preventDefault(); void updatePassword(); }}
+            className="mt-6 pt-6" style={{ borderTop: `1px solid ${S.border}` }}>
             <label htmlFor="settings-current-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.currentPassword")}</label>
             <input type="password" id="settings-current-password" autoComplete="current-password" value={currentPassword}
               onChange={(e) => { setCurrentPassword(e.target.value); setPasswordMsg(null); }}
@@ -577,14 +580,14 @@ export default function SettingsPage() {
                 placeholder={t("settings.confirmPasswordPlaceholder")}
                 className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
-              <button onClick={() => void updatePassword()} disabled={savingPassword || !newPassword || !currentPassword}
+              <button type="submit" disabled={savingPassword || !newPassword || !currentPassword}
                 className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                 {savingPassword ? t("settings.saving") : t("settings.update")}
               </button>
             </div>
 
-            <button onClick={() => void forgotPassword()}
+            <button type="button" onClick={() => void forgotPassword()}
               className="mt-3 text-xs transition hover:underline"
               style={{ color: S.muted }}>
               {t("settings.forgotLink")}
@@ -595,7 +598,7 @@ export default function SettingsPage() {
                 {passwordMsg.text}
               </p>
             )}
-          </div>
+          </form>
         </div>
 
         {/* Notifications */}
