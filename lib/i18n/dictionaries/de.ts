@@ -1223,6 +1223,8 @@ const de: Dictionary = {
       buildingTitle: "Dein Lernpaket wird erstellt…",
       writing: "schreibt…",
       tooShort: "Füge noch etwas Material hinzu — ein bis zwei Absätze funktionieren am besten.",
+      needMore: "Füge noch {count} Zeichen hinzu — ein bis zwei Absätze funktionieren am besten.",
+      willTrim: "Die Demo liest die ersten {limit} Zeichen. Erstelle ein kostenloses Konto, um alles zu nutzen.",
       errEmpty: "Füg zuerst ein paar Notizen ein.",
       errDayIp: "Du hast alle {limit} kostenlosen Demo-Pakete für heute genutzt. Erstelle ein kostenloses Konto für mehr — ohne Karte.",
       errDayGlobal: "Die kostenlose Demo hat das Tageslimit erreicht. Erstelle ein kostenloses Konto, um weiterzumachen — auch das ist kostenlos.",

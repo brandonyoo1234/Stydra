@@ -28,8 +28,7 @@ import {
   refundDemo,
   PER_IP_PER_DAY,
 } from "@/lib/anon-quota";
-
-const MAX_INPUT_CHARS = 6000;
+import { TRY_MAX_CHARS, TRY_MIN_CHARS } from "@/lib/demo-limits";
 
 const DEMO_SYSTEM = `You are an elite study coach. From the student's source material, produce a SHORT demo study pack: a title and exactly 6 flashcards.
 
@@ -107,13 +106,13 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (raw.trim().length < 80) {
+    if (raw.trim().length < TRY_MIN_CHARS) {
       return Response.json(
         { error: "Add a bit more material — a paragraph or two works best.", code: "demo_too_short" },
         { status: 400 },
       );
     }
-    notes = raw.slice(0, MAX_INPUT_CHARS);
+    notes = raw.slice(0, TRY_MAX_CHARS);
     language = body?.language;
   } catch {
     return Response.json(

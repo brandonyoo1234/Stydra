@@ -22,6 +22,7 @@ import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
+import { demoNotesHint, TRY_MIN_CHARS } from "@/lib/demo-limits";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
@@ -122,8 +123,11 @@ export default function TryPage() {
   const generate = useSingleFlight(runGenerate);
 
   async function runGenerate() {
-    if (notes.trim().length < 80) {
-      setError(t("growth.try.tooShort"));
+    if (notes.trim().length < TRY_MIN_CHARS) {
+      // The number, not "a bit more". `growth.try.tooShort` still exists and is
+      // still what /api/try's demo_too_short translates to — that path is for a
+      // caller who didn't come through this page, and has no count to quote.
+      setError(t("growth.try.needMore", { count: TRY_MIN_CHARS - notes.trim().length }));
       // Clears too: this branch returns before the reset below, so a visitor
       // who hit an outage and then trimmed their notes would keep the signup
       // button underneath a message telling them to write more.
@@ -223,6 +227,19 @@ export default function TryPage() {
 
   const hasResult = cards.length > 0 || streaming;
 
+  /**
+   * What the textarea has to say for itself, said while they type.
+   *
+   * Both of this page's rules about length used to be invisible until after the
+   * press. Under the minimum, the button took the click and answered "add a bit
+   * more material" without ever saying how much more — on the one screen in this
+   * product a stranger reaches before they trust it. Over the ceiling, nothing
+   * was said at all: the route sliced the paste to its first 6,000 characters
+   * and built six cards out of the opening, which looks exactly like a product
+   * that ignored your material and nothing like a limit.
+   */
+  const hint = demoNotesHint(notes);
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       {/* Theme-tinted backdrop, matching the landing hero */}
@@ -295,10 +312,23 @@ export default function TryPage() {
             onChange={(e) => setNotes(e.target.value)}
             rows={9}
             disabled={streaming}
+            aria-describedby={hint ? "try-notes-hint" : undefined}
             placeholder={t("growth.try.placeholder")}
             className="w-full rounded-2xl px-4 py-3 text-sm leading-relaxed outline-none transition-colors disabled:opacity-60"
             style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
           />
+          {/* Not a live region: React rerenders this on every keystroke, and a
+              polite announcement per character is worse than none. It hangs off
+              the textarea instead, so it is read with the field a screen-reader
+              user is standing in. The `role="alert"` on the press is unchanged
+              and still announces. */}
+          {hint && (
+            <p id="try-notes-hint" className="mt-2 text-xs" style={{ color: S.muted }}>
+              {hint.kind === "short"
+                ? t("growth.try.needMore", { count: hint.needed })
+                : t("growth.try.willTrim", { limit: hint.limit })}
+            </p>
+          )}
           <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
             <button
               onClick={() => void generate()}

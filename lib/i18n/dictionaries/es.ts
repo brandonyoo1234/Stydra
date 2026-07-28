@@ -1223,6 +1223,8 @@ const es: Dictionary = {
       buildingTitle: "Creando tu pack…",
       writing: "escribiendo…",
       tooShort: "Añade un poco más de material — uno o dos párrafos funcionan mejor.",
+      needMore: "Añade {count} caracteres más — uno o dos párrafos funcionan mejor.",
+      willTrim: "La demo lee los primeros {limit} caracteres. Crea una cuenta gratis para usarlo todo.",
       errEmpty: "Pega primero algunos apuntes.",
       errDayIp: "Has usado los {limit} packs de demo gratis de hoy. Crea una cuenta gratis para hacer más — sin tarjeta.",
       errDayGlobal: "La demo gratuita ha llegado al límite de hoy. Crea una cuenta gratis para seguir — también es gratis.",

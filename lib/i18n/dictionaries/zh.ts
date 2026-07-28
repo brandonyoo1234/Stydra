@@ -1223,6 +1223,8 @@ const zh: Dictionary = {
       buildingTitle: "正在生成你的学习包…",
       writing: "撰写中…",
       tooShort: "再多加一点内容——一两段效果最好。",
+      needMore: "再输入 {count} 个字符——一两段效果最好。",
+      willTrim: "演示只读取前 {limit} 个字符。创建免费账户即可使用全部内容。",
       errEmpty: "请先粘贴一些笔记。",
       errDayIp: "今天的 {limit} 次免费试用已经用完。创建免费账号可以继续做更多——无需银行卡。",
       errDayGlobal: "免费试用已达到今天的上限。创建免费账号继续使用——同样免费。",

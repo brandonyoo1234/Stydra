@@ -1314,6 +1314,8 @@ const en = {
       buildingTitle: "Building your pack…",
       writing: "writing…",
       tooShort: "Add a bit more material — a paragraph or two works best.",
+      needMore: "Add {count} more characters — a paragraph or two works best.",
+      willTrim: "The demo reads the first {limit} characters. Create a free account to use all of it.",
       errEmpty: "Paste some notes first.",
       errDayIp: "You've used all {limit} free demo packs for today. Create a free account to build more — no card needed.",
       errDayGlobal: "The free demo has hit today's limit. Create a free account to keep going — it's still free.",
