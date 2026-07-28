@@ -307,7 +307,7 @@ const buildPlans = (t: TFn) => [
     // Signup first — upgrades happen in-app so the purchase is tied to the
     // account and the webhook can set the plan automatically.
     name: t("landing.pricing.proName"), price: "$7.99", period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"), href: "/auth",
-    features: [t("landing.pricing.proF1"), t("landing.pricing.proF2"), t("landing.pricing.proF3"), t("landing.pricing.proF4"), t("landing.pricing.proF5"), t("landing.pricing.proF6"), t("landing.pricing.proF7")],
+    features: [t("landing.pricing.proF1"), t("landing.pricing.proF2"), t("landing.pricing.proF3"), t("landing.pricing.proF4"), t("landing.pricing.proF5"), t("landing.pricing.proF6")],
     cta: t("landing.pricing.proCta"), highlight: true, trial: t("landing.pricing.proTrial") as string | null,
   },
   {
