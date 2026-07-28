@@ -16,6 +16,8 @@ import {
   type SpeechRecognitionErrorEvent,
 } from "@/lib/speech-recognition";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
+import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
@@ -361,7 +363,7 @@ function VoiceTutorInner() {
     setMessages((prev) => [...prev, { role: "user", content: userText }]);
     try {
       const headers = await getAuthHeaders();
-      const res = await fetch("/api/chat", {
+      const res = await fetchWithDeadline("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({
@@ -371,7 +373,7 @@ function VoiceTutorInner() {
           lectureMode: lectureModeRef.current,
           language: localeRef.current,
         }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: tRef.current("common.timedOut") });
       // A failure here is spoken, not swallowed: the student is looking at an
       // orb, not a console, and "the tutor went quiet" is indistinguishable
       // from a hit rate limit unless we say so out loud.
@@ -383,9 +385,16 @@ function VoiceTutorInner() {
         : apiErrorMessage(r, tRef.current, "voiceTutor.wentWrong");
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       speak(reply);
-    } catch {
+    } catch (err) {
+      // The rule three lines up, applied to the branch that never followed it.
+      // On a screen whose only output is speech, an orb that goes quiet is
+      // indistinguishable from a tutor still thinking, and this catch left it
+      // quiet — the student waits, then asks again, and pays for both.
+      console.error("[voice-tutor] the answer never arrived:", err);
+      const failed = userMessage(err, tRef.current("voiceTutor.wentWrong"));
       setPhase("idle");
-      setStatusText(tRef.current("voiceTutor.wentWrong"));
+      setStatusText(failed);
+      speak(failed);
     }
   }, [speak]);
 

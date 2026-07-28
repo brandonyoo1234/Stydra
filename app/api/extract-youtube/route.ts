@@ -2,7 +2,24 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { unreadableBody } from "@/lib/ai-error";
+import { fetchWithDeadline, raceDeadline } from "@/lib/fetch-deadline";
 import { YoutubeTranscript } from "youtube-transcript";
+
+/**
+ * How long any one transcript provider gets before the next one is tried.
+ *
+ * The three below run in sequence and each has its own catch, which reads like
+ * a fallback chain and wasn't one: none of them could time out, so a provider
+ * that accepted the connection and went quiet — YouTube throttling us is the
+ * common way — took the whole route with it. The student waited out the
+ * platform's own kill on a video whose captions the *second* provider would
+ * have handed over in a second.
+ *
+ * Sized so all three plus the library's three attempts still finish inside the
+ * client's own budget for this route, which is what decides whether anybody is
+ * still there to receive the answer.
+ */
+const PROVIDER_DEADLINE_MS = 20_000;
 
 function extractVideoId(url: string): string | null {
   const match = url.match(/(?:v=|\/embed\/|\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
@@ -13,9 +30,10 @@ async function fetchViaSupadata(videoId: string): Promise<string | null> {
   const apiKey = process.env.SUPADATA_API_KEY;
   if (!apiKey) return null;
 
-  const res = await fetch(
+  const res = await fetchWithDeadline(
     `https://api.supadata.ai/v1/youtube/transcript?videoId=${videoId}&text=true`,
-    { headers: { "x-api-key": apiKey } }
+    { headers: { "x-api-key": apiKey } },
+    { ms: PROVIDER_DEADLINE_MS },
   );
   if (!res.ok) {
     console.error("[youtube] supadata error:", res.status, await res.text().catch(() => ""));
@@ -26,7 +44,7 @@ async function fetchViaSupadata(videoId: string): Promise<string | null> {
 }
 
 async function fetchViaInnerTube(videoId: string): Promise<string | null> {
-  const playerRes = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+  const playerRes = await fetchWithDeadline("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -38,7 +56,7 @@ async function fetchViaInnerTube(videoId: string): Promise<string | null> {
       context: { client: { clientName: "ANDROID", clientVersion: "20.10.38" } },
       videoId,
     }),
-  });
+  }, { ms: PROVIDER_DEADLINE_MS });
 
   const playerData = await playerRes.json() as {
     captions?: {
@@ -58,9 +76,9 @@ async function fetchViaInnerTube(videoId: string): Promise<string | null> {
     tracks.find((t) => t.languageCode.startsWith("en")) ||
     tracks[0];
 
-  const captionRes = await fetch(track.baseUrl, {
+  const captionRes = await fetchWithDeadline(track.baseUrl, {
     headers: { "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14)" },
-  });
+  }, { ms: PROVIDER_DEADLINE_MS });
   const xml = await captionRes.text();
   console.log("[youtube] innertube caption xml len:", xml.length);
   if (xml.length < 50) return null;
@@ -80,7 +98,12 @@ async function fetchViaLibrary(url: string): Promise<string | null> {
   ];
   for (const attempt of attempts) {
     try {
-      const transcript = await attempt();
+      // raceDeadline, not fetchWithDeadline: this library opens its own
+      // connection and takes no signal, so the wait is what gets bounded and
+      // the request itself is left to finish into nothing. Worth it anyway —
+      // three attempts that can each hang forever is three ways for the route
+      // to end in a platform kill instead of an answer.
+      const transcript = await raceDeadline(attempt(), PROVIDER_DEADLINE_MS);
       if (transcript?.length) {
         return transcript.map((i) => i.text).join(" ").replace(/\s+/g, " ").trim();
       }

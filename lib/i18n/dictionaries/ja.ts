@@ -41,6 +41,7 @@ const ja: Dictionary = {
     signOut: "ログアウト",
     signUp: "登録",
     error: "問題が発生しました。もう一度お試しください。",
+    timedOut: "応答に時間がかかりすぎました。接続を確認して、もう一度お試しください。",
     comingSoon: "近日公開",
   },
   nudge: {

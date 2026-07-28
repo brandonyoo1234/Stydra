@@ -37,6 +37,7 @@ const en = {
     signOut: "Sign out",
     signUp: "Sign up",
     error: "Something went wrong. Please try again.",
+    timedOut: "That took too long to answer. Check your connection and try again.",
     comingSoon: "Coming soon",
     dismiss: "Dismiss",
     loadFailed: "We couldn’t load this just now. Check your connection and try again.",

@@ -10,6 +10,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
@@ -178,11 +179,11 @@ export default function PodcastPage() {
     ].join("\n");
 
     try {
-      const res = await fetch("/api/podcast", {
+      const res = await fetchWithDeadline("/api/podcast", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes, title: pack.title, language: locale }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ script: string }>(res);
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       const data = r.data;

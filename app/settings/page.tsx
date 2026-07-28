@@ -14,6 +14,8 @@ import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { fetchWithDeadline } from "@/lib/fetch-deadline";
+import { userMessage } from "@/lib/user-error";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { MIN_PASSWORD } from "@/lib/password";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
@@ -333,18 +335,28 @@ export default function SettingsPage() {
       if (error) console.error(`[settings] deletion feedback not saved: ${error.message}`);
     }
     // The actual auth account can only be removed server-side (service role).
-    const { data: { session } } = await supabase.auth.getSession();
-    const res = await fetch("/api/delete-account", {
-      method: "POST",
-      headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
-    });
-    if (!res.ok) {
+    // Wrapped, because nothing caught a rejection here: the button was already
+    // disabled by `setDeletingAccount(true)`, so a dropped connection left it
+    // that way — a student who had just typed DELETE and pressed the button
+    // watching a spinner with no error and no second attempt available.
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetchWithDeadline("/api/delete-account", {
+        method: "POST",
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+      }, { message: t("common.timedOut") });
+      if (!res.ok) {
+        setDeletingAccount(false);
+        setEmailMsg({ type: "error", text: t("settings.deleteFailed") });
+        return;
+      }
+      await supabase.auth.signOut();
+      window.location.href = "/";
+    } catch (err) {
+      console.error("[settings] the deletion request never got an answer:", err);
       setDeletingAccount(false);
-      setEmailMsg({ type: "error", text: t("settings.deleteFailed") });
-      return;
+      setEmailMsg({ type: "error", text: userMessage(err, t("settings.deleteFailed")) });
     }
-    await supabase.auth.signOut();
-    window.location.href = "/";
   }
 
   if (loading) {

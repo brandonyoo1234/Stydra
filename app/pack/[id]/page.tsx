@@ -15,6 +15,8 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
+import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { userMessage } from "@/lib/user-error";
 import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
 import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export";
@@ -352,11 +354,11 @@ function RecallMode({
     let verdict: Verdict = "partial";
     let feedback = "";
     try {
-      const res = await fetch("/api/grade", {
+      const res = await fetchWithDeadline("/api/grade", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ question: card.question, correctAnswer: card.answer, userAnswer: answer, language: locale }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ verdict?: string; feedback?: string }>(res);
       if (r.ok) {
         verdict = (["correct", "partial", "incorrect"].includes(r.data.verdict ?? "") ? r.data.verdict : "partial") as Verdict;
@@ -368,8 +370,8 @@ function RecallMode({
       } else {
         feedback = apiErrorMessage(r, t, "pack.gradeFailed");
       }
-    } catch {
-      feedback = t("pack.gradeFailed");
+    } catch (err) {
+      feedback = userMessage(err, t("pack.gradeFailed"));
     }
     setResult({ verdict, feedback });
     setTally((t) => ({ ...t, [verdict]: t[verdict] + 1 }));
@@ -566,7 +568,7 @@ function StudyPlanText({ plan }: { plan: string }) {
 async function fetchMembers(packId: string): Promise<PackMember[] | null> {
   try {
     const result = await readApi<{ members: unknown }>(
-      await fetch(`/api/pack/${packId}/members`, { headers: await getAuthHeaders() }),
+      await fetchWithDeadline(`/api/pack/${packId}/members`, { headers: await getAuthHeaders() }),
     );
     return result.ok ? parseMembers(result.data) : null;
   } catch {
@@ -584,7 +586,7 @@ async function fetchMembers(packId: string): Promise<PackMember[] | null> {
  */
 async function requestPackDeletion(packId: string) {
   return readApi<{ removed: number }>(
-    await fetch(`/api/pack/${packId}`, {
+    await fetchWithDeadline(`/api/pack/${packId}`, {
       method: "DELETE",
       headers: await getAuthHeaders(),
     }),
@@ -594,7 +596,7 @@ async function requestPackDeletion(packId: string) {
 /** One membership, deleted. The same request for "remove them" and "I'm out". */
 async function requestRemoval(packId: string, memberId: string) {
   return readApi<{ removed: number }>(
-    await fetch(`/api/pack/${packId}/members`, {
+    await fetchWithDeadline(`/api/pack/${packId}/members`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
       body: JSON.stringify({ userId: memberId }),
@@ -857,7 +859,7 @@ function PackScreen({ id }: { id: string }) {
     // out of here with generatingPlan still true, so the spinner runs forever
     // and the only button that could retry stays hidden behind it.
     try {
-      const res = await fetch("/api/study-plan", {
+      const res = await fetchWithDeadline("/api/study-plan", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({
@@ -866,7 +868,7 @@ function PackScreen({ id }: { id: string }) {
           flashcards: flashcards.slice(0, 15),
           language: locale,
         }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       // The plan pane is the only surface, so a refusal is rendered as the
       // plan. Preferred over the generic line because a 429 from the fair-use
       // limiter explains itself far better than "couldn't build a plan".
@@ -876,8 +878,8 @@ function PackScreen({ id }: { id: string }) {
           ? apiTextOr(r.data.plan, t("pack.planFailed"))
           : apiErrorMessage(r, t, "pack.planFailed")
       );
-    } catch {
-      setStudyPlan(t("pack.planFailed"));
+    } catch (err) {
+      setStudyPlan(userMessage(err, t("pack.planFailed")));
     } finally {
       setGeneratingPlan(false);
     }

@@ -41,6 +41,7 @@ const zh: Dictionary = {
     signOut: "退出登录",
     signUp: "注册",
     error: "出了点问题。请重试。",
+    timedOut: "响应时间过长。请检查网络连接后重试。",
     comingSoon: "即将推出",
   },
   nudge: {

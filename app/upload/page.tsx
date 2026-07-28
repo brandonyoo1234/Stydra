@@ -12,6 +12,7 @@ import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { formatMb, overUploadLimit } from "@/lib/upload-limits";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { readPlan } from "@/lib/profile";
@@ -191,11 +192,15 @@ function UploadForm() {
       const formData = new FormData();
       for (const f of docFiles) formData.append("file", f);
       const authHdrs = await getAuthHeaders();
-      const res = await fetch(routeFor(docFiles[0]), {
+      const res = await fetchWithDeadline(routeFor(docFiles[0]), {
         method: "POST",
         headers: authHdrs,
         body: formData,
-      });
+        // The slow half of this request is the student's own upstream — a
+        // 4.5 MB scan off a phone on a train — not the extraction at the far
+        // end. Cutting that off is the exact case the deadline exists to
+        // protect, so this tier is the long one.
+      }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ text: string }>(res);
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "uploads.failed"));
       setNotes(r.data.text);
@@ -217,11 +222,11 @@ function UploadForm() {
     setExtracting(true);
     setError(null);
     try {
-      const res = await fetch("/api/extract-youtube", {
+      const res = await fetchWithDeadline("/api/extract-youtube", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ url: youtubeUrl }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ text: string }>(res);
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "upload.errTranscript"));
       setNotes(r.data.text);
@@ -329,11 +334,11 @@ function UploadForm() {
     };
 
     try {
-      const res = await fetch("/api/generate", {
+      const res = await fetchWithDeadline("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes, stream: true, language: locale }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       if (!res.ok) {
         // Streaming route, so the success path owns res.body and only the
         // failure path can read a JSON body.

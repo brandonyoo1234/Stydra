@@ -10,6 +10,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { copyText, type CopyState } from "@/lib/clipboard";
 import { readApi } from "@/lib/api-response";
+import { fetchWithDeadline } from "@/lib/fetch-deadline";
 
 import { coerceCards, type Flashcard } from "@/lib/pack-shape";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
@@ -94,7 +95,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         // answered — a token can be present and expired, and the route is the
         // only thing that knows.
         setSignedIn(Boolean(headers.Authorization));
-        const res = await fetch(`/api/share/${share_id}`, { headers });
+        const res = await fetchWithDeadline(`/api/share/${share_id}`, { headers });
         const r = await readApi<{ pack?: Pack; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
         if (r.ok && r.data.pack) {
           const p = r.data.pack;

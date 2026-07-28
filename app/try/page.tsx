@@ -20,6 +20,7 @@ import { savePendingPack, clearPendingPack } from "@/lib/pending-pack";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { demoNotesHint, TRY_MIN_CHARS } from "@/lib/demo-limits";
@@ -179,11 +180,11 @@ export default function TryPage() {
     };
 
     try {
-      const res = await fetch("/api/try", {
+      const res = await fetchWithDeadline("/api/try", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notes, language: locale }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
 
       if (!res.ok) {
         // Only on the failure branch: readApi reads the whole body, and on a

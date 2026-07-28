@@ -8,6 +8,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi } from "@/lib/api-response";
+import { fetchWithDeadline, RequestTimeoutError } from "@/lib/fetch-deadline";
 import { backToAppHref } from "@/lib/protected-routes";
 
 /**
@@ -64,15 +65,24 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const headers = await authHeaders();
-      // The token is a path segment, so it gets encoded rather than trusted to
-      // be URL-safe — it's whatever was in the address bar.
-      const res = await fetch(`/api/invite/${encodeURIComponent(token)}`, { headers });
-      const result = await readApi<InviteInfo>(res);
-      if (cancelled) return;
+      // Both requests on this page used to reject into nothing. A classmate
+      // opening the link on a phone that had just lost signal got the spinner
+      // and kept it: no message, no Join button, no reason.
+      try {
+        const headers = await authHeaders();
+        // The token is a path segment, so it gets encoded rather than trusted
+        // to be URL-safe — it's whatever was in the address bar.
+        const res = await fetchWithDeadline(`/api/invite/${encodeURIComponent(token)}`, { headers });
+        const result = await readApi<InviteInfo>(res);
+        if (cancelled) return;
 
-      if (!result.ok) setErrorKey(failureKey(result.status));
-      else setInvite(result.data);
+        if (!result.ok) setErrorKey(failureKey(result.status));
+        else setInvite(result.data);
+      } catch (err) {
+        if (cancelled) return;
+        console.error("[invite] the link never resolved:", err);
+        setErrorKey(err instanceof RequestTimeoutError ? "common.timedOut" : "common.error");
+      }
       setLoading(false);
     }
     load();
@@ -94,11 +104,21 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
     // Expiry is re-checked by the route on the way in, not here: a page left
     // open past its expiry had a working Join button, and the clock this
     // decision hangs on shouldn't be the visitor's.
-    const res = await fetch(`/api/invite/${encodeURIComponent(token)}`, {
-      method: "POST",
-      headers: await authHeaders(),
-    });
-    const result = await readApi<{ packId: number }>(res);
+    let result;
+    try {
+      const res = await fetchWithDeadline(`/api/invite/${encodeURIComponent(token)}`, {
+        method: "POST",
+        headers: await authHeaders(),
+      });
+      result = await readApi<{ packId: number }>(res);
+    } catch (err) {
+      // Same shape as the load: without this the Join button stayed disabled
+      // and said nothing, on the one screen whose entire job is one press.
+      console.error("[invite] the join request never got an answer:", err);
+      setErrorKey(err instanceof RequestTimeoutError ? "common.timedOut" : "common.error");
+      setJoining(false);
+      return;
+    }
 
     if (!result.ok) {
       if (result.status === 401) {

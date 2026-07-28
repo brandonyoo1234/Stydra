@@ -1,6 +1,7 @@
 import crypto from "crypto";
 
 import { anthropicFetch, AI_DEADLINE_MS } from "./ai-error";
+import { fetchWithDeadline } from "./fetch-deadline";
 import { loadDictionary, translate } from "./i18n";
 import { DEFAULT_LOCALE, LOCALE_ENGLISH_NAMES, type Locale } from "./i18n/config";
 
@@ -232,7 +233,7 @@ export async function sendReminderEmail(args: SendArgs): Promise<string> {
   const html = emailHtml(args, token, t);
   const text = emailText(args, token, t);
   try {
-    const res = await fetch("https://api.resend.com/emails", {
+    const res = await fetchWithDeadline("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({
@@ -255,6 +256,12 @@ export async function sendReminderEmail(args: SendArgs): Promise<string> {
     if (!res.ok) return `error:${res.status} ${(await res.text()).slice(0, 120)}`;
     return "sent";
   } catch (e) {
-    return `error:${(e as Error).message}`;
+    // The cron sends these in a loop with one budget for the whole run, so a
+    // send that never answers isn't one lost email — it's every student after
+    // this one going without, until the platform kills the function. `name` is
+    // the fallback because a deadline throws with an empty message by design:
+    // that message is a sentence for a screen, and nothing here has one.
+    const err = e as Error;
+    return `error:${err.message || err.name}`;
   }
 }

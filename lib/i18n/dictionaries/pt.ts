@@ -41,6 +41,7 @@ const pt: Dictionary = {
     signOut: "Sair",
     signUp: "Criar conta",
     error: "Algo deu errado. Tente novamente.",
+    timedOut: "Demorou demais para responder. Verifique sua conexão e tente novamente.",
     comingSoon: "Em breve",
   },
   nudge: {

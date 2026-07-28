@@ -12,6 +12,8 @@ import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech
 import { createRecognition, type SpeechRecognitionLike } from "@/lib/speech-recognition";
 import { speechLang } from "@/lib/i18n";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
+import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
@@ -357,7 +359,7 @@ function useAITutor() {
     // when the response carries an error instead of a reply (a 429, say).
     let reply = "";
     try {
-      const res = await fetch("/api/chat", {
+      const res = await fetchWithDeadline("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await loadAuthHeaders()) },
         // Only send what the route actually puts in the prompt: it uses 15
@@ -365,13 +367,17 @@ function useAITutor() {
         // turn was hundreds of KB of upload and input tokens per message, all
         // of which the server then threw away.
         body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), history, language: locale }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ reply?: string }>(res);
       reply = r.ok
         ? apiTextOr(r.data.reply, t("tutor.failed"))
         : apiErrorMessage(r, t, "tutor.failed");
-    } catch {
-      reply = t("tutor.failed");
+    } catch (err) {
+      // Was a bare `catch`, so a request that never came back read the same as
+      // one the model refused. The deadline is what makes them worth telling
+      // apart: only one of them is worth checking a connection over.
+      console.error("[tutor] the answer never arrived:", err);
+      reply = userMessage(err, t("tutor.failed"));
     } finally {
       setLoading(false);
     }

@@ -9,6 +9,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n";
 import { readApi } from "@/lib/api-response";
+import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { readProfiles } from "@/lib/profile";
 import { levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 import type { Standing } from "@/lib/leaderboard";
@@ -37,6 +38,18 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     async function load() {
+      try {
+        await loadBoard();
+      } catch (err) {
+        // Nothing here caught anything before. A rejected fetch — a dropped
+        // connection, or now the deadline — went nowhere, and the board stayed
+        // on "Loading…" for as long as the student was willing to wait.
+        console.error("[leaderboard] couldn't load the standings:", err);
+        setLoadFailed(true);
+        setLoading(false);
+      }
+    }
+    async function loadBoard() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) return;
       const myId = userData.user.id;
@@ -48,7 +61,7 @@ export default function LeaderboardPage() {
       // because `profiles` is readable and the route has no business handing
       // out more of them than the board shows.
       const board = await readApi<{ standings?: Standing[] }>(
-        await fetch("/api/leaderboard", { headers: await getAuthHeaders() })
+        await fetchWithDeadline("/api/leaderboard", { headers: await getAuthHeaders() })
       );
 
       if (!board.ok || !board.data.standings) {

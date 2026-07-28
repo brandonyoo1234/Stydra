@@ -41,6 +41,7 @@ const fr: Dictionary = {
     signOut: "Se déconnecter",
     signUp: "S'inscrire",
     error: "Une erreur est survenue. Veuillez réessayer.",
+    timedOut: "La réponse a mis trop de temps à arriver. Vérifiez votre connexion et réessayez.",
     comingSoon: "Bientôt disponible",
   },
   nudge: {

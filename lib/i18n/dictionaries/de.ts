@@ -41,6 +41,7 @@ const de: Dictionary = {
     signOut: "Abmelden",
     signUp: "Registrieren",
     error: "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
+    timedOut: "Das hat zu lange gedauert. Prüfe deine Verbindung und versuche es erneut.",
     comingSoon: "Bald verfügbar",
   },
   nudge: {

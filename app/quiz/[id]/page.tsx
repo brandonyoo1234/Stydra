@@ -7,6 +7,8 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
+import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { userMessage } from "@/lib/user-error";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -105,11 +107,11 @@ function QuizScreen({ id }: { id: string }) {
     // those throws — on any error response questions is undefined, and
     // reading .length of undefined killed the handler mid-flight.
     try {
-      const response = await fetch("/api/quiz", {
+      const response = await fetchWithDeadline("/api/quiz", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ flashcards: flashcardText, title: pack.title, language: locale }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ questions?: Question[] }>(response);
       if (!r.ok) {
         setGenError(apiErrorMessage(r, t, "quiz.generateFailed"));
@@ -123,8 +125,8 @@ function QuizScreen({ id }: { id: string }) {
       }
       setQuestions(r.data.questions);
       setAnswers(new Array(r.data.questions.length).fill(null));
-    } catch {
-      setGenError(t("quiz.generateFailed"));
+    } catch (err) {
+      setGenError(userMessage(err, t("quiz.generateFailed")));
     } finally {
       setGenerating(false);
     }
@@ -166,7 +168,7 @@ function QuizScreen({ id }: { id: string }) {
       // spinner running AND the Next button disabled — the quiz becomes a dead
       // end. Falling back to a message also avoids rendering an empty red box.
       try {
-        const res = await fetch("/api/quiz-explain", {
+        const res = await fetchWithDeadline("/api/quiz-explain", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
           body: JSON.stringify({
@@ -176,7 +178,7 @@ function QuizScreen({ id }: { id: string }) {
             flashcards: pack.flashcards,
             language: locale,
           }),
-        });
+        }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
         // The explanation slot is the only surface here, so a refusal has to
         // land in it. Silently showing "couldn't explain that one" for a
         // fair-use 429 taught students the feature was broken.
@@ -186,8 +188,8 @@ function QuizScreen({ id }: { id: string }) {
             ? apiTextOr(r.data.explanation, t("quiz.explainFailed"))
             : apiErrorMessage(r, t, "quiz.explainFailed")
         );
-      } catch {
-        setExplanation(t("quiz.explainFailed"));
+      } catch (err) {
+        setExplanation(userMessage(err, t("quiz.explainFailed")));
       } finally {
         setLoadingExplanation(false);
       }

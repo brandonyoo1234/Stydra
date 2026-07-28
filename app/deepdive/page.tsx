@@ -9,6 +9,8 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
@@ -138,10 +140,10 @@ export default function DeepDivePage() {
     setError(null); setArticle(null); setLoading(true);
     const topics = pack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
     try {
-      const response = await fetch("/api/deepdive", {
+      const response = await fetchWithDeadline("/api/deepdive", {
         method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ title: pack.title, topics, language: locale }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ title?: string; content?: string }>(response);
       if (!r.ok) {
         setError(apiErrorMessage(r, t, "deepdive.failed"));
@@ -174,8 +176,12 @@ export default function DeepDivePage() {
       setArticle(stored);
       setSavedDives((prev) => [stored, ...prev]);
       return true;
-    } catch {
-      setError(t("deepdive.failed"));
+    } catch (err) {
+      // Was a bare `catch`: "Couldn't write your deep dive" is the right thing
+      // to say about a model that refused and the wrong thing to say about a
+      // request that never left the building.
+      console.error("[deepdive] the request never got an answer:", err);
+      setError(userMessage(err, t("deepdive.failed")));
       return false;
     } finally {
       // Without this, a network failure left "Writing your deep dive…" on

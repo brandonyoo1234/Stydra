@@ -292,7 +292,7 @@ test("rows left behind by a half-finished cleanup are written down somewhere", (
 
 test("the pack screen offers a way to delete a pack", () => {
   assert.match(PAGE, /t\("pack\.deletePack"\)/);
-  assert.match(PAGE, /fetch\(`\/api\/pack\/\$\{packId\}`, \{\s*method: "DELETE"/);
+  assert.match(PAGE, /fetchWithDeadline\(`\/api\/pack\/\$\{packId\}`, \{\s*method: "DELETE"/);
 });
 
 test("only the pack's owner is offered the delete", () => {

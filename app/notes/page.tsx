@@ -7,6 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
@@ -311,11 +312,11 @@ export default function LiveNotesPage() {
     try {
       // /api/generate verifies the JWT — without these headers every request
       // here came back 401 and the whole feature looked broken.
-      const res = await fetch("/api/generate", {
+      const res = await fetchWithDeadline("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes: transcript, language: locale }),
-      });
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
 
       const r = await readApi<GeneratedPack>(res);
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));

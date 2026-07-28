@@ -10,6 +10,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
+import { fetchWithDeadline, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, readImagePayload } from "@/lib/image-mime";
 import { parseSolveHint } from "@/lib/solve-hint";
@@ -169,11 +170,14 @@ export default function SolvePage() {
     setShowSolution(false);
 
     try {
-      const res = await fetch("/api/solve", {
+      // The upload budget, not the model's: the body is a photo of a problem
+      // carried as base64, so the slow half of this request is the student's
+      // upstream on a phone, not the vision call at the other end.
+      const res = await fetchWithDeadline("/api/solve", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ imageBase64: image, mimeType, language: locale }),
-      });
+      }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });
 
       const r = await readApi<{ hint: string; solution: string | null }>(res);
       if (!r.ok) {

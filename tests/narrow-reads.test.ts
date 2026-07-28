@@ -24,16 +24,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { updateOrInsert } from "../lib/upsert";
 import { fakeWriteClient } from "./fake-write-client";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
-/** The same code with its comments taken out. A comment that says
- *  `select("*")` in order to explain why this one doesn't is not a violation,
- *  and several of them do. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 /** Every file the app is built from, so a new read can't quietly opt out. */
 function sources(): [string, string][] {

@@ -41,6 +41,7 @@ const es: Dictionary = {
     signOut: "Cerrar sesión",
     signUp: "Registrarse",
     error: "Algo salió mal. Inténtalo de nuevo.",
+    timedOut: "Ha tardado demasiado en responder. Comprueba tu conexión e inténtalo de nuevo.",
     comingSoon: "Próximamente",
   },
   nudge: {
