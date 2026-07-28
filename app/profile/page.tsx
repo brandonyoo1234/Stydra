@@ -1,7 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
-import { saveProfile } from "@/lib/profile";
+import { saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { getStreak } from "@/lib/streak";
@@ -17,6 +17,9 @@ import { formatNumber } from "@/lib/i18n";
 import { storedCardCount } from "@/lib/pack-shape";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
+import { checkUsername, USERNAME_MAX } from "@/lib/username";
+import { useSingleFlight } from "@/lib/single-flight";
+import { type FieldMsg, soleFieldError } from "@/lib/field-error";
 
 export default function ProfilePage() {
   const { t, locale } = useI18n();
@@ -26,8 +29,11 @@ export default function ProfilePage() {
   const [username, setUsername] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [editingUsername, setEditingUsername] = useState(false);
+  // The avatar's message. It used to be the username's as well, so a photo
+  // that was too big complained in the sentence directly above the name box.
   const [saveError, setSaveError] = useState<string | null>(null);
   const [newUsername, setNewUsername] = useState("");
+  const [usernameMsg, setUsernameMsg] = useState<FieldMsg | null>(null);
   const [packs, setPacks] = useState(0);
   const [totalCards, setTotalCards] = useState(0);
   const [xp, setXp] = useState(0);
@@ -133,29 +139,68 @@ export default function ProfilePage() {
     });
   }, [reloadKey]);
 
-  async function saveUsername() {
-    if (!newUsername.trim() || !userId) return;
+  /**
+   * Rename, by the same rules as the other two screens that rename.
+   *
+   * This one never adopted them. It saved `newUsername.trim()` — no case
+   * folding, no charset check, no length cap, and no availability check — so
+   * the one screen where a phone's keyboard offers a capital first letter was
+   * the one screen that stored it. `isUsernameTaken` looks a name up with
+   * `.eq()`, which is case sensitive, so the "Brandon" saved here is a
+   * different person from the "brandon" every other screen would have written:
+   * invisible to friend search, and free to collide on the unique index as
+   * somebody else. A blank field just `return`ed, silently.
+   */
+  async function runSaveUsername() {
+    if (!userId) return;
+    const { name, error: rule } = checkUsername(newUsername);
+    if (rule) { setUsernameMsg({ type: "error", text: t(`profile.${rule}`), invalid: "profile-username" }); return; }
+
     setSaving(true);
+    setUsernameMsg(null);
 
     // Always update — never insert a second row
     try {
+      const { taken, error: checkError } = await isUsernameTaken(supabase, name, userId);
+      if (checkError || taken) {
+        // A check that failed is not a name that's free — and it is not a name
+        // that's taken either, so it doesn't get to call the value wrong.
+        setUsernameMsg({
+          type: "error",
+          text: t(checkError ? "profile.usernameFailed" : "profile.usernameTaken"),
+          invalid: checkError ? undefined : "profile-username",
+        });
+        return;
+      }
+
       // Both branches' errors were discarded, so a lost race on the username
       // unique index — or RLS, or being offline — still closed the editor and
       // showed a name the database never accepted.
-      const { error } = await saveProfile(supabase, userId, { username: newUsername.trim() });
+      const { error } = await saveProfile(supabase, userId, { username: name });
       if (error) {
-        setSaveError(t("profile.saveFailed"));
+        // Losing the race to the same name is "taken", not a mystery failure.
+        setUsernameMsg({
+          type: "error",
+          text: t(error.code === DUPLICATE_KEY ? "profile.usernameTaken" : "profile.usernameFailed"),
+          invalid: error.code === DUPLICATE_KEY ? "profile-username" : undefined,
+        });
         return;
       }
-      setUsername(newUsername.trim());
+      setUsername(name);
       setEditingUsername(false);
     } catch {
-      setSaveError(t("profile.saveFailed"));
+      setUsernameMsg({ type: "error", text: t("profile.usernameFailed") });
     } finally {
       // Without this the Save button stays disabled until a reload.
       setSaving(false);
     }
   }
+
+  // A held Enter key auto-repeats about thirty times a second, and each repeat
+  // used to call the handler directly past a `saving` flag that lives on the
+  // button. /onboarding was fixed for exactly this; the ref is current the
+  // moment it's written rather than a render later.
+  const saveUsername = useSingleFlight(runSaveUsername);
 
   async function uploadAvatar(file: File) {
     setSaveError(null);
@@ -247,27 +292,41 @@ export default function ProfilePage() {
               )}
 
               {editingUsername ? (
+                <>
                 <div className="flex items-center justify-center gap-2 mt-2">
-                  <input type="text" value={newUsername}
-                    onChange={(e) => setNewUsername(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && saveUsername()}
-                    aria-label={t("profile.enterUsername")}
-                    placeholder={t("profile.enterUsername")}
+                  <input type="text" id="profile-username" value={newUsername}
+                    maxLength={USERNAME_MAX}
+                    {...soleFieldError(usernameMsg, "profile-username", "profile-username-msg")}
+                    onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
+                    onKeyDown={(e) => { if (e.key === "Enter") void saveUsername(); }}
+                    aria-label={t("profile.usernamePlaceholder")}
+                    placeholder={t("profile.usernamePlaceholder")}
                     className="rounded-full px-4 py-2 text-sm outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
-                  <button onClick={saveUsername} disabled={saving}
+                  <button onClick={() => void saveUsername()} disabled={saving}
                     className="rounded-full px-4 py-2 text-sm font-medium disabled:opacity-50"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {saving ? t("profile.saving") : t("profile.save")}
                   </button>
-                  <button onClick={() => setEditingUsername(false)}
+                  <button onClick={() => { setEditingUsername(false); setUsernameMsg(null); }}
                     className="rounded-full px-4 py-2 text-sm"
                     style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("common.cancel")}</button>
                 </div>
+                {/* Always an alert, never a status: a rename that works closes
+                    the editor and the new name is on screen, so the only thing
+                    this box ever has to say is what went wrong. /settings keeps
+                    both roles because its field stays put and needs to confirm. */}
+                {usernameMsg && (
+                  <p id="profile-username-msg" role="alert"
+                    className="mt-2 text-xs" style={{ color: "#F87171" }}>
+                    {usernameMsg.text}
+                  </p>
+                )}
+                </>
               ) : (
                 <div className="mt-2">
                   <h1 className="text-xl font-semibold" style={{ color: S.text }}>{displayName}</h1>
-                  <button onClick={() => { setNewUsername(username); setEditingUsername(true); }}
+                  <button onClick={() => { setNewUsername(username); setUsernameMsg(null); setEditingUsername(true); }}
                     className="mt-1 text-xs transition" style={{ color: S.muted }}>
                     {username && username.trim() !== "" ? t("profile.editUsername") : t("profile.setUsername")}
                   </button>

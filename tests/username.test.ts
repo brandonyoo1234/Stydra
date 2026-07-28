@@ -21,6 +21,15 @@
  * and the copies had already drifted: only one input had `maxLength`, and only
  * one said anything when the field was blank — /settings' Save button matched
  * `if (!name) return;` and did nothing, silently.
+ *
+ * There was a third copy. /profile renames too, and it never adopted any of
+ * this: it saved `newUsername.trim()` with no case folding, no charset check,
+ * no length cap and no availability check. Case folding is the one that bites
+ * hardest, because `isUsernameTaken` looks a name up with `.eq()` — so the
+ * "Brandon" a phone's keyboard offers here is a different person from the
+ * "brandon" the other two screens write, invisible to friend search and free
+ * to collide on the unique index as somebody else. Every test below that used
+ * to say "both screens" now says all three, which is why it caught this one.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -55,8 +64,17 @@ function read(rel: string): string {
   return withoutComments(readFileSync(join(ROOT, rel), "utf8"));
 }
 
-const ONBOARDING = read("app/onboarding/page.tsx");
-const SETTINGS = read("app/settings/page.tsx");
+/**
+ * The three screens that rename, by the namespace each prefixes its errors
+ * with. Adding a fourth means adding it here and nowhere else — every guard
+ * below walks this object rather than naming files.
+ */
+const SCREENS = {
+  onboarding: read("app/onboarding/page.tsx"),
+  settings: read("app/settings/page.tsx"),
+  profile: read("app/profile/page.tsx"),
+} as const;
+const ONBOARDING = SCREENS.onboarding;
 
 const DICTS = { en, si, es, fr, pt, de, hi, zh, ja };
 
@@ -140,13 +158,19 @@ test("the list of errors is the whole list, so the sentence check can't miss one
   }
 });
 
-test("every error the rules can return has a sentence on both screens, in all nine languages", () => {
-  // The suffix is deliberately not a full key: the two screens word these
+test("every error the rules can return has a sentence on every screen, in all nine languages", () => {
+  // The suffix is deliberately not a full key: the screens word these
   // differently and keep them in their own namespaces. Nothing else would
   // notice a missing one until a student hit it.
+  //
+  // /profile's namespace already had an `enterUsername`, holding the field's
+  // placeholder — "Enter username", not "Please enter a username." A guard
+  // that only asked whether the key resolved would have passed on it while the
+  // screen showed a placeholder as an error, so the placeholder moved to
+  // `usernamePlaceholder` and this key means the same thing on all three.
   for (const suffix of USERNAME_ERRORS) {
     for (const [locale, dict] of Object.entries(DICTS)) {
-      for (const ns of ["onboarding", "settings"] as const) {
+      for (const ns of Object.keys(SCREENS) as (keyof typeof SCREENS)[]) {
         const strings = dict[ns] as unknown as Record<string, string>;
         assert.equal(typeof strings[suffix], "string", `${locale}.${ns}.${suffix}`);
         assert.ok(strings[suffix].length > 0, `${locale}.${ns}.${suffix} is empty`);
@@ -205,10 +229,10 @@ test("onboarding writes the profile through the one sanctioned path", () => {
   assert.doesNotMatch(ONBOARDING, /from\("profiles"\)/);
 });
 
-// ── one ladder, two screens ───────────────────────────────────────────
+// ── one ladder, three screens ─────────────────────────────────────────
 
-test("neither screen still carries its own copy of the rules", () => {
-  for (const [name, source] of [["onboarding", ONBOARDING], ["settings", SETTINGS]] as const) {
+test("no screen still carries its own copy of the rules", () => {
+  for (const [name, source] of Object.entries(SCREENS)) {
     assert.match(source, /checkUsername\(/, name);
     assert.doesNotMatch(source, /a-zA-Z0-9_/, name);
     assert.doesNotMatch(source, /length < 3/, name);
@@ -216,26 +240,48 @@ test("neither screen still carries its own copy of the rules", () => {
   }
 });
 
-test("both screens prefix the suffix with their own namespace", () => {
-  assert.match(ONBOARDING, /t\(`onboarding\.\$\{rule\}`\)/);
-  assert.match(SETTINGS, /t\(`settings\.\$\{rule\}`\)/);
+test("each screen prefixes the suffix with its own namespace", () => {
+  for (const [ns, source] of Object.entries(SCREENS)) {
+    assert.match(source, new RegExp("t\\(`" + ns + "\\.\\$\\{rule\\}`\\)"), ns);
+  }
 });
 
-test("both inputs stop at the same length the rules do", () => {
+test("every input stops at the same length the rules do", () => {
   // /settings' input had no maxLength at all, so it let you type past a cap it
-  // would then reject you for.
-  assert.match(ONBOARDING, /maxLength=\{USERNAME_MAX\}/);
-  assert.match(SETTINGS, /maxLength=\{USERNAME_MAX\}/);
+  // would then reject you for. /profile's had none either, and no rule behind
+  // it — a 200-character name went straight into the column.
+  for (const [name, source] of Object.entries(SCREENS)) {
+    assert.match(source, /maxLength=\{USERNAME_MAX\}/, name);
+  }
 });
 
-test("both screens save the name the rules handed back", () => {
-  for (const [screen, source] of [["onboarding", ONBOARDING], ["settings", SETTINGS]] as const) {
+test("every screen checks the name is free before taking it", () => {
+  // /profile didn't. Two people could hold the same name until the unique
+  // index existed to stop them, and it is still not deployed.
+  for (const [name, source] of Object.entries(SCREENS)) {
+    assert.match(source, /isUsernameTaken\(supabase, name/, name);
+  }
+});
+
+test("every screen saves the name the rules handed back", () => {
+  for (const [screen, source] of Object.entries(SCREENS)) {
     assert.match(source, /const \{ name, error: rule \} = checkUsername\(/, screen);
     // Not the raw state: saving what was typed rather than what was checked is
-    // the exact bug both screens were fixed for once already. The id in the
+    // the exact bug two of these were fixed for once already. The id in the
     // middle is deliberately loose — /onboarding resolves its own rather than
     // reading the state, and tests/session-reads.test.ts is where that lives.
     assert.match(source, /saveProfile\(supabase, \w+, \{ username: name \}\)/, screen);
     assert.doesNotMatch(source, /\.trim\(\)\.toLowerCase\(\)/, screen);
+    // The raw input, saved. This is what /profile did, and the shape is short
+    // enough to reappear in a hurry.
+    assert.doesNotMatch(source, /\{ username: newUsername/, screen);
+  }
+});
+
+test("every screen's Enter key goes through the same guard as its button", () => {
+  // /profile's `onKeyDown={(e) => e.key === "Enter" && saveUsername()}` was the
+  // exact line #56 removed from /onboarding, still there.
+  for (const [name, source] of Object.entries(SCREENS)) {
+    assert.doesNotMatch(source, /e\.key === "Enter" && saveUsername\(\)/, name);
   }
 });
