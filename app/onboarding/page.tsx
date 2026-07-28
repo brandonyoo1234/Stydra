@@ -286,14 +286,16 @@ function Onboarding() {
         </div>
 
         <div className="rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <label className="block text-sm font-medium mb-2" style={{ color: S.accent }}>
+          <label htmlFor="onboarding-username" className="block text-sm font-medium mb-2" style={{ color: S.accent }}>
             {t("onboarding.username")}
           </label>
           <div className="flex items-center rounded-2xl overflow-hidden mb-2"
             style={{ background: S.bg, border: `1px solid ${S.border}` }}>
             <span className="px-4 text-sm" style={{ color: S.muted }}>@</span>
             <input
+              id="onboarding-username"
               type="text"
+              autoComplete="username"
               value={username}
               onChange={(e) => { setUsername(e.target.value.toLowerCase()); setError(null); }}
               onKeyDown={(e) => { if (e.key === "Enter") void saveUsername(); }}

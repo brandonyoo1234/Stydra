@@ -62,6 +62,28 @@ export function block(source: string, open: number): string {
   return source.slice(open, blockEnd(source, open));
 }
 
+/**
+ * The index just past the `>` closing the JSX tag opening at `start`.
+ *
+ * Not `/<input[^>]*>/`. That regex stops at the `>` in `onChange={(e) => …}`,
+ * so it hands back a third of the tag and every attribute after the first
+ * handler reads as absent — which is a scan that passes by not looking.
+ */
+export function tagEnd(source: string, start: number): number {
+  let depth = 0;
+  for (let i = start; i < source.length; i++) {
+    const c = source[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(source, i); continue; }
+    if (c === "{") depth++;
+    else if (c === "}") depth--;
+    else if (c === ">" && depth === 0) return i + 1;
+  }
+  return source.length;
+}
+
+/** The opening tag that starts at `start`, `>` inside braces stepped over. */
+export const tag = (source: string, start: number) => source.slice(start, tagEnd(source, start));
+
 /** The index just past the `)` closing the `(` at `open`, quotes stepped over. */
 export function closeParen(source: string, open: number): number {
   let depth = 0;

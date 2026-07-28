@@ -598,8 +598,8 @@ function UploadForm() {
             {mode === "youtube" && (
               <div>
                 <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                  <label className="block text-sm font-medium mb-2" style={{ color: S.accent }}>{t("upload.youtubeLabel")}</label>
-                  <input type="text" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)}
+                  <label htmlFor="upload-youtube-url" className="block text-sm font-medium mb-2" style={{ color: S.accent }}>{t("upload.youtubeLabel")}</label>
+                  <input type="text" id="upload-youtube-url" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)}
                     placeholder={t("upload.youtubePlaceholder")}
                     className="w-full rounded-xl px-4 py-3 text-sm outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />

@@ -539,7 +539,7 @@ export default function SettingsPage() {
 
           <label htmlFor="settings-email" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.emailAddress")}</label>
           <div className="flex gap-2 mb-2">
-            <input type="email" id="settings-email" value={newEmail}
+            <input type="email" id="settings-email" autoComplete="email" value={newEmail}
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
               className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
@@ -556,23 +556,23 @@ export default function SettingsPage() {
           )}
 
           <div className="mt-6 pt-6" style={{ borderTop: `1px solid ${S.border}` }}>
-            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.currentPassword")}</label>
-            <input type="password" value={currentPassword}
+            <label htmlFor="settings-current-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.currentPassword")}</label>
+            <input type="password" id="settings-current-password" autoComplete="current-password" value={currentPassword}
               onChange={(e) => { setCurrentPassword(e.target.value); setPasswordMsg(null); }}
               placeholder={t("settings.currentPasswordPlaceholder")}
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
 
-            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.newPassword")}</label>
-            <input type="password" value={newPassword}
+            <label htmlFor="settings-new-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.newPassword")}</label>
+            <input type="password" id="settings-new-password" autoComplete="new-password" value={newPassword}
               onChange={(e) => { setNewPassword(e.target.value); setPasswordMsg(null); }}
               placeholder={t("settings.newPasswordPlaceholder")}
               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
 
-            <label className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.confirmPassword")}</label>
+            <label htmlFor="settings-confirm-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.confirmPassword")}</label>
             <div className="flex gap-2">
-              <input type="password" value={confirmPassword}
+              <input type="password" id="settings-confirm-password" autoComplete="new-password" value={confirmPassword}
                 onChange={(e) => { setConfirmPassword(e.target.value); setPasswordMsg(null); }}
                 placeholder={t("settings.confirmPasswordPlaceholder")}
                 className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
