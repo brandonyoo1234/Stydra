@@ -112,7 +112,7 @@ const zh: Dictionary = {
       titleStart: "开始",
       titleHighlight: "记住。",
       subtitle:
-        "粘贴你的笔记、一份 PDF 或一节 YouTube 课程，几秒内就能看到抽认卡、测验、学习指南和音频回顾生成。Stydra 会解释你哪里错了并安排你的复习——让它真正在考试时记得住。",
+        "粘贴你的笔记、一份 PDF 或一节 YouTube 课程，几秒内就能看到抽认卡、测验和学习指南生成。Stydra 会解释你哪里错了并安排你的复习——让它真正在考试时记得住。",
       ctaPrimary: "免费开始",
       ctaSecondary: "免费试用——无需账号",
       reassurance: "免费方案 · 无需银行卡 · 首个学习包约 2 分钟",
@@ -144,7 +144,7 @@ const zh: Dictionary = {
       step1Title: "粘贴任何内容",
       step1Desc: "课堂笔记、教科书页面、一份 PDF、一个 YouTube 课程链接。Stydra 全部读取。",
       step2Title: "学习包自动生成",
-      step2Desc: "逐步学习指南、关键概念和 20 张抽认卡——约八秒内生成。",
+      step2Desc: "逐步学习指南、关键概念和整套抽认卡——约八秒内生成。",
       step3Title: "按计划复习",
       step3Desc: "间隔重复会在你即将遗忘前把每张卡重新呈现。每日复习准确告诉你今天该做什么。",
     },

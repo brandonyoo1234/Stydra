@@ -44,9 +44,20 @@ const dictionaries = () =>
 const says = (text: string, n: number) => new RegExp(`(?<!\\d)${n}(?!\\d)`).test(text);
 
 function entry(source: string, key: string): string {
-  const m = new RegExp(`\\b${key}:\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(source);
+  const m = new RegExp(`\\b${key}:\\s*\\n?\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(source);
   assert.ok(m, `${key} is missing`);
   return m[1];
+}
+
+/**
+ * One key out of one namespace: `subtitle` exists under both `hero` and
+ * `finalCta`, and `step2Desc` under both `how` and `scrollStory`, so a bare
+ * search for either reads whichever comes first in the file.
+ */
+function scoped(source: string, ns: string, key: string): string {
+  const i = source.indexOf(`${ns}: {`);
+  assert.ok(i > 0, `the ${ns} block is gone`);
+  return entry(source.slice(i), key);
 }
 
 /** Every bullet the pricing table renders, in English, as one blob. */
@@ -119,6 +130,74 @@ test("the plans the table calls unlimited are unlimited", () => {
   assert.equal(PLAN_PODCAST_QUOTA.free, 0, "maxF3 calls audio recaps exclusive");
   assert.equal(PLAN_PODCAST_QUOTA.pro, 0, "maxF3 calls audio recaps exclusive");
   assert.ok(PLAN_PODCAST_QUOTA.max > 0, "and Max is the plan that has them");
+});
+
+test("the sentences describing one paste name no card count", () => {
+  // "…key concepts and 20 flashcards — generated in about eight seconds" sat in
+  // How It Works, one scroll above a pricing table offering 10 and 25. A number
+  // in copy every plan reads is a number that is wrong for every plan, and this
+  // one had been wrong for all of them since before the table existed.
+  //
+  // Eight is the generation time, spelled out in seven locales and written as a
+  // digit in ja and zh, so it is the one integer these two sentences may carry.
+  for (const [locale, source] of dictionaries()) {
+    for (const [ns, key] of [
+      ["hero", "subtitle"],
+      ["how", "step2Desc"],
+    ] as const) {
+      const claim = scoped(source, ns, key);
+      const numbers = [...claim.matchAll(/(?<!\d)(\d+)(?!\d)/g)].map((m) => m[1]);
+      assert.deepEqual(
+        numbers.filter((n) => n !== "8"),
+        [],
+        `${locale} ${ns}.${key} states a number that has to hold for every plan: ${claim}`,
+      );
+    }
+  }
+});
+
+test("no landing copy outside the pricing table counts flashcards", () => {
+  // English only, and deliberately: en is the source of truth the other eight
+  // are translated from, and a digit-next-to-a-noun rule cannot be written once
+  // for nine languages. It catches the mistake where it is made.
+  //
+  // The two exceptions are labels printed inside the fake app window the page
+  // draws — the same "Review 16 cards" button the real dashboard shows. They
+  // are a picture of the product, not a promise about it, and 16 is a number
+  // out of one imaginary student's queue rather than anything a plan grants.
+  const MOCK_UI = new Set(["toolkit.reviewCards", "scrollStory.reviewCards"]);
+  const p = en.landing as unknown as Record<string, Record<string, unknown>>;
+  const offending: string[] = [];
+  for (const [ns, block] of Object.entries(p)) {
+    if (ns === "pricing" || typeof block !== "object" || block === null) continue;
+    for (const [key, value] of Object.entries(block)) {
+      if (typeof value !== "string" || MOCK_UI.has(`${ns}.${key}`)) continue;
+      if (/\d+[\s-]*(flash)?cards?\b|\bcards?\W+\d+/i.test(value)) offending.push(`${ns}.${key}`);
+    }
+  }
+  assert.deepEqual(offending, [], "a card count belongs in the column that sells it");
+});
+
+test("the paste-to-pack promise contains nothing only Max can do", () => {
+  // The hero says what happens when you paste. Audio recaps are Max-only —
+  // PLAN_PODCAST_QUOTA is 0 on free and 0 on Pro — so listing one among the
+  // things that "build in seconds" is a promise broken within a minute of
+  // signup, for everyone who reads it. The toolkit section is left alone: it
+  // markets the feature rather than putting it in the base flow.
+  assert.equal(PLAN_PODCAST_QUOTA.free, 0, "if recaps become free this test is the one to delete");
+  const flow = [
+    en.landing.hero.subtitle,
+    en.landing.how.step2Desc,
+    en.landing.scrollStory.step2Desc,
+    en.landing.finalCta.subtitle,
+  ];
+  for (const sentence of flow) {
+    assert.equal(
+      /audio|recap|podcast|voice/i.test(sentence),
+      false,
+      `sells a Max-only feature as part of what one paste produces: ${sentence}`,
+    );
+  }
 });
 
 test("friends and the leaderboard are not sold as an upgrade", () => {

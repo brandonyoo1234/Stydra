@@ -118,7 +118,7 @@ const fr: Dictionary = {
       titleStart: "Commencez à ",
       titleHighlight: "retenir.",
       subtitle:
-        "Collez vos notes, un PDF ou un cours YouTube et regardez des cartes, des quiz, un guide de révision et un résumé audio se créer en quelques secondes. Stydra explique vos erreurs et planifie vos révisions — pour que ça reste vraiment le jour de l'examen.",
+        "Collez vos notes, un PDF ou un cours YouTube et regardez des cartes, des quiz et un guide de révision se créer en quelques secondes. Stydra explique vos erreurs et planifie vos révisions — pour que ça reste vraiment le jour de l'examen.",
       ctaPrimary: "Commencer gratuitement",
       ctaSecondary: "Essayer gratuitement — sans compte",
       reassurance: "Plan gratuit · Sans carte · Premier pack en ~2 minutes",
@@ -150,7 +150,7 @@ const fr: Dictionary = {
       step1Title: "Collez n'importe quoi",
       step1Desc: "Notes de cours, pages de manuel, un PDF, un lien de cours YouTube. Stydra lit tout.",
       step2Title: "Votre pack se crée tout seul",
-      step2Desc: "Un guide de révision étape par étape, des concepts clés et 20 cartes — générés en huit secondes environ.",
+      step2Desc: "Un guide de révision étape par étape, des concepts clés et un jeu complet de cartes — générés en huit secondes environ.",
       step3Title: "Révisez selon le planning",
       step3Desc: "La répétition espacée fait revenir chaque carte juste avant que vous l'oubliiez. La révision quotidienne vous dit exactement quoi réviser.",
     },

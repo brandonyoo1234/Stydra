@@ -118,7 +118,7 @@ const es: Dictionary = {
       titleStart: "Empieza a ",
       titleHighlight: "recordar.",
       subtitle:
-        "Pega tus apuntes, un PDF o una clase de YouTube y observa cómo se crean tarjetas, cuestionarios, una guía de estudio y un resumen en audio en segundos. Stydra explica en qué te equivocas y programa tus repasos, para que de verdad se te quede para el examen.",
+        "Pega tus apuntes, un PDF o una clase de YouTube y observa cómo se crean tarjetas, cuestionarios y una guía de estudio en segundos. Stydra explica en qué te equivocas y programa tus repasos, para que de verdad se te quede para el examen.",
       ctaPrimary: "Empezar gratis",
       ctaSecondary: "Pruébalo gratis — sin cuenta",
       reassurance: "Plan gratis · Sin tarjeta · Primer pack en ~2 minutos",
@@ -150,7 +150,7 @@ const es: Dictionary = {
       step1Title: "Pega cualquier cosa",
       step1Desc: "Apuntes de clase, páginas de un libro, un PDF, un enlace de una clase de YouTube. Stydra lo lee todo.",
       step2Title: "Tu pack se crea solo",
-      step2Desc: "Una guía de estudio paso a paso, conceptos clave y 20 tarjetas — generados en unos ocho segundos.",
+      step2Desc: "Una guía de estudio paso a paso, conceptos clave y un set completo de tarjetas — generados en unos ocho segundos.",
       step3Title: "Repasa según el calendario",
       step3Desc: "La repetición espaciada te devuelve cada tarjeta justo antes de que la olvides. El repaso diario te dice exactamente qué toca.",
     },

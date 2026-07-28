@@ -148,7 +148,7 @@ const en = {
       titleStart: "Start ",
       titleHighlight: "remembering.",
       subtitle:
-        "Paste your notes, a PDF or a YouTube lecture and watch flashcards, quizzes, a study guide and an audio recap build in seconds. Stydra explains what you get wrong and schedules your reviews — so it actually sticks for the exam.",
+        "Paste your notes, a PDF or a YouTube lecture and watch flashcards, quizzes and a study guide build in seconds. Stydra explains what you get wrong and schedules your reviews — so it actually sticks for the exam.",
       ctaPrimary: "Start free",
       ctaSecondary: "Try it free — no account",
       reassurance: "Free plan · No card required · First pack in ~2 minutes",
@@ -180,7 +180,7 @@ const en = {
       step1Title: "Paste anything",
       step1Desc: "Lecture notes, textbook pages, a PDF, a YouTube lecture link. Stydra reads it all.",
       step2Title: "Your pack builds itself",
-      step2Desc: "A step-by-step study guide, key concepts and 20 flashcards — generated in about eight seconds.",
+      step2Desc: "A step-by-step study guide, key concepts and a full set of flashcards — generated in about eight seconds.",
       step3Title: "Review on schedule",
       step3Desc: "Spaced repetition resurfaces each card right before you'd forget it. Daily review tells you exactly what's due.",
     },

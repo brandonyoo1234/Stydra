@@ -118,7 +118,7 @@ const de: Dictionary = {
       titleStart: "Fang an zu ",
       titleHighlight: "behalten.",
       subtitle:
-        "Füge deine Notizen, ein PDF oder eine YouTube-Vorlesung ein und sieh zu, wie in Sekunden Karteikarten, Quizze, ein Lernleitfaden und eine Audio-Zusammenfassung entstehen. Stydra erklärt deine Fehler und plant deine Wiederholungen — damit es für die Prüfung wirklich sitzt.",
+        "Füge deine Notizen, ein PDF oder eine YouTube-Vorlesung ein und sieh zu, wie in Sekunden Karteikarten, Quizze und ein Lernleitfaden entstehen. Stydra erklärt deine Fehler und plant deine Wiederholungen — damit es für die Prüfung wirklich sitzt.",
       ctaPrimary: "Kostenlos starten",
       ctaSecondary: "Kostenlos testen — ohne Konto",
       reassurance: "Kostenloser Plan · Keine Karte nötig · Erstes Paket in ~2 Minuten",
@@ -150,7 +150,7 @@ const de: Dictionary = {
       step1Title: "Füge alles ein",
       step1Desc: "Vorlesungsnotizen, Buchseiten, ein PDF, ein YouTube-Vorlesungslink. Stydra liest alles.",
       step2Title: "Dein Paket baut sich selbst",
-      step2Desc: "Ein Schritt-für-Schritt-Lernleitfaden, Schlüsselkonzepte und 20 Karteikarten — in etwa acht Sekunden generiert.",
+      step2Desc: "Ein Schritt-für-Schritt-Lernleitfaden, Schlüsselkonzepte und ein kompletter Kartensatz — in etwa acht Sekunden generiert.",
       step3Title: "Wiederhole nach Plan",
       step3Desc: "Verteiltes Wiederholen bringt jede Karte genau dann zurück, bevor du sie vergisst. Die tägliche Wiederholung sagt dir genau, was ansteht.",
     },

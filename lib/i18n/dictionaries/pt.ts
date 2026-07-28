@@ -118,7 +118,7 @@ const pt: Dictionary = {
       titleStart: "Comece a ",
       titleHighlight: "lembrar.",
       subtitle:
-        "Cole suas anotações, um PDF ou uma aula do YouTube e veja flashcards, quizzes, um guia de estudo e um resumo em áudio surgirem em segundos. O Stydra explica onde você erra e agenda suas revisões — para realmente fixar na prova.",
+        "Cole suas anotações, um PDF ou uma aula do YouTube e veja flashcards, quizzes e um guia de estudo surgirem em segundos. O Stydra explica onde você erra e agenda suas revisões — para realmente fixar na prova.",
       ctaPrimary: "Começar grátis",
       ctaSecondary: "Teste grátis — sem conta",
       reassurance: "Plano grátis · Sem cartão · Primeiro pacote em ~2 minutos",
@@ -150,7 +150,7 @@ const pt: Dictionary = {
       step1Title: "Cole qualquer coisa",
       step1Desc: "Anotações de aula, páginas de livro, um PDF, um link de aula do YouTube. O Stydra lê tudo.",
       step2Title: "Seu pacote se cria sozinho",
-      step2Desc: "Um guia de estudo passo a passo, conceitos-chave e 20 flashcards — gerados em cerca de oito segundos.",
+      step2Desc: "Um guia de estudo passo a passo, conceitos-chave e um conjunto completo de flashcards — gerados em cerca de oito segundos.",
       step3Title: "Revise conforme o cronograma",
       step3Desc: "A repetição espaçada traz cada card de volta bem antes de você esquecer. A revisão diária diz exatamente o que revisar.",
     },
