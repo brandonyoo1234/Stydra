@@ -26,10 +26,12 @@ import { join } from "node:path";
 import {
   fetchWithDeadline,
   raceDeadline,
+  readWithStallDeadline,
   RequestTimeoutError,
   REQUEST_DEADLINE_MS,
   AI_REQUEST_DEADLINE_MS,
   UPLOAD_DEADLINE_MS,
+  STREAM_STALL_MS,
 } from "../lib/fetch-deadline";
 import { userMessage } from "../lib/user-error";
 import { withoutComments } from "./strip-comments";
@@ -93,6 +95,35 @@ function silentFetch(): typeof fetch {
         reject(new DOMException("The operation was aborted.", "AbortError"));
       });
     })) as typeof fetch;
+}
+
+/** A reader standing in for a response body: `reads` are handed back in order,
+ *  each after the gap it names, and a `null` stands for the socket that
+ *  delivered its headers and then stopped existing.
+ *
+ *  That last one answers after two seconds rather than never, for the same
+ *  reason `silentFetch` does. If the clock is ever taken off `read()`, a stub
+ *  that truly never settles hangs the whole run — and a suite that hangs reads
+ *  as broken tooling rather than as the bug it is catching. Answering late
+ *  makes the assertion fail instead, which is a sentence somebody can act on. */
+function stubReader(reads: ({ gap: number; value: string } | null)[]) {
+  const state = { cancelled: 0, at: 0 };
+  const reader = {
+    read: () =>
+      new Promise<ReadableStreamReadResult<string>>((resolve) => {
+        const next = reads[state.at++];
+        if (!next) {
+          setTimeout(() => resolve({ done: true, value: undefined }), 2_000);
+          return;
+        }
+        setTimeout(() => resolve({ done: false, value: next.value }), next.gap);
+      }),
+    cancel: () => {
+      state.cancelled++;
+      return Promise.resolve();
+    },
+  } as unknown as ReadableStreamDefaultReader<string>;
+  return { reader, state };
 }
 
 async function withFetch<T>(stub: typeof fetch, run: () => Promise<T>): Promise<T> {
@@ -257,6 +288,93 @@ test("a transcript provider that goes quiet doesn't take the two behind it", () 
   );
 });
 
+// ── The body, after the headers ────────────────────────────────────────────
+
+test("a stream that goes quiet is given up on and let go of", async () => {
+  // The request deadline stops at the response on purpose — for the two routes
+  // that stream a pack the body IS the wait. Which left the hole open exactly
+  // where the student spends the most time: half a pack on screen, four more
+  // cards apparently coming, and nothing behind the connection any more.
+  const { reader, state } = stubReader([null]);
+  const { err } = await withTimerLog(() =>
+    readWithStallDeadline(reader, 0, "That took too long."));
+
+  assert.ok(err instanceof RequestTimeoutError, `expected a stall, got ${String(err)}`);
+  assert.equal(userMessage(err, "fallback"), "That took too long.");
+  assert.equal(
+    state.cancelled, 1,
+    "the stream was abandoned but never cancelled, so the socket is still open",
+  );
+});
+
+test("a stream still arriving is never cut off for being slow", async () => {
+  // The whole reason this is per-chunk and not per-stream. Six gaps of 40ms run
+  // well past a 150ms budget in total, and not one of them is a stall.
+  const gaps = Array.from({ length: 6 }, () => ({ gap: 40, value: "x" }));
+  const { reader } = stubReader(gaps);
+  for (let i = 0; i < gaps.length; i++) {
+    const chunk = await readWithStallDeadline(reader, 150);
+    assert.equal(chunk.value, "x", `chunk ${i} was cut off by a clock that should have reset`);
+  }
+});
+
+test("a chunk that arrives in time comes back untouched", async () => {
+  const { reader, state } = stubReader([{ gap: 0, value: "{\"q\":1}" }]);
+  const chunk = await readWithStallDeadline(reader, 400);
+
+  assert.deepEqual(chunk, { done: false, value: "{\"q\":1}" });
+  assert.equal(state.cancelled, 0, "a healthy stream was cancelled under it");
+});
+
+test("a stream that fails on its own is not reported as a stall", async () => {
+  const boom = new TypeError("network error");
+  let cancelled = 0;
+  const reader = {
+    read: () => Promise.reject(boom),
+    cancel: () => {
+      cancelled++;
+      return Promise.resolve();
+    },
+  } as unknown as ReadableStreamDefaultReader<string>;
+  const { err } = await withTimerLog(() => readWithStallDeadline(reader, 400));
+
+  assert.equal(err, boom, "a dead connection was relabelled as a deadline we set");
+  assert.equal(
+    cancelled, 0,
+    "a stream that reported its own failure was cancelled on top of it",
+  );
+});
+
+test("a chunk that arrives doesn't leave its timer behind", async () => {
+  // One timer per chunk, and a pack is hundreds of chunks. Uncancelled, that is
+  // a minute of held event loop per chunk — on the server, a function that
+  // cannot exit long after it answered. Small delay so a broken cancel ends
+  // this run rather than hanging it.
+  const { reader } = stubReader([{ gap: 0, value: "x" }]);
+  const { cleared } = await withTimerLog(() => readWithStallDeadline(reader, 400));
+
+  assert.equal(cleared, 1, "the stall timer outlives the chunk it was guarding");
+});
+
+test("a stall budget names itself when the caller doesn't", async () => {
+  const { reader } = stubReader([{ gap: 0, value: "x" }]);
+  const { delays } = await withTimerLog(() => readWithStallDeadline(reader));
+
+  // The zero is the stub's own gap timer, armed before the deadline's.
+  assert.deepEqual(delays.filter((d) => d !== 0), [STREAM_STALL_MS]);
+  assert.ok(
+    STREAM_STALL_MS < AI_REQUEST_DEADLINE_MS,
+    "a stream may go quiet for longer than the whole request is allowed to take",
+  );
+  // The other end of the same choice. Anthropic's first token can be seconds
+  // away and its keepalives are not instant; a budget in that range would cut
+  // off healthy generations, which is a worse bug than the one this fixes.
+  assert.ok(
+    STREAM_STALL_MS >= 10_000,
+    "a slow first token or a keepalive gap now reads as a dead stream",
+  );
+});
+
 // ── The sweep ──────────────────────────────────────────────────────────────
 
 test("nothing calls fetch without a deadline", async () => {
@@ -276,6 +394,29 @@ test("nothing calls fetch without a deadline", async () => {
     offenders, [],
     "these wait forever on a request that may never be answered — use fetchWithDeadline",
   );
+});
+
+test("every stream in the app is read on a clock", async () => {
+  // Four places read a body a chunk at a time: the two screens that watch a
+  // pack appear, and the two routes that relay it from the provider. All four
+  // had the same forever-pending `read()`, and on the server side that one is
+  // worse — a function that cannot exit is billed until the platform kills it.
+  const offenders: string[] = [];
+  let readers = 0;
+
+  for (const [rel, code] of sources(["app", "components", "lib"])) {
+    if (rel === "lib/fetch-deadline.ts") continue; // the helper, which owns the one call
+    const bare = withoutComments(code);
+    if (!bare.includes("getReader()")) continue;
+    readers++;
+    if (/\.read\s*\(\s*\)/.test(bare)) offenders.push(rel);
+  }
+
+  assert.deepEqual(
+    offenders, [],
+    "these hang on a stream that stopped arriving — use readWithStallDeadline",
+  );
+  assert.equal(readers, 4, "a stream reader was added or removed without a decision here");
 });
 
 test("every request in the app is on a budget somebody chose", async () => {

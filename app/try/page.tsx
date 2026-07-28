@@ -20,7 +20,11 @@ import { savePendingPack, clearPendingPack } from "@/lib/pending-pack";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
-import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import {
+  fetchWithDeadline,
+  readWithStallDeadline,
+  AI_REQUEST_DEADLINE_MS,
+} from "@/lib/fetch-deadline";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { demoNotesHint, TRY_MIN_CHARS } from "@/lib/demo-limits";
@@ -202,7 +206,11 @@ export default function TryPage() {
       const decoder = new TextDecoder();
       const items = createJsonObjectStream(handleItem);
       for (;;) {
-        const { done: streamDone, value } = await reader.read();
+        const { done: streamDone, value } = await readWithStallDeadline(
+          reader,
+          undefined,
+          t("common.timedOut"),
+        );
         if (streamDone) break;
         items.push(decoder.decode(value, { stream: true }));
       }

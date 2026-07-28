@@ -29,6 +29,7 @@ import {
   PER_IP_PER_DAY,
 } from "@/lib/anon-quota";
 import { TRY_MAX_CHARS, TRY_MIN_CHARS } from "@/lib/demo-limits";
+import { readWithStallDeadline } from "@/lib/fetch-deadline";
 
 const DEMO_SYSTEM = `You are an elite study coach. From the student's source material, produce a SHORT demo study pack: a title and exactly 6 flashcards.
 
@@ -188,7 +189,9 @@ export async function POST(request: Request) {
         let sseBuf = "";
         try {
           for (;;) {
-            const { done, value } = await upstream.read();
+            // A provider that goes quiet after handing over its headers is the
+            // one hang `until: "headers"` above deliberately doesn't cover.
+            const { done, value } = await readWithStallDeadline(upstream);
             if (done) break;
             sseBuf += decoder.decode(value, { stream: true });
             const lines = sseBuf.split("\n");

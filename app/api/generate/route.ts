@@ -11,6 +11,7 @@ import {
   AI_GENERATE_DEADLINE_MS,
 } from "@/lib/ai-error";
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
+import { readWithStallDeadline } from "@/lib/fetch-deadline";
 import { displayText } from "@/lib/model-json";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
@@ -161,7 +162,9 @@ export async function POST(request: Request) {
           let emitted = false;
           try {
             for (;;) {
-              const { done, value } = await upstream.read();
+              // A provider that goes quiet after handing over its headers is the
+              // one hang `until: "headers"` above deliberately doesn't cover.
+              const { done, value } = await readWithStallDeadline(upstream);
               if (done) break;
               sseBuf += decoder.decode(value, { stream: true });
               // Anthropic SSE: each event is "event: ...\ndata: {...}\n\n".

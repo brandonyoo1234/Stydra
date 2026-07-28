@@ -12,7 +12,12 @@ import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { formatMb, overUploadLimit } from "@/lib/upload-limits";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
-import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
+import {
+  fetchWithDeadline,
+  readWithStallDeadline,
+  AI_REQUEST_DEADLINE_MS,
+  UPLOAD_DEADLINE_MS,
+} from "@/lib/fetch-deadline";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { readPlan } from "@/lib/profile";
@@ -361,7 +366,11 @@ function UploadForm() {
       const decoder = new TextDecoder();
       const items = createJsonObjectStream(handleItem);
       for (;;) {
-        const { done, value } = await reader.read();
+        const { done, value } = await readWithStallDeadline(
+          reader,
+          undefined,
+          t("common.timedOut"),
+        );
         if (done) break;
         items.push(decoder.decode(value, { stream: true }));
       }

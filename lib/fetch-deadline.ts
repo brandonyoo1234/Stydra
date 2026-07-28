@@ -60,6 +60,16 @@ export const AI_REQUEST_DEADLINE_MS = 150_000;
 export const UPLOAD_DEADLINE_MS = 300_000;
 
 /**
+ * The longest a stream may go quiet before it counts as dead.
+ *
+ * Between-chunk gaps on a healthy generation are fractions of a second, and
+ * Anthropic sends keepalive pings through the silences that aren't. A full
+ * minute of nothing is not a slow model; it is a connection that ended without
+ * saying so.
+ */
+export const STREAM_STALL_MS = 60_000;
+
+/**
  * `fetch` that gives up instead of waiting forever.
  *
  * The deadline covers reaching the response, not reading it. That is what a
@@ -119,4 +129,42 @@ export function raceDeadline<T>(
       timer = setTimeout(() => reject(new RequestTimeoutError(message)), ms);
     }),
   ]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * `reader.read()` with a clock on it, reset by every chunk that arrives.
+ *
+ * The deadline on the request above deliberately stops at the response, not the
+ * body, because for the two routes that stream a pack the body IS the wait and
+ * capping it would cut off a generation mid-write. That leaves the gap open
+ * exactly where the student spends the most time: once headers are in, nothing
+ * bounds `read()` either, so a connection that dies mid-pack leaves the same
+ * spinner turning that the request deadline exists to end.
+ *
+ * A per-chunk deadline is what closes it without reintroducing the problem. A
+ * slow but living stream keeps resetting the clock and is never touched; only
+ * silence runs it out. Both ends of the pipe need this — the browser reading
+ * our route, and our route reading the provider — so it lives here rather than
+ * in either one.
+ *
+ * The reader is cancelled on the way out. Without that, the socket stays open
+ * and the read stays pending for as long as the tab or the function lives,
+ * which on the server is the thing being prevented.
+ */
+export async function readWithStallDeadline<T>(
+  reader: ReadableStreamDefaultReader<T>,
+  ms: number = STREAM_STALL_MS,
+  message?: string,
+): Promise<ReadableStreamReadResult<T>> {
+  try {
+    return await raceDeadline(reader.read(), ms, message);
+  } catch (err) {
+    if (err instanceof RequestTimeoutError) {
+      // The abandoned read settles with `done` once this lands, so the promise
+      // raceDeadline lost to goes away quietly. A cancel that itself fails has
+      // nothing left to tell us: the stream is being thrown away either way.
+      void reader.cancel().catch(() => {});
+    }
+    throw err;
+  }
 }
