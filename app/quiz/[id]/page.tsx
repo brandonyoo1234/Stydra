@@ -384,7 +384,7 @@ function QuizScreen({ id }: { id: string }) {
                 when the whole app was one theme and a green panel in the four
                 themes that are not green. */}
             {selected !== null && selected !== questions[current].correct && (
-              <div className="mb-4 rounded-2xl p-5" style={{ background: "#1A0A0A", border: "1px solid #F87171" }}>
+              <div className="mb-4 rounded-2xl p-5" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 {loadingExplanation ? (
                   <div className="flex items-center gap-3">
                     <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent shrink-0"

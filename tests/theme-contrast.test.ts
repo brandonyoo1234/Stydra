@@ -392,3 +392,57 @@ test("the bottom nav says which tab is the page you are on", () => {
   // landmarks are one landmark as far as a rotor is concerned.
   assert.match(nav, /<nav aria-label=\{t\("nav\.sections"\)\}/);
 });
+
+/**
+ * A near-black `background:` written as a literal hex is one theme's page
+ * colour, copied by hand into a component that five themes render.
+ *
+ * There were four: the Hard and Medium buttons in the review session (#1A0A0A,
+ * #1A1000), the wrong-answer panel in the quiz (#1A0A0A) and the streak notice
+ * on the profile (#1A0F00). Each is a tint — a red or amber wash over the page
+ * — and each had the wash baked into a single frozen black. On ember, whose
+ * page is warm brown, the review's Hard button was a cold red-black tile beside
+ * an Easy button that tinted correctly; on arctic and ocean, both were warm
+ * against a blue-black page. Nothing was unreadable, so nothing complained.
+ *
+ * The fix each time is the idiom the rest of the app already uses:
+ * `color-mix(in srgb, <hue> 12%, var(--bg))`, which is the same wash computed
+ * against whatever page it lands on. This test is what keeps the next one from
+ * being typed as a hex.
+ *
+ * Bright literals are left alone deliberately — a solid #F87171 delete button
+ * and the #38BDF8 live dot are one colour on purpose, not a surface standing in
+ * for the page.
+ */
+test("no component hardcodes a theme's page colour", () => {
+  // Roughly the luminance of the lightest theme's `--surface`; anything at or
+  // below it is a dark surface rather than a colour of its own.
+  const SURFACE_MAX = Math.max(...themeNames.map((n) => luminance(THEMES[n].surface)));
+  const frozen: string[] = [];
+  for (const [rel, raw] of sources()) {
+    // The one file that has to hold its own palette, for the reason above.
+    if (rel === "app/global-error.tsx") continue;
+    for (const m of withoutComments(raw).matchAll(/background: "(#[0-9A-Fa-f]{6})"/g)) {
+      if (luminance(m[1]) <= SURFACE_MAX) frozen.push(`${rel}: ${m[1]}`);
+    }
+  }
+  assert.deepEqual(frozen, [], "use color-mix(in srgb, <hue> 12%, var(--bg)) so it follows the theme");
+});
+
+test("the tinted buttons stay readable on every theme", () => {
+  // The washes replacing those literals are computed per theme now, so the
+  // ratio is too. `text-sm font-semibold` is normal-size text: 4.5:1.
+  for (const [label, hue] of [
+    ["danger", "#F87171"],
+    ["warning", "#F59E0B"],
+  ] as const) {
+    for (const name of themeNames) {
+      const bg = mix(hue, THEMES[name].bg, 0.12);
+      const ratio = contrast(hue, bg);
+      assert.ok(
+        ratio >= 4.5,
+        `${label} text on its own 12% wash is ${ratio.toFixed(2)}:1 in ${name}`,
+      );
+    }
+  }
+});

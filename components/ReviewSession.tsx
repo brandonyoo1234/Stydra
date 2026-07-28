@@ -226,11 +226,11 @@ export function ReviewSession({
         {flipped ? (
           <div className="flex gap-3">
             <button onClick={() => rate("hard")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
-              style={{ background: "#1A0A0A", border: "1px solid #F87171", color: "#F87171" }}>
+              style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
               {t("review.hard")} <span className="text-xs">1</span>
             </button>
             <button onClick={() => rate("medium")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
-              style={{ background: "#1A1000", border: "1px solid #F59E0B", color: "#F59E0B" }}>
+              style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>
               {t("review.medium")} <span className="text-xs">2</span>
             </button>
             <button onClick={() => rate("easy")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"

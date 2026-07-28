@@ -357,7 +357,7 @@ export default function ProfilePage() {
                 </div>
                 {streak > 0 && (
                   <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
-                    style={{ background: "#1A0F00", border: "1px solid #F59E0B", color: "#F59E0B" }}>
+                    style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>
                     {t("profile.dayStreakBadge", { count: streak })}
                   </div>
                 )}
