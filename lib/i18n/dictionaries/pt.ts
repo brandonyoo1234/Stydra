@@ -293,6 +293,9 @@ const pt: Dictionary = {
     agree: "Ao criar a conta, você concorda com nossos {terms} e nossa {privacy}.",
     termsOfService: "Termos de Serviço",
     privacyPolicy: "Política de Privacidade",
+    errSamePassword: "Essa é a senha que você já tem. Escolha outra.",
+    errReauthNeeded: "Por segurança, entre novamente antes de alterar isso.",
+    errSignedOut: "Sua sessão terminou. Entre de novo para fazer essa alteração.",
   },
   upload: {
     switchToMax: "Mudar para Max — proporcional",
@@ -580,6 +583,7 @@ const pt: Dictionary = {
     notifications: "Notificações",
     studyReminders: "Lembretes de estudo",
     studyRemindersHint: "Um e-mail diário quando você tiver cards pendentes — o empurrão que mantém sua sequência viva.",
+    remindersFailed: "Não foi guardado — a tua definição de lembretes não mudou. Verifica a ligação e tenta de novo.",
     subscription: "Assinatura",
     freePlan: "Plano Grátis",
     proPlan: "Plano Pro",

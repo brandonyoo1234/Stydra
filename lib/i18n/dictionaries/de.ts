@@ -293,6 +293,9 @@ const de: Dictionary = {
     agree: "Mit der Registrierung akzeptierst du unsere {terms} und unsere {privacy}.",
     termsOfService: "Nutzungsbedingungen",
     privacyPolicy: "Datenschutzerklärung",
+    errSamePassword: "Das ist das Passwort, das du schon hast. Wähl ein anderes.",
+    errReauthNeeded: "Aus Sicherheitsgründen: melde dich neu an, bevor du das änderst.",
+    errSignedOut: "Du wurdest abgemeldet. Melde dich neu an, um das zu ändern.",
   },
   upload: {
     switchToMax: "Zu Max wechseln — anteilig",
@@ -580,6 +583,7 @@ const de: Dictionary = {
     notifications: "Benachrichtigungen",
     studyReminders: "Lernerinnerungen",
     studyRemindersHint: "Eine tägliche E-Mail, wenn Karten fällig sind — der Schubs, der deine Serie am Leben hält.",
+    remindersFailed: "Das wurde nicht gespeichert — deine Erinnerungs-Einstellung ist unverändert. Prüf deine Verbindung und versuch es erneut.",
     subscription: "Abonnement",
     freePlan: "Kostenloser Plan",
     proPlan: "Pro-Plan",

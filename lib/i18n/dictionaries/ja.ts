@@ -293,6 +293,9 @@ const ja: Dictionary = {
     agree: "登録することで、あなたは当社の{terms}および{privacy}に同意したことになります。",
     termsOfService: "利用規約",
     privacyPolicy: "プライバシーポリシー",
+    errSamePassword: "今と同じパスワードです。別のものにしてください。",
+    errReauthNeeded: "安全のため、変更する前にもう一度サインインしてください。",
+    errSignedOut: "サインアウトされました。変更するにはもう一度サインインしてください。",
   },
   upload: {
     switchToMax: "Max に切り替え — 日割り計算",
@@ -580,6 +583,7 @@ const ja: Dictionary = {
     notifications: "通知",
     studyReminders: "学習リマインダー",
     studyRemindersHint: "カードの期限が来たら毎日メール——連続記録を生かし続ける後押し。",
+    remindersFailed: "保存できませんでした — リマインダーの設定は変わっていません。通信状況を確認してもう一度お試しください。",
     subscription: "サブスクリプション",
     freePlan: "無料プラン",
     proPlan: "Pro プラン",

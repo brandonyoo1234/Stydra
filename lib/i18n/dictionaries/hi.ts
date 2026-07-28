@@ -293,6 +293,9 @@ const hi: Dictionary = {
     agree: "साइन अप करके, आप हमारी {terms} और हमारी {privacy} से सहमत होते हैं।",
     termsOfService: "सेवा की शर्तें",
     privacyPolicy: "गोपनीयता नीति",
+    errSamePassword: "यह वही पासवर्ड है जो पहले से है। कोई दूसरा चुनें।",
+    errReauthNeeded: "सुरक्षा के लिए, इसे बदलने से पहले दोबारा साइन इन करें।",
+    errSignedOut: "आप साइन आउट हो गए हैं। वह बदलाव करने के लिए दोबारा साइन इन करें।",
   },
   upload: {
     switchToMax: "Max पर स्विच करें — आनुपातिक",
@@ -580,6 +583,7 @@ const hi: Dictionary = {
     notifications: "सूचनाएँ",
     studyReminders: "अध्ययन अनुस्मारक",
     studyRemindersHint: "जब आपके कार्ड बकाया हों तो एक दैनिक ईमेल — वह प्रेरणा जो आपकी स्ट्रीक ज़िंदा रखती है।",
+    remindersFailed: "यह सेव नहीं हुआ — आपकी रिमाइंडर सेटिंग वैसी ही है। कनेक्शन जाँचकर दोबारा कोशिश करें।",
     subscription: "सदस्यता",
     freePlan: "मुफ़्त प्लान",
     proPlan: "Pro प्लान",

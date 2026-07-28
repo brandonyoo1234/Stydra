@@ -11,6 +11,7 @@ import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
 import { useSingleFlight } from "@/lib/single-flight";
+import { authErrorMessage } from "@/lib/auth-errors";
 
 
 
@@ -44,6 +45,7 @@ export default function SettingsPage() {
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [savingReminders, setSavingReminders] = useState(false);
+  const [remindersMsg, setRemindersMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -76,13 +78,17 @@ export default function SettingsPage() {
     // a mount-only load while satisfying the exhaustive-deps check.
   }, [router]);
 
-  async function updateEmail() {
+  async function runUpdateEmail() {
     if (!newEmail || newEmail === email) return;
     setSavingEmail(true);
     setEmailMsg(null);
     const { error } = await supabase.auth.updateUser({ email: newEmail });
     if (error) {
-      setEmailMsg({ type: "error", text: error.message });
+      // `error.message` is Supabase's, written for whoever integrated it and
+      // English on a page that ships in nine languages. authErrorMessage turns
+      // the stable code into one of ours, and keeps the real text for us.
+      console.error("[settings] email change failed:", error);
+      setEmailMsg({ type: "error", text: authErrorMessage(error, t) });
     } else {
       setEmailMsg({ type: "success", text: t("settings.emailConfirmSent") });
     }
@@ -94,15 +100,23 @@ export default function SettingsPage() {
     // Optimistic: flip immediately, revert on failure so the switch never lies.
     setRemindersEnabled(next);
     setSavingReminders(true);
+    setRemindersMsg(null);
     // Update-only would report success and save nothing when the profile row
     // isn't there yet — so the switch would read "off" while the emails kept
     // arriving, which is the one thing an unsubscribe control must never do.
     const { error } = await saveProfile(supabase, userId, { reminders_enabled: next });
-    if (error) setRemindersEnabled(!next);
+    if (error) {
+      // The switch snapping back on its own looks like a bug in the switch. It
+      // matters most in the off direction: someone unsubscribing watches the
+      // control refuse them and has no idea the emails are still coming.
+      console.error("[settings] reminder preference not saved:", error);
+      setRemindersEnabled(!next);
+      setRemindersMsg(t("settings.remindersFailed"));
+    }
     setSavingReminders(false);
   }
 
-  async function updatePassword() {
+  async function runUpdatePassword() {
     if (!currentPassword) { setPasswordMsg({ type: "error", text: t("settings.enterCurrentPassword") }); return; }
     if (!newPassword) { setPasswordMsg({ type: "error", text: t("settings.enterNewPassword") }); return; }
     if (newPassword !== confirmPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordsNoMatch") }); return; }
@@ -118,14 +132,23 @@ export default function SettingsPage() {
     });
 
     if (signInError) {
-      setPasswordMsg({ type: "error", text: t("settings.currentPasswordWrong") });
+      // Every failure here used to read as "wrong password", including the rate
+      // limit — so someone who mistyped twice was then told their correct
+      // password was wrong, and went off to reset a password that was fine.
+      console.error("[settings] current-password check failed:", signInError);
+      const wrong = signInError.code === "invalid_credentials";
+      setPasswordMsg({
+        type: "error",
+        text: wrong ? t("settings.currentPasswordWrong") : authErrorMessage(signInError, t),
+      });
       setSavingPassword(false);
       return;
     }
 
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) {
-      setPasswordMsg({ type: "error", text: error.message });
+      console.error("[settings] password change failed:", error);
+      setPasswordMsg({ type: "error", text: authErrorMessage(error, t) });
     } else {
       setPasswordMsg({ type: "success", text: t("settings.passwordUpdated") });
       setNewPassword("");
@@ -135,20 +158,21 @@ export default function SettingsPage() {
     setSavingPassword(false);
   }
 
-  async function forgotPassword() {
+  async function runForgotPassword() {
     if (!email) return;
     setPasswordMsg(null);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/settings`,
     });
     if (error) {
-      setPasswordMsg({ type: "error", text: error.message });
+      console.error("[settings] reset email failed:", error);
+      setPasswordMsg({ type: "error", text: authErrorMessage(error, t) });
     } else {
       setPasswordMsg({ type: "success", text: t("settings.resetEmailSent", { email }) });
     }
   }
 
-  async function updateUsername() {
+  async function runUpdateUsername() {
     // Check and save the same string — the length and charset rules used to run
     // against the raw input while the trimmed one was what got written.
     const name = newUsername.trim();
@@ -213,6 +237,15 @@ export default function SettingsPage() {
       setAvatarMsg(t("settings.avatarFailed"));
     }
   }
+
+  // One at a time — see lib/single-flight.ts. `savingEmail` and friends are
+  // state, so they only disable the button a render after the click; the reset
+  // link had no guard at all, and two of those spends the per-address email
+  // limit on the same message.
+  const updateEmail = useSingleFlight(runUpdateEmail);
+  const updatePassword = useSingleFlight(runUpdatePassword);
+  const forgotPassword = useSingleFlight(runForgotPassword);
+  const updateUsername = useSingleFlight(runUpdateUsername);
 
   // One at a time — see lib/single-flight.ts. Nothing here is idempotent: a
   // second press writes a second copy of the leaving reason, and races the
@@ -318,7 +351,7 @@ export default function SettingsPage() {
                 className="flex-1 py-2.5 pr-3 text-sm bg-transparent outline-none"
                 style={{ color: S.text }} />
             </div>
-            <button onClick={updateUsername} disabled={savingUsername || newUsername === username}
+            <button onClick={() => void updateUsername()} disabled={savingUsername || newUsername === username}
               className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {savingUsername ? t("settings.saving") : t("settings.save")}
@@ -341,7 +374,7 @@ export default function SettingsPage() {
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
               className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
-            <button onClick={updateEmail} disabled={savingEmail || newEmail === email}
+            <button onClick={() => void updateEmail()} disabled={savingEmail || newEmail === email}
               className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {savingEmail ? t("settings.saving") : t("settings.update")}
@@ -375,14 +408,14 @@ export default function SettingsPage() {
                 placeholder={t("settings.confirmPasswordPlaceholder")}
                 className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
-              <button onClick={updatePassword} disabled={savingPassword || !newPassword || !currentPassword}
+              <button onClick={() => void updatePassword()} disabled={savingPassword || !newPassword || !currentPassword}
                 className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                 {savingPassword ? t("settings.saving") : t("settings.update")}
               </button>
             </div>
 
-            <button onClick={forgotPassword}
+            <button onClick={() => void forgotPassword()}
               className="mt-3 text-xs transition hover:underline"
               style={{ color: S.muted }}>
               {t("settings.forgotLink")}
@@ -405,9 +438,12 @@ export default function SettingsPage() {
               <p className="text-sm mt-0.5" style={{ color: S.muted }}>
                 {t("settings.studyRemindersHint")}
               </p>
+              {remindersMsg && (
+                <p role="alert" className="text-sm mt-1.5" style={{ color: "#F87171" }}>{remindersMsg}</p>
+              )}
             </div>
             <button
-              onClick={toggleReminders}
+              onClick={() => void toggleReminders()}
               disabled={savingReminders}
               role="switch"
               aria-checked={remindersEnabled}

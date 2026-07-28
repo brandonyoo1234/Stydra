@@ -303,6 +303,9 @@ const en = {
     agree: "By signing up, you agree to our {terms} and {privacy}.",
     termsOfService: "Terms of Service",
     privacyPolicy: "Privacy Policy",
+    errSamePassword: "That’s the password you already have. Pick a different one.",
+    errReauthNeeded: "For security, sign in again before changing this.",
+    errSignedOut: "You’ve been signed out. Sign in again to make that change.",
   },
   upload: {
     switchToMax: "Switch to Max — prorated",
@@ -645,6 +648,7 @@ const en = {
     notifications: "Notifications",
     studyReminders: "Study reminders",
     studyRemindersHint: "A daily email when you have flashcards due — the nudge that keeps your streak alive.",
+    remindersFailed: "That didn’t save — your reminder setting is unchanged. Check your connection and try again.",
     // Subscription
     subscription: "Subscription",
     freePlan: "Free plan",

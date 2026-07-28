@@ -65,6 +65,18 @@ export const AUTH_CODE_KEYS: Record<string, string> = {
   over_email_send_rate_limit: "auth.errTooManyEmails",
 
   request_timeout: "auth.errTimeout",
+
+  // Changing an email or a password from /settings, not signing in. The screen
+  // used to print `error.message` for all three of its forms, so what a student
+  // read there was Supabase's own developer-facing English on a page that ships
+  // in nine languages — the exact thing this file exists to stop.
+  same_password: "auth.errSamePassword",
+  reauthentication_needed: "auth.errReauthNeeded",
+
+  // A settings page can sit open for hours. When the session goes, "Something
+  // went wrong" sends someone to look for a bug that isn't there.
+  session_expired: "auth.errSignedOut",
+  session_not_found: "auth.errSignedOut",
 };
 
 /**

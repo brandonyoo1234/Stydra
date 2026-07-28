@@ -293,6 +293,9 @@ const si: Dictionary = {
     agree: "ලියාපදිංචි වීමෙන්, ඔබ අපගේ {terms} සහ {privacy} වෙත එකඟ වේ.",
     termsOfService: "සේවා නියමයන්",
     privacyPolicy: "පෞද්ගලිකත්ව ප්‍රතිපත්තිය",
+    errSamePassword: "ඔබ දැනටමත් භාවිත කරන මුරපදයමයි. වෙනත් එකක් තෝරන්න.",
+    errReauthNeeded: "ආරක්ෂාව සඳහා, මෙය වෙනස් කිරීමට පෙර නැවත පිවිසෙන්න.",
+    errSignedOut: "ඔබ පිටවී ඇත. එම වෙනස කිරීමට නැවත පිවිසෙන්න.",
   },
   upload: {
     switchToMax: "Max වෙත මාරු වන්න — සමානුපාතිකව",
@@ -580,6 +583,7 @@ const si: Dictionary = {
     notifications: "දැනුම්දීම්",
     studyReminders: "අධ්‍යයන මතක් කිරීම්",
     studyRemindersHint: "ඔබට කාඩ්පත් නියමිත විට දිනපතා විද්‍යුත් තැපෑලක් — ඔබේ අඛණ්ඩ පෙළ ජීවත් කරවන පොළඹවීම.",
+    remindersFailed: "එය සුරැකුණේ නැත — ඔබේ මතක් කිරීමේ සැකසුම වෙනස් වී නැත. සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
     subscription: "දායකත්වය",
     freePlan: "නොමිලේ සැලැස්ම",
     proPlan: "Pro සැලැස්ම",

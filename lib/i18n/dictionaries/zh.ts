@@ -293,6 +293,9 @@ const zh: Dictionary = {
     agree: "注册即表示你同意我们的{terms}和{privacy}。",
     termsOfService: "服务条款",
     privacyPolicy: "隐私政策",
+    errSamePassword: "这就是你现在的密码，请换一个。",
+    errReauthNeeded: "为了安全，修改前请重新登录。",
+    errSignedOut: "你已退出登录。请重新登录后再修改。",
   },
   upload: {
     switchToMax: "切换到 Max — 按比例计费",
@@ -580,6 +583,7 @@ const zh: Dictionary = {
     notifications: "通知",
     studyReminders: "学习提醒",
     studyRemindersHint: "当你有卡片到期时发送每日邮件——让你连续记录保持鲜活的助推。",
+    remindersFailed: "没有保存成功 — 你的提醒设置未改变。请检查网络后重试。",
     subscription: "订阅",
     freePlan: "免费方案",
     proPlan: "Pro 方案",
