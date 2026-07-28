@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **170 commits ahead of
-`main`**, 326 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **174 commits ahead of
+`main`**, 327 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1296 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1312 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -29,7 +29,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 170 commits are
+## What the 174 commits are
 
 Roughly, and in the order they landed:
 
@@ -582,7 +582,15 @@ Roughly, and in the order they landed:
   `lib/demo-limits.ts`, the hint appears while they type, and the press quotes
   the count.
 
-There is a test suite now (1296 tests, `npm test`) where there wasn't one.
+- **Your subscription id was in a web page** — the settings screen read the
+  whole profile row to render four things, and `profiles` is the table the
+  Lemon Squeezy fields sit on: the subscription id, the customer id, the date
+  the plan last changed. All three were in the page's network response, on the
+  screen a student is most likely to have open with somebody sitting next to
+  them. It now asks for the four fields it shows, and a test refuses any read
+  that asks for a whole row it isn't going to render.
+
+There is a test suite now (1312 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -617,7 +625,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 170 commits sit on
+This is the gate everything else is behind. 174 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
