@@ -12,7 +12,7 @@ import { getStreak } from "@/lib/streak";
 import { localDateKey } from "@/lib/dates";
 import { buildReviewQueue } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
-import { getReviewedToday, claimMilestoneOnce, STREAK_MILESTONES } from "@/lib/daily";
+import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -306,9 +306,7 @@ export default function Dashboard() {
   const nextDuePack = packs.find((p) => getDueCount(p.id) > 0);
 
   // Daily goal — clearing today's due queue. Ring fills as you review.
-  const dailyGoal = Math.max(10, reviewedToday + totalDue);
-  const goalProgress = Math.min(100, Math.round((reviewedToday / dailyGoal) * 100));
-  const goalMet = reviewedToday >= dailyGoal && dailyGoal > 0;
+  const { goal, progress: goalProgress, met: goalMet } = dailyGoal(reviewedToday, totalDue);
 
   // Achievement stats (durable, derived)
   const achStats: AchievementStats = {
@@ -400,7 +398,7 @@ export default function Dashboard() {
                 <ProgressRing progress={goalProgress} size={128} stroke={11}>
                   <span className="text-3xl leading-none">{goalMet ? "🎉" : "🎯"}</span>
                   <p className="text-lg font-bold leading-tight mt-1" style={{ color: S.text }}>
-                    {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{dailyGoal}</span>
+                    {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
                   </p>
                   <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>{t("dashboard.todayLabel")}</p>
                 </ProgressRing>

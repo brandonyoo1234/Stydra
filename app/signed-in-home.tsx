@@ -12,7 +12,7 @@ import { StudyHeatmap } from "@/components/StudyHeatmap";
 import UpgradeNudge from "@/components/UpgradeNudge";
 import { useScrolled } from "@/lib/use-scrolled";
 import { getStreak } from "@/lib/streak";
-import { getReviewedToday } from "@/lib/daily";
+import { getReviewedToday, dailyGoal } from "@/lib/daily";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
 import { localDateKey } from "@/lib/dates";
 import { CHECKOUT_PRO, CHECKOUT_MAX, MANAGE_SUBSCRIPTION, checkoutWithUser } from "@/lib/checkout";
@@ -167,8 +167,7 @@ export default function SignedInHome({
   const nextLevel = getNextLevel(xp);
   const lvlProgress = levelProgress(xp);
   const toNext = xpToNext(xp);
-  const dailyGoal = Math.max(10, reviewedToday + dueCount);
-  const goalProgress = Math.min(100, Math.round((reviewedToday / dailyGoal) * 100));
+  const { goal, progress: goalProgress } = dailyGoal(reviewedToday, dueCount);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
   const dateStr = new Date().toLocaleDateString(locale === "si" ? "si-LK" : "en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -306,7 +305,7 @@ export default function SignedInHome({
             <div className="hidden sm:flex justify-center">
               <ProgressRing progress={goalProgress} size={132} stroke={11}>
                 <p className="text-xl font-bold leading-tight" style={{ color: S.text }}>
-                  {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{dailyGoal}</span>
+                  {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
                 </p>
                 <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>{t("home.reviewedToday")}</p>
               </ProgressRing>
