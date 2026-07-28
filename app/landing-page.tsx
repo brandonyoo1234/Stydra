@@ -300,7 +300,7 @@ type TFn = (key: string, vars?: Record<string, string | number>) => string;
 const buildPlans = (t: TFn) => [
   {
     name: t("landing.pricing.freeName"), price: "$0", period: t("landing.pricing.forever"), desc: t("landing.pricing.freeDesc"), href: "/auth",
-    features: [t("landing.pricing.freeF1"), t("landing.pricing.freeF2"), t("landing.pricing.freeF3"), t("landing.pricing.freeF4"), t("landing.pricing.freeF5")],
+    features: [t("landing.pricing.freeF1"), t("landing.pricing.freeF2"), t("landing.pricing.freeF3"), t("landing.pricing.freeF4"), t("landing.pricing.freeF5"), t("landing.pricing.freeF6")],
     cta: t("landing.pricing.freeCta"), highlight: false, trial: null as string | null,
   },
   {

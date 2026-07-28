@@ -271,7 +271,7 @@ const en = {
       riskTitle: "Try it risk-free.",
       riskBody: "Paid plans start with a free trial and you won't be charged until it ends. Cancel in one click — no emails, no “are you sure” loops. No card needed for the Free plan.",
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
-      freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition, XP & streaks", freeF5: "Share packs, friends & the leaderboard",
+      freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition, XP & streaks", freeF5: "Share packs, friends & the leaderboard", freeF6: "5 photo problem solves a month",
       proName: "Pro", proDesc: "The full study system, for one exam season or all of them.", proCta: "Start free trial", proTrial: "7-day free trial",
       proF1: "Unlimited study packs", proF2: "25 flashcards per pack", proF3: "AI tutor on every page", proF4: "40 photo problem solves a month", proF5: "Deep-dive articles", proF6: "Live voice tutor",
       maxName: "Max", maxDesc: "Zero limits, every feature, first in line.", maxCta: "Start free trial", maxTrial: "7-day free trial",

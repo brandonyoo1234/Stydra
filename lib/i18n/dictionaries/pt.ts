@@ -233,7 +233,7 @@ const pt: Dictionary = {
       riskTitle: "Experimente sem risco.",
       riskBody: "Os planos pagos começam com um teste grátis e você não é cobrado até ele acabar. Cancele em um clique — sem e-mails, sem laços de «tem certeza?». Nenhum cartão é necessário para o plano Grátis.",
       freeName: "Grátis", freeDesc: "Tudo o que você precisa para testar o sistema.", freeCta: "Começar",
-      freeF1: "3 packs de estudo por mês", freeF2: "10 flashcards por pack", freeF3: "Quizzes com explicações, guia de estudo e conceitos-chave", freeF4: "Repetição espaçada, XP e ofensivas", freeF5: "Partilha de packs, amigos e classificação",
+      freeF1: "3 packs de estudo por mês", freeF2: "10 flashcards por pack", freeF3: "Quizzes com explicações, guia de estudo e conceitos-chave", freeF4: "Repetição espaçada, XP e ofensivas", freeF5: "Partilha de packs, amigos e classificação", freeF6: "5 problemas resolvidos por foto ao mês",
       proName: "Pro", proDesc: "O sistema de estudo completo, para uma temporada de provas ou para todas.", proCta: "Iniciar teste grátis", proTrial: "7 dias de teste grátis",
       proF1: "Packs de estudo ilimitados", proF2: "25 flashcards por pacote", proF3: "Tutor IA em cada página", proF4: "40 problemas resolvidos por foto ao mês", proF5: "Artigos aprofundados", proF6: "Tutor de voz ao vivo",
       maxName: "Max", maxDesc: "Zero limites, todos os recursos, na frente da fila.", maxCta: "Iniciar teste grátis", maxTrial: "7 dias de teste grátis",

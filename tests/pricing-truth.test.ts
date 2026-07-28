@@ -111,13 +111,24 @@ test("every language quotes the free plan's real pack quota", () => {
   }
 });
 
-test("every language quotes the Pro plan's real solve quota", () => {
+test("every language quotes the real solve quotas", () => {
+  // Free's was missing from the table entirely until the audit that wrote this
+  // file: five photo solves a month, given to every account since the feature
+  // shipped and advertised to nobody. An undersell is cheaper than a lie and
+  // still costs — the photo solver is one of the six things the comparison
+  // table names as a genuine difference, and the column a visitor reads before
+  // deciding whether to sign up did not mention they could try it.
   for (const [locale, source] of dictionaries()) {
-    const claim = entry(source, "proF4");
-    assert.ok(
-      says(claim, PLAN_SOLVE_QUOTA.pro),
-      `${locale} proF4 promises something the limiter won't allow: ${claim}`,
-    );
+    for (const [key, quota] of [
+      ["freeF6", PLAN_SOLVE_QUOTA.free],
+      ["proF4", PLAN_SOLVE_QUOTA.pro],
+    ] as const) {
+      const claim = entry(source, key);
+      assert.ok(
+        says(claim, quota),
+        `${locale} ${key} promises something the limiter won't allow: ${claim}`,
+      );
+    }
   }
 });
 

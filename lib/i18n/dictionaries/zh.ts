@@ -227,7 +227,7 @@ const zh: Dictionary = {
       riskTitle: "零风险试用。",
       riskBody: "付费方案以免费试用开始，试用结束前不会收费。一键取消——没有邮件，没有「你确定吗」的循环。免费方案无需银行卡。",
       freeName: "免费", freeDesc: "试用系统所需的一切。", freeCta: "开始使用",
-      freeF1: "每月 3 个学习包", freeF2: "每包 10 张卡片", freeF3: "带解析的测验、学习指南和关键概念", freeF4: "间隔重复、经验值和连续打卡", freeF5: "分享学习包、好友与排行榜",
+      freeF1: "每月 3 个学习包", freeF2: "每包 10 张卡片", freeF3: "带解析的测验、学习指南和关键概念", freeF4: "间隔重复、经验值和连续打卡", freeF5: "分享学习包、好友与排行榜", freeF6: "每月 5 次拍照解题",
       proName: "Pro", proDesc: "完整的学习系统，适用于一个考季或所有考季。", proCta: "开始免费试用", proTrial: "7 天免费试用",
       proF1: "无限学习包", proF2: "每包 25 张抽认卡", proF3: "每个页面的 AI 导师", proF4: "每月 40 次拍照解题", proF5: "深度文章", proF6: "实时语音导师",
       maxName: "Max", maxDesc: "零限制、全部功能、优先享受。", maxCta: "开始免费试用", maxTrial: "7 天免费试用",

@@ -233,7 +233,7 @@ const fr: Dictionary = {
       riskTitle: "Essayez sans risque.",
       riskBody: "Les plans payants démarrent par un essai gratuit et rien ne vous est facturé avant sa fin. Annulez en un clic — pas d'e-mails, pas de boucles « êtes-vous sûr ? ». Aucune carte requise pour le plan Gratuit.",
       freeName: "Gratuit", freeDesc: "Tout ce qu'il faut pour essayer le système.", freeCta: "Commencer",
-      freeF1: "3 packs d'étude par mois", freeF2: "10 cartes par pack", freeF3: "Quiz avec explications, guide d'étude et concepts clés", freeF4: "Répétition espacée, XP et séries", freeF5: "Partage de packs, amis et classement",
+      freeF1: "3 packs d'étude par mois", freeF2: "10 cartes par pack", freeF3: "Quiz avec explications, guide d'étude et concepts clés", freeF4: "Répétition espacée, XP et séries", freeF5: "Partage de packs, amis et classement", freeF6: "5 problèmes résolus par photo par mois",
       proName: "Pro", proDesc: "Le système de révision complet, pour une session d'examens ou pour toutes.", proCta: "Démarrer l'essai gratuit", proTrial: "7 jours d'essai gratuit",
       proF1: "Packs d'étude illimités", proF2: "25 cartes par pack", proF3: "Tuteur IA sur chaque page", proF4: "40 problèmes résolus par photo par mois", proF5: "Articles approfondis", proF6: "Tuteur vocal en direct",
       maxName: "Max", maxDesc: "Zéro limite, toutes les fonctionnalités, prioritaire.", maxCta: "Démarrer l'essai gratuit", maxTrial: "7 jours d'essai gratuit",
