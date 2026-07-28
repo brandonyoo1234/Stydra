@@ -139,6 +139,62 @@ export async function saveProfile(
   return updateOrInsert(client, "profiles", { user_id: userId }, fields);
 }
 
+/** The column db/plan-updated-at.sql adds. Named once: the filter and the
+ *  payload below have to agree, and a typo in either is silent. */
+export const PLAN_UPDATED_AT = "plan_updated_at";
+
+/**
+ * PostgREST for a column that isn't there — 42703 from Postgres when it's named
+ * in a filter, PGRST204 from the client's schema cache when it's in the payload.
+ * Either one means db/plan-updated-at.sql hasn't been run on this database yet.
+ */
+const NO_SUCH_COLUMN = new Set(["42703", "PGRST204"]);
+
+/**
+ * Write a subscription's effect on a profile, unless something newer is already
+ * recorded there.
+ *
+ * The Lemon Squeezy webhook used to apply whatever arrived. Lemon Squeezy
+ * retries a failed delivery by re-sending the original payload, so an expiry
+ * that failed can land *after* the resubscription that replaced it and set a
+ * paying customer to free — nothing corrects that until the next renewal weeks
+ * later. See db/plan-updated-at.sql for the full sequence.
+ *
+ * `at` is the event's own timestamp (subscriptionUpdatedAt in lib/subscription).
+ * It is compared inside the UPDATE's filter, not read first and compared here,
+ * so two deliveries racing can't both decide they're the newer one.
+ *
+ * `ungated` says the comparison didn't happen because the column doesn't exist
+ * yet. The write still goes through — a deploy that reached production before
+ * the SQL did must not start refusing purchases — and the caller logs it.
+ */
+export async function saveProfileIfNewer(
+  client: SupabaseClient,
+  userId: string,
+  fields: Record<string, unknown>,
+  at: string
+): Promise<{ error: PostgrestError | null; created: boolean; skipped: boolean; ungated: boolean }> {
+  // "nothing applied yet, or something older". A row whose watermark is null has
+  // never had a subscription event written to it, and every event is newer than
+  // that. `lt` and not `lte`: an event equal to the one already applied is the
+  // re-delivery this exists to refuse.
+  const onlyIf = `${PLAN_UPDATED_AT}.is.null,${PLAN_UPDATED_AT}.lt."${at}"`;
+
+  const guarded = await updateOrInsert(
+    client,
+    "profiles",
+    { user_id: userId },
+    { ...fields, [PLAN_UPDATED_AT]: at },
+    onlyIf
+  );
+  if (!guarded.error || !NO_SUCH_COLUMN.has(guarded.error.code)) {
+    return { ...guarded, ungated: false };
+  }
+
+  const plain = await saveProfile(client, userId, fields);
+  return { ...plain, skipped: false, ungated: true };
+}
+
 /**
  * Store the exam date for one of a user's packs.
  *

@@ -41,6 +41,34 @@ export function planFromVariant(variantName: string): Plan | null {
   return null;
 }
 
+/**
+ * When the subscription this event describes actually changed.
+ *
+ * Lemon Squeezy retries a failed delivery by re-sending the payload it already
+ * sent, so arrival order says nothing about which state is current: an expiry
+ * that failed an hour ago can land after the resubscription that replaced it,
+ * and the account it lands on is a paying one. The payload's own `updated_at`
+ * is the only ordering key in the message, and it is the right one — it is the
+ * moment the subscription changed, not the moment we heard about it.
+ *
+ * Normalised through Date rather than passed along as sent. The result goes
+ * into a PostgREST filter expression, and after this it is digits and
+ * `-:.TZ` — no quote or comma to end the value early. Lemon Squeezy sends
+ * microseconds, which this truncates to milliseconds; two events that close
+ * together compare equal, and equal is refused, which is what an exact
+ * re-delivery of a successful event should get anyway.
+ *
+ * Null for anything unparseable, which the caller treats as "apply it and say
+ * so in the log". Refusing a write we can't order would leave someone who just
+ * paid on the free tier, and that is the worse of the two mistakes.
+ */
+export function subscriptionUpdatedAt(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString();
+}
+
 export function planForSubscriptionEvent(
   event: string,
   status: string,

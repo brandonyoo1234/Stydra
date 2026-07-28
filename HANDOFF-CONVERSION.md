@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **159 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **160 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1176 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1193 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -17,17 +17,18 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 | **1** | **Deploy** — see [Then deploy](#then-deploy) | Nothing below matters until the new bundle is live, and one item (2) must not run before it |
 | **2** | Run [`db/invite-tokens.sql`](db/invite-tokens.sql) | 🔒 Security. Every invite token in the project is readable by anyone holding the publishable key, which ships inside the JS bundle. **Run after the deploy, not before.** |
 | **3** | Run [`db/profiles-unique.sql`](db/profiles-unique.sql) | ❗ Money. A duplicate profile row silently voids a paid subscription — the webhook 500s, the retry 500s, and the customer paid for nothing |
-| **4** | Click through Google sign-in once | The button goes live with this deploy (flag confirmed `true` in Production). Nobody has ever completed the flow end to end |
-| **5** | Delete the unused older Google OAuth client secret (`****WahB`) | Housekeeping. Two secrets exist for one client; the spare is just a second key that can leak |
-| **6** | Run [`db/feedback.sql`](db/feedback.sql) | ➕ Confirms the one channel students have when something breaks actually accepts a write. The table exists but its insert policy was never written down — if it's wrong, every bug report and refund request fails and you never hear about it |
-| **7** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug |
+| **4** | Run [`db/plan-updated-at.sql`](db/plan-updated-at.sql) | ❗ Money. A Lemon Squeezy delivery that failed is retried with the *original* payload, so an expiry can land after the resubscription that replaced it and set a paying customer to free. This column is what lets the webhook refuse it |
+| **5** | Click through Google sign-in once | The button goes live with this deploy (flag confirmed `true` in Production). Nobody has ever completed the flow end to end |
+| **6** | Delete the unused older Google OAuth client secret (`****WahB`) | Housekeeping. Two secrets exist for one client; the spare is just a second key that can leak |
+| **7** | Run [`db/feedback.sql`](db/feedback.sql) | ➕ Confirms the one channel students have when something breaks actually accepts a write. The table exists but its insert policy was never written down — if it's wrong, every bug report and refund request fails and you never hear about it |
+| **8** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug |
 
 Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
 
 ---
 
-## What the 159 commits are
+## What the 160 commits are
 
 Roughly, and in the order they landed:
 
@@ -244,6 +245,28 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **A retried Lemon Squeezy delivery could set a paying customer back to free.**
+  Lemon Squeezy retries a delivery that failed by re-sending the payload it
+  already sent, and the webhook applied whatever arrived, in arrival order. So:
+  a subscription expires, our handler 500s on it (a Supabase blip, or a variant
+  renamed past "Pro"/"Max", which it 500s on deliberately), the student
+  resubscribes and correctly lands on `pro` — then the retry of the expiry
+  arrives and `subscription_expired` sets them to free, on every screen at once,
+  with nothing to correct it until the next renewal weeks later. An exact
+  re-delivery of a *successful* event is the same shape, quieter. The fix is a
+  watermark: each event carries the moment the subscription changed, and the plan
+  is only written when that beats what the row already records. The comparison
+  rides inside the UPDATE's own filter rather than a read followed by a write, so
+  two deliveries in flight can't both decide they're the newer one, and `lt` not
+  `lte` means an identical re-delivery is refused rather than reapplied. A
+  refused event answers 200 — 500 would just put it back in the retry queue to be
+  refused again. The 0-row update that a refusal produces is the same 0 rows a
+  missing profile produces, so it asks which one it is instead of finding out by
+  inserting: guessing wrong there creates the duplicate profile row that reads as
+  an unsubscribed account. And a database that doesn't have the column yet
+  (42703, or PGRST204 from the schema cache) falls back to writing the plan the
+  old way and logs the migration's filename, so the deploy is safe to land before
+  the SQL does.
 - **Anyone at a signed-in laptop could take the account from /reset-password.**
   The page that sets a new password without asking for the old one decided
   whether to show its form by asking whether it had a session —
@@ -411,7 +434,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1176 tests, `npm test`) where there wasn't one.
+There is a test suite now (1193 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -446,7 +469,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 159 commits sit on
+This is the gate everything else is behind. 160 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
@@ -587,7 +610,57 @@ them together.
 
 ---
 
-## 4 and 5. Google sign-in — ✅ CONFIGURED, ⏳ UNVERIFIED
+## 4. Run `db/plan-updated-at.sql` in Supabase — ❗ MONEY
+
+**Why:** Lemon Squeezy retries a delivery that failed by re-sending the payload
+it already sent — not a fresh look at the subscription. The webhook applied
+whatever arrived, in arrival order, with nothing to say an earlier state had
+been overtaken:
+
+1. A subscription expires. Lemon Squeezy sends `subscription_expired`.
+2. Our handler answers 500 — a Supabase blip, or a variant renamed past
+   "Pro"/"Max", which the webhook answers 500 on purpose.
+3. The student resubscribes. The new subscription lands, and their profile
+   correctly says `pro`.
+4. Lemon Squeezy retries step 1. It still says "expired".
+5. The profile says `free`. They are paying you and have free-tier limits, on
+   every screen at once, until the next renewal event weeks later.
+
+An exact re-delivery of a *successful* event does the same thing more quietly,
+and Lemon Squeezy makes no at-most-once promise.
+
+The column is a watermark: each event carries its own `updated_at`, and the
+webhook now writes a plan only when that beats the one already recorded. The
+comparison rides along in the `UPDATE`'s own filter, so two deliveries in flight
+can't both decide they're the newer one.
+
+**Where:** Supabase dashboard → your project → **SQL Editor** → New query.
+
+**What:** paste [db/plan-updated-at.sql](db/plan-updated-at.sql) and Run. It's
+idempotent and reversible — one nullable column, no data touched. Compacted, in
+case the editor re-indents it:
+
+```sql
+alter table profiles add column if not exists plan_updated_at timestamptz;
+```
+
+**Verify:** the column exists, and starts out null everywhere.
+
+```sql
+select plan, plan_updated_at, count(*) from profiles group by 1, 2;
+```
+
+Null means "no subscription event has been applied to this row yet", which every
+event beats. That's deliberate: backfilling a real time would be inventing one,
+and backfilling `now()` would make the next legitimate renewal look stale.
+
+**If you don't run it:** nothing breaks. The webhook notices the column is
+missing, writes the plan the old unconditional way, and logs a line naming this
+file — so deploying ahead of the SQL is safe, it just leaves the hole open.
+
+---
+
+## 5 and 6. Google sign-in — ✅ CONFIGURED, ⏳ UNVERIFIED
 
 You enabled 2-Step Verification, created the OAuth client, and put the real
 client ID and secret into the Supabase Google provider. The secret was moved by
@@ -621,7 +694,7 @@ Site URL instead, and the pack they came for sits unclaimed until it expires.
 
 ---
 
-## 6. Run `db/feedback.sql` — ➕ WORTH IT
+## 7. Run `db/feedback.sql` — ➕ WORTH IT
 
 Same place, same method: paste [db/feedback.sql](db/feedback.sql) into the
 Supabase SQL editor and Run. Idempotent.
@@ -641,7 +714,7 @@ a user who is gone.
 
 ---
 
-## 7. Run `db/one-row-per-key.sql` — ➕ OPTIONAL
+## 8. Run `db/one-row-per-key.sql` — ➕ OPTIONAL
 
 Same idea as step 3, for the two smaller tables that also store one row per key
 with nothing in the schema saying so: `exam_dates` (one date per user per pack)

@@ -24,33 +24,69 @@ const DUPLICATE = "23505";
  * rows is not an error, so those reported success and saved nothing whenever
  * the row didn't exist yet.
  *
- * `created` is only meaningful when `error` is null.
+ * `onlyIf` is a PostgREST `or()` expression added to the UPDATE's filter — a
+ * condition the existing row must also meet, evaluated by the database as part
+ * of the same statement. Its caller is the Lemon Squeezy webhook, which must
+ * not apply a subscription event older than the one already recorded; doing
+ * that comparison here rather than as a read followed by a write is what stops
+ * two deliveries in flight from both passing it. Nothing else needs it, and a
+ * caller that doesn't pass it gets exactly the behaviour above.
+ *
+ * `created` and `skipped` are only meaningful when `error` is null.
  */
 export async function updateOrInsert(
   client: SupabaseClient,
   table: string,
   match: Record<string, unknown>,
-  fields: Record<string, unknown>
-): Promise<{ error: PostgrestError | null; created: boolean }> {
-  const where = <T extends { eq(col: string, val: unknown): T }>(q: T): T =>
-    Object.entries(match).reduce((acc, [col, val]) => acc.eq(col, val), q);
+  fields: Record<string, unknown>,
+  onlyIf?: string
+): Promise<{ error: PostgrestError | null; created: boolean; skipped: boolean }> {
+  // Aim an UPDATE at the matched row, and at `onlyIf` on top of it. Both filters
+  // in one pass rather than two composed helpers: PostgREST's builder type is
+  // deep enough that inferring it through a second generic call is a compile
+  // error rather than a slow one.
+  const aim = <T extends { eq(col: string, val: unknown): T; or(filters: string): T }>(q: T): T => {
+    const scoped = Object.entries(match).reduce((acc, [col, val]) => acc.eq(col, val), q);
+    return onlyIf ? scoped.or(onlyIf) : scoped;
+  };
 
-  const { data: updated, error: updateError } = await where(
+  const { data: updated, error: updateError } = await aim(
     client.from(table).update(fields)
   ).select("*");
 
-  if (updateError) return { error: updateError, created: false };
-  if (updated && updated.length > 0) return { error: null, created: false };
+  if (updateError) return { error: updateError, created: false, skipped: false };
+  if (updated && updated.length > 0) return { error: null, created: false, skipped: false };
+
+  // Nothing matched. Without a guard that means the row isn't there. With one it
+  // can equally mean the row is there and the guard refused it, and those need
+  // opposite answers — create it, or leave it alone. So ask, rather than let the
+  // insert below find out: without db/profiles-unique.sql installed, an insert
+  // aimed at a row that already exists succeeds, and the duplicate profile it
+  // leaves behind reads as an unsubscribed account on every screen at once.
+  if (onlyIf) {
+    // `head` asks for the count without the rows: whether the row is there is
+    // the entire question, and profiles is wide.
+    let read = client.from(table).select("*", { count: "exact", head: true });
+    for (const [col, val] of Object.entries(match)) read = read.eq(col, val);
+    const { count, error: readError } = await read;
+    if (readError) return { error: readError, created: false, skipped: false };
+    if ((count ?? 0) > 0) return { error: null, created: false, skipped: true };
+  }
 
   const { error: insertError } = await client.from(table).insert({ ...match, ...fields });
 
-  if (!insertError) return { error: null, created: true };
+  if (!insertError) return { error: null, created: true, skipped: false };
   // Not a lost race — a real failure. profiles.username has its own unique
   // index, so 23505 doesn't always mean "someone created the row first", and
   // the caller needs "that name is taken" to survive the retry below.
-  if (insertError.code !== DUPLICATE) return { error: insertError, created: false };
+  if (insertError.code !== DUPLICATE) return { error: insertError, created: false, skipped: false };
 
-  const { error: retryError } = await where(client.from(table).update(fields));
+  const { data: retried, error: retryError } = await aim(
+    client.from(table).update(fields)
+  ).select("*");
 
-  return { error: retryError ?? null, created: false };
+  if (retryError) return { error: retryError, created: false, skipped: false };
+  // The row appeared between the read above and the insert. Whoever created it
+  // may already have written something newer, so the guard decides again.
+  return { error: null, created: false, skipped: !!onlyIf && (retried ?? []).length === 0 };
 }

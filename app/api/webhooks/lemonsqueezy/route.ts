@@ -1,8 +1,8 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
-import { saveProfile } from "@/lib/profile";
-import { planForSubscriptionEvent, type Plan } from "@/lib/subscription";
+import { saveProfile, saveProfileIfNewer } from "@/lib/profile";
+import { planForSubscriptionEvent, subscriptionUpdatedAt, type Plan } from "@/lib/subscription";
 
 /**
  * Lemon Squeezy webhook — keeps profiles.plan in sync with subscriptions.
@@ -24,6 +24,11 @@ import { planForSubscriptionEvent, type Plan } from "@/lib/subscription";
  * Squeezy variant must keep "Pro" or "Max" in its name. If one is renamed past
  * that, deliveries start failing loudly in the webhook log rather than quietly
  * leaving paying customers on the free tier.
+ *
+ * Deliveries are applied in the order the subscriptions changed, not the order
+ * they arrive. A failed delivery is retried by re-sending the original payload,
+ * so an expiry can land after the resubscription that replaced it and take away
+ * a plan somebody is paying for. See db/plan-updated-at.sql.
  */
 
 export async function POST(req: Request) {
@@ -44,7 +49,7 @@ export async function POST(req: Request) {
 
   let payload: {
     meta?: { event_name?: string; custom_data?: { user_id?: string } };
-    data?: { attributes?: { variant_name?: string; status?: string; user_email?: string; urls?: { customer_portal?: string } } };
+    data?: { attributes?: { variant_name?: string; status?: string; user_email?: string; updated_at?: string; urls?: { customer_portal?: string } } };
   };
   try {
     payload = JSON.parse(rawBody);
@@ -58,6 +63,8 @@ export async function POST(req: Request) {
   const status = payload.data?.attributes?.status ?? "";
   // Each subscription carries its own pre-authenticated management portal URL.
   const portalUrl = payload.data?.attributes?.urls?.customer_portal ?? null;
+  // When the subscription changed, which is not when we heard about it.
+  const changedAt = subscriptionUpdatedAt(payload.data?.attributes?.updated_at);
 
   const decision = planForSubscriptionEvent(event, status, variantName);
 
@@ -119,12 +126,35 @@ export async function POST(req: Request) {
   // ended up with two profile rows therefore got a 500 here, Lemon Squeezy
   // retried, the retry failed identically, and the purchase was never applied
   // to the account that had just paid for it.
-  const { error, created } = await saveProfile(admin, userId, fields);
+  //
+  // And only when this event is the newest one applied to that row. Without
+  // `changedAt` there is nothing to order by, so the write goes through as it
+  // always did — refusing it would leave somebody who just paid on free, which
+  // is the worse of the two ways to be wrong.
+  const { error, created, skipped, ungated } = changedAt
+    ? await saveProfileIfNewer(admin, userId, fields, changedAt)
+    : { ...(await saveProfile(admin, userId, fields)), skipped: false, ungated: false };
 
   if (error) {
     console.error(`[ls-webhook] failed to set plan=${newPlan} for ${userId}: ${error.message}`);
     // 500 so Lemon Squeezy retries the delivery
     return NextResponse.json({ error: "Profile update failed" }, { status: 500 });
+  }
+
+  if (skipped) {
+    // A retry of a delivery that has since been overtaken, or a second copy of
+    // one already applied. 200, not 500: the delivery is handled, and retrying
+    // it would only produce this again.
+    console.log(`[ls-webhook] ${event}: user ${userId} — stale (${changedAt}), plan left as it is`);
+    return NextResponse.json({ ok: true, stale: true, event });
+  }
+
+  if (!changedAt) {
+    console.warn(`[ls-webhook] ${event}: no updated_at in the payload — applied without an ordering check`);
+  }
+  if (ungated) {
+    console.warn("[ls-webhook] profiles.plan_updated_at is missing — run db/plan-updated-at.sql; " +
+      "until then a retried delivery can overwrite a newer one");
   }
 
   console.log(`[ls-webhook] ${event}: user ${userId} → ${newPlan} (${created ? "created" : "updated"})`);
