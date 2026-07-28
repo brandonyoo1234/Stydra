@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **168 commits ahead of
-`main`**, 324 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **170 commits ahead of
+`main`**, 326 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1285 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1296 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -29,7 +29,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 168 commits are
+## What the 170 commits are
 
 Roughly, and in the order they landed:
 
@@ -571,8 +571,18 @@ Roughly, and in the order they landed:
   is ever for, a classmate who by definition hasn't got an account. All three
   now go home instead, with the label following the destination, and a test
   walks the import graph from every route to catch the next one.
+- **The demo's length rules, said before the press** — `/try` enforced two
+  numbers and showed neither. Under 80 characters the button took the click,
+  spent the wait, and answered "Add a bit more material", which never says how
+  much more; and 80 was written out in both the page and the route, so the day
+  the server's number moved the page would have kept letting the press through.
+  Over 6,000 it said nothing at all and quietly built six cards out of the
+  opening tenth of whatever was pasted — indistinguishable, to the reader, from
+  a product that is bad at its job. Both numbers now live in
+  `lib/demo-limits.ts`, the hint appears while they type, and the press quotes
+  the count.
 
-There is a test suite now (1285 tests, `npm test`) where there wasn't one.
+There is a test suite now (1296 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -607,7 +617,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 168 commits sit on
+This is the gate everything else is behind. 170 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
