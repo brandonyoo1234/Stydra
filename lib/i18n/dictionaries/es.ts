@@ -37,6 +37,7 @@ const es: Dictionary = {
     upgrade: "Mejorar plan",
     free: "Gratis",
     signIn: "Iniciar sesión",
+    backHome: "Volver al inicio",
     signOut: "Cerrar sesión",
     signUp: "Registrarse",
     error: "Algo salió mal. Inténtalo de nuevo.",
@@ -552,7 +553,6 @@ const es: Dictionary = {
     title: "Esta página no se quedó.",
     body: "La página que buscas no existe o se ha movido. Tus packs están a salvo: vuelve y sigue estudiando.",
     myPacks: "Mis packs",
-    backHome: "Volver al inicio",
   },
 
   errors: {

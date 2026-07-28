@@ -16,11 +16,12 @@
  * other than being the first thing a stranger from Google sees, and it opened
  * with its `<h1>` in the DOM at `opacity: 0`.
  *
- * Two lists that have to agree will stop agreeing. There is one now: the
- * splash belongs to the routes that need a session, because those are the
- * routes belonging to someone already signed in. These tests enumerate the
- * routes from disk rather than restating them, so a public page added tomorrow
- * is covered without anyone remembering to come back here.
+ * Two lists that have to agree will stop agreeing. There is one now, in
+ * lib/protected-routes.ts: the splash belongs to the routes that need a
+ * session, because those are the routes belonging to someone already signed in.
+ * These tests enumerate the routes from disk rather than restating them, so a
+ * public page added tomorrow is covered without anyone remembering to come back
+ * here.
  *
  * There is no DOM here, so the wiring is checked by reading it.
  */
@@ -31,6 +32,7 @@ import { join } from "node:path";
 import { safeInternalPath } from "../lib/safe-path";
 import { uploadModeFrom } from "../lib/upload-mode";
 import { PUBLIC_PAGES } from "../lib/public-pages";
+import { PROTECTED_ROUTES, needsSession } from "../lib/protected-routes";
 
 const ROOT = join(import.meta.dirname, "..");
 const WRAPPER = "app/loading-wrapper.tsx";
@@ -59,40 +61,27 @@ function routesOnDisk(): string[] {
   return out.sort();
 }
 
-/** PROTECTED_ROUTES as the wrapper declares it. */
-function protectedRoutes(): string[] {
-  const m = wrapper.match(/const PROTECTED_ROUTES = \[([\s\S]*?)\];/);
-  assert.ok(m, "PROTECTED_ROUTES moved");
-  return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
-}
-
 /**
  * The wrapper's real decision, lifted out of the file and run.
  *
  * Restating the rule here instead would leave the tests below agreeing with a
  * copy of it — which is the failure mode that produced this bug in the first
- * place. Compiled from the actual source of the list and the two functions, so
- * a splash routed through anything else (a second list, a negation, a new
- * helper) either fails to extract or throws when it is called.
+ * place. `needsSession` is imported, so there is nothing to copy; what stays
+ * compiled is `showsSplash`, because the claim being made about it is that it
+ * consults that function and nothing else. A splash routed through anything
+ * else — a second list, a negation, a new helper — either fails to extract or
+ * throws when it is called.
  *
  * The type annotations are the only thing stripped; `new Function` parses JS.
  */
-function compileDecision(): { needsSession: (p: string) => boolean; showsSplash: (p: string) => boolean } {
-  const grab = (re: RegExp, what: string) => {
-    const m = wrapper.match(re);
-    assert.ok(m, `${what} moved — the splash decision is no longer where these tests read it`);
-    return m[0];
-  };
-  const src = [
-    grab(/const PROTECTED_ROUTES = \[[\s\S]*?\];/, "PROTECTED_ROUTES"),
-    grab(/function needsSession\(pathname: string\) \{[\s\S]*?\n\}/, "needsSession"),
-    grab(/function showsSplash\(pathname: string\) \{[\s\S]*?\n\}/, "showsSplash"),
-    "return { needsSession, showsSplash };",
-  ].join("\n");
-  return new Function(src.replaceAll(": string", ""))() as ReturnType<typeof compileDecision>;
+function compileSplash(): (p: string) => boolean {
+  const m = wrapper.match(/function showsSplash\(pathname: string\) \{[\s\S]*?\n\}/);
+  assert.ok(m, "showsSplash moved — the splash decision is no longer where these tests read it");
+  const body = `${m[0].replaceAll(": string", "")}\nreturn showsSplash;`;
+  return new Function("needsSession", body)(needsSession) as (p: string) => boolean;
 }
 
-const { needsSession, showsSplash } = compileDecision();
+const showsSplash = compileSplash();
 
 // ── One list, not two ──────────────────────────────────────────────────────
 
@@ -101,6 +90,11 @@ test("the splash list and the sign-in list are the same list", () => {
   // The bug was a second, hand-written list of public routes. Its absence is
   // the fix; anything reintroducing one puts these pages back at opacity 0.
   assert.doesNotMatch(code, /isMarketingRoute/, "a second list of public routes is back");
+  // The list itself is no longer in this file at all — tests/public-exits.test.ts
+  // needed to read it too, and a third copy would have been the same mistake
+  // wearing a test's hat.
+  assert.doesNotMatch(code, /const PROTECTED_ROUTES\s*=/, "the wrapper has its own copy of the list again");
+  assert.match(code, /import \{ needsSession \} from "@\/lib\/protected-routes";/);
   assert.match(code, /function showsSplash\(pathname: string\) \{\s*return needsSession\(pathname\);\s*\}/);
   assert.match(code, /const skipSplash = !showsSplash\(pathname\);/);
   // And nothing between the rule and the decision names a path of its own, so
@@ -124,7 +118,7 @@ test("the matching rule covers a route's children", () => {
   // /pack is in the list and the route on disk is /pack/[id]; without the
   // prefix arm the study screen would be public.
   assert.match(
-    withoutComments(wrapper),
+    withoutComments(readFileSync(join(ROOT, "lib/protected-routes.ts"), "utf8")),
     /PROTECTED_ROUTES\.some\(\(r\) => pathname === r \|\| pathname\.startsWith\(r \+ "\/"\)\)/,
   );
   assert.ok(needsSession("/pack/[id]"), "a child route escapes the gate");
@@ -205,7 +199,7 @@ test("the splash really is the content held at zero", () => {
 
 test("every protected route is a route that exists", () => {
   const routes = routesOnDisk();
-  for (const r of protectedRoutes()) {
+  for (const r of PROTECTED_ROUTES) {
     assert.ok(
       routes.some((route) => route === r || route.startsWith(r + "/")),
       `PROTECTED_ROUTES names ${r}, which has no page — it now also decides the splash`,

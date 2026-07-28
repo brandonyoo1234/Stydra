@@ -33,6 +33,7 @@ const en = {
     upgrade: "Upgrade",
     free: "Free",
     signIn: "Sign in",
+    backHome: "Back to home",
     signOut: "Sign out",
     signUp: "Sign up",
     error: "Something went wrong. Please try again.",
@@ -596,7 +597,6 @@ const en = {
     title: "This page didn't stick.",
     body: "The page you're looking for doesn't exist or has moved. Your packs are safe — head back and keep studying.",
     myPacks: "My packs",
-    backHome: "Back to home",
   },
 
   errors: {

@@ -37,6 +37,7 @@ const fr: Dictionary = {
     upgrade: "Passer à un plan supérieur",
     free: "Gratuit",
     signIn: "Se connecter",
+    backHome: "Retour à l'accueil",
     signOut: "Se déconnecter",
     signUp: "S'inscrire",
     error: "Une erreur est survenue. Veuillez réessayer.",
@@ -552,7 +553,6 @@ const fr: Dictionary = {
     title: "Cette page n'est pas restée.",
     body: "La page que tu cherches n'existe pas ou a été déplacée. Tes packs sont intacts — reviens et continue à réviser.",
     myPacks: "Mes packs",
-    backHome: "Retour à l'accueil",
   },
 
   errors: {

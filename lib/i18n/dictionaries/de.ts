@@ -37,6 +37,7 @@ const de: Dictionary = {
     upgrade: "Upgrade",
     free: "Kostenlos",
     signIn: "Anmelden",
+    backHome: "Zurück zur Startseite",
     signOut: "Abmelden",
     signUp: "Registrieren",
     error: "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
@@ -552,7 +553,6 @@ const de: Dictionary = {
     title: "Diese Seite ist nicht hängen geblieben.",
     body: "Die gesuchte Seite gibt es nicht oder sie wurde verschoben. Deine Pakete sind sicher — geh zurück und lerne weiter.",
     myPacks: "Meine Pakete",
-    backHome: "Zurück zur Startseite",
   },
 
   errors: {

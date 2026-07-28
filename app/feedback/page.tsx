@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n/format";
 import { useSingleFlight } from "@/lib/single-flight";
+import { backToAppHref } from "@/lib/protected-routes";
 
 
 const TYPES = [
@@ -132,7 +133,12 @@ export default function FeedbackPage() {
           <NavLogo size={32} />
           <span className="text-lg font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
+        {/* This page is linked twice from the landing page footer, so plenty of
+            the people reading it have never had an account. "← Back" pointed
+            straight at /dashboard, and the gate bounces that to /auth — so the
+            back button out of the app's one support channel was a sign-in form.
+            See lib/protected-routes.ts. */}
+        <Link href={backToAppHref(Boolean(userId))} className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
           {t("feedback.back")}
         </Link>
@@ -153,8 +159,14 @@ export default function FeedbackPage() {
                 {t("feedback.thankYouSub")}
               </p>
               <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
-                <Link href="/dashboard" className="rounded-full px-6 py-3 text-sm font-semibold"
-                  style={{ background: S.primary, color: S.primaryDark }}>{t("feedback.backToStudying")}</Link>
+                {/* The label moves with the destination. "Back to studying" is
+                    a promise to somebody who has material to go back to; for a
+                    stranger who wrote in from the footer it named a place they
+                    have never been and delivered a sign-in wall instead. */}
+                <Link href={backToAppHref(Boolean(userId))} className="rounded-full px-6 py-3 text-sm font-semibold"
+                  style={{ background: S.primary, color: S.primaryDark }}>
+                  {userId ? t("feedback.backToStudying") : t("common.backHome")}
+                </Link>
                 <button onClick={() => { setSent(false); setMessage(""); }}
                   className="rounded-full px-6 py-3 text-sm font-medium"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("feedback.sendAnother")}</button>

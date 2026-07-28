@@ -8,6 +8,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi } from "@/lib/api-response";
+import { backToAppHref } from "@/lib/protected-routes";
 
 /**
  * What /api/invite/[token] answers with.
@@ -149,9 +150,15 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
               {t(errorKey === "common.error" ? "invite.errorTitle" : "invite.invalidTitle")}
             </h1>
             <p className="mt-3 text-sm" style={{ color: S.muted }}>{t(errorKey)}</p>
-            <Link href="/dashboard" className="mt-8 inline-flex rounded-full px-6 py-3 text-sm font-medium"
+            {/* The only control on this screen, and it said "Go to dashboard"
+                to the one person an invite link is for: a classmate who has no
+                account, because that is what being invited means. The gate
+                bounces /dashboard to /auth, so a dead link handed them a
+                sign-up form as the sole way out — and `signedIn` was sitting
+                right here, already read, unasked. */}
+            <Link href={backToAppHref(signedIn)} className="mt-8 inline-flex rounded-full px-6 py-3 text-sm font-medium"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              {t("invite.goToDashboard")}
+              {signedIn ? t("invite.goToDashboard") : t("common.backHome")}
             </Link>
           </div>
         ) : invite ? (

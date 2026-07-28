@@ -37,6 +37,7 @@ const zh: Dictionary = {
     upgrade: "升级",
     free: "免费",
     signIn: "登录",
+    backHome: "返回首页",
     signOut: "退出登录",
     signUp: "注册",
     error: "出了点问题。请重试。",
@@ -552,7 +553,6 @@ const zh: Dictionary = {
     title: "这一页没记住。",
     body: "你要找的页面不存在或已移动。你的学习包都在 — 返回继续学习吧。",
     myPacks: "我的学习包",
-    backHome: "返回首页",
   },
 
   errors: {

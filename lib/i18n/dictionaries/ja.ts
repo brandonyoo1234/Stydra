@@ -37,6 +37,7 @@ const ja: Dictionary = {
     upgrade: "アップグレード",
     free: "無料",
     signIn: "ログイン",
+    backHome: "ホームへ戻る",
     signOut: "ログアウト",
     signUp: "登録",
     error: "問題が発生しました。もう一度お試しください。",
@@ -552,7 +553,6 @@ const ja: Dictionary = {
     title: "このページは残っていません。",
     body: "お探しのページは存在しないか、移動しました。パックは無事です — 戻って学習を続けましょう。",
     myPacks: "マイパック",
-    backHome: "ホームへ戻る",
   },
 
   errors: {

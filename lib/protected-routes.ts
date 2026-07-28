@@ -1,0 +1,64 @@
+/**
+ * Which routes need a session, and where to send someone who hasn't got one.
+ *
+ * This list used to live inside app/loading-wrapper.tsx, where the gate that
+ * reads it lives. It moved here because a second reader appeared —
+ * tests/public-exits.test.ts — and a list copied into the test is a list that
+ * agrees with the app right up until somebody adds a route. That is the exact
+ * failure the wrapper's own `showsSplash` docblock was written about: two lists
+ * of the same thing had already stopped agreeing, and nine public pages spent
+ * 750ms invisible because of it. One list, two readers.
+ */
+
+/**
+ * Routes that need a session, listed by hand.
+ *
+ * [app/dashboard/page.tsx] said "the signed-out case is handled by the redirect
+ * in the layout" for some time. There was no such redirect. Every screen in this
+ * list did its own `if (!userData.user) return` from inside a load effect, which
+ * left `loading` true — so a signed-out visitor opening /friends, /profile,
+ * /knowledge or /leaderboard got the word "Loading…" and nothing else, forever.
+ * No error, no sign-in link, no way to tell whether the app was broken or they
+ * were.
+ *
+ * A list of what's protected rather than a list of what's public, deliberately.
+ * The inverse defaults every new page to protected, and the day someone adds a
+ * marketing or SEO page and forgets to register it, Googlebot — which is signed
+ * out, always — gets bounced to /auth and the page leaves the index. Failing
+ * that way to save a line of registration is a bad trade. Getting this list
+ * wrong in the other direction just leaves a new app screen behaving exactly as
+ * every screen here did before, which is the situation this replaces.
+ */
+export const PROTECTED_ROUTES = [
+  "/dashboard", "/deepdive", "/friends", "/knowledge", "/leaderboard",
+  "/notes", "/onboarding", "/pack", "/podcast", "/profile", "/quiz",
+  "/review", "/settings", "/solve", "/upload", "/voice-tutor", "/weak-spots",
+];
+
+/** Whether opening `pathname` without a session ends at /auth. */
+export function needsSession(pathname: string) {
+  return PROTECTED_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
+}
+
+/**
+ * Where a "back to the app" link on a *public* page should point.
+ *
+ * Three of them pointed at /dashboard unconditionally: the two on /feedback,
+ * which the landing page footer links to, and the one on the /invite/[token]
+ * failure card — shown to the classmate a dead invite link was for, who by
+ * definition hasn't got an account yet. All three are on pages a signed-out
+ * stranger reaches, and all three named a route the gate above bounces. So the
+ * button labelled "Back to studying" delivered a sign-in wall, and on the invite
+ * page it was the only control on the screen.
+ *
+ * `/` is the answer for anyone, because the homepage already asks this question
+ * itself: app/landing-page.tsx renders SignedInHome when there's a session and
+ * the marketing page when there isn't. A link here can be wrong about the
+ * session — /feedback renders its nav before the auth lookup lands — and still
+ * land everybody somewhere real. That is why the fallback is the homepage and
+ * not /auth: sending a signed-in student to a sign-in form is the same bug
+ * pointed the other way.
+ */
+export function backToAppHref(signedIn: boolean): string {
+  return signedIn ? "/dashboard" : "/";
+}

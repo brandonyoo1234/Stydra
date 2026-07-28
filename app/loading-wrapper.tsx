@@ -16,6 +16,7 @@ import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
+import { needsSession } from "@/lib/protected-routes";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -730,38 +731,9 @@ function BottomNav({
 }
 
 /**
- * Routes that need a session, listed by hand.
- *
- * [app/dashboard/page.tsx] has said "the signed-out case is handled by the
- * redirect in the layout" for some time. There was no such redirect. Every
- * screen in this list did its own `if (!userData.user) return` from inside a
- * load effect, which left `loading` true — so a signed-out visitor opening
- * /friends, /profile, /knowledge or /leaderboard got the word "Loading…" and
- * nothing else, forever. No error, no sign-in link, no way to tell whether the
- * app was broken or they were.
- *
- * A list of what's protected rather than a list of what's public, deliberately.
- * The inverse defaults every new page to protected, and the day someone adds a
- * marketing or SEO page and forgets to register it, Googlebot — which is signed
- * out, always — gets bounced to /auth and the page leaves the index. Failing
- * that way to save a line of registration is a bad trade. Getting this list
- * wrong in the other direction just leaves a new app screen behaving exactly as
- * every screen here did before, which is the situation this replaces.
- */
-const PROTECTED_ROUTES = [
-  "/dashboard", "/deepdive", "/friends", "/knowledge", "/leaderboard",
-  "/notes", "/onboarding", "/pack", "/podcast", "/profile", "/quiz",
-  "/review", "/settings", "/solve", "/upload", "/voice-tutor", "/weak-spots",
-];
-
-function needsSession(pathname: string) {
-  return PROTECTED_ROUTES.some((r) => pathname === r || pathname.startsWith(r + "/"));
-}
-
-/**
- * Whether to skip the splash. Derived from the list above rather than kept as a
- * second list of public routes, because there was a second list and the two had
- * already stopped agreeing.
+ * Whether to skip the splash. Derived from lib/protected-routes.ts rather than
+ * kept as a second list of public routes, because there was a second list and
+ * the two had already stopped agreeing.
  *
  * It named six routes — `/`, `/try`, `/privacy`, `/terms`, `/vs/*`, `/share/*`
  * — and every other page a signed-out visitor can reach was missing from it:

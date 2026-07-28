@@ -34,8 +34,13 @@ export default function NotFound() {
           className="btn-glow rounded-full px-6 py-3 text-sm"
           style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
         >
-          {t("notFound.backHome")}
+          {t("common.backHome")}
         </Link>
+        {/* /dashboard on a page a signed-out stranger reaches, deliberately —
+            see the exemption in tests/public-exits.test.ts. "My packs" is a
+            destination rather than a way out: the gate carries it through
+            /auth?redirect=/dashboard, so signing in lands on the packs they
+            asked for. The button beside it goes home for everyone. */}
         <Link
           href="/dashboard"
           className="btn-ghost rounded-full px-6 py-3 text-sm font-medium"
