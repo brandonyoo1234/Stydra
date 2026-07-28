@@ -56,6 +56,13 @@ export function newShareId(): string {
 /**
  * Point a pack's `share_id` at `shareId`, or at null to withdraw the link.
  *
+ * `ownerId` is in the filter, not just in the caller's `isOwner` check. This
+ * write publishes a pack to the open internet, and the only thing that used to
+ * stop it from publishing somebody else's was a row-level-security policy that
+ * lives in the Supabase dashboard and appears nowhere in this repo — nothing
+ * here has ever been able to say what it does. Naming the owner makes the
+ * question moot: the filter matches the sharer's own row or it matches nothing.
+ *
  * @returns true only if a row actually changed. Both callers show the student
  *   something about the state of their link, and the failure that matters is
  *   the quiet one: PostgREST answers an UPDATE that matched nothing with
@@ -67,13 +74,17 @@ export function newShareId(): string {
 export async function writeShareId(
   db: SupabaseClient,
   packId: number,
+  ownerId: string | null,
   shareId: string | null,
 ): Promise<boolean> {
+  // No signed-in user is not "share it anyway with a filter one term short".
+  if (!ownerId) return false;
   try {
     const result = await db
       .from("packs")
       .update({ share_id: shareId })
       .eq("id", packId)
+      .eq("user_id", ownerId)
       .select("id");
     return !wroteNothing(result);
   } catch {

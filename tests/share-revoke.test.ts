@@ -25,6 +25,9 @@ import { fakeWriteClient } from "./fake-write-client";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
 
+/** Whoever is signed in. Every one of these writes is scoped to them. */
+const OWNER = "11111111-2222-3333-4444-555555555555";
+
 const denied = new PostgrestError({
   message: "permission denied for table packs",
   details: "row-level security policy",
@@ -47,12 +50,15 @@ function body(source: string, name: string): string {
 
 test("a revoke aims at one pack and sets its share id to null", async () => {
   const { client, calls } = fakeWriteClient([{ data: [{ id: 42 }] }]);
-  assert.equal(await writeShareId(client, 42, null), true);
+  assert.equal(await writeShareId(client, 42, OWNER, null), true);
 
   assert.deepEqual(calls.map((c) => c.op), ["update"]);
   assert.equal(calls[0].table, "packs");
   assert.deepEqual(calls[0].payload, { share_id: null }, "null is what makes the link stop resolving");
-  assert.deepEqual(calls[0].filters, [["id", 42]], "without the filter this unshares every pack it can reach");
+  assert.deepEqual(
+    calls[0].filters, [["id", 42], ["user_id", OWNER]],
+    "without both filters this is a write at a pack id, aimed by nothing else",
+  );
 });
 
 test("a revoke that changed no row is reported as failed", async () => {
@@ -61,27 +67,36 @@ test("a revoke that changed no row is reported as failed", async () => {
   // collaborator's write is indistinguishable from a write that worked —
   // unless the caller looks at the rows, which is what wroteNothing is for.
   const { client } = fakeWriteClient([{ data: [], error: null }]);
-  assert.equal(await writeShareId(client, 42, null), false);
+  assert.equal(await writeShareId(client, 42, OWNER, null), false);
 });
 
 test("a revoke the database refused is reported as failed", async () => {
   const { client } = fakeWriteClient([{ data: null, error: denied }]);
-  assert.equal(await writeShareId(client, 42, null), false);
+  assert.equal(await writeShareId(client, 42, OWNER, null), false);
 });
 
 test("a revoke that never reached the database is reported as failed", async () => {
-  const thrower = {
-    from: () => ({
-      update: () => ({ eq: () => ({ select: () => Promise.reject(new Error("offline")) }) }),
-    }),
-  } as never;
-  assert.equal(await writeShareId(thrower, 42, null), false);
+  const chain: { eq: () => typeof chain; select: () => Promise<never> } = {
+    eq: () => chain,
+    select: () => Promise.reject(new Error("offline")),
+  };
+  const thrower = { from: () => ({ update: () => chain }) } as never;
+  assert.equal(await writeShareId(thrower, 42, OWNER, null), false);
+});
+
+test("a share write with nobody signed in is not sent at all", async () => {
+  // The alternative is a filter one term short — `id = 42` and nothing else —
+  // aimed at the table that decides which packs the whole internet can read.
+  const { client, calls } = fakeWriteClient([{ data: [{ id: 42 }] }]);
+  assert.equal(await writeShareId(client, 42, null, "abc123"), false);
+  assert.deepEqual(calls, [], "an unscoped share write reached the database");
 });
 
 test("sharing writes the id it was given", async () => {
   const { client, calls } = fakeWriteClient([{ data: [{ id: 7 }] }]);
-  assert.equal(await writeShareId(client, 7, "abc123"), true);
+  assert.equal(await writeShareId(client, 7, OWNER, "abc123"), true);
   assert.deepEqual(calls[0].payload, { share_id: "abc123" });
+  assert.deepEqual(calls[0].filters, [["id", 7], ["user_id", OWNER]]);
 });
 
 test("the study screen keeps the link on screen when the revoke fails", () => {
@@ -90,7 +105,7 @@ test("the study screen keeps the link on screen when the revoke fails", () => {
   // stop thinking about it. So the banner comes down strictly after the row
   // says the id is gone.
   const fn = body(PAGE, "stopSharing");
-  const checked = fn.indexOf("writeShareId(supabase, pack.id, null)");
+  const checked = fn.indexOf("writeShareId(supabase, pack.id, userId, null)");
   const cleared = fn.indexOf("setShareUrl(null)");
   assert.ok(checked > 0, "stopSharing no longer goes through writeShareId");
   assert.ok(cleared > 0, "stopSharing doesn't take the banner down at all");

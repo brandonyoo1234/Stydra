@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **166 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **167 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1267 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1277 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -29,7 +29,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 166 commits are
+## What the 167 commits are
 
 Roughly, and in the order they landed:
 
@@ -246,6 +246,22 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **Six writes trusted the database to know whose row they were aimed at.**
+  Two that rewrite a pack, one that publishes a pack to the open internet, one
+  that deletes a deep dive, and the two that accept and end a friendship were
+  all filtered by a row id and nothing else. What stopped each of them from
+  landing on somebody else's row was a row-level-security policy set up in the
+  Supabase dashboard — `db/` holds this branch's migrations and not one line of
+  those policies, so nothing in the repo has ever been able to say what they
+  allow. The friend request accept was the plainest: `id = <row>` and no more,
+  so what made a request the recipient's to answer rather than the sender's was
+  a policy nobody here has read. Each write now names the owner — the accept
+  names the recipient, the remove says "and I am one of the two", since either
+  side can end a friendship — and a new test sweeps every write in `app/` and
+  `lib/` for the same rule, with one documented exemption. The policies still
+  matter; this is the half of the pair that lives in the repo, and because all
+  six already go through `wroteNothing`, a filter that matches nothing is a
+  message on screen rather than silence.
 - **A dropped request showed the upgrade wall to people who had already paid.**
   `readPlan` answers null for exactly one thing — the query failed — and its own
   docblock has always said callers must treat that as "unknown", never as
@@ -547,7 +563,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1267 tests, `npm test`) where there wasn't one.
+There is a test suite now (1277 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -582,7 +598,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 166 commits sit on
+This is the gate everything else is behind. 167 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

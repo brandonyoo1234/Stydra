@@ -885,6 +885,10 @@ function PackScreen({ id }: { id: string }) {
 
   // ── Edit / share ────────────────────────────────────────────────
   async function saveEdits() {
+    // Nothing to scope the write to. Only the owner can reach this button, and
+    // the owner is signed in, so this is unreachable — but an unscoped save is
+    // not the fallback for an unreadable session.
+    if (!userId) { setWriteError(t("pack.saveFailed")); return; }
     setSaving(true);
     setWriteError(null);
     try {
@@ -895,11 +899,17 @@ function PackScreen({ id }: { id: string }) {
       //
       // `wroteNothing` rather than a bare error check, because this screen is
       // also reachable by someone a pack was shared with: their update matches
-      // zero rows under row-level security, which is a success with an empty
-      // result, and the editor would close over work that was never saved.
+      // zero rows, which is a success with an empty result, and the editor
+      // would close over work that was never saved.
+      //
+      // It matches zero rows because of `user_id`, not because of a policy in
+      // the dashboard that this repo cannot see. Editing is owner-only in the
+      // UI, so saying so in the filter costs a collaborator nothing they were
+      // offered — and it turns "we hope the database refuses" into a refusal.
       const result = await supabase.from("packs")
         .update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards })
         .eq("id", id)
+        .eq("user_id", userId)
         .select("id");
       if (wroteNothing(result)) {
         setWriteError(t("pack.saveFailed"));
@@ -932,7 +942,7 @@ function PackScreen({ id }: { id: string }) {
       // shareId is generated locally, so showing the URL without checking the
       // write handed out links to /share/<id> that nothing resolves — the
       // recipient saw "pack not found" and the sharer had no idea why.
-      if (!(await writeShareId(supabase, pack.id, shareId))) {
+      if (!(await writeShareId(supabase, pack.id, userId, shareId))) {
         setWriteError(t("pack.shareFailed"));
         return;
       }
@@ -949,7 +959,7 @@ function PackScreen({ id }: { id: string }) {
     setWriteError(null);
     try {
       // The banner comes down only once the row says the link is gone.
-      if (!(await writeShareId(supabase, pack.id, null))) {
+      if (!(await writeShareId(supabase, pack.id, userId, null))) {
         setWriteError(t("pack.unshareFailed"));
         return;
       }

@@ -1,0 +1,214 @@
+/**
+ * A write that only knows a row's id doesn't know whose row it is.
+ *
+ * Six writes in the browser were filtered by `id` alone: two that rewrite a
+ * pack, one that publishes a pack to the open internet, one that deletes a deep
+ * dive, and the two that accept and end a friendship. Every one of them leaned
+ * entirely on a row-level-security policy — and those policies were set up in
+ * the Supabase dashboard, so `db/` holds this branch's migrations and not one
+ * line of them. Nothing in this repo has ever been able to say what they allow.
+ *
+ * The accept was the plainest of the six: `id = <row>` and nothing else, so what
+ * made a request the recipient's to answer rather than the sender's was a policy
+ * nobody here has read. This app's one two-party action was one filter term away
+ * from being a one-party one.
+ *
+ * `lib/pack-invite.ts` already put the principle in a docblock — "here the
+ * filter says out loud which rows are meant to match" — and `lib/pack-delete.ts`
+ * and `lib/pack-members.ts` already follow it. This makes it the rule.
+ *
+ * Naming the owner is not a replacement for the policy. It is the half of the
+ * pair this repo can see: with both, a mistaken id matches nothing here *and*
+ * there, and because every one of these writes goes through `wroteNothing`,
+ * matching nothing is a message on screen rather than silence.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const ROOT = join(import.meta.dirname, "..");
+const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+/** Docblocks here quote the writes they describe. Only code counts. */
+function withoutComments(s: string) {
+  return s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+}
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, e.name);
+    if (e.isDirectory()) walk(full, out);
+    else if (/\.tsx?$/.test(e.name)) out.push(full);
+  }
+  return out;
+}
+
+const SOURCES = [...walk(join(ROOT, "app")), ...walk(join(ROOT, "lib"))];
+
+/**
+ * Tables whose rows belong to one student. `anon_try_usage` is deliberately
+ * absent: its rows belong to a visitor with no account, which is the whole
+ * point of the free demo.
+ */
+const OWNED = new Set([
+  "packs", "deepdives", "friends", "card_progress", "exam_dates",
+  "study_sessions", "profiles", "pack_members", "pack_invites",
+  "api_usage", "reminders", "feedback",
+]);
+
+/** Columns that answer "whose row is this?". `friends` has two. */
+const OWNER_COLUMNS = ["user_id", "friend_id", "created_by"];
+
+/**
+ * The writes scoped by something other than an owner column, and why each one
+ * is allowed to be. Keyed `file:table` — a new write to the same table in the
+ * same file is not covered by an entry made for a different one, but that is
+ * the correct kind of imprecision here: it fails closed, loudly, on the next
+ * write somebody adds.
+ */
+const SCOPED_OTHERWISE: Record<string, string> = {
+  // A refund of a row this same request inserted a moment earlier, by the id
+  // that insert handed back. There is no other row it could reach.
+  "lib/rate-limit.ts:api_usage": "refunds the row it just wrote, by returned id",
+};
+
+type Write = { file: string; table: string; op: string; chunk: string };
+
+/**
+ * Every `.update()`, `.delete()` and `.upsert()` aimed at a named table.
+ *
+ * A chain is taken from `.from("table")` to the semicolon that ends the
+ * statement, which is what every one of them is written as. Chains built on a
+ * table held in a variable are not found, which leaves out two: `lib/upsert.ts`,
+ * whose filters come from its caller — tests/exam-dates and tests/profile check
+ * those — and `deletePackChildren`, which loops over PACK_CHILD_TABLES and is
+ * scoped by `pack_id` after `readPackOwner` has established the packs are the
+ * caller's. Neither can be written in the shape this scans for.
+ */
+function writes(): Write[] {
+  const found: Write[] = [];
+  for (const file of SOURCES) {
+    const s = withoutComments(readFileSync(file, "utf8"));
+    for (const m of s.matchAll(/\.from\(\s*"([a-z_]+)"\s*\)/g)) {
+      const end = s.indexOf(";", m.index);
+      const chunk = s.slice(m.index, end === -1 ? s.length : end);
+      const op = [".update(", ".delete()", ".upsert("].find((o) => chunk.includes(o));
+      if (op) found.push({ file: relative(ROOT, file), table: m[1], op, chunk });
+    }
+  }
+  return found;
+}
+
+/** Does this chain say whose row it is — as an `eq`, or inside an `or`? */
+function namesAnOwner(chunk: string): boolean {
+  return OWNER_COLUMNS.some(
+    (col) => chunk.includes(`.eq("${col}"`) || new RegExp(`\\.or\\([^)]*${col}\\.eq\\.`).test(chunk),
+  );
+}
+
+test("every write to a student's own row says which student it belongs to", () => {
+  const unscoped = writes()
+    .filter((w) => OWNED.has(w.table))
+    .filter((w) => !namesAnOwner(w.chunk))
+    .filter((w) => !(`${w.file}:${w.table}` in SCOPED_OTHERWISE))
+    .map((w) => `${w.file} ${w.op} ${w.table}`);
+  assert.deepEqual(
+    unscoped, [],
+    "these are aimed by a row id and nothing else, so what stops them reaching " +
+    "somebody else's row is a policy that isn't in this repo",
+  );
+});
+
+test("the sweep for those writes actually finds them", () => {
+  // Without this the guard above passes loudest when it is broken: a regex that
+  // matches nothing reports every write in the app as correctly scoped.
+  // Counted, not estimated. A loose floor is a scanner that can lose half the
+  // writes in the app and still report the other half as the whole of it.
+  const found = writes();
+  const owned = found.filter((w) => OWNED.has(w.table));
+  assert.ok(found.length >= 13, `only ${found.length} writes found — the chain scanner stopped matching`);
+  assert.ok(owned.length >= 12, `only ${owned.length} writes to owned tables found`);
+  // And the two halves of `namesAnOwner` both have to work, because the friends
+  // table is scoped one way and everything else the other.
+  assert.ok(owned.some((w) => w.chunk.includes(".or(")), "no or-scoped write found — the or branch is untested");
+  assert.ok(owned.some((w) => w.chunk.includes('.eq("user_id"')), "no eq-scoped write found");
+});
+
+test("every exemption from that rule still points at a real write", () => {
+  // A stale entry here is an exemption nobody granted, waiting for the next
+  // write to that table in that file to inherit it.
+  const keys = new Set(writes().map((w) => `${w.file}:${w.table}`));
+  const dead = Object.keys(SCOPED_OTHERWISE).filter((k) => !keys.has(k));
+  assert.deepEqual(dead, [], "these exempt a write that no longer exists");
+});
+
+test("only the person a friend request was sent to can accept it", () => {
+  const fn = body(src("app/friends/page.tsx"), "runAcceptRequest");
+  // `friend_id` is the recipient. Accepting is not the sender's to do, and
+  // before this the only thing saying so was a policy in the dashboard.
+  assert.match(fn, /\.eq\("friend_id", userId\)/, "the accept doesn't say who is accepting");
+  assert.match(fn, /if \(!userId\) return;/, "an accept with nobody signed in still goes out");
+  assert.ok(fn.indexOf("if (!userId) return;") < fn.indexOf(".update("), "the guard is after the write");
+});
+
+test("either side of a friendship can end it", () => {
+  const fn = body(src("app/friends/page.tsx"), "runRemoveFriend");
+  // Not `.eq("user_id", …)`: that would let the sender remove and leave the
+  // recipient with a row they can see and no button that works.
+  assert.match(fn, /\.or\(`user_id\.eq\.\$\{userId\},friend_id\.eq\.\$\{userId\}`\)/, "the delete names one side or neither");
+  assert.doesNotMatch(fn, /\.eq\("user_id"/, "only the sender can end the friendship");
+});
+
+test("an id spliced into a filter string is checked before it goes in", () => {
+  // A value passed to `.eq()` is a value. A value pasted into an `or()`
+  // expression is syntax, and syntax that widens the filter it sits in.
+  for (const file of SOURCES) {
+    const s = withoutComments(readFileSync(file, "utf8"));
+    for (const m of s.matchAll(/\.or\(`[^`]*\$\{(\w+)\}[^`]*`\)/g)) {
+      const chain = s.slice(Math.max(0, m.index - 400), m.index);
+      if (!/\.(delete|update|upsert)\(/.test(chain)) continue;
+      assert.match(
+        s.slice(0, m.index), new RegExp(`isUuid\\(${m[1]}\\)`),
+        `${relative(ROOT, file)}: ${m[1]} reaches a delete's filter string unchecked`,
+      );
+    }
+  }
+});
+
+test("the study screen won't save a pack without knowing who is saving it", () => {
+  const fn = body(src("app/pack/[id]/page.tsx"), "saveEdits");
+  assert.match(fn, /\.eq\("user_id", userId\)/, "the save is aimed by pack id alone");
+  assert.match(fn, /if \(!userId\) \{ setWriteError/, "a save with no user falls through to an unscoped write");
+  // Silence is the wrong refusal here: this screen has a Save button and the
+  // student is watching it. See the same function's own comment about staying
+  // in edit mode — losing the write and the message loses the work.
+  assert.ok(fn.indexOf("setWriteError") < fn.indexOf(".update("), "the guard doesn't run before the write");
+});
+
+test("the upload screen's autosave names the pack and the account", () => {
+  const fn = body(src("app/upload/page.tsx"), "saveEdits");
+  assert.match(fn, /if \(!packId \|\| !userId\) return;/, "the autosave runs without one of the two");
+  assert.match(fn, /\.eq\("id", packId\)\s*\n\s*\.eq\("user_id", userId\)/, "the autosave is aimed by pack id alone");
+});
+
+test("a deep dive is only deleted when the delete can say whose it is", () => {
+  const fn = body(src("app/deepdive/page.tsx"), "runRegenerate");
+  assert.match(fn, /\.eq\("id", previous\.id\)\.eq\("user_id", userId\)/, "the delete is aimed by article id alone");
+  // The replacement is written first — see the function's own comment — so
+  // bailing here costs a duplicate in the library, not the student's article.
+  assert.match(fn, /!previous\?\.id \|\| !userId/, "a regenerate with no user still issues the delete");
+});
+
+/** The body of `async function <name>()`, brace-balanced. */
+function body(source: string, name: string): string {
+  const at = source.indexOf(`async function ${name}(`);
+  assert.ok(at > 0, `${name} is gone`);
+  const open = source.indexOf("{", at);
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}" && --depth === 0) return source.slice(open, i);
+  }
+  throw new Error(`${name} never closes`);
+}

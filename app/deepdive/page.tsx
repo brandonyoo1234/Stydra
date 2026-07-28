@@ -208,9 +208,17 @@ export default function DeepDivePage() {
     // permanently, in exchange for one button press.
     const previous = article;
     const replaced = await runDeepDive(selectedPack);
-    if (!replaced || !previous?.id) return;
+    // No owner to scope the delete to means leaving the old article in place.
+    // The replacement is already written, so the cost is a duplicate in the
+    // library — against a delete that isn't sure whose row it is matching.
+    if (!replaced || !previous?.id || !userId) return;
 
-    const { error } = await supabase.from("deepdives").delete().eq("id", previous.id);
+    // Scoped to the owner as well as the row. `previous.id` came from this
+    // student's own list, so the two always agree — which is the argument for
+    // writing it down, not against: a delete filtered by a bare id is one
+    // mistaken id away from removing an article that isn't theirs.
+    const { error } = await supabase.from("deepdives").delete()
+      .eq("id", previous.id).eq("user_id", userId);
     // A delete that failed leaves the old dive in the database, so dropping it
     // from the list here would only hide it until the next reload.
     if (!error) setSavedDives((prev) => prev.filter((d) => d.id !== previous.id));

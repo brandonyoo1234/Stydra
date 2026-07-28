@@ -407,11 +407,15 @@ function UploadForm() {
   // press again, so a silently dropped write means the user's rewritten card is
   // gone the moment they navigate away and they never had a hint.
   async function saveEdits() {
-    if (!packId) return;
+    // A pack id only exists here because the insert above wrote one under this
+    // user, so the owner is known — and naming it means an autosave can only
+    // ever land on the row this screen just created.
+    if (!packId || !userId) return;
     try {
       const result = await supabase.from("packs")
         .update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards })
         .eq("id", packId)
+        .eq("user_id", userId)
         .select("id");
       if (wroteNothing(result)) setError(t("upload.editSaveFailed"));
     } catch {

@@ -14,6 +14,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useSingleFlight } from "@/lib/single-flight";
+import { isUuid } from "@/lib/uuid";
 
 
 
@@ -162,26 +163,43 @@ export default function FriendsPage() {
   }
 
   async function runAcceptRequest(friendRowId: number) {
+    if (!userId) return;
     setActionError(null);
     // The row was listed by a read that the accepting user is the recipient of,
     // but between the two the request can be withdrawn — and an UPDATE that
     // matches nothing succeeds, so the button appeared to work and the pair
     // stayed strangers.
+    //
+    // `friend_id` is the recipient's column, and it is the half of "accept"
+    // that the id alone never said: a request is only the addressee's to
+    // answer, and the sender accepting their own would have made this app's
+    // one two-party action a one-party one.
     const result = await supabase.from("friends")
-      .update({ status: "accepted" }).eq("id", friendRowId).select("id");
+      .update({ status: "accepted" }).eq("id", friendRowId).eq("friend_id", userId).select("id");
     if (wroteNothing(result)) setActionError(t("friends.actionFailed"));
-    if (userId) await loadFriends(userId);
+    await loadFriends(userId);
   }
 
   async function runRemoveFriend(friendRowId: number) {
+    // Interpolated into a filter string rather than passed as a value, so it
+    // has to be a uuid before it goes anywhere near one — same guard, same
+    // reason, as the account deletion in app/api/delete-account/route.ts.
+    if (!userId || !isUuid(userId)) return;
     setActionError(null);
     // A DELETE that removes nothing is a success too, and the row is one both
     // people can see but only one policy may delete. Without this the button
     // does nothing, says nothing, and the list reloads with the friend still
     // in it — the dead UI the comment above is about.
-    const result = await supabase.from("friends").delete().eq("id", friendRowId).select("id");
+    //
+    // Either side may end a friendship, so this says "and I am one of the two",
+    // not "and I sent it". PostgREST ANDs top-level query params and `or()`
+    // adds one, so the filter reads: this row, and I am on it.
+    const result = await supabase.from("friends").delete()
+      .eq("id", friendRowId)
+      .or(`user_id.eq.${userId},friend_id.eq.${userId}`)
+      .select("id");
     if (wroteNothing(result)) setActionError(t("friends.actionFailed"));
-    if (userId) await loadFriends(userId);
+    await loadFriends(userId);
   }
 
   /**
