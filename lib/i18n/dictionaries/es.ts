@@ -321,6 +321,9 @@ const es: Dictionary = {
     save: "Guardar contraseña nueva",
     done: "Contraseña cambiada. Ya has entrado.",
     toDashboard: "Ir a mi panel",
+    alreadySignedIn: "Ya has iniciado sesión",
+    alreadySignedInBody: "Para poner una contraseña sin la anterior hace falta el enlace que te enviamos por correo, y esta página no ha llegado desde uno. Puedes cambiarla en Ajustes — ahí se te pide tu contraseña actual y hay un botón para enviarte un enlace nuevo si no la tienes.",
+    toSettings: "Ir a Ajustes",
   },
   upload: {
     switchToMax: "Cambiar a Max (prorrateado)",

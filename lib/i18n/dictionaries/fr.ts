@@ -321,6 +321,9 @@ const fr: Dictionary = {
     save: "Enregistrer le nouveau mot de passe",
     done: "Mot de passe modifié. Tu es connecté.",
     toDashboard: "Aller à mon tableau de bord",
+    alreadySignedIn: "Tu es déjà connecté",
+    alreadySignedInBody: "Définir un mot de passe sans l'ancien nécessite le lien que nous t'envoyons par e-mail, et cette page n'est pas arrivée par là. Tu peux le changer dans les Paramètres — on t'y demande ton mot de passe actuel, et un bouton t'envoie un nouveau lien si tu ne l'as pas.",
+    toSettings: "Aller aux Paramètres",
   },
   upload: {
     switchToMax: "Passer à Max — au prorata",

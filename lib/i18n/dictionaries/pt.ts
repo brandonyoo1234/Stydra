@@ -321,6 +321,9 @@ const pt: Dictionary = {
     save: "Salvar nova senha",
     done: "Senha alterada. Você já está conectado.",
     toDashboard: "Ir para o meu painel",
+    alreadySignedIn: "Você já está conectado",
+    alreadySignedInBody: "Definir uma senha sem a antiga exige o link que enviamos por e-mail, e esta página não chegou por um. Você pode alterá-la nas Configurações — lá pedimos sua senha atual, e há um botão para enviar um link novo caso você não a tenha.",
+    toSettings: "Ir para Configurações",
   },
   upload: {
     switchToMax: "Mudar para Max — proporcional",

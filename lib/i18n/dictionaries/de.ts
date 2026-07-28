@@ -321,6 +321,9 @@ const de: Dictionary = {
     save: "Neues Passwort speichern",
     done: "Passwort geändert. Du bist angemeldet.",
     toDashboard: "Zu meinem Dashboard",
+    alreadySignedIn: "Du bist bereits angemeldet",
+    alreadySignedInBody: "Ein Passwort ohne das alte zu setzen braucht den Link, den wir dir per E-Mail schicken, und diese Seite wurde nicht darüber geöffnet. Du kannst es stattdessen in den Einstellungen ändern — dort wird nach deinem aktuellen Passwort gefragt, und ein Button schickt dir einen neuen Link, falls du es nicht hast.",
+    toSettings: "Zu den Einstellungen",
   },
   upload: {
     switchToMax: "Zu Max wechseln — anteilig",

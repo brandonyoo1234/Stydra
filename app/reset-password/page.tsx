@@ -10,6 +10,7 @@ import { useI18n } from "@/app/language-provider";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { MIN_PASSWORD } from "@/lib/password";
+import { hasRecoveryCredentials } from "@/lib/recovery-link";
 
 /**
  * Where an emailed password-reset link lands.
@@ -22,11 +23,29 @@ import { MIN_PASSWORD } from "@/lib/password";
  * exit from a forgotten password required the password. Every student who hit
  * that was gone, and they were paying customers as often as not.
  *
- * The recovery link carries a session. Supabase's client reads it out of the
- * URL on load and then strips it, so this page doesn't parse anything itself —
- * it asks whether it ended up with a session, and shows the form if it did.
+ * The recovery link carries a session, which the client reads out of the URL on
+ * load. This page used to ask only whether it had ended up with a session, and
+ * show the form if it had — but *every* signed-in visitor has one. So the
+ * current-password check that guards the identical form on /settings could be
+ * skipped by typing this URL, and on a laptop left signed in that is a stranger
+ * taking the account. See lib/recovery-link.ts.
  */
-type Phase = "checking" | "ready" | "expired" | "done";
+type Phase = "checking" | "ready" | "expired" | "signedIn" | "done";
+
+/**
+ * Read at module scope, which is the last moment the fragment still exists.
+ *
+ * `lib/supabase` is imported above, so its client is already constructed by the
+ * time this line runs — but constructing it only *starts* the URL handling, and
+ * the `history.replaceState` that removes the tokens is behind an await. Module
+ * bodies are synchronous, so this runs first. An effect would not: by the time
+ * one fires, the fragment can be gone.
+ *
+ * Server-rendered, `window` is undefined and this is false; the phase starts at
+ * "checking" either way, so there is nothing for hydration to disagree about.
+ */
+const CAME_FROM_RESET_LINK =
+  typeof window !== "undefined" && hasRecoveryCredentials(window.location.hash);
 
 export default function ResetPasswordPage() {
   const { t } = useI18n();
@@ -42,24 +61,39 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     let cancelled = false;
 
-    // `getSession` awaits the client's own initialisation, which is what reads
-    // the tokens out of the URL — so by the time this resolves the link has
-    // already been consumed and there is no race to lose. The listener is for
-    // the other order: a client that was already initialised when this page
-    // mounted emits PASSWORD_RECOVERY rather than answering a fresh read.
+    // The recovery event, and only that one. `SIGNED_IN` was accepted here too,
+    // and that fires for any sign-in at all — the same door the session check
+    // below used to leave open, reached from the other side.
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (cancelled) return;
-      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setPhase("ready");
+      if (event === "PASSWORD_RECOVERY") setPhase("ready");
     });
 
+    // `getSession` awaits the client's own initialisation, which is what reads
+    // the tokens out of the URL — so by the time this resolves the link has
+    // already been consumed and there is no race to lose.
     supabase.auth
       .getSession()
       .then(({ data }) => {
         if (cancelled) return;
+
         // No session means the link was expired, already used, or never valid.
         // All three are common: recovery links are single-use, and corporate
         // and webmail scanners open them before the student does.
-        setPhase(data.session ? "ready" : "expired");
+        //
+        // A session with no reset link behind it is an ordinary signed-in
+        // visitor who typed this URL. Changing a password is something they can
+        // do — on the screen that asks for the current one.
+        const decided: Phase = !data.session
+          ? "expired"
+          : CAME_FROM_RESET_LINK
+            ? "ready"
+            : "signedIn";
+
+        // Never overwrite what the recovery event decided. It and this read
+        // arrive in an order neither of them chooses, and the event is the
+        // stronger evidence of the two.
+        setPhase((prev) => (prev === "checking" ? decided : prev));
       })
       .catch((e) => {
         console.error("[reset] session lookup failed:", e);
@@ -148,6 +182,26 @@ export default function ResetPasswordPage() {
               style={{ background: S.primary, color: S.primaryDark }}
             >
               {t("reset.askAgain")}
+            </Link>
+          </div>
+        )}
+
+        {phase === "signedIn" && (
+          <div className="mt-12 rounded-3xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <h1 className="font-display text-2xl font-bold tracking-tight">{t("reset.alreadySignedIn")}</h1>
+            <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+              {t("reset.alreadySignedInBody")}
+            </p>
+            {/* /settings, not /auth: /auth sends anyone already signed in
+                straight back to the dashboard, and /settings is where both
+                answers live — the current-password change, and a button that
+                emails a fresh link when they don't have the current one. */}
+            <Link
+              href="/settings"
+              className="mt-6 inline-block rounded-full px-6 py-3 text-sm font-semibold"
+              style={{ background: S.primary, color: S.primaryDark }}
+            >
+              {t("reset.toSettings")}
             </Link>
           </div>
         )}

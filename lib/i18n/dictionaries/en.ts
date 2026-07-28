@@ -336,6 +336,9 @@ const en = {
     save: "Save new password",
     done: "Password changed. You're signed in.",
     toDashboard: "Go to my dashboard",
+    alreadySignedIn: "You're already signed in",
+    alreadySignedInBody: "Setting a password without the old one needs the link we email you, and this page didn't arrive on one. You can change it in Settings instead — that asks for your current password, and has a button to email you a fresh link if you don't have it.",
+    toSettings: "Go to Settings",
   },
   upload: {
     switchToMax: "Switch to Max — prorated",

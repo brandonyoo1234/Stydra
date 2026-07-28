@@ -23,6 +23,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { LOCALES } from "../lib/i18n/config";
+import en from "../lib/i18n/dictionaries/en";
 import { loadDictionary, translate } from "../lib/i18n";
 import { MIN_PASSWORD } from "../lib/password";
 
@@ -79,7 +80,11 @@ test("an expired link says so instead of showing a form that will fail", () => {
   // student does — so this is a normal arrival, not an edge case.
   const code = src(RESET);
   assert.match(code, /useState<Phase>\("checking"\)/, "the form shows before the link is checked");
-  assert.match(code, /setPhase\(data\.session \? "ready" : "expired"\)/, "no session is treated as a working link");
+  // A session used to be the whole test — `data.session ? "ready" : "expired"`
+  // — which is why anyone already signed in got the form. See
+  // tests/recovery-link.test.ts for the rest of that decision; what this one
+  // still owns is that *no* session lands on the screen that says so.
+  assert.match(code, /!data\.session\s*\n?\s*\? "expired"/, "no session is treated as a working link");
   assert.match(code, /t\("reset\.expired"\)/);
   assert.match(code, /phase === "expired"[\s\S]{0,900}href="\/auth"/, "the dead end has no way out of it");
 });
@@ -179,14 +184,10 @@ test("every new string is translated, not left in English", () => {
   const keys = [
     "auth.forgotNeedsEmail",
     "auth.resetSending",
-    "reset.title",
-    "reset.subtitle",
-    "reset.checking",
-    "reset.expired",
-    "reset.askAgain",
-    "reset.save",
-    "reset.done",
-    "reset.toDashboard",
+    // Every string on the reset screen, derived rather than listed. A state
+    // added later is a sentence somebody has to translate, and a hand-written
+    // list is exactly the thing that wouldn't mention it.
+    ...Object.keys(en.reset).map((k) => `reset.${k}`),
   ];
   return Promise.all(LOCALES.map((l) => loadDictionary(l))).then(() => {
     for (const key of keys) {

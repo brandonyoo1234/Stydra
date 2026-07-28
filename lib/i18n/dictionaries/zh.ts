@@ -321,6 +321,9 @@ const zh: Dictionary = {
     save: "保存新密码",
     done: "密码已更改，你已登录。",
     toDashboard: "前往我的面板",
+    alreadySignedIn: "你已经登录了",
+    alreadySignedInBody: "不用旧密码就设置新密码，需要我们邮件里的那个链接，而这个页面不是从链接打开的。你可以在设置里修改——那里会要求你输入当前密码，如果记不住，还有一个按钮可以给你发送新的链接。",
+    toSettings: "前往设置",
   },
   upload: {
     switchToMax: "切换到 Max — 按比例计费",

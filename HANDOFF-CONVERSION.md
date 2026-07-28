@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **158 commits ahead of
+Everything is committed on `feat/conversion-funnel` — **159 commits ahead of
 `main`**, 303 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1164 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (1176 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 158 commits are
+## What the 159 commits are
 
 Roughly, and in the order they landed:
 
@@ -244,6 +244,24 @@ Roughly, and in the order they landed:
   Tests read the screens off disk and assert the raw forms are *gone*, since
   "this file formats something somewhere" is satisfied by whichever call site is
   still correct.
+- **Anyone at a signed-in laptop could take the account from /reset-password.**
+  The page that sets a new password without asking for the old one decided
+  whether to show its form by asking whether it had a session —
+  `data.session ? "ready" : "expired"`, plus a listener branch that accepted
+  `SIGNED_IN`. Every signed-in visitor has a session. /settings does the same
+  job and keeps its form disabled until you type your current password and it
+  verifies that with `signInWithPassword`, so the check that screen enforces was
+  one typed URL away from being skipped: on the shared or school laptop this
+  whole branch already assumes, the next person types /reset-password, sets a
+  password, and keeps the packs, the streak and the subscription. Supabase can't
+  be asked after the fact whether a session came from a recovery link, and the
+  client strips the link's fragment once it has read it — but only behind an
+  `await`, so `lib/recovery-link.ts` is read synchronously at module scope,
+  before the strip, and demands both halves: `type=recovery` alone is a string
+  anyone can type, and an access token alone is a magic-link or signup callback.
+  A signed-in visitor now gets a screen pointing at /settings, which is where
+  both answers live. Fourteen mutations of the gate and the decision are killed
+  by the tests.
 - **Every AI prompt naming the wrong language, and the photo solver eating half
   its own answer.** The line that tells the model which language to write in —
   the one every AI route appends — named it by its endonym, so the prompt said
@@ -393,7 +411,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (1164 tests, `npm test`) where there wasn't one.
+There is a test suite now (1176 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -428,7 +446,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 158 commits sit on
+This is the gate everything else is behind. 159 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
