@@ -84,11 +84,23 @@ export default function DeepDivePage() {
       }
 
       setPacks(coerceStoredPacks(packsData));
-      setSavedDives((divesData ?? []).map((d) => ({
-        id: d.id, title: d.title, content: d.content,
-        packTitle: packsData?.find((p: Pack) => p.id === d.pack_id)?.title ?? "",
-        pack_id: d.pack_id,
-      })));
+      // Dives whose pack no longer exists are dropped rather than listed. One
+      // used to render as an untitled card that opened onto a "pack not found"
+      // — the title comes from the pack, so a missing pack means a blank
+      // heading and a dead link. Deleting a pack now takes its dives with it
+      // (lib/pack-delete.ts), but that cleanup is best-effort by design, and a
+      // pack removed straight from the database never had one at all. Safe to
+      // filter here and nowhere else: both reads above abort together on
+      // error, so reaching this line means `packsData` is the real list of
+      // packs and not the empty array a failed query would have handed over.
+      const livePackIds = new Set((packsData ?? []).map((p: Pack) => p.id));
+      setSavedDives((divesData ?? [])
+        .filter((d) => livePackIds.has(d.pack_id))
+        .map((d) => ({
+          id: d.id, title: d.title, content: d.content,
+          packTitle: packsData?.find((p: Pack) => p.id === d.pack_id)?.title ?? "",
+          pack_id: d.pack_id,
+        })));
       setLoadingPacks(false);
     }
     load();

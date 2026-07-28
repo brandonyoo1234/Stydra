@@ -572,6 +572,23 @@ async function fetchMembers(packId: string): Promise<PackMember[] | null> {
   }
 }
 
+/**
+ * The pack itself, deleted.
+ *
+ * On the server rather than straight from the browser because the five tables
+ * that hang off a pack are select-only to the client under db/invite-tokens.sql
+ * — see lib/pack-delete.ts. The browser could delete the `packs` row and
+ * nothing else, which is the one outcome worse than not deleting it at all.
+ */
+async function requestPackDeletion(packId: string) {
+  return readApi<{ removed: number }>(
+    await fetch(`/api/pack/${packId}`, {
+      method: "DELETE",
+      headers: await getAuthHeaders(),
+    }),
+  );
+}
+
 /** One membership, deleted. The same request for "remove them" and "I'm out". */
 async function requestRemoval(packId: string, memberId: string) {
   return readApi<{ removed: number }>(
@@ -639,6 +656,8 @@ function PackScreen({ id }: { id: string }) {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [confirmDeletePack, setConfirmDeletePack] = useState(false);
+  const [deletingPack, setDeletingPack] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteCopied, setInviteCopied] = useState<CopyState>("idle");
@@ -1009,6 +1028,32 @@ function PackScreen({ id }: { id: string }) {
       setWriteError(t("pack.leaveFailed"));
     } finally {
       setLeaving(false);
+    }
+  }
+
+  /**
+   * The owner's end of the same door, and the only irreversible one in the app
+   * besides deleting the account.
+   *
+   * The navigation happens only after the server has confirmed it, for the same
+   * reason leavePack() waits: sending someone to a dashboard that still lists
+   * the pack, because the delete failed and nothing said so, is how a person
+   * ends up pressing delete three times and never trusting that it worked.
+   */
+  async function deleteThisPack() {
+    setDeletingPack(true);
+    setWriteError(null);
+    try {
+      const result = await requestPackDeletion(id);
+      if (!result.ok) {
+        setWriteError(apiErrorMessage(result, t, "pack.deletePackFailed"));
+        return;
+      }
+      window.location.href = "/dashboard";
+    } catch {
+      setWriteError(t("pack.deletePackFailed"));
+    } finally {
+      setDeletingPack(false);
     }
   }
 
@@ -1604,6 +1649,49 @@ function PackScreen({ id }: { id: string }) {
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   {t("pack.createNewPack")}
                 </Link>
+              </div>
+            )}
+            {/* ── Danger zone ──────────────────────────────────────
+                A pack could not be deleted. Not here, not on the
+                dashboard, not anywhere: the only way to be rid of one
+                was to delete the whole account it lived in. Down here
+                rather than up in the header row for two reasons — the
+                header's owner buttons are `hidden sm:block`, so a phone
+                would never have seen it, and the bottom of a long page
+                is not somewhere a thumb lands by accident. Hidden in
+                edit mode, where every other press saves something. */}
+            {isOwner && !editMode && (
+              <div className="mt-12 rounded-2xl p-5" style={{
+                background: "color-mix(in srgb, #F87171 10%, var(--bg))",
+                border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
+              }}>
+                {!confirmDeletePack ? (
+                  <button onClick={() => setConfirmDeletePack(true)}
+                    className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+                    style={{ border: "1px solid #F87171", color: "#F87171" }}>
+                    {t("pack.deletePack")}
+                  </button>
+                ) : (
+                  <div className="space-y-3">
+                    {/* Said before the confirm button exists, not after: a
+                        student should learn that this takes their card
+                        progress and their deep dives with it while they can
+                        still change their mind for free. */}
+                    <p className="text-sm" style={{ color: S.muted }}>{t("pack.deletePackBlurb")}</p>
+                    <div className="flex flex-wrap gap-3">
+                      <button onClick={() => void deleteThisPack()} disabled={deletingPack}
+                        className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-40"
+                        style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
+                        {deletingPack ? t("common.loading") : t("pack.deletePackConfirm")}
+                      </button>
+                      <button onClick={() => setConfirmDeletePack(false)} disabled={deletingPack}
+                        className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-40"
+                        style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                        {t("common.cancel")}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </>

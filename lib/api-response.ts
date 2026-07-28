@@ -159,6 +159,7 @@ const CODE_KEYS: Record<string, string> = {
   members_unavailable: "pack.membersLoadFailed",
   member_remove_failed: "pack.removeMemberFailed",
   not_pack_owner: "pack.notPackOwner",
+  pack_delete_failed: "pack.deletePackFailed",
   // /api/try. The demo is the only route a visitor meets before they have an
   // account, so its refusals are the first sentences the product ever says to
   // them — worth translating more than most. `demo_too_short` reuses the key

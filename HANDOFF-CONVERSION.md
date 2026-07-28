@@ -2,12 +2,12 @@
 
 **Updated 2026-07-28.**
 
-Everything is committed on `feat/conversion-funnel` — **143 commits ahead of
-`main`**, 286 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **144 commits ahead of
+`main`**, 289 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (881 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (911 tests), and
 `npm run build` compiling all 54 static pages.
 
 ## Do these in this order
@@ -27,7 +27,7 @@ Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 
 ---
 
-## What the 143 commits are
+## What the 144 commits are
 
 Roughly, and in the order they landed:
 
@@ -157,6 +157,17 @@ Roughly, and in the order they landed:
   neither takes the name off the screen until the database confirms the row is
   actually gone. The list is owner-only: accepting an invite to study someone's
   notes is not consent to have your name shown to everyone else who accepted.
+- **A pack could not be deleted** — not from the study screen, not from the
+  dashboard, not from anywhere: nothing in the app ever deleted a row from
+  `packs`. A student who uploaded the wrong file, or made a pack to see what the
+  app did with it, or put something personal into one, had exactly one remedy —
+  delete the whole account. There is now a **Delete pack** at the bottom of the
+  pack, owner-only, two presses, with a line saying what else goes with it
+  (the cards, your progress on them, any deep dives written from them, and
+  everyone you invited). It waits for the server before sending you back to the
+  dashboard, so a delete that failed says so instead of hiding the pack from the
+  one screen that would have shown you it was still there. Deep dives whose pack
+  is gone no longer appear in the library as untitled articles linking nowhere.
 - **Getting back in** — a forgotten password used to be permanent. The only
   "email me a reset link" button was behind the sign-in wall, and the link it
   sent landed on a form that asks for the password you forgot. There is now a
@@ -164,7 +175,7 @@ Roughly, and in the order they landed:
   link to land on. Pressing Enter on the sign-in form also signs you in, which
   it never did before.
 
-There is a test suite now (881 tests, `npm test`) where there wasn't one.
+There is a test suite now (911 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -199,7 +210,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 143 commits sit on
+This is the gate everything else is behind. 144 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

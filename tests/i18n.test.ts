@@ -148,6 +148,7 @@ const SENT_VARS: Record<string, string[]> = {
   members_unavailable: [],
   member_remove_failed: [],
   not_pack_owner: [],
+  pack_delete_failed: [],
   ai_busy: [],
   ai_unavailable: [],
   ai_empty: [],
