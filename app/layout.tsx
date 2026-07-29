@@ -7,22 +7,7 @@ import { LanguageProvider } from "./language-provider";
 // The deep path, not the i18n barrel: the barrel re-exports the English
 // dictionary, and this server layout only needs the list of locale codes.
 import { preHydrationLanguageScript } from "@/lib/i18n/pre-hydration";
-import { THEMES } from "@/lib/themes";
-
-// The pre-hydration script below swaps the favicon and the browser-chrome
-// colour to match the saved theme, and it needs that mapping as a literal
-// because it runs before any module does. Derived here rather than retyped
-// inside the string: the hand-written version was already a list of filenames
-// with nothing checking it against the themes it claimed to cover.
-//
-// [icon, background] per theme. The background is what `theme-color` paints:
-// the address bar on Android Chrome, the status bar area on an installed PWA,
-// and the window chrome on desktop Safari. It was pinned to forest's #0A1510,
-// so a student on ember got a dark green bar above a dark orange app on every
-// page — the one piece of the theme that never switched.
-const THEME_CHROME = Object.fromEntries(
-  Object.entries(THEMES).map(([name, t]) => [name, [t.icon, t.bg]])
-);
+import { preHydrationThemeScript } from "@/lib/theme-boot";
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -142,12 +127,20 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} ${notoDevanagari.variable} h-full antialiased`} suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
-        {/* Prevent flash of wrong theme — runs before React hydrates */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{var __t=localStorage.getItem("stydra-theme");if(__t){document.documentElement.setAttribute("data-theme",__t);var __m=${JSON.stringify(THEME_CHROME)};var __c=__m[__t];if(__c){var __el=document.getElementById("app-favicon");if(__el){__el.href="/"+__c[0]+"?v="+__t;}else{var __lk=document.createElement("link");__lk.id="app-favicon";__lk.rel="icon";__lk.type="image/png";__lk.href="/"+__c[0];document.head.appendChild(__lk);}var __tc=document.getElementById("app-theme-color");if(__tc){__tc.content=__c[1];}}}}catch(e){}`,
-          }}
-        />
+        {/*
+          Settle the theme before hydration: the data-theme attribute the CSS
+          variables hang off, the tab icon, and the colour the browser paints
+          its own chrome with. Lives in lib/theme-boot.ts, next to the
+          constants app/theme-provider.tsx has to agree with and the test that
+          runs the two against each other.
+
+          It creates the icon link and the theme-color meta; neither is
+          rendered here, on purpose. React hoists head tags and matches them
+          on hydration by their attributes, so a script that has edited one
+          leaves nothing to match and gets a second copy — holding whatever
+          default the server rendered. See the header of lib/theme-boot.ts.
+        */}
+        <script dangerouslySetInnerHTML={{ __html: preHydrationThemeScript() }} />
         {/*
           Settle the language before hydration, so text is drawn in the right
           script on the first paint rather than the second. Lives in
@@ -179,9 +172,6 @@ export default function RootLayout({
             __html: `try{var P=${JSON.stringify(AUTH_TOKEN_PREFIX)},M=${JSON.stringify(AUTH_TOKEN_MARKER)},__a="out";for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(P)===0&&k.indexOf(M)>0){__a="in";break;}}document.documentElement.setAttribute("data-auth",__a);}catch(e){}`,
           }}
         />
-        {/* Overwritten by the script above for a non-default theme, before
-            first paint. Forest is the default, hence its icon here. */}
-        <link id="app-favicon" rel="icon" href="/icon-forest.png" type="image/png" />
         {/* Home-screen icon on iOS — this one is displayed large, so it
             points at the full mark rather than the favicon. */}
         <link rel="apple-touch-icon" href="/logo.png" />
@@ -189,9 +179,6 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        {/* Overwritten by the theme script above, and by ThemeProvider on every
-            later switch. Forest is the default, hence its background here. */}
-        <meta id="app-theme-color" name="theme-color" content={THEMES.forest.bg} />
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>

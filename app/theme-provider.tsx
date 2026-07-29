@@ -2,6 +2,14 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { THEMES, type ThemeName } from "@/lib/themes";
+import {
+  DEFAULT_THEME,
+  FAVICON_ID,
+  THEME_ATTR,
+  THEME_COLOR_ID,
+  THEME_STORAGE_KEY,
+  faviconHref,
+} from "@/lib/theme-boot";
 
 type ThemeCtx = {
   theme: ThemeName;
@@ -9,7 +17,7 @@ type ThemeCtx = {
 };
 
 const ThemeContext = createContext<ThemeCtx>({
-  theme: "forest",
+  theme: DEFAULT_THEME,
   setTheme: () => {},
 });
 
@@ -22,25 +30,19 @@ const ThemeContext = createContext<ThemeCtx>({
  */
 function applyFavicon(t: ThemeName) {
   try {
-    // `icon`, not `logo`. The logo is the 512x512 display mark — 79 KB for
-    // forest, 126 KB for ocean — and this line was hanging it in the tab bar
-    // to be painted at 16px. Every returning visitor with a saved theme (which
-    // is every returning visitor, forest included) replaced the 9 KB favicon
-    // the document had already loaded with a display asset ten times its size.
-    // That is what `icon` is for; see lib/themes.
-    //
-    // Tagged with the theme, not the clock. Each theme already has its own
-    // file, so the tag only has to change when the theme does — with a
-    // timestamp every single page load issued a URL nothing had ever seen,
-    // which meant a fresh download every time and, behind the service worker,
-    // another cached copy of the same PNG.
-    const icon = `/${THEMES[t].icon}?v=${t}`;
-    const existing = document.getElementById("app-favicon") as HTMLLinkElement | null;
+    // The URL comes from lib/theme-boot, which is also what the pre-hydration
+    // script builds its href from. Two spellings of it meant the script and
+    // this line could name the same file two ways — and the browser treats
+    // that as two icons, fetched twice and cached twice.
+    const icon = faviconHref(t);
+    const existing = document.getElementById(FAVICON_ID) as HTMLLinkElement | null;
+    // The link is created by that script, so it is normally already here.
+    // Rebuilt rather than assumed for the client whose script never ran.
     if (existing) {
       existing.href = icon;
     } else {
       const link = document.createElement("link");
-      link.id = "app-favicon";
+      link.id = FAVICON_ID;
       link.rel = "icon";
       link.type = "image/png";
       link.href = icon;
@@ -52,28 +54,30 @@ function applyFavicon(t: ThemeName) {
 /**
  * Repaints the browser chrome — the Android Chrome address bar, an installed
  * PWA's status bar, desktop Safari's window tint — with the theme's page
- * colour. layout.tsx renders the tag and its pre-hydration script sets this
- * for a saved theme; this is the same job for a theme picked mid-session,
- * which otherwise kept whatever colour the page loaded with.
+ * colour. The pre-hydration script creates the tag and sets it for the saved
+ * theme; this is the same job for a theme picked mid-session, which otherwise
+ * kept whatever colour the page loaded with.
  */
 function applyThemeColor(t: ThemeName) {
   try {
-    const meta = document.getElementById("app-theme-color") as HTMLMetaElement | null;
+    const meta = document.getElementById(THEME_COLOR_ID) as HTMLMetaElement | null;
     if (meta) meta.content = THEMES[t].bg;
   } catch {}
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeName>("forest");
+  const [theme, setThemeState] = useState<ThemeName>(DEFAULT_THEME);
 
-  // Restore saved theme on mount (runs after the no-flash inline script in layout.tsx)
+  // Restore saved theme on mount, after the pre-hydration script in
+  // lib/theme-boot has already put it on the document. This is what gets the
+  // value into React, so the picker opens on the theme the page is wearing.
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("stydra-theme") as ThemeName | null;
+      const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeName | null;
       if (saved && THEMES[saved]) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- restores localStorage once on mount; the server has no theme to render
         setThemeState(saved);
-        document.documentElement.setAttribute("data-theme", saved);
+        document.documentElement.setAttribute(THEME_ATTR, saved);
         applyFavicon(saved);
         applyThemeColor(saved);
       }
@@ -84,11 +88,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   function setTheme(t: ThemeName) {
     setThemeState(t);
-    document.documentElement.setAttribute("data-theme", t);
+    document.documentElement.setAttribute(THEME_ATTR, t);
     applyFavicon(t);
     applyThemeColor(t);
     try {
-      localStorage.setItem("stydra-theme", t);
+      localStorage.setItem(THEME_STORAGE_KEY, t);
     } catch {}
   }
 
