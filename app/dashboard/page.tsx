@@ -293,13 +293,6 @@ export default function Dashboard() {
     return examDates.find((e) => e.pack_id === packId);
   }
 
-  function getReadiness(pack: Pack) {
-    const progress = cardProgress.filter((c) => c.pack_id === pack.id);
-    const easy = progress.filter((c) => c.ease === "easy").length;
-    const medium = progress.filter((c) => c.ease === "medium").length;
-    return getReadinessScore(pack.flashcards.length, easy, medium);
-  }
-
   const today = localDateKey();
 
   // The badge on a pack card: cards of that pack the review would offer today.
@@ -330,14 +323,35 @@ export default function Dashboard() {
   // and the profile page don't disagree about what a level is called.
   const lvlName = (l: Level) => t(`profile.${levelKey(l)}`);
 
+  // Every card this account has rated, by rating and then by pack. Three passes
+  // over the rows for the whole screen, and the one place that decides what a
+  // progress row is worth — see `ratedCardsByPack`.
+  const easyByPack = ratedCardsByPack(packs, cardProgress, "easy");
+  const mediumByPack = ratedCardsByPack(packs, cardProgress, "medium");
+  const hardByPack = ratedCardsByPack(packs, cardProgress, "hard");
+
   // Cards mastered (rated easy) for a sense of accomplishment, and cards rated
   // hard — the Mistake Journal. Both were `cardProgress.filter(...).length`,
   // which counts rows: a card with two rows twice, a card that has since been
   // blanked or had its pack deleted at all. That put a number on the weak-spot
   // button that /weak-spots then disagreed with, and let a duplicate row unlock
   // a "25 cards mastered" badge over 24 cards.
-  const masteredCount = flattenCards(ratedCardsByPack(packs, cardProgress, "easy")).length;
-  const weakCount = flattenCards(ratedCardsByPack(packs, cardProgress, "hard")).length;
+  const masteredCount = flattenCards(easyByPack).length;
+  const weakCount = flattenCards(hardByPack).length;
+
+  // The readiness bar under a pack, beside its exam countdown — the number a
+  // student reads to decide whether to keep studying. Easy and medium were
+  // counted as rows and divided by a card count, so anything that makes a row
+  // stop being a card raised it: a duplicate row, a row past the end of a deck
+  // that was regenerated shorter, a row for a card since edited blank. Enough
+  // of them and the numerator passes the denominator, and `getReadinessScore`
+  // clamps — so the bar read "100%" over a deck the student half knows.
+  const getReadiness = (pack: Pack) =>
+    getReadinessScore(
+      pack.flashcards.length,
+      easyByPack.get(pack.id)?.length ?? 0,
+      mediumByPack.get(pack.id)?.length ?? 0
+    );
 
   // First pack with cards due today (for the "Study now" CTA target)
   const nextDuePack = packs.find((p) => getDueCount(p.id) > 0);

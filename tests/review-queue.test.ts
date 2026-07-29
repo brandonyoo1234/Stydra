@@ -12,8 +12,9 @@ import {
   type QueuePack,
   type QueueProgress,
 } from "../lib/review-queue";
-import { EASES, gradeCard, type Ease } from "../lib/spaced-repetition";
-import { src } from "./source-scan";
+import { EASES, getReadinessScore, gradeCard, type Ease } from "../lib/spaced-repetition";
+import { sources, src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const DASHBOARD = src("app/dashboard/page.tsx");
 const PACK = src("app/pack/[id]/page.tsx");
@@ -394,6 +395,55 @@ test("flattening keeps pack order and then deck order", () => {
   assert.deepEqual(flattenCards(new Map()), []);
 });
 
+test("a full readiness bar means a deck the student actually knows", () => {
+  // The number under a pack, beside its exam countdown, the one a student
+  // reads to decide whether to keep studying. Five cards; two of them rated
+  // easy and nothing else, so two fifths of the way there.
+  const flashcards = [
+    { question: "q0", answer: "a0" },
+    { question: "q1", answer: "a1" },
+    // Edited blank since it was rated: nothing left to ask.
+    { question: "", answer: "a2" },
+    { question: "q3", answer: "a3" },
+    { question: "q4", answer: "a4" },
+  ];
+  const deck: QueuePack = { id: 1, title: "Deck", flashcards };
+  assert.equal(flashcards.length, 5, "a five-card deck");
+  const progress = [
+    // Two tabs, one card, twice over.
+    rated(1, 0, "easy"), rated(1, 0, "easy", 3),
+    rated(1, 1, "easy"), rated(1, 1, "easy", 3),
+    rated(1, 2, "easy"),
+    // Left behind by a deck that was regenerated shorter.
+    rated(1, 9, "easy"),
+  ];
+  assert.equal(progress.length, 6, "six rows over the two cards that are still cards");
+
+  const rowCount = progress.filter((r) => r.ease === "easy").length;
+  assert.equal(rowCount, 6);
+  assert.equal(
+    getReadinessScore(flashcards.length, rowCount, 0), 100,
+    "counting rows fills the bar over a deck three fifths unlearned"
+  );
+
+  const cardCount = ratedCardsByPack([deck], progress, "easy").get(1)?.length ?? 0;
+  assert.equal(cardCount, 2);
+  assert.equal(getReadinessScore(flashcards.length, cardCount, 0), 40);
+});
+
+test("only one file decides which rows a rating is about", () => {
+  // Four screens counted ratings, each with its own `.filter` on the column,
+  // and the fifth was found only after the other four were fixed: it filtered
+  // an intermediate rather than the state, so a search for the state's name
+  // could not see it. There is one filter now, and this is what keeps a sixth
+  // from being written beside the readiness bar the way the fifth was.
+  const filters = sources()
+    .filter(([, code]) => /\.filter\(\(\w+\) => \w+\.ease\b/.test(withoutComments(code)))
+    .map(([rel]) => rel)
+    .sort();
+  assert.deepEqual(filters, ["lib/review-queue.ts"]);
+});
+
 // ── the screens go through it ───────────────────────────────────────────────
 
 test("the dashboard badge is the shared answer, not its own", () => {
@@ -412,9 +462,31 @@ test("the dashboard's two rating counts are cards too", () => {
   // The weak one is a button that opens /weak-spots; the mastered one is a stat
   // and the value behind two achievements. Both were `.filter(...).length` over
   // the rows, which counts a duplicate twice and counts a pack that is gone.
-  assert.match(DASHBOARD, /flattenCards\(ratedCardsByPack\(packs, cardProgress, "hard"\)\)\.length/);
-  assert.match(DASHBOARD, /flattenCards\(ratedCardsByPack\(packs, cardProgress, "easy"\)\)\.length/);
-  assert.doesNotMatch(DASHBOARD, /cardProgress\.filter\(\(c\) => c\.ease/);
+  //
+  // Read out of the source rather than looked for one rating at a time: a
+  // rating that stops going through `ratedCardsByPack` is then a missing entry
+  // here, rather than a check nobody remembered to write.
+  const declared = [
+    ...DASHBOARD.matchAll(/const (\w+)ByPack = ratedCardsByPack\(packs, cardProgress, "(\w+)"\);/g),
+  ];
+  assert.deepEqual(declared.map((m) => m[2]).sort(), [...EASES].sort());
+  assert.deepEqual(
+    declared.map((m) => m[1]), declared.map((m) => m[2]),
+    "and each map is named after the rating it holds"
+  );
+  assert.match(DASHBOARD, /masteredCount = flattenCards\(easyByPack\)\.length/);
+  assert.match(DASHBOARD, /weakCount = flattenCards\(hardByPack\)\.length/);
+});
+
+test("the readiness bar is cards over cards", () => {
+  // The last of the five readers, and the worst of them: the other four put a
+  // wrong count on a button, and this one put a wrong percentage under a pack
+  // with an exam date on it. `getReadinessScore` clamps at 100, so enough
+  // stale rows read as a deck learned rather than as a number out of range.
+  assert.match(
+    DASHBOARD,
+    /getReadinessScore\(\s*pack\.flashcards\.length,\s*easyByPack\.get\(pack\.id\)\?\.length \?\? 0,\s*mediumByPack\.get\(pack\.id\)\?\.length \?\? 0\s*\)/
+  );
 });
 
 test("the four numbers the pack screen prints add up to the deck", () => {
