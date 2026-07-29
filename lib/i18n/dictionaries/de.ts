@@ -1275,7 +1275,7 @@ const de: Dictionary = {
       failed: "Das hat nicht geklappt. Versuch es gleich noch einmal.",
       createAccount: "Kostenloses Konto erstellen",
       saveHeading: "Behalte dieses Paket — kostenlos.",
-      saveBody: "Erstelle ein kostenloses Konto, und dieses Paket landet in deiner Bibliothek — mit verteilter Wiederholung, Quizzes und einem KI-Tutor obendrauf.",
+      saveBody: "Erstelle ein kostenloses Konto, und dieses Paket landet in deiner Bibliothek — mit verteilter Wiederholung, Quizzen und einem KI-Tutor obendrauf.",
       saveCta: "Paket speichern und weiterlernen",
       again: "Andere Notizen ausprobieren",
       footnote: "Diese Demo schreibt 6 Karten mit einem schnellen Modell. In der App entstehen Pakete mit einem stärkeren — mehr Karten, dazu Lernleitfaden und Kernkonzepte.",

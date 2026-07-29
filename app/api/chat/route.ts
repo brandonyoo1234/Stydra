@@ -17,6 +17,29 @@ import { coerceCards } from "@/lib/pack-shape";
 /** Mirrors the slice the tutor client applies before it uploads anything. */
 const TUTOR_CARDS_PER_PACK = 15;
 
+/**
+ * The answer is going to a speech synthesiser, not a screen.
+ *
+ * /voice-tutor has sent `voiceMode: true` on every turn since it was written
+ * and this route has never read it, so the tutor answered a spoken question in
+ * the format it answers a typed one — markdown emphasis, bullet lists,
+ * headings — and `speechSynthesis` read the result out. Asterisks and hyphens
+ * are not spoken, they just land as pauses in the wrong places, and a list is
+ * a wall of clauses with nothing to see them against.
+ */
+const SPOKEN = `SPOKEN ANSWER: this reply is read aloud, not displayed. Write plain sentences only — no markdown, no asterisks, no bullet points, no numbered lists, no headings, no emoji, and no code blocks. Two or three sentences is the right length for a voice reply.`;
+
+/**
+ * A lecture, rather than the back-and-forth the Feynman rules above describe.
+ *
+ * Same story: /voice-tutor sends `lectureMode` and the route dropped it, so
+ * "📖 Lecture Mode" changed the label above the orb and nothing else. The
+ * student got the ordinary tutor, which by design ends every answer with a
+ * question and waits — which is the opposite of a lecture, and left the mode's
+ * "or say next to continue" with nothing to continue.
+ */
+const LECTURE = `LECTURE MODE: you are giving a spoken lecture, not a back-and-forth. Teach ONE concept per turn, in three or four sentences, picking up from where your previous turn stopped. End each turn by inviting the student to ask about it or to move on to the next concept — in your own words, in the language you are writing in. Do not ask them to explain the concept back to you; that rule is for the conversational tutor and does not apply here.`;
+
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
@@ -34,7 +57,7 @@ export async function POST(req: Request) {
   } catch {
     return unreadableBody("chat");
   }
-  const { message, packs, history, language } = body;
+  const { message, packs, history, language, voiceMode, lectureMode } = body;
 
   const badMessage = checkText(message, MAX_MESSAGE_CHARS, "message");
   if (badMessage) return badMessage;
@@ -114,7 +137,14 @@ RULES:
 - Never just give the answer — always make them work for it a little
 
 The student's study packs:
-${packsContext}${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
+${packsContext}${[
+        // `=== true` rather than truthiness: these arrive from a request body,
+        // so "yes" and 1 are values a caller can send, and neither means the
+        // client on the other end is the voice screen.
+        voiceMode === true ? SPOKEN : "",
+        lectureMode === true ? LECTURE : "",
+        languageInstruction(language),
+      ].filter(Boolean).map((rule) => `\n\n${rule}`).join("")}`,
       messages,
     }),
   }, AI_DEADLINE_MS);

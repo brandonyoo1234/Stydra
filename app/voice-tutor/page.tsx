@@ -10,6 +10,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { speak as speakText } from "@/lib/speech";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
+import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import {
   freshRecognition,
   retireRecognition,
@@ -28,6 +29,13 @@ import PlanUnknown from "@/components/PlanUnknown";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
+/**
+ * A turn. `hidden` is the one thing a voice turn has that a text one doesn't:
+ * the prompt that starts a lecture is a real user turn as far as the model is
+ * concerned — it is what the rest of the lecture continues from — and is not
+ * something the student said. `recentHistory` drops the flag on its way out.
+ */
+type VoiceMessage = TutorMessage & { hidden?: true };
 /** The three things the status can say when the session is not running. */
 type IdleKey = "voiceTutor.tapToStart" | "voiceTutor.startingLecture" | "voiceTutor.lectureUnavailable";
 
@@ -236,7 +244,18 @@ function VoiceTutorInner() {
   // lecture…", which is a promise with an expiry date.
   const [idleKey, setIdleKey] = useState<IdleKey>(isLectureMode ? "voiceTutor.startingLecture" : "voiceTutor.tapToStart");
   const [active, setActive] = useState(false);
-  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  // One array, two audiences. The model gets all of it — including the prompt
+  // that starts a lecture, which it needs in order to continue one — and the
+  // transcript below gets everything without `hidden`. They used to be the same
+  // list with no flag, so entering Lecture Mode opened with a five-line English
+  // prompt in a bubble labelled "You", in all nine languages.
+  const [messages, setMessages] = useState<VoiceMessage[]>([]);
+  // `sendToAI` is deliberately stable ([] deps), so it cannot read `messages`
+  // directly without freezing the conversation at the empty array it started
+  // as — the same staleness the refs above exist for, applied to the one piece
+  // of state the tutor's memory is made of.
+  const messagesRef = useRef<VoiceMessage[]>([]);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
   const [packMenuOpen, setPackMenuOpen] = useState(false);
   const packMenuId = useId();
 
@@ -342,6 +361,9 @@ function VoiceTutorInner() {
     });
   }, [router, planKey]);
 
+  // The transcript is the conversation minus the turns the student didn't make.
+  const shownMessages = messages.filter((m) => !m.hidden);
+
   const selectedPack = packs.find((p) => p.id === selectedPackId) ?? null;
   // `selectedPack` is derived, so it gets a fresh identity on every render.
   // Listing it as a dep made `sendToAI` — and therefore `startListening`,
@@ -384,10 +406,13 @@ function VoiceTutorInner() {
   }, []);
 
   // Send message to AI
-  const sendToAI = useCallback(async (userText: string) => {
+  const sendToAI = useCallback(async (userText: string, { hidden }: { hidden?: true } = {}) => {
     setPhase("thinking");
     setStatusText(tRef.current("voiceTutor.thinking"));
-    setMessages((prev) => [...prev, { role: "user", content: userText }]);
+    // Read before the optimistic append below, so the turn being sent isn't
+    // duplicated into its own history.
+    const history = recentHistory(messagesRef.current);
+    setMessages((prev) => [...prev, { role: "user", content: userText, ...(hidden && { hidden }) }]);
     try {
       const headers = await getAuthHeaders();
       const res = await fetchWithDeadline("/api/chat", {
@@ -396,6 +421,7 @@ function VoiceTutorInner() {
         body: JSON.stringify({
           message: userText,
           packs: selectedPackRef.current ? [selectedPackRef.current] : [],
+          history,
           voiceMode: true,
           lectureMode: lectureModeRef.current,
           language: localeRef.current,
@@ -454,12 +480,21 @@ function VoiceTutorInner() {
     setActive(true);
     // Build lecture intro message
     const topics = pack.flashcards.slice(0, 8).map((c) => c.question).join(", ");
-    const lecturePrompt = `You are giving a friendly, conversational voice lecture on "${pack.title}".
-Start the lecture now. Introduce the topic warmly, then teach the first concept clearly.
-After each concept, pause with "Go ahead and ask me anything, or say 'next' to continue."
-Keep each section short — 3-4 sentences max — since this is a real-time voice conversation.
-Topics to cover: ${topics}. Begin the lecture now.`;
-    sendToAI(lecturePrompt);
+    // How a lecture behaves is `lectureMode` in the system prompt now, not five
+    // lines restated in the student's own turn. What is left here is the only
+    // part that is about this pack: what to teach, and in what order.
+    //
+    // The old version quoted a sentence for the model to say back — "Go ahead
+    // and ask me anything, or say 'next' to continue" — in English, while the
+    // status line under the orb tells a Portuguese student to say "próximo" and
+    // a German one "weiter". Naming the behaviour instead of the words lets
+    // `languageInstruction` do its job.
+    const lecturePrompt = `Give a spoken lecture on "${pack.title}".
+Introduce the topic warmly, then teach the first concept.
+Cover these, in order: ${topics}`;
+    // `hidden`: the model needs this turn to have a lecture to continue; the
+    // student did not say it and should not see it attributed to them.
+    sendToAI(lecturePrompt, { hidden: true });
   }, [packs, packsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start continuous listening
@@ -766,9 +801,9 @@ Topics to cover: ${topics}. Begin the lecture now.`;
         </button>
 
         {/* Last exchange */}
-        {messages.length > 0 && (
+        {shownMessages.length > 0 && (
           <div className="w-full max-w-md space-y-3 mt-4">
-            {messages.slice(-4).map((m, i) => (
+            {shownMessages.slice(-4).map((m, i) => (
               <div
                 key={i}
                 className="rounded-2xl px-4 py-3"

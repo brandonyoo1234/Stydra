@@ -19,6 +19,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 import { needsSession } from "@/lib/protected-routes";
+import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -138,7 +139,6 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
   return { listening, speaking, startListening, stopListening, speak, stopSpeaking };
 }
 
-type Message = { role: "user" | "assistant"; content: string };
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 
 function LoadingScreen({ exiting }: { exiting: boolean }) {
@@ -261,30 +261,6 @@ function trimPacksForTutor(packs: Pack[]) {
   }));
 }
 
-/** Turns to replay as context. Twelve is six exchanges — enough to hold a
- * thread, and bounded so a long session doesn't grow the prompt without end.
- * The route accepts 20; staying under it means the cap is ours to tune. */
-const TUTOR_HISTORY_TURNS = 12;
-
-/**
- * The tail of the conversation, in the shape the model expects.
- *
- * The client never sent this. Every message went up as a fresh conversation
- * with no memory of the last one — while the tutor's whole system prompt is the
- * Feynman loop, which ends each answer by asking the student to explain the idea
- * back. They would explain it back, and the model would receive that answer with
- * no idea what question it had asked. The single most valuable thing the tutor
- * does was the thing least able to work.
- *
- * Trimmed from a leading assistant turn because the API requires the first
- * message to be the user's, and a window taken from the end lands mid-exchange
- * half the time.
- */
-function recentHistory(messages: Message[]): Message[] {
-  const tail = messages.slice(-TUTOR_HISTORY_TURNS);
-  return tail[0]?.role === "assistant" ? tail.slice(1) : tail;
-}
-
 /**
  * Everything the AI tutor does that isn't layout.
  *
@@ -302,7 +278,7 @@ function recentHistory(messages: Message[]): Message[] {
 function useAITutor() {
   // The greeting is rendered, not stored: dictionaries load asynchronously, so a
   // translated string captured in a useState initializer would freeze in English.
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<TutorMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [packs, setPacks] = useState<Pack[]>([]);

@@ -1,0 +1,216 @@
+/**
+ * The tutor's memory, and the prompt the student was never meant to read.
+ *
+ * Two screens talk to /api/chat: the text tutor in the sidebar and the voice
+ * tutor at /voice-tutor. The route has always destructured `history` and
+ * replayed it to the model — and only one of the two ever sent it. So every
+ * spoken turn arrived as a fresh conversation, on a tutor whose entire system
+ * prompt is the Feynman loop: it ends each answer by asking the student to
+ * explain the idea back, they explain it back, and the model receives that
+ * answer with no idea what question it asked. Lecture Mode's "say next to
+ * continue" was worse than useless — "next" arrived alone, with nothing before
+ * it to continue from.
+ *
+ * The window itself lived inside app/loading-wrapper.tsx, next to the one
+ * caller that had it. It is `lib/tutor-history.ts` now, which is what lets the
+ * rule below be a rule rather than a habit: two callers, one window, and a test
+ * that can import it (nothing here may import from app/).
+ *
+ * The second half of this file is about the other direction — what the student
+ * sees. A lecture starts with a prompt this app writes and posts as a `user`
+ * turn, because that is what the model needs in order to have a lecture to
+ * continue. It is not something the student said, and it went straight into the
+ * transcript under a bubble labelled "You", in English, in all nine languages.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sources, src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+import { recentHistory, TUTOR_HISTORY_TURNS, type TutorMessage } from "../lib/tutor-history";
+import { MAX_HISTORY_TURNS } from "../lib/input-limits";
+
+/** `n` alternating turns, oldest first, starting with whoever `first` says. */
+function turns(n: number, first: "user" | "assistant" = "user"): TutorMessage[] {
+  return Array.from({ length: n }, (_, i) => ({
+    role: i % 2 === 0 ? first : first === "user" ? "assistant" : "user",
+    content: `m${i}`,
+  }));
+}
+
+test("nothing said yet is nothing to replay", () => {
+  assert.deepEqual(recentHistory([]), []);
+});
+
+test("a short conversation is replayed whole", () => {
+  const said = turns(4);
+  assert.deepEqual(recentHistory(said), said);
+});
+
+test("the window is the tail, not the head", () => {
+  // The end of the conversation is the part the next turn follows from. A
+  // window taken from the front would replay the opening of a long session and
+  // drop the exchange the student is actually in.
+  const said = turns(40);
+  const replayed = recentHistory(said);
+  assert.equal(replayed.at(-1)?.content, "m39");
+  assert.ok(replayed.length <= TUTOR_HISTORY_TURNS);
+});
+
+test("a window that lands mid-exchange is trimmed to start on the student", () => {
+  // The API requires the first message to be the user's, and a tail of a fixed
+  // length lands on an assistant turn half the time.
+  for (const n of [TUTOR_HISTORY_TURNS, TUTOR_HISTORY_TURNS + 1, 60, 61]) {
+    for (const first of ["user", "assistant"] as const) {
+      const replayed = recentHistory(turns(n, first));
+      assert.equal(replayed[0]?.role, "user", `${n} turns starting with ${first}`);
+    }
+  }
+});
+
+test("a lone assistant turn replays as nothing, rather than as a first message", () => {
+  assert.deepEqual(recentHistory([{ role: "assistant", content: "hi" }]), []);
+});
+
+test("the window never exceeds its cap, trimmed or not", () => {
+  for (let n = 0; n <= TUTOR_HISTORY_TURNS * 3; n++) {
+    for (const first of ["user", "assistant"] as const) {
+      assert.ok(
+        recentHistory(turns(n, first)).length <= TUTOR_HISTORY_TURNS,
+        `${n} turns starting with ${first}`,
+      );
+    }
+  }
+});
+
+test("the client's cap stays under the one the route enforces", () => {
+  // `checkCards(history, MAX_HISTORY_TURNS, …)` answers 400 above the line.
+  // Staying under it is what makes this number ours to tune without a server
+  // change — and what keeps a longer window from being rejected wholesale
+  // rather than trimmed.
+  assert.ok(
+    TUTOR_HISTORY_TURNS < MAX_HISTORY_TURNS,
+    `${TUTOR_HISTORY_TURNS} replayed against a server cap of ${MAX_HISTORY_TURNS}`,
+  );
+});
+
+test("role and content and nothing else goes on the wire", () => {
+  // The voice tutor's own turns carry `hidden`, which is a rendering concern.
+  // The Anthropic API rejects a message object with a field it doesn't know, so
+  // picking the two fields here rather than trusting the caller's object is
+  // what keeps that a filter on a transcript instead of a 400 from the model.
+  const said = [
+    { role: "user", content: "a", hidden: true },
+    { role: "assistant", content: "b" },
+    { role: "user", content: "c", id: 7, timestamp: "now" },
+  ] as unknown as TutorMessage[];
+  assert.deepEqual(recentHistory(said), [
+    { role: "user", content: "a" },
+    { role: "assistant", content: "b" },
+    { role: "user", content: "c" },
+  ]);
+  for (const turn of recentHistory(said)) {
+    assert.deepEqual(Object.keys(turn).sort(), ["content", "role"]);
+  }
+});
+
+test("the caller's turns are not rewritten under it", () => {
+  const said: TutorMessage[] = [{ role: "user", content: "a" }, { role: "assistant", content: "b" }];
+  const replayed = recentHistory(said);
+  replayed[0].content = "changed";
+  assert.equal(said[0].content, "a");
+});
+
+/** Every file the app is built from, comments gone. */
+const CODE = sources().map(([file, source]) => [file, withoutComments(source)] as const);
+
+test("every screen that talks to the tutor sends what it has already said", () => {
+  // The regression this file exists for. One of the two callers sent `history`
+  // and the other did not, and nothing said so — the route reads a missing
+  // `history` as an empty one and answers perfectly well, having forgotten
+  // everything.
+  const callers = CODE.filter(([, code]) => code.includes('"/api/chat"'));
+  assert.ok(callers.length >= 2, `only ${callers.length} screens talk to the tutor`);
+  const missing = callers.filter(([, code]) => !/\bhistory,/.test(code)).map(([file]) => file);
+  assert.deepEqual(missing, [], "these post to the tutor with no memory of the conversation");
+});
+
+test("the window has one home, and both callers use it", () => {
+  const declares = CODE.filter(([, code]) => /export function recentHistory\b/.test(code)).map(([f]) => f);
+  assert.deepEqual(declares, ["lib/tutor-history.ts"]);
+  const callers = CODE.filter(([, code]) => code.includes('"/api/chat"'));
+  for (const [file, code] of callers) {
+    assert.match(code, /recentHistory\(/, `${file} builds its own window`);
+  }
+});
+
+test("the route reads the two flags the voice screen has always sent", () => {
+  // Both were dropped on the floor. `voiceMode` means the answer is going to a
+  // speech synthesiser, and the tutor was replying in markdown — asterisks and
+  // hyphens are not spoken, they land as pauses in the wrong places.
+  // `lectureMode` meant nothing at all: the label above the orb changed, and
+  // the student got the ordinary tutor, which ends every answer with a question
+  // and waits.
+  const route = withoutComments(src("app/api/chat/route.ts"));
+  assert.match(route, /const \{[^}]*\bvoiceMode\b[^}]*\blectureMode\b[^}]*\} = body;/);
+  // `=== true`, not truthiness: these arrive from a request body, where "yes"
+  // and 1 are values a caller can send and neither means the voice screen.
+  assert.match(route, /voiceMode === true \? SPOKEN : ""/);
+  assert.match(route, /lectureMode === true \? LECTURE : ""/);
+  for (const rule of ["SPOKEN", "LECTURE"]) {
+    assert.match(route, new RegExp(`const ${rule} = \``), `${rule} is still a rule`);
+  }
+});
+
+test("the spoken rule forbids the markup a synthesiser reads out loud", () => {
+  const route = src("app/api/chat/route.ts");
+  const spoken = route.slice(route.indexOf("const SPOKEN ="), route.indexOf("\n\n/**", route.indexOf("const SPOKEN =")));
+  for (const banned of ["markdown", "bullet", "heading", "emoji"]) {
+    assert.match(spoken.toLowerCase(), new RegExp(banned), `the spoken rule no longer mentions ${banned}`);
+  }
+});
+
+test("the lecture prompt names a behaviour instead of quoting English at the model", () => {
+  // The kickoff used to quote the sentence for the model to say back — "say
+  // 'next' to continue" — in English, while the status line under the orb tells
+  // a Portuguese student to say "próximo". `languageInstruction` cannot undo a
+  // quoted sentence; it can pick the words for a behaviour that was described.
+  const code = withoutComments(src("app/voice-tutor/page.tsx"));
+  const prompt = code.slice(code.indexOf("const lecturePrompt ="), code.indexOf("sendToAI(lecturePrompt"));
+  assert.doesNotMatch(prompt, /'next'|"next"/i, "the lecture prompt quotes an English word again");
+  assert.match(prompt, /pack\.title/, "and still says what the lecture is about");
+});
+
+test("the turn that starts a lecture is sent, not shown", () => {
+  const code = withoutComments(src("app/voice-tutor/page.tsx"));
+  assert.match(code, /sendToAI\(lecturePrompt, \{ hidden: true \}\)/, "the student did not say this");
+  // The transcript is the conversation minus the turns the student didn't make.
+  assert.match(code, /const shownMessages = messages\.filter\(\(m\) => !m\.hidden\)/);
+  // And the render reads that, not the raw list. Counted at the render because
+  // a screen can hold the filtered list and then map the unfiltered one.
+  const transcript = code.slice(code.indexOf("shownMessages.length > 0"));
+  assert.doesNotMatch(transcript, /\bmessages\.slice\(/, "the transcript maps the unfiltered list");
+  assert.match(transcript, /shownMessages\.slice\(/);
+});
+
+test("the voice tutor reads its history from a ref, not from a stale closure", () => {
+  // `sendToAI` is deliberately stable — `[]` deps, and three refs already exist
+  // on this screen for exactly that reason. Reading `messages` directly would
+  // freeze the conversation at the empty array the callback was created with,
+  // which is the same bug as sending no history at all, arrived at differently.
+  const code = withoutComments(src("app/voice-tutor/page.tsx"));
+  const send = code.slice(code.indexOf("const sendToAI = useCallback"), code.indexOf("setPhase(\"idle\");", code.indexOf("const sendToAI = useCallback")));
+  assert.match(send, /recentHistory\(messagesRef\.current\)/);
+  assert.doesNotMatch(send, /recentHistory\(messages\)/);
+  assert.match(code, /useEffect\(\(\) => \{ messagesRef\.current = messages; \}, \[messages\]\);/, "and the ref is kept current");
+});
+
+test("the history is read before the turn being sent is appended to it", () => {
+  // Otherwise the message goes up twice: once as the last entry of its own
+  // history and once as the message itself.
+  for (const file of ["app/voice-tutor/page.tsx", "app/loading-wrapper.tsx"]) {
+    const code = withoutComments(src(file));
+    const read = code.indexOf("recentHistory(");
+    const append = code.indexOf('role: "user"', read);
+    assert.ok(read > 0 && append > read, `${file} appends the turn before reading its history`);
+  }
+});
