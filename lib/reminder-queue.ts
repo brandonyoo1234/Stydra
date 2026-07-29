@@ -76,6 +76,59 @@ export function sendOrder<T extends Recipient>(users: readonly T[]): T[] {
   });
 }
 
+/** What the cron reads off a profile row before it decides to email. */
+export type ReminderProfile = {
+  user_id: string;
+  username?: string;
+  reminders_enabled?: boolean;
+  last_reminder_sent?: string;
+  language?: string;
+};
+
+/**
+ * One entry per student, out of a read that can return more than one row each.
+ *
+ * `new Map(rows.map((p) => [p.user_id, p]))` is one row per user only if the
+ * table has one row per user. `profiles` has no unique index yet —
+ * db/profiles-unique.sql is still to be run, and the write that races the Lemon
+ * Squeezy webhook is what makes the duplicates — so what that Map really kept
+ * was whichever row PostgREST happened to return last, across pages this code
+ * doesn't control the order of.
+ *
+ * Two of these fields decide whether an email goes out, and on both the safe
+ * answer is the strict one rather than the last one:
+ *
+ *   - `reminders_enabled: false` on any row is an opt-out. Someone who turned
+ *     reminders off and kept receiving them has no reason left to believe the
+ *     switch does anything, and it is the one setting here whose failure lands
+ *     in their inbox rather than on a screen they can reload.
+ *   - `last_reminder_sent` is the latest of them, so the once-a-day guard
+ *     can't be talked out of it by an older row. ISO-8601 sorts as text.
+ *
+ * The other two are only ever rendered, so the first row carrying anything
+ * wins: a blank name on one row shouldn't cost the greeting on another.
+ */
+export function profilesByUser(rows: readonly ReminderProfile[]): Map<string, ReminderProfile> {
+  const merged = new Map<string, ReminderProfile>();
+  for (const row of rows) {
+    const id = row.user_id;
+    if (typeof id !== "string" || !id) continue;
+    const seen = merged.get(id);
+    if (!seen) {
+      merged.set(id, { ...row });
+      continue;
+    }
+    if (row.reminders_enabled === false) seen.reminders_enabled = false;
+    const sent = row.last_reminder_sent;
+    if (sent && (!seen.last_reminder_sent || sent > seen.last_reminder_sent)) {
+      seen.last_reminder_sent = sent;
+    }
+    if (!seen.username && row.username) seen.username = row.username;
+    if (!seen.language && row.language) seen.language = row.language;
+  }
+  return merged;
+}
+
 /**
  * Whether there is still time to start another send.
  *

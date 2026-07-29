@@ -12,7 +12,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { readProfile, readProfiles, readPlan, isUsernameTaken } from "../lib/profile";
+import { readProfile, readProfiles, readPlan, isUsernameTaken, oneRowPerUser } from "../lib/profile";
+import { src, sources } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 type Row = Record<string, unknown>;
 
@@ -105,6 +107,43 @@ test("a failed read is null, not free", async () => {
   assert.equal(row, null);
   assert.deepEqual(error, err);
   assert.equal(await readPlan(fakeClient({ data: null, error: err as PostgrestError }).client, "u"), null);
+});
+
+test("a column list without plan still resolves duplicates by plan", async () => {
+  // The ordering above is over a column the caller never asked for. Left to the
+  // caller to remember, three screens didn't — including the username check
+  // that decides whether somebody is marched back through onboarding — and the
+  // read quietly went back to taking whichever row came first.
+  const { client, seen } = ok([{ username: "brandon" }]);
+  await readProfile(client, "u", "username");
+  assert.equal(seen.columns, "username, plan");
+
+  const dupes = ok([
+    { username: "old", plan: "free" },
+    { username: "new", plan: "pro" },
+  ]);
+  const { row } = await readProfile<{ username: string }>(dupes.client, "u", "username");
+  assert.equal(row?.username, "new");
+});
+
+test("a caller who already asked for plan doesn't ask twice", async () => {
+  // `select("plan, plan")` is not an error, but a column list that grows every
+  // time it passes through here is.
+  for (const columns of ["plan", "plan, username", "username, plan", "username, plan, avatar_url"]) {
+    const { client, seen } = ok([{ plan: "pro" }]);
+    await readProfile(client, "u", columns);
+    assert.equal(seen.columns, columns);
+  }
+  // Not a substring match: `plan_updated_at` is a column on this table.
+  const { client, seen } = ok([{}]);
+  await readProfile(client, "u", "plan_updated_at");
+  assert.equal(seen.columns, "plan_updated_at, plan");
+});
+
+test("the whole row already includes the plan", async () => {
+  const { client, seen } = ok([{ plan: "pro" }]);
+  await readProfile(client, "u");
+  assert.equal(seen.columns, "*");
 });
 
 test("readPlan asks only for the plan column", async () => {
@@ -216,4 +255,120 @@ test("a failed batch read is an error and an empty map, never a partial answer",
 
   assert.equal(rows.size, 0);
   assert.deepEqual(error, err);
+});
+
+// ── the reads that can't be keyed by id ────────────────────────────────────
+
+test("a person matched twice is drawn once", () => {
+  // The friends search matches on the name, not the id, so a duplicate row is
+  // two cards for one person — each with its own Add button, of which the
+  // second appears to do nothing — and two of the ten result slots.
+  const rows = [
+    { user_id: "a", username: "ana" },
+    { user_id: "b", username: "bo" },
+    { user_id: "a", username: "ana" },
+  ];
+  assert.deepEqual(oneRowPerUser(rows), [
+    { user_id: "a", username: "ana" },
+    { user_id: "b", username: "bo" },
+  ]);
+});
+
+test("the first row for a person is the one kept, and the order is left alone", () => {
+  // Nothing here ranks: these rows carry no `plan` to rank by, deliberately —
+  // another student's tier is not this browser's business. Whatever the caller
+  // sorts by afterwards has to still see the list it handed over.
+  const rows = [
+    { user_id: "a", username: "first" },
+    { user_id: "a", username: "second" },
+  ];
+  assert.deepEqual(oneRowPerUser(rows), [{ user_id: "a", username: "first" }]);
+});
+
+test("a row with no usable user_id is dropped rather than drawn", () => {
+  // That field is the React key and it is what the Add button sends back, so a
+  // card without one is a row that can't be acted on.
+  const rows = [{ username: "orphan" }, { user_id: "", username: "blank" }, { user_id: "a" }];
+  assert.deepEqual(oneRowPerUser(rows), [{ user_id: "a" }]);
+});
+
+test("collapsing the duplicates leaves the caller's list alone", () => {
+  const rows = [{ user_id: "a" }, { user_id: "a" }];
+  oneRowPerUser(rows);
+  assert.equal(rows.length, 2);
+});
+
+// ── nothing reads profiles around this file ────────────────────────────────
+
+/**
+ * Every read of `profiles` that doesn't go through this module, and the reason
+ * it is allowed to.
+ *
+ * `profiles` has no unique index — db/profiles-unique.sql is still to be run,
+ * and the write racing the Lemon Squeezy webhook is what makes the duplicates —
+ * so a read that just takes what came back takes whichever row PostgREST
+ * happened to return first. That is not a tie-break, it is a coin flip, and on
+ * this table one side of it says `free`.
+ *
+ * app/profile/page.tsx is the reason this guard exists rather than a comment:
+ * it ordered by `created_at` ascending and took row 0, so on the one screen
+ * that exists to show somebody their subscription, a customer whose paid row
+ * arrived second was shown the Free badge and a button to buy what they had
+ * already bought.
+ */
+const DIRECT_READS: Record<string, { why: string; resolves: RegExp }> = {
+  "lib/profile.ts": {
+    why: "the implementation — readProfile, readProfiles, isUsernameTaken.",
+    resolves: /planRank\(/,
+  },
+  "lib/rate-limit.ts": {
+    why: "planOf reads every row for the id and takes the strongest plan across them inline.",
+    resolves: /planRank\(/,
+  },
+  "app/api/cron/reminders/route.ts": {
+    why: "reads the whole table by page rather than by id, so it cannot be keyed by one.",
+    resolves: /profilesByUser\(/,
+  },
+  "app/friends/page.tsx": {
+    why: "the username search matches with ilike, so it cannot be keyed by id and must not ask for plan.",
+    resolves: /oneRowPerUser\(/,
+  },
+};
+
+/** Every file whose `.from("profiles")` chain goes on to `.select(`. */
+function filesReadingProfiles(): string[] {
+  const found = new Set<string>();
+  for (const [file, source] of sources()) {
+    const s = withoutComments(source);
+    for (const m of s.matchAll(/\.from\(\s*"profiles"\s*\)/g)) {
+      const end = s.indexOf(";", m.index);
+      if (s.slice(m.index, end === -1 ? s.length : end).includes(".select(")) found.add(file);
+    }
+  }
+  return [...found].sort();
+}
+
+test("a profile is read through lib/profile.ts, or the reason is written down", () => {
+  assert.deepEqual(
+    filesReadingProfiles(),
+    Object.keys(DIRECT_READS).sort(),
+    "a profiles read that neither goes through this file nor says why it can't",
+  );
+});
+
+test("a read that had to go around this file still resolves the duplicates itself", () => {
+  // The exemption is from the helper, not from the problem. Writing a reason in
+  // the table above and then taking whichever row came first is the same defect
+  // with a note attached.
+  for (const [file, { resolves }] of Object.entries(DIRECT_READS)) {
+    assert.match(withoutComments(src(file)), resolves, `${file} reads profiles and just takes what it gets`);
+  }
+});
+
+test("the screen that shows a subscription reads the row the same way the paywalls do", () => {
+  // Ordering by created_at and taking the first row is what showed a paying
+  // customer the free badge. readProfile ranks by plan instead.
+  const page = withoutComments(src("app/profile/page.tsx"));
+  assert.match(page, /readProfile</, "the profile screen reads profiles by hand again");
+  assert.doesNotMatch(page, /order\("created_at"/, "the profile screen is back to whichever row is oldest");
 });

@@ -3,6 +3,16 @@ import { updateOrInsert } from "@/lib/upsert";
 import { PLANS, planRank, type Plan } from "@/lib/plan";
 
 /**
+ * The caller's column list, plus `plan` if it wasn't already asked for.
+ *
+ * `*` already has it. Anything else is a comma-separated list of plain column
+ * names on this table — no aliases, no embedded resources — so the boundaries
+ * are commas and the ends of the string.
+ */
+const withPlan = (columns: string) =>
+  columns === "*" || /(^|,)\s*plan\s*(,|$)/.test(columns) ? columns : `${columns}, plan`;
+
+/**
  * Read a user's profile. The single sanctioned way to do it from the client.
  *
  * Deliberately not .single(). PostgREST answers .single() with PGRST116 for
@@ -16,8 +26,15 @@ import { PLANS, planRank, type Plan } from "@/lib/plan";
  * unrecognised plan name outranks Max for the same reason: a tier added later
  * should not lock its subscribers out until this file learns about it.
  *
- * `columns` must include `plan` for that ordering to mean anything; when it
- * doesn't, any row will do and the order is arbitrary.
+ * `plan` is added to `columns` if the caller left it out, because otherwise
+ * that ordering is over a column nobody asked for: every row ranks the same and
+ * the winner is whichever one PostgREST returned first. Three screens had left
+ * it out — the language a student picked, and the username check that decides
+ * whether they are marched back through onboarding — and none of them had any
+ * reason to know that reading one more column was what made the read
+ * deterministic. This is one user's own row, which is the only reason adding a
+ * column here is free: `readProfiles` reads other people's and deliberately
+ * doesn't.
  *
  * A null row with a null error means the user genuinely has no profile yet.
  */
@@ -26,7 +43,10 @@ export async function readProfile<T extends Record<string, unknown>>(
   userId: string,
   columns = "*"
 ): Promise<{ row: T | null; error: PostgrestError | null }> {
-  const { data, error } = await client.from("profiles").select(columns).eq("user_id", userId);
+  const { data, error } = await client
+    .from("profiles")
+    .select(withPlan(columns))
+    .eq("user_id", userId);
   if (error) return { row: null, error };
 
   const rows = (data ?? []) as unknown as T[];
@@ -73,6 +93,34 @@ export async function readProfiles<T extends Record<string, unknown>>(
     if (!current || planRank(row.plan) > planRank(current.plan)) best.set(row.user_id, row);
   }
   return { rows: best, error: null };
+}
+
+/**
+ * One row per user, in the order they arrived.
+ *
+ * `readProfiles` is keyed by a list of ids and ranks duplicates by plan. A read
+ * that finds rows by something else has neither half of that: the username
+ * search on app/friends/page.tsx matches with `ilike`, so it doesn't know which
+ * ids it will get back, and it must not ask for `plan` — another student's tier
+ * is not this browser's business.
+ *
+ * What it can still do is not draw the same person twice. Both rows matched the
+ * same username, so they are the same person under both, and the second card
+ * for them carries a second Add button of which one appears to do nothing.
+ *
+ * Rows with no usable `user_id` are dropped rather than kept: that field is the
+ * React key, and it is what the Add button sends back.
+ */
+export function oneRowPerUser<T extends Record<string, unknown>>(rows: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const row of rows) {
+    const id = row.user_id;
+    if (typeof id !== "string" || !id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(row);
+  }
+  return out;
 }
 
 /**

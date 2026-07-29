@@ -2,7 +2,7 @@
 
 import { supabase } from "@/lib/supabase";
 // Aliased: this file already has a local saveExamDate for the UI flow.
-import { saveExamDate as storeExamDate } from "@/lib/profile";
+import { readProfile, saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
@@ -163,10 +163,13 @@ export default function Dashboard() {
             .eq("user_id", uid).range(from, to)
         ),
         supabase.from("pack_members").select("pack_id").eq("user_id", uid),
-        // Not .single(): PostgREST answers that with PGRST116 for "more than
-        // one row" exactly as it does for "no rows", so a duplicate profile
-        // made the greeting fall back to the email local-part.
-        supabase.from("profiles").select("username").eq("user_id", uid),
+        // Through readProfile: not .single(), which answers PGRST116 for "more
+        // than one row" exactly as it does for "no rows" — a duplicate profile
+        // made the greeting fall back to the email local-part — and not a bare
+        // read either, which takes whichever of the duplicates came back first.
+        // `plan` is in the list only because that is what readProfile ranks
+        // them by; nothing here renders it.
+        readProfile<{ username?: string | null }>(supabase, uid, "username"),
         fetchAllRows<{ studied_at: string }>((from, to) =>
           supabase.from("study_sessions").select("studied_at").eq("user_id", uid).range(from, to)
         ),
@@ -194,7 +197,7 @@ export default function Dashboard() {
         console.error("[dashboard] couldn't load the packs:", packsRes.error);
         setLoadError("loadFailed");
       }
-      const uname = profileRes.data?.[0]?.username || userData.user.email?.split("@")[0] || "";
+      const uname = profileRes.row?.username || userData.user.email?.split("@")[0] || "";
       setFirstName(uname.charAt(0).toUpperCase() + uname.slice(1));
 
       // Study activity calendar

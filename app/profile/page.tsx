@@ -1,7 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
-import { saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
+import { readProfile, saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { getStreak } from "@/lib/streak";
@@ -70,11 +70,21 @@ export default function ProfilePage() {
       // plan_subscription_id, plan_updated_at, the customer id. None of them
       // is rendered anywhere, and a subscription id sitting in a page's
       // network response is a thing to hand out only on purpose.
-      const { data: profiles, error: profileError } = await supabase
-        .from("profiles")
-        .select("username, avatar_url, plan, customer_portal_url")
-        .eq("user_id", uid)
-        .order("created_at", { ascending: true });
+      //
+      // Through readProfile rather than a read of its own. The note below is
+      // about a *failed* read showing a subscriber the Free badge; ordering on
+      // created_at and taking the first row showed them the same thing with
+      // nothing failing at all. Duplicate profile rows are still possible —
+      // db/profiles-unique.sql has not been run, and the write that races the
+      // Lemon Squeezy webhook is what makes them — and the paid row is the one
+      // that arrives second. readProfile ranks them by `plan`, which is why
+      // that column stays in a list otherwise trimmed to what is rendered.
+      const { row: profile, error: profileError } = await readProfile<{
+        username?: string | null;
+        avatar_url?: string | null;
+        plan?: string | null;
+        customer_portal_url?: string | null;
+      }>(supabase, uid, "username, avatar_url, plan, customer_portal_url");
 
       // supabase-js reports failure in `error` rather than by throwing, so this
       // reads as "no profile row" — and a subscriber gets shown the Free badge
@@ -86,8 +96,7 @@ export default function ProfilePage() {
         return;
       }
 
-      if (profiles && profiles.length > 0) {
-        const profile = profiles[0];
+      if (profile) {
         const savedUsername = profile.username ?? "";
         setUsername(savedUsername);
         setNewUsername(savedUsername);

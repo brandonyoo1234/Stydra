@@ -7,7 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
-import { readProfiles } from "@/lib/profile";
+import { oneRowPerUser, readProfiles } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -132,7 +132,12 @@ export default function FriendsPage() {
         setSearchFailed(true);
         setSearchResults([]);
       } else {
-        setSearchResults(rankByMatch(data ?? [], query, (row) => row.username ?? "").slice(0, 10));
+        // `oneRowPerUser` before the ranking: a duplicate profile row drew the
+        // same person twice, two identical cards with an Add button each, of
+        // which the second appears to do nothing. It also spends two of the ten
+        // result slots on one person.
+        const found = oneRowPerUser(data ?? []);
+        setSearchResults(rankByMatch(found, query, (row) => row.username ?? "").slice(0, 10));
       }
     } catch (e) {
       // Same answer for a failure that throws rather than coming back as a

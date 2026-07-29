@@ -25,6 +25,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   outOfTime,
+  profilesByUser,
   sendOrder,
   REMINDER_BUDGET_MS,
   REMINDER_HEADROOM_MS,
@@ -129,6 +130,84 @@ test("a run that cannot reach everyone reaches a different set the next day", ()
   assert.equal(emails.size, 10, "a student the rotation never reaches");
   assert.equal(emails.get("u9"), 1, "the student last in list order is still reached");
   assert.equal(emails.get("u0"), 2, "the longest waiting student comes back around");
+});
+
+// ── one entry per student ─────────────────────────────────────────────
+
+test("a student with two profile rows is one entry, not whichever came back last", () => {
+  const merged = profilesByUser([
+    { user_id: "a", username: "ana" },
+    { user_id: "b", username: "bo" },
+    { user_id: "a", username: "ana" },
+  ]);
+  assert.deepEqual([...merged.keys()], ["a", "b"]);
+});
+
+test("reminders switched off on any row is off, whichever order the rows arrive in", () => {
+  // The one setting on this screen whose failure lands in an inbox rather than
+  // on a page they can reload. `new Map(rows.map(...))` kept the last row, so
+  // an opt-out sitting next to a default row was a coin flip on the ordering
+  // of a paged read nothing here controls.
+  const off = { user_id: "a", reminders_enabled: false };
+  const on = { user_id: "a", reminders_enabled: true };
+  assert.equal(profilesByUser([off, on]).get("a")?.reminders_enabled, false);
+  assert.equal(profilesByUser([on, off]).get("a")?.reminders_enabled, false);
+  // A row that simply doesn't carry the field is not an opt-in either.
+  assert.equal(profilesByUser([{ user_id: "a" }, off]).get("a")?.reminders_enabled, false);
+});
+
+test("somebody who never turned reminders off still gets them", () => {
+  // Failing safe must not mean failing silent: the merge can't invent an
+  // opt-out for a student who has two ordinary rows.
+  assert.notEqual(profilesByUser([{ user_id: "a" }, { user_id: "a" }]).get("a")?.reminders_enabled, false);
+  const on = profilesByUser([
+    { user_id: "a", reminders_enabled: true },
+    { user_id: "a", reminders_enabled: true },
+  ]);
+  assert.equal(on.get("a")?.reminders_enabled, true);
+});
+
+test("the mark the once-a-day guard reads is the latest of the rows, not the last of them", () => {
+  // An older row winning is a second email the same day — and it also moves
+  // this student back up the queue sendOrder builds, ahead of people who have
+  // genuinely waited longer.
+  const older = { user_id: "a", last_reminder_sent: "2026-01-01T09:00:00Z" };
+  const newer = { user_id: "a", last_reminder_sent: "2026-06-01T09:00:00Z" };
+  assert.equal(profilesByUser([older, newer]).get("a")?.last_reminder_sent, newer.last_reminder_sent);
+  assert.equal(profilesByUser([newer, older]).get("a")?.last_reminder_sent, newer.last_reminder_sent);
+  // A row with no mark at all is not evidence that nobody was emailed.
+  assert.equal(profilesByUser([newer, { user_id: "a" }]).get("a")?.last_reminder_sent, newer.last_reminder_sent);
+});
+
+test("a blank name on one row doesn't cost the greeting on another", () => {
+  // These two are only ever rendered, so the rule is the opposite of the one
+  // above: take anything over nothing, rather than the strictest. Both orders,
+  // because the empty row can arrive on either side and an assignment that
+  // simply takes the later row passes one of them by coincidence.
+  const blank = { user_id: "a" };
+  const named = { user_id: "a", username: "ana", language: "si" };
+  for (const rows of [[blank, named], [named, blank]]) {
+    const merged = profilesByUser(rows);
+    assert.equal(merged.get("a")?.username, "ana");
+    assert.equal(merged.get("a")?.language, "si");
+  }
+});
+
+test("a row with no user_id is skipped rather than keyed on undefined", () => {
+  // It cannot be matched to an auth user, so there is nobody to email.
+  const merged = profilesByUser([{ username: "orphan" } as never, { user_id: "a" }]);
+  assert.deepEqual([...merged.keys()], ["a"]);
+});
+
+test("merging the rows leaves the caller's rows alone", () => {
+  // The route hands over what fetchAll returned; nothing downstream should
+  // find the opt-out it just resolved written back onto one of those rows.
+  const rows = [
+    { user_id: "a", reminders_enabled: true },
+    { user_id: "a", reminders_enabled: false },
+  ];
+  profilesByUser(rows);
+  assert.equal(rows[0].reminders_enabled, true);
 });
 
 // ── when to stop ──────────────────────────────────────────────────────
@@ -247,4 +326,11 @@ test("the students the run could not reach are counted, not cut off mid-list", (
     CRON,
     /if \(outOfTime\(startedAt, Date\.now\(\)\)\) \{\s*stats\.skippedOutOfTime\+\+;\s*stats\.truncated = true;\s*continue;\s*\}/,
   );
+});
+
+test("the cron resolves its duplicate profile rows instead of keeping the last one", () => {
+  // `new Map(profiles.map((p) => [p.user_id, p]))` is one row per user only if
+  // the table has one row per user, and this one has no unique index yet.
+  assert.match(CRON, /profilesByUser\(profiles\)/);
+  assert.doesNotMatch(CRON, /new Map\(profiles/);
 });

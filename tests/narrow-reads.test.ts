@@ -69,15 +69,29 @@ test("no read asks for every column of a row it isn't going to render", () => {
   assert.equal(checked, 1, "the scan stopped finding select(\"*\") at all, so it proves nothing");
 });
 
+/**
+ * The end of the statement starting at `at`: the first `)` with a `;` behind
+ * it. Not the first `;` — the type argument on `readProfile<{ … }>` is full of
+ * them, and a slice that stops at one of those finds no column list at all and
+ * reports every field as dropped.
+ */
+function endOfStatement(code: string, at: number): number {
+  const end = code.indexOf(");", at);
+  return end === -1 ? code.length : end + 2;
+}
+
 test("the settings screen doesn't send the browser a subscription id", () => {
   // The Lemon Squeezy columns are on this row and this screen renders none of
   // them. They are named here rather than pattern-matched because the point
   // isn't that the list is short — it's which fields must stay off the wire.
+  // The read moved behind readProfile — the screen was taking whichever row
+  // was oldest, which on a duplicate showed a subscriber the free badge — but
+  // the column list is still written here and still ships to this browser.
   const code = withoutComments(src("app/profile/page.tsx"));
-  const at = code.indexOf('.from("profiles")');
+  const at = code.indexOf("readProfile<");
   assert.ok(at > 0, "the profile screen no longer reads profiles");
-  const read = code.slice(at, code.indexOf(";", at));
-  assert.match(read, /\.select\("username, avatar_url, plan, customer_portal_url"\)/);
+  const read = code.slice(at, endOfStatement(code, at));
+  assert.match(read, /"username, avatar_url, plan, customer_portal_url"/);
   for (const column of ["plan_subscription_id", "plan_updated_at", "customer_id"]) {
     assert.doesNotMatch(read, new RegExp(column), `${column} is being sent to the browser again`);
   }
@@ -140,15 +154,21 @@ test("a narrowed read still names every column the screen reads off it", () => {
     // getExamForPack matches on pack_id and the countdown reads exam_date —
     // together the whole ExamDate type.
     ["app/dashboard/page.tsx", '.from("exam_dates")', ["pack_id", "exam_date"]],
-    ["app/profile/page.tsx", '.from("profiles")', ["username", "avatar_url", "plan", "customer_portal_url"]],
+    // Behind readProfile rather than a bare select, so the column list is the
+    // last argument instead of a .select() — same list, same risk.
+    ["app/profile/page.tsx", "readProfile<", ["username", "avatar_url", "plan", "customer_portal_url"]],
   ];
 
   for (const [rel, from, needed] of reads) {
     const code = withoutComments(src(rel));
     const at = code.indexOf(from);
     assert.ok(at > 0, `${rel} no longer contains ${from}`);
-    const read = code.slice(at, code.indexOf(";", at));
-    const columns = /\.select\("([^"]*)"\)/.exec(read)?.[1]?.split(/\s*,\s*/) ?? [];
+    const read = code.slice(at, endOfStatement(code, at));
+    const list =
+      /\.select\("([^"]*)"\)/.exec(read)?.[1] ??
+      [...read.matchAll(/"([^"]*)"/g)].at(-1)?.[1] ??
+      "";
+    const columns = list.split(/\s*,\s*/);
     for (const column of needed) {
       assert.ok(
         columns.includes(column),

@@ -5,7 +5,7 @@ import { fetchAllPages, fetchAllRows, PAGE_SIZE } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
-import { outOfTime, sendOrder } from "@/lib/reminder-queue";
+import { outOfTime, profilesByUser, sendOrder, type ReminderProfile } from "@/lib/reminder-queue";
 
 /**
  * Daily re-engagement cron.
@@ -150,19 +150,16 @@ export async function GET(req: Request) {
   // Keyed by user_id: that's the column linking a profile row to auth.users.id
   // (profiles.id is a separate auto-generated PK). Must match the auth uid we
   // compare against below, or opt-outs and the once-per-day guard silently break.
-  const profiles = await fetchAll<{
-    user_id: string;
-    username?: string;
-    reminders_enabled?: boolean;
-    last_reminder_sent?: string;
-    language?: string;
-  }>((from, to) =>
+  const profiles = await fetchAll<ReminderProfile>((from, to) =>
     admin
       .from("profiles")
       .select("user_id, username, reminders_enabled, last_reminder_sent, language")
       .range(from, to)
   );
-  const pmap = new Map(profiles.map((p) => [p.user_id, p]));
+  // Not `new Map(profiles.map(...))`, which keeps whichever duplicate row came
+  // back last — on this table that decided whether somebody who had opted out
+  // got an email. See profilesByUser.
+  const pmap = profilesByUser(profiles);
 
   // Both read once, up front. Doing them inside the loop meant two round trips
   // per user in the system — including everyone with nothing due — which is
