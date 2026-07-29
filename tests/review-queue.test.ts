@@ -4,12 +4,15 @@ import {
   buildReviewQueue,
   dueCards,
   dueCardsByPack,
+  flattenCards,
   oneRowPerCard,
+  ratedCards,
+  ratedCardsByPack,
   NEW_CARDS_PER_SESSION,
   type QueuePack,
   type QueueProgress,
 } from "../lib/review-queue";
-import { gradeCard } from "../lib/spaced-repetition";
+import { EASES, gradeCard, type Ease } from "../lib/spaced-repetition";
 import { src } from "./source-scan";
 
 const DASHBOARD = src("app/dashboard/page.tsx");
@@ -32,6 +35,11 @@ function pack(id: number, n: number, title = `Pack ${id}`): QueuePack {
 
 function row(packId: number, cardIndex: number, nextReview?: string, reviewCount = 1): QueueProgress {
   return { pack_id: packId, card_index: cardIndex, next_review: nextReview, review_count: reviewCount };
+}
+
+/** A rated row. `next_review` is beside the point here, so it is left unset. */
+function rated(packId: number, cardIndex: number, ease: Ease, reviewCount = 1): QueueProgress {
+  return { pack_id: packId, card_index: cardIndex, ease, review_count: reviewCount };
 }
 
 /** Pinned so a test asserts on the queue and not on Math.random. */
@@ -284,6 +292,108 @@ test("everything due is offered, not just the first pack's", () => {
   assert.deepEqual(queue.map((c) => c.packId).sort(), [1, 2]);
 });
 
+// ── what a rating means ─────────────────────────────────────────────────────
+
+test("a card rated hard twice is one weak spot", () => {
+  // The dashboard button said "Practice 2 weak spots" over one card.
+  const rows = [rated(1, 0, "hard"), rated(1, 0, "hard", 4)];
+  assert.equal(rows.length, 2, "two rows for the one card");
+
+  assert.deepEqual(flattenCards(ratedCardsByPack([pack(1, 2)], rows, "hard")).map((c) => c.cardIndex), [0]);
+});
+
+test("a card counts under the rating it was last given, and only that one", () => {
+  const packs = [pack(1, 3)];
+  const progress = [rated(1, 0, "hard"), rated(1, 1, "medium"), rated(1, 2, "easy")];
+
+  const counted = EASES.map((ease) => flattenCards(ratedCardsByPack(packs, progress, ease)).length);
+  assert.deepEqual(counted, [1, 1, 1], "one each, in EASES order");
+  assert.equal(counted.reduce((a, b) => a + b, 0), progress.length, "and no card counted twice");
+});
+
+test("a card edited down to nothing stops being a weak spot", () => {
+  // The pack screen lets a student clear either side of a card. The progress
+  // row survives that, and the weak-spot session used to open on the blank.
+  const deck: QueuePack = {
+    id: 1,
+    title: "Deck",
+    flashcards: [{ question: "q0", answer: "a0" }, { question: "", answer: "a1" }],
+  };
+
+  const progress = [rated(1, 0, "hard"), rated(1, 1, "hard")];
+  assert.equal(progress.length, 2, "both cards were rated hard");
+  assert.deepEqual(
+    flattenCards(ratedCardsByPack([deck], progress, "hard")).map((c) => c.cardIndex),
+    [0],
+    "and only one of them is still a card"
+  );
+});
+
+test("a rating left behind by a deleted pack is not a weak spot", () => {
+  // lib/pack-delete.ts clears the child tables best-effort and says so, on the
+  // understanding that what survives is rows nothing reads. The dashboard read
+  // them: it offered "Practice 1 weak spot" over a link to a page that then
+  // said the student had none.
+  const orphan = [rated(7, 0, "hard")];
+
+  assert.deepEqual(flattenCards(ratedCardsByPack([pack(1, 2)], orphan, "hard")), []);
+  assert.deepEqual(flattenCards(ratedCardsByPack([], orphan, "hard")), []);
+});
+
+test("a weak card carries what a session needs to ask and grade it", () => {
+  const [card] = flattenCards(ratedCardsByPack([pack(1, 1)], [rated(1, 0, "hard", 6)], "hard"));
+
+  assert.equal(card.packTitle, "Pack 1");
+  assert.equal(card.question, "q1.0");
+  assert.equal(card.answer, "a1.0");
+  assert.equal(card.reviewCount, 6);
+  assert.equal(card.isNew, false, "it came from a row, so the rating updates it");
+});
+
+test("the pack screen counts its own weak cards without a pack_id to count by", () => {
+  const scoped = [
+    { card_index: 0, ease: "hard" as Ease, review_count: 2 },
+    { card_index: 0, ease: "hard" as Ease, review_count: 9 },
+    { card_index: 1, ease: "easy" as Ease, review_count: 3 },
+  ];
+  assert.equal(scoped.length, 3, "three rows over two cards");
+
+  assert.deepEqual(ratedCards(pack(1, 2), scoped, "hard").map((c) => c.cardIndex), [0]);
+  assert.deepEqual(ratedCards(pack(1, 2), scoped, "easy").map((c) => c.cardIndex), [1]);
+  assert.deepEqual(ratedCards(pack(1, 2), scoped, "medium"), []);
+});
+
+test("a deck's ratings never add up to more cards than the deck holds", () => {
+  // What the study plan sends the model: it subtracts the three from the deck
+  // size to get "unstudied", so a row counted twice made that number a lie and
+  // enough of them made it negative.
+  const deck = pack(1, 3);
+  const scoped = [
+    { card_index: 0, ease: "hard" as Ease },
+    { card_index: 0, ease: "hard" as Ease },
+    { card_index: 1, ease: "easy" as Ease },
+    { card_index: 9, ease: "easy" as Ease },
+  ];
+  assert.equal(scoped.length, 4, "four rows: a second copy of one card, and one card that is gone");
+
+  const rated3 = EASES.reduce((n, ease) => n + ratedCards(deck, scoped, ease).length, 0);
+  assert.equal(rated3, 2);
+  assert.equal(3 - rated3, 1, "one card of the three has never been rated");
+});
+
+test("flattening keeps pack order and then deck order", () => {
+  const flat = flattenCards(
+    ratedCardsByPack(
+      [pack(2, 3), pack(1, 3)],
+      [rated(1, 1, "hard"), rated(2, 2, "hard"), rated(1, 0, "hard"), rated(2, 0, "hard")],
+      "hard"
+    )
+  );
+
+  assert.deepEqual(flat.map((c) => `${c.packId}.${c.cardIndex}`), ["2.0", "2.2", "1.0", "1.1"]);
+  assert.deepEqual(flattenCards(new Map()), []);
+});
+
 // ── the screens go through it ───────────────────────────────────────────────
 
 test("the dashboard badge is the shared answer, not its own", () => {
@@ -293,12 +403,34 @@ test("the dashboard badge is the shared answer, not its own", () => {
 });
 
 test("the pack screen's due button is the shared answer too", () => {
-  assert.match(PACK, /dueCards\(\{ id: packId \?\? 0, title, flashcards \}, cardProgress, today\)/);
+  assert.match(PACK, /const packRow = \{ id: packId \?\? 0, title, flashcards \};/);
+  assert.match(PACK, /dueCards\(packRow, cardProgress, today\)/);
   assert.doesNotMatch(PACK, /isDue/, "`.find` over the rows reads the first one, not the due one");
 });
 
+test("the dashboard's two rating counts are cards too", () => {
+  // The weak one is a button that opens /weak-spots; the mastered one is a stat
+  // and the value behind two achievements. Both were `.filter(...).length` over
+  // the rows, which counts a duplicate twice and counts a pack that is gone.
+  assert.match(DASHBOARD, /flattenCards\(ratedCardsByPack\(packs, cardProgress, "hard"\)\)\.length/);
+  assert.match(DASHBOARD, /flattenCards\(ratedCardsByPack\(packs, cardProgress, "easy"\)\)\.length/);
+  assert.doesNotMatch(DASHBOARD, /cardProgress\.filter\(\(c\) => c\.ease/);
+});
+
+test("the four numbers the pack screen prints add up to the deck", () => {
+  // Easy, Medium, Hard and Unseen sit in one four-cell row under the study
+  // plan, and the same four go to the model that writes it. Three of them were
+  // row counts against a deck size, so the row did not add up.
+  for (const ease of ["hard", "medium", "easy"]) {
+    assert.match(PACK, new RegExp(`ratedCards\\(packRow, cardProgress, "${ease}"\\)`));
+  }
+  assert.match(PACK, /unseenCount = flashcards\.length - \(hardCardPairs\.length \+ mediumCount \+ easyCount\)/);
+  assert.doesNotMatch(PACK, /cardProgress\.filter\(\(p\) => p\.ease/);
+});
+
 test("the weak-spot list is one card per card", () => {
-  assert.match(WEAK, /for \(const p of oneRowPerCard\(progress\)\)/);
+  assert.match(WEAK, /flattenCards\(ratedCardsByPack\(packs, progress, "hard"\)\)/);
+  assert.doesNotMatch(WEAK, /packs\.find\(/, "walking the packs by hand is what let a blank card in");
 });
 
 test("the migration that stops the duplicate being made covers this table", () => {

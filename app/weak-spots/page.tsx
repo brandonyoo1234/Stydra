@@ -2,7 +2,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/paged";
-import { oneRowPerCard } from "@/lib/review-queue";
+import { flattenCards, ratedCardsByPack } from "@/lib/review-queue";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import Link from "next/link";
 import { useState, useEffect } from "react";
@@ -13,15 +13,18 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
 
-import { coerceCard, type Flashcard } from "@/lib/pack-shape";
+import { type Flashcard } from "@/lib/pack-shape";
+import { toEase, type Ease } from "@/lib/spaced-repetition";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
-// No `ease`: the filter below is what this screen wants the column for, and
-// PostgREST is happy to filter on a column that isn't in the select list. Read
-// back it would only be the string "hard" repeated once per weak card.
+// `ease` is read back as well as filtered on — it is the string "hard" repeated
+// once per weak card, and it buys `ratedCardsByPack` deciding what a weak card
+// is for this screen and for the dashboard button that opens it. The narrowing
+// stays on the server: no reason to fetch every rating to throw two thirds away.
 type CardProgress = {
   pack_id: number;
   card_index: number;
   review_count: number;
+  ease: Ease | null;
 };
 
 export default function WeakSpotsPage() {
@@ -52,7 +55,7 @@ export default function WeakSpotsPage() {
         supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id),
         fetchAllRows<CardProgress>(() =>
           supabase.from("card_progress")
-            .select("pack_id, card_index, review_count")
+            .select("pack_id, card_index, review_count, ease")
             .eq("user_id", userData.user.id)
             .eq("ease", "hard"), "id",
         ),
@@ -64,29 +67,21 @@ export default function WeakSpotsPage() {
       setLoadFailed(!!packsRes.error || !progressRes.complete);
 
       const packs = (packsRes.data ?? []) as Pack[];
-      const progress = progressRes.rows;
+      // Narrowed at the read like every other screen that takes `ease` back
+      // out of the column — the filter above is the server's word for it, and
+      // `ratedCardsByPack` compares against an `Ease`, not against a string.
+      const progress = progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) }));
 
-      // One entry per card, not per row: `card_progress` has no unique index
-      // on (user, pack, card) yet, and a duplicate row here is the same weak
-      // card asked twice in a row. See `oneRowPerCard`.
-      const weak: SessionCard[] = [];
-      for (const p of oneRowPerCard(progress)) {
-        const pack = packs.find((pk) => pk.id === p.pack_id);
-        const card = coerceCard(pack?.flashcards?.[p.card_index]);
-        if (pack && card) {
-          weak.push({
-            packId: pack.id,
-            packTitle: pack.title,
-            cardIndex: p.card_index,
-            question: card.question,
-            answer: card.answer,
-            reviewCount: p.review_count ?? 0,
-            // Every card here came from a progress row — that's what `ease`
-            // filtered on — so the rating updates that row, never inserts.
-            isNew: false,
-          });
-        }
-      }
+      // Through the same function the dashboard's "Practice N weak spots"
+      // button counts, so this page cannot hold a different list from the one
+      // that was advertised to open it. One entry per card — `card_progress`
+      // has no unique index on (user, pack, card) yet, and a duplicate row is
+      // the same weak card asked twice in a row — and every card is one a pack
+      // still holds with both sides to ask with.
+      //
+      // `isNew` comes back false for all of them: every card here came from a
+      // progress row, so the rating updates that row and never inserts.
+      const weak: SessionCard[] = flattenCards(ratedCardsByPack(packs, progress, "hard"));
 
       // Shuffle so you don't memorise the order
       for (let i = weak.length - 1; i > 0; i--) {

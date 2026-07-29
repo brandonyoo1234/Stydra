@@ -10,7 +10,7 @@ import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
-import { buildReviewQueue, dueCardsByPack } from "@/lib/review-queue";
+import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
@@ -330,10 +330,14 @@ export default function Dashboard() {
   // and the profile page don't disagree about what a level is called.
   const lvlName = (l: Level) => t(`profile.${levelKey(l)}`);
 
-  // Cards mastered (rated easy) for a sense of accomplishment
-  const masteredCount = cardProgress.filter((c) => c.ease === "easy").length;
-  // Weak spots (rated hard) — the Mistake Journal
-  const weakCount = cardProgress.filter((c) => c.ease === "hard").length;
+  // Cards mastered (rated easy) for a sense of accomplishment, and cards rated
+  // hard — the Mistake Journal. Both were `cardProgress.filter(...).length`,
+  // which counts rows: a card with two rows twice, a card that has since been
+  // blanked or had its pack deleted at all. That put a number on the weak-spot
+  // button that /weak-spots then disagreed with, and let a duplicate row unlock
+  // a "25 cards mastered" badge over 24 cards.
+  const masteredCount = flattenCards(ratedCardsByPack(packs, cardProgress, "easy")).length;
+  const weakCount = flattenCards(ratedCardsByPack(packs, cardProgress, "hard")).length;
 
   // First pack with cards due today (for the "Study now" CTA target)
   const nextDuePack = packs.find((p) => getDueCount(p.id) > 0);

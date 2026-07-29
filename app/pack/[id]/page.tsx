@@ -10,7 +10,7 @@ import { gradeCard, getDaysUntilExam, examUrgency, toEase, type Ease } from "@/l
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
-import { dueCards } from "@/lib/review-queue";
+import { dueCards, ratedCards } from "@/lib/review-queue";
 import { dayKey, localDateKey } from "@/lib/dates";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
@@ -742,17 +742,33 @@ function PackScreen({ id }: { id: string }) {
   // ── Computed ────────────────────────────────────────────────────
   const today = localDateKey();
 
-  // Cards rated Hard → weak spots
-  const hardCardPairs = flashcards
-    .map((card, i) => ({ card, idx: i }))
-    .filter(({ idx }) => cardProgress.some((p) => p.card_index === idx && p.ease === "hard"));
+  // This pack as lib/review-queue.ts wants one. `packId` is null until the
+  // route param has been read, and there is no progress to match against it
+  // until then either, so the fallback is never the id of a real pack.
+  const packRow = { id: packId ?? 0, title, flashcards };
+  const pairsOf = (cards: { question: string; answer: string; cardIndex: number }[]) =>
+    cards.map((c) => ({ card: { question: c.question, answer: c.answer }, idx: c.cardIndex }));
+
+  // Cards rated Hard → weak spots. Through the same function /weak-spots and
+  // the dashboard's button go through, so the count on the button here is the
+  // set the session behind it opens over: it used to walk the deck and keep any
+  // card a progress row called hard, which offered a card whose question had
+  // since been edited to nothing.
+  const hardCardPairs = pairsOf(ratedCards(packRow, cardProgress, "hard"));
+
+  // The rest of the deck by rating, and what is left over. Cards, not progress
+  // rows — these four are printed side by side under the study plan, and as row
+  // counts they added up to more than the deck a duplicate at a time and to
+  // less than it whenever a rated card was edited blank.
+  const mediumCount = ratedCards(packRow, cardProgress, "medium").length;
+  const easyCount = ratedCards(packRow, cardProgress, "easy").length;
+  const unseenCount = flashcards.length - (hardCardPairs.length + mediumCount + easyCount);
 
   // Cards whose next_review is today or overdue. Through the same function the
   // dashboard's badge goes through: this used to be `.find` over the progress
   // rows for a card index, which reads the first row and misses a second one
   // that is the due one, and it offered blank cards the daily review skips.
-  const dueCardPairs = dueCards({ id: packId ?? 0, title, flashcards }, cardProgress, today)
-    .map((c) => ({ card: { question: c.question, answer: c.answer }, idx: c.cardIndex }));
+  const dueCardPairs = pairsOf(dueCards(packRow, cardProgress, today));
 
   // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -784,6 +800,20 @@ function PackScreen({ id }: { id: string }) {
         setKeyConcepts(coerceConcepts(mock.key_concepts));
         setFlashcards(coerceStoredCards(mock.flashcards));
         setIsOwner(true);
+        // A study history, because half this screen only exists once there is
+        // one: the exam panel, the four-cell rating summary inside it, and the
+        // two session buttons. Without it `?mock` renders a pack nobody has
+        // ever opened, and those parts cannot be looked at at all. One card of
+        // each rating and one due today, so the four numbers are distinct and
+        // can be read off against each other and against the deck size.
+        const inDays = (n: number) => localDateKey(new Date(Date.now() + n * 86_400_000));
+        setExamDate(inDays(10));
+        setCardProgress([
+          { card_index: 0, ease: "hard", review_count: 1, next_review: inDays(0) },
+          { card_index: 1, ease: "hard", review_count: 0, next_review: inDays(0) },
+          { card_index: 2, ease: "medium", review_count: 2, next_review: inDays(3) },
+          { card_index: 3, ease: "easy", review_count: 4, next_review: inDays(7) },
+        ]);
         setLoading(false);
         return;
       }
@@ -953,10 +983,6 @@ function PackScreen({ id }: { id: string }) {
     setShowPlan(true);
 
     const daysLeft = getDaysUntilExam(examDate);
-    const hardCount = cardProgress.filter((p) => p.ease === "hard").length;
-    const mediumCount = cardProgress.filter((p) => p.ease === "medium").length;
-    const easyCount = cardProgress.filter((p) => p.ease === "easy").length;
-    const unstudied = flashcards.length - cardProgress.filter((p) => p.ease).length;
 
     // try/catch/finally is load-bearing: without it a network failure throws
     // out of here with generatingPlan still true, so the spinner runs forever
@@ -967,7 +993,9 @@ function PackScreen({ id }: { id: string }) {
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({
           packTitle: title, examDate, daysLeft, totalCards: flashcards.length,
-          hardCount, mediumCount, easyCount, unstudied,
+          // The same four the student is looking at, and cards rather than
+          // progress rows: `unstudied` used to be able to come out negative.
+          hardCount: hardCardPairs.length, mediumCount, easyCount, unstudied: unseenCount,
           flashcards: flashcards.slice(0, 15),
           language: locale,
         }),
@@ -1335,8 +1363,8 @@ function PackScreen({ id }: { id: string }) {
                   <p className="text-sm mt-2" style={{ color: S.muted }}>
                     {t("pack.statsLine", {
                       cards: flashcards.length,
-                      easy: cardProgress.filter((p) => p.ease === "easy").length,
-                      medium: cardProgress.filter((p) => p.ease === "medium").length,
+                      easy: easyCount,
+                      medium: mediumCount,
                     })}
                     <span style={{ color: hardCardPairs.length > 0 ? "#F87171" : S.muted }}>
                       {t("pack.hardStat", { count: hardCardPairs.length })}
@@ -1782,10 +1810,10 @@ function PackScreen({ id }: { id: string }) {
                     {/* Progress summary */}
                     <div className="grid grid-cols-4 gap-3 mb-4">
                       {[
-                        { label: t("pack.easy"), count: cardProgress.filter((p) => p.ease === "easy").length, color: S.primary },
-                        { label: t("pack.medium"), count: cardProgress.filter((p) => p.ease === "medium").length, color: "#F59E0B" },
+                        { label: t("pack.easy"), count: easyCount, color: S.primary },
+                        { label: t("pack.medium"), count: mediumCount, color: "#F59E0B" },
                         { label: t("pack.hard"), count: hardCardPairs.length, color: "#F87171" },
-                        { label: t("pack.unseen"), count: flashcards.length - cardProgress.filter((p) => p.ease).length, color: S.muted },
+                        { label: t("pack.unseen"), count: unseenCount, color: S.muted },
                       ].map(({ label, count, color }) => (
                         <div key={label} className="rounded-xl p-3 text-center" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                           <p className="text-lg font-bold" style={{ color }}>{count}</p>

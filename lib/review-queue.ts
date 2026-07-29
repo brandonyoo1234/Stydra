@@ -1,5 +1,6 @@
 import { dayKey } from "@/lib/dates";
 import { coerceStoredCards } from "@/lib/pack-shape";
+import type { Ease } from "@/lib/spaced-repetition";
 
 /**
  * How many never-seen cards one daily review will introduce.
@@ -21,6 +22,8 @@ export type QueueProgress = {
   card_index: number;
   review_count?: number | null;
   next_review?: string | null;
+  /** null for a card with no readable rating — see `toEase`. */
+  ease?: Ease | null;
 };
 
 /**
@@ -115,32 +118,31 @@ function packIndex(packs: readonly QueuePack[]) {
 }
 
 /**
- * What "due today" means, for every screen that says it.
+ * The cards a set of `card_progress` rows actually points at.
  *
- * Three of them ask, and each used to answer for itself. The dashboard badge
- * counted progress rows — so a card with two rows counted twice, and a row
- * pointing at a card that had since gone blank counted at all. The pack
- * screen took `.find` over the rows for a card index, which reads the first
- * row and misses a second one that is the due one. The daily review skipped
- * blanks and cards past the end of the deck, and was therefore the only one of
- * the three telling the truth — while being the screen the other two are
- * supposed to be advertising.
+ * Every "how many cards are X" in this app used to be `progress.filter(...)
+ * .length`, and a progress row is not a card. It is a card twice over when the
+ * table holds two of them; it is no card at all when it points past the end of
+ * a deck, or at a card whose question has since been edited to nothing, or at a
+ * pack that was deleted and left this row behind — lib/pack-delete.ts cleans up
+ * the child tables best-effort and says so, on the understanding that what is
+ * left is rows nothing reads. Three screens read them.
  *
- * A card is offered here when a row says its date has come, it is still in the
- * deck, and it has both sides to ask with. Once, whatever the table holds. That
- * makes the badge a promise the session keeps.
+ * So: one entry per card, the card has to still be in the deck, and it has to
+ * have both sides to ask with. Packs come back in the caller's own pack order
+ * rather than in whatever order the rows arrived in, and each pack's cards in
+ * deck order — which is the order the pack screen has always shown them in.
  *
- * Sorted by position within each pack, which is the order the pack screen has
- * always shown them in; `buildReviewQueue` shuffles on top of that.
+ * Callers pass rows they have already narrowed — due today, rated hard — and
+ * every one of them gets the same three rules applied afterwards.
  */
-export function dueCardsByPack(
+function cardsForRows(
   packs: readonly QueuePack[],
-  progress: readonly QueueProgress[],
-  today: string
+  rows: readonly QueueProgress[]
 ): Map<number, QueuedCard[]> {
   const byId = packIndex(packs);
   const out = new Map<number, QueuedCard[]>();
-  for (const row of oneRowPerCard(progress.filter((r) => isDue(r.next_review, today)))) {
+  for (const row of oneRowPerCard(rows)) {
     const pack = byId.get(row.pack_id);
     const card = pack?.cards[row.card_index];
     if (!pack || !card || !card.question || !card.answer) continue;
@@ -159,8 +161,58 @@ export function dueCardsByPack(
       isNew: false,
     });
   }
-  for (const cards of out.values()) cards.sort((a, b) => a.cardIndex - b.cardIndex);
-  return out;
+  const ordered = new Map<number, QueuedCard[]>();
+  for (const packId of byId.keys()) {
+    const cards = out.get(packId);
+    if (cards) ordered.set(packId, cards.sort((a, b) => a.cardIndex - b.cardIndex));
+  }
+  return ordered;
+}
+
+/** Every card of a by-pack map, in pack order and then in deck order. */
+export function flattenCards(byPack: Map<number, QueuedCard[]>): QueuedCard[] {
+  return [...byPack.values()].flat();
+}
+
+/**
+ * What "due today" means, for every screen that says it.
+ *
+ * Three of them ask, and each used to answer for itself. The dashboard badge
+ * counted progress rows. The pack screen took `.find` over the rows for a card
+ * index, which reads the first row and misses a second one that is the due one.
+ * The daily review skipped blanks and cards past the end of the deck, and was
+ * therefore the only one of the three telling the truth — while being the
+ * screen the other two are supposed to be advertising.
+ *
+ * A card is due here when a row says its date has come and `cardsForRows` can
+ * still find it. That makes the badge a promise the session keeps.
+ */
+export function dueCardsByPack(
+  packs: readonly QueuePack[],
+  progress: readonly QueueProgress[],
+  today: string
+): Map<number, QueuedCard[]> {
+  return cardsForRows(packs, progress.filter((r) => isDue(r.next_review, today)));
+}
+
+/**
+ * The cards an account has given one particular rating.
+ *
+ * "hard" is the Mistake Journal — the dashboard puts the count on a button and
+ * /weak-spots opens the list, and those two used to be counted differently
+ * enough that the button could promise weak spots to a page that then said
+ * "you crushed them all". "easy" is the Mastered stat and the two achievements
+ * hanging off it, which a duplicate row could unlock a card early.
+ *
+ * The rating is whatever was last written for that card, so a card appears
+ * under exactly one of the three.
+ */
+export function ratedCardsByPack(
+  packs: readonly QueuePack[],
+  progress: readonly QueueProgress[],
+  ease: Ease
+): Map<number, QueuedCard[]> {
+  return cardsForRows(packs, progress.filter((r) => r.ease === ease));
 }
 
 /**
@@ -175,8 +227,24 @@ export function dueCards(
   progress: readonly Omit<QueueProgress, "pack_id">[],
   today: string
 ): QueuedCard[] {
-  const rows = progress.map((row) => ({ ...row, pack_id: pack.id }));
-  return dueCardsByPack([pack], rows, today).get(pack.id) ?? [];
+  return dueCardsByPack([pack], scopeTo(pack, progress), today).get(pack.id) ?? [];
+}
+
+/** `ratedCardsByPack` for the pack screen, which holds one pack. */
+export function ratedCards(
+  pack: QueuePack,
+  progress: readonly Omit<QueueProgress, "pack_id">[],
+  ease: Ease
+): QueuedCard[] {
+  return ratedCardsByPack([pack], scopeTo(pack, progress), ease).get(pack.id) ?? [];
+}
+
+/** The pack's own rows, with the `pack_id` column they were selected without. */
+function scopeTo(
+  pack: QueuePack,
+  progress: readonly Omit<QueueProgress, "pack_id">[]
+): QueueProgress[] {
+  return progress.map((row) => ({ ...row, pack_id: pack.id }));
 }
 
 /**
@@ -219,7 +287,7 @@ export function buildReviewQueue(
   // Through the same function the dashboard's badge and the pack screen's
   // button go through, so a session cannot offer a different set from the one
   // that was advertised to open it.
-  const due = [...dueCardsByPack(packs, progress, today).values()].flat();
+  const due = flattenCards(dueCardsByPack(packs, progress, today));
 
   const fresh: QueuedCard[] = [];
   for (const [packId, pack] of byId) {
