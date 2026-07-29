@@ -72,13 +72,78 @@ function ctor(): SpeechRecognitionCtor | undefined {
 
 /**
  * A fresh recogniser, or null where the browser has no speech recognition at
- * all — Firefox, and every non-Safari browser on iOS. Callers must handle
- * null: it's the most common reason the recorder appears to do nothing on a
- * student's phone, and silently ignoring it looks like a broken feature.
+ * all — Firefox, and every non-Safari browser on iOS.
+ *
+ * Deliberately not exported. Every screen used to call this and assign the
+ * result over `recognitionRef.current`, which is the whole of the bug below:
+ * the recogniser being replaced was still running, still holding the
+ * microphone, and still holding callbacks pointed at the screen. Going through
+ * `freshRecognition` is what makes that impossible rather than merely
+ * discouraged — a rule the compiler keeps needs no test and no reviewer.
  */
-export function createRecognition(): SpeechRecognitionLike | null {
+function createRecognition(): SpeechRecognitionLike | null {
   const Ctor = ctor();
   return Ctor ? new Ctor() : null;
+}
+
+/**
+ * Retire a recogniser, so that it can no longer speak for the screen that made
+ * it. Safe to call with null, on one that was never started, and twice.
+ *
+ * Detaching the handlers is the part that matters, and the part every caller
+ * had been leaving out. `stop()` is a request, not an ending: the recogniser
+ * still fires `onend` afterwards, and can still deliver a final result before
+ * it. So a recogniser that had been replaced went on driving state its
+ * replacement had already set. Double-tapping the mic in the shell tutor —
+ * which is exactly what a student does when the first tap seems not to have
+ * worked — started a second recogniser and then let the first one's `onend`
+ * switch the indicator off: a live mic, under a button offering to start
+ * listening.
+ *
+ * `stop()` *and* `abort()`, in that order, because between them they cover the
+ * browsers. `abort()` is the one that discards a half-heard utterance rather
+ * than finalising and delivering it, which is what retiring means — but Safari
+ * doesn't implement it, so a cleanup written on `abort` alone left the mic open
+ * there. `stop()` is in the spec's required set and runs everywhere; calling
+ * both costs nothing on a recogniser that has already ended.
+ */
+export function retireRecognition(rec: SpeechRecognitionLike | null | undefined) {
+  if (!rec) return;
+  // All four, including ones a given caller doesn't set: the point is that a
+  // retired recogniser reaches nothing, and the next handler added anywhere
+  // shouldn't have to remember to come back here and say so.
+  rec.onstart = null;
+  rec.onresult = null;
+  rec.onend = null;
+  rec.onerror = null;
+  try {
+    rec.stop();
+    rec.abort?.();
+  } catch {
+    // Never started, or already dead. Either way there is nothing to unwind,
+    // and this is called from cleanups where a throw has nowhere to go.
+  }
+}
+
+/** Somewhere a screen keeps the recogniser it is currently using. */
+export type RecognitionRef = { current: SpeechRecognitionLike | null };
+
+/**
+ * The recogniser a screen should use from now on, with the one it was using
+ * retired. Null where the browser can't transcribe — callers must handle it:
+ * it's the most common reason the recorder appears to do nothing on a
+ * student's phone, and silently ignoring it looks like a broken feature.
+ *
+ * The ref is written before the caller has configured what comes back, which
+ * is the opposite of the order every caller used to use. Nothing reads the ref
+ * in between — this returns before any of it can run — and it's the only
+ * ordering that can't leave a started recogniser missing from the ref, which
+ * is a microphone no cleanup can reach.
+ */
+export function freshRecognition(ref: RecognitionRef): SpeechRecognitionLike | null {
+  retireRecognition(ref.current);
+  ref.current = createRecognition();
+  return ref.current;
 }
 
 /** Whether this browser can transcribe speech at all. Client-side only. */

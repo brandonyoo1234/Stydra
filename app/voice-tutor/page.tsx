@@ -10,7 +10,8 @@ import { speak as speakText } from "@/lib/speech";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
 import {
-  createRecognition,
+  freshRecognition,
+  retireRecognition,
   type SpeechRecognitionLike,
   type SpeechRecognitionEvent,
   type SpeechRecognitionErrorEvent,
@@ -273,10 +274,8 @@ function VoiceTutorInner() {
     return () => {
       activeRef.current = false;
       try { window.speechSynthesis?.cancel(); } catch {}
-      try {
-        const rec = recognitionRef.current;
-        if (rec) { rec.onend = null; rec.onerror = null; rec.onresult = null; rec.stop(); rec.abort?.(); }
-      } catch {}
+      retireRecognition(recognitionRef.current);
+      recognitionRef.current = null;
     };
   }, []);
 
@@ -432,7 +431,12 @@ Topics to cover: ${topics}. Begin the lecture now.`;
 
   // Start continuous listening
   const startListening = useCallback(() => {
-    const rec = createRecognition();
+    // The previous one is retired rather than left to the garbage collector,
+    // which is what `freshRecognition` is for. Tapping the orb mid-answer comes
+    // straight here, and `onend` on the one already running restarts itself —
+    // so an orphan kept a second mic open and fed `sendToAI` from a session
+    // nobody could see or stop.
+    const rec = freshRecognition(recognitionRef);
     if (!rec) { setStatusText(tRef.current("voiceTutor.notSupported")); return; }
 
     // The tutor answers in the user's language, so it has to listen in it too.
@@ -480,7 +484,6 @@ Topics to cover: ${topics}. Begin the lecture now.`;
       }
     };
 
-    recognitionRef.current = rec;
     try { rec.start(); } catch { /* already started */ }
   }, [sendToAI, locale]);
 

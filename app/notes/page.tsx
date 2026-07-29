@@ -13,7 +13,8 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
 import {
-  createRecognition,
+  freshRecognition,
+  retireRecognition,
   speechRecognitionSupported,
   type SpeechRecognitionLike,
   type SpeechRecognitionEvent,
@@ -93,8 +94,15 @@ export default function LiveNotesPage() {
     });
     return () => {
       cancelled = true;
+      // Before the retirement below, or `onend` restarts the session it just
+      // ended — the same ordering `stopRecording` depends on.
       wantRecordingRef.current = false;
-      recognitionRef.current?.abort?.();
+      // This was `abort?.()` on its own, and Safari doesn't implement abort:
+      // there the optional call did nothing at all, so leaving /notes mid-
+      // lecture left the microphone open on the next screen. `retireRecognition`
+      // stops first and aborts second, so the stop stands where abort is absent.
+      retireRecognition(recognitionRef.current);
+      recognitionRef.current = null;
       if (timerRef.current) clearInterval(timerRef.current);
       if (watchdogRef.current) clearInterval(watchdogRef.current);
     };
@@ -166,7 +174,10 @@ export default function LiveNotesPage() {
    * run again.
    */
   function openRecognition() {
-    const recognition = createRecognition();
+    // Whatever was in the ref is retired first. That matters most on the
+    // watchdog's path below, which calls this to rebuild a session that has
+    // gone quiet but is still very much running.
+    const recognition = freshRecognition(recognitionRef);
     if (!recognition) return;
 
     recognition.continuous = true;
@@ -233,7 +244,6 @@ export default function LiveNotesPage() {
     } catch {
       // start() on an instance that's already running throws; harmless.
     }
-    recognitionRef.current = recognition;
   }
 
   function startRecording() {
@@ -257,7 +267,14 @@ export default function LiveNotesPage() {
       if (Date.now() - lastResultAtRef.current < STALL_MS) return;
       setReconnecting(true);
       lastResultAtRef.current = Date.now();
-      try { recognitionRef.current?.abort?.(); } catch {}
+      // This used to abort the stalled session and then rebuild. The stalled
+      // session's `onend` fires on the abort, sees `wantRecordingRef` still
+      // true — it has to be, the student is still recording — and restarts
+      // *itself* 250ms later. So the rebuild didn't replace the stalled
+      // session, it joined it: two live recognisers appending to one
+      // `transcriptRef`, which is a lecture transcript with sentences in it
+      // twice. On Safari, where `abort` doesn't exist, the old session wasn't
+      // even interrupted. Retiring it is `openRecognition`'s first act now.
       openRecognition();
     }, 5000);
   }

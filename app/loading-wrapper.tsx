@@ -9,7 +9,7 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
-import { createRecognition, type SpeechRecognitionLike } from "@/lib/speech-recognition";
+import { freshRecognition, retireRecognition, type SpeechRecognitionLike } from "@/lib/speech-recognition";
 import { speechLang } from "@/lib/i18n";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
@@ -39,12 +39,34 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
     langRef.current = lang;
   }, [lang]);
 
+  /**
+   * Whether this tutor is still on screen.
+   *
+   * Unlike /voice-tutor and /notes, this one isn't unmounted by navigating
+   * away — the shell doesn't remount between routes. It's unmounted by the two
+   * things that take `AITutorChrome` off the tree: signing out flips
+   * `loggedIn`, and a lapsed subscription flips `plan`. Neither reads like
+   * leaving a page, which is why nothing here was ever tied to it, and why the
+   * mic stayed open and the browser went on reading the last answer aloud to
+   * whoever is at the machine now. On a shared library computer that is the
+   * whole problem, in both directions at once.
+   */
+  const alive = useRef(true);
+  useEffect(() => () => {
+    alive.current = false;
+    retireRecognition(recognitionRef.current);
+    recognitionRef.current = null;
+    stopSpeakingFn();
+  }, []);
+
   const startListening = useCallback(() => {
-    // A second recogniser started while the first is running throws
-    // InvalidStateError — a double-tap on the mic, which is exactly what a
-    // student does when the first tap seems not to have worked.
-    recognitionRef.current?.stop();
-    const rec = createRecognition();
+    // `freshRecognition` retires whatever is in the ref, and this is the
+    // double-tap on the mic — what a student does when the first tap seems not
+    // to have worked. A second recogniser started while the first is running
+    // throws InvalidStateError, which is why the old one is stopped; detaching
+    // it first is what stops the old one's `onend` landing after the new one
+    // has set `listening`, and switching the indicator off over a live mic.
+    const rec = freshRecognition(recognitionRef);
     if (!rec) return;
     rec.lang = langRef.current;
     rec.continuous = false;
@@ -70,7 +92,6 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
     };
     rec.onend = () => setListening(false);
     rec.onerror = () => setListening(false);
-    recognitionRef.current = rec;
     try {
       rec.start();
     } catch {
@@ -83,11 +104,18 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
   }, [onTranscript]);
 
   const stopListening = useCallback(() => {
-    recognitionRef.current?.stop();
+    retireRecognition(recognitionRef.current);
+    recognitionRef.current = null;
     setListening(false);
   }, []);
 
   const speak = useCallback((text: string) => {
+    // The reply is spoken after an await, so the tutor can be gone by the time
+    // it arrives: sign out with a question in flight and the answer was read
+    // out to the signed-out screen behind it. The unmount cleanup above can't
+    // catch this one — it has already run by then — so the check belongs here,
+    // where the sentence is about to be said.
+    if (!alive.current) return;
     speakText(text, {
       lang: langRef.current,
       onStart: () => setSpeaking(true),
