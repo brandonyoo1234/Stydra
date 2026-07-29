@@ -190,9 +190,17 @@ test("the study screen won't save a pack without knowing who is saving it", () =
 });
 
 test("the upload screen's autosave names the pack and the account", () => {
-  const fn = body(src("app/upload/page.tsx"), "saveEdits");
-  assert.match(fn, /if \(!packId \|\| !userId\) return;/, "the autosave runs without one of the two");
-  assert.match(fn, /\.eq\("id", packId\)\s*\n\s*\.eq\("user_id", userId\)/, "the autosave is aimed by pack id alone");
+  // Both halves moved when the autosave became a debounce with a flush behind
+  // it: the guard is `pendingWrite` refusing a draft with no target or no
+  // owner, and the filter is `sendEdits` — the one writer every path goes
+  // through. See tests/autosave.test.ts for the guard itself.
+  const fn = body(src("app/upload/page.tsx"), "sendEdits");
+  assert.match(fn, /\.eq\("id", w\.target\)\s*\n\s*\.eq\("user_id", w\.owner\)/, "the autosave is aimed by pack id alone");
+  assert.match(
+    src("lib/autosave.ts"),
+    /if \(!draft\.target \|\| !draft\.owner\) return null;/,
+    "an autosave with no pack or no account still reaches a write",
+  );
 });
 
 test("a deep dive is only deleted when the delete can say whose it is", () => {

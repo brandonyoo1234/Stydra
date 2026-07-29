@@ -379,6 +379,7 @@ const zh: Dictionary = {
     errSignedOutSave: "你似乎已退出登录，所以这个学习包没能保存。请登录后重试。",
     errSignedOutRetry: "你已退出登录 — 请重新登录后再试。",
     editSaveFailed: "这次编辑没有保存。请检查网络，并在离开此页前重新修改。",
+    newPackConfirm: "重新开始？这个学习包还没保存",
     errTranscript: "无法获取该视频的字幕文本。",
     errEmpty: "生成没有返回任何内容，请重试。",
     errSaveFailed: "学习包已生成，但保存失败。",

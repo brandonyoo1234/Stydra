@@ -433,6 +433,7 @@ const en = {
     errSignedOutSave: "You appear to be signed out, so this pack couldn't be saved. Please sign in and try again.",
     errSignedOutRetry: "You're signed out — please sign in again, then retry.",
     editSaveFailed: "That edit didn’t save. Check your connection and change it again before leaving this page.",
+    newPackConfirm: "Start over? This pack isn’t saved yet",
     errTranscript: "Couldn't get the transcript for that video.",
     errEmpty: "Generation didn't return any content. Please try again.",
     errSaveFailed: "Your pack was generated but couldn't be saved.",

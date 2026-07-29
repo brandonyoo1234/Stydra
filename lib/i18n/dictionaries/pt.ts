@@ -385,6 +385,7 @@ const pt: Dictionary = {
     errSignedOutSave: "Parece que tens sessão terminada, por isso o pacote não foi guardado. Inicia sessão e tenta de novo.",
     errSignedOutRetry: "Tens sessão terminada — inicia sessão novamente e tenta de novo.",
     editSaveFailed: "Essa edição não foi guardada. Verifica a ligação e altera outra vez antes de sair desta página.",
+    newPackConfirm: "Começar de novo? Este pacote ainda não foi guardado",
     errTranscript: "Não foi possível obter a transcrição desse vídeo.",
     errEmpty: "A geração não devolveu conteúdo. Tenta de novo.",
     errSaveFailed: "O teu pacote foi gerado mas não pôde ser guardado.",

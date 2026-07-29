@@ -23,6 +23,7 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { readPlan } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
+import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import {
   coerceCard,
@@ -35,6 +36,57 @@ import {
 } from "@/lib/pack-shape";
 
 
+
+/**
+ * How long a keystroke waits before it becomes a write. Long enough that typing
+ * a sentence is one save rather than forty, short enough that by the time a
+ * student has moved their hand to the next card it has already happened.
+ */
+const AUTOSAVE_MS = 700;
+
+/** The four columns this screen can change. */
+type PackUpdate = {
+  title: string;
+  study_guide: StudyStep[];
+  key_concepts: KeyConcept[];
+  flashcards: Flashcard[];
+};
+
+/**
+ * One place that says what a pack write looks like, used by the insert at
+ * generation time and by every autosave after it. `stamp` compares payloads as
+ * JSON, so the same four values in a different key order are a different string
+ * and would make the very first autosave rewrite an unchanged pack.
+ */
+function packUpdate(
+  title: string,
+  studyGuide: StudyStep[],
+  keyConcepts: KeyConcept[],
+  flashcards: Flashcard[],
+): PackUpdate {
+  return { title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards };
+}
+
+/**
+ * Send one pending write; say whether the row actually changed.
+ *
+ * Module scope on purpose. The two effects below both call it, and a function
+ * declared in the component body changes identity on every render — which
+ * either lands in a dependency array and re-arms the debounce forty times a
+ * sentence, or gets left out of one and goes stale.
+ */
+async function sendEdits(w: PendingWrite<PackUpdate>): Promise<boolean> {
+  try {
+    const result = await supabase.from("packs")
+      .update(w.payload)
+      .eq("id", w.target)
+      .eq("user_id", w.owner)
+      .select("id");
+    return !wroteNothing(result);
+  } catch {
+    return false;
+  }
+}
 
 // Streamed JSONL item shapes emitted by /api/generate when { stream: true }.
 type GenItem =
@@ -136,7 +188,21 @@ function UploadForm() {
   const [editingStep, setEditingStep] = useState<number | null>(null);
   const [editingConcept, setEditingConcept] = useState<number | null>(null);
   const [editingCard, setEditingCard] = useState<number | null>(null);
+  // "New pack" has asked once and is waiting to be told again. See the button.
+  const [confirmNew, setConfirmNew] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  /**
+   * The stamp of the last write the database confirmed, and what is on screen
+   * right now. Refs rather than state: neither should cause a render, and the
+   * flush on the way out has to send what is on screen when it runs rather than
+   * what was on screen when it was registered.
+   */
+  const written = useRef<string | null>(null);
+  const draft = useRef<Draft<PackUpdate>>({
+    target: null,
+    owner: null,
+    payload: packUpdate("", [], [], []),
+  });
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -417,10 +483,9 @@ function UploadForm() {
       if (!uid) {
         setError(t("upload.errSignedOutSave"));
       } else {
-        const { data: savedData, error: saveError } = await supabase.from("packs").insert({
-          user_id: uid, title: finalTitle,
-          study_guide: acc.steps, key_concepts: acc.concepts, flashcards: acc.cards,
-        }).select().single();
+        const row = packUpdate(finalTitle, acc.steps, acc.concepts, acc.cards);
+        const { data: savedData, error: saveError } = await supabase.from("packs")
+          .insert({ user_id: uid, ...row }).select().single();
         if (saveError) {
           // PostgREST's own sentence used to be appended to this one. It names
           // the table and the policy that refused the write, it arrives in
@@ -432,6 +497,10 @@ function UploadForm() {
         } else if (savedData) {
           setPackId(savedData.id);
           setSaved(true);
+          // The row and the screen agree, so nothing is owed yet. Without this
+          // the first render after a generation finds content that matches no
+          // stamp at all and writes the pack straight back over itself.
+          written.current = stamp(row);
         }
       }
     } catch (err) {
@@ -442,26 +511,80 @@ function UploadForm() {
     }
   }
 
-  // Autosave on blur / on closing an inline editor. Surfacing the failure
-  // matters more here than anywhere else in the app: there is no Save button to
-  // press again, so a silently dropped write means the user's rewritten card is
-  // gone the moment they navigate away and they never had a hint.
+  /**
+   * Send whatever is pending, now, and say so on screen if it didn't land.
+   *
+   * Still wired to each editor's Save button and to the title's blur, which is
+   * where a student expects the word "Save" to mean the thing happened rather
+   * than the thing was scheduled. Reads the ref rather than the state it was
+   * rendered with: a click handler runs before the next render either way, but
+   * this way there is one answer to "what is unsaved" and every path asks it.
+   *
+   * Surfacing the failure matters more here than anywhere else in the app —
+   * there is no second Save button behind this one, so a dropped write that
+   * says nothing is a rewritten card that is simply gone.
+   */
   async function saveEdits() {
-    // A pack id only exists here because the insert above wrote one under this
-    // user, so the owner is known — and naming it means an autosave can only
-    // ever land on the row this screen just created.
-    if (!packId || !userId) return;
-    try {
-      const result = await supabase.from("packs")
-        .update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards })
-        .eq("id", packId)
-        .eq("user_id", userId)
-        .select("id");
-      if (wroteNothing(result)) setError(t("upload.editSaveFailed"));
-    } catch {
-      setError(t("upload.editSaveFailed"));
-    }
+    const w = pendingWrite(draft.current, written.current);
+    if (!w) return;
+    const ok = await sendEdits(w);
+    if (ok) written.current = w.stamp;
+    else setError(t("upload.editSaveFailed"));
   }
+
+  /**
+   * The autosave. Every editor field already updates React state on each
+   * keystroke, so the edit is on screen immediately; this is what makes it also
+   * be true. Debounced, and guarded by `pendingWrite` — which is what stops
+   * "New pack" from writing four empty arrays over the pack it just cleared,
+   * since that button nulls the pack id in the same batch.
+   */
+  useEffect(() => {
+    draft.current = {
+      target: packId,
+      owner: userId,
+      payload: packUpdate(title, studyGuide, keyConcepts, flashcards),
+    };
+    const w = pendingWrite(draft.current, written.current);
+    if (!w) return;
+    const timer = setTimeout(() => {
+      void sendEdits(w).then((saved) => {
+        if (saved) written.current = w.stamp;
+        else setError(t("upload.editSaveFailed"));
+      });
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [packId, userId, title, studyGuide, keyConcepts, flashcards, t]);
+
+  /**
+   * The debounce leaves a hole exactly where it matters: type, then leave
+   * inside the window, and the timer is cleared by the same teardown that ends
+   * the screen. So the last thing this page does is send what it still owes.
+   *
+   * `visibilitychange` as well as unmount, because a phone is the case being
+   * protected and a phone rarely unmounts anything — it backgrounds the browser
+   * or the tab gets swiped away, and `beforeunload` is not reliably delivered
+   * for either. Hanging this on every switch costs nothing when there is
+   * nothing to send, which is almost always.
+   */
+  useEffect(() => {
+    const flush = () => {
+      const w = pendingWrite(draft.current, written.current);
+      if (!w) return;
+      // No banner on this path — the screen is already gone or going. The stamp
+      // still only moves on success, so a write that fails while the tab was
+      // hidden is sent again rather than forgotten.
+      void sendEdits(w).then((saved) => {
+        if (saved) written.current = w.stamp;
+      });
+    };
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      flush();
+    };
+  }, []);
 
   // Re-attempt saving the currently-shown pack (used by the "couldn't save"
   // banner). Resolves the user from the session every time so it works even
@@ -480,13 +603,17 @@ function UploadForm() {
         setError(t("upload.errSignedOutRetry"));
         return;
       }
-      const { data: savedData, error: saveError } = await supabase.from("packs").insert({
-        user_id: uid, title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards,
-      }).select().single();
+      const row = packUpdate(title, studyGuide, keyConcepts, flashcards);
+      const { data: savedData, error: saveError } = await supabase.from("packs")
+        .insert({ user_id: uid, ...row }).select().single();
       if (saveError) {
         console.error("[upload] retry save failed:", saveError);
         setError(t("upload.errSaveFailed"));
-      } else if (savedData) { setPackId(savedData.id); setSaved(true); }
+      } else if (savedData) {
+        setPackId(savedData.id);
+        setSaved(true);
+        written.current = stamp(row);
+      }
     } catch (e) {
       // The last chance at keeping a pack that has already been paid for in
       // model tokens and monthly quota. A throw used to leave this button
@@ -510,6 +637,16 @@ function UploadForm() {
    * that filled this box itself. See lib/notes-limits.ts.
    */
   const hint = notesHint(notes);
+
+  /**
+   * Whether "New pack" is about to destroy the only copy of something.
+   *
+   * Derived rather than stored, so a pack that finishes saving while the
+   * question is on screen takes the question away with it — the retry button
+   * sits a few pixels above, and answering "yes, throw it away" to a pack that
+   * has since been saved would be answering a question that stopped being true.
+   */
+  const asking = !saved && (studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0);
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -798,10 +935,21 @@ function UploadForm() {
                   className="text-3xl font-semibold tracking-tight bg-transparent border-none outline-none w-full"
                   style={{ color: S.text }} />
               </div>
-              <button onClick={() => { setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); }}
+              <button
+                onClick={() => {
+                  // Everything on this screen is also in the library, except
+                  // when the insert failed — then the pack exists here and
+                  // nowhere else, has already cost a month’s quota, and this
+                  // button is the one control that erases it without asking.
+                  // So it asks, once, the way every other destructive button in
+                  // the app does. A saved pack has nothing to warn about.
+                  if (asking && !confirmNew) { setConfirmNew(true); return; }
+                  setConfirmNew(false);
+                  setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null);
+                }}
                 className="rounded-full px-4 py-2 text-sm transition shrink-0 ml-4"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                {t("dashboard.newPack")}
+                {asking && confirmNew ? t("upload.newPackConfirm") : t("dashboard.newPack")}
               </button>
             </div>
 

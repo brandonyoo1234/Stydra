@@ -385,6 +385,7 @@ const es: Dictionary = {
     errSignedOutSave: "Parece que has cerrado sesión, así que no se pudo guardar el pack. Inicia sesión e inténtalo de nuevo.",
     errSignedOutRetry: "Has cerrado sesión: inicia sesión de nuevo y reinténtalo.",
     editSaveFailed: "Esa edición no se guardó. Revisa tu conexión y vuelve a cambiarla antes de salir de esta página.",
+    newPackConfirm: "¿Empezar de cero? Este pack aún no está guardado",
     errTranscript: "No se pudo obtener la transcripción de ese vídeo.",
     errEmpty: "La generación no devolvió contenido. Inténtalo de nuevo.",
     errSaveFailed: "Tu pack se generó pero no se pudo guardar.",

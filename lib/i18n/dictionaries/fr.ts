@@ -385,6 +385,7 @@ const fr: Dictionary = {
     errSignedOutSave: "Tu sembles déconnecté, le pack n'a donc pas pu être enregistré. Connecte-toi et réessaie.",
     errSignedOutRetry: "Tu es déconnecté — reconnecte-toi puis réessaie.",
     editSaveFailed: "Cette modification n’a pas été enregistrée. Vérifie ta connexion et refais-la avant de quitter cette page.",
+    newPackConfirm: "Tout recommencer ? Ce pack n’est pas encore enregistré",
     errTranscript: "Impossible de récupérer la transcription de cette vidéo.",
     errEmpty: "La génération n'a rien renvoyé. Réessaie.",
     errSaveFailed: "Ton pack a été généré mais n'a pas pu être enregistré.",
