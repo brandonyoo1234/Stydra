@@ -6,10 +6,10 @@ import { loadSupabase } from "@/lib/supabase-lazy";
 import { readPlan } from "@/lib/profile";
 import type { Plan } from "@/lib/plan";
 import {
-  RETRY_DELAYS,
   isBillingHref,
   isStale,
   markUpgradeStarted,
+  scheduleReads,
   takeUpgradeStarted,
 } from "@/lib/plan-refresh";
 
@@ -49,14 +49,17 @@ export function usePlanRefresh(
     const id = userId;
 
     let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // Bumped whenever a new schedule starts. A read already in flight resolves
-    // against the old number and stops, instead of queueing a second schedule
-    // alongside the one that just replaced it.
-    let generation = 0;
+    // Cancels the post-checkout schedule, if one is running. Starting a second
+    // one cancels the first rather than running both: two schedules over one
+    // purchase is two reads per delay, and the second would outlive the answer.
+    let stopSchedule: (() => void) | undefined;
     // The screen read the plan itself to get here, so the first tab switch back
     // is only worth a read once that read has aged out.
     let lastReadAt = Date.now();
+
+    function logFailure(e: unknown): void {
+      console.error("[plan-refresh] couldn't re-read the plan:", e);
+    }
 
     /** Reads, reports a change, and says whether the plan moved. */
     async function read(): Promise<boolean> {
@@ -72,33 +75,15 @@ export function usePlanRefresh(
       return true;
     }
 
-    /** The post-checkout schedule: stop as soon as the plan actually moves. */
-    function poll(step: number, mine: number): void {
-      if (cancelled || mine !== generation || step >= RETRY_DELAYS.length) return;
-      timer = setTimeout(() => {
-        // The read reaches the network twice — the auth chunk, then the row —
-        // and either can throw. Unhandled, the schedule simply stopped here,
-        // which is the one thing this hook exists to keep doing.
-        read().then((changed) => {
-          if (!changed) poll(step + 1, mine);
-        }).catch((e) => {
-          console.error("[plan-refresh] couldn't re-read the plan:", e);
-        });
-      }, RETRY_DELAYS[step]);
-    }
-
     function onVisible(): void {
       if (document.visibilityState !== "visible") return;
       // The mark is consumed here rather than on a later switch, so one
       // purchase attempt gets one schedule.
       if (takeUpgradeStarted()) {
-        clearTimeout(timer);
-        generation++;
-        poll(0, generation);
+        stopSchedule?.();
+        stopSchedule = scheduleReads(read, { onError: logFailure });
       } else if (isStale(lastReadAt)) {
-        read().catch((e) => {
-          console.error("[plan-refresh] couldn't re-read the plan:", e);
-        });
+        read().catch(logFailure);
       }
     }
 
@@ -125,7 +110,7 @@ export function usePlanRefresh(
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      stopSchedule?.();
       document.removeEventListener("visibilitychange", onVisible);
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("pageshow", onVisible);

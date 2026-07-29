@@ -26,6 +26,7 @@ import {
   isBillingHref,
   isStale,
   markUpgradeStarted,
+  scheduleReads,
   takeUpgradeStarted,
 } from "../lib/plan-refresh";
 import { MANAGE_SUBSCRIPTION, checkoutUrl } from "../lib/checkout";
@@ -205,4 +206,226 @@ test("a failed read never downgrades anyone", () => {
   // in front of a paying subscriber whose connection blipped.
   assert.ok(!/readPlan\([^)]*\)[^;]*\?\?\s*"free"/.test(src), 'a failed read defaulted to "free"');
   assert.match(src, /next === null/, "the failed read is not distinguished at all");
+});
+
+/**
+ * A clock the test drives, standing in for setTimeout.
+ *
+ * `delays` is what the schedule asked for, in order, which is the part worth
+ * asserting on — the alternative is waiting 29 real seconds to find out.
+ */
+function fakeClock() {
+  const pending = new Map<number, () => void>();
+  const delays: number[] = [];
+  const cleared: number[] = [];
+  let next = 1;
+  return {
+    delays,
+    cleared,
+    get waiting() {
+      return pending.size;
+    },
+    setTimer(fn: () => void, ms: number) {
+      const handle = next++;
+      pending.set(handle, fn);
+      delays.push(ms);
+      return handle;
+    },
+    clearTimer(handle: unknown) {
+      cleared.push(handle as number);
+      pending.delete(handle as number);
+    },
+    /** Fire the timer that is waiting, then let the read it starts settle. */
+    async tick(): Promise<void> {
+      const [handle, fn] = [...pending.entries()][0] ?? [];
+      if (fn === undefined) return;
+      pending.delete(handle as number);
+      fn();
+      // Two hops: `read()` is async, and the schedule's own `.then` is a third.
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    },
+    /**
+     * Fire everything the schedule asks for, until it stops asking.
+     *
+     * The microtask drain comes before the check, not after: a read that
+     * resolves outside `tick` — the one a test settles by hand — queues its
+     * next timer a microtask later, and a loop that looked at `pending` first
+     * would call that an empty schedule and pass.
+     */
+    async run(limit = 20): Promise<void> {
+      for (let i = 0; i < limit; i++) {
+        for (let j = 0; j < 5; j++) await Promise.resolve();
+        if (!pending.size) return;
+        await this.tick();
+      }
+    },
+  };
+}
+
+/** A read that answers from a script, and records how many times it was asked. */
+function scriptedRead(answers: (boolean | Error)[]) {
+  const calls = { n: 0 };
+  return {
+    calls,
+    read: async () => {
+      const answer = answers[calls.n++] ?? false;
+      if (answer instanceof Error) throw answer;
+      return answer;
+    },
+  };
+}
+
+test("the schedule stops the moment the plan moves", async () => {
+  // The webhook landed. There is nothing left to wait for, and the student is
+  // looking at the feature they bought.
+  const clock = fakeClock();
+  const { read, calls } = scriptedRead([false, false, true]);
+  scheduleReads(read, { setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.run();
+  assert.equal(calls.n, 3);
+  assert.equal(clock.waiting, 0, "still waiting to read again after the plan moved");
+});
+
+test("the reads come at the delays they were given, in order", async () => {
+  const clock = fakeClock();
+  const { read } = scriptedRead([]);
+  scheduleReads(read, { delays: [0, 5, 50], setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.run();
+  assert.deepEqual(clock.delays, [0, 5, 50]);
+});
+
+test("the default schedule is the one the module publishes", async () => {
+  const clock = fakeClock();
+  const { read, calls } = scriptedRead([]);
+  scheduleReads(read, { setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.run();
+  assert.deepEqual(clock.delays, [...RETRY_DELAYS]);
+  assert.equal(calls.n, RETRY_DELAYS.length);
+});
+
+test("a read that throws is a reason to read again, not to stop", async () => {
+  // This is the schedule a student who has just paid is sitting in front of,
+  // over a network that has just carried them through a payment form and back.
+  // One blip used to end it: the paywall stayed up until they thought to switch
+  // tabs again, which reads as a payment that didn't work.
+  const clock = fakeClock();
+  const seen: unknown[] = [];
+  const { read, calls } = scriptedRead([false, new Error("offline"), true]);
+  scheduleReads(read, {
+    onError: (e) => seen.push(e),
+    setTimer: clock.setTimer,
+    clearTimer: clock.clearTimer,
+  });
+  await clock.run();
+  assert.equal(calls.n, 3, "the schedule stopped at the failed read");
+  assert.equal(seen.length, 1);
+  assert.match(String(seen[0]), /offline/);
+});
+
+test("a schedule of nothing but failures still runs to the end", async () => {
+  const clock = fakeClock();
+  const { read, calls } = scriptedRead([
+    new Error("a"), new Error("b"), new Error("c"), new Error("d"), new Error("e"),
+  ]);
+  scheduleReads(read, { onError: () => {}, setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.run();
+  assert.equal(calls.n, RETRY_DELAYS.length);
+});
+
+test("a read that failed by answering nothing is also worth repeating", async () => {
+  // `read` resolves false both for "still the old plan" and for "the query came
+  // back empty". Neither is an answer, and neither ends the wait.
+  const clock = fakeClock();
+  const { read, calls } = scriptedRead([false, false, false, false, false]);
+  scheduleReads(read, { setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.run();
+  assert.equal(calls.n, RETRY_DELAYS.length);
+});
+
+test("the schedule gives up rather than polling for ever", async () => {
+  const clock = fakeClock();
+  const { read, calls } = scriptedRead([]);
+  scheduleReads(read, { delays: [0, 1], setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.run(50);
+  assert.equal(calls.n, 2);
+  assert.equal(clock.waiting, 0);
+});
+
+test("cancelling stops the next read and clears the one that is waiting", async () => {
+  // The unmount path. A screen that has gone away must not go on reading, and
+  // the timer it left behind must not fire into a dead closure.
+  const clock = fakeClock();
+  const { read, calls } = scriptedRead([]);
+  const cancel = scheduleReads(read, { setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.tick();
+  assert.equal(calls.n, 1);
+  cancel();
+  assert.equal(clock.cleared.length, 1, "the pending timer was left running");
+  await clock.run();
+  assert.equal(calls.n, 1);
+});
+
+test("a read still in flight when the schedule is cancelled doesn't start another", async () => {
+  // Cancelling can't unsend a request. What it has to do is make sure the
+  // answer, whenever it turns up, doesn't queue a schedule behind it.
+  const clock = fakeClock();
+  let settle: ((moved: boolean) => void) | undefined;
+  let calls = 0;
+  const cancel = scheduleReads(
+    () => {
+      calls++;
+      return new Promise<boolean>((resolve) => {
+        settle = resolve;
+      });
+    },
+    { setTimer: clock.setTimer, clearTimer: clock.clearTimer },
+  );
+  await clock.tick();
+  assert.equal(calls, 1);
+  cancel();
+  settle?.(false);
+  await clock.run();
+  assert.equal(calls, 1, "a read that resolved after the cancel started another");
+});
+
+test("cancelling twice is not an error", async () => {
+  const clock = fakeClock();
+  const { read } = scriptedRead([]);
+  const cancel = scheduleReads(read, { setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  cancel();
+  assert.doesNotThrow(cancel);
+});
+
+test("a schedule with no delays reads nothing and cancels cleanly", async () => {
+  const clock = fakeClock();
+  const { read, calls } = scriptedRead([]);
+  const cancel = scheduleReads(read, {
+    delays: [],
+    setTimer: clock.setTimer,
+    clearTimer: clock.clearTimer,
+  });
+  await clock.run();
+  assert.equal(calls.n, 0);
+  assert.doesNotThrow(cancel);
+  assert.deepEqual(clock.cleared, [], "cleared a timer that was never set");
+});
+
+test("the hook lets the schedule decide when to stop", () => {
+  // The retry loop used to be inline in the hook, where it couldn't be run
+  // without a DOM — which is why the swallowed error sat there. If it moves
+  // back, these tests stop covering the thing they are named after.
+  const src = readFileSync(join(ROOT, "lib", "use-plan-refresh.ts"), "utf8");
+  assert.match(src, /scheduleReads\(read, \{ onError/);
+  assert.ok(!/RETRY_DELAYS/.test(src), "the hook is walking the delays itself again");
+  assert.ok(!/setTimeout/.test(src), "the hook is scheduling its own reads again");
+});
+
+test("starting a second schedule cancels the first", () => {
+  // Two schedules over one purchase is two reads per delay, and the second
+  // outlives the answer the first already got.
+  const src = readFileSync(join(ROOT, "lib", "use-plan-refresh.ts"), "utf8");
+  const at = src.indexOf("stopSchedule = scheduleReads");
+  assert.ok(at > -1, "the schedule is no longer held for cancelling");
+  assert.match(src.slice(Math.max(0, at - 200), at), /stopSchedule\?\.\(\)/);
+  assert.match(src, /cancelled = true;\s*\n\s*stopSchedule\?\.\(\)/, "unmount leaves it running");
 });

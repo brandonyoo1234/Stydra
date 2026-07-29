@@ -54,7 +54,31 @@ function catchArg(after: string): string | null {
   }
 }
 
-type Loader = { rel: string; name: string; body: string; handler: string | null };
+type Loader = {
+  rel: string;
+  name: string;
+  body: string;
+  handler: string | null;
+  /** The effect the loader was declared in — where a named handler is declared too. */
+  scope: string;
+};
+
+/**
+ * What the handler actually does, following a name to its declaration.
+ *
+ * `.catch((e) => console.error(…))` and `.catch(logFailure)` are the same
+ * handler written twice, and an effect that starts two loaders has every reason
+ * to write it once. Reading only the argument would push it back to being
+ * copied — a rule that can be satisfied by duplicating a line is a rule that
+ * gets satisfied that way.
+ */
+function handlerBody(loader: Loader): string {
+  const arg = (loader.handler ?? "").trim();
+  if (!/^[A-Za-z_$][\w$]*$/.test(arg)) return arg;
+  const decl = new RegExp(`\\bfunction ${arg}\\s*\\([^)]*\\)\\s*(?::\\s*[^{;]+)?\\{`).exec(loader.scope);
+  if (!decl) return arg;
+  return block(loader.scope, decl.index + decl[0].length - 1);
+}
 
 /**
  * Every async function an effect declares and then calls as a statement.
@@ -79,7 +103,7 @@ function loaders(): Loader[] {
           if (/\b(await|return|new)$/.test(before)) continue;
           if (!";{}".includes(before.at(-1) ?? "") && !/\bvoid$/.test(before)) continue;
           out.push({
-            rel, name, body: declared,
+            rel, name, body: declared, scope: body,
             handler: catchArg(body.slice(call.index + call[0].length)),
           });
         }
@@ -112,7 +136,7 @@ test("the loaders are still there to be guarded", () => {
 test("a loader that crashes says why in the log", () => {
   // The screen gets a banner, which says something failed. Only this says what.
   const silent = LOADERS
-    .filter((l) => !/console\.error\(/.test(l.handler ?? ""))
+    .filter((l) => !/console\.error\(/.test(handlerBody(l)))
     .map((l) => `${l.rel} → ${l.name}()`);
   assert.deepEqual(silent, [], "a caught crash with no log is a bug report with no evidence");
 });

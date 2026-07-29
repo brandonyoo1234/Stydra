@@ -15,8 +15,9 @@
  * coming back into view is the signal, and after a checkout click the answer is
  * worth asking for more than once.
  *
- * Everything here is pure or storage-only so it can be tested without a DOM;
- * lib/use-plan-refresh.ts is the twelve lines of React around it.
+ * Everything here is pure, storage-only, or takes its clock as an argument, so
+ * it can be tested without a DOM; lib/use-plan-refresh.ts is the React around
+ * it — the listeners, and nothing else worth getting wrong.
  */
 
 /**
@@ -98,4 +99,71 @@ export function takeUpgradeStarted(now: number = Date.now()): boolean {
 /** Is a plan read from `lastReadAt` old enough to be worth repeating? */
 export function isStale(lastReadAt: number, now: number = Date.now()): boolean {
   return now - lastReadAt >= STALE_MS;
+}
+
+/**
+ * Whatever `setTimeout` hands back. Opaque on purpose: this module never looks
+ * inside one, and pinning it to `NodeJS.Timeout` would mean a test that wants
+ * to drive the clock has to fabricate one.
+ */
+type TimerHandle = unknown;
+
+export type ScheduleOptions = {
+  /** Called for a read that threw. The schedule carries on regardless. */
+  onError?: (e: unknown) => void;
+  delays?: readonly number[];
+  setTimer?: (fn: () => void, ms: number) => TimerHandle;
+  clearTimer?: (handle: TimerHandle) => void;
+};
+
+/**
+ * Read again, and again, until the plan moves or the delays run out.
+ *
+ * `read` resolves true when the plan changed — the purchase landed, and there
+ * is nothing left to wait for. False means "still the old plan", including the
+ * read that failed and returned nothing, and that is a reason to keep waiting
+ * rather than to stop.
+ *
+ * So is a read that *throws*. This is the schedule a student who has just paid
+ * is sitting in front of, and the two hops it makes — the auth chunk, then the
+ * row — are both over a network that has just been interrupted by a tab switch
+ * and a payment form. One blip used to end the schedule outright: the catch
+ * logged, nothing rescheduled, and the paywall stayed up until they thought to
+ * switch tabs again. An error is the case for reading again, not against it.
+ *
+ * Returns a cancel. A read still in flight when it is called resolves into a
+ * schedule that has already stopped, and stops with it.
+ */
+export function scheduleReads(read: () => Promise<boolean>, opts: ScheduleOptions = {}): () => void {
+  const {
+    onError = () => {},
+    delays = RETRY_DELAYS,
+    setTimer = (fn, ms) => setTimeout(fn, ms),
+    clearTimer = (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+  } = opts;
+
+  let cancelled = false;
+  let handle: TimerHandle;
+
+  function step(i: number): void {
+    if (cancelled || i >= delays.length) return;
+    handle = setTimer(() => {
+      read().then(
+        (moved) => {
+          if (!moved) step(i + 1);
+        },
+        (e) => {
+          onError(e);
+          step(i + 1);
+        },
+      );
+    }, delays[i]);
+  }
+
+  step(0);
+
+  return () => {
+    cancelled = true;
+    if (handle !== undefined) clearTimer(handle);
+  };
 }
