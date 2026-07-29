@@ -63,3 +63,38 @@ export function rateCard(s: SessionState, ease: Ease, total: number): SessionSta
     easy: s.easy + (ease === "easy" ? 1 : 0),
   };
 }
+
+/**
+ * How far through the session the student is: the two numbers under the card
+ * and the width of the bar above it.
+ *
+ * The card on screen counts as still to do. It used to count as done, which is
+ * where this comes from: the footer was handed `total - current - 1` and the
+ * bar `(current + 1) / total`, so the last card of a session — face down,
+ * unrated, waiting — was drawn as a full bar over the words "0 left".
+ *
+ * The English string carried a qualifier that made the number true ("{left}
+ * left after this"), which is why it survived. Four of the nine translations
+ * dropped it and said plain "remaining", so a German student on the last card
+ * read "0 übrig" with a card in front of them. Making the sentence true in its
+ * shortest reading is the fix; the qualifier is gone from the other five.
+ *
+ * `done + left === total`, at every point in a session, and `done` is the same
+ * number as `rated` — the summary screen's "reviewed" — which is what stops the
+ * line under the card and the panel at the end from disagreeing.
+ */
+export function sessionProgress(s: SessionState, total: number): {
+  /** Cards rated and gone. */
+  done: number;
+  /** Cards still to rate, counting the one on screen. */
+  left: number;
+  /** 0–100. Full only when there is nothing left. */
+  percent: number;
+} {
+  // `current` stops on the last card rather than stepping past it, so a
+  // finished session is the one state where position doesn't say how many are
+  // behind you. Clamped to the queue: a pack that lost cards while the session
+  // was open would otherwise count past its own end and render "-2 left".
+  const done = Math.min(s.finished ? total : s.current, total);
+  return { done, left: total - done, percent: total > 0 ? (done / total) * 100 : 0 };
+}

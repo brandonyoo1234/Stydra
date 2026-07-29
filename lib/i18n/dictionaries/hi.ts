@@ -1036,7 +1036,7 @@ const hi: Dictionary = {
     reviewed: "समीक्षा की",
     mastered: "महारत हासिल",
     backToDashboardArrow: "डैशबोर्ड पर वापस →",
-    sessionFooter: "इस सत्र में {reviewed} की समीक्षा की · इसके बाद {left} बाकी",
+    sessionFooter: "इस सत्र में {reviewed} की समीक्षा की · {left} बाकी",
   },
   quiz: {
     pickTitle: "खुद को परखें",

@@ -11,7 +11,7 @@ import { S } from "@/lib/theme-tokens";
 import { Confetti } from "@/components/Confetti";
 import { useI18n } from "@/app/language-provider";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
-import { START, flipCard, rateCard } from "@/lib/review-session";
+import { START, flipCard, rateCard, sessionProgress } from "@/lib/review-session";
 
 
 /** Named here because this is the component that consumes it. */
@@ -49,6 +49,8 @@ export function ReviewSession({
   const total = cards.length;
   const { current, flipped, finished } = session;
   const card = cards[current];
+  // The card on screen is still to do — see `sessionProgress`.
+  const { left, percent } = sessionProgress(session, total);
 
   const rate = useCallback(
     (ease: Ease) => {
@@ -187,7 +189,7 @@ export function ReviewSession({
         </div>
         <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
           <div className="h-2 rounded-full transition-all duration-300"
-            style={{ width: `${((current + 1) / total) * 100}%`, background: S.primary }} />
+            style={{ width: `${percent}%`, background: S.primary }} />
         </div>
       </div>
 
@@ -252,7 +254,7 @@ export function ReviewSession({
       </div>
 
       <p className="mt-5 text-center text-xs" style={{ color: S.muted }}>
-        {t("review.sessionFooter", { reviewed: session.rated, left: total - current - 1 })}
+        {t("review.sessionFooter", { reviewed: session.rated, left })}
       </p>
     </div>
   );

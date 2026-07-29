@@ -24,7 +24,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { START, flipCard, rateCard, type SessionState } from "../lib/review-session";
+import { START, flipCard, rateCard, sessionProgress, type SessionState } from "../lib/review-session";
 import { ratingKey } from "../lib/keyboard";
 import { tag, tagEnd } from "./source-scan";
 
@@ -126,6 +126,109 @@ test("a finished session has no card left to turn over", () => {
 
 test("a session opens on the first card, face down and nothing rated", () => {
   assert.deepEqual(START, { current: 0, flipped: false, finished: false, rated: 0, easy: 0 });
+});
+
+// ── the two numbers under the card ────────────────────────────────────
+
+/**
+ * Every state a session passes through, in order, from the first card face
+ * down to the summary. Ratings alternate so `easy` and `rated` diverge.
+ */
+function walk(total: number): SessionState[] {
+  const states: SessionState[] = [START];
+  let s = START;
+  for (let i = 0; i < total; i++) {
+    s = flipCard(s);
+    states.push(s);
+    const next = rateCard(s, i % 2 === 0 ? "easy" : "hard", total);
+    assert.ok(next, `card ${i} of ${total} refused a rating`);
+    s = next;
+    states.push(s);
+  }
+  return states;
+}
+
+test("the two numbers under the card always add up to the session", () => {
+  // 1 is the case the whole bug lives in — the last card is also the first —
+  // and it has to be in here for the rest of the assertion to mean anything.
+  const totals = [1, 2, 3, 20];
+  assert.ok(totals.includes(1), "the one-card session is the boundary case");
+  assert.ok(totals.some((n) => n > 1), "and it needs a longer one beside it");
+
+  let mid = 0;
+  let ended = 0;
+  for (const total of totals) {
+    for (const state of walk(total)) {
+      const { done, left, percent } = sessionProgress(state, total);
+      assert.equal(done + left, total, `${JSON.stringify(state)} of ${total}`);
+      // The line under the card and the panel at the end are the same count.
+      assert.equal(done, state.rated, `${JSON.stringify(state)} of ${total}`);
+      assert.equal(percent, (done / total) * 100);
+      if (state.finished) ended++;
+      else mid++;
+    }
+  }
+  assert.ok(mid > 0 && ended > 0, `${mid} mid-session, ${ended} finished`);
+});
+
+test("the card on screen has not been done yet", () => {
+  // This is the defect. On the last card of a session — face down, unrated,
+  // three buttons waiting — the footer said "0 left" and the bar was full.
+  // Four of the nine translations render {left} as a bare "remaining", so
+  // "0 übrig" was on screen under a card the student still had to answer.
+  const last: SessionState = { ...START, current: 19, rated: 19, easy: 12 };
+  const { done, left, percent } = sessionProgress(last, 20);
+  assert.equal(left, 1);
+  assert.equal(done, 19);
+  assert.equal(percent, 95);
+});
+
+test("a session opens empty, not one card in", () => {
+  assert.deepEqual(sessionProgress(START, 20), { done: 0, left: 20, percent: 0 });
+});
+
+test("the bar is full only when there is nothing left to rate", () => {
+  const totals = [1, 2, 20];
+  assert.ok(totals.includes(1), "a one-card session is full the moment it ends");
+  assert.ok(totals.some((n) => n > 1), "and it needs a longer one beside it");
+  let empty = 0;
+  let full = 0;
+  for (const total of totals) {
+    for (const state of walk(total)) {
+      const { left, percent } = sessionProgress(state, total);
+      assert.equal(percent === 100, left === 0, `${JSON.stringify(state)} of ${total}`);
+      // And nothing is left only once the session is over, which is when the
+      // summary replaces this whole header.
+      assert.equal(left === 0, state.finished, `${JSON.stringify(state)} of ${total}`);
+      if (percent === 0) empty++;
+      if (percent === 100) full++;
+    }
+  }
+  assert.ok(empty > 0 && full > 0, `${empty} empty bars, ${full} full ones`);
+});
+
+test("an empty queue divides by nothing", () => {
+  const { done, left, percent } = sessionProgress(START, 0);
+  assert.equal(done, 0);
+  assert.equal(left, 0);
+  assert.equal(percent, 0);
+});
+
+test("a queue that shrank under the session does not count backwards", () => {
+  // Same shortened-queue case rateCard guards against: the cards are a prop.
+  const past: SessionState = { ...START, current: 9, rated: 9 };
+  const { done, left, percent } = sessionProgress(past, 3);
+  assert.equal(done, 3);
+  assert.equal(left, 0);
+  assert.equal(percent, 100);
+});
+
+test("the session draws its bar and its count from the same place", () => {
+  // Both used to be spelled out at the point of use, which is how they came to
+  // disagree with each other and with the summary.
+  assert.match(REVIEW, /sessionProgress\(session, total\)/);
+  assert.match(REVIEW, /width: `\$\{percent\}%`/);
+  assert.match(REVIEW, /sessionFooter", \{ reviewed: session\.rated, left \}/);
 });
 
 // ── the shortcut printed on the buttons ───────────────────────────────

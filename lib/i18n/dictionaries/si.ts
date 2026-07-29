@@ -1048,7 +1048,7 @@ const si: Dictionary = {
     reviewed: "පුනරීක්ෂණය කළා",
     mastered: "ප්‍රගුණ කළා",
     backToDashboardArrow: "උපකරණ පුවරුවට ආපසු →",
-    sessionFooter: "මෙම සැසියේ {reviewed}ක් පුනරීක්ෂණය කළා · මින් පසු {left}ක් ඉතිරියි",
+    sessionFooter: "මෙම සැසියේ {reviewed}ක් පුනරීක්ෂණය කළා · {left}ක් ඉතිරියි",
   },
   quiz: {
     pickTitle: "ඔබවම පරීක්ෂා කරන්න",

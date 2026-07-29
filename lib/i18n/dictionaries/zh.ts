@@ -1015,7 +1015,7 @@ const zh: Dictionary = {
     reviewed: "已复习",
     mastered: "已掌握",
     backToDashboardArrow: "返回仪表盘 →",
-    sessionFooter: "本次会话已复习 {reviewed} 张 · 之后还剩 {left} 张",
+    sessionFooter: "本次会话已复习 {reviewed} 张 · 还剩 {left} 张",
   },
   quiz: {
     pickTitle: "来测测自己",

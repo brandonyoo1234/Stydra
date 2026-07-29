@@ -1162,7 +1162,7 @@ const en = {
     reviewed: "reviewed",
     mastered: "mastered",
     backToDashboardArrow: "Back to dashboard →",
-    sessionFooter: "{reviewed} reviewed this session · {left} left after this",
+    sessionFooter: "{reviewed} reviewed this session · {left} left",
   },
   quiz: {
     pickTitle: "Quiz yourself",

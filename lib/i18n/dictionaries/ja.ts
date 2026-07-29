@@ -1015,7 +1015,7 @@ const ja: Dictionary = {
     reviewed: "復習した",
     mastered: "習得した",
     backToDashboardArrow: "ダッシュボードに戻る →",
-    sessionFooter: "このセッションで{reviewed}枚復習 · この後{left}枚残り",
+    sessionFooter: "このセッションで{reviewed}枚復習 · 残り{left}枚",
   },
   quiz: {
     pickTitle: "自分をテストする",
