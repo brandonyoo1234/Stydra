@@ -758,6 +758,7 @@ const si: Dictionary = {
     startTalking: "කතා කිරීම පටන් ගන්න",
     tutorLabel: "ගුරු",
     startingLecture: "දේශනය ආරම්භ කරමින්…",
+    lectureUnavailable: "ඒ දේශනය පටන් ගන්න බැරි වුණා — ඉහළින් පැකේජයක් තෝරා, ගෝලයට තට්ටු කරන්න.",
     thinking: "සිතමින්…",
     listening: "සවන් දෙමින්…",
   },

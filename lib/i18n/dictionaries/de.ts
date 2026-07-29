@@ -752,6 +752,7 @@ const de: Dictionary = {
     startTalking: "Anfangen zu sprechen",
     tutorLabel: "Tutor",
     startingLecture: "Vorlesung startet…",
+    lectureUnavailable: "Diese Vorlesung konnte nicht starten — wähle oben ein Paket und tippe die Kugel an.",
     thinking: "Denke nach…",
     listening: "Höre zu…",
   },

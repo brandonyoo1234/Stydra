@@ -731,6 +731,7 @@ const zh: Dictionary = {
     startTalking: "开始说话",
     tutorLabel: "导师",
     startingLecture: "正在开始讲课…",
+    lectureUnavailable: "这节讲课无法开始 — 请在上方选择一个学习包，然后点击光球。",
     thinking: "思考中…",
     listening: "聆听中…",
   },

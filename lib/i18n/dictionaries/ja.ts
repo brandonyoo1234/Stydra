@@ -731,6 +731,7 @@ const ja: Dictionary = {
     startTalking: "話し始める",
     tutorLabel: "チューター",
     startingLecture: "講義を開始中…",
+    lectureUnavailable: "その講義を開始できませんでした。上でパックを選んで、オーブをタップしてください。",
     thinking: "考え中…",
     listening: "聞き取り中…",
   },

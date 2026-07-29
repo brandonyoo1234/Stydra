@@ -873,6 +873,7 @@ const en = {
     startTalking: "Start talking",
     tutorLabel: "Tutor",
     startingLecture: "Starting lecture…",
+    lectureUnavailable: "That lecture couldn't start — pick a pack above, then tap the orb.",
     thinking: "Thinking…",
     listening: "Listening…",
   },

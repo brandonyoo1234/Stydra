@@ -749,6 +749,7 @@ const hi: Dictionary = {
     startTalking: "बोलना शुरू करें",
     tutorLabel: "ट्यूटर",
     startingLecture: "लेक्चर शुरू हो रहा है…",
+    lectureUnavailable: "वह लेक्चर शुरू नहीं हो सका — ऊपर से एक पैक चुनें, फिर ऑर्ब पर टैप करें.",
     thinking: "सोच रहे हैं…",
     listening: "सुन रहे हैं…",
   },

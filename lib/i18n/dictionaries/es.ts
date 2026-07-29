@@ -752,6 +752,7 @@ const es: Dictionary = {
     startTalking: "Empezar a hablar",
     tutorLabel: "Tutor",
     startingLecture: "Iniciando la clase…",
+    lectureUnavailable: "Esa clase no pudo empezar: elige un pack arriba y toca la esfera.",
     thinking: "Pensando…",
     listening: "Escuchando…",
   },

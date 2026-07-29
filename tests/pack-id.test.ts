@@ -14,6 +14,11 @@
  * true answer, `pack.packNotFound`, already existed in all nine languages and
  * was unreachable.
  *
+ * There was a fifth answer, found later and further away: /voice-tutor takes a
+ * pack id out of the *query* string rather than the path — `?pack=` — and used
+ * a bare `Number()` for it. Same question, same one home, so the census below
+ * covers both shapes.
+ *
  * So this file checks two things: that the conversion has one home, and that
  * both screens refuse a segment that isn't an id instead of asking the database
  * about it.
@@ -32,6 +37,8 @@ const KEYED = [
   "app/api/pack/[id]/route.ts",
   "app/api/pack/[id]/members/route.ts",
 ];
+/** And the screen that is handed one in the query string instead. */
+const FROM_QUERY = ["app/voice-tutor/page.tsx"];
 
 test("a path segment becomes a pack id, or it doesn't", () => {
   assert.equal(packIdFrom("12"), 12);
@@ -60,6 +67,12 @@ test("the conversion has one home", () => {
     // parseInt perfectly legitimately. What is never right is parsing the thing
     // a route already handed you.
     if (/parseInt\(\s*(id|packId)\s*[,)]/.test(code)) offenders.push(`${file}: parseInt on a path id`);
+    // The same rule for the other shape a pack id arrives in. `Number()` is
+    // what `packIdFrom` uses *and* rejects the result of: NaN is not a pack,
+    // and neither is 1.5 or 0, all three of which `Number()` hands straight to
+    // a `.find()` that then quietly matches nothing.
+    if (/Number\(\s*(url)?[Pp]ackId\b/.test(code)) offenders.push(`${file}: Number() on a pack id`);
+    if (/Number\(\s*searchParams\.get\("pack"\)/.test(code)) offenders.push(`${file}: Number() on ?pack=`);
   }
   assert.deepEqual(offenders, []);
 });
@@ -68,6 +81,14 @@ test("every screen keyed on a pack id asks for one", () => {
   for (const file of KEYED) {
     const code = withoutComments(src(file));
     assert.match(code, /packIdFrom\(/, `${file}: converts its own segment`);
+    assert.match(code, /from "@\/lib\/pack-id"/, `${file}: from the one place that decides it`);
+  }
+});
+
+test("and so does the screen that reads its id out of the query string", () => {
+  for (const file of FROM_QUERY) {
+    const code = withoutComments(src(file));
+    assert.match(code, /packIdFrom\(searchParams\.get\("pack"\)/, `${file}: converts it once`);
     assert.match(code, /from "@\/lib\/pack-id"/, `${file}: from the one place that decides it`);
   }
 });

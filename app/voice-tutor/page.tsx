@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
+import { packIdFrom } from "@/lib/pack-id";
 import { NavLogo } from "@/components/NavLogo";
 import { speak as speakText } from "@/lib/speech";
 import { useI18n } from "@/app/language-provider";
@@ -27,6 +28,8 @@ import PlanUnknown from "@/components/PlanUnknown";
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
+/** The three things the status can say when the session is not running. */
+type IdleKey = "voiceTutor.tapToStart" | "voiceTutor.startingLecture" | "voiceTutor.lectureUnavailable";
 
 // ---------------------------------------------------------------------------
 // Animated orb — reacts to phase
@@ -198,7 +201,12 @@ function AuroraBackground() {
 function VoiceTutorInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const urlPackId = searchParams.get("pack");
+  // A pack id, by the one definition the routes and the other screens use.
+  // This was `Number()` — the fifth answer to a question tests/pack-id.test.ts
+  // says has one home — so `?pack=abc` became NaN, which matches no pack and
+  // is not null either: the subject list below then had *no* option marked
+  // selected, not even "General".
+  const urlPackId = packIdFrom(searchParams.get("pack") ?? "");
   const isLectureMode = searchParams.get("mode") === "lecture";
   const { locale, t } = useI18n();
 
@@ -206,7 +214,11 @@ function VoiceTutorInner() {
   // Only ever shown inside the subject menu — this page is a live voice
   // session, and a banner across it would interrupt something in progress.
   const [packsFailed, setPacksFailed] = useState(false);
-  const [selectedPackId, setSelectedPackId] = useState<number | null>(urlPackId ? Number(urlPackId) : null);
+  // Whether the read is over — which `packs.length` cannot say, because an
+  // account with nothing in it and a read still in flight are both `[]`. The
+  // lecture below has to tell those apart to know when to stop waiting.
+  const [packsLoaded, setPacksLoaded] = useState(false);
+  const [selectedPackId, setSelectedPackId] = useState<number | null>(urlPackId);
   // Null until the read answers. It used to start at "free", so every Pro
   // subscriber got the "upgrade to Pro" pitch for the length of an auth round
   // trip, on every visit — and a failed read left them there for good.
@@ -219,6 +231,10 @@ function VoiceTutorInner() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
   const [statusText, setStatusText] = useState(isLectureMode ? t("voiceTutor.startingLecture") : t("voiceTutor.tapToStart"));
+  // What the status says while nothing is happening, held as a key so the
+  // effect below can re-translate it — and so it can stop being "Starting
+  // lecture…", which is a promise with an expiry date.
+  const [idleKey, setIdleKey] = useState<IdleKey>(isLectureMode ? "voiceTutor.startingLecture" : "voiceTutor.tapToStart");
   const [active, setActive] = useState(false);
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
   const [packMenuOpen, setPackMenuOpen] = useState(false);
@@ -266,8 +282,8 @@ function VoiceTutorInner() {
   useEffect(() => {
     if (active || phase !== "idle") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- re-derives the idle prompt after LanguageProvider reads the saved locale
-    setStatusText(isLectureMode ? t("voiceTutor.startingLecture") : t("voiceTutor.tapToStart"));
-  }, [t, isLectureMode, active, phase]);
+    setStatusText(t(idleKey));
+  }, [t, idleKey, active, phase]);
 
   // Stop all audio + mic when leaving the page (unmount)
   useEffect(() => {
@@ -310,9 +326,11 @@ function VoiceTutorInner() {
       if (packsError) {
         console.error("[voice-tutor] couldn't load the packs:", packsError);
         setPacksFailed(true);
+        setPacksLoaded(true);
         return;
       }
       setPacks(coerceStoredPacks(packsData));
+      setPacksLoaded(true);
     }).catch((e) => {
       // Nothing used to catch this, and everything below the first await is a
       // setState: a throw anywhere in it left the screen on its opening state
@@ -413,11 +431,26 @@ function VoiceTutorInner() {
   // but it's the same hoisting hazard the compiler flags, and one reorder away
   // from a TDZ crash on the first render.
   useEffect(() => {
-    if (!isLectureMode || lectureStartedRef.current || packs.length === 0) return;
-    const pack = packs.find((p) => p.id === Number(urlPackId));
-    if (!pack) return;
+    if (!isLectureMode || lectureStartedRef.current || !packsLoaded) return;
     lectureStartedRef.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- guarded by a ref so it starts the lecture exactly once
+    const pack = packs.find((p) => p.id === urlPackId);
+    // Every way this can fail used to be a bare `return`, on a screen whose
+    // status still read "Starting lecture…" — and the idle effect above kept
+    // re-deriving that same sentence for as long as nothing was happening, so
+    // it never came back. A read that failed, a library with nothing in it, a
+    // `?pack=` naming a pack that has since been deleted: the student watched a
+    // lecture that was never going to begin, next to an orb that looks the same
+    // whether or not it is about to speak. Say so, and leave them on the tap-to-
+    // start screen they'd have got without `mode=lecture` at all.
+    if (!pack) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the lecture's outcome is only known once the packs have arrived
+      setIdleKey("voiceTutor.lectureUnavailable");
+      return;
+    }
+    // "Starting lecture…" stops being true the moment it does. Without this,
+    // ending the session put the screen back on it, waiting for a second
+    // lecture that this effect has already refused to start.
+    setIdleKey("voiceTutor.tapToStart");
     setActive(true);
     // Build lecture intro message
     const topics = pack.flashcards.slice(0, 8).map((c) => c.question).join(", ");
@@ -427,7 +460,7 @@ After each concept, pause with "Go ahead and ask me anything, or say 'next' to c
 Keep each section short — 3-4 sentences max — since this is a real-time voice conversation.
 Topics to cover: ${topics}. Begin the lecture now.`;
     sendToAI(lecturePrompt);
-  }, [packs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [packs, packsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start continuous listening
   const startListening = useCallback(() => {
