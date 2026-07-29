@@ -22,7 +22,7 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 | **6** | Click through Google sign-in once | The button goes live with this deploy (flag confirmed `true` in Production). Nobody has ever completed the flow end to end |
 | **7** | Delete the unused older Google OAuth client secret (`****WahB`) | Housekeeping. Two secrets exist for one client; the spare is just a second key that can leak |
 | **8** | Run [`db/feedback.sql`](db/feedback.sql) | ➕ Confirms the one channel students have when something breaks actually accepts a write. The table exists but its insert policy was never written down — if it's wrong, every bug report and refund request fails and you never hear about it |
-| **9** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug |
+| **9** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug. Now covers `card_progress` too — the table written on every rating |
 
 Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
@@ -939,18 +939,24 @@ a user who is gone.
 
 ## 9. Run `db/one-row-per-key.sql` — ➕ OPTIONAL
 
-Same idea as step 3, for the two smaller tables that also store one row per key
-with nothing in the schema saying so: `exam_dates` (one date per user per pack)
-and `study_sessions` (one row per user per day).
+Same idea as step 3, for the three other tables that store one row per key with
+nothing in the schema saying so: `exam_dates` (one date per user per pack),
+`study_sessions` (one row per user per day), and `card_progress` (one row per
+user per card).
 
 This one is **hardening, not a fix**. The app code no longer creates duplicates
 on its own, so the only remaining window is two tabs racing within the same
-instant. Run step 3 first — that one is a live bug; this one is insurance.
+instant — which for `card_progress` is the widest of the three, since the daily
+review draws from every pack and can hold the same card open as a pack page.
+The screens now de-duplicate on the way out, so a duplicate that already exists
+is no longer one card counted twice on the "due" badge and asked twice in the
+session it opens. Run step 3 first — that one is a live bug; this one is
+insurance.
 
 Same place, same method: paste [db/one-row-per-key.sql](db/one-row-per-key.sql)
 into the SQL Editor and Run. Idempotent.
 
-**Verify:** both should come back with no rows.
+**Verify:** all three should come back with no rows.
 
 ```sql
 select user_id, pack_id, count(*) from exam_dates group by user_id, pack_id having count(*) > 1;
@@ -960,9 +966,14 @@ select user_id, pack_id, count(*) from exam_dates group by user_id, pack_id havi
 select user_id, studied_at, count(*) from study_sessions group by user_id, studied_at having count(*) > 1;
 ```
 
-If either one *does* return rows before you run it, that's worth a look first —
+```sql
+select user_id, pack_id, card_index, count(*) from card_progress group by user_id, pack_id, card_index having count(*) > 1;
+```
+
+If any of them *does* return rows before you run it, that's worth a look first —
 `exam_dates` has no "written at" column, so the file keeps the later exam date,
-which is a guess about what you meant rather than a record of it.
+and `card_progress` keeps the row that brings the card back soonest. Both are
+guesses about what you meant rather than records of it.
 
 ---
 

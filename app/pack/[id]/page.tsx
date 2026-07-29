@@ -10,7 +10,7 @@ import { gradeCard, getDaysUntilExam, examUrgency, toEase, type Ease } from "@/l
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
-import { isDue } from "@/lib/review-queue";
+import { dueCards } from "@/lib/review-queue";
 import { dayKey, localDateKey } from "@/lib/dates";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
@@ -747,13 +747,12 @@ function PackScreen({ id }: { id: string }) {
     .map((card, i) => ({ card, idx: i }))
     .filter(({ idx }) => cardProgress.some((p) => p.card_index === idx && p.ease === "hard"));
 
-  // Cards whose next_review is today or overdue
-  const dueCardPairs = flashcards
-    .map((card, i) => ({ card, idx: i }))
-    .filter(({ idx }) => {
-      const prog = cardProgress.find((p) => p.card_index === idx);
-      return isDue(prog?.next_review, today);
-    });
+  // Cards whose next_review is today or overdue. Through the same function the
+  // dashboard's badge goes through: this used to be `.find` over the progress
+  // rows for a card index, which reads the first row and misses a second one
+  // that is the due one, and it offered blank cards the daily review skips.
+  const dueCardPairs = dueCards({ id: packId ?? 0, title, flashcards }, cardProgress, today)
+    .map((c) => ({ card: { question: c.question, answer: c.answer }, idx: c.cardIndex }));
 
   // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {

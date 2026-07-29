@@ -261,9 +261,14 @@ test("nobody hand-rolls the reading any more", () => {
 test("the review queue, the pack badge and the dashboard badge ask the same question", () => {
   // Three screens count "due today". They had three copies of the comparison,
   // which is two chances for a badge to disagree with the session it opens.
+  //
+  // Sharing `isDue` closed the date half of that and left the rest open: the
+  // two screens still decided for themselves which rows to run it over, and
+  // both got it wrong in a different direction. They ask `dueCardsByPack` for
+  // the cards now, so the date comparison has exactly one caller.
   const callers = sources()
     .filter(([, code]) => /\bisDue\(/.test(withoutComments(code)))
     .map(([rel]) => rel)
     .sort();
-  assert.deepEqual(callers, ["app/dashboard/page.tsx", "app/pack/[id]/page.tsx", "lib/review-queue.ts"]);
+  assert.deepEqual(callers, ["lib/review-queue.ts"]);
 });

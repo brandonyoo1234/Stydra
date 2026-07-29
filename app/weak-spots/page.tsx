@@ -2,6 +2,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/paged";
+import { oneRowPerCard } from "@/lib/review-queue";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import Link from "next/link";
 import { useState, useEffect } from "react";
@@ -65,8 +66,11 @@ export default function WeakSpotsPage() {
       const packs = (packsRes.data ?? []) as Pack[];
       const progress = progressRes.rows;
 
+      // One entry per card, not per row: `card_progress` has no unique index
+      // on (user, pack, card) yet, and a duplicate row here is the same weak
+      // card asked twice in a row. See `oneRowPerCard`.
       const weak: SessionCard[] = [];
-      for (const p of progress) {
+      for (const p of oneRowPerCard(progress)) {
         const pack = packs.find((pk) => pk.id === p.pack_id);
         const card = coerceCard(pack?.flashcards?.[p.card_index]);
         if (pack && card) {

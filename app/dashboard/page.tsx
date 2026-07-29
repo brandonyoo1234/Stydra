@@ -10,7 +10,7 @@ import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
-import { buildReviewQueue, isDue } from "@/lib/review-queue";
+import { buildReviewQueue, dueCardsByPack } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
@@ -302,13 +302,13 @@ export default function Dashboard() {
 
   const today = localDateKey();
 
-  // The badge on a pack card: cards of that pack with a date on them. Same
-  // definition the pack screen's own "due for review" button uses.
-  function getDueCount(packId: number) {
-    return cardProgress.filter(
-      (c) => c.pack_id === packId && isDue(c.next_review, today)
-    ).length;
-  }
+  // The badge on a pack card: cards of that pack the review would offer today.
+  // It used to count `card_progress` rows instead, which is the same number
+  // only while the table holds exactly one row per card and every card it
+  // points at is still there to ask — see `dueCardsByPack`. One pass over the
+  // rows here, rather than a filter over all of them per pack per render.
+  const dueByPack = dueCardsByPack(packs, cardProgress, today);
+  const getDueCount = (packId: number) => dueByPack.get(packId)?.length ?? 0;
 
   // How many cards the daily review will actually offer — everything due plus
   // the never-seen cards it introduces. This used to be the sum of the badges

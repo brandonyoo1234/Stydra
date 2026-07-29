@@ -42,8 +42,13 @@ export type CardRating = {
  * where it matters and the guess never was.
  *
  * Not an upsert. That needs a unique index on (user_id, pack_id, card_index),
- * which this table does not have — see db/one-row-per-key.sql — and without one
- * `upsert` inserts a duplicate instead of merging.
+ * which this table has only once db/one-row-per-key.sql has been applied, and
+ * without one `upsert` inserts a duplicate instead of merging.
+ *
+ * Until it is applied, two writers that both find nothing can both insert, and
+ * a duplicate row here is one card counted twice on the dashboard's badge and
+ * asked twice in the session that badge opens. `oneRowPerCard` in
+ * lib/review-queue.ts is what keeps that off the screen in the meantime.
  */
 export function saveCardRating(
   client: SupabaseClient,

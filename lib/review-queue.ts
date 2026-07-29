@@ -72,6 +72,114 @@ function shuffle<T>(items: T[], random: () => number): T[] {
 }
 
 /**
+ * `card_progress` rows with at most one per card.
+ *
+ * That table stores one row per (user, pack, card) by convention and nothing
+ * else — `db/one-row-per-key.sql` gives exam dates and study-session days a
+ * unique index, and this one, the table written on every single rating, is
+ * covered by the same file only since this change. Until that migration is
+ * applied to a database, two tabs racing on the same card can leave two rows,
+ * and every reader that walks rows rather than cards turns that into a second
+ * copy of one card: the same question twice in a session, a badge reading "4
+ * due" over three cards.
+ *
+ * The first row wins, and which one that is barely matters — `saveCardRating`
+ * updates by (user, pack, card), so an UPDATE matches every copy and the copies
+ * agree again from the next rating on. Before then they differ by one interval.
+ *
+ * Filter before de-duplicating, never after: "is this card due" is a question
+ * about the card, and dropping a copy first can drop the copy that answered yes.
+ */
+export function oneRowPerCard<T extends { pack_id: number; card_index: number }>(
+  rows: readonly T[]
+): T[] {
+  const byCard = new Map<string, T>();
+  for (const row of rows) {
+    const key = `${row.pack_id}:${row.card_index}`;
+    if (!byCard.has(key)) byCard.set(key, row);
+  }
+  return [...byCard.values()];
+}
+
+/** The packs a queue is built from, by id, with their cards readable. */
+function packIndex(packs: readonly QueuePack[]) {
+  // Insertion order is the caller's pack order, and the map also collapses a
+  // pack id that somehow appeared twice.
+  const byId = new Map<number, { title: string; cards: ReturnType<typeof coerceStoredCards> }>();
+  for (const pack of packs) {
+    if (!byId.has(pack.id)) {
+      byId.set(pack.id, { title: pack.title, cards: coerceStoredCards(pack.flashcards) });
+    }
+  }
+  return byId;
+}
+
+/**
+ * What "due today" means, for every screen that says it.
+ *
+ * Three of them ask, and each used to answer for itself. The dashboard badge
+ * counted progress rows — so a card with two rows counted twice, and a row
+ * pointing at a card that had since gone blank counted at all. The pack
+ * screen took `.find` over the rows for a card index, which reads the first
+ * row and misses a second one that is the due one. The daily review skipped
+ * blanks and cards past the end of the deck, and was therefore the only one of
+ * the three telling the truth — while being the screen the other two are
+ * supposed to be advertising.
+ *
+ * A card is offered here when a row says its date has come, it is still in the
+ * deck, and it has both sides to ask with. Once, whatever the table holds. That
+ * makes the badge a promise the session keeps.
+ *
+ * Sorted by position within each pack, which is the order the pack screen has
+ * always shown them in; `buildReviewQueue` shuffles on top of that.
+ */
+export function dueCardsByPack(
+  packs: readonly QueuePack[],
+  progress: readonly QueueProgress[],
+  today: string
+): Map<number, QueuedCard[]> {
+  const byId = packIndex(packs);
+  const out = new Map<number, QueuedCard[]>();
+  for (const row of oneRowPerCard(progress.filter((r) => isDue(r.next_review, today)))) {
+    const pack = byId.get(row.pack_id);
+    const card = pack?.cards[row.card_index];
+    if (!pack || !card || !card.question || !card.answer) continue;
+    let cards = out.get(row.pack_id);
+    if (!cards) {
+      cards = [];
+      out.set(row.pack_id, cards);
+    }
+    cards.push({
+      packId: row.pack_id,
+      packTitle: pack.title,
+      cardIndex: row.card_index,
+      question: card.question,
+      answer: card.answer,
+      reviewCount: row.review_count ?? 0,
+      isNew: false,
+    });
+  }
+  for (const cards of out.values()) cards.sort((a, b) => a.cardIndex - b.cardIndex);
+  return out;
+}
+
+/**
+ * The same question asked by the one screen that only ever holds one pack.
+ *
+ * The pack screen reads `card_progress` already filtered to its own pack, so
+ * its rows carry no `pack_id` to group on; it is supplied here rather than
+ * selected there, so the column exists for exactly as long as this call.
+ */
+export function dueCards(
+  pack: QueuePack,
+  progress: readonly Omit<QueueProgress, "pack_id">[],
+  today: string
+): QueuedCard[] {
+  const rows = progress.map((row) => ({ ...row, pack_id: pack.id }));
+  return dueCardsByPack([pack], rows, today).get(pack.id) ?? [];
+}
+
+/**
  * The cards to review today: everything due, then a capped run of cards the
  * student has never seen.
  *
@@ -103,34 +211,15 @@ export function buildReviewQueue(
     random = Math.random,
   }: { newLimit?: number; random?: () => number } = {}
 ): QueuedCard[] {
-  // Insertion order is the caller's pack order, and the map also collapses a
-  // pack id that somehow appeared twice.
-  const byId = new Map<number, { title: string; cards: ReturnType<typeof coerceStoredCards> }>();
-  for (const pack of packs) {
-    if (!byId.has(pack.id)) {
-      byId.set(pack.id, { title: pack.title, cards: coerceStoredCards(pack.flashcards) });
-    }
-  }
+  const byId = packIndex(packs);
 
   const seen = new Set<string>();
   for (const row of progress) seen.add(`${row.pack_id}:${row.card_index}`);
 
-  const due: QueuedCard[] = [];
-  for (const row of progress) {
-    if (!isDue(row.next_review, today)) continue;
-    const pack = byId.get(row.pack_id);
-    const card = pack?.cards[row.card_index];
-    if (!pack || !card || !card.question || !card.answer) continue;
-    due.push({
-      packId: row.pack_id,
-      packTitle: pack.title,
-      cardIndex: row.card_index,
-      question: card.question,
-      answer: card.answer,
-      reviewCount: row.review_count ?? 0,
-      isNew: false,
-    });
-  }
+  // Through the same function the dashboard's badge and the pack screen's
+  // button go through, so a session cannot offer a different set from the one
+  // that was advertised to open it.
+  const due = [...dueCardsByPack(packs, progress, today).values()].flat();
 
   const fresh: QueuedCard[] = [];
   for (const [packId, pack] of byId) {
