@@ -121,7 +121,6 @@ const COMPUTED: Record<string, readonly string[] | "*"> = {
   "landing.scrollStory.step${}Title": ["1", "2", "3"],
   "landing.subjects.s${}": "*", // tests/landing-i18n.test.ts pins the count both ways
   "onboarding.${}": USERNAME_ERRORS,
-  "pack.${}": ["easy", "medium", "hard"], // card_progress.ease, which is a bare string
   "profile.${}": [...LEVELS.map(levelKey), ...USERNAME_ERRORS],
   "quiz.${}": (["excellent", "good", "keep"] satisfies Band[]).map(bandKey),
   "settings.${}": USERNAME_ERRORS,

@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { readProfile, saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
-import { getDaysUntilExam, getReadinessScore, examUrgency } from "@/lib/spaced-repetition";
+import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
 import { fetchAllRows } from "@/lib/paged";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { localDateKey, streakFromDays } from "@/lib/dates";
@@ -90,7 +90,8 @@ type ExamDate = {
 
 type CardProgress = {
   pack_id: number;
-  ease: string;
+  /** null for a card with no readable rating — see `toEase`. */
+  ease: Ease | null;
   card_index: number;
   next_review?: string;
 };
@@ -157,7 +158,10 @@ export default function Dashboard() {
         // with about seventeen full packs is already past that. The cut-off
         // rows read as "never studied", so every readiness bar under them was
         // low — worst for the heaviest users, who are the paying ones.
-        fetchAllRows<CardProgress>(() =>
+        // Read as the raw row and narrowed below: `ease` is a text column with
+        // no constraint on it, so the generic would be an assertion rather than
+        // a fact, and every count and colour downstream rests on it.
+        fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>(() =>
           supabase.from("card_progress")
             .select("pack_id, card_index, ease, next_review")
             .eq("user_id", uid), "id",
@@ -177,7 +181,7 @@ export default function Dashboard() {
 
       setPacks(coerceStoredPacks(packsRes.data));
       setExamDates(examRes.data ?? []);
-      setCardProgress(progressRes.rows);
+      setCardProgress(progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })));
       // From the rows already in hand. `getStreak` used to run here as a
       // seventh promise, reading `study_sessions` a second time — the same table
       // this screen pages two lines up — and it read it unpaged, so it was also

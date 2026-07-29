@@ -16,7 +16,7 @@
  * `null` below — not an error, just a press with nothing to apply it to.
  */
 
-export type Ease = "easy" | "medium" | "hard";
+import type { Ease } from "@/lib/spaced-repetition";
 
 export type SessionState = {
   /** Index into the queue of the card on screen. */

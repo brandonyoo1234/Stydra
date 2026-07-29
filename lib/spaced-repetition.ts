@@ -1,6 +1,41 @@
 import { localDateKey } from "@/lib/dates";
 
-export type Ease = "easy" | "medium" | "hard";
+/**
+ * The three ratings, hardest first.
+ *
+ * The order is not decoration: it is the order of the buttons under a flipped
+ * card, and `ratingKey` hands back `EASES[n - 1]` for the digit `n` printed on
+ * each of them. tests/card-rating.test.ts holds the three to that.
+ */
+export const EASES = ["hard", "medium", "easy"] as const;
+
+/**
+ * How a student rated a card. Three values, and the only three.
+ *
+ * Read off the list above so the two cannot drift, and this is the one place
+ * either is written. The union used to be spelled out in eight: a second
+ * `type Ease` in lib/review-session.ts, `ratingKey`'s return in lib/keyboard.ts,
+ * and five more on the pack screen.
+ */
+export type Ease = (typeof EASES)[number];
+
+/**
+ * `value` as an `Ease`, or null for anything else.
+ *
+ * `card_progress.ease` is a text column with no constraint on it, so a read
+ * hands back a `string` however carefully the write path is typed — and both
+ * screens took that string at its word. The pack screen put it straight into
+ * `t(`pack.${ease}`)`, and `translate` answers a key it can't find with the
+ * key, so an unreadable rating would have rendered as the text "pack.whatever"
+ * under the card; the same screen's other "last rated" line, two hundred lines
+ * further down, called anything it didn't recognise "Hard". Nothing writes such
+ * a row today — the column just has nothing stopping one. Narrowing at the read
+ * is what keeps the screens' answer to that question a single one, and it costs
+ * one map over a list the page has already read.
+ */
+export function toEase(value: unknown): Ease | null {
+  return (EASES as readonly unknown[]).includes(value) ? (value as Ease) : null;
+}
 
 /**
  * When a card graded `ease` should next come up, as a local YYYY-MM-DD key.

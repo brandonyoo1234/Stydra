@@ -7,6 +7,8 @@
  * that the student is mid-sentence in a text box.
  */
 
+import type { Ease } from "@/lib/spaced-repetition";
+
 /** Elements where a keystroke is text the student is entering, not a command. */
 const TEXT_ENTRY = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
@@ -48,7 +50,7 @@ export function isShortcutBlocked(e: KeyboardEvent): boolean {
  * reading the "1" printed on the Hard button. `e.code` is "Digit1" on all of
  * them. The keypad is here because it is the same digit under the same finger.
  */
-export function ratingKey(e: KeyboardEvent): "hard" | "medium" | "easy" | null {
+export function ratingKey(e: KeyboardEvent): Ease | null {
   if (e.code === "Digit1" || e.code === "Numpad1") return "hard";
   if (e.code === "Digit2" || e.code === "Numpad2") return "medium";
   if (e.code === "Digit3" || e.code === "Numpad3") return "easy";

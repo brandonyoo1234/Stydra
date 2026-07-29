@@ -90,7 +90,6 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "nav.tutor": "de es pt", // "Tutor"
   "notes.flashcards": "pt", // "🃏 Flashcards ({count})"
   "pack.flashcards": "pt", // "Flashcards"
-  "pack.podcast": "de fr pt", // "Podcast"
   "pack.quiz": "de fr pt", // "Quiz"
   "podcast.pause": "fr", // "Pause"
   "podcast.scriptLabel": "fr", // "Script"
@@ -199,8 +198,11 @@ test("no locale uses an English word it has its own word for", () => {
 test("Portuguese counts cards the way the rest of the file does", () => {
   // The three that started this: the home screen, the dashboard and the pack
   // screen, each saying "{count} cards" while pt.ts said "cartões" elsewhere.
+  // The pack screen's was `pack.cardsCount`, which turned out to be a key no
+  // screen rendered — it went with the other four the `pack.${…}` exemption in
+  // tests/dictionary-keys.test.ts had been keeping alive. Two left to hold.
   const theirs = leaves(pt);
-  for (const path of ["home.cardsLabel", "dashboard.flashcardsCount", "pack.cardsCount"]) {
+  for (const path of ["home.cardsLabel", "dashboard.flashcardsCount"]) {
     assert.equal(theirs[`${path}.one`], "{count} cartão", path);
     assert.equal(theirs[`${path}.other`], "{count} cartões", path);
   }

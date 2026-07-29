@@ -6,7 +6,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
 import { saveCardRating } from "@/lib/card-progress";
-import { gradeCard, getDaysUntilExam, examUrgency } from "@/lib/spaced-repetition";
+import { gradeCard, getDaysUntilExam, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -53,9 +53,27 @@ type Pack = {
 
 type CardProgress = {
   card_index: number;
-  ease: string;
+  /** null for a card with no readable rating — see `toEase`. */
+  ease: Ease | null;
   review_count: number;
   next_review?: string;
+};
+
+/**
+ * The colour and the word for each rating, written down once.
+ *
+ * Two places on this screen say "last rated", and they used to disagree about
+ * a value that isn't one of the three. The one under a grid card built its key
+ * with a template, and `translate` answers a key it can't find with the key
+ * itself, so it would have printed "pack.whatever" where a rating goes; the one
+ * in the fullscreen session fell off the end of its ternary and called the same
+ * value "Hard". Neither can happen now that `toEase` narrows at the read, and a
+ * table is how that stays true. The keys are literal so the i18n tests see them.
+ */
+const EASE_STYLE: Record<Ease, { color: string; key: string }> = {
+  easy: { color: S.primary, key: "pack.easy" },
+  medium: { color: "#F59E0B", key: "pack.medium" },
+  hard: { color: "#F87171", key: "pack.hard" },
 };
 
 
@@ -64,11 +82,12 @@ function FlashcardItem({
   question, answer, index, onRate, progress
 }: Flashcard & {
   index: number;
-  onRate: (index: number, ease: "easy" | "medium" | "hard") => void;
+  onRate: (index: number, ease: Ease) => void;
   progress?: CardProgress;
 }) {
   const [flipped, setFlipped] = useState(false);
   const { t } = useI18n();
+  const lastRated = progress?.ease ? EASE_STYLE[progress.ease] : null;
   return (
     <div className="flex flex-col gap-2">
       {/* Both faces stay mounted for the 3D flip, so without aria-hidden a
@@ -105,14 +124,10 @@ function FlashcardItem({
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")}</button>
         </div>
       )}
-      {progress && !flipped && (
+      {lastRated && !flipped && (
         <p className="text-xs text-center" style={{ color: S.muted }}>
           {t("pack.lastRated")}{" "}
-          <span style={{ color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171" }}>
-            {/* progress.ease is the raw "easy"/"medium"/"hard" enum — map it
-                back through the dictionary rather than printing it. */}
-            {t(`pack.${progress.ease}`)}
-          </span>
+          <span style={{ color: lastRated.color }}>{t(lastRated.key)}</span>
         </p>
       )}
     </div>
@@ -129,7 +144,7 @@ function StudyMode({
 }: {
   flashcards: Flashcard[];
   cardProgress: CardProgress[];
-  onRate: (index: number, ease: "easy" | "medium" | "hard") => void;
+  onRate: (index: number, ease: Ease) => void;
   onExit: () => void;
   modeLabel: string;
 }) {
@@ -155,7 +170,7 @@ function StudyMode({
     if (current > 0) { setCurrent((c) => c - 1); setFlipped(false); }
   }, [current]);
 
-  const handleRate = useCallback((ease: "easy" | "medium" | "hard") => {
+  const handleRate = useCallback((ease: Ease) => {
     onRate(current, ease);
     // Keep session progress in sync so the "Last rated" label updates
     setSessionProgress((prev) => {
@@ -196,6 +211,7 @@ function StudyMode({
   // Guard: if somehow current is out of range, don't crash
   if (!card) return null;
   const progress = sessionProgress.find((p) => p.card_index === current);
+  const lastRated = progress?.ease ? EASE_STYLE[progress.ease] : null;
   const allDone = completed.size === total;
 
   return (
@@ -303,9 +319,9 @@ function StudyMode({
                 <button onClick={goPrev} disabled={current === 0}
                   className="rounded-full px-5 py-3 text-sm font-medium transition disabled:opacity-30"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.prev")}</button>
-                {progress && (
+                {lastRated && (
                   <span className="text-xs" style={{ color: S.muted }}>
-                    {t("pack.last")} <span style={{ color: progress.ease === "easy" ? S.primary : progress.ease === "medium" ? "#F59E0B" : "#F87171" }}>{progress.ease === "easy" ? t("pack.easy") : progress.ease === "medium" ? t("pack.medium") : t("pack.hard")}</span>
+                    {t("pack.last")} <span style={{ color: lastRated.color }}>{t(lastRated.key)}</span>
                   </span>
                 )}
                 <button onClick={goNext} disabled={current === total - 1}
@@ -333,7 +349,7 @@ function RecallMode({
   onExit,
 }: {
   flashcards: Flashcard[];
-  onRate: (index: number, ease: "easy" | "medium" | "hard") => void;
+  onRate: (index: number, ease: Ease) => void;
   onExit: () => void;
 }) {
   const { locale, t } = useI18n();
@@ -840,7 +856,11 @@ function PackScreen({ id }: { id: string }) {
           supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", packId),
         ]);
 
-        setCardProgress(progressRes.data ?? []);
+        // `card_progress.ease` is a text column with no constraint on it, so
+        // this read hands back a bare string no matter how carefully the write
+        // path is typed. Narrow it once, here, rather than at each of the nine
+        // places downstream that count or colour a rating.
+        setCardProgress((progressRes.data ?? []).map((row) => ({ ...row, ease: toEase(row.ease) })));
         if (examRes.data?.[0]) setExamDate(examRes.data[0].exam_date);
 
         mine = data?.user_id === userData.user.id;
@@ -866,7 +886,7 @@ function PackScreen({ id }: { id: string }) {
   }, [packId, reloadKey]);
 
   // ── Rate card ───────────────────────────────────────────────────
-  async function rateCard(cardIndex: number, ease: "easy" | "medium" | "hard") {
+  async function rateCard(cardIndex: number, ease: Ease) {
     if (!userId || !pack) return;
     const existing = cardProgress.find((p) => p.card_index === cardIndex);
     const { reviewCount, nextReview } = gradeCard(ease, existing?.review_count ?? 0);
@@ -933,7 +953,7 @@ function PackScreen({ id }: { id: string }) {
     const hardCount = cardProgress.filter((p) => p.ease === "hard").length;
     const mediumCount = cardProgress.filter((p) => p.ease === "medium").length;
     const easyCount = cardProgress.filter((p) => p.ease === "easy").length;
-    const unstudied = flashcards.length - cardProgress.length;
+    const unstudied = flashcards.length - cardProgress.filter((p) => p.ease).length;
 
     // try/catch/finally is load-bearing: without it a network failure throws
     // out of here with generatingPlan still true, so the spinner runs forever
@@ -1207,7 +1227,7 @@ function PackScreen({ id }: { id: string }) {
   function remapProgress(pairs: { card: Flashcard; idx: number }[]): CardProgress[] {
     return pairs.map(({ idx }, sessionIdx) => {
       const prog = cardProgress.find((p) => p.card_index === idx);
-      return prog ? { ...prog, card_index: sessionIdx } : { card_index: sessionIdx, ease: "", review_count: 0 };
+      return prog ? { ...prog, card_index: sessionIdx } : { card_index: sessionIdx, ease: null, review_count: 0 };
     });
   }
 
@@ -1762,7 +1782,7 @@ function PackScreen({ id }: { id: string }) {
                         { label: t("pack.easy"), count: cardProgress.filter((p) => p.ease === "easy").length, color: S.primary },
                         { label: t("pack.medium"), count: cardProgress.filter((p) => p.ease === "medium").length, color: "#F59E0B" },
                         { label: t("pack.hard"), count: hardCardPairs.length, color: "#F87171" },
-                        { label: t("pack.unseen"), count: flashcards.length - cardProgress.length, color: S.muted },
+                        { label: t("pack.unseen"), count: flashcards.length - cardProgress.filter((p) => p.ease).length, color: S.muted },
                       ].map(({ label, count, color }) => (
                         <div key={label} className="rounded-xl p-3 text-center" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                           <p className="text-lg font-bold" style={{ color }}>{count}</p>

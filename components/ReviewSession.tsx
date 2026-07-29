@@ -2,7 +2,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
-import { gradeCard } from "@/lib/spaced-repetition";
+import { gradeCard, type Ease } from "@/lib/spaced-repetition";
 import { saveCardRating } from "@/lib/card-progress";
 import type { QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
@@ -11,7 +11,7 @@ import { S } from "@/lib/theme-tokens";
 import { Confetti } from "@/components/Confetti";
 import { useI18n } from "@/app/language-provider";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
-import { START, flipCard, rateCard, type Ease } from "@/lib/review-session";
+import { START, flipCard, rateCard } from "@/lib/review-session";
 
 
 /** Named here because this is the component that consumes it. */
