@@ -20,6 +20,8 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceConcepts, coerceSteps, coerceStoredCards } from "@/lib/pack-shape";
 import { PLAN_PODCAST_QUOTA } from "@/lib/plan";
+import { countThisMonth } from "@/lib/usage-month";
+import UsageMeter from "@/components/UsageMeter";
 
 
 
@@ -139,26 +141,18 @@ export default function PodcastPage() {
       setPlan(profile?.plan ?? "free");
       setPortalUrl(profile?.customer_portal_url ?? null);
 
-      const thisMonth = new Date();
-      thisMonth.setDate(1);
-      thisMonth.setHours(0, 0, 0, 0);
-      // api_usage, the same table and route name the server counts — the old
-      // podcast_usage table was only ever written by a request that couldn't
-      // write it, so it never matched what the server would allow.
-      const { count: used, error: usageError } = await supabase
-        .from("api_usage")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userData.user.id)
-        .eq("route", "podcast")
-        .gte("created_at", thisMonth.toISOString());
-      // supabase-js reports failure in `error` rather than by throwing, so an
-      // unchecked count is the same shape as a month with nothing used.
+      // api_usage over the same UTC month the route counts — see
+      // lib/usage-month.ts. The old podcast_usage table was only ever written
+      // by a request that couldn't write it, so it never matched what the
+      // server would allow; a browser-local month didn't either, for one day
+      // out of every thirty.
+      const { used, error: usageError } = await countThisMonth(supabase, userData.user.id, "podcast");
       if (usageError) {
         console.error("[podcast] couldn't read this month's usage:", usageError);
         setLoadFailed(true);
         return;
       }
-      setPodcastsUsed(used ?? 0);
+      setPodcastsUsed(used);
 
       const { data, error: packsError } = await supabase
         .from("packs")
@@ -322,18 +316,7 @@ export default function PodcastPage() {
                 <p className="text-sm font-medium" style={{ color: S.accent }}>
                   {t("podcast.choosePack")}
                 </p>
-                <div className="flex items-center gap-2">
-                  <p className="text-xs" style={{ color: spent ? "#F87171" : S.muted }}>
-                    {t("podcast.usedThisMonth", { used: podcastsUsed, quota: RECAP_QUOTA })}
-                  </p>
-                  <div className="h-1.5 w-20 rounded-full" style={{ background: S.border }}>
-                    <div className="h-1.5 rounded-full transition-all"
-                      style={{
-                        width: `${Math.min(1, podcastsUsed / RECAP_QUOTA) * 100}%`,
-                        background: spent ? "#F87171" : podcastsUsed >= RECAP_QUOTA * 0.7 ? "#F59E0B" : S.primary
-                      }} />
-                  </div>
-                </div>
+                <UsageMeter used={podcastsUsed} quota={RECAP_QUOTA} />
               </div>
 
               {spent && (

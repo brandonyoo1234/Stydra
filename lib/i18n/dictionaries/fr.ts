@@ -26,6 +26,7 @@ const fr: Dictionary = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} — révisé",
+    usedThisMonth: "{used}/{quota} ce mois-ci",
     loading: "Chargement…",
     save: "Enregistrer",
     saving: "Enregistrement…",
@@ -341,6 +342,7 @@ const fr: Dictionary = {
     toSettings: "Aller aux Paramètres",
   },
   upload: {
+    packsMeter: "Packs gratuits",
     switchToMax: "Passer à Max — au prorata",
     switchToMaxHint: "Changez d'offre dans votre espace client ; le temps Pro non utilisé est crédité.",
     readyTitle: "Ton pack de révision est prêt",
@@ -739,7 +741,6 @@ const fr: Dictionary = {
     title: "Résumé en podcast",
     subtitle: "Transformez n'importe quel pack en un résumé audio de 2-3 minutes à écouter partout.",
     choosePack: "Choisissez un pack à écouter :",
-    usedThisMonth: "{used}/{quota} ce mois-ci",
     noPacks: "Pas encore de pack.",
     createPackFirst: "Créez d'abord un pack",
     packRecapMeta: { one: "{count} carte · résumé de ~2 min", other: "{count} cartes · résumé de ~2 min" },
@@ -789,6 +790,7 @@ const fr: Dictionary = {
     noTranscript: "Aucune transcription à partir de laquelle générer.",
   },
   solve: {
+    solvesMeter: "Résolutions photo",
     problemImageAlt: "Le problème que vous avez envoyé",
     myPacks: "Mes packs",
     title: "Résolveur de problèmes",

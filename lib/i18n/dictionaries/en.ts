@@ -65,6 +65,8 @@ const en = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} — studied",
+    // components/UsageMeter, on /upload, /solve and /podcast.
+    usedThisMonth: "{used}/{quota} this month",
   },
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {
@@ -389,6 +391,7 @@ const en = {
     toSettings: "Go to Settings",
   },
   upload: {
+    packsMeter: "Free packs",
     switchToMax: "Switch to Max — prorated",
     switchToMaxHint: "Change plan in your customer portal; unused Pro time is credited.",
     readyTitle: "Your study pack is ready",
@@ -860,7 +863,6 @@ const en = {
     title: "Podcast Recap",
     subtitle: "Turn any study pack into a 2-3 minute audio recap you can listen to anywhere.",
     choosePack: "Choose a pack to listen to:",
-    usedThisMonth: "{used}/{quota} this month",
     noPacks: "No packs yet.",
     createPackFirst: "Create a pack first",
     packRecapMeta: { one: "{count} flashcard · ~2 min recap", other: "{count} flashcards · ~2 min recap" },
@@ -910,6 +912,7 @@ const en = {
     noTranscript: "No transcript to generate from.",
   },
   solve: {
+    solvesMeter: "Photo solves",
     myPacks: "My packs",
     title: "Problem Solver",
     subtitle: "Upload a photo of any problem. Get a hint first — then reveal the full solution when you're ready.",

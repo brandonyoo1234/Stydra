@@ -152,9 +152,12 @@ test("the upload cap doesn't fire on a plan it couldn't read", async () => {
   // role. An unknown plan goes there rather than being told, by a client that
   // doesn't know, that it has used up free packs it may not have.
   assert.match(s, /const userPlan = await readPlan\(supabase, uid\);/);
+  // `!usageError` is the other half of the same rule: a count that failed came
+  // back as no number at all, and refusing on it would be the same guess from
+  // the other direction. See lib/usage-month.ts.
   assert.match(
     s,
-    /if \(userPlan === "free" && used >= PLAN_PACK_QUOTA\.free\)/,
+    /if \(userPlan === "free" && !usageError && used >= PLAN_PACK_QUOTA\.free\)/,
     "the cap stopped naming the plan it applies to",
   );
   assert.equal(await readPlan(fakeClient({ data: null, error: BOOM }), "u"), null);

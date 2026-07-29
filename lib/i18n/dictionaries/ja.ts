@@ -23,6 +23,7 @@ const ja: Dictionary = {
     heatmapLabel: { other: "学習記録、直近{weeks}週間：{count}日学習しました。" },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date}— 学習済み",
+    usedThisMonth: "今月 {used}/{quota}",
     loading: "読み込み中…",
     save: "保存",
     saving: "保存中…",
@@ -335,6 +336,7 @@ const ja: Dictionary = {
     toSettings: "設定へ",
   },
   upload: {
+    packsMeter: "無料パック",
     switchToMax: "Max に切り替え — 日割り計算",
     switchToMaxHint: "カスタマーポータルでプランを変更できます。未使用の Pro 期間は返金充当されます。",
     readyTitle: "学習パックができました",
@@ -718,7 +720,6 @@ const ja: Dictionary = {
     title: "ポッドキャストまとめ",
     subtitle: "どの学習パックも2〜3分の音声まとめに変えて、どこでも聴けます。",
     choosePack: "聴くパックを選んでください：",
-    usedThisMonth: "今月 {used}/{quota}",
     noPacks: "まだパックがありません。",
     createPackFirst: "まずパックを作成",
     packRecapMeta: { other: "{count}枚のフラッシュカード · 約2分のまとめ" },
@@ -768,6 +769,7 @@ const ja: Dictionary = {
     noTranscript: "生成するための文字起こしがありません。",
   },
   solve: {
+    solvesMeter: "写真での解答",
     problemImageAlt: "アップロードした問題",
     myPacks: "マイパック",
     title: "問題ソルバー",

@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { getAuthHeaders, supabase } from "@/lib/supabase";
-import { readProfile } from "@/lib/profile";
+import { readProfile, readPlan } from "@/lib/profile";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -14,6 +14,9 @@ import { fetchWithDeadline, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, readImagePayload } from "@/lib/image-mime";
 import { parseSolveHint } from "@/lib/solve-hint";
+import { countThisMonth } from "@/lib/usage-month";
+import { quotaFor, PLAN_SOLVE_QUOTA } from "@/lib/plan";
+import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 
 
@@ -138,6 +141,11 @@ export default function SolvePage() {
   const [userId, setUserId] = useState<string | null>(null);
   // Read in the same branch as the id below, for the same reason.
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
+  /**
+   * This month's solves against the allowance, or null when there is nothing
+   * honest to draw: signed out, unlimited, or a count that didn't come back.
+   */
+  const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   // The hint replaces the upload panel outright, and the solution replaces the
@@ -145,6 +153,35 @@ export default function SolvePage() {
   // pressed is gone and focus is on <body>. See lib/focus-on-arrival.ts.
   const hintRef = useFocusOnArrival<HTMLElement>(hint !== null);
   const solutionRef = useFocusOnArrival<HTMLElement>(showSolution);
+
+  // What the student has left, before they photograph a problem rather than
+  // after. The quota used to arrive only as a 403, which is to say only once
+  // the work was already done and the answer was a refusal.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user?.id;
+      // Not setUserId: the id above is the checkout's buyer and is read in the
+      // one branch that spends it. This one is for a count and nothing else.
+      if (!uid) return;
+      const plan = await readPlan(supabase, uid);
+      if (plan === null) return;
+      const quota = quotaFor(PLAN_SOLVE_QUOTA, plan);
+      if (!isFinite(quota)) return; // unlimited — a bar with no end is noise
+      const { used, error } = await countThisMonth(supabase, uid, "solve");
+      if (error) {
+        console.error("[solve] couldn't read this month's usage:", error);
+        return;
+      }
+      if (alive) setUsage({ used, quota });
+    })().catch((e) => {
+      console.error("[solve] session lookup failed:", e);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function handleFile(file: File) {
     setError(null);
@@ -213,6 +250,10 @@ export default function SolvePage() {
       // See lib/solve-hint.ts. This used to be a `startsWith` loop that kept the
       // matching line and discarded the rest of the field, and matched nothing
       // at all if the model bolded a label.
+      // The row this request just wrote is one the mount-time count predates,
+      // so the meter is a solve behind until the next load unless it's told.
+      setUsage((u) => u && { ...u, used: u.used + 1 });
+
       const parsed = parseSolveHint(data.hint);
       setSubject(parsed.subject);
       setProblem(parsed.problem);
@@ -259,6 +300,11 @@ export default function SolvePage() {
           <p className="mt-2" style={{ color: S.muted }}>
             {t("solve.subtitle")}
           </p>
+          {usage && (
+            <div className="mt-3">
+              <UsageMeter used={usage.used} quota={usage.quota} label={t("solve.solvesMeter")} />
+            </div>
+          )}
         </div>
 
         {/* Upload area */}

@@ -26,6 +26,7 @@ const pt: Dictionary = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} — estudou",
+    usedThisMonth: "{used}/{quota} este mês",
     loading: "Carregando…",
     save: "Salvar",
     saving: "Salvando…",
@@ -341,6 +342,7 @@ const pt: Dictionary = {
     toSettings: "Ir para Configurações",
   },
   upload: {
+    packsMeter: "Pacotes grátis",
     switchToMax: "Mudar para Max — proporcional",
     switchToMaxHint: "Mude de plano no seu portal de cliente; o tempo de Pro não usado é creditado.",
     readyTitle: "O teu pacote de estudo está pronto",
@@ -739,7 +741,6 @@ const pt: Dictionary = {
     title: "Resumo em podcast",
     subtitle: "Transforme qualquer pacote de estudo em um resumo em áudio de 2-3 minutos para ouvir em qualquer lugar.",
     choosePack: "Escolha um pacote para ouvir:",
-    usedThisMonth: "{used}/{quota} este mês",
     noPacks: "Nenhum pacote ainda.",
     createPackFirst: "Crie um pacote primeiro",
     packRecapMeta: { one: "{count} flashcard · resumo de ~2 min", other: "{count} flashcards · resumo de ~2 min" },
@@ -789,6 +790,7 @@ const pt: Dictionary = {
     noTranscript: "Nenhuma transcrição para gerar.",
   },
   solve: {
+    solvesMeter: "Resoluções por foto",
     problemImageAlt: "O problema que você enviou",
     myPacks: "Meus pacotes",
     title: "Resolvedor de problemas",

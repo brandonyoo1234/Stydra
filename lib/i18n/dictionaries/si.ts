@@ -26,6 +26,7 @@ const si: Dictionary = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} — ඉගෙන ගත්තා",
+    usedThisMonth: "මෙම මාසයේ {used}/{quota}",
     loading: "පූරණය වෙමින්…",
     save: "සුරකින්න",
     saving: "සුරකිමින්…",
@@ -341,6 +342,7 @@ const si: Dictionary = {
     toSettings: "සැකසුම් වෙත යන්න",
   },
   upload: {
+    packsMeter: "නොමිලේ පැකේජ",
     switchToMax: "Max වෙත මාරු වන්න — සමානුපාතිකව",
     switchToMaxHint: "ඔබේ පාරිභෝගික පිටුවෙන් සැලසුම වෙනස් කරන්න; භාවිත නොකළ Pro කාලය ආපසු බැර වේ.",
     readyTitle: "ඔබේ අධ්‍යයන පැකේජය සූදානම්",
@@ -745,7 +747,6 @@ const si: Dictionary = {
     title: "පොඩ්කාස්ට් සාරාංශය",
     subtitle: "ඕනෑම අධ්‍යයන පැකේජයක් ඕනෑම තැනක සවන් දිය හැකි මිනිත්තු 2-3ක ශ්‍රව්‍ය සාරාංශයක් බවට පත් කරන්න.",
     choosePack: "සවන් දීමට පැකේජයක් තෝරන්න:",
-    usedThisMonth: "මෙම මාසයේ {used}/{quota}",
     noPacks: "තවම පැකේජ නැත.",
     createPackFirst: "පළමුව පැකේජයක් සාදන්න",
     packRecapMeta: {
@@ -798,6 +799,7 @@ const si: Dictionary = {
     noTranscript: "උත්පාදනය කිරීමට පිටපතක් නැත.",
   },
   solve: {
+    solvesMeter: "ඡායාරූප විසඳුම්",
     problemImageAlt: "ඔබ උඩුගත කළ ප්‍රශ්නය",
     myPacks: "මගේ පැකේජ",
     title: "ගැටලු විසඳුම්කරු",

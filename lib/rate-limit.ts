@@ -17,7 +17,8 @@ import { createClient } from "@supabase/supabase-js";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { NextResponse } from "next/server";
-import { planRank, PLAN_PACK_QUOTA, PLAN_PODCAST_QUOTA, PLAN_SOLVE_QUOTA } from "@/lib/plan";
+import { planRank, quotaFor, PLAN_PACK_QUOTA, PLAN_PODCAST_QUOTA, PLAN_SOLVE_QUOTA } from "@/lib/plan";
+import { countThisMonth, monthStartIso } from "@/lib/usage-month";
 
 export type RouteName =
   | "generate"
@@ -194,14 +195,13 @@ export async function meterRequest(
     return count ?? 0;
   }
 
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
-
   const recent = await used(new Date(Date.now() - 60_000).toISOString());
   if (recent !== null && recent >= limit.perMinute) return { verdict: "burst", logged: false };
 
-  const month = await used(monthStart.toISOString());
+  // See lib/usage-month.ts. The month this counts has to be the month the
+  // student's screen counts, and "midnight on the 1st" is two different
+  // instants in two different timezones.
+  const month = await used(monthStartIso());
   if (month !== null && month >= limit.perMonth) return { verdict: "month", logged: false };
 
   // Log the request so it counts toward future checks.
@@ -335,19 +335,12 @@ async function enforcePlanQuota(
     // the read failed, which is not a reason to look again.
     const plan = knownPlan === undefined ? await planOf(token, userId) : knownPlan;
     if (plan === null) return null; // couldn't read the plan — never charge a quota on a guess
-    const quota = quotas[plan] ?? quotas.free;
+    const quota = quotaFor(quotas, plan);
     if (!isFinite(quota)) return null; // unlimited — fair-use cap handles it
 
-    const monthStart = new Date();
-    monthStart.setDate(1);
-    monthStart.setHours(0, 0, 0, 0);
-
-    const { count, error: countError } = await supabase
-      .from("api_usage")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("route", route)
-      .gte("created_at", monthStart.toISOString());
+    // The same count, over the same window, that the screen drew its meter
+    // from — see lib/usage-month.ts.
+    const { used: count, error: countError } = await countThisMonth(supabase, userId, route);
 
     // Same rule `planOf` above already follows, applied to the other half of
     // the sum: never charge a quota on a guess. Without the error, a failed
@@ -360,7 +353,7 @@ async function enforcePlanQuota(
       return null;
     }
 
-    if ((count ?? 0) >= quota) {
+    if (count >= quota) {
       // `code` is what clients branch on and translate; `error` is the English
       // fallback for a caller that isn't our UI. Never match on `error`'s text.
       // `vars` carries the numbers the sentence needs, so the translated string

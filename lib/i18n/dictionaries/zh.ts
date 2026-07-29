@@ -23,6 +23,7 @@ const zh: Dictionary = {
     heatmapLabel: { other: "学习记录，最近 {weeks} 周：学习了 {count} 天。" },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date}—已学习",
+    usedThisMonth: "本月 {used}/{quota}",
     loading: "加载中…",
     save: "保存",
     saving: "保存中…",
@@ -335,6 +336,7 @@ const zh: Dictionary = {
     toSettings: "前往设置",
   },
   upload: {
+    packsMeter: "免费学习包",
     switchToMax: "切换到 Max — 按比例计费",
     switchToMaxHint: "在客户门户中更改套餐；未使用的 Pro 时长会折抵。",
     readyTitle: "你的学习包已就绪",
@@ -718,7 +720,6 @@ const zh: Dictionary = {
     title: "播客回顾",
     subtitle: "把任何学习包变成 2-3 分钟的音频回顾，随处可听。",
     choosePack: "选择一个学习包来听：",
-    usedThisMonth: "本月 {used}/{quota}",
     noPacks: "还没有学习包。",
     createPackFirst: "先创建一个学习包",
     packRecapMeta: { other: "{count} 张抽认卡 · 约 2 分钟回顾" },
@@ -768,6 +769,7 @@ const zh: Dictionary = {
     noTranscript: "没有可用于生成的字幕。",
   },
   solve: {
+    solvesMeter: "拍照解题",
     problemImageAlt: "你上传的题目",
     myPacks: "我的学习包",
     title: "解题器",

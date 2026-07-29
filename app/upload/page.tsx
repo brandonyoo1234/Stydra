@@ -22,7 +22,9 @@ import {
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { readPlan } from "@/lib/profile";
-import { PLAN_PACK_QUOTA } from "@/lib/plan";
+import { PLAN_PACK_QUOTA, quotaFor } from "@/lib/plan";
+import { countThisMonth } from "@/lib/usage-month";
+import UsageMeter from "@/components/UsageMeter";
 import { wroteNothing } from "@/lib/wrote";
 import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
@@ -178,6 +180,11 @@ function UploadForm() {
   // Only "free": Pro and Max have no finite pack quota, so the server can never
   // refuse a paid plan here — see PLAN_PACK_QUOTA in lib/plan.ts.
   const [quota, setQuota] = useState<"free" | null>(null);
+  /**
+   * This month's packs against the allowance, or null when there is nothing
+   * honest to draw: signed out, unlimited, or a count that didn't come back.
+   */
+  const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
   const [saved, setSaved] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -206,8 +213,26 @@ function UploadForm() {
   });
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setUserId(data.user?.id ?? null);
+    supabase.auth.getUser().then(async ({ data }) => {
+      const uid = data.user?.id ?? null;
+      setUserId(uid);
+      if (!uid) return;
+      // What the student has left, before they paste a lecture in rather than
+      // after. The cap used to be introduced by the refusal — three packs of
+      // work done, and the app's first word about the limit is a price.
+      const plan = await readPlan(supabase, uid);
+      if (plan === null) return; // unknown plan — see the gate below
+      const quota = quotaFor(PLAN_PACK_QUOTA, plan);
+      if (!isFinite(quota)) return; // unlimited: a bar that never fills is a ceiling they don't have
+      const { used, error } = await countThisMonth(supabase, uid, "generate");
+      // No meter rather than a wrong one. A failed count is `null`, and the
+      // reassuring reading of it — "0 of 3 used" — is the one that costs the
+      // student the work they were about to do.
+      if (error) {
+        console.error("[upload] couldn't read this month's usage:", error);
+        return;
+      }
+      setUsage({ used, quota });
     }).catch((e) => {
       // Only a cache: the generate path re-resolves the session for itself
       // before it writes anything (see the note further down about getSession
@@ -361,18 +386,18 @@ function UploadForm() {
     if (uid) {
       const userPlan = await readPlan(supabase, uid);
 
-      // Count generations this month from api_usage (not current packs), so the
-      // quota can't be reset by deleting packs — matches the server's check.
-      const thisMonth = new Date();
-      thisMonth.setDate(1);
-      thisMonth.setHours(0, 0, 0, 0);
-      const { count: usedThisMonth } = await supabase
-        .from("api_usage")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", uid)
-        .eq("route", "generate")
-        .gte("created_at", thisMonth.toISOString());
-      const used = usedThisMonth ?? 0;
+      // Counted from api_usage (generations), not from current packs, so the
+      // quota can't be reset by deleting packs — and over the server's own UTC
+      // month, see lib/usage-month.ts.
+      const { used, error: usageError } = await countThisMonth(supabase, uid, "generate");
+      // A count that failed is not a month with nothing used. This branch is a
+      // courtesy that saves a round trip; when it can't be answered the request
+      // goes to the server, which has the service role and the last word.
+      if (usageError) {
+        console.error("[upload] couldn't count this month's packs:", usageError);
+      } else if (userPlan === "free") {
+        setUsage({ used, quota: quotaFor(PLAN_PACK_QUOTA, userPlan) });
+      }
 
       // Only the free plan has a visible pack cap now — Pro and Max are
       // unlimited, guarded server-side by the fair-use caps in lib/rate-limit.
@@ -384,7 +409,7 @@ function UploadForm() {
       // unknown plan goes to the server and the server decides — guessing
       // "free" here would tell a subscriber they had run out of free packs
       // they don't have, and hand them an upgrade button for their own plan.
-      if (userPlan === "free" && used >= PLAN_PACK_QUOTA.free) {
+      if (userPlan === "free" && !usageError && used >= PLAN_PACK_QUOTA.free) {
         // The same number the sentence quotes, from the same place the server
         // counts against — a literal here would be a third copy, and the one
         // nothing checks.
@@ -455,6 +480,10 @@ function UploadForm() {
         }
         throw new UserFacingError(message);
       }
+      // Metered by the route the moment it accepted this, so the count the
+      // meter was drawn from is already one behind.
+      setUsage((u) => u && { ...u, used: u.used + 1 });
+
       if (!res.body) throw new Error("200 with no body to read");
 
       const reader = res.body.getReader();
@@ -675,6 +704,11 @@ function UploadForm() {
               <p className="mt-2 text-sm" style={{ color: S.muted }}>
                 {t("upload.headingSub")}
               </p>
+              {usage && (
+                <div className="mt-3">
+                  <UsageMeter used={usage.used} quota={usage.quota} label={t("upload.packsMeter")} />
+                </div>
+              )}
             </div>
 
             <div className="flex gap-2 mb-6">

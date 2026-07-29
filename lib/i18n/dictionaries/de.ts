@@ -26,6 +26,7 @@ const de: Dictionary = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} – gelernt",
+    usedThisMonth: "{used}/{quota} diesen Monat",
     loading: "Lädt…",
     save: "Speichern",
     saving: "Speichert…",
@@ -341,6 +342,7 @@ const de: Dictionary = {
     toSettings: "Zu den Einstellungen",
   },
   upload: {
+    packsMeter: "Gratis-Pakete",
     switchToMax: "Zu Max wechseln — anteilig",
     switchToMaxHint: "Ändere den Tarif im Kundenportal; ungenutzte Pro-Zeit wird gutgeschrieben.",
     readyTitle: "Dein Lernpaket ist fertig",
@@ -739,7 +741,6 @@ const de: Dictionary = {
     title: "Podcast-Zusammenfassung",
     subtitle: "Verwandle jedes Lernpaket in eine 2-3-minütige Audio-Zusammenfassung, die du überall hören kannst.",
     choosePack: "Wähle ein Paket zum Anhören:",
-    usedThisMonth: "{used}/{quota} diesen Monat",
     noPacks: "Noch keine Pakete.",
     createPackFirst: "Erstelle zuerst ein Paket",
     packRecapMeta: {
@@ -792,6 +793,7 @@ const de: Dictionary = {
     noTranscript: "Kein Transkript zum Generieren vorhanden.",
   },
   solve: {
+    solvesMeter: "Foto-Lösungen",
     problemImageAlt: "Die Aufgabe, die du hochgeladen hast",
     myPacks: "Meine Pakete",
     title: "Aufgabenlöser",

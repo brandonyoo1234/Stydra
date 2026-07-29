@@ -26,6 +26,7 @@ const es: Dictionary = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date}: estudiaste",
+    usedThisMonth: "{used}/{quota} este mes",
     loading: "Cargando…",
     save: "Guardar",
     saving: "Guardando…",
@@ -341,6 +342,7 @@ const es: Dictionary = {
     toSettings: "Ir a Ajustes",
   },
   upload: {
+    packsMeter: "Packs gratis",
     switchToMax: "Cambiar a Max (prorrateado)",
     switchToMaxHint: "Cambia de plan en tu portal de cliente; el tiempo de Pro sin usar se abona.",
     readyTitle: "Tu pack de estudio está listo",
@@ -739,7 +741,6 @@ const es: Dictionary = {
     title: "Resumen en pódcast",
     subtitle: "Convierte cualquier pack de estudio en un resumen en audio de 2-3 minutos que puedes escuchar donde sea.",
     choosePack: "Elige un pack para escuchar:",
-    usedThisMonth: "{used}/{quota} este mes",
     noPacks: "Aún no hay packs.",
     createPackFirst: "Crea un pack primero",
     packRecapMeta: { one: "{count} tarjeta · resumen de ~2 min", other: "{count} tarjetas · resumen de ~2 min" },
@@ -789,6 +790,7 @@ const es: Dictionary = {
     noTranscript: "No hay transcripción para generar.",
   },
   solve: {
+    solvesMeter: "Resoluciones por foto",
     problemImageAlt: "El problema que has subido",
     myPacks: "Mis packs",
     title: "Resolvedor de problemas",

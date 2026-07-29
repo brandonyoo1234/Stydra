@@ -138,3 +138,16 @@ export const PLAN_PODCAST_QUOTA: Record<string, number> = {
   pro: 0,
   max: 7,
 };
+
+/**
+ * What one of the tables above allows a plan, including a plan it has never
+ * heard of.
+ *
+ * A tier added to Lemon Squeezy before it is added here reads as free, which is
+ * the safe direction on a route that spends money. The rule lives here because
+ * a screen drawing "2 of 5 used" and the route refusing the sixth have to make
+ * the same guess — otherwise the meter is confident about a number the server
+ * disagrees with, which is worse than no meter.
+ */
+export const quotaFor = (quotas: Record<string, number>, plan: string): number =>
+  quotas[plan] ?? quotas.free;

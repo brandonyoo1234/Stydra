@@ -302,8 +302,8 @@ function unfilled(files: [string, string][]): string[] {
 
 test("the placeholder scan reads shorthand, plurals, splits and namespaces", () => {
   const files: [string, string][] = [
-    ['a.tsx', 't("podcast.usedThisMonth", { used: podcastsUsed })'],
-    ['b.tsx', 't("podcast.usedThisMonth", { used: podcastsUsed, quota: RECAP_QUOTA })'],
+    ['a.tsx', 't("common.usedThisMonth", { used: podcastsUsed })'],
+    ['b.tsx', 't("common.usedThisMonth", { used: podcastsUsed, quota: RECAP_QUOTA })'],
     // Shorthand counts as supplying it.
     ['c.tsx', 't("errors.quotaPodcast", { quota })'],
     // Plural keys are an object of forms; every form's placeholders are needed,
@@ -322,7 +322,7 @@ test("the placeholder scan reads shorthand, plurals, splits and namespaces", () 
     ['half.tsx', 't("auth.agree").split(/(\\{terms\\})/).map(part => part)'],
   ];
   assert.deepEqual(unfilled(files), [
-    "a.tsx — podcast.usedThisMonth needs {quota}",
+    "a.tsx — common.usedThisMonth needs {quota}",
     "d.tsx — dashboard.dueLine needs {count}",
     "f.tsx — errors.quotaPodcast needs {quota}",
     "half.tsx — auth.agree needs {privacy}",

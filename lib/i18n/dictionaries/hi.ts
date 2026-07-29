@@ -26,6 +26,7 @@ const hi: Dictionary = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} — पढ़ा",
+    usedThisMonth: "इस माह {used}/{quota}",
     loading: "लोड हो रहा है…",
     save: "सहेजें",
     saving: "सहेजा जा रहा है…",
@@ -338,6 +339,7 @@ const hi: Dictionary = {
     toSettings: "सेटिंग्स पर जाएँ",
   },
   upload: {
+    packsMeter: "मुफ़्त पैक",
     switchToMax: "Max पर स्विच करें — आनुपातिक",
     switchToMaxHint: "अपने कस्टमर पोर्टल में प्लान बदलें; बचा हुआ Pro समय क्रेडिट हो जाता है।",
     readyTitle: "आपका स्टडी पैक तैयार है",
@@ -736,7 +738,6 @@ const hi: Dictionary = {
     title: "पॉडकास्ट सारांश",
     subtitle: "किसी भी अध्ययन पैक को 2-3 मिनट के ऑडियो सारांश में बदलें जिसे आप कहीं भी सुन सकें।",
     choosePack: "सुनने के लिए एक पैक चुनें:",
-    usedThisMonth: "इस माह {used}/{quota}",
     noPacks: "अभी कोई पैक नहीं।",
     createPackFirst: "पहले एक पैक बनाएँ",
     packRecapMeta: { one: "{count} फ़्लैशकार्ड · ~2 मिनट सारांश", other: "{count} फ़्लैशकार्ड · ~2 मिनट सारांश" },
@@ -786,6 +787,7 @@ const hi: Dictionary = {
     noTranscript: "जनरेट करने के लिए कोई ट्रांसक्रिप्ट नहीं।",
   },
   solve: {
+    solvesMeter: "फ़ोटो हल",
     problemImageAlt: "आपने जो सवाल अपलोड किया",
     myPacks: "मेरे पैक",
     title: "समस्या सॉल्वर",
