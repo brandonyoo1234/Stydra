@@ -26,6 +26,15 @@
  * Brazilian reader an English noun in a Portuguese sentence. The second rule
  * below is for that — a word a locale has its own word for, which it has to
  * prove it uses.
+ *
+ * The second rule needs a word named in advance, though, and the third does
+ * not. Four of the nine — Hindi, Japanese, Sinhala and Chinese — write in
+ * scripts with no Latin letters in them, so every Latin word in one of their
+ * strings is either something that stays Latin in that language or something
+ * nobody translated. Both are worth seeing; only one is a defect. That is a
+ * scan rather than a list of suspects, which is what it took to catch si's
+ * voice tutor telling a Sinhala student to say 'next' in the middle of a
+ * Sinhala sentence — while the other seven locales all translated the word.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -121,10 +130,14 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "upload.question": "fr", // "Question"
 };
 
+/** Whether a `"de fr"`-style allowance covers `locale`. `"*"` covers every locale. */
+function covers(where: string | undefined, locale: string): boolean {
+  return where === "*" || (where !== undefined && where.split(" ").includes(locale));
+}
+
 /** Whether `locale` is allowed to leave `path` in English. */
 function allowed(path: string, locale: string): boolean {
-  const where = SAME_AS_ENGLISH[path];
-  return where === "*" || (where !== undefined && where.split(" ").includes(locale));
+  return covers(SAME_AS_ENGLISH[path], locale);
 }
 
 const ENGLISH = leaves(en);
@@ -205,5 +218,144 @@ test("Portuguese counts cards the way the rest of the file does", () => {
   for (const path of ["home.cardsLabel", "dashboard.flashcardsCount"]) {
     assert.equal(theirs[`${path}.one`], "{count} cartão", path);
     assert.equal(theirs[`${path}.other`], "{count} cartões", path);
+  }
+});
+
+/**
+ * The four that write in a script with no Latin letters in it.
+ *
+ * Which is what makes the scan below possible at all: in German or Portuguese a
+ * stray English word is a needle in a haystack of Latin letters, and in Sinhala
+ * it is the only Latin on the line.
+ */
+const NON_LATIN: Record<string, unknown> = { hi, ja, si, zh };
+
+/**
+ * Latin words those four are allowed to keep, and which of them may keep it.
+ * `"*"` is all four.
+ *
+ * Adding a line here is a claim that a reader of that language would see this
+ * word in Latin letters — a brand, a file extension, a key on their keyboard,
+ * something the app needs typed character for character — and not that nobody
+ * has got round to it. Checked the other way below, so a word that stops
+ * appearing has to come off the list.
+ */
+const LATIN_OK: Record<string, string> = {
+  // ── Names. Ours, and other people's products. ──
+  AI: "*", Anki: "*", Chrome: "*", Edge: "*", Google: "*", Max: "*",
+  PowerPoint: "*", Pro: "*", Quizlet: "*", Stydra: "*", Word: "*",
+  XP: "*", YouTube: "*",
+  stydra: "*", // the pack filename in the landing preview
+
+  // ── File types and units. Latin in every language. ──
+  doc: "*", docx: "*", GIF: "*", JPG: "*", MB: "*", PDF: "*", PNG: "*",
+  ppt: "*", pptx: "*", txt: "*", WebP: "*", WEBP: "*",
+  URL: "hi ja si", // zh writes 网址
+
+  // ── The demo pack's own content: notation, and the notes file it opens. ──
+  ATP: "*", bio: "*", DNA: "*", lecture: "*", NADPH: "*", SN: "*",
+  chemiosmosis: "si", XVI: "hi",
+
+  // ── Keys printed on the keyboard the reader is looking at. ──
+  Ctrl: "*", Enter: "*", Space: "hi si",
+
+  // ── Words the reader has to match on screen or type character for
+  //    character. Translating these would make the instruction wrong. ──
+  DELETE: "*", // settings.typeDeletePlaceholder — the confirmation word
+  Add: "hi si", Home: "hi si", Screen: "hi si", to: "hi si", // iOS's “Add to Home Screen”
+  Share: "si", // YouTube and iOS both ship no Sinhala UI, so the button says this
+  aapkausername: "hi", yourusername: "ja si zh", // usernames are ASCII
+
+  // ── Taken into the language. ──
+  bug: "zh", Bug: "zh", // as ordinary in Chinese tech speech as it is in English
+  OK: "ja", // "…作ればOKです" is not a sentence with a gap in it
+};
+
+/** The Latin words in `value`, ignoring what is not language. */
+function latinWords(value: string): string[] {
+  const text = value
+    // A placeholder is the name of a value being substituted in, not a word —
+    // and `{count}`, `{name}` and `{easy}` are what made the first pass of this
+    // scan unreadable.
+    .replace(/\{[^}]*\}/g, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/\S+@\S+/g, " ");
+  return [...text.matchAll(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)]
+    .map((m) => m[0])
+    // One letter is notation, not language: "B)" numbers a multiple-choice
+    // option, "x²" is a variable and "H+" is an ion, all three in demo cards.
+    .filter((word) => word.length > 1);
+}
+
+/** Whether `locale` has been allowed to keep the Latin word `word`. */
+function keepsLatin(word: string, locale: string): boolean {
+  return covers(LATIN_OK[word], locale);
+}
+
+/** Every Latin word in `dict` that `locale` was never allowed to keep. */
+function latinLeaks(dict: unknown, locale: string): string[] {
+  const found: string[] = [];
+  for (const [path, value] of Object.entries(leaves(dict))) {
+    for (const word of latinWords(value)) {
+      if (!keepsLatin(word, locale)) found.push(`${path} — "${word}" in ${JSON.stringify(value)}`);
+    }
+  }
+  return found;
+}
+
+test("the scan can tell an English word from a name", () => {
+  // The rule below passes by finding nothing — which is also what a scan that
+  // has quietly stopped looking returns. So: the same code, over a dictionary
+  // whose answers are known.
+  const sinhala = {
+    name: "ආයුබෝවන්, Stydra",     // a name, and allowed everywhere
+    notation: "පිළිතුර H+ සහ x²",  // a single letter is notation, not language
+    placeholder: "{count} කාඩ්පත්", // a placeholder is the name of a value
+    save: "නැවත Save ඔබන්න",       // this one
+  };
+  assert.deepEqual(latinLeaks(sinhala, "si"), ['save — "Save" in "නැවත Save ඔබන්න"']);
+
+  // And an allowance belongs to a locale, not to the app: "Share" is Sinhala's
+  // because YouTube ships no Sinhala UI to read the button off, and Hindi has
+  // its own word because YouTube gave it one.
+  assert.deepEqual(latinLeaks({ hint: "Share ඔබන්න" }, "si"), []);
+  assert.equal(latinLeaks({ hint: "Share दबाएँ" }, "hi").length, 1);
+});
+
+test("no non-Latin locale carries an English word nobody decided to keep", () => {
+  const leaked = Object.entries(NON_LATIN).flatMap(([locale, dict]) =>
+    latinLeaks(dict, locale).map((leak) => `${locale}: ${leak}`),
+  );
+  assert.deepEqual(
+    leaked,
+    [],
+    "these leave a Latin word in a script that has none — translate it, or say here why it stays",
+  );
+});
+
+test("and that list can only shrink too", () => {
+  const expired: string[] = [];
+  for (const [word, where] of Object.entries(LATIN_OK)) {
+    const locales = where === "*" ? Object.keys(NON_LATIN) : where.split(" ");
+    for (const locale of locales) {
+      const dict = NON_LATIN[locale];
+      assert.ok(dict, `"${word}" is allowed in ${locale}, which is not a language we have`);
+      const used = Object.values(leaves(dict)).some((value) => latinWords(value).includes(word));
+      if (!used) expired.push(`${locale}: "${word}"`);
+    }
+  }
+  assert.deepEqual(expired, [], "no longer anywhere in that dictionary: take them off the list");
+});
+
+test("the four are the ones with no Latin letters of their own", () => {
+  // A locale added here that does write in Latin would exempt its whole
+  // vocabulary on the first run, and the list would look like it was passing.
+  for (const [locale, dict] of Object.entries(NON_LATIN)) {
+    const values = Object.values(leaves(dict));
+    const latin = values.filter((value) => latinWords(value).length > 0).length;
+    assert.ok(
+      latin / values.length < 0.2,
+      `${locale}: ${latin} of ${values.length} strings carry Latin — is this a Latin-script language?`,
+    );
   }
 });
