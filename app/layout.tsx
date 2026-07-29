@@ -8,6 +8,7 @@ import { LanguageProvider } from "./language-provider";
 // dictionary, and this server layout only needs the list of locale codes.
 import { preHydrationLanguageScript } from "@/lib/i18n/pre-hydration";
 import { preHydrationThemeScript } from "@/lib/theme-boot";
+import { preHydrationInstallScript } from "@/lib/install-boot";
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -149,6 +150,16 @@ export default function RootLayout({
           provider it has to agree with.
         */}
         <script dangerouslySetInnerHTML={{ __html: preHydrationLanguageScript() }} />
+        {/*
+          Catch the browser's install offer. Chromium fires
+          beforeinstallprompt once and never replays it, and it arrives long
+          before components/InstallPrompt.tsx mounts — that component waits out
+          the splash. Measured on a production build: the event at 77ms, the
+          listener at 1.2s, the one-tap install gone. So the listener goes
+          here, and the component reads what it caught. Lives in
+          lib/install-boot.ts with the rules it shares with the component.
+        */}
+        <script dangerouslySetInnerHTML={{ __html: preHydrationInstallScript() }} />
         {/*
           Optimistic answer to "is someone signed in?", before React hydrates.
 

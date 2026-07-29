@@ -3,18 +3,22 @@
 import { useEffect, useState } from "react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
-
-type BeforeInstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-};
-
-const DISMISS_KEY = "stydra-install-dismissed";
+import {
+  canOfferInstall,
+  clearStashedInstallEvent,
+  installDismissed,
+  isIOSAgent,
+  onInstallOffer,
+  rememberInstallDismissed,
+  type BeforeInstallPromptEvent,
+} from "@/lib/install-boot";
 
 /**
  * "Install the app" banner shown on mobile browsers only.
- * - Chromium/Android: uses the captured beforeinstallprompt event for a real
- *   one-tap install.
+ * - Chromium/Android: prompts with the `beforeinstallprompt` event caught by
+ *   the head script in lib/install-boot.ts. It cannot be caught here — this
+ *   component mounts a second into the page, and the event fires long before
+ *   that and is never repeated.
  * - iOS Safari: shows Share → "Add to Home Screen" instructions (iOS has no
  *   install API).
  * Hidden when already running standalone or after the user dismisses it.
@@ -26,20 +30,17 @@ export function InstallPrompt() {
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
-    try {
-      if (localStorage.getItem(DISMISS_KEY)) return;
-    } catch { /* private mode */ }
+    const offerable = canOfferInstall({
+      dismissed: installDismissed(),
+      standalone:
+        window.matchMedia("(display-mode: standalone)").matches ||
+        // iOS Safari exposes standalone on navigator
+        (navigator as unknown as { standalone?: boolean }).standalone === true,
+      width: window.innerWidth,
+    });
+    if (!offerable) return;
 
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      // iOS Safari exposes standalone on navigator
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (standalone) return;
-
-    const mobile = window.innerWidth < 768;
-    if (!mobile) return;
-
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const ios = isIOSAgent(navigator.userAgent);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot user-agent check; navigator does not exist on the server
     setIsIOS(ios);
 
@@ -49,34 +50,45 @@ export function InstallPrompt() {
       return () => clearTimeout(t);
     }
 
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      try {
-        if (localStorage.getItem(DISMISS_KEY)) return; // dismissed after mount
-      } catch { /* private mode */ }
-      setInstallEvent(e as BeforeInstallPromptEvent);
+    // Almost always already caught: this component mounts a second into the
+    // page and the event arrives in the first hundred milliseconds.
+    return onInstallOffer((e) => {
+      if (installDismissed()) return; // dismissed after mount, in another tab
+      setInstallEvent(e);
       setShow(true);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+    });
   }, []);
 
   function dismiss() {
     setShow(false);
-    try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* private mode */ }
+    rememberInstallDismissed();
   }
 
   async function install() {
-    if (!installEvent) return;
-    await installEvent.prompt();
-    const choice = await installEvent.userChoice;
-    if (choice.outcome === "accepted") setShow(false);
-    else dismiss();
+    const e = installEvent;
+    if (!e) return;
+    // Spent the moment it is used: `prompt()` may only be called once, so a
+    // second press — or a second mount — must not find it and offer a button
+    // that does nothing.
+    setInstallEvent(null);
+    clearStashedInstallEvent();
+    try {
+      await e.prompt();
+      const choice = await e.userChoice;
+      if (choice.outcome === "accepted") {
+        setShow(false);
+        return;
+      }
+    } catch { /* the browser refused to show its own prompt */ }
+    dismiss();
   }
 
   if (!show) return null;
 
   return (
+    // A banner, not a dialog: nothing is behind it, focus is not moved into it
+    // and Escape does not close it. Calling it a dialog told a screen reader to
+    // expect all three.
     <div
       className="fixed inset-x-3 z-[55] rounded-2xl p-4 flex items-center gap-3 shadow-xl"
       style={{
@@ -85,7 +97,7 @@ export function InstallPrompt() {
         border: `1px solid ${S.border}`,
         animation: "splashRise 0.4s cubic-bezier(0.22,1,0.36,1) both",
       }}
-      role="dialog"
+      role="region"
       aria-label={t("pwa.installStydra")}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- fixed 40px local icon in a transient banner; next/image adds no value at this size. */}
