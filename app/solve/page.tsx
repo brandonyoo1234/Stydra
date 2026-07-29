@@ -304,7 +304,7 @@ export default function SolvePage() {
               <div className="grid grid-cols-2 gap-2">
                 {[t("solve.w1"), t("solve.w2"), t("solve.w3"), t("solve.w4"), t("solve.w5"), t("solve.w6"), t("solve.w7"), t("solve.w8")].map((s) => (
                   <div key={s} className="flex items-center gap-2 text-sm" style={{ color: S.muted }}>
-                    <span style={{ color: S.primary }}>✓</span> {s}
+                    <span style={{ color: S.primary }} aria-hidden>✓</span> {s}
                   </div>
                 ))}
               </div>
@@ -334,7 +334,7 @@ export default function SolvePage() {
               <button onClick={reset}
                 className="rounded-full px-5 py-3.5 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                {t("solve.clear")}
+                <span aria-hidden>✕</span> {t("solve.clear")}
               </button>
             </div>
           </div>

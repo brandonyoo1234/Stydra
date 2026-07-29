@@ -204,7 +204,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
               {["perkAccess", "perkProgress", "perkQuiz", "perkSync"].map((key) => (
                 // `key` not `t` — the i18n `t` is in scope here and must not be shadowed.
                 <div key={key} className="flex items-start gap-3 text-sm" style={{ color: S.accent }}>
-                  <span style={{ color: S.primary, marginTop: 1 }}>✓</span>
+                  <span style={{ color: S.primary, marginTop: 1 }} aria-hidden>✓</span>
                   {t(`invite.${key}`)}
                 </div>
               ))}

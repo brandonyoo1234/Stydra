@@ -212,7 +212,7 @@ function Onboarding() {
 
           <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 mb-4 text-xs font-medium"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-            ✓ {t("onboarding.accountCreated")}
+            <span aria-hidden>✓</span> {t("onboarding.accountCreated")}
           </div>
 
           <h1 className="text-3xl font-semibold tracking-tight mb-2" style={{ color: S.text }}>

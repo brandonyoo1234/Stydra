@@ -1194,7 +1194,7 @@ function PackScreen({ id }: { id: string }) {
             <span className="flex-1">{writeError}</span>
             {/* Full opacity — see the matching banner on the dashboard. */}
             <button onClick={() => setWriteError(null)} aria-label={t("common.close")}
-              className="shrink-0 font-medium">✕</button>
+              className="shrink-0 font-medium"><span aria-hidden>✕</span></button>
           </div>
         </div>
       )}
@@ -1504,7 +1504,8 @@ function PackScreen({ id }: { id: string }) {
                       <button onClick={() => void copyInviteLink()}
                         className="flex-1 rounded-xl py-2.5 text-sm font-medium transition"
                         style={{ background: inviteCopied === "ok" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.primary, color: inviteCopied === "ok" ? S.primary : S.primaryDark, border: inviteCopied === "ok" ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
-                        {inviteCopied === "ok" ? `✓ ${t("pack.copied")}` : inviteCopied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
+                        {inviteCopied === "ok" && <span aria-hidden>✓ </span>}
+                        {inviteCopied === "ok" ? t("pack.copied") : inviteCopied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
                       </button>
                       <button onClick={generateInviteLink} disabled={inviteLoading || revoking}
                         className="rounded-xl px-4 py-2.5 text-sm transition disabled:opacity-50"
@@ -1693,7 +1694,7 @@ function PackScreen({ id }: { id: string }) {
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>{t("common.save")}</button>
                     <button onClick={() => setSettingExamHere(false)} aria-label={t("common.cancel")}
                       className="rounded-xl px-3 py-2 text-sm"
-                      style={{ border: `1px solid ${S.border}`, color: S.muted }}>✕</button>
+                      style={{ border: `1px solid ${S.border}`, color: S.muted }}><span aria-hidden>✕</span></button>
                   </div>
                 )}
 

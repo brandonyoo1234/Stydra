@@ -172,13 +172,13 @@ export function ScrollStory() {
                   <span className="text-xs font-medium" style={{ color: S.muted }}>stydra</span>
                   <div className="ml-auto relative h-5 w-44">
                     {[
-                      { o: st1, label: t("landing.scrollStory.reading") },
-                      { o: st2, label: t("landing.scrollStory.building") },
-                      { o: st3, label: t("landing.scrollStory.scheduled") },
+                      { o: st1, label: t("landing.scrollStory.reading"), glyph: "" },
+                      { o: st2, label: t("landing.scrollStory.building"), glyph: "" },
+                      { o: st3, label: t("landing.scrollStory.scheduled"), glyph: " ✓" },
                     ].map((s, i) => (
                       <motion.span key={i} style={{ opacity: s.o, color: i === 2 ? S.primary : S.muted }}
                         className="absolute inset-0 text-right text-[11px] font-mono leading-5">
-                        {s.label}
+                        {s.label}<span aria-hidden>{s.glyph}</span>
                       </motion.span>
                     ))}
                   </div>

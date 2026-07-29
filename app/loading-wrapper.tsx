@@ -686,7 +686,7 @@ function MobileAISheet({ tutor, open, onClose }: {
             )}
           </div>
           <button onClick={onClose} aria-label={t("common.close")} className="mt-2 h-8 w-8 flex items-center justify-center rounded-full text-sm"
-            style={{ background: S.bg, color: S.muted }}>✕</button>
+            style={{ background: S.bg, color: S.muted }}><span aria-hidden>✕</span></button>
         </div>
 
         {/* Messages. See the sidebar's copy for why this is a log. `inert`

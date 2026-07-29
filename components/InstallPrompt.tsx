@@ -113,7 +113,7 @@ export function InstallPrompt() {
         className="shrink-0 h-7 w-7 rounded-full flex items-center justify-center text-sm"
         style={{ color: S.muted, border: `1px solid ${S.border}` }}
       >
-        ✕
+        <span aria-hidden>✕</span>
       </button>
     </div>
   );

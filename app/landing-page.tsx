@@ -729,7 +729,8 @@ export default function Home() {
                   <div className="rounded-lg px-3 py-2 text-xs flex items-center justify-between"
                     style={{ background: "color-mix(in srgb, #EF4444 10%, var(--bg))", border: "1px solid color-mix(in srgb, #EF4444 30%, transparent)", color: S.text }}>
                     <span>{t("landing.toolkit.demoWrong")}</span>
-                    <span style={{ color: "color-mix(in srgb, #EF4444 75%, var(--text))" }}>✕</span>
+                    <span aria-hidden style={{ color: "color-mix(in srgb, #EF4444 75%, var(--text))" }}>✕</span>
+                    <span className="sr-only">{t("quiz.answerWrong")}</span>
                   </div>
                   <div className="rounded-lg px-3 py-2 text-xs leading-relaxed"
                     style={{ background: TINT, border: `1px solid ${S.border}`, color: S.muted }}>

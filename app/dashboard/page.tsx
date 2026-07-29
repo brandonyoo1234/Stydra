@@ -368,7 +368,7 @@ export default function Dashboard() {
             {/* Full opacity. This is the only way to dismiss the banner, and
                 at `opacity-70` the glyph sat at 3.25:1 on its own tint. */}
             <button onClick={() => setLoadError(null)} aria-label={t("common.close")}
-              className="shrink-0 font-medium">✕</button>
+              className="shrink-0 font-medium"><span aria-hidden>✕</span></button>
           </div>
         </div>
       )}
@@ -441,6 +441,7 @@ export default function Dashboard() {
                   </p>
                 </div>
                 <p className="mt-3 text-sm max-w-md" style={{ color: goalMet ? S.primary : totalDue > 0 ? S.accent : S.muted }}>
+                  {goalMet && <span aria-hidden>✓ </span>}
                   {goalMet
                     ? t("dashboard.goalMet")
                     : totalDue > 0
@@ -660,7 +661,7 @@ export default function Dashboard() {
           {search && (
             <button onClick={() => setSearch("")} aria-label={t("dashboard.clearSearch")}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-sm"
-              style={{ color: S.muted }}>✕</button>
+              style={{ color: S.muted }}><span aria-hidden>✕</span></button>
           )}
         </div>
 
@@ -754,7 +755,7 @@ export default function Dashboard() {
                 {isPast && (
                   <div className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
                     style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
-                    {t("dashboard.examPassed")}
+                    <span aria-hidden>✓</span> {t("dashboard.examPassed")}
                   </div>
                 )}
 
@@ -814,7 +815,7 @@ export default function Dashboard() {
                       <button onClick={() => setSettingExam(null)} aria-label={t("common.cancel")}
                         className="rounded-xl px-3 py-1.5 text-xs"
                         style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                        ✕
+                        <span aria-hidden>✕</span>
                       </button>
                     </div>
                     </div>

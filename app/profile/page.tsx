@@ -362,6 +362,7 @@ export default function ProfilePage() {
                     border: `1px solid ${plan === "max" ? "#6366F1" : plan === "pro" ? S.primary : S.border}`,
                     color: plan === "max" ? "#A5B4FC" : plan === "pro" ? S.primary : S.muted,
                   }}>
+                  {plan === "pro" && <span aria-hidden>✓ </span>}
                   {plan === "max" ? t("profile.max") : plan === "pro" ? t("profile.pro") : t("profile.free")}
                 </div>
                 {streak > 0 && (

@@ -27,17 +27,30 @@
  *      name has to be hidden. The naming convention is the join between them —
  *      it is not decoration, it is what makes the second half findable.
  *
- * The dictionaries are out of scope. Their emoji sit inside translated
- * sentences, where there is no element to mark and hiding it would take the
- * sentence with it.
+ * The dictionaries are out of scope for the emoji, which sit inside translated
+ * sentences where there is no element to mark and hiding one would take the
+ * sentence with it. The tick and its family are not — see the last test.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sources, tag, skipString, blockEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
+/**
+ * The verdict marks. `Extended_Pictographic` is the property that defines what
+ * an emoji is, and these are one code point outside it: U+2714 ✔ is in, U+2713
+ * ✓ is not, and this app draws the plain ones — so every tick in it sat below
+ * the rule above and was still being announced "check mark", in English, on a
+ * screen that is otherwise translated. Exactly the bug this file was written
+ * for, wearing a code point that dodged it.
+ *
+ * `×` U+00D7 is deliberately absent: it is a word in "re-watching at 2×", and
+ * "times" is what it should be read as.
+ */
+const VERDICT = /[\u2713\u2715\u2717\u2718\u2248]/u;
+
 /** One code point that renders as a picture. Matched per code point — see below. */
-const EMOJI = /\p{Extended_Pictographic}/u;
+const EMOJI = new RegExp(`\\p{Extended_Pictographic}|${VERDICT.source}`, "u");
 
 /** The naming convention that makes emoji data findable. */
 const ICON_NAME = /\b\w*(icon|emoji|glyph)\w*\b/i;
@@ -120,9 +133,16 @@ function scan(rel: string, raw: string): { sites: Site[]; depth: number; underfl
       const end = skipString(s, i);
       const lit = s.slice(i, end + 1);
       if (EMOJI.test(lit)) {
-        // Six lines is the reach from `return "🥉"` back up to the
+        // `{ label: …, glyph: "✓" }` — the key is the name, and only that key.
+        // Falling back to the window below would let the `glyph:` on the entry
+        // above vouch for a field called `suffix:`, which is how a renamed
+        // field once rendered `undefined` with every test still green.
+        const key = /([\w$]+)\s*:\s*$/.exec(s.slice(Math.max(0, i - 60), i));
+        // Otherwise: six lines is the reach from `return "🥉"` back up to the
         // `getRankEmoji` that gives it its name.
-        const named = ICON_NAME.test(s.slice(0, i).split("\n").slice(-6).join("\n"));
+        const named = key
+          ? ICON_NAME.test(key[1])
+          : ICON_NAME.test(s.slice(0, i).split("\n").slice(-6).join("\n"));
         sites.push({ where: at(i), kind: "data", text: lit.slice(0, 40), ok: inHidden() || named });
       }
       i = end;
@@ -215,7 +235,7 @@ test("every place an icon is rendered from data is hidden too", () => {
   assert.deepEqual(failures("render"), []);
 });
 
-test("the three glyphs that carried meaning have words beside them", () => {
+test("the glyphs that carried meaning have words beside them", () => {
   // Hiding these three would have deleted information rather than noise, so
   // each got a translated `sr-only` equivalent instead. If someone hides the
   // glyph and drops the text, the tests above stay green and the meaning is
@@ -229,6 +249,10 @@ test("the three glyphs that carried meaning have words beside them", () => {
   // 🔒 was the only difference between a locked achievement and an earned one.
   has("app/dashboard/page.tsx", "common.locked");
   has("app/profile/page.tsx", "common.locked");
+  // ✕ and a red tint were the whole of "this quiz answer is the wrong one" in
+  // the landing page's demo card. It borrows the quiz's own word rather than
+  // spending a tenth translation of "Incorrect".
+  has("app/landing-page.tsx", "quiz.answerWrong");
 });
 
 test("the tutor's collapse toggle says what it does", () => {
@@ -242,4 +266,25 @@ test("the tutor's collapse toggle says what it does", () => {
   assert.match(open, /aria-label=\{collapsed \? t\("tutor\.expand"\) : t\("tutor\.collapse"\)\}/);
   // Collapsed or not is state, not a second label.
   assert.match(open, /aria-expanded=\{!collapsed\}/);
+});
+
+test("no verdict mark is baked into a translated string", () => {
+  // These are the ones the dictionary exemption above must not cover. An emoji
+  // in a sentence has nowhere to go — but every tick in here was a prefix or a
+  // suffix on a short label ("✕ Clear", "✓ Pro", "review scheduled ✓"), and a
+  // prefix has somewhere to go: out of the string and into a hidden span in the
+  // markup, where it draws the same pixels and says nothing.
+  //
+  // Leaving one here is worse than the emoji case, because it multiplies: the
+  // glyph has to be re-typed into all nine translations, and a translator who
+  // drops it, doubles it, or moves it to the other side of a right-to-left
+  // sentence changes what the screen looks like.
+  const offenders: string[] = [];
+  for (const [rel, raw] of sources()) {
+    if (!rel.startsWith("lib/i18n/dictionaries/")) continue;
+    for (const line of raw.split("\n")) {
+      if (VERDICT.test(line)) offenders.push(`${rel}  ${line.trim().slice(0, 70)}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
 });

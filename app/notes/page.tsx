@@ -473,7 +473,7 @@ export default function LiveNotesPage() {
                 <button onClick={reset}
                   className="rounded-full px-5 py-3.5 text-sm font-medium transition"
                   style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                  {t("notes.clear")}
+                  <span aria-hidden>✕</span> {t("notes.clear")}
                 </button>
               </div>
             )}
@@ -487,7 +487,7 @@ export default function LiveNotesPage() {
               <div>
                 <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
                 {saved && (
-                  <p className="text-sm mt-1" style={{ color: S.primary }}>{t("notes.savedToLibrary")}</p>
+                  <p className="text-sm mt-1" style={{ color: S.primary }}><span aria-hidden>✓</span> {t("notes.savedToLibrary")}</p>
                 )}
               </div>
               <div className="flex gap-2">

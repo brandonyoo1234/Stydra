@@ -8,7 +8,7 @@ const EMAIL = "brandonyoo3147@gmail.com";
 // render these are /terms and /privacy, whose bodies are untranslated legal
 // text. One Spanish word in the middle of an English contract would read
 // stranger than the English one does.
-const OK = "✓ Copied!";
+const OK = "Copied!";
 const FAILED = "Select and copy — press Ctrl/Cmd+C";
 
 // For pages that render their body as an HTML string (dangerouslySetInnerHTML),
@@ -19,7 +19,7 @@ export function CopyEmailDelegate() {
     // What each button said before we started swapping its label, plus the
     // timer that will put it back. Without this the label was read straight
     // off the element on every click — so a second click inside the two-second
-    // window captured "✓ Copied!" as the original, and its later timer wrote
+    // window captured "Copied!" as the original, and its later timer wrote
     // that back for good. The contact address on the page became the word
     // "Copied" until a reload, and on /privacy that address is the only route
     // to a refund or a data request. Clicking twice at a button that gave no
