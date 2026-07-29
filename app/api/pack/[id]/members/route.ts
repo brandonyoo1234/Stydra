@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { adminClient } from "@/lib/supabase-admin";
+import { packIdFrom } from "@/lib/pack-id";
 import {
   deleteMember,
   mayRemoveMember,
@@ -30,14 +31,6 @@ import {
 
 const BAD_ID = () =>
   NextResponse.json({ error: "Unknown pack", code: "bad_request" }, { status: 400 });
-
-/** The pack id from the path, or null when it isn't one. */
-function packIdFrom(raw: string): number | null {
-  // Number() rather than parseInt(): parseInt("12abc") is 12, and a route that
-  // quietly reinterprets its own path is a route that can be aimed.
-  const id = Number(raw);
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
 
 export async function GET(
   req: Request,

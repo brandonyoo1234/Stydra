@@ -18,6 +18,7 @@ import { quizResult, bandKey } from "@/lib/quiz-progress";
 
 
 import type { QuizQuestion as Question } from "@/lib/quiz-shape";
+import { packIdFrom } from "@/lib/pack-id";
 
 type Pack = {
   id: number;
@@ -35,6 +36,8 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
 }
 
 function QuizScreen({ id }: { id: string }) {
+  // Same parse as the pack screen, from the same place — see lib/pack-id.ts.
+  const packId = packIdFrom(id);
   const { locale, t } = useI18n();
   const [pack, setPack] = useState<Pack | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -62,11 +65,18 @@ function QuizScreen({ id }: { id: string }) {
 
   useEffect(() => {
     async function loadPack() {
+      // Not a pack id, so not a quiz. Asking Postgres anyway gets 22P02, which
+      // isReadFailure reads as our outage — so this screen offered Retry over a
+      // URL no retry can fix, when "not found" was the true answer all along.
+      if (packId === null) {
+        setLoading(false);
+        return;
+      }
       const [{ data, error }, { data: userData }] = await Promise.all([
         // Exactly the Pack type above. "*" also pulled study_guide and
         // key_concepts — the two largest columns on the row — and the quiz is
         // built from the flashcards alone.
-        supabase.from("packs").select("id, title, flashcards").eq("id", id).single(),
+        supabase.from("packs").select("id, title, flashcards").eq("id", packId).single(),
         // This screen has to know whose session this is, because it logs the
         // study day itself now. /upload links straight here, skipping the pack
         // screen that used to be the only thing logging it.
@@ -93,7 +103,7 @@ function QuizScreen({ id }: { id: string }) {
       setLoadFailed(true);
       setLoading(false);
     });
-  }, [id, reloadKey]);
+  }, [packId, reloadKey]);
 
   // One at a time — see lib/single-flight.ts. `generating` disables the start
   // button a render after the click, which a double-tap fits through.

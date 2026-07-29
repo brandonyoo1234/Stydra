@@ -25,6 +25,7 @@ import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export"
 import { replaceInvite, revokeInvites } from "@/lib/pack-invite";
 import { parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
+import { packIdFrom } from "@/lib/pack-id";
 import { copyText, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import {
@@ -599,7 +600,7 @@ function StudyPlanText({ plan }: { plan: string }) {
  * than redrawing as though the pack were empty, which for this screen would
  * read as "everyone left".
  */
-async function fetchMembers(packId: string): Promise<PackMember[] | null> {
+async function fetchMembers(packId: number): Promise<PackMember[] | null> {
   try {
     const result = await readApi<{ members: unknown }>(
       await fetchWithDeadline(`/api/pack/${packId}/members`, { headers: await getAuthHeaders() }),
@@ -618,7 +619,7 @@ async function fetchMembers(packId: string): Promise<PackMember[] | null> {
  * — see lib/pack-delete.ts. The browser could delete the `packs` row and
  * nothing else, which is the one outcome worse than not deleting it at all.
  */
-async function requestPackDeletion(packId: string) {
+async function requestPackDeletion(packId: number) {
   return readApi<{ removed: number }>(
     await fetchWithDeadline(`/api/pack/${packId}`, {
       method: "DELETE",
@@ -628,7 +629,7 @@ async function requestPackDeletion(packId: string) {
 }
 
 /** One membership, deleted. The same request for "remove them" and "I'm out". */
-async function requestRemoval(packId: string, memberId: string) {
+async function requestRemoval(packId: number, memberId: string) {
   return readApi<{ removed: number }>(
     await fetchWithDeadline(`/api/pack/${packId}/members`, {
       method: "DELETE",
@@ -644,6 +645,12 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 }
 
 function PackScreen({ id }: { id: string }) {
+  // The path segment is a string; a pack id is an integer. One parse, here, and
+  // every read below asks the same question of it — see lib/pack-id.ts. The
+  // writes don't even ask: they go through the primary key of the row that was
+  // actually read, so there is no second interpretation for them to disagree
+  // with.
+  const packId = packIdFrom(id);
   const { locale, t } = useI18n();
   const [pack, setPack] = useState<Pack | null>(null);
   const [loading, setLoading] = useState(true);
@@ -737,7 +744,7 @@ function PackScreen({ id }: { id: string }) {
           new URLSearchParams(window.location.search).has("mock")) {
         const { DEMO_PACK } = await import("@/lib/demo-pack");
         setPack({
-          id: Number(id) || 0, title: DEMO_PACK.title, user_id: "mock", share_id: null,
+          id: packId ?? 0, title: DEMO_PACK.title, user_id: "mock", share_id: null,
           study_guide: DEMO_PACK.study_guide, key_concepts: DEMO_PACK.key_concepts,
           flashcards: DEMO_PACK.flashcards,
         });
@@ -750,13 +757,24 @@ function PackScreen({ id }: { id: string }) {
         return;
       }
 
+      // A segment that is not an id is not a pack, and asking anyway is how
+      // this screen answered "undefined" — which any of the eighteen places
+      // that build a /pack/${…} link can produce — with the wrong sentence.
+      // Postgres rejects 'undefined'::int with 22P02, which is not PGRST116,
+      // so isReadFailure calls it ours and the student gets "something went
+      // wrong" over a Retry button that will fail identically every time.
+      if (packId === null) {
+        setLoading(false);
+        return;
+      }
+
       const { data, error: packError } = await supabase
         .from("packs")
         // user_id is named because ownership is decided from it below. It was
         // already in this row under "*", and the page fetched the same row a
         // second time to read it — two round-trips for one answer.
         .select("id, title, study_guide, key_concepts, flashcards, share_id, user_id")
-        .eq("id", id)
+        .eq("id", packId)
         .single();
       // PGRST116 is "no rows" — the pack really is gone, and "not found" is
       // the honest answer. Every other error is ours: a timeout, a dropped
@@ -799,12 +817,12 @@ function PackScreen({ id }: { id: string }) {
         const [progressRes, examRes] = await Promise.all([
           supabase.from("card_progress")
             .select("card_index, ease, review_count, next_review")
-            .eq("user_id", userData.user.id).eq("pack_id", id),
+            .eq("user_id", userData.user.id).eq("pack_id", packId),
           // Not .single(). PostgREST answers that with PGRST116 for "more than
           // one row" as well as for "no rows", so a pack that ended up with two
           // exam-date rows read as having none — the countdown and the study
           // plan both vanished from the pack whose date was actually set.
-          supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", id),
+          supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", packId),
         ]);
 
         setCardProgress(progressRes.data ?? []);
@@ -818,7 +836,7 @@ function PackScreen({ id }: { id: string }) {
       // After the screen is up, not before it: the member list is what the
       // invite panel is built on, and nothing above the fold waits on it.
       if (mine) {
-        const list = await fetchMembers(id);
+        const list = await fetchMembers(packId);
         if (list) setMembers(list);
       }
     }
@@ -830,11 +848,11 @@ function PackScreen({ id }: { id: string }) {
       setLoadFailed(true);
       setLoading(false);
     });
-  }, [id, reloadKey]);
+  }, [packId, reloadKey]);
 
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: "easy" | "medium" | "hard") {
-    if (!userId) return;
+    if (!userId || !pack) return;
     const existing = cardProgress.find((p) => p.card_index === cardIndex);
     const { reviewCount, nextReview } = gradeCard(ease, existing?.review_count ?? 0);
 
@@ -848,7 +866,7 @@ function PackScreen({ id }: { id: string }) {
     // but no longer decides INSERT versus UPDATE. `saveCardRating` settles that
     // against the database instead of against this page's snapshot of it.
     const { error } = await saveCardRating(supabase, {
-      userId, packId: parseInt(id), cardIndex, ease, reviewCount, nextReview,
+      userId, packId: pack.id, cardIndex, ease, reviewCount, nextReview,
     });
     if (error) setWriteError(t("pack.progressNotSaved"));
 
@@ -868,13 +886,13 @@ function PackScreen({ id }: { id: string }) {
 
   // ── Exam date (set from pack page) ──────────────────────────────
   async function saveExamDateHere() {
-    if (!examInputHere || !userId) return;
+    if (!examInputHere || !userId || !pack) return;
     // Check-then-insert on a table with no unique constraint: two tabs, or a
     // stale `examDate` in this one, and the user ends up with two rows. The
     // read above is .single(), which PostgREST fails the same way for two rows
     // as for none — so the date they just set reads back as never set, and the
     // countdown and study plan both vanish.
-    const { error } = await saveExamDate(supabase, userId, parseInt(id), examInputHere);
+    const { error } = await saveExamDate(supabase, userId, pack.id, examInputHere);
     if (error) {
       // The countdown and the study plan both read this date, so showing it as
       // set when it wasn't stored means both quietly disappear on reload.
@@ -937,7 +955,7 @@ function PackScreen({ id }: { id: string }) {
     // Nothing to scope the write to. Only the owner can reach this button, and
     // the owner is signed in, so this is unreachable — but an unscoped save is
     // not the fallback for an unreadable session.
-    if (!userId) { setWriteError(t("pack.saveFailed")); return; }
+    if (!userId || !pack) { setWriteError(t("pack.saveFailed")); return; }
     setSaving(true);
     setWriteError(null);
     try {
@@ -957,7 +975,7 @@ function PackScreen({ id }: { id: string }) {
       // offered — and it turns "we hope the database refuses" into a refusal.
       const result = await supabase.from("packs")
         .update({ title, study_guide: studyGuide, key_concepts: keyConcepts, flashcards })
-        .eq("id", id)
+        .eq("id", pack.id)
         .eq("user_id", userId)
         .select("id");
       if (wroteNothing(result)) {
@@ -1029,13 +1047,13 @@ function PackScreen({ id }: { id: string }) {
   }
 
   async function generateInviteLink() {
-    if (!userId) return;
+    if (!userId || !pack) return;
     setInviteLoading(true);
     setWriteError(null);
     try {
       // Replace, not add. The button beside this one says "New link", and it
       // used to mean "another link" — see lib/pack-invite.ts.
-      const result = await replaceInvite(supabase, parseInt(id), userId);
+      const result = await replaceInvite(supabase, pack.id, userId);
       // No token means no invite. Without the else the button just stopped
       // spinning and produced nothing, which reads as a dead button.
       if (result.ok) {
@@ -1066,11 +1084,11 @@ function PackScreen({ id }: { id: string }) {
    * works is the answer nobody checks again.
    */
   async function revokeInviteLink() {
-    if (!userId) return;
+    if (!userId || !pack) return;
     setRevoking(true);
     setWriteError(null);
     try {
-      const { ok, removed } = await revokeInvites(supabase, parseInt(id), userId);
+      const { ok, removed } = await revokeInvites(supabase, pack.id, userId);
       if (!ok || removed === 0) {
         setWriteError(t("pack.revokeInviteFailed"));
         return;
@@ -1091,10 +1109,11 @@ function PackScreen({ id }: { id: string }) {
    * sentence has to be true.
    */
   async function removeMember(memberId: string) {
+    if (!pack) return;
     setRemovingId(memberId);
     setWriteError(null);
     try {
-      const result = await requestRemoval(id, memberId);
+      const result = await requestRemoval(pack.id, memberId);
       if (!result.ok) {
         setWriteError(apiErrorMessage(result, t, "pack.removeMemberFailed"));
         return;
@@ -1119,11 +1138,11 @@ function PackScreen({ id }: { id: string }) {
    * a reload.
    */
   async function leavePack() {
-    if (!userId) return;
+    if (!userId || !pack) return;
     setLeaving(true);
     setWriteError(null);
     try {
-      const result = await requestRemoval(id, userId);
+      const result = await requestRemoval(pack.id, userId);
       if (!result.ok) {
         setWriteError(apiErrorMessage(result, t, "pack.leaveFailed"));
         return;
@@ -1146,10 +1165,11 @@ function PackScreen({ id }: { id: string }) {
    * ends up pressing delete three times and never trusting that it worked.
    */
   async function deleteThisPack() {
+    if (!pack) return;
     setDeletingPack(true);
     setWriteError(null);
     try {
-      const result = await requestPackDeletion(id);
+      const result = await requestPackDeletion(pack.id);
       if (!result.ok) {
         setWriteError(apiErrorMessage(result, t, "pack.deletePackFailed"));
         return;

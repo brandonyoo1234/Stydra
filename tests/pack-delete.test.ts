@@ -261,10 +261,13 @@ test("the route makes the caller prove who they are before it deletes anything",
 });
 
 test("the route refuses a pack id that isn't one", () => {
-  // parseInt("12abc") is 12; a route that quietly reinterprets its own path is
-  // a route that can be aimed somewhere the caller didn't name.
-  assert.match(ROUTE, /Number\(raw\)/);
-  assert.match(ROUTE, /Number\.isSafeInteger\(id\) && id > 0/);
+  // The rule itself — parseInt("12abc") is 12, so a route that quietly
+  // reinterprets its own path is a route that can be aimed — now lives in
+  // lib/pack-id.ts and is tested there, because this route had a copy, the
+  // members route had an identical copy, and the pack screen had something
+  // else. What this test still owns is that the route asks, and refuses.
+  assert.match(ROUTE, /packIdFrom\(\(await params\)\.id\)/);
+  assert.match(ROUTE, /if \(packId === null\) return BAD_ID\(\)/);
 });
 
 test("the route answers a stranger differently from a database it couldn't reach", () => {
@@ -318,7 +321,7 @@ test("deleting waits for the server before sending the student away", () => {
   // error banner explaining why is on a screen nobody is looking at any more.
   assert.match(
     PAGE,
-    /requestPackDeletion\(id\);\s*if \(!result\.ok\) \{[^}]*\breturn;\s*\}\s*window\.location\.href = "\/dashboard";/,
+    /requestPackDeletion\(pack\.id\);\s*if \(!result\.ok\) \{[^}]*\breturn;\s*\}\s*window\.location\.href = "\/dashboard";/,
   );
 });
 

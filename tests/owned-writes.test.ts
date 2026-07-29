@@ -179,7 +179,10 @@ test("an id spliced into a filter string is checked before it goes in", () => {
 test("the study screen won't save a pack without knowing who is saving it", () => {
   const fn = body(src("app/pack/[id]/page.tsx"), "saveEdits");
   assert.match(fn, /\.eq\("user_id", userId\)/, "the save is aimed by pack id alone");
-  assert.match(fn, /if \(!userId\) \{ setWriteError/, "a save with no user falls through to an unscoped write");
+  // `!pack` joins it because the save now filters on pack.id — the primary key
+  // of the row this screen actually read — rather than on a second parse of
+  // the URL. See lib/pack-id.ts.
+  assert.match(fn, /if \(!userId \|\| !pack\) \{ setWriteError/, "a save with no user falls through to an unscoped write");
   // Silence is the wrong refusal here: this screen has a Save button and the
   // student is watching it. See the same function's own comment about staying
   // in edit mode — losing the write and the message loses the work.
