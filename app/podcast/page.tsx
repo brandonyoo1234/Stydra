@@ -16,6 +16,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
 import { readProfile } from "@/lib/profile";
+import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceConcepts, coerceSteps, coerceStoredCards } from "@/lib/pack-shape";
 
@@ -96,8 +97,18 @@ export default function PodcastPage() {
 
   useEffect(() => {
     async function load() {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Signed out is the gate's job. A session read that *failed* is not that,
+      // and it left `plan` null — the PlanUnknown branch below, whose loading
+      // text then ran forever. Same flag as a failed plan read: we couldn't
+      // find out, here is a retry.
+      if (!userData.user) {
+        if (isSessionOutage(userError)) {
+          console.error("[podcast] couldn't read the session:", userError);
+          setPlanFailed(true);
+        }
+        return;
+      }
 
       setUserId(userData.user.id);
       // Both columns in one read. `plan` is in the list because readProfile

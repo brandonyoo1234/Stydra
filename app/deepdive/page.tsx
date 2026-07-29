@@ -12,6 +12,7 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
+import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -73,10 +74,21 @@ export default function DeepDivePage() {
 
   useEffect(() => {
     async function load() {
-      const { data: userData } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await supabase.auth.getUser();
       // Signed out is handled once, globally, by the gate in app/loading-wrapper
-      // .tsx — this route is in PROTECTED_ROUTES and gets sent to /auth.
-      if (!userData.user) return;
+      // .tsx — this route is in PROTECTED_ROUTES and gets sent to /auth. A
+      // session read that *failed* is not that, and it left `plan` null, which
+      // is the PlanUnknown branch below: its loading text ran forever. Same
+      // flag as a failed plan read, because it is the same sentence — we
+      // couldn't find out, here is a retry.
+      if (!userData.user) {
+        if (isSessionOutage(userError)) {
+          console.error("[deepdive] couldn't read the session:", userError);
+          setPlanFailed(true);
+        }
+        setLoadingPacks(false);
+        return;
+      }
       setUserId(userData.user.id);
 
       // Null is "the read failed", not "this account is free" — and this

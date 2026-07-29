@@ -19,6 +19,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 import { needsSession } from "@/lib/protected-routes";
+import { isSessionOutage } from "@/lib/supabase-errors";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 
 // ---------------------------------------------------------------------------
@@ -314,8 +315,18 @@ function useAITutor() {
   useEffect(() => {
     async function loadPacks() {
       const supabase = await loadSupabase();
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Signed out means no tutor at all, and the gate has already sent them
+      // to /auth. A session read that *failed* is the failure #101 was about:
+      // the tutor came up with an empty pack list and answered anyway, knowing
+      // none of the student's material and saying nothing about it.
+      if (!userData.user) {
+        if (isSessionOutage(userError)) {
+          console.error("[tutor] couldn't read the session:", userError);
+          setPacksFailed(true);
+        }
+        return;
+      }
       // Belt and braces with LoadingWrapper's mount gate: a tutor that has read
       // your packs is the Pro pitch, and this is the request that would put a
       // free account's whole library into a paid prompt. Cheap to check here,

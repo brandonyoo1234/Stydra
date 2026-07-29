@@ -12,6 +12,7 @@ import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useSingleFlight } from "@/lib/single-flight";
 import { isUuid } from "@/lib/uuid";
+import { isSessionOutage } from "@/lib/supabase-errors";
 import { planFriendRequest } from "@/lib/friend-request";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
@@ -44,11 +45,24 @@ export default function FriendsPage() {
   // you, and it hides invitations you're expected to answer.
   const [loadFailed, setLoadFailed] = useState(false);
   const [tab, setTab] = useState<"friends" | "requests" | "search">("friends");
+  // Bumped by Retry to re-run the loader. Deliberately a dependency rather than
+  // a hoisted useCallback: the compiler's set-state-in-effect rule trips on the
+  // latter, same as on the other screens with a Retry.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function load() {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Signed out is the gate's job; a failed read is this screen's. Returning
+      // here with `loading` still true left the screen spinning for good.
+      if (!userData.user) {
+        if (isSessionOutage(userError)) {
+          console.error("[friends] couldn't read the session:", userError);
+          setLoadFailed(true);
+        }
+        setLoading(false);
+        return;
+      }
       setUserId(userData.user.id);
 
       await loadFriends(userData.user.id);
@@ -62,7 +76,20 @@ export default function FriendsPage() {
       setLoadFailed(true);
       setLoading(false);
     });
-  }, []);
+  }, [reloadKey]);
+
+  /**
+   * Retry re-runs the whole loader, session read included. It used to be
+   * `if (userId) void loadFriends(userId)`, which did nothing at all in the one
+   * state that puts this button on screen after a failed session read: `userId`
+   * is null then, so the guard swallowed the click and the screen stayed as it
+   * was, looking like a button that does not work.
+   */
+  function retry() {
+    setLoadFailed(false);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  }
 
   async function loadFriends(uid: string) {
     // Only the four columns this page reads, like every other list read here.
@@ -313,7 +340,7 @@ export default function FriendsPage() {
         <h1 className="text-3xl font-semibold tracking-tight">{t("friends.title")}</h1>
         <p className="mt-2" style={{ color: S.muted }}>{t("friends.subtitle")}</p>
 
-        {loadFailed && <LoadFailed onRetry={() => { if (userId) void loadFriends(userId); }} />}
+        {loadFailed && <LoadFailed onRetry={retry} />}
 
         {actionError && (
           <p role="alert" className="mt-4 rounded-2xl px-4 py-3 text-sm" style={{

@@ -2,6 +2,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/paged";
+import { isSessionOutage } from "@/lib/supabase-errors";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
@@ -32,8 +33,15 @@ export default function WeakSpotsPage() {
 
   useEffect(() => {
     async function load() {
-      const { data: userData } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // The spinner did clear here, but on a failed session read the screen
+      // then said the student has no weak spots — congratulating them on an
+      // outage. Signed out is the gate's job and still says nothing.
       if (!userData.user) {
+        if (isSessionOutage(userError)) {
+          console.error("[weak-spots] couldn't read the session:", userError);
+          setLoadFailed(true);
+        }
         setLoading(false);
         return;
       }

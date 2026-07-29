@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
 import { fetchAllRows } from "@/lib/paged";
+import { isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { localDateKey, streakFromDays } from "@/lib/dates";
 import { buildReviewQueue } from "@/lib/review-queue";
@@ -129,14 +130,10 @@ export default function Dashboard() {
         // Used to return with `loading` still true, so a session read that
         // failed left the dashboard spinning forever with no way out. The
         // signed-out case is handled by the redirect in the layout; this is
-        // the failure case, and it needs to say something.
-        // Not every error here is a failure: supabase-js answers "this browser
-        // has no session" with an AuthSessionMissingError, which is the normal
-        // signed-out case and is already handled by the layout's redirect.
-        // Treating it as an outage flashed "couldn't load your dashboard" at
-        // every signed-out visitor on the way to the sign-in page. A dropped
-        // connection is a different error, and still worth saying out loud.
-        if (userError && userError.name !== "AuthSessionMissingError") {
+        // the failure case, and it needs to say something. Telling the two
+        // apart is isSessionOutage's whole job — this screen was where the
+        // distinction was first worked out, and now nine others share it.
+        if (isSessionOutage(userError)) {
           console.error("[dashboard] couldn't read the session:", userError);
           setLoadError("loadFailed");
         }

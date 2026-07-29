@@ -11,6 +11,7 @@ import { formatNumber } from "@/lib/i18n";
 import { readApi } from "@/lib/api-response";
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { readProfiles } from "@/lib/profile";
+import { isSessionOutage } from "@/lib/supabase-errors";
 import { levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 import type { Standing } from "@/lib/leaderboard";
 
@@ -38,8 +39,17 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     async function loadBoard() {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Signed out is the gate's job; a failed read is this screen's. Returning
+      // here with `loading` still true left the board spinning for good.
+      if (!userData.user) {
+        if (isSessionOutage(userError)) {
+          console.error("[leaderboard] couldn't read the session:", userError);
+          setLoadFailed(true);
+        }
+        setLoading(false);
+        return;
+      }
       const myId = userData.user.id;
 
       // The scores come from the server. They can't come from here: a pack is

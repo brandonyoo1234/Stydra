@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { coerceStoredPacks } from "@/lib/pack-shape";
+import { isSessionOutage } from "@/lib/supabase-errors";
 
 /**
  * Which pack to be quizzed on.
@@ -41,11 +42,16 @@ export default function QuizPickerPage() {
 
   useEffect(() => {
     async function load() {
-      const { data: userData } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await supabase.auth.getUser();
       // Signed out is handled once, globally, by the gate in
       // app/loading-wrapper.tsx — this route is in PROTECTED_ROUTES and gets
-      // sent to /auth with a redirect back here.
+      // sent to /auth with a redirect back here. A session read that *failed*
+      // is not that: it used to leave the picker reporting an empty library.
       if (!userData.user) {
+        if (isSessionOutage(userError)) {
+          console.error("[quiz] couldn't read the session:", userError);
+          setLoadFailed(true);
+        }
         setLoading(false);
         return;
       }

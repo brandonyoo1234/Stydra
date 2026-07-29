@@ -9,6 +9,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { formatDate, formatNumber } from "@/lib/i18n";
 import { coerceStoredPacks } from "@/lib/pack-shape";
+import { isSessionOutage } from "@/lib/supabase-errors";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 
 type Pack = {
@@ -59,8 +60,19 @@ export default function KnowledgePage() {
 
   useEffect(() => {
     async function load() {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Being signed out is handled once, globally, by the gate in
+      // app/loading-wrapper.tsx. A session read that *failed* is not that, and
+      // this used to return with `loading` still true — leaving the screen on
+      // its spinner for good with nothing to press.
+      if (!userData.user) {
+        if (isSessionOutage(userError)) {
+          console.error("[knowledge] couldn't read the session:", userError);
+          setLoadFailed(true);
+        }
+        setLoading(false);
+        return;
+      }
       const { data, error } = await supabase
         // Only what this page reads — study_guide and key_concepts are the
         // biggest fields on the row and neither is rendered here.

@@ -18,6 +18,7 @@ import { storedCardCount } from "@/lib/pack-shape";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
+import { isSessionOutage } from "@/lib/supabase-errors";
 import { useSingleFlight } from "@/lib/single-flight";
 import { type FieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
@@ -59,8 +60,17 @@ export default function ProfilePage() {
 
   useEffect(() => {
     async function load() {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Signed out is the gate's job; a failed read is this screen's. Returning
+      // here with `loading` still true left the screen spinning for good.
+      if (!userData.user) {
+        if (isSessionOutage(userError)) {
+          console.error("[profile] couldn't read the session:", userError);
+          setLoadFailed(true);
+        }
+        setLoading(false);
+        return;
+      }
       const uid = userData.user.id;
       setEmail(userData.user.email ?? "");
       setUserId(uid);

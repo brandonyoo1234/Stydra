@@ -36,3 +36,33 @@ export function isMissingRow(error: CodedError): boolean {
 export function isReadFailure(error: CodedError): boolean {
   return Boolean(error) && !isMissingRow(error);
 }
+
+/**
+ * supabase-js's error name when the browser simply holds no session.
+ *
+ * `auth.getUser()` is the same trap one level up: it answers "no user" both
+ * when nobody is signed in and when it couldn't reach the auth server, and
+ * puts both in `error`. Being signed out is already handled once, globally —
+ * every route in PROTECTED_ROUTES is sent to /auth by the gate in
+ * app/loading-wrapper.tsx — so a screen that treats it as an outage flashes
+ * "couldn't load" at every signed-out visitor on the way to the sign-in page.
+ */
+export const NO_SESSION = "AuthSessionMissingError";
+
+/** The shape supabase-js auth errors share. */
+type NamedError = { name?: string } | null | undefined;
+
+/**
+ * "We couldn't tell whether you're signed in" — a dropped connection or a
+ * timeout, not an answer.
+ *
+ * The gate asks `getSession()`, which reads storage and never fails this way,
+ * so a screen whose own `getUser()` failed is a screen the gate is perfectly
+ * happy to leave mounted. Returning from the loader there with `loading` still
+ * true leaves it on its spinner for good, with nothing to press: the failure
+ * this app has now shipped four times. See app/dashboard/page.tsx, which was
+ * the first screen to tell the two apart.
+ */
+export function isSessionOutage(error: NamedError): boolean {
+  return Boolean(error) && error?.name !== NO_SESSION;
+}
