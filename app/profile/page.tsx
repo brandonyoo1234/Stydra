@@ -14,7 +14,9 @@ import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n";
-import { storedCardCount } from "@/lib/pack-shape";
+import { coerceStoredPacks } from "@/lib/pack-shape";
+import { fetchAllRows } from "@/lib/paged";
+import { flattenCards, ratedCardsByPack } from "@/lib/review-queue";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
@@ -116,18 +118,19 @@ export default function ProfilePage() {
 
       }
 
-      // This only counts packs and sums card counts, so it asks for the one
-      // column it measures rather than every pack in full.
-      const { data: packsData, error: packsError } = await supabase.from("packs").select("flashcards").eq("user_id", uid);
+      // Two columns rather than every pack in full: the count of packs, the
+      // cards inside them, and — since the mastery count below is per card and
+      // therefore per deck — the id to group those cards by.
+      const { data: packsData, error: packsError } = await supabase.from("packs").select("id, flashcards").eq("user_id", uid);
       if (packsError) {
         console.error("[profile] couldn't load the packs:", packsError);
         setLoadFailed(true);
         setLoading(false);
         return;
       }
-      const packList = packsData ?? [];
+      const packList = coerceStoredPacks(packsData);
       setPacks(packList.length);
-      const cards = packList.reduce((acc: number, p: { flashcards: unknown }) => acc + storedCardCount(p.flashcards), 0);
+      const cards = packList.reduce((acc, p) => acc + p.flashcards.length, 0);
       setTotalCards(cards);
       setXp(xpFromCards(cards));
 
@@ -136,18 +139,64 @@ export default function ProfilePage() {
       // built; the one thing it must not do is tell them it is gone.
       setStreak(await getStreak(supabase, uid));
 
-      // Mastery + collaboration for achievements
-      const [progressRes, membersRes] = await Promise.all([
-        // Counted server-side rather than by fetching the rows and measuring
-        // the array: this is a count, and a select would both ship the rows
-        // over the wire and stop at PostgREST's silent 1000-row cap — pinning
-        // "cards mastered" at 1000 for the users most proud of the number.
-        supabase.from("card_progress").select("id", { count: "exact", head: true })
-          .eq("user_id", uid).eq("ease", "easy"),
-        supabase.from("pack_members").select("id", { count: "exact", head: true }).eq("user_id", uid),
+      // Mastery + collaboration for achievements.
+      //
+      // Both used to be `count: "exact", head: true` — the number of rows in a
+      // table, which is not the number of the thing the badge is about. A
+      // mastered card is a card: `card_progress` has no unique index on (user,
+      // pack, card) yet, a deck regenerated shorter leaves rows pointing past
+      // its end, an edited-blank card keeps its rating, and a deleted pack
+      // leaves its ratings behind. A joined pack is a pack: `pack_members` has
+      // no unique constraint either — see lib/pack-members.ts, which de-dupes
+      // it for the same reason — and a membership outlives the pack it is in.
+      //
+      // The dashboard counts both as things, so before this the same account
+      // read "9/14 badges" here and "8/14" there, with `master_25` unlocked on
+      // one screen and locked on the other. These now go through the functions
+      // that screen goes through.
+      const [easyRes, membersRes] = await Promise.all([
+        // Paged, not capped: the reason this was a server-side count was
+        // PostgREST's silent 1000-row limit, which would have pinned "cards
+        // mastered" at 1000 for the students proudest of the number.
+        // `fetchAllRows` is what /weak-spots reads the same table with.
+        fetchAllRows<{ pack_id: number; card_index: number }>(() =>
+          supabase.from("card_progress")
+            .select("pack_id, card_index")
+            .eq("user_id", uid)
+            .eq("ease", "easy"), "id",
+        ),
+        supabase.from("pack_members").select("pack_id").eq("user_id", uid),
       ]);
-      setMastered(progressRes.count ?? 0);
-      setSharedJoined(membersRes.count ?? 0);
+
+      // `ease` is the server's word for it — the filter above — so the rows
+      // carry it back rather than being selected with it. One entry per card,
+      // every card one a deck still holds with both sides to ask with.
+      const easyRows = easyRes.rows.map((row) => ({ ...row, ease: "easy" as const }));
+      // `ratedCardsByPack` labels each card with its deck's title, and nothing
+      // on this screen renders a card. So the title is supplied for the length
+      // of the call rather than fetched — the same trade `scopeTo` makes with
+      // `pack_id` in lib/review-queue.ts, in the other direction.
+      const decks = packList.map((p) => ({ ...p, title: "" }));
+      setMastered(flattenCards(ratedCardsByPack(decks, easyRows, "easy")).length);
+
+      // A membership row names a pack; how many of those packs are left is a
+      // question only `packs` can answer. De-duplicated first so a repeated
+      // row can't widen the `in` list it is asked with.
+      const sharedIds = [...new Set((membersRes.data ?? []).map((m: { pack_id: number }) => m.pack_id))];
+      const joinedRes = sharedIds.length > 0
+        ? await supabase.from("packs").select("id", { count: "exact", head: true }).in("id", sharedIds)
+        : { count: 0, error: null };
+      setSharedJoined(joinedRes.count ?? 0);
+
+      // A badge is permanent once it unlocks, so a truncated or failed read
+      // has to say so rather than hand one out on a short count — and has to
+      // say so here, where the banner is, rather than by quietly showing a
+      // smaller number than the dashboard does.
+      if (!easyRes.complete || membersRes.error || joinedRes.error) {
+        console.error("[profile] couldn't count the achievements:",
+          easyRes.error ?? membersRes.error ?? joinedRes.error);
+        setLoadFailed(true);
+      }
 
       setLoading(false);
     }

@@ -151,7 +151,7 @@ export function coerceStoredPacks<T extends { flashcards?: unknown }>(
 /**
  * How many cards a stored pack has, without building them.
  *
- * For the screens that only count — a profile's total, a leaderboard's XP —
+ * For the screens that only count — a home screen's total, a leaderboard's XP —
  * where coercing every card of every pack of every friend is work nobody sees.
  * A row that isn't a list of cards has no cards, which is the honest answer;
  * `.length` on the raw column would have reported a stray string's characters.

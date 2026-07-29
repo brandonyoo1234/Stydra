@@ -28,8 +28,169 @@ import {
   unlockedCount,
   type AchievementStats,
 } from "../lib/achievements";
+import { block, closeParen, sources, src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const NONE: AchievementStats = { packs: 0, totalCards: 0, mastered: 0, streak: 0, xp: 0, sharedJoined: 0 };
+
+// ── The two screens that hand out a badge ──────────────────────────────────
+
+/**
+ * A badge is permanent once it unlocks, and two screens decide independently
+ * whether it has. They read different tables to do it, so nothing but a test
+ * keeps them agreeing — and for a long time they didn't. /profile sized both
+ * `mastered` and `sharedJoined` with `count: "exact"`, which is the number of
+ * rows in a table; the dashboard sized them as cards and as packs. So the same
+ * account read "9/14" here and "8/14" there, with the same 25-card badge lit on
+ * one screen and dark on the other, and the student had no way to tell which
+ * number was the real one.
+ *
+ * Rows are not the thing in either table. `card_progress` has no unique index
+ * on (user, pack, card) yet, and it keeps rows for cards a regenerated deck no
+ * longer has, for cards edited down to nothing, and for packs since deleted.
+ * `pack_members` has no unique constraint at all — lib/pack-members.ts de-dupes
+ * it on the one screen that lists members — and a membership outlives its pack.
+ *
+ * Found rather than listed. A written-down pair is a pair that goes stale the
+ * day a third screen shows a badge, and it goes stale by passing.
+ */
+const BADGE_SCREENS = sources()
+  .filter(([, code]) => /: AchievementStats = \{/.test(withoutComments(code)))
+  .map(([rel]) => rel)
+  .sort();
+
+test("the screens that hand out a badge are the two that are supposed to", () => {
+  assert.deepEqual(BADGE_SCREENS, ["app/dashboard/page.tsx", "app/profile/page.tsx"]);
+});
+
+test("both screens that hand out a badge fill in every stat a badge reads", () => {
+  const fields = Object.keys(NONE).sort();
+  for (const rel of BADGE_SCREENS) {
+    const literal = withoutComments(src(rel)).match(/: AchievementStats = \{([^}]*)\}/);
+    assert.ok(literal, `${rel}: builds an AchievementStats`);
+    const filled = literal[1]
+      .split(",").map((s) => s.trim()).filter(Boolean)
+      .map((s) => s.split(":")[0].trim()).sort();
+    assert.deepEqual(filled, fields, `${rel}: every field, spelled out where it is built`);
+  }
+});
+
+test("both of them count mastery the way the app counts cards", () => {
+  for (const rel of BADGE_SCREENS) {
+    const code = withoutComments(src(rel));
+    assert.match(code, /ratedCardsByPack\([^)]*"easy"\)/, `${rel}: through the shared function`);
+    assert.match(code, /flattenCards\(/, `${rel}: and counted as cards`);
+  }
+});
+
+/** A `count: "exact"` read of one of the two tables whose rows aren't the thing. */
+const ROW_COUNT = /from\("(card_progress|pack_members)"\)[\s\S]{0,240}?count: "exact"/;
+
+test("nothing sizes a card or a pack by counting rows in a table", () => {
+  // The read that made this necessary was defended as an optimisation, and it
+  // was one: a server-side count doesn't ship the rows and doesn't stop at
+  // PostgREST's silent 1000-row cap. `fetchAllRows` gives back both properties
+  // without answering a question about cards with a number about rows.
+  //
+  // A scan whose expected answer is "nothing" passes when it is narrowed until
+  // it can see nothing, so the reach is pinned from both sides before it runs:
+  // it must still recognise the two reads this task deleted, written as they
+  // were written, and it must not join a `from` to a `count` that belongs to
+  // some later read further down the file.
+  assert.match(
+    `supabase.from("card_progress").select("id", { count: "exact", head: true })\n` +
+      `  .eq("user_id", uid).eq("ease", "easy")`,
+    ROW_COUNT,
+    "the one-line form",
+  );
+  assert.match(
+    `const membersRes = await supabase\n` +
+      `  .from("pack_members")\n` +
+      `  .select("id", {\n` +
+      `    count: "exact",\n` +
+      `    head: true,\n` +
+      `  })\n`,
+    ROW_COUNT,
+    "and the form Prettier makes of it once the chain is long enough to wrap",
+  );
+  assert.doesNotMatch(
+    `supabase.from("card_progress").select("pack_id, card_index").eq("user_id", uid)\n` +
+      `const unrelated = "${"x".repeat(300)}";\n` +
+      `supabase.from("packs").select("id", { count: "exact", head: true })`,
+    ROW_COUNT,
+    "a `packs` count three hundred characters later is a different read",
+  );
+
+  const rowCounters = sources()
+    .filter(([, code]) => ROW_COUNT.test(withoutComments(code)))
+    .map(([rel]) => rel)
+    .sort();
+  assert.deepEqual(rowCounters, []);
+});
+
+/**
+ * The names a screen tests for `.complete` inside a branch that goes on to tell
+ * the student something didn't load.
+ *
+ * Not every `.complete` in the file: the dashboard reads one honestly on its own
+ * — `sessionsRes.complete ? streakFromDays(…) : null`, so a truncated read shows
+ * no streak rather than a short one — and that reading says nothing about the
+ * other four numbers off the same rows. Only a mention inside a guard that
+ * raises the banner counts, which is why the condition and the block it opens
+ * are walked rather than grepped.
+ */
+function guardedComplete(code: string): string[] {
+  const out = new Set<string>();
+  for (const m of code.matchAll(/\bif \(/g)) {
+    const end = closeParen(code, m.index + m[0].length - 1);
+    const open = code.indexOf("{", end);
+    if (open < 0 || code.slice(end, open).trim() !== "") continue;
+    if (!/set(?:LoadError|LoadFailed)\(/.test(block(code, open))) continue;
+    for (const c of code.slice(m.index, end).matchAll(/!(\w+)\.complete\b/g)) out.add(c[1]);
+  }
+  return [...out].sort();
+}
+
+test("the guard walk only counts a check the student is told about", () => {
+  // The walker's own fixture. Widened to a grep of the whole file it would give
+  // the same answer on today's two screens and a wrong one on the day either
+  // guard loses a read — a test that stops looking without ever going red.
+  const sample = [
+    `const streak = sessionsRes.complete ? days(sessionsRes.rows) : null;`,
+    `if (!progressRes.complete || examRes.error) {`,
+    `  console.error("[x] part of it didn't load:", progressRes.error);`,
+    `  setLoadError("loadIncomplete");`,
+    `}`,
+    `if (!quietRes.complete) {`,
+    `  scheduleRetry();`,
+    `}`,
+  ].join("\n");
+  assert.deepEqual(guardedComplete(sample), ["progressRes"]);
+});
+
+test("neither screen counts rows it never checked all arrived", () => {
+  // Paging hands back `rows` and `complete` together, and the second is the
+  // reason the first can be trusted: a truncated read is a smaller number, not
+  // a wrong-looking one, and a badge handed out on it never goes away again.
+  // So on these two screens every paged read that is read from is also one the
+  // banner is raised for — derived both ways round, because a guard naming a
+  // read nobody consumes is as stale as a read nobody guards.
+  for (const rel of BADGE_SCREENS) {
+    const code = withoutComments(src(rel));
+    const consumed = [...new Set([...code.matchAll(/\b(\w+)\.rows\b/g)].map((m) => m[1]))].sort();
+    assert.ok(consumed.length > 0, `${rel}: pages at least one read`);
+    assert.deepEqual(guardedComplete(code), consumed, `${rel}: every paged read it counts, it also checks`);
+  }
+});
+
+test("a joined pack is a pack that is still there", () => {
+  // `pack_members` answers "which packs did you join", and only `packs` can say
+  // how many of those are left. Counted there, over de-duplicated ids, which is
+  // the same set the dashboard renders its shared-pack list from.
+  const code = withoutComments(src("app/profile/page.tsx"));
+  assert.match(code, /const sharedIds = \[\.\.\.new Set\(/);
+  assert.match(code, /from\("packs"\)\.select\("id", \{ count: "exact", head: true \}\)\.in\("id", sharedIds\)/);
+});
 
 // ── Every badge has words to show ──────────────────────────────────────────
 
