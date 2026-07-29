@@ -26,6 +26,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { START, flipCard, rateCard, type SessionState } from "../lib/review-session";
 import { ratingKey } from "../lib/keyboard";
+import { tag, tagEnd } from "./source-scan";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -153,6 +154,54 @@ test("both study loops read the same keys", () => {
   for (const [name, src] of [["review", REVIEW], ["pack", PACK]] as const) {
     assert.match(src, /ratingKey\(e\)/, name);
     assert.doesNotMatch(src, /e\.key === "[123]"/, name);
+  }
+});
+
+test("the numeral on a rating button is a shortcut, not part of its name", () => {
+  // The 1, 2 and 3 are printed inside the buttons, which is how a mouse user
+  // ever learns the shortcut exists — but they were plain text in the button,
+  // so the accessible name was "Hard 1". A rating that sounds like it carries a
+  // value, on the only control a card is answered with, said three times per
+  // card for a whole session.
+  //
+  // The glyph is hidden from the name and the shortcut moves to
+  // aria-keyshortcuts, which is the attribute assistive tech reads *as* a
+  // shortcut rather than reciting as a word. Both loops, because they already
+  // share ratingKey and a student moves between them.
+  const RATINGS = [
+    ["hard", 1],
+    ["medium", 2],
+    ["easy", 3],
+  ] as const;
+  for (const [name, source, call] of [
+    ["review", REVIEW, "rate"],
+    ["pack", PACK, "handleRate"],
+  ] as const) {
+    for (const [rating, digit] of RATINGS) {
+      const at = source.indexOf(`${call}("${rating}")`);
+      assert.ok(at > 0, `${name}: no ${rating} button`);
+      const open = source.lastIndexOf("<button", at);
+      assert.match(
+        tag(source, open),
+        new RegExp(`aria-keyshortcuts="${digit}"`),
+        `${name}: ${rating} never says which key rates it`,
+      );
+      // Everything between the tags — the accessible name is built from this,
+      // and the numeral has to be excluded from it rather than absent.
+      const label = source.slice(tagEnd(source, open), source.indexOf("</button>", at));
+      assert.match(
+        label,
+        new RegExp(`aria-hidden>${digit}<`),
+        `${name}: the ${digit} on ${rating} is read out as part of "${rating}"`,
+      );
+      // And it is the only digit the label holds, so a second one can't creep
+      // back in outside the hidden span.
+      assert.equal(
+        label.replace(/<span[^>]*aria-hidden>\d<\/span>/, "").match(/\d/g)?.join("") ?? "",
+        "",
+        `${name}: ${rating} still spells a number into its label`,
+      );
+    }
   }
 });
 

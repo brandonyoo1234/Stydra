@@ -16,6 +16,10 @@
  * That is the difference between the product and a chatbot, and it is what the
  * Pro plan is for. It has to be visible when it's missing, and it has to be
  * retryable — the read happens once on mount and nothing else ever repeats it.
+ *
+ * "Visible" was doing too much work: the warning arrived as a red line where a
+ * grey one had been, with nothing said, in the header of a panel the student
+ * had just opened to type into. So it is announced too.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -82,6 +86,39 @@ test("the warning is a retry, not just a notice", () => {
   assert.match(src, /\}, \[packsKey\]\)/, "the effect must actually depend on the key");
   const buttons = src.match(/onClick=\{retryPacks\}/g) ?? [];
   assert.equal(buttons.length, 2, "both layouts");
+});
+
+test("the warning is said out loud, not just coloured red", () => {
+  // The tutor answering without the student's material is the one thing this
+  // header exists to say, and it swapped itself in silently: a red line where a
+  // grey one was, which is nothing at all to a student who isn't looking at the
+  // header of a panel they were about to type into.
+  const regions = [...code.matchAll(/<div role="status">/g)];
+  assert.equal(regions.length, 2, "the desktop sidebar and the mobile sheet");
+
+  for (const m of regions) {
+    // Mounted whether or not it has anything in it. `{packsFailed && <div
+    // role="status">…}` inserts a region with its text already inside, which is
+    // announced inconsistently across screen readers and reads in source
+    // exactly like the version that works.
+    const before = code.slice(code.lastIndexOf("\n", m.index), m.index);
+    assert.doesNotMatch(before, /&&/, "the region itself must not be conditional");
+    // And the message is what's conditional.
+    assert.match(
+      code.slice(m.index, m.index + 400),
+      /^<div role="status">\s*\{packsFailed && \(/,
+      "the region has to start empty and gain the warning",
+    );
+  }
+
+  // The success line stays outside it. A library that loaded is not news, and
+  // inside the region it would be read out on every page in the app.
+  const success = code.indexOf("tutor.packsLoaded");
+  assert.ok(success > 0, "the loaded-library line is still there");
+  assert.ok(
+    code.lastIndexOf("</div>", success) > code.lastIndexOf('<div role="status">', success),
+    "a loaded library must not be announced",
+  );
 });
 
 test("the warning does not read like an empty library", () => {

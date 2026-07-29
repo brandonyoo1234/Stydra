@@ -221,21 +221,26 @@ export function ReviewSession({
 
       {/* Rating. The numerals are keyboard shortcuts; `text-xs` is what makes
           them secondary. They also carried `opacity-60`, which put them under
-          3.7:1 in every theme — see tests/theme-contrast.test.ts. */}
+          3.7:1 in every theme — see tests/theme-contrast.test.ts.
+
+          Hidden from the label rather than removed: read out, they turned each
+          button into "Hard 1", and the shortcut they document belongs in
+          aria-keyshortcuts, which announces it without spelling it into the
+          name. Same as the pack screen's ratings. */}
       <div className="mt-6">
         {flipped ? (
           <div className="flex gap-3">
-            <button onClick={() => rate("hard")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
+            <button onClick={() => rate("hard")} aria-keyshortcuts="1" className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
               style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
-              {t("review.hard")} <span className="text-xs">1</span>
+              {t("review.hard")} <span className="text-xs" aria-hidden>1</span>
             </button>
-            <button onClick={() => rate("medium")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
+            <button onClick={() => rate("medium")} aria-keyshortcuts="2" className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
               style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>
-              {t("review.medium")} <span className="text-xs">2</span>
+              {t("review.medium")} <span className="text-xs" aria-hidden>2</span>
             </button>
-            <button onClick={() => rate("easy")} className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
+            <button onClick={() => rate("easy")} aria-keyshortcuts="3" className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-              {t("review.easy")} <span className="text-xs">3</span>
+              {t("review.easy")} <span className="text-xs" aria-hidden>3</span>
             </button>
           </div>
         ) : (

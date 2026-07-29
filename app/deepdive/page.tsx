@@ -48,6 +48,10 @@ export default function DeepDivePage() {
   // without this focus is on <body> when a dive that took a minute to write
   // finally lands. See lib/focus-on-arrival.ts.
   const articleRef = useFocusOnArrival<HTMLElement>(article !== null && !loading);
+  // And the way back. "Back to subjects" is inside the block it unmounts, so
+  // without this the student who pressed it is standing on <body>, at the top
+  // of a page whose middle just changed, with nothing said about it.
+  const subjectsRef = useFocusOnArrival<HTMLDivElement>(article === null && !loading);
   const [plan, setPlan] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
@@ -271,7 +275,7 @@ export default function DeepDivePage() {
         />
       ) : (
         <main id="main" tabIndex={-1} className="mx-auto max-w-4xl px-6 pb-24 pt-8">
-          <h1 className="text-3xl font-semibold tracking-tight">{t("deepdive.title")}</h1>
+          <h1 id="deepdive-title" className="text-3xl font-semibold tracking-tight">{t("deepdive.title")}</h1>
           <p className="mt-2" style={{ color: S.muted }}>
             {t("deepdive.subtitle")}
           </p>
@@ -307,7 +311,7 @@ export default function DeepDivePage() {
                 </div>
               )}
               {!article && !loading && (
-                <>
+                <div ref={subjectsRef} tabIndex={-1} aria-labelledby="deepdive-title">
                   <div className="mt-8 flex gap-2">
                     {(["explore", "saved"] as const).map((tabKey) => (
                       <button key={tabKey} onClick={() => setTab(tabKey)}
@@ -363,7 +367,7 @@ export default function DeepDivePage() {
                       ))}
                     </div>
                   )}
-                </>
+                </div>
               )}
 
               {loading && (

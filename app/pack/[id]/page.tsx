@@ -281,16 +281,22 @@ function StudyMode({
               // type is enough of a step down; the opacity took a 12px glyph on
               // a tinted pill to 2.2:1 and made the shortcut unreadable to
               // exactly the person who would use it.
+              //
+              // They are also not part of the label. Inside the button they
+              // were read as "Hard 1" — a rating that sounds like it has a
+              // value attached, on the one control a card is answered with.
+              // aria-keyshortcuts is where a shortcut belongs, and it says the
+              // same thing to the student who can't see the glyph.
               <div className="flex gap-2 sm:gap-3 w-full max-w-xl">
-                <button onClick={() => handleRate("hard")}
+                <button onClick={() => handleRate("hard")} aria-keyshortcuts="1"
                   className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-                  style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")} <span className="text-xs">1</span></button>
-                <button onClick={() => handleRate("medium")}
+                  style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")} <span className="text-xs" aria-hidden>1</span></button>
+                <button onClick={() => handleRate("medium")} aria-keyshortcuts="2"
                   className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-                  style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>{t("pack.medium")} <span className="text-xs">2</span></button>
-                <button onClick={() => handleRate("easy")}
+                  style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>{t("pack.medium")} <span className="text-xs" aria-hidden>2</span></button>
+                <button onClick={() => handleRate("easy")} aria-keyshortcuts="3"
                   className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
-                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")} <span className="text-xs">3</span></button>
+                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")} <span className="text-xs" aria-hidden>3</span></button>
               </div>
             ) : (
               <div className="flex items-center gap-6 w-full max-w-xl justify-between">

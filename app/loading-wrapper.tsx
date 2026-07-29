@@ -514,12 +514,24 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold truncate" style={{ color: S.text }}>{t("tutor.title")}</p>
-              {packsFailed ? (
-                <button onClick={retryPacks}
-                  className="text-xs truncate underline text-left" style={{ color: "#F87171" }}>
-                  {t("tutor.packsUnavailable")}
-                </button>
-              ) : (
+              {/* The tutor answering without the student's material is the one
+                  thing this header has to say, and it used to swap itself in
+                  silently — a red line where a grey one was, which is nothing
+                  at all if you aren't looking at it.
+
+                  The region is mounted whether or not it has anything in it,
+                  because a live region inserted with its text already inside is
+                  announced inconsistently. Empty on the way that worked, so a
+                  loaded library is never read out on every page in the app. */}
+              <div role="status">
+                {packsFailed && (
+                  <button onClick={retryPacks}
+                    className="text-xs truncate underline text-left" style={{ color: "#F87171" }}>
+                    {t("tutor.packsUnavailable")}
+                  </button>
+                )}
+              </div>
+              {!packsFailed && (
                 <p className="text-xs truncate" style={{ color: S.muted }}>
                   {packs.length === 0 ? t("tutor.askMeAnything") : t("tutor.packsLoaded", { count: packs.length })}
                 </p>
@@ -706,12 +718,14 @@ function MobileAISheet({ tutor, open, onClose }: {
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
           <div className="flex-1 min-w-0 mt-2">
             <p className="text-sm font-semibold" style={{ color: S.text }}>{t("tutor.title")}</p>
-            {packsFailed && (
-              <button onClick={retryPacks}
-                className="text-xs truncate underline text-left" style={{ color: "#F87171" }}>
-                {t("tutor.packsUnavailable")}
-              </button>
-            )}
+            <div role="status">
+              {packsFailed && (
+                <button onClick={retryPacks}
+                  className="text-xs truncate underline text-left" style={{ color: "#F87171" }}>
+                  {t("tutor.packsUnavailable")}
+                </button>
+              )}
+            </div>
           </div>
           <button onClick={onClose} aria-label={t("common.close")} className="mt-2 h-8 w-8 flex items-center justify-center rounded-full text-sm"
             style={{ background: S.bg, color: S.muted }}><span aria-hidden>✕</span></button>

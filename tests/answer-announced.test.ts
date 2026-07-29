@@ -15,6 +15,10 @@
  * page whose middle just changed. /solve does it twice — once for the hint,
  * once for the solution.
  *
+ * And once for the way back, on /deepdive: "Back to subjects" is a button inside
+ * the article it removes, so the student who pressed it was dropped on `<body>`
+ * too — the same defect, in the direction nobody thinks to check.
+ *
  * Two mechanisms, and which one is right depends on the length of the answer,
  * so ANNOUNCERS records the choice per surface:
  *
@@ -73,6 +77,14 @@ const ANNOUNCERS: Record<string, Announcer[]> = {
       arrival: /useFocusOnArrival<HTMLElement>\(article !== null && !loading\)/,
       target: /<section ref=\{articleRef\} tabIndex=\{-1\} aria-labelledby="deepdive-article-title"/,
       why: "the article replaces the subject grid, and it is far too long to read out.",
+    },
+    {
+      how: "focus",
+      arrival: /useFocusOnArrival<HTMLDivElement>\(article === null && !loading\)/,
+      target: /<div ref=\{subjectsRef\} tabIndex=\{-1\} aria-labelledby="deepdive-title"/,
+      why:
+        "and the way back is the same failure in reverse — \"Back to subjects\" is inside " +
+        "the article it unmounts, so pressing it left the student on <body>.",
     },
   ],
   "app/pack/[id]/page.tsx": [
@@ -171,8 +183,18 @@ test("the hook only re-fires when the answer goes away and comes back", () => {
   // A boolean fires on false → true, which is first arrival and Regenerate.
   const hook = withoutComments(src("lib/focus-on-arrival.ts"));
   assert.match(hook, /export function useFocusOnArrival<T extends HTMLElement>\(arrived: boolean\)/);
-  assert.match(hook, /if \(arrived\) ref\.current\?\.focus\(\);/);
   assert.match(hook, /\}, \[arrived\]\);/);
+
+  // On the *transition*, not the value. `if (arrived) focus()` also fires when
+  // the condition was already true at mount, and the subject grid is what
+  // /deepdive opens on — that version steals focus off the page heading and
+  // past the skip link on load, which is the WCAG 3.2.1 failure this hook is
+  // supposed to prevent. The seed has to be the value at mount, so the first
+  // effect run can never look like an arrival.
+  assert.match(hook, /const was = useRef\(arrived\);/, "seeded with the mount value, not false");
+  assert.match(hook, /const justArrived = arrived && !was\.current;/);
+  assert.match(hook, /was\.current = arrived;/, "and updated whichever way it went");
+  assert.match(hook, /if \(justArrived\) ref\.current\?\.focus\(\);/);
 });
 
 test("the quiz says right or wrong in all nine languages", async () => {
