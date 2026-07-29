@@ -66,3 +66,43 @@ type NamedError = { name?: string } | null | undefined;
 export function isSessionOutage(error: NamedError): boolean {
   return Boolean(error) && error?.name !== NO_SESSION;
 }
+
+/**
+ * The statuses that are the auth server's verdict on a token.
+ *
+ * 401 and 403 are GoTrue looking at the JWT and refusing it — expired, revoked,
+ * signed by another project, a user that no longer exists. 400 is the status
+ * supabase-js gives `AuthSessionMissingError`, which it raises for GoTrue's
+ * `session_not_found`: a session that genuinely ended.
+ *
+ * Everything else means we never got a verdict. supabase-js puts `0` on a
+ * connection that never opened, the platform's status on a 502/503/504, `500`
+ * on an `AuthApiError` with no status of its own, and nothing at all on an
+ * `AuthUnknownError` — a reply it couldn't even parse. 429 is GoTrue asking us
+ * to slow down, which says nothing about the token either.
+ */
+const TOKEN_VERDICT_STATUSES = new Set([400, 401, 403]);
+
+/** The shape supabase-js auth errors carry a status in. */
+type StatusedError = { status?: number } | null | undefined;
+
+/**
+ * "The auth server looked at this token and said no" — as opposed to "we
+ * couldn't ask it".
+ *
+ * lib/auth-api.ts guards all 38 authenticated routes with one `getUser(token)`,
+ * and both answers arrive in the same `error`. Reading them as one meant a
+ * dropped connection between the route and GoTrue came back to the browser as
+ * 401 `unauthenticated`, which the client translates to "You've been signed
+ * out. Sign in again to pick up where you left off." — told to a student in the
+ * middle of a generation whose session is perfectly fine.
+ *
+ * Which way an error we don't recognise falls is a question about wording, not
+ * about access: both branches return without a user, so nothing is let through
+ * either way. It falls to "couldn't ask", because the retry that suggests is
+ * the useful move when we don't know, and because the alternative sentence
+ * makes a claim about the student's account that we have no evidence for.
+ */
+export function isTokenRejected(error: StatusedError): boolean {
+  return typeof error?.status === "number" && TOKEN_VERDICT_STATUSES.has(error.status);
+}
