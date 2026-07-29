@@ -13,7 +13,7 @@ import { isReadFailure } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 import { logStudySession, getStreak } from "@/lib/streak";
-import { quizResult, bandKey } from "@/lib/quiz-progress";
+import { quizResult, quizProgress, bandKey } from "@/lib/quiz-progress";
 
 
 
@@ -235,6 +235,9 @@ function QuizScreen({ id }: { id: string }) {
   }
 
   const result = quizResult(answers, questions);
+  // The question on screen counts once it is answered, not once it is reached
+  // — see `quizProgress`.
+  const progress = quizProgress(answers, questions.length);
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -331,12 +334,12 @@ function QuizScreen({ id }: { id: string }) {
                   {t("quiz.questionOf", { current: current + 1, total: questions.length })}
                 </span>
                 <span className="text-sm" style={{ color: S.primary }}>
-                  {t("quiz.answered", { count: answers.filter(a => a !== null).length })}
+                  {t("quiz.answered", { count: progress.answered })}
                 </span>
               </div>
               <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
                 <div className="h-2 rounded-full transition-all"
-                  style={{ width: `${((current + 1) / questions.length) * 100}%`, background: S.primary }} />
+                  style={{ width: `${progress.percent}%`, background: S.primary }} />
               </div>
             </div>
 

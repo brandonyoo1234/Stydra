@@ -71,6 +71,34 @@ export function answeredCount(answers: readonly (number | null)[]): number {
   return answers.filter((a) => a !== null).length;
 }
 
+/**
+ * How full the bar over the question should be, and the number printed on the
+ * line above it.
+ *
+ * The bar used to be `(current + 1) / total` — where the student is standing,
+ * not what they have done. On the last question of a ten-question quiz, read
+ * or unread, nothing picked, it was already full, while the label beside it on
+ * the same line read "9 answered". Recall mode on the pack screen has always
+ * had this right (`current + (result ? 1 : 0)`); this screen kept a second copy
+ * of the idea, and the copy was wrong.
+ *
+ * Counting answers instead of position makes the two numbers on that line the
+ * same number, and means a quiz picked back up half-answered draws the bar it
+ * earned rather than the one its cursor happened to reach.
+ */
+export function quizProgress(
+  answers: readonly (number | null)[],
+  total: number
+): {
+  /** Questions answered, right or wrong — the number beside the bar. */
+  answered: number;
+  /** 0–100. Full only once every question has an answer. */
+  percent: number;
+} {
+  const answered = answeredCount(answers);
+  return { answered, percent: total > 0 ? (answered / total) * 100 : 0 };
+}
+
 function bandFor(percent: number) {
   // The last rung is min 0, so this cannot fall through — but a `?? BANDS[2]`
   // would hide a table someone edited into having no floor.

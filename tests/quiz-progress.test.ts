@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { quizScore, quizResult, answeredCount, bandKey } from "../lib/quiz-progress";
+import { quizScore, quizResult, answeredCount, quizProgress, bandKey } from "../lib/quiz-progress";
 import type { QuizQuestion } from "../lib/quiz-shape";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
@@ -50,6 +50,7 @@ function read(rel: string): string {
 }
 
 const QUIZ = read("app/quiz/[id]/page.tsx");
+const PACK = read("app/pack/[id]/page.tsx");
 const UPLOAD = read("app/upload/page.tsx");
 
 const DICTS = { en, si, es, fr, pt, de, hi, zh, ja };
@@ -168,6 +169,52 @@ test("answeredCount counts what was answered, not what was right", () => {
   assert.equal(answeredCount([]), 0);
 });
 
+// ── the bar over the question ─────────────────────────────────────────
+
+/** A sheet of `total` questions with the first `answered` of them filled in. */
+function answersAfter(answered: number, total: number): (number | null)[] {
+  return Array.from({ length: total }, (_, i) => (i < answered ? 0 : null));
+}
+
+test("the bar counts the questions answered, not the one on screen", () => {
+  const totals = [1, 4, 10];
+  assert.ok(totals.includes(1), "a one-question quiz is the boundary case");
+  assert.ok(totals.some((n) => n > 1), "and it needs a longer one beside it");
+  let empty = 0;
+  let full = 0;
+  for (const total of totals) {
+    for (let answered = 0; answered <= total; answered++) {
+      const p = quizProgress(answersAfter(answered, total), total);
+      assert.equal(p.answered, answered, `${answered} of ${total}`);
+      assert.equal(p.percent, (answered / total) * 100, `${answered} of ${total}`);
+      // Full only when there is nothing left to answer, which is the whole
+      // point: the bar and the label beside it are one number.
+      assert.equal(p.percent === 100, answered === total, `${answered} of ${total}`);
+      if (p.percent === 0) empty++;
+      if (p.percent === 100) full++;
+    }
+  }
+  assert.ok(empty > 0 && full > 0, `${empty} empty bars, ${full} full ones`);
+});
+
+test("the last question does not fill the bar before it is answered", () => {
+  // The state this is all about: standing on question 10 of 10 with nothing
+  // picked, beside a label on the same line that reads "9 answered".
+  const p = quizProgress(answersAfter(9, 10), 10);
+  assert.equal(p.answered, 9);
+  assert.equal(p.percent, 90);
+});
+
+test("a quiz with no questions divides by nothing", () => {
+  assert.deepEqual(quizProgress([], 0), { answered: 0, percent: 0 });
+});
+
+test("a gap in the answers is a gap in the bar", () => {
+  // `answers` is sized up front and filled in place, so a quiz picked back up
+  // is a sparse array — the bar is what was answered, not how far it reached.
+  assert.deepEqual(quizProgress([0, null, 1, null], 4), { answered: 2, percent: 50 });
+});
+
 // ── the wiring, which has no DOM here to check it through ─────────────
 
 test("the quiz no longer promises XP that no account receives", () => {
@@ -233,6 +280,19 @@ test("the quiz does not pour its questions into the daily card ring", () => {
   // in it, so counting them there fills the ring with work that left the queue
   // exactly as long as it was.
   assert.doesNotMatch(QUIZ, /incrementReviewedToday/);
+});
+
+test("the bar and the number beside it come from the same place", () => {
+  assert.match(QUIZ, /const progress = quizProgress\(answers, questions\.length\);/);
+  assert.match(QUIZ, /t\("quiz\.answered", \{ count: progress\.answered \}\)/);
+  assert.match(QUIZ, /width: `\$\{progress\.percent\}%`/);
+});
+
+test("recall mode on the pack screen counts the same way", () => {
+  // The other sheet of questions in the app, and the one this was measured
+  // against: it has always waited for the answer before filling. If the two
+  // ever disagree again, it should be here rather than in a bug report.
+  assert.match(PACK, /width: `\$\{\(\(current \+ \(result \? 1 : 0\)\) \/ total\) \* 100\}%`/);
 });
 
 test("the score is computed once, where it can be tested", () => {
