@@ -529,9 +529,15 @@ const en = {
     // Rendered next to a large streak number, so these are the bare unit word.
     dayUnit: { one: "day", other: "days" },
     goalMet: "Daily goal smashed. Your streak is locked in for today.",
+    // `home.dueHeading` plus what to do about it, and it has to stay that way:
+    // both print the same number from `buildReviewQueue`, which is everything
+    // scheduled for today AND up to twenty cards the student has never seen.
+    // Calling those "due" put a bigger number under the same word the pack
+    // badges below use for scheduled cards alone. tests/i18n.test.ts pins the
+    // prefix, so the two screens can't drift apart again in any language.
     dueLine: {
-      one: "{count} card due. Clear it to hit today's goal and protect your streak.",
-      other: "{count} cards due. Clear them to hit today's goal and protect your streak.",
+      one: "{count} card ready for review. Clear it to hit today's goal and protect your streak.",
+      other: "{count} cards ready for review. Clear them to hit today's goal and protect your streak.",
     },
     caughtUp: "All caught up — come back tomorrow to keep your streak going.",
     noStreak: "Study any pack today to start your streak.",

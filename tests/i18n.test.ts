@@ -305,6 +305,51 @@ test("a counted sentence is written in every form its languages need", () => {
 });
 
 /**
+ * The home screen and the dashboard print the same number, so they have to call
+ * it the same thing.
+ *
+ * Both take `buildReviewQueue(...).length` — everything scheduled for today,
+ * plus up to twenty cards the student has never seen. The home screen calls
+ * that "ready for review". The dashboard called it "due", directly above a list
+ * of packs whose own badges count only the scheduled ones, so the same screen
+ * said "29 cards due today" over badges adding up to nine.
+ *
+ * Fixing the English left eight translations free to drift back, and a wording
+ * rule is not something a type can hold. So the rule is structural: the
+ * dashboard's line is the home screen's sentence, plus what to do about it.
+ * A translator who rewrites one now has to rewrite the other.
+ */
+test("the dashboard's hero line says what the home screen says", () => {
+  const dicts: Record<string, unknown> = { en, ...TRANSLATIONS };
+  assert.deepEqual(Object.keys(dicts).sort(), [...LOCALES].sort(), "every locale, not a list that drifted");
+  assert.equal(
+    new Set(Object.values(dicts)).size, LOCALES.length,
+    "and nine different dictionaries — a locale pointed at English is a locale nothing checks",
+  );
+
+  for (const [name, dict] of Object.entries(dicts)) {
+    const heading = lookup(dict, "home.dueHeading");
+    const line = lookup(dict, "dashboard.dueLine");
+    assert.ok(isPlural(heading), `${name}: home.dueHeading is pluralised`);
+    assert.ok(isPlural(line), `${name}: dashboard.dueLine is pluralised`);
+    assert.deepEqual(
+      Object.keys(line).sort(), Object.keys(heading).sort(),
+      `${name}: the two sentences select on the same forms`,
+    );
+    for (const [form, sentence] of Object.entries(line)) {
+      assert.ok(
+        sentence.startsWith(heading[form]),
+        `${name}.${form}: "${sentence}" has to open with "${heading[form]}"`,
+      );
+      assert.ok(
+        sentence.length > heading[form].length,
+        `${name}.${form}: and then say what to do about it`,
+      );
+    }
+  }
+});
+
+/**
  * The server error codes, and the interpolation values each route sends with
  * them. Kept by hand: it is the contract between the API routes and the
  * dictionaries, and writing it down is the only way a translation that reaches

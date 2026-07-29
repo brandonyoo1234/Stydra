@@ -463,7 +463,7 @@ const ja: Dictionary = {
     todayLabel: "今日",
     dayUnit: { other: "日" },
     goalMet: "今日の目標を達成。連続記録は今日の分が確定しました。",
-    dueLine: { other: "{count}枚のカードが予定されています。片付ければ今日の目標を達成し、連続記録を守れます。" },
+    dueLine: { other: "{count}枚のカードが復習の準備完了。片付ければ今日の目標を達成し、連続記録を守れます。" },
     caughtUp: "すべて完了——連続記録を保つため、明日また来てください。",
     noStreak: "連続記録を始めるため、今日どれかのパックを学びましょう。",
     dailyReview: "⚡ 毎日の復習 · {count}",

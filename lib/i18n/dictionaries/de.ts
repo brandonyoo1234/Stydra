@@ -476,8 +476,8 @@ const de: Dictionary = {
     dayUnit: { one: "Tag", other: "Tage" },
     goalMet: "Tagesziel geknackt. Deine Serie ist für heute gesichert.",
     dueLine: {
-      one: "{count} Karte fällig. Arbeite sie ab, um das Tagesziel zu erreichen und deine Serie zu schützen.",
-      other: "{count} Karten fällig. Arbeite sie ab, um das Tagesziel zu erreichen und deine Serie zu schützen.",
+      one: "{count} Karte zum Wiederholen bereit. Arbeite sie ab, um das Tagesziel zu erreichen und deine Serie zu schützen.",
+      other: "{count} Karten zum Wiederholen bereit. Arbeite sie ab, um das Tagesziel zu erreichen und deine Serie zu schützen.",
     },
     caughtUp: "Alles erledigt — komm morgen wieder, um deine Serie zu halten.",
     noStreak: "Lerne heute ein beliebiges Paket, um deine Serie zu starten.",

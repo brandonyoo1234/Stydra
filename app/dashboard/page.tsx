@@ -124,6 +124,59 @@ export default function Dashboard() {
   const [studiedDates, setStudiedDates] = useState<Set<string>>(new Set());
 
   useEffect(() => {
+    // Dev-only design preview: /dashboard?mock renders this screen with sample
+    // data and no account. It is the screen the app opens on and the one most
+    // of the app's counting is printed on — the due badges, the two rating
+    // stats, a readiness bar per pack, the level, the goal ring, the calendar
+    // — and until this it was the one screen none of that could be looked at
+    // on without an account and a library behind it. `process.env` is inlined
+    // at build time, so this whole branch is gone from production.
+    //
+    // The numbers are chosen to be distinct and to add up, so they can be read
+    // off against each other: pack 1 is 20 cards, 8 rated easy, 4 medium and 3
+    // hard, which is a 50% bar, 7 due today and 5 never seen.
+    if (process.env.NODE_ENV === "development" &&
+        typeof window !== "undefined" && new URLSearchParams(window.location.search).has("mock")) {
+      /* eslint-disable react-hooks/set-state-in-effect -- dev-only preview seed, stripped from prod builds */
+      const inDays = (n: number) => localDateKey(new Date(Date.now() + n * 86_400_000));
+      const deck = (id: number, n: number) =>
+        Array.from({ length: n }, (_, i) => ({ question: `Q${id}.${i + 1}`, answer: `A${id}.${i + 1}` }));
+      const ratings = (packId: number, from: number, count: number, ease: Ease, next: string) =>
+        Array.from({ length: count }, (_, i) => ({
+          pack_id: packId, card_index: from + i, ease, next_review: next,
+        }));
+      setUserId("mock");
+      setFirstName("Brandon");
+      setPacks([
+        { id: 1, title: "Organic Chemistry — Ch. 4 Substitution", created_at: inDays(-9), flashcards: deck(1, 20) },
+        { id: 2, title: "Cell Biology — Mitosis and Meiosis", created_at: inDays(-4), flashcards: deck(2, 12) },
+        { id: 3, title: "Spanish — Irregular Preterites", created_at: inDays(-1), flashcards: deck(3, 8) },
+      ]);
+      // One exam close enough to be urgent and one further out, so both of the
+      // pill's states are on screen at the same time to be compared.
+      setExamDates([
+        { pack_id: 1, exam_date: inDays(2) },
+        { pack_id: 2, exam_date: inDays(21) },
+      ]);
+      setCardProgress([
+        ...ratings(1, 0, 8, "easy", inDays(6)),
+        ...ratings(1, 8, 4, "medium", inDays(0)),
+        ...ratings(1, 12, 3, "hard", inDays(0)),
+        ...ratings(2, 0, 1, "medium", inDays(0)),
+        ...ratings(2, 1, 1, "hard", inDays(0)),
+      ]);
+      setStreak(12);
+      setReviewedToday(4);
+      const studied = new Set<string>();
+      for (let i = 0; i < 84; i++) {
+        if (i < 3 || (i * 7) % 10 < 6) studied.add(inDays(-i));
+      }
+      setStudiedDates(studied);
+      setLoading(false);
+      /* eslint-enable react-hooks/set-state-in-effect */
+      return;
+    }
+
     async function loadAll() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (!userData.user) {
@@ -302,6 +355,13 @@ export default function Dashboard() {
   // rows here, rather than a filter over all of them per pack per render.
   const dueByPack = dueCardsByPack(packs, cardProgress, today);
   const getDueCount = (packId: number) => dueByPack.get(packId)?.length ?? 0;
+
+  // What the pack list below is holding, which is the sum of the badges on it.
+  // The pill in that list's header used to print `totalDue` — the size of the
+  // daily review, twenty never-seen cards included — so it said "29 cards due
+  // today" over three packs whose own badges added up to nine. Both numbers
+  // are right about something; only one of them is about the list it heads.
+  const packsDue = flattenCards(dueByPack).length;
 
   // How many cards the daily review will actually offer — everything due plus
   // the never-seen cards it introduces. This used to be the sum of the badges
@@ -674,15 +734,15 @@ export default function Dashboard() {
         <div className="flex items-center justify-between gap-3 mb-5">
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{t("dashboard.myPacks")}</h1>
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
-            {totalDue > 0 && (
+            {packsDue > 0 && (
               <div className="flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 text-xs font-medium"
                 style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
                   <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
                 </span>
-                <span className="hidden sm:inline">{t("dashboard.dueTodayLong", { count: totalDue })}</span>
-                <span className="sm:hidden">{t("dashboard.dueTodayShort", { count: totalDue })}</span>
+                <span className="hidden sm:inline">{t("dashboard.dueTodayLong", { count: packsDue })}</span>
+                <span className="sm:hidden">{t("dashboard.dueTodayShort", { count: packsDue })}</span>
               </div>
             )}
             <span className="text-xs sm:text-sm" style={{ color: S.muted }}>{t("dashboard.totalPacks", { count: packs.length })}</span>

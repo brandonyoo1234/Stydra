@@ -458,6 +458,47 @@ test("the pack screen's due button is the shared answer too", () => {
   assert.doesNotMatch(PACK, /isDue/, "`.find` over the rows reads the first one, not the due one");
 });
 
+test("the pill over the pack list counts the pack list", () => {
+  // Two honest numbers, one word. `totalDue` is the daily review — due cards
+  // plus a run of never-seen ones — and it belongs on the button that opens
+  // that session and on the goal it feeds. `packsDue` is what the list below
+  // is holding, which is the sum of the badges on it. The pill heading that
+  // list printed `totalDue`, so it read "29 cards due today" over badges of
+  // seven and two, and the twenty cards making up the difference were ones the
+  // student had never seen — the one thing "due" cannot mean.
+  assert.match(DASHBOARD, /const packsDue = flattenCards\(dueByPack\)\.length;/);
+  // Hidden when the list below has nothing due, rather than when the session
+  // has nothing to offer: a student whose cards are all unseen would otherwise
+  // get a pill reading "0 cards due today" over three packs.
+  assert.match(DASHBOARD, /\{packsDue > 0 && \(/);
+  assert.match(DASHBOARD, /dailyGoal\(reviewedToday, totalDue\)/);
+
+  // Every counted sentence on the screen and the number it is about, read out
+  // of the source rather than looked up two at a time — a new one that reaches
+  // for the wrong count is then a line to explain here, not a check nobody
+  // thought to add.
+  const counted = [
+    ...new Set(
+      [...DASHBOARD.matchAll(/t\("dashboard\.(\w+)", \{ count: ([\w.()]+) \}\)/g)]
+        .map((m) => `${m[1]} = ${m[2]}`)
+    ),
+  ].sort();
+  assert.deepEqual(counted, [
+    "currentStreak = streak",
+    "dailyReview = totalDue",
+    "dayUnit = streak",
+    "dueBadge = getDueCount(pack.id)",
+    "dueLine = totalDue",
+    "dueTodayLong = packsDue",
+    "dueTodayShort = packsDue",
+    "flashcardsCount = pack.flashcards.length",
+    "milestoneTitle = days",
+    "studiedOn = studiedDates.size",
+    "totalPacks = packs.length",
+    "weakSpotsCta = weakCount",
+  ]);
+});
+
 test("the dashboard's two rating counts are cards too", () => {
   // The weak one is a button that opens /weak-spots; the mastered one is a stat
   // and the value behind two achievements. Both were `.filter(...).length` over

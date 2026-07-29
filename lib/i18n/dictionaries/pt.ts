@@ -476,8 +476,8 @@ const pt: Dictionary = {
     dayUnit: { one: "dia", other: "dias" },
     goalMet: "Meta diária batida. Sua sequência está garantida por hoje.",
     dueLine: {
-      one: "{count} cartão pendente. Zere-o para bater a meta de hoje e proteger sua sequência.",
-      other: "{count} cartões pendentes. Zere-os para bater a meta de hoje e proteger sua sequência.",
+      one: "{count} cartão pronto para revisar. Zere-o para bater a meta de hoje e proteger sua sequência.",
+      other: "{count} cartões prontos para revisar. Zere-os para bater a meta de hoje e proteger sua sequência.",
     },
     caughtUp: "Tudo em dia — volte amanhã para manter sua sequência.",
     noStreak: "Estude qualquer pacote hoje para começar sua sequência.",

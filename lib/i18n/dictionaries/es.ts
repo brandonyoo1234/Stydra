@@ -476,8 +476,8 @@ const es: Dictionary = {
     dayUnit: { one: "día", other: "días" },
     goalMet: "Meta diaria conseguida. Tu racha está asegurada por hoy.",
     dueLine: {
-      one: "{count} tarjeta pendiente. Repásala para alcanzar la meta de hoy y proteger tu racha.",
-      other: "{count} tarjetas pendientes. Repásalas para alcanzar la meta de hoy y proteger tu racha.",
+      one: "{count} tarjeta lista para repasar. Repásala para alcanzar la meta de hoy y proteger tu racha.",
+      other: "{count} tarjetas listas para repasar. Repásalas para alcanzar la meta de hoy y proteger tu racha.",
     },
     caughtUp: "Todo al día — vuelve mañana para mantener tu racha.",
     noStreak: "Estudia cualquier pack hoy para empezar tu racha.",
