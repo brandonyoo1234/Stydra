@@ -93,6 +93,13 @@ export const STREAM_STALL_MS = 60_000;
  * appear — and it costs the JSON callers nothing, whose bodies are a few KB
  * and arrive with the headers.
  *
+ * A caller's own `init.signal` is honoured as well as the clock. `{ ...init,
+ * signal: ours }` would quietly drop it — the request would still be sent and
+ * would still finish, and the cancel would land nowhere with nothing thrown to
+ * say so. Forwarded by hand rather than through `AbortSignal.any`, which Safari
+ * only learned in 17.4: these are student phones, and a `TypeError` on every
+ * request is a worse bug than the one it fixes.
+ *
  * @param opts.message What to put on screen if the deadline passes. A
  *   translated sentence: this is a branch a student meets. Omitted, the throw
  *   still happens and the caller's own fallback wording is what shows.
@@ -104,17 +111,39 @@ export async function fetchWithDeadline(
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.ms ?? REQUEST_DEADLINE_MS);
+
+  const caller = init.signal;
+  const relay = () => controller.abort();
+  if (caller?.aborted) controller.abort();
+  else caller?.addEventListener("abort", relay, { once: true });
+
   try {
+    // Awaited inside the try, not returned unawaited: `finally` runs the moment
+    // this function's frame does, so handing the promise straight back would
+    // clear the timer before the response arrived and turn every deadline in
+    // the app into a no-op that still looks like it's working.
     return await fetch(input, { ...init, signal: controller.signal });
   } catch (err) {
     // `aborted` is what separates our own deadline from a refused connection
     // or a dropped wifi association. Both end the request, but only one of
     // them is worth a sentence about waiting, and only one is worth raising a
     // number over.
-    if (controller.signal.aborted) throw new RequestTimeoutError(opts.message);
+    //
+    // A cancel the caller asked for aborts the same signal and is neither. It
+    // keeps the native `AbortError`, which is what code that cancels is
+    // written to recognise, and never reaches a student as "that took too
+    // long" — nothing took long, they changed their mind.
+    if (controller.signal.aborted && !caller?.aborted) {
+      throw new RequestTimeoutError(opts.message);
+    }
     throw err;
   } finally {
+    // Both, on every path. The timer would otherwise abort a response already
+    // handed back — mid-stream, on the two routes that write a pack as it
+    // arrives — and the listener would otherwise hold this closure, and the
+    // response with it, for as long as the caller's signal lives.
     clearTimeout(timer);
+    caller?.removeEventListener("abort", relay);
   }
 }
 

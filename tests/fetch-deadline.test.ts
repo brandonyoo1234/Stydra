@@ -28,6 +28,7 @@ import {
   raceDeadline,
   readWithStallDeadline,
   RequestTimeoutError,
+  thrownMessageKey,
   REQUEST_DEADLINE_MS,
   AI_REQUEST_DEADLINE_MS,
   UPLOAD_DEADLINE_MS,
@@ -212,6 +213,111 @@ test("a call that names no budget gets the plain-request one", async () => {
   assert.deepEqual(delays, [REQUEST_DEADLINE_MS]);
 });
 
+// ── The caller's own signal ────────────────────────────────────────────────
+
+test("a cancel the caller asked for reaches the request", async () => {
+  // `{ ...init, signal: ours }` overwrites whatever the caller passed. The
+  // request would still go out, still finish, and still cost what it costs —
+  // the cancel would land nowhere, with nothing thrown anywhere to say so.
+  const caller = new AbortController();
+  let sent: AbortSignal | undefined;
+  const spy = ((input: RequestInfo | URL, init?: RequestInit) => {
+    sent = init?.signal ?? undefined;
+    return silentFetch()(input, init);
+  }) as typeof fetch;
+
+  const work = withFetch(spy, () =>
+    fetchWithDeadline("/api/generate", { signal: caller.signal }, { ms: 60_000 })
+      .then(() => null as unknown, (e: unknown) => e));
+  await new Promise((r) => setTimeout(r, 10));
+  caller.abort();
+  const err = await work;
+
+  assert.ok(err, "the request outlived the cancel and answered anyway");
+  assert.equal(sent?.aborted, true, "the caller's abort never reached the connection");
+});
+
+test("changing your mind is not the same as waiting too long", async () => {
+  // Both end at the same aborted signal, and only one of them is a sentence
+  // about the connection. Telling somebody who tapped away that their network
+  // was slow is a bug report about a network that was fine.
+  const caller = new AbortController();
+  const work = withFetch(silentFetch(), () =>
+    fetchWithDeadline("/api/generate", { signal: caller.signal }, { ms: 60_000 })
+      .then(() => null as unknown, (e: unknown) => e));
+  await new Promise((r) => setTimeout(r, 10));
+  caller.abort();
+  const err = await work;
+
+  assert.ok(!(err instanceof RequestTimeoutError), "a deliberate cancel was reported as a deadline");
+  assert.equal((err as Error).name, "AbortError", `expected the native abort, got ${String(err)}`);
+});
+
+test("a signal that was already spent never opens a live connection", async () => {
+  let sent: AbortSignal | undefined;
+  const spy = ((_input: RequestInfo | URL, init?: RequestInit) => {
+    sent = init?.signal ?? undefined;
+    return Promise.resolve(new Response("should never have been asked for"));
+  }) as typeof fetch;
+
+  await withFetch(spy, () =>
+    fetchWithDeadline("/api/generate", { signal: AbortSignal.abort() }, { ms: 60_000 })
+      .then(() => null as unknown, (e: unknown) => e));
+
+  assert.equal(sent?.aborted, true, "a cancelled request went out live");
+});
+
+test("the wrapper lets go of the caller's signal when the request is done", async () => {
+  // A listener left behind holds this closure — and the response it closed over
+  // — for as long as the signal lives. A page that keeps one controller for a
+  // session would accumulate one per request it ever made.
+  let added = 0;
+  let removed = 0;
+  const caller = {
+    aborted: false,
+    addEventListener: () => {
+      added++;
+    },
+    removeEventListener: () => {
+      removed++;
+    },
+  } as unknown as AbortSignal;
+
+  await withFetch((() => Promise.resolve(new Response("{}"))) as typeof fetch, () =>
+    fetchWithDeadline("/api/leaderboard", { signal: caller }));
+
+  assert.equal(added, 1, "the caller's signal was never listened to");
+  assert.equal(removed, 1, "the listener outlived the request that added it");
+});
+
+// ── What a caught throw is called ──────────────────────────────────────────
+
+test("only a deadline is worth telling somebody they waited", async () => {
+  assert.equal(thrownMessageKey(new RequestTimeoutError("slow")), "common.timedOut");
+  // Everything else — a dead network, a browser refusing storage, a row that
+  // changed shape — is genuinely indistinguishable from the catch. Guessing at
+  // it sends the student looking for something they did.
+  for (const other of [new TypeError("Failed to fetch"), new Error("boom"), "nope", null, undefined]) {
+    assert.equal(thrownMessageKey(other), "common.error", `misread ${String(other)}`);
+  }
+});
+
+test("both sentences it names exist to be said", async () => {
+  // These two keys reach `t()` as a variable, so the scanner in tests/i18n.test.ts
+  // — which reads the literal argument — cannot see them. Renaming either one in
+  // the dictionary would leave three screens printing a dotted key at students.
+  const en = (await import("../lib/i18n/dictionaries/en")).default;
+  const keys = new Set([
+    thrownMessageKey(new RequestTimeoutError()),
+    thrownMessageKey(new Error("anything else")),
+  ]);
+  assert.equal(keys.size, 2, "both branches now point at the same sentence");
+  for (const key of keys) {
+    const leaf = key.slice("common.".length) as keyof typeof en.common;
+    assert.equal(typeof en.common[leaf], "string", `${key} is not a string in en`);
+  }
+});
+
 // ── raceDeadline ───────────────────────────────────────────────────────────
 
 test("work that finishes in time is what comes back", async () => {
@@ -345,6 +451,20 @@ test("a stream that fails on its own is not reported as a stall", async () => {
   );
 });
 
+test("a cancel that fails doesn't replace the timeout with its own error", async () => {
+  // The stream is being thrown away either way. A throw out of the cleanup
+  // would reach the screen instead of the sentence written for the student,
+  // and it would be about a cancel they never asked for.
+  const { reader } = stubReader([null]);
+  (reader as unknown as { cancel: () => Promise<void> }).cancel = () =>
+    Promise.reject(new Error("the reader was already released"));
+  const { err } = await withTimerLog(() =>
+    readWithStallDeadline(reader, 0, "That took too long."));
+
+  assert.ok(err instanceof RequestTimeoutError, `expected the stall, got ${String(err)}`);
+  assert.equal(userMessage(err, "fallback"), "That took too long.");
+});
+
 test("a chunk that arrives doesn't leave its timer behind", async () => {
   // One timer per chunk, and a pack is hundreds of chunks. Uncancelled, that is
   // a minute of held event loop per chunk — on the server, a function that
@@ -470,8 +590,14 @@ test("every request in the app is on a budget somebody chose", async () => {
     }
   }
 
+  // Joined on a byte no path or URL can contain, so two rows can't collide by
+  // one's filename running into the next one's URL. Written as the escape and
+  // never as the character itself: a literal NUL makes this file binary to
+  // `grep`, which then skips it silently — and a test file nobody's search can
+  // find is a test file somebody rewrites from scratch. See
+  // tests/source-text.test.ts.
   const sort = (rows: [string, string, string][]) =>
-    [...rows].sort((a, b) => a.join(" ").localeCompare(b.join(" ")));
+    [...rows].sort((a, b) => a.join("\u0000").localeCompare(b.join("\u0000")));
   assert.deepEqual(
     sort(found), sort(expected),
     "a request is on a different budget than the table says, or a new one arrived without a decision",
