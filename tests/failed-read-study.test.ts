@@ -148,10 +148,10 @@ test("a pack that never arrived is not counted as a day studied", () => {
   // every mount — including the mount that shows LoadFailed, and the one that
   // says the pack doesn't exist. A student staring at an error was having
   // their streak extended by the error.
-  assert.match(PACK, /if \(data\) logStudySession\(userData\.user\.id\)/);
+  assert.match(PACK, /if \(data\) logStudySession\(supabase, userData\.user\.id\)/);
   // And the unconditional form is gone, rather than merely joined by a guard
   // somewhere else in the file.
-  assert.doesNotMatch(PACK, /^\s*logStudySession\(userData\.user\.id\);/m);
+  assert.doesNotMatch(PACK, /^\s*logStudySession\(supabase, userData\.user\.id\);/m);
 });
 
 test("rating a card logs the day as well as the count", () => {
@@ -159,7 +159,7 @@ test("rating a card logs the day as well as the count", () => {
   // design, so a Supabase blip during the mount cost the whole day even when
   // the student then sat and rated forty cards. Adjacent to the count, so a
   // future edit has to notice it.
-  assert.match(PACK, /incrementReviewedToday\(userId\);\s*logStudySession\(userId\);/);
+  assert.match(PACK, /incrementReviewedToday\(userId\);\s*logStudySession\(supabase, userId\);/);
 });
 
 test("each of these screens has something to say when the read fails", () => {

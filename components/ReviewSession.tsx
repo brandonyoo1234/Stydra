@@ -72,7 +72,7 @@ export function ReviewSession({
       // it needs an account for, which is the point of splitting the two.
       if (!userId) return;
       incrementReviewedToday(userId);
-      logStudySession(userId);
+      logStudySession(supabase, userId);
 
       const { reviewCount, nextReview } = gradeCard(ease, card.reviewCount);
 

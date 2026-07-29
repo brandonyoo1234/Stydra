@@ -31,8 +31,10 @@ function daysBefore(from: Date, n: number): string {
  * to its real value the moment they opened a pack, which reads as the app
  * losing the streak and handing it back.
  *
- * Lives here rather than in lib/streak.ts so it can be tested without a
- * Supabase client: it's calendar arithmetic, and that's what this file is.
+ * Lives here rather than in lib/streak.ts because it's calendar arithmetic and
+ * that is what this file is — and because the dashboard and the home page call
+ * it directly, over rows they already hold, rather than reading
+ * `study_sessions` a second time through `getStreak`.
  */
 export function streakFromDays(days: string[], today: Date = new Date()): number {
   // One entry per day, newest first. The check-then-insert in logStudySession

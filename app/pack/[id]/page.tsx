@@ -812,7 +812,7 @@ function PackScreen({ id }: { id: string }) {
         // reading it is studying — there is no click a student who reads and
         // then closes the tab would ever make. Rating a card logs the day too,
         // so nothing rests on this one call landing.
-        if (data) logStudySession(userData.user.id);
+        if (data) logStudySession(supabase, userData.user.id);
 
         const [progressRes, examRes] = await Promise.all([
           supabase.from("card_progress")
@@ -881,7 +881,7 @@ function PackScreen({ id }: { id: string }) {
     // so a Supabase blip during the mount used to cost the whole day even
     // though the student then sat and rated forty cards. This is a second
     // chance at it, and it's idempotent per day, so nothing double-counts.
-    logStudySession(userId);
+    logStudySession(supabase, userId);
   }
 
   // ── Exam date (set from pack page) ──────────────────────────────

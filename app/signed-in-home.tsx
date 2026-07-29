@@ -14,10 +14,9 @@ import UpgradeNudge from "@/components/UpgradeNudge";
 import PendingPackBanner from "@/components/PendingPackBanner";
 import { useScrolled } from "@/lib/use-scrolled";
 import LoadFailed from "@/components/LoadFailed";
-import { getStreak } from "@/lib/streak";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
-import { localDateKey } from "@/lib/dates";
+import { localDateKey, streakFromDays } from "@/lib/dates";
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -82,7 +81,7 @@ export default function SignedInHome({
   usePlanRefresh(userId, plan, setPlan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [username, setUsername] = useState("");
-  const [streak, setStreak] = useState(0);
+  const [streak, setStreak] = useState<number | null>(0);
   const [dueCount, setDueCount] = useState(0);
   const [reviewedToday, setReviewedToday] = useState(0);
   const [packsCount, setPacksCount] = useState(0);
@@ -116,7 +115,7 @@ export default function SignedInHome({
     void (async () => {
       try {
         const supabase = await loadSupabase();
-        const [profileRes, packsRes, progressRes, sessionsRes, streakVal] = await Promise.all([
+        const [profileRes, packsRes, progressRes, sessionsRes] = await Promise.all([
           readProfile<{ plan?: string; username?: string; customer_portal_url?: string }>(
             supabase, userId, "plan, username, customer_portal_url"),
           supabase.from("packs").select("id, title, flashcards, created_at").eq("user_id", userId).order("created_at", { ascending: false }),
@@ -130,7 +129,6 @@ export default function SignedInHome({
           fetchAllRows<{ studied_at: string }>(() =>
             supabase.from("study_sessions").select("studied_at").eq("user_id", userId), "id",
           ),
-          getStreak(userId),
         ]);
         if (!alive) return;
 
@@ -155,7 +153,15 @@ export default function SignedInHome({
         // someone whose every card was still unseen.
         setDueCount(buildReviewQueue(packs as QueuePack[], progressRes.rows, localDateKey()).length);
         setStudiedDates(new Set(sessionsRes.rows.map((s) => s.studied_at)));
-        setStreak(streakVal ?? 0);
+        // Counted from the rows above rather than read again. `getStreak` used
+        // to be a fifth promise here, asking `study_sessions` for the same days
+        // this line already has — and asking unpaged, so on a big account the
+        // two disagreed. Now the streak and the heatmap are one read, and when
+        // that read comes back short the number says so instead of counting a
+        // prefix, which is an arbitrary slice by `id` and not a shorter streak.
+        setStreak(sessionsRes.complete
+          ? streakFromDays(sessionsRes.rows.map((s) => String(s.studied_at).slice(0, 10)))
+          : null);
         setReviewedToday(getReviewedToday(userId));
       } catch (error) {
         // A dropped connection on the stats is not a reason to hide the app from
@@ -296,12 +302,12 @@ export default function SignedInHome({
                   </h2>
                   <p className="mt-3 text-sm sm:text-base max-w-md leading-relaxed" style={{ color: S.muted }}>
                     {dueCount > 0
-                      ? streak > 0
+                      ? streak !== null && streak > 0
                         ? t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
                         : t("home.dueNoStreakSub")
                       : packsCount === 0
                         ? t("home.firstPackSub")
-                        : streak > 0
+                        : streak === null || streak > 0
                           ? t("home.aheadStreakSub")
                           : t("home.aheadNoStreakSub")}
                   </p>
@@ -406,10 +412,13 @@ export default function SignedInHome({
             <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.muted }}>{t("home.momentum")}</p>
             <div className="flex items-baseline gap-2">
               <span className="font-display text-5xl font-bold leading-none" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>
-                {formatNumber(locale, streak)}
+                {/* This rail sits outside the hero's failure branch, so it is
+                    the one place a dropped read could still print a streak of
+                    zero in 3rem type. A dash is the honest width. */}
+                {streak === null ? "—" : formatNumber(locale, streak)}
               </span>
               <span className="text-sm font-medium" style={{ color: S.muted }}>
-                {t("home.dayStreak")} {streak > 0 && <Flame size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
+                {t("home.dayStreak")} {streak !== null && streak > 0 && <Flame size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
               </span>
             </div>
             <p className="mt-1.5 text-xs" style={{ color: S.muted }}>

@@ -1,13 +1,43 @@
 /**
- * The streak walk.
+ * The streak.
  *
- * Streaks are the retention mechanic — the number is on the dashboard, the
- * landing page and the profile — so the failure that matters is showing zero
- * to someone who has one.
+ * It is the retention mechanic — the number is on the dashboard, the home, the
+ * profile and the end of every quiz — so the failure that matters is showing a
+ * zero to someone who has one. There are two ways to do that and this file
+ * covers both.
+ *
+ * The first is arithmetic: walking the days wrong. That was the original bug
+ * here, and `streakFromDays` is where it lives.
+ *
+ * The second is epistemic, and it went unnoticed for longer. `getStreak`
+ * returned a bare `number`, and a `number` has nowhere to put "I don't know" —
+ * so a timeout, a captive portal, or an RLS policy saying no all arrived at the
+ * screens as the same value a brand-new account has. The dashboard was the
+ * worst of them: the largest number on the page went to `0`, the flame beside
+ * it went grey, and the line underneath changed to "Study any pack today to
+ * start your streak", which is the app telling someone forty days in that they
+ * lost it. It already had a banner for reads that failed — it names four of
+ * them — and the streak could not join that list, because there was no value it
+ * could carry to say so.
+ *
+ * So `getStreak` answers `number | null`, and each screen decides what to do
+ * with the null. What none of them may do is print it as a zero: zero is a real
+ * state with a real sentence attached, and it has to stay reachable only from a
+ * read that really came back empty.
+ *
+ * `logStudySession` is here too. It is the write the whole number rests on, it
+ * had no test at all, and both of its callers fire it and walk away.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { streakFromDays } from "../lib/dates";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { streakFromDays, localDateKey } from "../lib/dates";
+import { sources } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+import { getStreak, logStudySession } from "../lib/streak";
+import { PAGE_SIZE } from "../lib/paged";
 
 /** A fixed local Wednesday, so the tests don't drift with the calendar. */
 const TODAY = new Date(2026, 6, 27, 14, 30);
@@ -80,4 +110,355 @@ test("month and year boundaries don't break the walk", () => {
     3,
     "29 February exists in 2028"
   );
+});
+
+// ============================================================ reading it back
+
+const USER = "11111111-1111-1111-1111-111111111111";
+
+/** The local date key `n` days back from the real now, which is what the
+ *  functions below use — they take no clock. */
+function realDay(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return localDateKey(d);
+}
+
+/** Console noise from the deliberate failures below, kept out of the report. */
+function quiet<T>(run: () => Promise<T>): Promise<T> {
+  const original = console.error;
+  console.error = () => {};
+  return run().finally(() => {
+    console.error = original;
+  });
+}
+
+/** One statement the code under test issued. */
+type Op = {
+  table: string;
+  columns: string;
+  eq: [string, string][];
+  /** The key the page was sorted on, which is what makes the pages line up. */
+  order?: string;
+  range?: [number, number];
+  insert?: { user_id: string; studied_at: string };
+};
+
+type Answer = { data?: unknown[] | null; error?: unknown };
+
+/**
+ * A Supabase stand-in that records what was asked and answers from a script.
+ *
+ * `pages` is consumed in order across every `range()` call, which is how a read
+ * that succeeds on its first page and fails on its second gets expressed — the
+ * case that separates "no streak" from "we only got part of it".
+ */
+function fakeDb(answers: { read?: Answer; pages?: Answer[]; insert?: { error?: unknown } } = {}) {
+  const ops: Op[] = [];
+  let nextPage = 0;
+
+  const client = {
+    from(table: string) {
+      return {
+        select(columns: string) {
+          const op: Op = { table, columns, eq: [] };
+          ops.push(op);
+          const chain = {
+            eq(column: string, value: string) {
+              op.eq.push([column, value]);
+              return chain;
+            },
+            order(column: string) {
+              op.order = column;
+              return chain;
+            },
+            range(from: number, to: number) {
+              op.range = [from, to];
+              const page = answers.pages?.[nextPage++] ?? {};
+              // `"data" in page`, not `?? []`: a script that says `{ data: null }`
+              // means null, which is a distinct answer supabase-js really gives.
+              return Promise.resolve({
+                data: "data" in page ? page.data : [],
+                error: page.error ?? null,
+              });
+            },
+            // Awaiting the chain itself is the unpaged read logStudySession does.
+            then(resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) {
+              const r = answers.read ?? {};
+              return Promise.resolve({
+                data: "data" in r ? r.data : [],
+                error: r.error ?? null,
+              }).then(resolve, reject);
+            },
+          };
+          return chain;
+        },
+        insert(row: { user_id: string; studied_at: string }) {
+          ops.push({ table, columns: "", eq: [], insert: row });
+          return Promise.resolve({ error: answers.insert?.error ?? null });
+        },
+      };
+    },
+  };
+
+  return { db: client as unknown as SupabaseClient, ops };
+}
+
+/** `n` distinct study days, oldest first, the newest of them `from` days back. */
+function studyDays(n: number, from = 0): { studied_at: string }[] {
+  return Array.from({ length: n }, (_, i) => ({ studied_at: realDay(from + n - 1 - i) }));
+}
+
+test("a failed read is not a streak of zero", async () => {
+  const { db } = fakeDb({ pages: [{ error: { message: "network" } }] });
+  assert.equal(await quiet(() => getStreak(db, USER)), null,
+    "a dropped read has to say it doesn't know");
+});
+
+test("a read that returned nothing at all is not a streak of zero", async () => {
+  // supabase-js answers `{ data: null, error: null }` when the response isn't
+  // what it expected. Neither field says failure, and the old code took the
+  // empty list straight through into the walk.
+  const { db } = fakeDb({ pages: [{ data: null }] });
+  assert.equal(await quiet(() => getStreak(db, USER)), null);
+});
+
+test("a truncated read is not a shorter streak", async () => {
+  // A full first page and a second that never arrived. What we hold is a prefix
+  // by `id` — an arbitrary slice of the calendar, not the recent end of it — so
+  // counting it produces a confident wrong number.
+  const { db } = fakeDb({ pages: [{ data: studyDays(PAGE_SIZE) }, { error: { message: "gone" } }] });
+  assert.equal(await quiet(() => getStreak(db, USER)), null);
+});
+
+test("an account that has genuinely never studied has a streak of zero", async () => {
+  // The other half of the contract. Null must not swallow the real zero, or
+  // "Study any pack today to start your streak" is never shown to the person it
+  // was written for.
+  const { db } = fakeDb({ pages: [{ data: [] }] });
+  assert.equal(await getStreak(db, USER), 0);
+});
+
+test("consecutive days are counted, and a gap ends the count", async () => {
+  const { db } = fakeDb({
+    pages: [{ data: [realDay(0), realDay(1), realDay(2), realDay(4)].map((d) => ({ studied_at: d })) }],
+  });
+  assert.equal(await getStreak(db, USER), 3);
+});
+
+test("a timestamp column is read as the day it falls on", async () => {
+  // `studied_at` is a date, but nothing stops it arriving as a full timestamp,
+  // and `2026-07-29T14:03:00Z` compared against `2026-07-29` matches nothing.
+  const { db } = fakeDb({ pages: [{ data: [{ studied_at: `${realDay(0)}T14:03:00.000Z` }] }] });
+  assert.equal(await getStreak(db, USER), 1);
+});
+
+test("the read is paged, and paged on the primary key", async () => {
+  const { db, ops } = fakeDb({
+    pages: [{ data: studyDays(PAGE_SIZE) }, { data: studyDays(3, PAGE_SIZE) }],
+  });
+  await getStreak(db, USER);
+
+  assert.equal(ops.length, 2, "a full page has to be followed by a request for the next one");
+  for (const op of ops) {
+    assert.deepEqual(op.eq, [["user_id", USER]], "every page has to be scoped to the user");
+    // Not `studied_at`: the unique index on (user_id, studied_at) has never
+    // been applied, so days can tie, and a tie can reshuffle across a page
+    // boundary — dropping a day, which shortens a streak by more than a day.
+    assert.equal(op.order, "id", "a page without a unique order isn't a page");
+  }
+  assert.deepEqual(ops[0].range, [0, PAGE_SIZE - 1]);
+  assert.deepEqual(ops[1].range, [PAGE_SIZE, 2 * PAGE_SIZE - 1]);
+});
+
+test("it reads only the column it uses", async () => {
+  const { db, ops } = fakeDb({ pages: [{ data: [] }] });
+  await getStreak(db, USER);
+  assert.equal(ops[0].table, "study_sessions");
+  assert.equal(ops[0].columns, "studied_at");
+});
+
+// ============================================================== writing it down
+
+test("a day already logged is not logged again", async () => {
+  const { db, ops } = fakeDb({ read: { data: [{ id: 7 }] } });
+  await logStudySession(db, USER);
+  assert.equal(ops.filter((o) => o.insert).length, 0);
+});
+
+test("a day not yet logged is logged, under today's local date", async () => {
+  const { db, ops } = fakeDb({ read: { data: [] } });
+  await logStudySession(db, USER);
+
+  const writes = ops.filter((o) => o.insert);
+  assert.equal(writes.length, 1);
+  // Local, not UTC. A student in KST rolls into a new UTC day at 09:00 their
+  // time, and a UTC key would file that morning's session under yesterday —
+  // which reads as a broken streak the next time they open the app.
+  assert.deepEqual(writes[0].insert, { user_id: USER, studied_at: localDateKey() });
+});
+
+test("a read it doesn't trust doesn't become a write", async () => {
+  // The failure this guards is a duplicate row, not a missing one: a failed
+  // read looks exactly like "not logged yet", and writing on that guess adds a
+  // second row for a day that already had one.
+  const { db, ops } = fakeDb({ read: { error: { message: "network" } } });
+  await quiet(() => logStudySession(db, USER));
+  assert.equal(ops.filter((o) => o.insert).length, 0);
+});
+
+test("the check is scoped to this user and this day", async () => {
+  const { db, ops } = fakeDb({ read: { data: [] } });
+  await logStudySession(db, USER);
+  assert.deepEqual(ops[0].eq, [["user_id", USER], ["studied_at", localDateKey()]]);
+  // `select("id")`, not `.single()`: PostgREST answers PGRST116 for "more than
+  // one row" exactly as it does for "no rows", so an existing duplicate read as
+  // "not logged yet" and this added a third.
+  assert.equal(ops[0].columns, "id");
+});
+
+test("losing the race to a second tab is not an error", async () => {
+  // 23505 means the row we were about to write is already there, which is the
+  // outcome we wanted. Logging it would put a red line in the console of every
+  // student who studies with two tabs open.
+  const errors: unknown[][] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void errors.push(args);
+  try {
+    const { db } = fakeDb({ read: { data: [] }, insert: { error: { code: "23505" } } });
+    await logStudySession(db, USER);
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(errors, []);
+});
+
+test("a write that failed for any other reason is reported", async () => {
+  const errors: unknown[][] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void errors.push(args);
+  try {
+    const { db } = fakeDb({ read: { data: [] }, insert: { error: { code: "42501" } } });
+    await logStudySession(db, USER);
+  } finally {
+    console.error = original;
+  }
+  assert.equal(errors.length, 1, "an outage that loses the day has to leave a trace");
+});
+
+test("it doesn't throw, whatever happens", async () => {
+  // Both callers fire it and walk away — `logStudySession(supabase, id)` with
+  // no await and no catch — so a rejection here is an unhandled one, in the
+  // middle of a study session.
+  const { db } = fakeDb({ read: { error: { message: "x" } }, insert: { error: { code: "42501" } } });
+  await quiet(() => logStudySession(db, USER));
+});
+
+// ================================================================ the screens
+
+const ROOT = join(import.meta.dirname, "..");
+const source = (rel: string) =>
+  readFileSync(join(ROOT, rel), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/[^\n]*/g, "");
+
+const SCREENS: [string, string][] = [
+  ["dashboard", "app/dashboard/page.tsx"],
+  ["home", "app/signed-in-home.tsx"],
+  ["profile", "app/profile/page.tsx"],
+  ["quiz", "app/quiz/[id]/page.tsx"],
+];
+
+/** The two that page `study_sessions` for the heatmap on the way in. */
+const DERIVED = ["app/dashboard/page.tsx", "app/signed-in-home.tsx"];
+
+test("no day key in the app is cut out of a UTC timestamp", () => {
+  // `new Date().toISOString().slice(0, 10)` is the UTC date, and every day key
+  // in this app is a *local* one: streak days, heatmap cells, daily-review
+  // keys, spaced-repetition due dates. A student in KST rolls into the next UTC
+  // day at 09:00 their time, so a UTC key files that morning's session under
+  // yesterday — the streak reads as broken the next time they open the app, and
+  // the heatmap sits a column to the left of the days they remember studying.
+  //
+  // This is a guard rather than a test because it can only fail on a clock.
+  // `localDateKey()` and the UTC slice agree for most of the day in most
+  // timezones, and agree all day in UTC — which is where CI runs. A test would
+  // pass everywhere and catch it nowhere.
+  //
+  // A full `toISOString()` is fine and used in several places: an instant is an
+  // instant. It's cutting a *date* out of one that's wrong.
+  const offenders: string[] = [];
+  for (const [file, source] of sources()) {
+    for (const m of withoutComments(source)
+      .matchAll(/toISOString\(\)\s*\.\s*(?:slice|substring|substr)\(\s*0|toISOString\(\)\s*\.\s*split\(/g)) {
+      offenders.push(`${file}: ${m[0].replace(/\s+/g, "")}`);
+    }
+  }
+  assert.deepEqual(offenders, [], "use localDateKey() from lib/dates instead");
+});
+
+test("every screen that holds a streak can hold not knowing it", () => {
+  for (const [name, path] of SCREENS) {
+    assert.match(
+      source(path),
+      /const \[streak, setStreak\] = useState<number \| null>\(/,
+      `${name} declares a streak that can't be unknown`,
+    );
+  }
+});
+
+test("no screen quietly turns an unknown streak back into a zero", () => {
+  // `?? 0` is the one move that undoes all of this while still typechecking.
+  // It has exactly one honest use — AchievementStats, where an unlocked badge
+  // is permanent and so cannot be handed out on a guess — and that use is
+  // written `streak: streak ?? 0` on a line of its own.
+  for (const [name, path] of SCREENS) {
+    const code = source(path);
+    for (const m of code.matchAll(/streak\s*\?\?\s*0/g)) {
+      const before = code.slice(Math.max(0, m.index - 8), m.index);
+      assert.equal(before, "streak: ",
+        `${name} defaults an unknown streak to zero outside AchievementStats: ` +
+        code.slice(Math.max(0, m.index - 40), m.index + 20).replace(/\s+/g, " ").trim());
+    }
+  }
+});
+
+test("the branch for an unknown streak doesn't print a number either", () => {
+  // `?? 0` is not the only way back to the bug. A screen that writes
+  // `streak === null ? "0"` typechecks, passes the guard above, and puts the
+  // same lie in the same 3rem type. Whatever stands in for not knowing, it
+  // can't be something a reader will take for a count.
+  for (const [name, path] of SCREENS) {
+    for (const m of source(path).matchAll(/streak === null \? "([^"]*)"/g)) {
+      assert.doesNotMatch(m[1], /\d/,
+        `${name} renders an unknown streak as "${m[1]}"`);
+    }
+  }
+});
+
+test("the two screens that already read the study days don't read them twice", () => {
+  // Both used to call `getStreak` inside the same `Promise.all` that pages
+  // `study_sessions` for the heatmap: a second full scan of the table per load,
+  // on the two screens every session starts on, for a number derivable from
+  // rows already in hand — and the second scan went out unpaged.
+  for (const path of DERIVED) {
+    const code = source(path);
+    assert.ok(!/\bgetStreak\b/.test(code), `${path} reads the study days a second time`);
+    assert.equal(code.match(/"study_sessions"/g)?.length, 1,
+      `${path} names study_sessions more than once`);
+    assert.match(code, /streakFromDays\(/, `${path} should count the days it already holds`);
+  }
+});
+
+test("a screen that can't count the days says so instead of counting some", () => {
+  // `sessionsRes.complete` is what stands between "no streak" and "part of a
+  // streak". Drop the check and a truncated read renders as a smaller number,
+  // stated with the same confidence as a real one.
+  for (const path of DERIVED) {
+    const code = source(path);
+    const at = code.indexOf("streakFromDays(");
+    assert.ok(at > 0, `${path} doesn't count the days at all`);
+    assert.match(code.slice(Math.max(0, at - 300), at), /sessionsRes\.complete/,
+      `${path} counts study days without checking it got all of them`);
+  }
 });

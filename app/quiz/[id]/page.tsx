@@ -48,9 +48,10 @@ function QuizScreen({ id }: { id: string }) {
   const [generating, setGenerating] = useState(false);
   const [finished, setFinished] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
-  // Read back at the end, and only shown if it is real: 0 means either no
-  // account or a read that failed, and neither is worth a badge.
-  const [streak, setStreak] = useState(0);
+  // Read back at the end, and only shown if it is real. `null` is a read that
+  // failed and 0 is a student with no streak; the badge says "your N-day streak
+  // is safe", which is a claim neither state can support.
+  const [streak, setStreak] = useState<number | null>(0);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [loadingExplanation, setLoadingExplanation] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
@@ -172,7 +173,7 @@ function QuizScreen({ id }: { id: string }) {
     // quiz questions would fill the ring with work that left the queue exactly
     // as long as it was.
     if (userId && !studyLogged.current) {
-      studyLogged.current = logStudySession(userId).catch(() => {});
+      studyLogged.current = logStudySession(supabase, userId).catch(() => {});
     }
 
     const q = questions[current];
@@ -230,7 +231,7 @@ function QuizScreen({ id }: { id: string }) {
     // quiz outruns it easily. Reading first would show the streak the student
     // had before today — on the screen that exists to tell them today counted.
     await studyLogged.current;
-    setStreak(await getStreak(uid));
+    setStreak(await getStreak(supabase, uid));
   }
 
   const result = quizResult(answers, questions);
@@ -451,7 +452,7 @@ function QuizScreen({ id }: { id: string }) {
                 app is derived from the library by `xpFromCards`, so the number
                 was gone the moment it was rendered. The streak is the thing
                 sitting here that is true. */}
-            {streak > 0 && (
+            {streak !== null && streak > 0 && (
               <div className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <span style={{ color: S.primary }}>{t("quiz.streakSafe", { count: streak })}</span>

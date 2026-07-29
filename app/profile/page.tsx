@@ -38,7 +38,7 @@ export default function ProfilePage() {
   const [packs, setPacks] = useState(0);
   const [totalCards, setTotalCards] = useState(0);
   const [xp, setXp] = useState(0);
-  const [streak, setStreak] = useState(0);
+  const [streak, setStreak] = useState<number | null>(0);
   const [mastered, setMastered] = useState(0);
   const [sharedJoined, setSharedJoined] = useState(0);
   const [plan, setPlan] = useState("free");
@@ -121,8 +121,10 @@ export default function ProfilePage() {
       setTotalCards(cards);
       setXp(xpFromCards(cards));
 
-      const currentStreak = await getStreak(uid);
-      setStreak(currentStreak);
+      // `null` when the read failed, and it stays null rather than becoming a
+      // zero. This screen is where a student comes to look at what they have
+      // built; the one thing it must not do is tell them it is gone.
+      setStreak(await getStreak(supabase, uid));
 
       // Mastery + collaboration for achievements
       const [progressRes, membersRes] = await Promise.all([
@@ -365,7 +367,7 @@ export default function ProfilePage() {
                   {plan === "pro" && <span aria-hidden>✓ </span>}
                   {plan === "max" ? t("profile.max") : plan === "pro" ? t("profile.pro") : t("profile.free")}
                 </div>
-                {streak > 0 && (
+                {streak !== null && streak > 0 && (
                   <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                     style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>
                     {t("profile.dayStreakBadge", { count: streak })}
@@ -392,7 +394,7 @@ export default function ProfilePage() {
                 // The flame used to be inside the string — `${streak}🔥` —
                 // where there is no element to mark as decoration and the
                 // number came out as "12 fire".
-                { value: formatNumber(locale, streak), icon: "🔥", label: t("profile.dayStreak") },
+                { value: streak === null ? "—" : formatNumber(locale, streak), icon: "🔥", label: t("profile.dayStreak") },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center"
                   style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -421,7 +423,11 @@ export default function ProfilePage() {
 
             {/* Achievements */}
             {(() => {
-              const stats: AchievementStats = { packs, totalCards, mastered, streak, xp, sharedJoined };
+              // `streak ?? 0`: a badge is permanent once unlocked, so an unknown
+              // streak has to count as none. Nothing is lost by waiting for the
+              // next load — a badge handed out on a failed read cannot be
+              // taken back.
+              const stats: AchievementStats = { packs, totalCards, mastered, streak: streak ?? 0, xp, sharedJoined };
               const unlocked = unlockedCount(stats);
               return (
                 <div className="mt-6 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>

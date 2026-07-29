@@ -182,7 +182,7 @@ test("the quiz no longer promises XP that no account receives", () => {
 });
 
 test("answering a question logs the study day the quiz used to lose", () => {
-  assert.match(QUIZ, /logStudySession\(userId\)/);
+  assert.match(QUIZ, /logStudySession\(supabase, userId\)/);
   // In the answer handler, not on load — opening a quiz and closing it is not
   // studying, and the load path is exactly what the pack screen already does.
   const handler = QUIZ.slice(
@@ -190,7 +190,7 @@ test("answering a question logs the study day the quiz used to lose", () => {
     QUIZ.indexOf("function handleNext")
   );
   assert.ok(handler.length > 100, "couldn't find runHandleAnswer()");
-  assert.match(handler, /logStudySession\(userId\)/);
+  assert.match(handler, /logStudySession\(supabase, userId\)/);
   // And it knows whose day it is: this screen never read the session before.
   assert.match(QUIZ, /setUserId\(userData\.user\?\.id \?\? null\)/);
 });
@@ -200,7 +200,7 @@ test("the day is logged once per quiz, not once per question", () => {
   assert.match(QUIZ, /const studyLogged = useRef<Promise<void> \| null>\(null\);/);
   // The guard only holds if the promise is kept — dropping it leaves the ref
   // null forever and every answer writes again.
-  assert.match(QUIZ, /studyLogged\.current = logStudySession\(userId\)/);
+  assert.match(QUIZ, /studyLogged\.current = logStudySession\(supabase, userId\)/);
 });
 
 test("the results screen waits for that write before reading the streak back", () => {
@@ -210,18 +210,21 @@ test("the results screen waits for that write before reading the streak back", (
   );
   assert.ok(show.length > 60, "couldn't find showStreak()");
   assert.match(show, /await studyLogged\.current;/);
-  assert.match(show, /setStreak\(await getStreak\(uid\)\);/);
+  assert.match(show, /setStreak\(await getStreak\(supabase, uid\)\);/);
   // A four-question quiz outruns the write easily, and reading first shows the
   // streak the student had before today on the screen that says today counted.
   assert.ok(
-    show.indexOf("await studyLogged.current;") < show.indexOf("getStreak(uid)"),
+    show.indexOf("await studyLogged.current;") < show.indexOf("getStreak(supabase, uid)"),
     "the read has to wait for the write"
   );
 });
 
-test("a streak of zero is a failed read, and gets no badge", () => {
-  assert.match(QUIZ, /const \[streak, setStreak\] = useState\(0\);/);
-  assert.match(QUIZ, /\{streak > 0 && \(/);
+test("a streak we don't know gets no badge, and neither does a streak of zero", () => {
+  // The badge reads "your N-day streak is safe". `null` is a read that failed
+  // and `0` is a student who has no streak; that sentence is a claim, and
+  // neither state can support it.
+  assert.match(QUIZ, /const \[streak, setStreak\] = useState<number \| null>\(0\);/);
+  assert.match(QUIZ, /\{streak !== null && streak > 0 && \(/);
   assert.match(QUIZ, /t\("quiz\.streakSafe", \{ count: streak \}\)/);
 });
 

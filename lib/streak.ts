@@ -1,12 +1,22 @@
-import { loadSupabase } from "@/lib/supabase-lazy";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { localDateKey, streakFromDays } from "@/lib/dates";
+import { fetchAllRows } from "@/lib/paged";
 
 /**
- * Loaded on demand rather than imported, because the landing page calls
- * `getStreak` and nothing else here. A static import would have put the whole
- * auth SDK back on the critical path of the marketing page through the side
- * door — see lib/supabase-lazy. The four signed-in callers already hold the
- * module, so for them this resolves from cache.
+ * The client comes in rather than being reached for.
+ *
+ * This file used to call `loadSupabase()`, on the grounds that the landing page
+ * called `getStreak` and a static import would have put a 230 KB auth SDK back
+ * on the critical path of the marketing page through the side door. That was
+ * true when it was written and isn't now: the landing page stopped calling it,
+ * and all four callers are signed-in screens that already import the client and
+ * hold it in their route bundle, so the lazy load resolved from cache and
+ * bought nothing but an await.
+ *
+ * What it cost was reachability. A module that reaches for a browser singleton
+ * cannot be run anywhere else, so the two functions the streak depends on had
+ * no tests at all — while the number they return is the one this whole app is
+ * built on keeping.
  */
 
 /** Postgres unique violation. */
@@ -20,8 +30,7 @@ const DUPLICATE = "23505";
  * used to discard both errors instead, which meant an outage lost the day with
  * nothing anywhere to say so.
  */
-export async function logStudySession(userId: string) {
-  const supabase = await loadSupabase();
+export async function logStudySession(supabase: SupabaseClient, userId: string) {
   const today = localDateKey();
 
   // A list read, not .single(): PostgREST fails .single() with PGRST116 for
@@ -53,14 +62,47 @@ export async function logStudySession(userId: string) {
   }
 }
 
-export async function getStreak(userId: string): Promise<number> {
-  const supabase = await loadSupabase();
-  const { data, error } = await supabase
-    .from("study_sessions")
-    .select("studied_at")
-    .eq("user_id", userId)
-    .order("studied_at", { ascending: false });
+/**
+ * How many days in a row, or `null` when we couldn't find out.
+ *
+ * `null` rather than `0`, and the difference is the whole point. A streak of
+ * zero is a real state with a real sentence attached — "Study any pack today to
+ * start your streak" — and this used to return it for a dropped connection. So
+ * a student on a forty-day streak opened the dashboard on hotel wifi and was
+ * told, in the largest text on the screen and next to a greyed-out flame, that
+ * they had none and should start one. The streak is the number this whole app
+ * is built on keeping; telling someone they lost it is the most expensive thing
+ * a failed read can say here.
+ *
+ * The dashboard even had the machinery to say so — it names four reads that can
+ * fail and shows a banner when any of them does — and the streak could not join
+ * that list, because a `number` has nowhere to put "I don't know". That is what
+ * changed. What each screen does with the null is its own decision; none of
+ * them is allowed to render it as a zero.
+ *
+ * A truncated read is the same answer, for the same reason. This was the last
+ * read of `study_sessions` still going out unpaged, and PostgREST stops at 1000
+ * rows without saying so — which is a little under three years of daily study,
+ * reached first by exactly the students with the longest streaks. The rows that
+ * fit are not the recent ones either; they are whichever thousand the table
+ * hands back, so counting them would produce a number with no meaning.
+ *
+ * Only the two screens that don't already read `study_sessions` call this. The
+ * dashboard and the home page hold every row it would fetch by the time they
+ * would ask, so they run `streakFromDays` over what they have rather than
+ * reading the same table a second time.
+ */
+export async function getStreak(supabase: SupabaseClient, userId: string): Promise<number | null> {
+  const { rows, complete, error } = await fetchAllRows<{ studied_at: string }>(
+    () => supabase.from("study_sessions").select("studied_at").eq("user_id", userId),
+    "id",
+  );
 
-  if (error || !data) return 0;
-  return streakFromDays(data.map((r) => String(r.studied_at).slice(0, 10)));
+  if (!complete) {
+    console.error("[streak] couldn't read the study days:", error);
+    return null;
+  }
+  // `streakFromDays` sorts what it is given, so paging by `id` rather than by
+  // date costs nothing here and buys the stable page boundary a date can't.
+  return streakFromDays(rows.map((r) => String(r.studied_at).slice(0, 10)));
 }

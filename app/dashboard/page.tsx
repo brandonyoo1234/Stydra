@@ -8,8 +8,7 @@ import { useState, useEffect, useMemo } from "react";
 import { getDaysUntilExam, getReadinessScore, examUrgency } from "@/lib/spaced-repetition";
 import { fetchAllRows } from "@/lib/paged";
 import { coerceStoredPacks } from "@/lib/pack-shape";
-import { getStreak } from "@/lib/streak";
-import { localDateKey } from "@/lib/dates";
+import { localDateKey, streakFromDays } from "@/lib/dates";
 import { buildReviewQueue } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
@@ -115,7 +114,7 @@ export default function Dashboard() {
   const [userId, setUserId] = useState<string | null>(null);
   const [hoveredExam, setHoveredExam] = useState<number | null>(null);
   const [sharedPacks, setSharedPacks] = useState<Pack[]>([]);
-  const [streak, setStreak] = useState(0);
+  const [streak, setStreak] = useState<number | null>(0);
   const [firstName, setFirstName] = useState<string>("");
   const [reviewedToday, setReviewedToday] = useState(0);
   const [confetti, setConfetti] = useState(false);
@@ -146,7 +145,7 @@ export default function Dashboard() {
       setUserId(userData.user.id);
 
       const uid = userData.user.id;
-      const [packsRes, examRes, progressRes, membersRes, profileRes, sessionsRes, streakVal] = await Promise.all([
+      const [packsRes, examRes, progressRes, membersRes, profileRes, sessionsRes] = await Promise.all([
         // Only the columns this page reads. select("*") also ships
         // study_guide and key_concepts — the two biggest fields on the row —
         // for every pack, on a screen that never renders either.
@@ -174,13 +173,24 @@ export default function Dashboard() {
         fetchAllRows<{ studied_at: string }>(() =>
           supabase.from("study_sessions").select("studied_at").eq("user_id", uid), "id",
         ),
-        getStreak(uid),
       ]);
 
       setPacks(coerceStoredPacks(packsRes.data));
       setExamDates(examRes.data ?? []);
       setCardProgress(progressRes.rows);
-      setStreak(streakVal ?? 0);
+      // From the rows already in hand. `getStreak` used to run here as a
+      // seventh promise, reading `study_sessions` a second time — the same table
+      // this screen pages two lines up — and it read it unpaged, so it was also
+      // the last read in the app still sitting under PostgREST's silent cap.
+      //
+      // Deriving it here buys the honesty as well as the round trip. A prefix of
+      // the days is not a shorter streak, it is an unknown one, so a truncated
+      // read has to say so rather than count what arrived; and now that the
+      // streak comes from `sessionsRes`, the check below already covers it.
+      const streakVal = sessionsRes.complete
+        ? streakFromDays(sessionsRes.rows.map((s) => String(s.studied_at).slice(0, 10)))
+        : null;
+      setStreak(streakVal);
       // supabase-js reports failure in `error` rather than by throwing, and
       // every one of these reads can fail on its own. A truncated progress read
       // would render every readiness bar too low, a failed exam read would drop
@@ -332,7 +342,11 @@ export default function Dashboard() {
     packs: packs.length,
     totalCards,
     mastered: masteredCount,
-    streak,
+    // A badge is permanent once it unlocks, so an unknown streak counts as no
+    // streak rather than as a guess. Nothing here is lost by waiting for the
+    // next load; a "30 day streak" badge awarded on a failed read cannot be
+    // taken back.
+    streak: streak ?? 0,
     xp,
     sharedJoined: sharedPacks.length,
   };
@@ -434,11 +448,18 @@ export default function Dashboard() {
                 </p>
                 <div className="mt-1.5 flex items-center gap-2">
                   <span className="text-3xl sm:text-4xl leading-none" aria-hidden
-                    style={{ filter: streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
+                    style={{ filter: streak !== null && streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
                   <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
-                    {formatNumber(locale, streak)} <span className="text-base font-semibold" style={{ color: S.muted }}>
-                      {t("dashboard.dayUnit", { count: streak })}
-                    </span>
+                    {/* A dash, not a zero. This is the largest number on the
+                        screen, and rendering an unknown streak as `0 days` next
+                        to a dead flame tells a student on a long streak that
+                        they lost it — over a dropped request. The banner above
+                        already says the load didn't finish. */}
+                    {streak === null ? "—" : <>
+                      {formatNumber(locale, streak)} <span className="text-base font-semibold" style={{ color: S.muted }}>
+                        {t("dashboard.dayUnit", { count: streak })}
+                      </span>
+                    </>}
                   </p>
                 </div>
                 <p className="mt-3 text-sm max-w-md" style={{ color: goalMet ? S.primary : totalDue > 0 ? S.accent : S.muted }}>
@@ -447,7 +468,10 @@ export default function Dashboard() {
                     ? t("dashboard.goalMet")
                     : totalDue > 0
                       ? t("dashboard.dueLine", { count: totalDue })
-                      : streak > 0
+                      : streak === null || streak > 0
+                        // "come back tomorrow to keep your streak going" is true
+                        // whether or not we know the number. "You have no
+                        // streak" is a claim, so it needs one.
                         ? t("dashboard.caughtUp")
                         : t("dashboard.noStreak")}
                 </p>
@@ -617,7 +641,8 @@ export default function Dashboard() {
                           {part}
                         </span>
                       ))}{" "}
-                    {streak > 0 ? t("dashboard.currentStreak", { count: streak }) : t("dashboard.startNewStreak")}
+                    {streak !== null &&
+                      (streak > 0 ? t("dashboard.currentStreak", { count: streak }) : t("dashboard.startNewStreak"))}
                   </>
                 : t("dashboard.firstSquare")}
             </p>
