@@ -56,8 +56,8 @@ export async function GET(req: Request) {
   // Paged, because PostgREST caps a select at 1000 rows and says nothing about
   // the rest. A board built on a truncated read doesn't look broken — it looks
   // like your friend has fewer packs than they do.
-  const { rows, complete, error } = await fetchAllRows<PackRow>((from, to) =>
-    admin.from("packs").select("user_id, flashcards").in("user_id", ids).range(from, to),
+  const { rows, complete, error } = await fetchAllRows<PackRow>(
+    () => admin.from("packs").select("user_id, flashcards").in("user_id", ids), "id",
   );
 
   if (error || !complete) {

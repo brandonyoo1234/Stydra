@@ -1,7 +1,7 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { localDateKey, streakFromDays } from "@/lib/dates";
-import { fetchAllPages, fetchAllRows, PAGE_SIZE } from "@/lib/paged";
+import { fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
@@ -41,10 +41,8 @@ export const maxDuration = 300;
  * batch than none, so a failed page is logged and dropped here instead of
  * propagated.
  */
-async function fetchAll<T>(
-  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>
-): Promise<T[]> {
-  const { rows, complete, error } = await fetchAllRows(build);
+async function fetchAll<T>(build: () => PagedQuery<T>, orderBy: string): Promise<T[]> {
+  const { rows, complete, error } = await fetchAllRows<T>(build, orderBy);
   if (!complete) console.error("[cron/reminders] paged read was truncated:", error);
   return rows;
 }
@@ -59,8 +57,8 @@ async function fetchAll<T>(
  * what it says — and someone who has never rated a card doesn't get one.
  */
 async function dueCounts(admin: SupabaseClient, today: string): Promise<Map<string, number>> {
-  const rows = await fetchAll<{ user_id: string }>((from, to) =>
-    admin.from("card_progress").select("user_id").lte("next_review", today).range(from, to)
+  const rows = await fetchAll<{ user_id: string }>(
+    () => admin.from("card_progress").select("user_id").lte("next_review", today), "id",
   );
   const counts = new Map<string, number>();
   for (const r of rows) counts.set(r.user_id, (counts.get(r.user_id) ?? 0) + 1);
@@ -81,8 +79,8 @@ async function streaksFor(admin: SupabaseClient, userIds: string[]): Promise<Map
   // Chunked so the id list can't outgrow the request URL.
   for (let i = 0; i < userIds.length; i += 200) {
     const chunk = userIds.slice(i, i + 200);
-    const rows = await fetchAll<{ user_id: string; studied_at: string }>((from, to) =>
-      admin.from("study_sessions").select("user_id, studied_at").in("user_id", chunk).range(from, to)
+    const rows = await fetchAll<{ user_id: string; studied_at: string }>(
+      () => admin.from("study_sessions").select("user_id, studied_at").in("user_id", chunk), "id",
     );
     for (const r of rows) {
       const list = days.get(r.user_id) ?? [];
@@ -150,11 +148,14 @@ export async function GET(req: Request) {
   // Keyed by user_id: that's the column linking a profile row to auth.users.id
   // (profiles.id is a separate auto-generated PK). Must match the auth uid we
   // compare against below, or opt-outs and the once-per-day guard silently break.
-  const profiles = await fetchAll<ReminderProfile>((from, to) =>
-    admin
+  const profiles = await fetchAll<ReminderProfile>(
+    () => admin
       .from("profiles")
-      .select("user_id, username, reminders_enabled, last_reminder_sent, language")
-      .range(from, to)
+      .select("user_id, username, reminders_enabled, last_reminder_sent, language"),
+    // `id`, not `user_id`: profiles.id is the auto-generated primary key and so
+    // is unique by construction, where user_id's unique index is the one
+    // db/profiles-unique.sql adds and that migration has not been run.
+    "id",
   );
   // Not `new Map(profiles.map(...))`, which keeps whichever duplicate row came
   // back last — on this table that decided whether somebody who had opted out

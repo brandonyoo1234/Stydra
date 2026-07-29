@@ -143,9 +143,16 @@ test("a title ending in a dot does not collide with one that doesn't", () => {
 
 // ── the copy of the whole account ─────────────────────────────────────
 
-type Op = { table: string; columns: string; eq: [string, unknown][]; range: [number, number] };
+type Op = {
+  table: string;
+  columns: string;
+  eq: [string, unknown][];
+  /** The key the page was sorted on, which is what makes the pages line up. */
+  order: string | null;
+  range: [number, number];
+};
 
-/** `from(t).select(cols).eq(c, v).range(a, b)`, recording what was asked for. */
+/** `from(t).select(cols).eq(c, v).order(k).range(a, b)`, recording what was asked for. */
 function fakeDb(
   reply: (op: Op) => { data: unknown[] | null; error: unknown } | Promise<never>,
 ) {
@@ -154,10 +161,14 @@ function fakeDb(
     from(table: string) {
       return {
         select(columns: string) {
-          const op: Op = { table, columns, eq: [], range: [0, 0] };
+          const op: Op = { table, columns, eq: [], order: null, range: [0, 0] };
           const chain = {
             eq(column: string, value: unknown) {
               op.eq.push([column, value]);
+              return chain;
+            },
+            order(column: string) {
+              op.order = column;
               return chain;
             },
             range(from: number, to: number) {
@@ -209,6 +220,19 @@ test("the copy asks for named columns, never a whole row of everything", async (
   for (const op of ops) {
     assert.equal(op.columns, EXPORT_SELECTS[op.table as ExportTable]);
     assert.ok(!op.columns.includes("*"), `${op.table} selected *`);
+  }
+});
+
+test("and every one of them is sorted, so the pages line up", async () => {
+  // Offset paging asks the same question twice and assumes the two answers come
+  // back in the same order. Postgres promises nothing of the sort without an
+  // ORDER BY: a row rewritten between page one and page two moves to the end of
+  // the heap, and the row on the boundary is never read. In a file someone keeps
+  // *because they are deleting their account* that is a row nobody gets back.
+  const { db, ops } = fakeDb(empty);
+  await buildAccountExport(db, USER, PROFILE);
+  for (const op of ops) {
+    assert.equal(op.order, "id", `${op.table} was paged without an order`);
   }
 });
 

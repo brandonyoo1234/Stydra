@@ -72,10 +72,10 @@ export default function ReviewPage() {
         // Paged. This is the review queue itself, and PostgREST caps a select
         // at 1000 rows without saying so — the cards past the cut-off simply
         // weren't offered, and nothing anywhere reported a shorter session.
-        fetchAllRows<QueueProgress>((from, to) =>
+        fetchAllRows<QueueProgress>(() =>
           supabase.from("card_progress")
             .select("pack_id, card_index, review_count, next_review")
-            .eq("user_id", userData.user.id).range(from, to)
+            .eq("user_id", userData.user.id), "id",
         ),
       ]);
 

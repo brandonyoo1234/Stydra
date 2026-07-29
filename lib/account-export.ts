@@ -87,8 +87,10 @@ export async function buildAccountExport(
 
   for (const table of EXPORT_TABLES) {
     try {
-      const { rows, complete } = await fetchAllRows<unknown>((from, to) =>
-        db.from(table).select(EXPORT_SELECTS[table]).eq("user_id", user.id).range(from, to),
+      // Every one of EXPORT_TABLES has an `id` primary key, so one order key
+      // covers the loop. It is what makes the pages line up; see lib/paged.ts.
+      const { rows, complete } = await fetchAllRows<unknown>(
+        () => db.from(table).select(EXPORT_SELECTS[table]).eq("user_id", user.id), "id",
       );
       data[table] = rows;
       if (!complete) missing.push(table);

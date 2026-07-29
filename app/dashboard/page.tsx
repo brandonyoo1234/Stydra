@@ -158,10 +158,10 @@ export default function Dashboard() {
         // with about seventeen full packs is already past that. The cut-off
         // rows read as "never studied", so every readiness bar under them was
         // low — worst for the heaviest users, who are the paying ones.
-        fetchAllRows<CardProgress>((from, to) =>
+        fetchAllRows<CardProgress>(() =>
           supabase.from("card_progress")
             .select("pack_id, card_index, ease, next_review")
-            .eq("user_id", uid).range(from, to)
+            .eq("user_id", uid), "id",
         ),
         supabase.from("pack_members").select("pack_id").eq("user_id", uid),
         // Through readProfile: not .single(), which answers PGRST116 for "more
@@ -171,8 +171,8 @@ export default function Dashboard() {
         // `plan` is in the list only because that is what readProfile ranks
         // them by; nothing here renders it.
         readProfile<{ username?: string | null }>(supabase, uid, "username"),
-        fetchAllRows<{ studied_at: string }>((from, to) =>
-          supabase.from("study_sessions").select("studied_at").eq("user_id", uid).range(from, to)
+        fetchAllRows<{ studied_at: string }>(() =>
+          supabase.from("study_sessions").select("studied_at").eq("user_id", uid), "id",
         ),
         getStreak(uid),
       ]);

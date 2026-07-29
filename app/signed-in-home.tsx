@@ -123,12 +123,12 @@ export default function SignedInHome({
           // Paged: PostgREST caps a select at 1000 rows silently, and cards due
           // is the number on the button people come back for. Truncated, it reads
           // low for exactly the users with the most to review.
-          fetchAllRows<QueueProgress>((from, to) =>
+          fetchAllRows<QueueProgress>(() =>
             supabase.from("card_progress").select("pack_id, card_index, next_review")
-              .eq("user_id", userId).range(from, to)
+              .eq("user_id", userId), "id",
           ),
-          fetchAllRows<{ studied_at: string }>((from, to) =>
-            supabase.from("study_sessions").select("studied_at").eq("user_id", userId).range(from, to)
+          fetchAllRows<{ studied_at: string }>(() =>
+            supabase.from("study_sessions").select("studied_at").eq("user_id", userId), "id",
           ),
           getStreak(userId),
         ]);

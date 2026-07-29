@@ -1,29 +1,60 @@
 /**
  * The paging helper that works around PostgREST's silent 1000-row cap.
  *
- * `complete` is the part worth pinning down. Callers use it to decide between
- * "here's your data" and "some of this is missing" — the whole reason the
- * helper exists is that the unpaginated select couldn't tell those apart.
+ * Two things are worth pinning down. `complete` is the first: callers use it to
+ * decide between "here's your data" and "some of this is missing" — the whole
+ * reason the helper exists is that the unpaginated select couldn't tell those
+ * apart.
+ *
+ * The order is the second, and it is not cosmetic. Offset paging asks the same
+ * question twice and assumes the two answers line up, and Postgres promises no
+ * order without an ORDER BY. A row rewritten between page one and page two
+ * moves to the back of the heap and pulls everything behind it forward a place,
+ * so the row on the boundary is never returned. The last test here does exactly
+ * that to a fake table and watches the row vanish.
+ *
+ * The third is which key the callers choose, and that one can only be checked
+ * by reading the source. The helper takes the order as an argument, so the
+ * compiler makes every caller name one — but it cannot tell `id` from a column
+ * with ties, and a key with ties only moves the problem into the ties. The last
+ * test here reads every call site and insists on the primary key.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchAllPages, fetchAllRows, MAX_PAGES, PAGE_SIZE } from "../lib/paged";
+import { fetchAllPages, fetchAllRows, MAX_PAGES, PAGE_SIZE, type PagedQuery } from "../lib/paged";
+import { closeParen, skipString, sources } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
-/** A fake table of `total` rows that answers range requests, recording each. */
+/** A PagedQuery whose `range` is whatever a test needs it to be. */
+function query<T>(
+  range: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): PagedQuery<T> {
+  const q: PagedQuery<T> = { order: () => q, range };
+  return q;
+}
+
+/** A fake table of `total` rows, recording every range and every order asked for. */
 function table(total: number) {
   const ranges: [number, number][] = [];
-  const build = (from: number, to: number) => {
-    ranges.push([from, to]);
-    const rows = [];
-    for (let i = from; i <= Math.min(to, total - 1); i++) rows.push({ i });
-    return Promise.resolve({ data: rows, error: null });
+  const orders: string[] = [];
+  const build = () => {
+    const q: PagedQuery<{ i: number }> = {
+      order(column) { orders.push(column); return q; },
+      range(from, to) {
+        ranges.push([from, to]);
+        const rows = [];
+        for (let i = from; i <= Math.min(to, total - 1); i++) rows.push({ i });
+        return Promise.resolve({ data: rows, error: null });
+      },
+    };
+    return q;
   };
-  return { build, ranges };
+  return { build, ranges, orders };
 }
 
 test("a table that fits in one page costs exactly one request", async () => {
   const t = table(42);
-  const { rows, complete, error } = await fetchAllRows(t.build);
+  const { rows, complete, error } = await fetchAllRows(t.build, "id");
 
   assert.equal(rows.length, 42);
   assert.equal(complete, true);
@@ -35,7 +66,7 @@ test("rows past the first thousand are fetched, in order, and not duplicated", a
   // The bug this exists for: a plain select returns 1000 of these and no error,
   // so the caller computes on 1000 and believes it has 2350.
   const t = table(2350);
-  const { rows, complete } = await fetchAllRows<{ i: number }>(t.build);
+  const { rows, complete } = await fetchAllRows<{ i: number }>(t.build, "id");
 
   assert.equal(rows.length, 2350);
   assert.equal(complete, true);
@@ -49,12 +80,22 @@ test("rows past the first thousand are fetched, in order, and not duplicated", a
   ]);
 });
 
+test("every page is put in the same order, by the key the caller named", async () => {
+  // Ordering page one and not page two is no better than ordering neither: the
+  // two reads still disagree about which rows sit either side of row 1000.
+  const t = table(2350);
+  await fetchAllRows(t.build, "id");
+
+  assert.equal(t.orders.length, t.ranges.length, "a page was taken without an order");
+  assert.deepEqual(t.orders, ["id", "id", "id"]);
+});
+
 test("an exact multiple costs one extra empty request rather than guessing", async () => {
   // A full page might be the last one or might not — there's no way to know
   // without asking. Stopping early here would silently drop the tail whenever
   // a table happened to be a round number of pages long.
   const t = table(PAGE_SIZE);
-  const { rows, complete } = await fetchAllRows(t.build);
+  const { rows, complete } = await fetchAllRows(t.build, "id");
 
   assert.equal(rows.length, PAGE_SIZE);
   assert.equal(complete, true);
@@ -62,7 +103,7 @@ test("an exact multiple costs one extra empty request rather than guessing", asy
 });
 
 test("an empty table is complete, not a failure", async () => {
-  const { rows, complete, error } = await fetchAllRows(table(0).build);
+  const { rows, complete, error } = await fetchAllRows(table(0).build, "id");
   assert.deepEqual(rows, []);
   assert.equal(complete, true);
   assert.equal(error, null);
@@ -72,12 +113,15 @@ test("a page that errors reports incomplete and hands back what it has", async (
   // Partial rows are still useful to a caller that would rather show something
   // — but only if it can tell they're partial, which is what `complete` is for.
   let call = 0;
-  const { rows, complete, error } = await fetchAllRows<{ i: number }>(async (from, to) => {
-    if (call++ === 1) return { data: null, error: { message: "connection reset" } };
-    const out = [];
-    for (let i = from; i <= to; i++) out.push({ i });
-    return { data: out, error: null };
-  });
+  const { rows, complete, error } = await fetchAllRows<{ i: number }>(
+    () => query(async (from, to) => {
+      if (call++ === 1) return { data: null, error: { message: "connection reset" } };
+      const out = [];
+      for (let i = from; i <= to; i++) out.push({ i });
+      return { data: out, error: null };
+    }),
+    "id",
+  );
 
   assert.equal(rows.length, PAGE_SIZE, "the page that succeeded is kept");
   assert.equal(complete, false);
@@ -88,22 +132,87 @@ test("null data with no error is incomplete, not an empty table", async () => {
   // supabase-js returns { data: null, error: null } on some transport failures.
   // Reading that as "you have no cards" is exactly the silent wrong answer this
   // helper is meant to stop.
-  const { rows, complete } = await fetchAllRows(async () => ({ data: null, error: null }));
+  const { rows, complete } = await fetchAllRows(
+    () => query(async () => ({ data: null, error: null })), "id");
   assert.deepEqual(rows, []);
   assert.equal(complete, false);
 });
 
 test("a query that never returns a short page stops instead of looping forever", async () => {
   let calls = 0;
-  const { complete } = await fetchAllRows(async (from, to) => {
-    calls++;
-    const out = [];
-    for (let i = from; i <= to; i++) out.push({ i });
-    return { data: out, error: null };
-  });
+  const { complete } = await fetchAllRows(
+    () => query(async (from, to) => {
+      calls++;
+      const out = [];
+      for (let i = from; i <= to; i++) out.push({ i });
+      return { data: out, error: null };
+    }),
+    "id",
+  );
 
   assert.equal(complete, false, "hitting the page ceiling is not a complete read");
   assert.ok(calls <= 200, `stopped after ${calls} pages`);
+});
+
+/**
+ * A table whose physical row order changes under the read.
+ *
+ * That is what an UPDATE does: Postgres writes a new tuple and leaves the old
+ * one dead, so the row moves to the back of an unordered scan. Here one row is
+ * rewritten between the first page and the second, which is a student rating a
+ * card while the dashboard loads.
+ */
+function shiftingTable(total: number, rewriteAt: number) {
+  const heap = Array.from({ length: total }, (_, i) => ({ i }));
+  let reads = 0;
+  const build = () => {
+    let sorted = false;
+    const q: PagedQuery<{ i: number }> = {
+      order() { sorted = true; return q; },
+      range(from, to) {
+        if (reads++ === 1) heap.push(...heap.splice(rewriteAt, 1));
+        const rows = sorted ? [...heap].sort((a, b) => a.i - b.i) : heap;
+        return Promise.resolve({ data: rows.slice(from, to + 1), error: null });
+      },
+    };
+    return q;
+  };
+  return { build };
+}
+
+test("a row rewritten between two pages is still read exactly once", async () => {
+  // The bug, in the shape it actually takes. 2350 rows, and row 5 is updated
+  // after page one comes back. Every row behind it shifts forward a place, so
+  // the row that was sitting at offset 1000 is now at 999 — already behind the
+  // cursor — and page two starts past it.
+  const { rows, complete } = await fetchAllRows<{ i: number }>(
+    shiftingTable(2350, 5).build, "i");
+
+  assert.equal(complete, true);
+  assert.equal(rows.length, 2350, "a row fell through the page boundary");
+  assert.equal(new Set(rows.map((r) => r.i)).size, 2350, "or was read twice");
+});
+
+test("and without the order, it isn't — which is why the order is an argument", async () => {
+  // The same table, paged the way this helper used to page: build, range, next.
+  // Nothing here is contrived except the rewrite, and the rewrite is a student
+  // pressing Good on a flashcard.
+  const t = shiftingTable(2350, 5);
+  const seen: number[] = [];
+  for (let page = 0; page < 3; page++) {
+    const from = page * PAGE_SIZE;
+    const { data } = await t.build().range(from, from + PAGE_SIZE - 1);
+    seen.push(...(data ?? []).map((r) => r.i));
+  }
+
+  // And here is why nobody noticed. The row that moved back is read a second
+  // time on the last page, so the *count* comes out at exactly 2350 — the
+  // number a caller would check — while the contents are wrong in both
+  // directions at once.
+  assert.equal(seen.length, 2350, "the count is right, which is the trap");
+  assert.equal(new Set(seen).size, 2349, "and one row short, which is the bug");
+  assert.ok(!seen.includes(1000), "the row on the page boundary is never read");
+  assert.equal(seen.filter((i) => i === 5).length, 2, "and the rewritten row is read twice");
 });
 
 // ── the page-counted variant ──────────────────────────────────────────
@@ -225,4 +334,71 @@ test("both helpers stop at the same ceiling", async () => {
   // One number, so raising the limit for one read can't quietly leave the
   // other one truncating at the old one.
   assert.equal(MAX_PAGES, 200);
+});
+
+// ── the key the callers pick ──────────────────────────────────────────
+
+/** The depth-1 arguments of the call whose `(` sits at `open`. */
+function args(code: string, open: number): string[] {
+  const inner = code.slice(open + 1, closeParen(code, open) - 1);
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < inner.length; i++) {
+    const c = inner[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(inner, i); continue; }
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (c === "," && depth === 0) { out.push(inner.slice(start, i).trim()); start = i + 1; }
+  }
+  out.push(inner.slice(start).trim());
+  // A trailing comma before the `)` — which is how prettier writes a call this
+  // long — leaves an empty last argument that is punctuation, not an argument.
+  if (out.length > 1 && out[out.length - 1] === "") out.pop();
+  return out;
+}
+
+/**
+ * Every paged read in the app, as [where it is, the key it pages on].
+ *
+ * `fetchAll` as well as `fetchAllRows`, because app/api/cron/reminders wraps the
+ * helper to log its own truncation and its three reads call the wrapper. A scan
+ * that only knew the helper's name would pass over the file with the most rows
+ * to page through in it. Declarations are skipped — a `function fetchAll…(` is
+ * where the parameter is named, not where it is chosen.
+ */
+function pagedReads(): [string, string][] {
+  const found: [string, string][] = [];
+  for (const [file, source] of sources()) {
+    const code = withoutComments(source);
+    for (const m of code.matchAll(/\bfetchAll(?:Rows)?\b/g)) {
+      const at = m.index;
+      if (/\bfunction\s+$/.test(code.slice(Math.max(0, at - 24), at))) continue;
+      // A call, optionally through explicit type arguments: `fetchAllRows<T>(`.
+      const call = /^(\s*(?:<[^<>]*>)?\s*)\(/.exec(code.slice(at + m[0].length));
+      if (!call) continue;
+      const parts = args(code, at + m[0].length + call[1].length);
+      found.push([`${file}: ${m[0]}`, parts[parts.length - 1]]);
+    }
+  }
+  return found;
+}
+
+test("every paged read in the app pages on a primary key", () => {
+  const reads = pagedReads();
+  // A number that only goes up. If it drops, the scan stopped finding calls —
+  // which is the failure mode where a guard passes by not looking.
+  assert.ok(reads.length >= 13, `found only ${reads.length} paged reads`);
+
+  const offenders = reads.filter(([, key]) => key !== '"id"' && key !== "orderBy");
+  // `id` because it is the primary key on all six tables these reads touch, and
+  // a page key has to be unique: ordering by a column with ties leaves the ties
+  // free to reshuffle across the boundary, which is the same bug in a smaller
+  // window. `profiles` is the one worth naming — it is paged by `id` and not by
+  // `user_id`, because the unique index on `user_id` lives in
+  // db/profiles-unique.sql and that migration has not been run.
+  //
+  // `orderBy` is the cron's wrapper handing its own parameter through, and its
+  // three callers are in this same list under their own names.
+  assert.deepEqual(offenders, [], "paged on something that isn't a unique key");
 });

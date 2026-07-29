@@ -51,6 +51,8 @@ type Op = {
   filters: [string, unknown][];
   /** The page asked for, when the statement was a paged read. */
   range?: [number, number];
+  /** And the key it was sorted on, without which the page is not a page. */
+  order?: string;
 };
 
 /**
@@ -77,6 +79,7 @@ function fakeDb(answers: Record<string, Answer[]>) {
         const chain = {
           eq(col: string, val: unknown) { record.filters.push([col, val]); return chain; },
           in(col: string, vals: unknown) { record.filters.push([col, vals]); return chain; },
+          order(col: string) { record.order = col; return chain; },
           range(from: number, to: number) { record.range = [from, to]; return chain; },
           limit() { return chain; },
           select(cols: string) { record.columns = cols; return chain; },
@@ -356,6 +359,11 @@ test("every pack an account owns is read, not the first thousand", async () => {
   assert.equal(owned.ok, true);
   assert.equal(owned.ids.length, 1003);
   assert.deepEqual(ops.map((o) => o.range), [[0, 999], [1000, 1999]]);
+  // And both pages sorted on the same unique key. Without one the second page
+  // is a fresh unordered scan, so a pack renamed while the sweep runs slides
+  // past the boundary and its cards, sessions and deep dives are left behind
+  // for a foreign key that this file exists because nobody ever verified.
+  assert.deepEqual(ops.map((o) => o.order), ["id", "id"]);
 });
 
 test("a pack list that stopped short is not reported as the whole list", async () => {

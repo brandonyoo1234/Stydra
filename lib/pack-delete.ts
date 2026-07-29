@@ -105,8 +105,8 @@ export async function readOwnedPackIds(
   userId: string,
 ): Promise<{ ok: boolean; ids: number[] }> {
   try {
-    const { rows, complete } = await fetchAllRows<{ id?: unknown }>((from, to) =>
-      db.from("packs").select("id").eq("user_id", userId).range(from, to),
+    const { rows, complete } = await fetchAllRows<{ id?: unknown }>(
+      () => db.from("packs").select("id").eq("user_id", userId), "id",
     );
     return {
       ok: complete,
