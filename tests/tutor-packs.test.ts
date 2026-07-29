@@ -21,6 +21,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { withoutComments } from "./strip-comments";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
 import es from "../lib/i18n/dictionaries/es";
@@ -34,6 +35,8 @@ import ja from "../lib/i18n/dictionaries/ja";
 const ROOT = join(import.meta.dirname, "..");
 const LOCALES = { en, si, es, fr, pt, de, hi, zh, ja };
 const src = readFileSync(join(ROOT, "app/loading-wrapper.tsx"), "utf8");
+/** Same file with the prose taken out — the docblocks below name these symbols. */
+const code = withoutComments(src);
 
 /** The body of `loadPacks`, where the read and its error live. */
 const loadPacks = (() => {
@@ -92,4 +95,74 @@ test("the warning does not read like an empty library", () => {
     assert.notEqual(tutor.packsUnavailable, tutor.askMeAnything, name);
     assert.doesNotMatch(tutor.packsUnavailable, /\{\w+\}/, `${name}: nothing supplies a variable here`);
   }
+});
+
+// ── one library, one conversation ─────────────────────────────────────────
+/**
+ * Both surfaces are mounted at once — LoadingWrapper renders them under one
+ * condition and CSS picks which is visible — and each used to call useAITutor()
+ * for itself. So every hard load of every signed-in screen on a paid plan ran
+ * the loader above twice: two getUser calls, two plan reads, and two reads of
+ * `packs` including `flashcards`, which is the text of every card the student
+ * owns. Fetched twice, to send fifteen cards a pack.
+ *
+ * Two states is also two conversations, which is the part a student sees: a
+ * question asked in the sheet was not in the sidebar, so crossing the md
+ * breakpoint showed an empty tutor and read as the thread being erased.
+ */
+test("the student's library is loaded once, not once per surface", () => {
+  const calls = code.match(/=\s*useAITutor\(\)/g) ?? [];
+  assert.equal(calls.length, 1, "one caller: AITutorChrome, which owns both surfaces");
+  assert.match(code, /function AITutorChrome\(/);
+});
+
+test("both surfaces are handed that one state instead of building their own", () => {
+  for (const surface of ["AISidebar", "MobileAISheet"]) {
+    const at = code.indexOf(`function ${surface}(`);
+    assert.ok(at > 0, `${surface} was renamed`);
+    // To the `}) {` that opens the body — every `)` before it is inside an
+    // arrow type and is followed by `=>`, not by the brace.
+    const head = code.slice(at, code.indexOf(") {", at) + 3);
+    assert.match(head, /tutor: AITutor;/, `${surface} must take the shared state`);
+    // Rendered by the one component that holds it, so there is nowhere else a
+    // second copy could come from.
+    assert.match(code, new RegExp(`<${surface} tutor=\\{tutor\\}`));
+  }
+});
+
+test("each surface follows the conversation with its own anchor", () => {
+  // One ref on two rendered divs is last-write-wins: React would point it at
+  // whichever mounted last, and the visible list would stop scrolling.
+  const anchors = code.match(/=\s*useScrollAnchor\(/g) ?? [];
+  assert.equal(anchors.length, 2, "the desktop sidebar and the mobile sheet");
+  const divs = code.match(/ref=\{bottomRef\}/g) ?? [];
+  assert.equal(divs.length, 2, "one anchor element each");
+  const shared = code.slice(code.indexOf("return { ...speech,"));
+  assert.doesNotMatch(shared.slice(0, shared.indexOf("\n")), /bottomRef/,
+    "the anchor belongs to the surface, not to the state behind both of them");
+});
+
+test("the surface that isn't on screen doesn't chase the conversation", () => {
+  const at = code.indexOf("function useScrollAnchor(");
+  assert.ok(at > 0, "useScrollAnchor was renamed");
+  const body = code.slice(at, code.indexOf("\n}", at));
+  // `active` is the caller saying this surface is the visible one; the layout
+  // check is the same question for the one CSS has set to display:none.
+  assert.match(body, /if \(!active \|\| !el \|\| el\.getClientRects\(\)\.length === 0\) return;/);
+  assert.match(body, /\}, \[dep, active\]\)/);
+  // And each surface has to name the condition that makes it the visible one.
+  // A constant `true` satisfies every shape check above and switches the guard
+  // straight back off.
+  assert.match(code, /useScrollAnchor\(messages, !collapsed\)/,
+    "the sidebar renders no list at all while collapsed");
+  assert.match(code, /useScrollAnchor\(messages, open\)/,
+    "the sheet stays mounted and merely translated away while closed");
+});
+
+test("closing the sheet doesn't re-subscribe its Escape handler on every keystroke", () => {
+  // The sheet lists onClose as a dependency, so an inline arrow tore the
+  // listener down and re-added it on each render — including each character
+  // typed into the tutor, since the whole chrome renders on `input`.
+  assert.match(code, /const closeMobileSheet = useCallback\(\(\) => setMobileSheetOpen\(false\), \[\]\)/);
+  assert.match(code, /onCloseSheet=\{closeMobileSheet\}/);
 });

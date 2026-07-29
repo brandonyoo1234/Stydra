@@ -286,7 +286,6 @@ function useAITutor() {
   // Bumped by the retry in the header. The loader stays inside the effect so
   // this can be a plain dependency.
   const [packsKey, setPacksKey] = useState(0);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const { locale, t } = useI18n();
 
   /**
@@ -346,10 +345,6 @@ function useAITutor() {
     });
   }, [packsKey]);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
   async function runSendMessageText(text: string) {
     if (!text.trim() || loading) return;
     // Captured before the optimistic append below, so the turn being sent isn't
@@ -397,15 +392,77 @@ function useAITutor() {
 
   const retryPacks = useCallback(() => setPacksKey((k) => k + 1), []);
 
-  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, bottomRef, sendMessage, t };
+  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, t };
+}
+
+/** Everything the two tutor surfaces below read. One state, two renderings. */
+type AITutor = ReturnType<typeof useAITutor>;
+
+/**
+ * Keep one tutor surface scrolled to the newest message.
+ *
+ * Belongs to the surface rather than to the shared state, because both surfaces
+ * are mounted at once — each hidden at the other's breakpoint. One ref handed to
+ * two rendered `<div ref={…} />`s ends up pointing at whichever mounted last, so
+ * the visible list would be the one that stopped following the conversation.
+ *
+ * `active` is "this surface is the one on screen". The check on `getClientRects`
+ * is the same idea for the surface that is `display:none` at this width: an
+ * element with no layout box can't be scrolled to, and asking is pointless.
+ */
+function useScrollAnchor(dep: unknown, active: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!active || !el || el.getClientRects().length === 0) return;
+    el.scrollIntoView({ behavior: "smooth" });
+  }, [dep, active]);
+  return ref;
+}
+
+/**
+ * The tutor, loaded once and shown twice.
+ *
+ * The sidebar and the sheet used to call useAITutor() each. Both are mounted
+ * together — LoadingWrapper renders them under one condition, and CSS decides
+ * which is visible — so every hard load of every signed-in screen on a paid plan
+ * ran the loader twice: two getUser calls, two plan reads, and two reads of
+ * `packs` with the `flashcards` column, which is the full text of the student's
+ * whole library. Downloaded twice, to send fifteen cards a pack.
+ *
+ * Two states is also two conversations. A question asked in the sheet was not in
+ * the sidebar, so crossing the md breakpoint — a rotated tablet, a resized
+ * window — showed an empty tutor and looked like the thread had been erased.
+ */
+function AITutorChrome({
+  collapsed, setCollapsed, sheetOpen, onCloseSheet,
+}: {
+  collapsed: boolean;
+  setCollapsed: (v: boolean) => void;
+  sheetOpen: boolean;
+  onCloseSheet: () => void;
+}) {
+  const tutor = useAITutor();
+  return (
+    <>
+      <AISidebar tutor={tutor} collapsed={collapsed} setCollapsed={setCollapsed} />
+      <MobileAISheet tutor={tutor} open={sheetOpen} onClose={onCloseSheet} />
+    </>
+  );
 }
 
 /** Desktop right sidebar (hidden on mobile) */
-function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (v: boolean) => void }) {
+function AISidebar({ tutor, collapsed, setCollapsed }: {
+  tutor: AITutor;
+  collapsed: boolean;
+  setCollapsed: (v: boolean) => void;
+}) {
   const {
-    messages, input, setInput, loading, packs, packsFailed, retryPacks, bottomRef, sendMessage, t,
+    messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, t,
     listening, speaking, startListening, stopListening, stopSpeaking,
-  } = useAITutor();
+  } = tutor;
+  // Collapsed, the list isn't rendered at all, so there is nothing to follow.
+  const bottomRef = useScrollAnchor(messages, !collapsed);
 
   return (
     <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-300 hidden md:flex"
@@ -539,11 +596,18 @@ function AISidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollaps
 }
 
 /** Mobile AI tutor — bottom sheet */
-function MobileAISheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function MobileAISheet({ tutor, open, onClose }: {
+  tutor: AITutor;
+  open: boolean;
+  onClose: () => void;
+}) {
   const {
-    messages, input, setInput, loading, packsFailed, retryPacks, bottomRef, sendMessage, t,
+    messages, input, setInput, loading, packsFailed, retryPacks, sendMessage, t,
     listening, speaking, startListening, stopListening, stopSpeaking,
-  } = useAITutor();
+  } = tutor;
+  // Closed, the sheet is still mounted and merely translated off-screen, so it
+  // would otherwise chase a conversation nobody is looking at.
+  const bottomRef = useScrollAnchor(messages, open);
   const inputRef = useRef<HTMLInputElement>(null);
   // Whatever had focus before the sheet opened, so we can hand it back.
   const openerRef = useRef<HTMLElement | null>(null);
@@ -853,6 +917,10 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  // Stable: the sheet lists it as a dependency of its Escape handler, so a fresh
+  // closure per render meant tearing down and re-adding that listener on every
+  // keystroke typed into the tutor.
+  const closeMobileSheet = useCallback(() => setMobileSheetOpen(false), []);
   const loading = splash !== "done";
 
   // PWA: register the service worker (offline fallback + immutable-asset cache).
@@ -996,10 +1064,15 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         {children}
       </div>
       {/* Chrome appears as soon as the splash starts fading, so it crossfades in with the content */}
-      {/* Desktop sidebar */}
-      {splash !== "show" && showSidebar && <AISidebar collapsed={collapsed} setCollapsed={setCollapsed} />}
-      {/* Mobile bottom sheet */}
-      {splash !== "show" && showSidebar && <MobileAISheet open={mobileSheetOpen} onClose={() => setMobileSheetOpen(false)} />}
+      {/* Desktop sidebar and mobile bottom sheet, off one conversation */}
+      {splash !== "show" && showSidebar && (
+        <AITutorChrome
+          collapsed={collapsed}
+          setCollapsed={setCollapsed}
+          sheetOpen={mobileSheetOpen}
+          onCloseSheet={closeMobileSheet}
+        />
+      )}
       {/* Mobile bottom nav */}
       {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} />}
       {/* Mobile install banner (self-hides on desktop, standalone, or after dismiss) */}
