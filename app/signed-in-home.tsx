@@ -16,7 +16,7 @@ import { useScrolled } from "@/lib/use-scrolled";
 import LoadFailed from "@/components/LoadFailed";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
-import { localDateKey, streakFromDays } from "@/lib/dates";
+import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -152,7 +152,11 @@ export default function SignedInHome({
         // date was how the home came to say "all clear — you're ahead" to
         // someone whose every card was still unseen.
         setDueCount(buildReviewQueue(packs as QueuePack[], progressRes.rows, localDateKey()).length);
-        setStudiedDates(new Set(sessionsRes.rows.map((s) => s.studied_at)));
+        // The same reading of the same column as the streak below. These two
+        // lines took it two different ways for months: the streak sliced and
+        // the heatmap did not, so a timestamp column would have drawn a
+        // blank calendar under a correct streak.
+        setStudiedDates(new Set(sessionsRes.rows.map((s) => dayKey(s.studied_at))));
         // Counted from the rows above rather than read again. `getStreak` used
         // to be a fifth promise here, asking `study_sessions` for the same days
         // this line already has — and asking unpaged, so on a big account the
@@ -160,7 +164,7 @@ export default function SignedInHome({
         // that read comes back short the number says so instead of counting a
         // prefix, which is an arbitrary slice by `id` and not a shorter streak.
         setStreak(sessionsRes.complete
-          ? streakFromDays(sessionsRes.rows.map((s) => String(s.studied_at).slice(0, 10)))
+          ? streakFromDays(sessionsRes.rows.map((s) => dayKey(s.studied_at)))
           : null);
         setReviewedToday(getReviewedToday(userId));
       } catch (error) {

@@ -1,4 +1,4 @@
-import { localDateKey } from "@/lib/dates";
+import { dayKey, localDateKey } from "@/lib/dates";
 
 /**
  * The three ratings, hardest first.
@@ -113,11 +113,17 @@ export function gradeCard(
   };
 }
 
-/** Local midnight for a YYYY-MM-DD key, or null if it isn't one. */
-function localMidnight(key: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(key.trim());
-  if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+/**
+ * Local midnight for a stored day, or null if there isn't one.
+ *
+ * Through `dayKey` rather than a prefix regex of its own. The regex that used to
+ * live here was the app's third way of reading the same kind of column, and one
+ * of three was always going to be the one that drifted.
+ */
+function localMidnight(stored: string): Date | null {
+  const key = dayKey(stored);
+  if (!key) return null;
+  const d = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
   return isNaN(d.getTime()) ? null : d;
 }
 

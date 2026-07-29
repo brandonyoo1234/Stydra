@@ -13,6 +13,40 @@ export function localDateKey(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+/**
+ * The local day key a stored day column is on, or "" if there isn't one.
+ *
+ * Three columns hold a day: `study_sessions.studied_at`, `card_progress
+ * .next_review` and `exam_dates.exam_date`. All three are written from
+ * `localDateKey` — a bare YYYY-MM-DD — and all three are then compared as
+ * strings, which is what makes "due today" and "studied today" mean the
+ * student's own midnight rather than UTC's.
+ *
+ * What comes back is whatever the column's type is, and the repo cannot say:
+ * db/ holds migration snippets, not the schema. A `date` reads back as
+ * "2026-07-29"; a `timestamptz` reads back as "2026-07-29T00:00:00+00:00",
+ * which is the same day and a longer string — so `>` and `<=` against a bare
+ * key answer the opposite of the truth, every time, for good. A card whose
+ * `next_review` is today would never come due; a day studied would never light
+ * its heatmap cell. Nothing throws and nothing logs; the feature is simply
+ * gone.
+ *
+ * So the reads defend, and they had grown three different defences: a
+ * `String(...).slice(0, 10)` on the four streak paths, a prefix regex inside
+ * `getDaysUntilExam`, and nothing at all on the two heatmaps, the three
+ * `next_review` comparisons and the two exam-date inputs. This is the one
+ * spelling. The truncation is safe in the direction that matters because we
+ * only ever write a key: Postgres reads "2026-07-29" into a timestamp column as
+ * midnight UTC, so the first ten characters come back the day we sent.
+ *
+ * "" for anything that isn't a key, rather than a guess. It sorts below every
+ * real day, never equals a heatmap cell, and never reads as due.
+ */
+export function dayKey(stored: unknown): string {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(stored ?? "").trim());
+  return m ? m[1] : "";
+}
+
 function daysBefore(from: Date, n: number): string {
   const d = new Date(from);
   d.setDate(from.getDate() - n);

@@ -9,8 +9,8 @@ import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } f
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPacks } from "@/lib/pack-shape";
-import { localDateKey, streakFromDays } from "@/lib/dates";
-import { buildReviewQueue } from "@/lib/review-queue";
+import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
+import { buildReviewQueue, isDue } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
@@ -189,7 +189,7 @@ export default function Dashboard() {
       // read has to say so rather than count what arrived; and now that the
       // streak comes from `sessionsRes`, the check below already covers it.
       const streakVal = sessionsRes.complete
-        ? streakFromDays(sessionsRes.rows.map((s) => String(s.studied_at).slice(0, 10)))
+        ? streakFromDays(sessionsRes.rows.map((s) => dayKey(s.studied_at)))
         : null;
       setStreak(streakVal);
       // supabase-js reports failure in `error` rather than by throwing, and
@@ -213,7 +213,10 @@ export default function Dashboard() {
       setFirstName(uname.charAt(0).toUpperCase() + uname.slice(1));
 
       // Study activity calendar
-      setStudiedDates(new Set(sessionsRes.rows.map((s) => s.studied_at)));
+      // Read the way the streak above reads the same rows — StudyHeatmap
+      // looks each cell up by a bare YYYY-MM-DD key, so anything longer is
+      // a day the calendar can never find.
+      setStudiedDates(new Set(sessionsRes.rows.map((s) => dayKey(s.studied_at))));
 
       // Daily progress + milestone celebration
       // `userData.user.id` rather than the `userId` state: the state is set
@@ -303,7 +306,7 @@ export default function Dashboard() {
   // definition the pack screen's own "due for review" button uses.
   function getDueCount(packId: number) {
     return cardProgress.filter(
-      (c) => c.pack_id === packId && c.next_review && c.next_review <= today
+      (c) => c.pack_id === packId && isDue(c.next_review, today)
     ).length;
   }
 
@@ -365,7 +368,7 @@ export default function Dashboard() {
     const examB = getExamForPack(b.id);
     if (examA && !examB) return -1;
     if (!examA && examB) return 1;
-    if (examA && examB) return new Date(examA.exam_date).getTime() - new Date(examB.exam_date).getTime();
+    if (examA && examB) return dayKey(examA.exam_date).localeCompare(dayKey(examB.exam_date));
     return 0;
   });
 
@@ -830,7 +833,7 @@ export default function Dashboard() {
                     </div>
                   ) : (
                     <button
-                      onClick={() => { setSettingExam(pack.id); setExamInput(exam?.exam_date ?? ""); }}
+                      onClick={() => { setSettingExam(pack.id); setExamInput(dayKey(exam?.exam_date)); }}
                       onMouseEnter={() => setHoveredExam(pack.id)}
                       onMouseLeave={() => setHoveredExam(null)}
                       className="w-full rounded-xl px-3 py-2 text-xs font-medium text-left transition-all"

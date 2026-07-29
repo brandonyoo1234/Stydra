@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { localDateKey, streakFromDays } from "@/lib/dates";
+import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { fetchAllRows } from "@/lib/paged";
 
 /**
@@ -104,5 +104,5 @@ export async function getStreak(supabase: SupabaseClient, userId: string): Promi
   }
   // `streakFromDays` sorts what it is given, so paging by `id` rather than by
   // date costs nothing here and buys the stable page boundary a date can't.
-  return streakFromDays(rows.map((r) => String(r.studied_at).slice(0, 10)));
+  return streakFromDays(rows.map((r) => dayKey(r.studied_at)));
 }

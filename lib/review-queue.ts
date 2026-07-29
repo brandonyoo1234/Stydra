@@ -1,3 +1,4 @@
+import { dayKey } from "@/lib/dates";
 import { coerceStoredCards } from "@/lib/pack-shape";
 
 /**
@@ -41,6 +42,25 @@ export type QueuedCard = {
   reviewCount: number;
   isNew: boolean;
 };
+
+/**
+ * Is a card due on `today`, a local YYYY-MM-DD key?
+ *
+ * Three screens ask this: the daily review builds its queue from it, the
+ * dashboard puts it on every pack's badge, and the pack screen puts it on its
+ * own "due for review" button. All three had their own copy of `next_review &&
+ * next_review <= today`, which is two chances for the badge and the session it
+ * opens to disagree — and, before dayKey, three copies of the same silent
+ * failure if the column ever answers with a timestamp.
+ *
+ * No date is not due. A row with no readable `next_review` has never been
+ * scheduled, and guessing it into today's session would put a card in front of
+ * a student on the strength of a value we couldn't read.
+ */
+export function isDue(nextReview: string | null | undefined, today: string): boolean {
+  const due = dayKey(nextReview);
+  return due !== "" && due <= today;
+}
 
 /** Fisher-Yates, in place. `random` is injectable so a test can pin the order. */
 function shuffle<T>(items: T[], random: () => number): T[] {
@@ -97,7 +117,7 @@ export function buildReviewQueue(
 
   const due: QueuedCard[] = [];
   for (const row of progress) {
-    if (!row.next_review || row.next_review > today) continue;
+    if (!isDue(row.next_review, today)) continue;
     const pack = byId.get(row.pack_id);
     const card = pack?.cards[row.card_index];
     if (!pack || !card || !card.question || !card.answer) continue;

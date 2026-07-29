@@ -1,6 +1,6 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
-import { localDateKey, streakFromDays } from "@/lib/dates";
+import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
@@ -84,7 +84,7 @@ async function streaksFor(admin: SupabaseClient, userIds: string[]): Promise<Map
     );
     for (const r of rows) {
       const list = days.get(r.user_id) ?? [];
-      list.push(String(r.studied_at).slice(0, 10));
+      list.push(dayKey(r.studied_at));
       days.set(r.user_id, list);
     }
   }
@@ -215,7 +215,11 @@ export async function GET(req: Request) {
       stats.skippedOptOut++;
       continue;
     }
-    if (prof.last_reminder_sent && String(prof.last_reminder_sent).slice(0, 10) === today) {
+    // `last_reminder_sent` really is a timestamp — it marks a send, not a day —
+    // so this asks which day it falls on. The cron runs in UTC, which is what
+    // `today` is here too. The read above it is deliberately raw: sendOrder
+    // ranks by it, and the time of day is the tie-break.
+    if (dayKey(prof.last_reminder_sent) === today) {
       stats.skippedAlreadyToday++;
       continue;
     }

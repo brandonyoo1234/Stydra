@@ -10,7 +10,8 @@ import { gradeCard, getDaysUntilExam, examUrgency, toEase, type Ease } from "@/l
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
-import { localDateKey } from "@/lib/dates";
+import { isDue } from "@/lib/review-queue";
+import { dayKey, localDateKey } from "@/lib/dates";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
 import { ExamPill } from "@/components/ExamPill";
@@ -751,7 +752,7 @@ function PackScreen({ id }: { id: string }) {
     .map((card, i) => ({ card, idx: i }))
     .filter(({ idx }) => {
       const prog = cardProgress.find((p) => p.card_index === idx);
-      return prog?.next_review && prog.next_review <= today;
+      return isDue(prog?.next_review, today);
     });
 
   // ── Load ────────────────────────────────────────────────────────
@@ -861,7 +862,10 @@ function PackScreen({ id }: { id: string }) {
         // path is typed. Narrow it once, here, rather than at each of the nine
         // places downstream that count or colour a rating.
         setCardProgress((progressRes.data ?? []).map((row) => ({ ...row, ease: toEase(row.ease) })));
-        if (examRes.data?.[0]) setExamDate(examRes.data[0].exam_date);
+        // Through dayKey: `examDate` is handed to <input type="date">, which
+        // renders empty for anything that isn't a bare YYYY-MM-DD, so a
+        // timestamp here shows a student with an exam set an empty field.
+        if (examRes.data?.[0]) setExamDate(dayKey(examRes.data[0].exam_date) || null);
 
         mine = data?.user_id === userData.user.id;
         setIsOwner(mine);
