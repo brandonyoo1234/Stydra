@@ -145,6 +145,48 @@ test("translations keep the placeholders their English original uses", () => {
   assert.deepEqual(mismatches, []);
 });
 
+test("no screen spells out a sentence the dictionary already holds", () => {
+  // The bug this is here for: the study screen rendered `>Step {step.step}<`,
+  // directly above a heading it had translated, while `upload.stepLabel`
+  // ("Step {n}") sat in all nine dictionaries and the upload screen rendered it
+  // properly. Nothing objected — it type-checks, it renders, and it only looks
+  // wrong to the student reading the other eight languages, which is the one
+  // person who never files a bug about it.
+  //
+  // Every English string with a hole in it begins with some literal text before
+  // that hole: "Step ", "Day ", "Question ". If that same text turns up in JSX
+  // immediately before a hole of its own — `>Step {` — the screen is writing
+  // out in English a sentence the dictionary is already saying in nine
+  // languages. The needles come from the dictionary itself, so the rule covers
+  // keys nobody has written yet.
+  const prefixes = new Map<string, string>();
+  for (const [key, value] of flatten(en as unknown as Nested)) {
+    const hole = value.search(/\{\w+\}/);
+    if (hole < 1) continue;
+    const prefix = value.slice(0, hole);
+    // Long enough to mean something and made of words, not punctuation: "(" or
+    // " — " would match half the app and say nothing.
+    if (prefix.trim().length < 3 || !/\p{L}/u.test(prefix)) continue;
+    if (!prefixes.has(prefix)) prefixes.set(prefix, key);
+  }
+  assert.ok(prefixes.size > 30, `expected plenty of sentences to check against, built only ${prefixes.size}`);
+
+  const hardcoded: string[] = [];
+  for (const file of sourceFiles(join(ROOT, "app")).concat(sourceFiles(join(ROOT, "components")))) {
+    if (!file.endsWith(".tsx")) continue;
+    const src = readFileSync(file, "utf8");
+    for (const [prefix, key] of prefixes) {
+      for (let at = src.indexOf(`>${prefix}{`); at !== -1; at = src.indexOf(`>${prefix}{`, at + 1)) {
+        const line = src.slice(0, at).split("\n").length;
+        hardcoded.push(
+          `${file.replace(ROOT + "/", "")}:${line} writes "${prefix}{…}" itself — t("${key}") says it in nine languages`,
+        );
+      }
+    }
+  }
+  assert.deepEqual(hardcoded, []);
+});
+
 /** The forms `Intl.PluralRules` will actually select for a locale. */
 const categoriesFor = (locale: Locale) =>
   new Set(new Intl.PluralRules(bcp47(locale)).resolvedOptions().pluralCategories as string[]);

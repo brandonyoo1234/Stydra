@@ -5,7 +5,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
-import { DEMO_PACK } from "@/lib/demo-pack";
+import { demoPack } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
 import { isUsernameTaken, readProfile, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
 import { safeInternalPath } from "@/lib/safe-path";
@@ -21,7 +21,7 @@ function Onboarding() {
   // Set when the user arrives from /claim: they already have a pack waiting, so
   // send them to it after the username step instead of the generic "what's next".
   const next = safeInternalPath(searchParams.get("next"));
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [username, setUsername] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -148,14 +148,18 @@ function Onboarding() {
     setOpeningDemo(true);
     setError(null);
     try {
+      // In their language, and awaited before the insert rather than after it:
+      // this row is the account's library from here on, and a pack written in
+      // English is written in English for good.
+      const pack = await demoPack(locale);
       const { data, error: insErr } = await supabase
         .from("packs")
         .insert({
           user_id: userId,
-          title: DEMO_PACK.title,
-          study_guide: DEMO_PACK.study_guide,
-          key_concepts: DEMO_PACK.key_concepts,
-          flashcards: DEMO_PACK.flashcards,
+          title: pack.title,
+          study_guide: pack.study_guide,
+          key_concepts: pack.key_concepts,
+          flashcards: pack.flashcards,
         })
         .select()
         .single();

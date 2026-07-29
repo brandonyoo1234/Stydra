@@ -16,6 +16,7 @@ import { S } from "@/lib/theme-tokens";
 import { ExamPill } from "@/components/ExamPill";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
+import { localeFromSearch, DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { userMessage } from "@/lib/user-error";
@@ -742,16 +743,24 @@ function PackScreen({ id }: { id: string }) {
       // this branch, and the demo pack it pulls in, are gone from production.
       if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
           new URLSearchParams(window.location.search).has("mock")) {
-        const { DEMO_PACK } = await import("@/lib/demo-pack");
+        const { demoPack } = await import("@/lib/demo-pack");
+        // `?mock&lang=si` is how the translated packs get looked at: onboarding
+        // writes one into a real account and can't be re-run, so this is the
+        // only way to see one of the other eight rendered on this screen.
+        //
+        // Read off the URL rather than from `locale`, which would make this
+        // effect — the one that fetches the pack from the database — re-run
+        // every time a student changes language.
+        const mock = await demoPack(localeFromSearch(window.location.search) ?? DEFAULT_LOCALE);
         setPack({
-          id: packId ?? 0, title: DEMO_PACK.title, user_id: "mock", share_id: null,
-          study_guide: DEMO_PACK.study_guide, key_concepts: DEMO_PACK.key_concepts,
-          flashcards: DEMO_PACK.flashcards,
+          id: packId ?? 0, title: mock.title, user_id: "mock", share_id: null,
+          study_guide: mock.study_guide, key_concepts: mock.key_concepts,
+          flashcards: mock.flashcards,
         });
-        setTitle(DEMO_PACK.title);
-        setStudyGuide(coerceSteps(DEMO_PACK.study_guide));
-        setKeyConcepts(coerceConcepts(DEMO_PACK.key_concepts));
-        setFlashcards(coerceStoredCards(DEMO_PACK.flashcards));
+        setTitle(mock.title);
+        setStudyGuide(coerceSteps(mock.study_guide));
+        setKeyConcepts(coerceConcepts(mock.key_concepts));
+        setFlashcards(coerceStoredCards(mock.flashcards));
         setIsOwner(true);
         setLoading(false);
         return;
@@ -1569,7 +1578,7 @@ function PackScreen({ id }: { id: string }) {
                         </div>
                       ) : (
                         <>
-                          <span className="text-xs font-medium" style={{ color: S.primary }}>Step {step.step}</span>
+                          <span className="text-xs font-medium" style={{ color: S.primary }}>{t("upload.stepLabel", { n: step.step })}</span>
                           <p className="font-semibold mt-1" style={{ color: S.text }}>{step.heading}</p>
                           <p className="mt-1 text-sm" style={{ color: S.muted }}>{step.content}</p>
                         </>
