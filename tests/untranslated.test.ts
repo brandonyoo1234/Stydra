@@ -60,7 +60,6 @@ function leaves(dict: unknown, prefix = "", out: Record<string, string> = {}): R
  */
 const SAME_AS_ENGLISH: Record<string, string> = {
   // ── Names. Ours and other people's. ──
-  "common.appName": "*", // "Stydra"
   "landing.pricing.maxName": "*", // "Max"
   "landing.pricing.proName": "*", // "Pro"
   "profile.max": "*", // "⚡ Max"
@@ -79,7 +78,6 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "upload.youtubePlaceholder": "*", // a youtube.com link
 
   // ── English words these languages have taken as their own. ──
-  "common.upgrade": "de", // das Upgrade
   "dashboard.statPacks": "es fr", // "Packs"
   "feedback.typeBug": "de fr pt zh", // "🐞 Bug"
   "landing.faq.eyebrow": "de fr", // "FAQ"

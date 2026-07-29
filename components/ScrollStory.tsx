@@ -18,10 +18,13 @@ import {
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
+// The words are `landing.scrollStory.step1Title` and friends — these three
+// carried an English copy of them that nothing had read since the rail was
+// translated, which is a second place to edit and only one of them ships.
 const STEPS = [
-  { n: "01", icon: ClipboardText, title: "Paste anything", desc: "Notes, PDFs, a YouTube lecture — drop it in raw." },
-  { n: "02", icon: Lightning, title: "It becomes a system", desc: "Flashcards, a study guide and a quiz build themselves in seconds." },
-  { n: "03", icon: CalendarCheck, title: "Review until it sticks", desc: "Spaced repetition resurfaces each card right before you'd forget it." },
+  { n: "01", icon: ClipboardText },
+  { n: "02", icon: Lightning },
+  { n: "03", icon: CalendarCheck },
 ];
 
 /* One step row in the left rail — lights up while its phase is on stage.

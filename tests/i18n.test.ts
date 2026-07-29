@@ -107,8 +107,9 @@ test("every t() key in the app resolves to a string in en", () => {
 
   for (const file of files) {
     const src = readFileSync(file, "utf8");
-    // Only literal keys — a computed key can't be checked here, and there are
-    // none in the app today.
+    // Only literal keys, and only the ones written at the call. The rest —
+    // a key held in a table, chosen by a ternary, or built from a template —
+    // are tests/dictionary-keys.test.ts, which checks both directions.
     for (const m of src.matchAll(/\bt\(\s*"([a-zA-Z][\w.]*)"/g)) {
       total++;
       const found = lookup(en, m[1]);

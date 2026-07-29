@@ -308,7 +308,7 @@ function AuthForm() {
               autoComplete="email"
               {...NOT_A_SENTENCE}
               enterKeyHint="next"
-              placeholder="you@example.com"
+              placeholder={t("auth.emailPlaceholder")}
               className="w-full rounded-2xl px-4 py-3 text-base outline-none transition-colors"
               style={{
                 background: "var(--surface)",
@@ -333,7 +333,10 @@ function AuthForm() {
               autoComplete="current-password"
               {...NOT_A_SENTENCE}
               enterKeyHint="go"
-              placeholder="••••••••"
+              // Not "••••••••". The dots say nothing a reader doesn't already
+              // get from the label above and the masking in the box, and this
+              // is the front door: every other field on it is translated.
+              placeholder={t("auth.passwordPlaceholder")}
               className="w-full rounded-2xl py-3 pl-4 pr-20 text-base outline-none transition-colors"
               style={{
                 background: "var(--surface)",
