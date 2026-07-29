@@ -119,6 +119,7 @@ const en = {
     packsLoaded: { one: "{count} pack loaded", other: "{count} packs loaded" },
     askMeAnything: "Ask me anything",
     packsUnavailable: "Couldn’t reach your packs — tap to retry",
+    thinking: "Thinking…",
     suggestQuiz: "Quiz me",
     suggestSummarize: "Summarize my packs",
     suggestFocus: "What should I focus on?",

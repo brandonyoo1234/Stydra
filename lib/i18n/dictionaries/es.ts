@@ -89,6 +89,7 @@ const es: Dictionary = {
     packsLoaded: { one: "{count} mazo cargado", other: "{count} mazos cargados" },
     askMeAnything: "Pregúntame lo que quieras",
     packsUnavailable: "No pude acceder a tus packs: toca para reintentar",
+    thinking: "Pensando…",
     suggestQuiz: "Ponme a prueba",
     suggestSummarize: "Resume mis mazos",
     suggestFocus: "¿En qué debería centrarme?",

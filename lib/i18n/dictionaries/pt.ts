@@ -89,6 +89,7 @@ const pt: Dictionary = {
     packsLoaded: { one: "{count} baralho carregado", other: "{count} baralhos carregados" },
     askMeAnything: "Pergunte o que quiser",
     packsUnavailable: "Não consegui aceder aos teus pacotes — toca para tentar de novo",
+    thinking: "A pensar…",
     suggestQuiz: "Me teste",
     suggestSummarize: "Resuma meus baralhos",
     suggestFocus: "Em que devo focar?",

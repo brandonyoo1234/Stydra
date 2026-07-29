@@ -89,6 +89,7 @@ const de: Dictionary = {
     packsLoaded: { one: "{count} Set geladen", other: "{count} Sets geladen" },
     askMeAnything: "Frag mich etwas",
     packsUnavailable: "Deine Pakete waren nicht erreichbar — zum Wiederholen tippen",
+    thinking: "Denkt nach…",
     suggestQuiz: "Frag mich ab",
     suggestSummarize: "Fasse meine Sets zusammen",
     suggestFocus: "Worauf sollte ich mich konzentrieren?",

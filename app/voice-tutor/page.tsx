@@ -699,9 +699,15 @@ Topics to cover: ${topics}. Begin the lecture now.`;
         {/* Sound wave */}
         <SoundWave active={phase === "speaking"} />
 
-        {/* Status */}
+        {/* Status. The orb above carries the phase in colour and motion, which
+            is nothing to somebody who can't see it — and this screen has no
+            other chrome, so without a live region a blind student gets silence
+            between tapping and the tutor speaking. role="status" and not a log
+            on the transcript below: the reply is read out by the tutor's own
+            voice, and a live region on that list would say all of it a second
+            time, over the top of itself. */}
         <div className="text-center space-y-2 max-w-xs">
-          <p className="text-sm font-medium" style={{ color: phase === "listening" ? S.primary : S.muted, transition: "color 0.3s" }}>
+          <p role="status" className="text-sm font-medium" style={{ color: phase === "listening" ? S.primary : S.muted, transition: "color 0.3s" }}>
             {statusText}
           </p>
           {transcript && (

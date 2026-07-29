@@ -504,7 +504,12 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
             </Link>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-2 no-scrollbar">
+          {/* role="log": a transcript that grows at the end, which is what a
+              screen reader needs told. The region is mounted with the greeting
+              already in it — a live region only announces changes, so the
+              greeting is silent and every reply after it is read. */}
+          <div role="log" aria-live="polite" aria-relevant="additions" aria-label={t("tutor.title")}
+            className="flex-1 overflow-y-auto p-3 space-y-2 no-scrollbar">
             <div className="flex justify-start">
               <div className="max-w-[90%] rounded-2xl px-3 py-2"
                 style={{ background: S.bg, color: S.text, border: `1px solid ${S.border}` }}>
@@ -526,7 +531,12 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
             {loading && (
               <div className="flex justify-start">
                 <div className="rounded-2xl px-3 py-2" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                  <div className="flex gap-1 items-center h-3">
+                  {/* Three bouncing dots say "wait" to somebody watching and
+                      nothing at all to somebody listening. Inside the log, so
+                      the wait is announced when it starts; its removal is not,
+                      which is what aria-relevant="additions" is for. */}
+                  <span className="sr-only">{t("tutor.thinking")}</span>
+                  <div className="flex gap-1 items-center h-3" aria-hidden>
                     {[0, 150, 300].map((d) => (
                       <div key={d} className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: `${d}ms` }} />
                     ))}
@@ -679,8 +689,11 @@ function MobileAISheet({ tutor, open, onClose }: {
             style={{ background: S.bg, color: S.muted }}>✕</button>
         </div>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-2 scroll-touch no-scrollbar">
+        {/* Messages. See the sidebar's copy for why this is a log. `inert`
+            above takes the sheet out of the accessibility tree while it is
+            closed, so only the surface actually on screen announces. */}
+        <div role="log" aria-live="polite" aria-relevant="additions" aria-label={t("tutor.title")}
+          className="flex-1 overflow-y-auto p-3 space-y-2 scroll-touch no-scrollbar">
           <div className="flex justify-start">
             <div className="max-w-[85%] rounded-2xl px-3 py-2"
               style={{ background: S.bg, color: S.text, border: `1px solid ${S.border}` }}>
@@ -702,7 +715,8 @@ function MobileAISheet({ tutor, open, onClose }: {
           {loading && (
             <div className="flex justify-start">
               <div className="rounded-2xl px-3 py-2" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <div className="flex gap-1 items-center h-4">
+                <span className="sr-only">{t("tutor.thinking")}</span>
+                <div className="flex gap-1 items-center h-4" aria-hidden>
                   {[0, 150, 300].map((d) => (
                     <div key={d} className="h-2 w-2 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: `${d}ms` }} />
                   ))}

@@ -89,6 +89,7 @@ const si: Dictionary = {
     packsLoaded: { one: "පැකේජ {count}ක් පූරණය විය", other: "පැකේජ {count}ක් පූරණය විය" },
     askMeAnything: "ඕනෑම දෙයක් අහන්න",
     packsUnavailable: "ඔබේ පැකේජවලට ළඟා විය නොහැකි විය — නැවත උත්සාහ කිරීමට තට්ටු කරන්න",
+    thinking: "සිතමින්…",
     suggestQuiz: "මාව පරීක්ෂා කරන්න",
     suggestSummarize: "මගේ පැකේජ සාරාංශ කරන්න",
     suggestFocus: "මම අවධානය යොමු කළ යුත්තේ කුමකටද?",
