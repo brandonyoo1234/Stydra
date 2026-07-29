@@ -1272,6 +1272,7 @@ const de: Dictionary = {
     failed: "Diese Datei konnte nicht gelesen werden.",
     tooBig: "Diese Datei ist {size} groß, Uploads sind auf {limit} begrenzt. Teile sie in kleinere Dateien auf — je ein Kapitel oder eine Vorlesung — dann werden die Karten auch besser.",
     photosTooBig: "Diese Fotos ergeben zusammen {size}, Uploads sind auf {limit} begrenzt. Schick weniger auf einmal.",
+    partial: "Das war zu lang, um es in einem Durchgang zu lesen — der Text unten bricht deshalb mittendrin ab. Lade die restlichen Seiten als separate Datei hoch, um den Rest abzudecken.",
   },
 
   // Conversion-Funnel (öffentliche /try-Demo, Google-Login, ehrlicher Beleg).

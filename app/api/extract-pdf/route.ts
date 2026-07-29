@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { extractText } from "unpdf";
-import { MAX_PDF_BYTES, transcribeScannedPdf } from "@/lib/vision-extract";
+import { MAX_PDF_BYTES, transcribeScannedPdf, type Transcription } from "@/lib/vision-extract";
 import { MAX_PDF_UPLOAD_BYTES, checkExtracted } from "@/lib/input-limits";
 import { megabytes } from "@/lib/upload-limits";
 
@@ -82,9 +82,9 @@ export async function POST(req: Request) {
     metered = true;
 
     const base64 = Buffer.from(buffer).toString("base64");
-    let visionText = "";
+    let vision: Transcription = { text: "", truncated: false };
     try {
-      visionText = await transcribeScannedPdf(base64);
+      vision = await transcribeScannedPdf(base64);
     } catch (err) {
       console.error("[extract-pdf] vision fallback failed:", err);
       // Nothing was transcribed, so nothing was owed.
@@ -99,7 +99,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (visionText.length < 40) {
+    if (vision.text.length < 40) {
       // Keep whatever the text layer gave us over nothing at all.
       if (text.length > 0) return NextResponse.json({ text, scanned: true });
       return NextResponse.json(
@@ -112,7 +112,11 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({ text: visionText, scanned: true });
+    // `truncated` when the model ran out of tokens before it ran out of pages.
+    // The transcription is still worth having — it is most of a lecture — so
+    // this answers 200 and lets /upload say what's missing, rather than
+    // refusing a read the student has already been charged for.
+    return NextResponse.json({ text: vision.text, scanned: true, truncated: vision.truncated });
   } catch (error) {
     console.error(error);
     if (metered) await refundRateLimit(user.id, "extract");

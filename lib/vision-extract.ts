@@ -34,7 +34,41 @@ type Block =
   | { type: "image"; source: { type: "base64"; media_type: string; data: string } }
   | { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } };
 
-async function transcribe(block: Block, maxTokens: number): Promise<string> {
+/** What one vision call came back with. */
+export type Transcription = {
+  text: string;
+  /** The model ran out of room before it ran out of page. */
+  truncated: boolean;
+};
+
+function isTextBlock(b: unknown): b is { type: "text"; text: string } {
+  const block = b as { type?: unknown; text?: unknown } | null;
+  return block?.type === "text" && typeof block.text === "string";
+}
+
+/**
+ * Read a Messages response into a transcription.
+ *
+ * Two things `data.content[0].text` gets wrong. It takes one block where the
+ * API answers with an array, so anything after the first is dropped without a
+ * trace. And it ignores `stop_reason`, which is the only place the API says the
+ * answer is unfinished: `max_tokens` means the model hit its ceiling partway
+ * down the page, and what comes back is half a document that reads like a whole
+ * one. A student uploading a 40-page scan gets the first dozen pages, is
+ * charged for the read, and builds a pack out of material that stops mid-
+ * sentence — with nothing anywhere saying the rest exists.
+ *
+ * Exported because this is the part worth testing, and stubbing `anthropicFetch`
+ * to reach it would mostly be testing the stub.
+ */
+export function readTranscription(data: unknown): Transcription {
+  const body = data as { content?: unknown; stop_reason?: unknown } | null | undefined;
+  const blocks = Array.isArray(body?.content) ? body.content : [];
+  const text = blocks.filter(isTextBlock).map((b) => b.text).join("\n").trim();
+  return { text, truncated: body?.stop_reason === "max_tokens" };
+}
+
+async function transcribe(block: Block, maxTokens: number): Promise<Transcription> {
   const res = await anthropicFetch("vision-extract", {
     method: "POST",
     headers: {
@@ -55,13 +89,11 @@ async function transcribe(block: Block, maxTokens: number): Promise<string> {
     throw new Error(msg);
   }
 
-  const data = await res.json();
-  const text: string = data?.content?.[0]?.text ?? "";
-  return text.trim();
+  return readTranscription(await res.json());
 }
 
 /** Transcribe a single image (photo of notes, slide screenshot, whiteboard). */
-export function transcribeImage(base64: string, mimeType: string): Promise<string> {
+export function transcribeImage(base64: string, mimeType: string): Promise<Transcription> {
   return transcribe(
     { type: "image", source: { type: "base64", media_type: mimeType, data: base64 } },
     4000,
@@ -72,8 +104,13 @@ export function transcribeImage(base64: string, mimeType: string): Promise<strin
  * Transcribe a scanned PDF by handing the whole file to the model, which reads
  * it as page images. Only call this once the text-layer path has come back
  * empty — it costs roughly a vision call per page.
+ *
+ * 8000 tokens is somewhere around a dozen dense pages, and MAX_PDF_BYTES lets
+ * through scans several times that. The ceiling stays where it is — raising it
+ * trades a truncation for a timeout on a route that already runs for a minute —
+ * so the answer is to say what happened, which is what `truncated` is for.
  */
-export function transcribeScannedPdf(base64: string): Promise<string> {
+export function transcribeScannedPdf(base64: string): Promise<Transcription> {
   return transcribe(
     { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 } },
     8000,

@@ -75,11 +75,16 @@ export async function POST(req: Request) {
     // trips Anthropic's own rate limit, and there are at most 5 here.
     const parts: string[] = [];
     let readable = 0;
+    // One photo of a densely written page can outrun the token ceiling on its
+    // own, and the student would never know: the transcription just stops. If
+    // any of the five did, the whole answer is partial.
+    let truncated = false;
     for (const { file, mediaType } of images) {
       const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
       try {
-        const text = await transcribeImage(base64, mediaType);
+        const { text, truncated: cut } = await transcribeImage(base64, mediaType);
         readable++;
+        if (cut) truncated = true;
         if (text) parts.push(text);
       } catch (err) {
         console.error("[extract-image] transcription failed:", err);
@@ -113,7 +118,7 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({ text });
+    return NextResponse.json({ text, truncated });
   } catch (error) {
     console.error("[extract-image]", error);
     if (metered) await refundRateLimit(user.id, "extract");

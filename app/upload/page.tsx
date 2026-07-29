@@ -114,6 +114,11 @@ function UploadForm() {
   const [streaming, setStreaming] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Not an error: the extraction worked, it just didn't reach the end of the
+  // file. Separate from `error` because both can't be true at once and the
+  // student needs to be able to see this one sitting above text they've been
+  // given rather than instead of it.
+  const [notice, setNotice] = useState<string | null>(null);
   // Which quota (if any) the last error was about. Kept separate from `error`
   // so the upgrade CTAs never depend on matching English message text — that
   // broke the moment the message became translatable.
@@ -187,6 +192,9 @@ function UploadForm() {
     }
 
     setError(null);
+    // A different file is a different answer: whatever the last one was missing
+    // has nothing to say about this one.
+    setNotice(null);
     // Merging several documents would have to happen server-side; take the first.
     setDocFiles(chosen);
   }
@@ -200,6 +208,7 @@ function UploadForm() {
     if (docFiles.length === 0) return;
     setExtracting(true);
     setError(null);
+    setNotice(null);
     try {
       const formData = new FormData();
       for (const f of docFiles) formData.append("file", f);
@@ -213,9 +222,13 @@ function UploadForm() {
         // end. Cutting that off is the exact case the deadline exists to
         // protect, so this tier is the long one.
       }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });
-      const r = await readApi<{ text: string }>(res);
+      const r = await readApi<{ text: string; truncated?: boolean }>(res);
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "uploads.failed"));
       setNotes(r.data.text);
+      // The model stopped before the file did. Said here rather than swallowed:
+      // the box below is about to fill with text that ends mid-sentence, and
+      // nothing else on the screen would ever hint that pages are missing.
+      if (r.data.truncated) setNotice(t("uploads.partial"));
       setMode("text");
     } catch (err) {
       console.error("[upload] text extraction failed:", err);
@@ -234,6 +247,9 @@ function UploadForm() {
     if (!youtubeUrl.trim()) return;
     setExtracting(true);
     setError(null);
+    // About to overwrite the notes, so whatever the last extraction was missing
+    // is about to stop being in the box this warns about.
+    setNotice(null);
     try {
       const res = await fetchWithDeadline("/api/extract-youtube", {
         method: "POST",
@@ -645,6 +661,18 @@ function UploadForm() {
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   {extracting ? t("upload.fetchingTranscript") : t("upload.extractGenerate")}
                 </button>
+              </div>
+            )}
+
+            {/* Amber and `status`, not red and `alert`: nothing failed and there
+                is nothing to retry. It sits above the notes it is about and
+                stays there until something replaces them, because the student
+                will not notice the transcription stops mid-sentence until
+                they've already made a pack out of it. */}
+            {notice && (
+              <div className="mt-4 rounded-2xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{notice}</p>
               </div>
             )}
 
