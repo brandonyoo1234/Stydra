@@ -525,8 +525,6 @@ const ja: Dictionary = {
     clearSearch: "検索をクリア",
     loadIncomplete: '進捗の一部を読み込めなかったため、習得度バーが低く表示されることがあります。再読み込みしてください。',
     loadFailed: 'ダッシュボードを読み込めませんでした。接続を確認して再読み込みしてください。',
-    examIn: { other: "試験まであと{count}日" },
-    examPassed: "試験終了",
     flashcardsCount: { other: "{count}枚のフラッシュカード" },
     dueBadge: "{count}枚予定",
     readiness: "準備度",
@@ -1090,13 +1088,10 @@ const ja: Dictionary = {
   pack: {
     loadFailed: "このパックを読み込めませんでした。接続を確認してからもう一度お試しください。",
     generatePlan: "プランを作成",
-    examPassed: "試験は終了しました",
     studyPlan: "学習プラン",
     studyPlanBlurb: "進捗に合わせて AI が作る日ごとのスケジュール",
     changeDate: "日付を変更",
     setExamPrompt: "試験日を設定すると学習プランが作られます",
-    examToday: "試験は今日です!",
-    daysUntilExam: { other: "試験まであと {count} 日" },
     hidePlan: "隠す",
     showPlan: "プランを表示",
     unseen: "未表示",
@@ -1305,6 +1300,16 @@ const ja: Dictionary = {
       honest: "Stydraは新しいサービスなので、このページに作り物の五つ星レビューはありません。ご自分のノートで試して、ご自身で判断してください。",
       honestCta: "無料で試す——アカウント不要",
     },
+  },
+  /**
+   * The exam-date pill, drawn by components/ExamPill.tsx on the dashboard
+   * card and again at the top of the pack. It used to be two pills with two
+   * sets of strings, and they disagreed — see the note on the component.
+   */
+  exam: {
+    today: "試験は今日です!",
+    over: "試験終了",
+    daysLeft: { other: "試験まであと{count}日" },
   },
   themes: {
     label: "テーマ",

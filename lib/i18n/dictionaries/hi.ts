@@ -537,8 +537,6 @@ const hi: Dictionary = {
     clearSearch: "खोज साफ़ करें",
     loadIncomplete: 'आपकी कुछ प्रगति लोड नहीं हुई, इसलिए कुछ तैयारी बार कम दिख सकते हैं। दोबारा कोशिश करने के लिए रीफ़्रेश करें।',
     loadFailed: 'हम आपका डैशबोर्ड लोड नहीं कर सके। अपना कनेक्शन जाँचें और रीफ़्रेश करें।',
-    examIn: { one: "परीक्षा {count} दिन में", other: "परीक्षा {count} दिन में" },
-    examPassed: "परीक्षा हो चुकी",
     flashcardsCount: { one: "{count} फ़्लैशकार्ड", other: "{count} फ़्लैशकार्ड" },
     dueBadge: "{count} बकाया",
     readiness: "तैयारी",
@@ -1111,13 +1109,10 @@ const hi: Dictionary = {
   pack: {
     loadFailed: "अभी यह पैक लोड नहीं हो सका। कृपया अपना कनेक्शन जाँचें और फिर कोशिश करें।",
     generatePlan: "योजना बनाएँ",
-    examPassed: "परीक्षा हो चुकी",
     studyPlan: "अध्ययन योजना",
     studyPlanBlurb: "आपकी प्रगति के आधार पर AI से बना दिन-प्रतिदिन का शेड्यूल",
     changeDate: "तारीख बदलें",
     setExamPrompt: "अपनी अध्ययन योजना पाने के लिए परीक्षा की तारीख डालें",
-    examToday: "परीक्षा आज है!",
-    daysUntilExam: { one: "परीक्षा में {count} दिन", other: "परीक्षा में {count} दिन" },
     hidePlan: "छिपाएँ",
     showPlan: "योजना देखें",
     unseen: "अनदेखे",
@@ -1338,6 +1333,16 @@ const hi: Dictionary = {
       honest: "Stydra नया है, इसलिए इस पेज पर आपको गढ़ी हुई पाँच-सितारा समीक्षाएँ नहीं मिलेंगी। अपने नोट्स पर आज़माइए और ख़ुद फ़ैसला कीजिए।",
       honestCta: "मुफ़्त आज़माएँ — खाते की ज़रूरत नहीं",
     },
+  },
+  /**
+   * The exam-date pill, drawn by components/ExamPill.tsx on the dashboard
+   * card and again at the top of the pack. It used to be two pills with two
+   * sets of strings, and they disagreed — see the note on the component.
+   */
+  exam: {
+    today: "परीक्षा आज है!",
+    over: "परीक्षा हो चुकी",
+    daysLeft: { one: "परीक्षा {count} दिन में", other: "परीक्षा {count} दिन में" },
   },
   themes: {
     label: "थीम",

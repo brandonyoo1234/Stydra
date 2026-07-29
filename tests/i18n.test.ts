@@ -192,8 +192,8 @@ test("every form of a pluralised key fills the same holes", () => {
 
 test("translate picks the singular, in every language that has one", () => {
   for (const locale of LOCALES) {
-    const one = translate(locale, "dashboard.examIn", { count: 1 });
-    const many = translate(locale, "dashboard.examIn", { count: 7 });
+    const one = translate(locale, "exam.daysLeft", { count: 1 });
+    const many = translate(locale, "exam.daysLeft", { count: 7 });
     assert.doesNotMatch(one, /\{count\}/, `${locale}: the hole survived interpolation`);
     if (categoriesFor(locale).has("one")) {
       assert.notEqual(
@@ -205,7 +205,7 @@ test("translate picks the singular, in every language that has one", () => {
   }
   // Without a count there is no question to answer, so `other` stands — the
   // form that is right for every number but one, rather than a crash.
-  assert.equal(translate("en", "dashboard.examIn"), "Exam in {count} days");
+  assert.equal(translate("en", "exam.daysLeft"), "Exam in {count} days");
 });
 
 /**

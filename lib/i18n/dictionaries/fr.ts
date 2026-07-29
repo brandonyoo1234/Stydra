@@ -540,8 +540,6 @@ const fr: Dictionary = {
     clearSearch: "Effacer la recherche",
     loadIncomplete: "Une partie de ta progression n'a pas été chargée, certaines barres de préparation peuvent donc sembler basses. Actualise pour réessayer.",
     loadFailed: 'Impossible de charger ton tableau de bord. Vérifie ta connexion et actualise.',
-    examIn: { one: "Examen dans {count} jour", other: "Examen dans {count} jours" },
-    examPassed: "Examen passé",
     flashcardsCount: { one: "{count} carte", other: "{count} cartes" },
     dueBadge: "{count} à réviser",
     readiness: "Préparation",
@@ -1114,13 +1112,10 @@ const fr: Dictionary = {
   pack: {
     loadFailed: "Impossible de charger ce pack pour le moment. Vérifiez votre connexion et réessayez.",
     generatePlan: "Générer le plan",
-    examPassed: "Examen passé",
     studyPlan: "Plan de révision",
     studyPlanBlurb: "Planning quotidien généré par l'IA selon ta progression",
     changeDate: "Changer la date",
     setExamPrompt: "Indique la date de l'examen pour obtenir ton plan de révision",
-    examToday: "L'examen est aujourd'hui !",
-    daysUntilExam: { one: "{count} jour avant l'examen", other: "{count} jours avant l'examen" },
     hidePlan: "Masquer",
     showPlan: "Voir le plan",
     unseen: "Non vues",
@@ -1344,6 +1339,16 @@ const fr: Dictionary = {
       honest: "Stydra est récent, vous ne trouverez donc pas d'avis cinq étoiles inventés sur cette page. Essayez-le sur vos propres notes et jugez par vous-même.",
       honestCta: "Essayer gratuitement — sans compte",
     },
+  },
+  /**
+   * The exam-date pill, drawn by components/ExamPill.tsx on the dashboard
+   * card and again at the top of the pack. It used to be two pills with two
+   * sets of strings, and they disagreed — see the note on the component.
+   */
+  exam: {
+    today: "L'examen est aujourd'hui !",
+    over: "Examen terminé",
+    daysLeft: { one: "Examen dans {count} jour", other: "Examen dans {count} jours" },
   },
   themes: {
     label: "Thèmes",

@@ -599,8 +599,6 @@ const en = {
     loadIncomplete: "Some of your progress didn't load, so a few readiness bars may read low. Refresh to try again.",
     loadFailed: "We couldn't load your dashboard. Check your connection and refresh.",
     // Pack card
-    examIn: { one: "Exam in {count} day", other: "Exam in {count} days" },
-    examPassed: "Exam passed",
     flashcardsCount: { one: "{count} flashcard", other: "{count} flashcards" },
     dueBadge: "{count} due",
     readiness: "Readiness",
@@ -612,6 +610,16 @@ const en = {
   },
   // Theme picker. Theme names are ordinary words, not brand names, so they get
   // translated — an English-only dropdown inside a localised app reads as a bug.
+  /**
+   * The exam-date pill, drawn by components/ExamPill.tsx on the dashboard
+   * card and again at the top of the pack. It used to be two pills with two
+   * sets of strings, and they disagreed — see the note on the component.
+   */
+  exam: {
+    today: "Exam is today!",
+    over: "Exam over",
+    daysLeft: { one: "Exam in {count} day", other: "Exam in {count} days" },
+  },
   themes: {
     label: "Themes",
     switchAria: "Switch theme",
@@ -1228,13 +1236,10 @@ const en = {
   pack: {
     loadFailed: "We couldn’t load this pack just now. Check your connection and try again.",
     generatePlan: "Generate plan",
-    examPassed: "Exam passed",
     studyPlan: "Study plan",
     studyPlanBlurb: "AI-generated day-by-day schedule based on your progress",
     changeDate: "Change date",
     setExamPrompt: "Set exam date to get your study plan",
-    examToday: "Exam is today!",
-    daysUntilExam: { one: "{count} day until exam", other: "{count} days until exam" },
     hidePlan: "Hide",
     showPlan: "Show plan",
     unseen: "Unseen",

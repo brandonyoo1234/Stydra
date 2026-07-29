@@ -525,8 +525,6 @@ const zh: Dictionary = {
     clearSearch: "清除搜索",
     loadIncomplete: '部分学习进度未能加载，因此一些掌握度进度条可能偏低。请刷新重试。',
     loadFailed: '无法加载你的仪表板。请检查网络连接后刷新。',
-    examIn: { other: "距考试还有 {count} 天" },
-    examPassed: "考试已过",
     flashcardsCount: { other: "{count} 张抽认卡" },
     dueBadge: "{count} 张待复习",
     readiness: "备考度",
@@ -1090,13 +1088,10 @@ const zh: Dictionary = {
   pack: {
     loadFailed: "暂时无法加载这个学习包。请检查网络连接后重试。",
     generatePlan: "生成计划",
-    examPassed: "考试已过",
     studyPlan: "学习计划",
     studyPlanBlurb: "根据你的进度由 AI 生成的每日计划",
     changeDate: "更改日期",
     setExamPrompt: "设置考试日期以获取学习计划",
-    examToday: "今天就是考试！",
-    daysUntilExam: { other: "距离考试还有 {count} 天" },
     hidePlan: "隐藏",
     showPlan: "查看计划",
     unseen: "未看过",
@@ -1305,6 +1300,16 @@ const zh: Dictionary = {
       honest: "Stydra 还很新，所以这页上你不会看到编造的五星好评。用你自己的笔记试一试，自己判断。",
       honestCta: "免费试用——无需账号",
     },
+  },
+  /**
+   * The exam-date pill, drawn by components/ExamPill.tsx on the dashboard
+   * card and again at the top of the pack. It used to be two pills with two
+   * sets of strings, and they disagreed — see the note on the component.
+   */
+  exam: {
+    today: "今天就是考试！",
+    over: "考试已结束",
+    daysLeft: { other: "距考试还有 {count} 天" },
   },
   themes: {
     label: "主题",

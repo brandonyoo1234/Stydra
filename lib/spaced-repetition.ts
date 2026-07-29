@@ -109,6 +109,23 @@ export function getDaysUntilExam(examDate: string, now: Date = new Date()): numb
   return Math.round((exam.getTime() - today.getTime()) / 86_400_000);
 }
 
+export type ExamUrgency = "over" | "soon" | "scheduled";
+
+/**
+ * How loud the exam pill should be about a date, given the days left on it.
+ *
+ * Lives here rather than in components/ExamPill.tsx because both screens that
+ * draw the pill also tint the card around it on the same answer, and the rule
+ * written out a second time at a call site is how the pill drifted apart to
+ * begin with. `null` days is no date set. The day of the exam counts as soon —
+ * it is the most urgent day there is.
+ */
+export function examUrgency(daysLeft: number | null): ExamUrgency | null {
+  if (daysLeft === null) return null;
+  if (daysLeft < 0) return "over";
+  return daysLeft <= 3 ? "soon" : "scheduled";
+}
+
 /**
  * How ready a pack is, 0-100: easy cards count full, medium half, everything
  * else nothing.

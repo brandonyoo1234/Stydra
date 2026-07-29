@@ -546,8 +546,6 @@ const si: Dictionary = {
     clearSearch: "සෙවුම හිස් කරන්න",
     loadIncomplete: 'ඔබේ ප්\u200dරගතියෙන් කොටසක් පූරණය නොවූ නිසා සමහර සූදානම් තීරු අඩුවෙන් පෙනෙන්න පුළුවන්. නැවත උත්සාහ කරන්න පිටුව refresh කරන්න.',
     loadFailed: 'ඔබේ උපකරණ පුවරුව පූරණය කරන්න බැරි වුණා. සම්බන්ධතාවය පරීක්ෂා කර පිටුව refresh කරන්න.',
-    examIn: { one: "විභාගයට දින {count}", other: "විභාගයට දින {count}" },
-    examPassed: "විභාගය අවසන්",
     flashcardsCount: { one: "ෆ්ලෑෂ්කාඩ් {count}", other: "ෆ්ලෑෂ්කාඩ් {count}" },
     dueBadge: "{count}ක් නියමිතයි",
     readiness: "සූදානම",
@@ -1123,13 +1121,10 @@ const si: Dictionary = {
   pack: {
     loadFailed: "දැනට මෙම පැකේජය පූරණය කළ නොහැකි විය. ඔබේ සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
     generatePlan: "සැලසුම සාදන්න",
-    examPassed: "විභාගය අවසන්",
     studyPlan: "අධ්‍යයන සැලසුම",
     studyPlanBlurb: "ඔබේ ප්‍රගතිය මත පදනම්ව AI විසින් සාදන ලද දිනපතා කාලසටහන",
     changeDate: "දිනය වෙනස් කරන්න",
     setExamPrompt: "ඔබේ අධ්‍යයන සැලසුම ලබා ගැනීමට විභාග දිනය දමන්න",
-    examToday: "විභාගය අදයි!",
-    daysUntilExam: { one: "විභාගයට දින {count}", other: "විභාගයට දින {count}" },
     hidePlan: "සඟවන්න",
     showPlan: "සැලසුම බලන්න",
     unseen: "නොබැලූ",
@@ -1350,6 +1345,16 @@ const si: Dictionary = {
       honest: "Stydra අලුත් නිසා, ගොතන ලද තරු පහේ සමාලෝචන මෙම පිටුවේ ඔබට හමු නොවේ. ඔබේම සටහන් මත එය අත්හදා බලා ඔබම විනිශ්චය කරන්න.",
       honestCta: "නොමිලේ අත්හදා බලන්න — ගිණුමක් නැත",
     },
+  },
+  /**
+   * The exam-date pill, drawn by components/ExamPill.tsx on the dashboard
+   * card and again at the top of the pack. It used to be two pills with two
+   * sets of strings, and they disagreed — see the note on the component.
+   */
+  exam: {
+    today: "විභාගය අදයි!",
+    over: "විභාගය අවසන්",
+    daysLeft: { one: "විභාගයට දින {count}", other: "විභාගයට දින {count}" },
   },
   themes: {
     label: "තේමා",

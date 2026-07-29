@@ -540,8 +540,6 @@ const de: Dictionary = {
     clearSearch: "Suche löschen",
     loadIncomplete: 'Ein Teil deines Fortschritts wurde nicht geladen, daher können einige Bereitschaftsbalken zu niedrig sein. Lade neu, um es erneut zu versuchen.',
     loadFailed: 'Wir konnten dein Dashboard nicht laden. Prüfe deine Verbindung und lade neu.',
-    examIn: { one: "Prüfung in {count} Tag", other: "Prüfung in {count} Tagen" },
-    examPassed: "Prüfung vorbei",
     flashcardsCount: { one: "{count} Karteikarte", other: "{count} Karteikarten" },
     dueBadge: "{count} fällig",
     readiness: "Bereitschaft",
@@ -1117,13 +1115,10 @@ const de: Dictionary = {
   pack: {
     loadFailed: "Dieses Paket konnte gerade nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
     generatePlan: "Plan erstellen",
-    examPassed: "Prüfung vorbei",
     studyPlan: "Lernplan",
     studyPlanBlurb: "KI-generierter Tagesplan auf Basis deines Fortschritts",
     changeDate: "Datum ändern",
     setExamPrompt: "Prüfungsdatum eintragen, um deinen Lernplan zu bekommen",
-    examToday: "Die Prüfung ist heute!",
-    daysUntilExam: { one: "Noch {count} Tag bis zur Prüfung", other: "Noch {count} Tage bis zur Prüfung" },
     hidePlan: "Ausblenden",
     showPlan: "Plan anzeigen",
     unseen: "Ungesehen",
@@ -1347,6 +1342,16 @@ const de: Dictionary = {
       honest: "Stydra ist neu, deshalb findest du auf dieser Seite keine erfundenen Fünf-Sterne-Bewertungen. Probier es mit deinen eigenen Notizen und urteile selbst.",
       honestCta: "Kostenlos testen — ohne Konto",
     },
+  },
+  /**
+   * The exam-date pill, drawn by components/ExamPill.tsx on the dashboard
+   * card and again at the top of the pack. It used to be two pills with two
+   * sets of strings, and they disagreed — see the note on the component.
+   */
+  exam: {
+    today: "Die Prüfung ist heute!",
+    over: "Prüfung vorbei",
+    daysLeft: { one: "Prüfung in {count} Tag", other: "Prüfung in {count} Tagen" },
   },
   themes: {
     label: "Themes",

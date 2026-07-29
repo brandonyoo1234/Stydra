@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { readProfile, saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
-import { getDaysUntilExam, getReadinessScore } from "@/lib/spaced-repetition";
+import { getDaysUntilExam, getReadinessScore, examUrgency } from "@/lib/spaced-repetition";
 import { fetchAllRows } from "@/lib/paged";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { getStreak } from "@/lib/streak";
@@ -15,6 +15,7 @@ import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey,
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
+import { ExamPill } from "@/components/ExamPill";
 import { NavLogo } from "@/components/NavLogo";
 import { Confetti } from "@/components/Confetti";
 import { ProgressRing } from "@/components/ProgressRing";
@@ -729,8 +730,7 @@ export default function Dashboard() {
             const exam = getExamForPack(pack.id);
             const daysLeft = exam ? getDaysUntilExam(exam.exam_date) : null;
             const readiness = getReadiness(pack);
-            const isUrgent = daysLeft !== null && daysLeft <= 3 && daysLeft >= 0;
-            const isPast = daysLeft !== null && daysLeft < 0;
+            const isUrgent = examUrgency(daysLeft) === "soon";
 
             return (
               <div key={pack.id}
@@ -740,24 +740,7 @@ export default function Dashboard() {
                   border: `1px solid ${isUrgent ? "#F59E0B" : S.border}`,
                 }}>
 
-                {exam && !isPast && (
-                  <div className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
-                    style={{
-                      background: isUrgent ? "color-mix(in srgb, #F59E0B 12%, var(--bg))" : "color-mix(in srgb, var(--primary) 12%, var(--bg))",
-                      border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
-                      color: isUrgent ? "#F59E0B" : S.primary,
-                    }}>
-                    <span aria-hidden>{isUrgent ? "⚠️" : "📅"}</span>{" "}
-                    {t("dashboard.examIn", { count: daysLeft ?? 0 })}
-                  </div>
-                )}
-
-                {isPast && (
-                  <div className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
-                    style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
-                    <span aria-hidden>✓</span> {t("dashboard.examPassed")}
-                  </div>
-                )}
+                <ExamPill daysLeft={daysLeft} />
 
                 <Link href={`/pack/${pack.id}`} className="block group">
                   <h2 className="font-semibold truncate group-hover:text-emerald-400 transition"

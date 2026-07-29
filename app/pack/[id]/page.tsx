@@ -6,13 +6,14 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
 import { saveCardRating } from "@/lib/card-progress";
-import { gradeCard, getDaysUntilExam } from "@/lib/spaced-repetition";
+import { gradeCard, getDaysUntilExam, examUrgency } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
 import { localDateKey } from "@/lib/dates";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
+import { ExamPill } from "@/components/ExamPill";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
@@ -1177,7 +1178,7 @@ function PackScreen({ id }: { id: string }) {
 
   // ── Render ───────────────────────────────────────────────────────
   const daysLeft = examDate ? getDaysUntilExam(examDate) : null;
-  const isUrgent = daysLeft !== null && daysLeft <= 3 && daysLeft >= 0;
+  const isUrgent = examUrgency(daysLeft) === "soon";
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -1703,19 +1704,7 @@ function PackScreen({ id }: { id: string }) {
                   <div className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${isUrgent ? "#F59E0B" : S.border}` }}>
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-3">
-                        <div className="rounded-full px-3 py-1 text-xs font-medium"
-                          style={{
-                            background: isUrgent ? "color-mix(in srgb, #F59E0B 12%, var(--bg))" : "color-mix(in srgb, var(--primary) 12%, var(--bg))",
-                            border: `1px solid ${isUrgent ? "#F59E0B" : S.primary}`,
-                            color: isUrgent ? "#F59E0B" : S.primary,
-                          }}>
-                          <span aria-hidden>{isUrgent ? "⚠️" : "📅"}</span>{" "}
-                          {daysLeft === 0
-                            ? t("pack.examToday")
-                            : daysLeft !== null && daysLeft < 0
-                              ? t("pack.examPassed")
-                              : t("pack.daysUntilExam", { count: daysLeft ?? 0 })}
-                        </div>
+                        <ExamPill daysLeft={daysLeft} />
                       </div>
                       {!studyPlan && !generatingPlan && (
                         <button onClick={generateStudyPlan}
