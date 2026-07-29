@@ -1068,6 +1068,8 @@ const ja: Dictionary = {
     questionOf: "問題 {current} / {total}",
     answered: "{count}問回答済み",
     questionN: "問題 {n}",
+    answerCorrect: "正解",
+    answerWrong: "不正解",
     explaining: "理由を解説中…",
     explainFailed: "今回は解説を作成できませんでした。正解は上にハイライトされています。",
     generateFailed: "今はクイズを作成できませんでした。カードは無事です——少し待ってもう一度お試しください。",

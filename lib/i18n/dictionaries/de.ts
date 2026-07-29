@@ -1095,6 +1095,8 @@ const de: Dictionary = {
     questionOf: "Frage {current} von {total}",
     answered: "{count} beantwortet",
     questionN: "Frage {n}",
+    answerCorrect: "Richtig",
+    answerWrong: "Falsch",
     explaining: "Erkläre warum...",
     explainFailed: "Diesmal konnte keine Erklärung erstellt werden. Die richtige Antwort ist oben hervorgehoben.",
     generateFailed: "Das Quiz konnte gerade nicht erstellt werden. Deine Karten sind sicher – versuche es in einem Moment erneut.",

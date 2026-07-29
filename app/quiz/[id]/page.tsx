@@ -279,7 +279,7 @@ function QuizScreen({ id }: { id: string }) {
                   t("quiz.hiw4"),
                 ].map((item) => (
                   <li key={item} className="flex items-center gap-2 text-sm" style={{ color: S.accent }}>
-                    <span style={{ color: S.primary }}>✓</span> {item}
+                    <span style={{ color: S.primary }} aria-hidden>✓</span> {item}
                   </li>
                 ))}
               </ul>
@@ -370,8 +370,8 @@ function QuizScreen({ id }: { id: string }) {
                         {String.fromCharCode(65 + i)}
                       </div>
                       <span className="text-sm font-medium">{option}</span>
-                      {showResult && isCorrect && <span className="ml-auto text-lg">✓</span>}
-                      {showResult && isSelected && !isCorrect && <span className="ml-auto text-lg">✗</span>}
+                      {showResult && isCorrect && <span className="ml-auto text-lg" aria-hidden>✓</span>}
+                      {showResult && isSelected && !isCorrect && <span className="ml-auto text-lg" aria-hidden>✗</span>}
                     </div>
                   </button>
                 );
@@ -383,6 +383,18 @@ function QuizScreen({ id }: { id: string }) {
                 it used to be forest green inside a red border, a leftover from
                 when the whole app was one theme and a green panel in the four
                 themes that are not green. */}
+            {/* Mounted before an answer is picked and empty until one is: a
+                live region announces changes to itself, so one that appears
+                already holding the explanation says nothing. Right and wrong
+                were both told entirely in colour — a tinted border and a ✓ —
+                so the verdict is said here too, not just the explanation that
+                only a wrong answer gets. */}
+            <div role="status" aria-live="polite">
+            {selected !== null && (
+              <p className="sr-only">
+                {selected === questions[current].correct ? t("quiz.answerCorrect") : t("quiz.answerWrong")}
+              </p>
+            )}
             {selected !== null && selected !== questions[current].correct && (
               <div className="mb-4 rounded-2xl p-5" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 {loadingExplanation ? (
@@ -399,6 +411,7 @@ function QuizScreen({ id }: { id: string }) {
                 ) : null}
               </div>
             )}
+            </div>
 
             {/* Next button */}
             {selected !== null && (
@@ -448,7 +461,12 @@ function QuizScreen({ id }: { id: string }) {
                       border: `1px solid ${isCorrect ? S.primary : "#F87171"}`,
                     }}>
                     <div className="flex items-start gap-3">
-                      <span className="text-lg shrink-0">{isCorrect ? "✓" : "✗"}</span>
+                      {/* Right and wrong, said in words. "Your answer: Kepler"
+                          doesn't say which it was, and the border colour and
+                          this glyph — read aloud as "check mark" — were the
+                          only other things that did. */}
+                      <span className="text-lg shrink-0" aria-hidden>{isCorrect ? "✓" : "✗"}</span>
+                      <span className="sr-only">{isCorrect ? t("quiz.answerCorrect") : t("quiz.answerWrong")}</span>
                       <div className="flex-1">
                         <p className="text-sm font-medium mb-2" style={{ color: S.text }}>{q.question}</p>
                         <p className="text-xs" style={{ color: isCorrect ? S.primary : "#F87171" }}>

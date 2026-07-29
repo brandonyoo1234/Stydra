@@ -1092,6 +1092,8 @@ const pt: Dictionary = {
     questionOf: "Questão {current} de {total}",
     answered: "{count} respondidas",
     questionN: "Questão {n}",
+    answerCorrect: "Correto",
+    answerWrong: "Incorreto",
     explaining: "Explicando o porquê...",
     explainFailed: "Não foi possível escrever uma explicação desta vez. A resposta correta está destacada acima.",
     generateFailed: "Não foi possível criar o quiz agora. Os teus cartões estão a salvo — tenta de novo num instante.",

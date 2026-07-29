@@ -1068,6 +1068,8 @@ const zh: Dictionary = {
     questionOf: "第 {current} 题，共 {total} 题",
     answered: "已回答 {count} 道",
     questionN: "第 {n} 题",
+    answerCorrect: "正确",
+    answerWrong: "错误",
     explaining: "正在解释原因…",
     explainFailed: "这次无法生成解析。正确答案已在上方标出。",
     generateFailed: "暂时无法生成测验。你的卡片没有丢失——请稍后再试。",

@@ -7,6 +7,7 @@ import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
 import { saveCardRating } from "@/lib/card-progress";
 import { gradeCard, getDaysUntilExam } from "@/lib/spaced-repetition";
+import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
 import { localDateKey } from "@/lib/dates";
@@ -495,6 +496,14 @@ function RecallMode({
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
             />
 
+            {/* Mounted before the grade exists, and empty until it does: a
+                live region announces changes to itself, so one that appears
+                already holding the verdict says nothing at all. The wrapper
+                carries no styling — the panel inside keeps its own margin — so
+                this is a region, not a box. `role="status"` is atomic, which
+                is right here: verdict, feedback and model answer are one
+                thing to say, not three. */}
+            <div role="status" aria-live="polite">
             {result && (() => {
               const vs = verdictStyle(result.verdict);
               return (
@@ -511,6 +520,7 @@ function RecallMode({
                 </div>
               );
             })()}
+            </div>
 
             <div className="mt-4 flex gap-3">
               {!result ? (
@@ -672,6 +682,12 @@ function PackScreen({ id }: { id: string }) {
   const [studyPlan, setStudyPlan] = useState<string | null>(null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
+  // "Generate plan" is the only control in its row, and it unmounts the moment
+  // the plan it asked for exists — so the student is left on <body> when a
+  // schedule that took half a minute to write appears somewhere below them.
+  // Focus rather than a live region: this is an article, not a sentence.
+  // See lib/focus-on-arrival.ts.
+  const planRef = useFocusOnArrival<HTMLElement>(studyPlan !== null && showPlan && !generatingPlan);
   // Collab
   const [isOwner, setIsOwner] = useState(false);
   // Who has joined, from the server. The browser used to count `pack_members`
@@ -1644,7 +1660,7 @@ function PackScreen({ id }: { id: string }) {
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h2 className="text-xl font-semibold"><span aria-hidden>📋</span> {t("pack.studyPlan")}</h2>
+                    <h2 id="pack-study-plan-title" className="text-xl font-semibold"><span aria-hidden>📋</span> {t("pack.studyPlan")}</h2>
                     <p className="text-sm mt-0.5" style={{ color: S.muted }}>
                       {t("pack.studyPlanBlurb")}
                     </p>
@@ -1741,14 +1757,14 @@ function PackScreen({ id }: { id: string }) {
 
                     {/* Plan */}
                     {studyPlan && showPlan && !generatingPlan && (
-                      <div className="mt-2">
+                      <section ref={planRef} tabIndex={-1} aria-labelledby="pack-study-plan-title" className="mt-2">
                         <StudyPlanText plan={studyPlan} />
                         <button onClick={generateStudyPlan}
                           className="mt-4 text-xs transition"
                           style={{ color: S.muted }}>
                           {t("pack.regenerate")}
                         </button>
-                      </div>
+                      </section>
                     )}
                   </div>
                 )}

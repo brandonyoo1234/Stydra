@@ -15,6 +15,7 @@ import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
+import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 
 
 
@@ -43,6 +44,10 @@ export default function DeepDivePage() {
   const [loadingPacks, setLoadingPacks] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [tab, setTab] = useState<"explore" | "saved">("explore");
+  // The article replaces the subject grid the student pressed a button in, so
+  // without this focus is on <body> when a dive that took a minute to write
+  // finally lands. See lib/focus-on-arrival.ts.
+  const articleRef = useFocusOnArrival<HTMLElement>(article !== null && !loading);
   const [plan, setPlan] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
@@ -377,14 +382,15 @@ export default function DeepDivePage() {
                     className="mb-6 text-sm transition" style={{ color: S.muted }}>
                     {t("deepdive.backToSubjects")}
                   </button>
-                  <div className="rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                  <section ref={articleRef} tabIndex={-1} aria-labelledby="deepdive-article-title"
+                    className="rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                     {article.packTitle && (
                       <div className="mb-4 inline-block rounded-full px-3 py-1 text-xs font-medium"
                         style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                         {article.packTitle}
                       </div>
                     )}
-                    <h2 className="text-2xl font-semibold" style={{ color: S.text }}>{article.title}</h2>
+                    <h2 id="deepdive-article-title" className="text-2xl font-semibold" style={{ color: S.text }}>{article.title}</h2>
                     <div className="mt-6 space-y-4">
                       {article.content.split("\n\n").map((para, i) => (
                         <p key={i} className="text-base leading-relaxed" style={{ color: S.accent }}>{para}</p>
@@ -411,7 +417,7 @@ export default function DeepDivePage() {
                         {t("deepdive.studyFlashcards")}
                       </Link>
                     </div>
-                  </div>
+                  </section>
                 </div>
               )}
             </>

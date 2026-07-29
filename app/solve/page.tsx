@@ -14,6 +14,7 @@ import { fetchWithDeadline, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, readImagePayload } from "@/lib/image-mime";
 import { parseSolveHint } from "@/lib/solve-hint";
+import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 
 
 const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
@@ -139,6 +140,11 @@ export default function SolvePage() {
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  // The hint replaces the upload panel outright, and the solution replaces the
+  // button that revealed it, so in both cases the control the student just
+  // pressed is gone and focus is on <body>. See lib/focus-on-arrival.ts.
+  const hintRef = useFocusOnArrival<HTMLElement>(hint !== null);
+  const solutionRef = useFocusOnArrival<HTMLElement>(showSolution);
 
   async function handleFile(file: File) {
     setError(null);
@@ -344,7 +350,7 @@ export default function SolvePage() {
 
         {/* Results */}
         {hint && (
-          <div className="space-y-4">
+          <section ref={hintRef} tabIndex={-1} aria-labelledby="solve-hint-title" className="space-y-4">
             {/* Image thumbnail */}
             <div className="rounded-2xl overflow-hidden h-32" style={{ border: `1px solid ${S.border}` }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL; see above. */}
@@ -366,7 +372,7 @@ export default function SolvePage() {
             <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2 mb-3">
                 <span className="text-xl" aria-hidden>💡</span>
-                <h2 className="font-semibold" style={{ color: S.text }}>{t("solve.yourHint")}</h2>
+                <h2 id="solve-hint-title" className="font-semibold" style={{ color: S.text }}>{t("solve.yourHint")}</h2>
               </div>
               {/* `whitespace-pre-line`: a hint can be more than one line now
                   that the parser stops throwing the rest away, and a plain <p>
@@ -388,13 +394,14 @@ export default function SolvePage() {
                 {t("solve.seeSolution")}
               </button>
             ) : (
-              <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+              <section ref={solutionRef} tabIndex={-1} aria-labelledby="solve-solution-title"
+                className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center gap-2 mb-4">
                   <span className="text-xl" aria-hidden>✅</span>
-                  <h2 className="font-semibold" style={{ color: S.text }}>{t("solve.fullSolution")}</h2>
+                  <h2 id="solve-solution-title" className="font-semibold" style={{ color: S.text }}>{t("solve.fullSolution")}</h2>
                 </div>
                 {renderText(solution ?? "")}
-              </div>
+              </section>
             )}
 
             {/* Try another */}
@@ -403,7 +410,7 @@ export default function SolvePage() {
               style={{ border: `1px solid ${S.border}`, color: S.muted }}>
               {t("solve.tryAnother")}
             </button>
-          </div>
+          </section>
         )}
       </main>
     </div>

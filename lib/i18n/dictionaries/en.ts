@@ -1204,6 +1204,10 @@ const en = {
     questionOf: "Question {current} of {total}",
     answered: "{count} answered",
     questionN: "Question {n}",
+    // Never drawn. Right and wrong are told in colour on the option
+    // buttons, so this is the only thing a screen reader hears.
+    answerCorrect: "Correct",
+    answerWrong: "Incorrect",
     explaining: "Explaining why...",
     explainFailed: "Couldn’t write an explanation this time. The correct answer is highlighted above.",
     generateFailed: "Couldn’t build the quiz just now. Your flashcards are safe — try again in a moment.",

@@ -1101,6 +1101,8 @@ const si: Dictionary = {
     questionOf: "ප්‍රශ්නය {total}න් {current}",
     answered: "{count}ක් පිළිතුරු දුන්නා",
     questionN: "ප්‍රශ්නය {n}",
+    answerCorrect: "නිවැරදියි",
+    answerWrong: "වැරදියි",
     explaining: "හේතුව පැහැදිලි කරමින්...",
     explainFailed: "මවාර පැහැදිලි කිරීමක් ලිවා දිය නොහැක. සිදු පිළිතුර ඉහතින් අනාවරණය කර ඇත.",
     generateFailed: "දැන් ප්‍රශ්නාවලිය සෑදිය නොහැකි විය. ඔබේ ෆ්ලෑෂ්කාඩ් ආරක්ෂිතයි — මොහොතකින් නැවත උත්සාහ කරන්න.",

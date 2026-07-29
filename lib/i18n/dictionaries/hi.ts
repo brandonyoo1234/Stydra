@@ -1089,6 +1089,8 @@ const hi: Dictionary = {
     questionOf: "प्रश्न {total} में से {current}",
     answered: "{count} उत्तर दिए",
     questionN: "प्रश्न {n}",
+    answerCorrect: "सही",
+    answerWrong: "ग़लत",
     explaining: "कारण समझाया जा रहा है...",
     explainFailed: "इस बार स्पष्टीकरण नहीं लिखा जा सका। सही उत्तर ऊपर हाइलाइट किया गया है।",
     generateFailed: "अभी क्विज़ नहीं बन सका। आपके फ़्लैशकार्ड सुरक्षित हैं — थोड़ी देर में फिर कोशिश करें।",
