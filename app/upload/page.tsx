@@ -22,6 +22,7 @@ import {
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { readPlan } from "@/lib/profile";
+import { PLAN_PACK_QUOTA } from "@/lib/plan";
 import { wroteNothing } from "@/lib/wrote";
 import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
@@ -175,7 +176,7 @@ function UploadForm() {
   // so the upgrade CTAs never depend on matching English message text — that
   // broke the moment the message became translatable.
   // Only "free": Pro and Max have no finite pack quota, so the server can never
-  // refuse a paid plan here — see PLAN_PACK_QUOTA in lib/rate-limit.ts.
+  // refuse a paid plan here — see PLAN_PACK_QUOTA in lib/plan.ts.
   const [quota, setQuota] = useState<"free" | null>(null);
   const [saved, setSaved] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -383,8 +384,11 @@ function UploadForm() {
       // unknown plan goes to the server and the server decides — guessing
       // "free" here would tell a subscriber they had run out of free packs
       // they don't have, and hand them an upgrade button for their own plan.
-      if (userPlan === "free" && used >= 3) {
-        setError(t("upload.errQuotaFree"));
+      if (userPlan === "free" && used >= PLAN_PACK_QUOTA.free) {
+        // The same number the sentence quotes, from the same place the server
+        // counts against — a literal here would be a third copy, and the one
+        // nothing checks.
+        setError(t("upload.errQuotaFree", { quota: PLAN_PACK_QUOTA.free }));
         setQuota("free");
         return;
       }

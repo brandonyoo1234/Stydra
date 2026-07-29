@@ -357,7 +357,7 @@ const de: Dictionary = {
     streamCards: "Deine Karteikarten werden geschrieben…",
     streamCounts: "{steps} Schritte · {concepts} Konzepte · {cards} Karten bisher",
     errNoContent: "Füge zuerst deinen Inhalt hinzu.",
-    errQuotaFree: "Du hast alle 3 kostenlosen Pakete dieses Monats genutzt. Mit Pro gibt es unbegrenzt viele — deine bestehenden Pakete bleiben erhalten.",
+    errQuotaFree: "Du hast alle {quota} kostenlosen Pakete dieses Monats genutzt. Mit Pro gibt es unbegrenzt viele — deine bestehenden Pakete bleiben erhalten.",
     errSignedOutSave: "Du scheinst abgemeldet zu sein, deshalb konnte das Paket nicht gespeichert werden. Melde dich an und versuche es erneut.",
     errSignedOutRetry: "Du bist abgemeldet — melde dich erneut an und versuche es noch einmal.",
     editSaveFailed: "Diese Änderung wurde nicht gespeichert. Prüfe deine Verbindung und ändere sie erneut, bevor du die Seite verlässt.",
@@ -739,8 +739,7 @@ const de: Dictionary = {
     title: "Podcast-Zusammenfassung",
     subtitle: "Verwandle jedes Lernpaket in eine 2-3-minütige Audio-Zusammenfassung, die du überall hören kannst.",
     choosePack: "Wähle ein Paket zum Anhören:",
-    usedThisMonth: "{used}/7 diesen Monat",
-    limitReached: "Du hast alle 7 Podcast-Zusammenfassungen dieses Monats verbraucht. Zurücksetzung am 1.!",
+    usedThisMonth: "{used}/{quota} diesen Monat",
     noPacks: "Noch keine Pakete.",
     createPackFirst: "Erstelle zuerst ein Paket",
     packRecapMeta: {

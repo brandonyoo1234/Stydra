@@ -75,3 +75,66 @@ export function cardTarget(plan: unknown): number {
   if (typeof plan !== "string") return PLAN_CARDS.max;
   return plan in PLAN_CARDS ? PLAN_CARDS[plan as Plan] : PLAN_CARDS.max;
 }
+
+/**
+ * How many of each metered thing a plan gets in a month.
+ *
+ * These are enforced in lib/rate-limit.ts, which is where they used to live —
+ * under a comment that said "shared with the client for accurate UI". They
+ * weren't: lib/rate-limit.ts imports next/server and the service-role client,
+ * so no client component can read it, and the two screens that needed these
+ * numbers retyped them instead. /podcast had `7` in eight places and /upload
+ * had `3`, none of them reachable from the table they were copied from.
+ *
+ * The direction that fails is the expensive one. Raise the recap quota and the
+ * server allows the eighth, while the screen keeps its button `disabled` at
+ * seven — so a Max subscriber is refused something they've paid for by a
+ * comparison that never sends a request the server could have corrected.
+ *
+ * So they live here, beside PLAN_CARDS, for the same reason it does: this file
+ * is a leaf with no server imports, and the numbers a plan is sold on should
+ * have exactly one home. tests/plan-quota.test.ts holds the screens and the
+ * nine dictionaries to them.
+ *
+ * `Record<string, number>` rather than `Record<Plan, number>`: the value being
+ * looked up is a plan name off a database row, which is a string that might not
+ * be a Plan yet — a tier added to Lemon Squeezy before it is added here.
+ */
+
+/**
+ * Packs a month. Counted from api_usage (generations), NOT from current pack
+ * count — so deleting packs can't reset it. Pro and Max rely on the fair-use
+ * caps in lib/rate-limit.ts.
+ */
+export const PLAN_PACK_QUOTA: Record<string, number> = {
+  free: 3,
+  pro: Infinity,
+  max: Infinity,
+};
+
+/**
+ * Photo problem-solves a month.
+ *
+ * A vision call — by far the most expensive thing a free user can do, and the
+ * one with the least retention value (they solve one problem and leave). Capped
+ * per plan so it stops subsidising non-converters and becomes an actual reason
+ * to upgrade.
+ */
+export const PLAN_SOLVE_QUOTA: Record<string, number> = {
+  free: 5,
+  pro: 40,
+  max: Infinity,
+};
+
+/**
+ * Audio recaps a month: 7 on Max, the number the Terms commit to.
+ *
+ * Free and Pro never get here — enforcePlanFeature refuses them first — but
+ * they're listed rather than left to a default, so a gate that ever stops
+ * running fails closed on the expensive route instead of open.
+ */
+export const PLAN_PODCAST_QUOTA: Record<string, number> = {
+  free: 0,
+  pro: 0,
+  max: 7,
+};

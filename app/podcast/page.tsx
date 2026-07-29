@@ -19,8 +19,21 @@ import { readProfile } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceConcepts, coerceSteps, coerceStoredCards } from "@/lib/pack-shape";
+import { PLAN_PODCAST_QUOTA } from "@/lib/plan";
 
 
+
+/**
+ * Recaps a Max subscriber gets in a month.
+ *
+ * This screen is behind the Max wall below, so `max` is the only entry that
+ * can be read here. Read from the table lib/rate-limit.ts enforces rather than
+ * typed out: the number was a `7` in eight places on this file, and the one
+ * that mattered was the `disabled` on the generate button — raise the quota and
+ * a subscriber gets a permanently greyed-out button for recaps they have paid
+ * for, with no request made that the server could have allowed.
+ */
+const RECAP_QUOTA = PLAN_PODCAST_QUOTA.max;
 
 type Pack = {
   id: number;
@@ -41,6 +54,8 @@ export default function PodcastPage() {
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
   const [podcastsUsed, setPodcastsUsed] = useState(0);
+  /** Nothing left this month — the gate, the colour and the disabled state. */
+  const spent = podcastsUsed >= RECAP_QUOTA;
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
   const [script, setScript] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -187,8 +202,12 @@ export default function PodcastPage() {
   const generateScript = useSingleFlight(runGenerateScript);
 
   async function runGenerateScript(pack: Pack) {
-    if (podcastsUsed >= 7) {
-      setError(t("podcast.limitReached"));
+    // The screen's own copy of the refusal the server would give, so the
+    // student isn't charged a round trip to be told no. Same key and same
+    // number as `quota_podcast` resolves to, so both routes to this sentence
+    // read the same.
+    if (podcastsUsed >= RECAP_QUOTA) {
+      setError(t("errors.quotaPodcast", { quota: RECAP_QUOTA }));
       return;
     }
 
@@ -304,24 +323,24 @@ export default function PodcastPage() {
                   {t("podcast.choosePack")}
                 </p>
                 <div className="flex items-center gap-2">
-                  <p className="text-xs" style={{ color: podcastsUsed >= 7 ? "#F87171" : S.muted }}>
-                    {t("podcast.usedThisMonth", { used: podcastsUsed })}
+                  <p className="text-xs" style={{ color: spent ? "#F87171" : S.muted }}>
+                    {t("podcast.usedThisMonth", { used: podcastsUsed, quota: RECAP_QUOTA })}
                   </p>
                   <div className="h-1.5 w-20 rounded-full" style={{ background: S.border }}>
                     <div className="h-1.5 rounded-full transition-all"
                       style={{
-                        width: `${(podcastsUsed / 7) * 100}%`,
-                        background: podcastsUsed >= 7 ? "#F87171" : podcastsUsed >= 5 ? "#F59E0B" : S.primary
+                        width: `${Math.min(1, podcastsUsed / RECAP_QUOTA) * 100}%`,
+                        background: spent ? "#F87171" : podcastsUsed >= RECAP_QUOTA * 0.7 ? "#F59E0B" : S.primary
                       }} />
                   </div>
                 </div>
               </div>
 
-              {podcastsUsed >= 7 && (
+              {spent && (
                 <div className="rounded-2xl p-4 mb-4"
                   style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                   <p className="text-sm" style={{ color: "#F87171" }}>
-                    {t("podcast.limitReached")}
+                    {t("errors.quotaPodcast", { quota: RECAP_QUOTA })}
                   </p>
                 </div>
               )}
@@ -339,11 +358,11 @@ export default function PodcastPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {packs.map((pack) => (
                   <button key={pack.id}
-                    onClick={() => podcastsUsed < 7 && generateScript(pack)}
-                    disabled={podcastsUsed >= 7}
+                    onClick={() => !spent && generateScript(pack)}
+                    disabled={spent}
                     className="rounded-2xl p-5 text-left transition disabled:opacity-40 disabled:cursor-not-allowed"
                     style={{ background: S.surface, border: `1px solid ${S.border}` }}
-                    onMouseEnter={(e) => { if (podcastsUsed < 7) e.currentTarget.style.borderColor = S.primary; }}
+                    onMouseEnter={(e) => { if (!spent) e.currentTarget.style.borderColor = S.primary; }}
                     onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
                     <div className="text-2xl mb-2" aria-hidden>🎧</div>
                     <p className="font-semibold" style={{ color: S.text }}>{pack.title}</p>

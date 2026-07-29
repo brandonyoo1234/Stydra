@@ -29,7 +29,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import type { GatedFeature } from "../lib/rate-limit";
-import { PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA } from "../lib/rate-limit";
+import { PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA } from "../lib/plan";
 import { apiRoutes, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import en from "../lib/i18n/dictionaries/en";

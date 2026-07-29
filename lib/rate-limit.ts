@@ -17,7 +17,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { NextResponse } from "next/server";
-import { planRank } from "@/lib/plan";
+import { planRank, PLAN_PACK_QUOTA, PLAN_PODCAST_QUOTA, PLAN_SOLVE_QUOTA } from "@/lib/plan";
 
 export type RouteName =
   | "generate"
@@ -68,24 +68,6 @@ export const LIMITS: Record<RouteName, Limit> = {
   youtube: { perMinute: 4, perMonth: 60 },
 };
 
-// Plan-based monthly pack quota. Counted from api_usage (generations), NOT
-// from current pack count — so deleting packs can't reset it. Shared with the
-// client for accurate UI. Pro and Max rely on the fair-use caps above.
-export const PLAN_PACK_QUOTA: Record<string, number> = {
-  free: 3,
-  pro: Infinity,
-  max: Infinity,
-};
-
-// Photo problem-solver is a vision call — by far the most expensive thing a
-// free user can do, and the one with the least retention value (they solve one
-// problem and leave). Cap it per plan so it stops subsidising non-converters
-// and becomes an actual reason to upgrade.
-export const PLAN_SOLVE_QUOTA: Record<string, number> = {
-  free: 5,
-  pro: 40,
-  max: Infinity,
-};
 
 /** Bearer token from the request, or null. Auth is enforced upstream. */
 function bearer(req: Request): string | null {
@@ -419,24 +401,12 @@ export async function enforceGenerateQuota(
 }
 
 /**
- * Monthly audio-recap quota: 7 on Max, the number the Terms commit to.
- *
- * Free and Pro never get here — enforcePlanFeature refuses them first — but
- * they're listed rather than left to a default, so a gate that ever stops
- * running fails closed on the expensive route instead of open.
- *
  * Counted from api_usage like every other quota. The route used to keep its own
  * podcast_usage table, read with an anonymous client that carried no JWT: under
  * a user-scoped RLS policy that select matches nothing, so the cap counted zero
  * however many recaps had been made, and the insert that was meant to move the
  * count couldn't write either. Both discarded their errors, so neither said so.
  */
-export const PLAN_PODCAST_QUOTA: Record<string, number> = {
-  free: 0,
-  pro: 0,
-  max: 7,
-};
-
 export async function enforcePodcastQuota(
   req: Request,
   userId: string
