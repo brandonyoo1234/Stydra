@@ -1305,6 +1305,11 @@ const en = {
     // it is a heading, not this field's name.
     recallAnswerLabel: "Your answer",
     modelAnswer: "Model answer",
+    // Only when the auto-grader stood aside. The three buttons under it are the
+    // same three verdicts it would have given, because the card still has to be
+    // counted and rescheduled — and the student is the only one left who read
+    // the answer.
+    howDidYouDo: "How did you do?",
     checking: "Checking…",
     checkAnswer: "Check my answer",
     nextCard: "Next card →",

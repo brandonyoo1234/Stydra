@@ -1261,6 +1261,7 @@ const ko: Dictionary = {
     // it is a heading, not this field's name.
     recallAnswerLabel: "내 답",
     modelAnswer: "모범 답안",
+    howDidYouDo: "어떻게 했나요?",
     checking: "확인하는 중…",
     checkAnswer: "내 답 확인하기",
     nextCard: "다음 카드 →",

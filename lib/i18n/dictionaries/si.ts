@@ -1164,6 +1164,7 @@ const si: Dictionary = {
     recallPlaceholder: "ඔබට මතක දේ — ඔබේම වචන වලින් — ටයිප් කරන්න…",
     recallAnswerLabel: "ඔබේ පිළිතුර",
     modelAnswer: "ආදර්ශ පිළිතුර",
+    howDidYouDo: "ඔබ කොහොම කළාද?",
     checking: "පරීක්ෂා කරමින්…",
     checkAnswer: "මගේ පිළිතුර පරීක්ෂා කරන්න",
     nextCard: "ඊළඟ කාඩ්පත →",

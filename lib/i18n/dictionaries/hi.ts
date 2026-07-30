@@ -1152,6 +1152,7 @@ const hi: Dictionary = {
     recallPlaceholder: "जो आपको याद है वह लिखें — अपने शब्दों में…",
     recallAnswerLabel: "आपका उत्तर",
     modelAnswer: "आदर्श उत्तर",
+    howDidYouDo: "आपने कैसा किया?",
     checking: "जाँच रहे हैं…",
     checkAnswer: "मेरा उत्तर जाँचें",
     nextCard: "अगला कार्ड →",

@@ -1155,6 +1155,7 @@ const pt: Dictionary = {
     recallPlaceholder: "Escreva o que você lembra — com suas próprias palavras…",
     recallAnswerLabel: "Sua resposta",
     modelAnswer: "Resposta modelo",
+    howDidYouDo: "Como te saíste?",
     checking: "Verificando…",
     checkAnswer: "Verificar minha resposta",
     nextCard: "Próximo cartão →",

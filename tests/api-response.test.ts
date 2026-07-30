@@ -177,11 +177,13 @@ test("a value that isn't text at all falls back rather than rendering", () => {
 const ROOT = join(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
-test("the grader answers with a verdict and no words of its own", () => {
-  // The sentence lives in nine dictionaries on the other side. A route that
-  // writes its own is a route that writes it in one language.
+test("the grader stands aside with no verdict and no words of its own", () => {
+  // The sentence lives in ten dictionaries on the other side. A route that
+  // writes its own is a route that writes it in one language. And the verdict
+  // is `null` for the reason in tests/grade-verdict.test.ts: anything else here
+  // is a grade nobody gave, and the screen spends grades.
   const grade = read("app/api/grade/route.ts");
-  assert.match(grade, /return NextResponse\.json\(\{ verdict: "partial", feedback: "" \}\);/);
+  assert.match(grade, /return NextResponse\.json\(\{ verdict: null, feedback: "" \}\);/);
   assert.doesNotMatch(grade, /feedback: "[^"]+"/, "the route is writing prose again");
 });
 

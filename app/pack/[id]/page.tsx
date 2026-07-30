@@ -27,6 +27,7 @@ import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export"
 import { replaceInvite, revokeInvites } from "@/lib/pack-invite";
 import { parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
+import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { copyText, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
@@ -342,7 +343,17 @@ function StudyMode({
 }
 
 /* ── Recall Mode (free-recall typing + AI grading) ────────────── */
-type Verdict = "correct" | "partial" | "incorrect";
+
+/**
+ * The result panel when nothing graded the answer.
+ *
+ * `label: null` is the whole point of it. The panel still carries the feedback
+ * and the model answer — the student needs both — but no badge, because a badge
+ * is a verdict and there isn't one. What this replaced was amber "Almost there
+ * ≈" sitting directly above a sentence explaining that nobody had read the
+ * answer, on every timeout and every 500.
+ */
+const UNGRADED = { color: S.muted, label: null, icon: null, tint: S.surface, border: S.border };
 
 function RecallMode({
   flashcards: initialFlashcards,
@@ -360,19 +371,33 @@ function RecallMode({
   const [current, setCurrent] = useState(0);
   const [answer, setAnswer] = useState("");
   const [grading, setGrading] = useState(false);
-  const [result, setResult] = useState<{ verdict: Verdict; feedback: string } | null>(null);
+  // `verdict: null` is an answer that was never graded — the auto-grader stood
+  // aside. It is not a verdict and must not be spent like one; see `record`.
+  const [result, setResult] = useState<{ verdict: Verdict | null; feedback: string } | null>(null);
   const [tally, setTally] = useState({ correct: 0, partial: 0, incorrect: 0 });
   const [done, setDone] = useState(false);
 
   const total = flashcards.length;
   const card = flashcards[current];
 
-  const verdictStyle = (v: Verdict) =>
+  const verdictStyle = (v: Verdict | null) =>
     v === "correct"
       ? { color: S.primary, label: t("pack.correct"), icon: "✓", tint: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: S.primary }
       : v === "partial"
         ? { color: "#F59E0B", label: t("pack.almostThere"), icon: "≈", tint: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "#F59E0B" }
-        : { color: "#F87171", label: t("pack.notQuite"), icon: "✗", tint: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "#F87171" };
+        : v === "incorrect"
+          ? { color: "#F87171", label: t("pack.notQuite"), icon: "✗", tint: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "#F87171" }
+          : UNGRADED;
+
+  // The one place a verdict is spent, and it spends it twice over: into the
+  // session tally, and into the card's spaced-repetition schedule, which
+  // outlives the session. Both together or neither — a tally that disagrees
+  // with the schedule is two different records of one answer.
+  function record(v: Verdict) {
+    setTally((t) => ({ ...t, [v]: t[v] + 1 }));
+    // Feed the verdict into spaced repetition: correct→easy, partial→medium, incorrect→hard.
+    onRate(current, v === "correct" ? "easy" : v === "partial" ? "medium" : "hard");
+  }
 
   // One at a time — see lib/single-flight.ts. `grading` and `result` are both
   // state, so the same-frame second press gets past them, and it costs a
@@ -388,7 +413,11 @@ function RecallMode({
     // `userMessage` walks an unknown value and reaches into the dictionary —
     // was itself outside the guard that puts `grading` back down.
     try {
-      let verdict: Verdict = "partial";
+      // Not "partial". Every failure below used to land on that, and a verdict
+      // is spent the moment it exists — tallied, and written into the card's
+      // schedule. Nothing graded is its own state, and the student is offered
+      // the grading instead.
+      let verdict: Verdict | null = null;
       let feedback = "";
       try {
         const res = await fetchWithDeadline("/api/grade", {
@@ -396,9 +425,9 @@ function RecallMode({
           headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
           body: JSON.stringify({ question: card.question, correctAnswer: card.answer, userAnswer: answer, language: locale }),
         }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
-        const r = await readApi<{ verdict?: string; feedback?: string }>(res);
+        const r = await readApi<{ verdict?: string | null; feedback?: string }>(res);
         if (r.ok) {
-          verdict = (["correct", "partial", "incorrect"].includes(r.data.verdict ?? "") ? r.data.verdict : "partial") as Verdict;
+          verdict = VERDICTS.find((v) => v === r.data.verdict) ?? null;
           // A graded answer with no words is the auto-grader stepping aside —
           // an upstream failure it turned into a self-check, or a model reply
           // missing the field. Same sentence as the two branches below, so the
@@ -412,9 +441,7 @@ function RecallMode({
       }
 
       setResult({ verdict, feedback });
-      setTally((t) => ({ ...t, [verdict]: t[verdict] + 1 }));
-      // Feed the verdict into spaced repetition: correct→easy, partial→medium, incorrect→hard.
-      onRate(current, verdict === "correct" ? "easy" : verdict === "partial" ? "medium" : "hard");
+      if (verdict) record(verdict);
     } finally {
       // `onRate` writes the card's schedule, so it reaches past this component
       // and can throw. It used to throw straight past the clear below, and
@@ -534,15 +561,38 @@ function RecallMode({
               const vs = verdictStyle(result.verdict);
               return (
                 <div className="mt-4 rounded-2xl p-5" style={{ background: vs.tint, border: `1px solid ${vs.border}`, animation: "splashRise 0.3s ease both" }}>
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg font-bold" aria-hidden style={{ color: vs.color }}>{vs.icon}</span>
-                    <span className="text-sm font-semibold" style={{ color: vs.color }}>{vs.label}</span>
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed" style={{ color: S.text }}>{result.feedback}</p>
+                  {vs.label && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg font-bold" aria-hidden style={{ color: vs.color }}>{vs.icon}</span>
+                      <span className="text-sm font-semibold" style={{ color: vs.color }}>{vs.label}</span>
+                    </div>
+                  )}
+                  <p className={`${vs.label ? "mt-2 " : ""}text-sm leading-relaxed`} style={{ color: S.text }}>{result.feedback}</p>
                   <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${S.border}` }}>
                     <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>{t("pack.modelAnswer")}</span>
                     <p className="mt-1 text-sm leading-relaxed" style={{ color: S.muted }}>{card.answer}</p>
                   </div>
+                  {/* Nothing graded it, so the student does — which is what the
+                      feedback above already asks of them. Without this the card
+                      leaves the session uncounted and unscheduled, and an
+                      ungraded answer is not the same as an unanswered one. */}
+                  {result.verdict === null && (
+                    <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${S.border}` }}>
+                      <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>{t("pack.howDidYouDo")}</span>
+                      <div className="mt-2 flex gap-2">
+                        {VERDICTS.map((v) => {
+                          const own = verdictStyle(v);
+                          return (
+                            <button key={v} onClick={() => { record(v); setResult({ verdict: v, feedback: result.feedback }); }}
+                              className="flex-1 rounded-full px-3 py-2.5 text-xs font-semibold transition"
+                              style={{ border: `1px solid ${own.border}`, color: own.color }}>
+                              {v === "correct" ? t("pack.correct") : v === "partial" ? t("pack.almost") : t("pack.missed")}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })()}

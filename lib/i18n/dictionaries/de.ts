@@ -1158,6 +1158,7 @@ const de: Dictionary = {
     recallPlaceholder: "Schreib, woran du dich erinnerst — mit eigenen Worten…",
     recallAnswerLabel: "Deine Antwort",
     modelAnswer: "Musterantwort",
+    howDidYouDo: "Wie ist es gelaufen?",
     checking: "Prüfe…",
     checkAnswer: "Meine Antwort prüfen",
     nextCard: "Nächste Karte →",

@@ -1130,6 +1130,7 @@ const ja: Dictionary = {
     recallPlaceholder: "覚えていることを書いてください——自分の言葉で…",
     recallAnswerLabel: "あなたの回答",
     modelAnswer: "模範解答",
+    howDidYouDo: "できはどうでしたか？",
     checking: "確認中…",
     checkAnswer: "答えを確認",
     nextCard: "次のカード →",

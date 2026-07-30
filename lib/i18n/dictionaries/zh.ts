@@ -1129,6 +1129,7 @@ const zh: Dictionary = {
     recallPlaceholder: "写下你记得的内容——用你自己的话…",
     recallAnswerLabel: "你的回答",
     modelAnswer: "参考答案",
+    howDidYouDo: "你答得怎么样？",
     checking: "检查中…",
     checkAnswer: "检查我的答案",
     nextCard: "下一张卡 →",

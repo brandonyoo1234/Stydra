@@ -10,7 +10,7 @@ import {
   AI_DEADLINE_MS,
   AI_MODEL,
 } from "@/lib/ai-error";
-import { displayText } from "@/lib/model-json";
+import { readGrade } from "@/lib/grade-answer";
 
 // Grades a student's free-recall (typed-from-memory) answer against the card's
 // model answer. Rewards understanding over exact wording — the core of active
@@ -83,18 +83,17 @@ Grade the student's answer.`;
       return selfCheck();
     }
 
-    const data = await response.json();
-    const text = displayText(data.content?.[0]?.text) ?? "";
-    const clean = text.replace(/```json|```/g, "").trim();
-    const start = clean.indexOf("{");
-    const end = clean.lastIndexOf("}");
-    const parsed = JSON.parse(start !== -1 && end !== -1 ? clean.slice(start, end + 1) : clean);
-    const verdict = ["correct", "partial", "incorrect"].includes(parsed.verdict)
-      ? parsed.verdict
-      : "partial";
-    // Feedback goes straight onto the recall screen. `?? ""` let anything
-    // non-null through, including an object, which React refuses to render.
-    return NextResponse.json({ verdict, feedback: displayText(parsed?.feedback) ?? "" });
+    // One of the three or nothing — see lib/grade-answer.ts. This used to fall
+    // back to "partial", which is a grade, and the screen spends grades: it
+    // tallies them and writes them into the card's schedule. A reply we
+    // couldn't read is not a student who was almost right.
+    const grade = readGrade(await response.json());
+    if (!grade) {
+      console.error("[grade] the model's verdict wasn't one of the three");
+      await refundRateLimit(user.id, "grade");
+      return selfCheck();
+    }
+    return NextResponse.json(grade);
   } catch {
     await refundRateLimit(user.id, "grade");
     return selfCheck();
@@ -111,7 +110,14 @@ Grade the student's answer.`;
  * that never reach here — so writing an English one here meant the common case
  * was the untranslated one. The words belong to the screen; this route only
  * knows it has nothing to add.
+ *
+ * `verdict: null` because it has no verdict, which sounds obvious and wasn't:
+ * this sent "partial" for years, and the screen believed it — amber badge,
+ * counted in the session tally, written into the card's spaced-repetition
+ * schedule as `medium`. A student whose recall was perfect and whose grading
+ * request timed out was told they were almost right and had the card
+ * rescheduled to prove it.
  */
 function selfCheck() {
-  return NextResponse.json({ verdict: "partial", feedback: "" });
+  return NextResponse.json({ verdict: null, feedback: "" });
 }
