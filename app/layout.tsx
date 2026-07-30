@@ -191,7 +191,24 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </head>
-      <body className="min-h-full flex flex-col">
+      {/*
+        Two languages, because a page is not always in the language its reader
+        picked. <html lang> is the document's own — English on the seven routes
+        in ENGLISH_ONLY_PATHS whatever was chosen, which is what WCAG 3.1.1 and
+        anything else reading the document asks for. <body lang> is the reader's,
+        and everything the app draws around the page inherits it: the skip link,
+        the bottom nav, the tutor, the install banner are all translated on every
+        route. app/loading-wrapper.tsx puts the document's language back on the
+        one element that holds the page.
+
+        Both start as "en" and are corrected by app/language-provider.tsx once
+        the dictionary is in. That is not a placeholder — it is what the server
+        actually rendered, since the provider starts on DEFAULT_LOCALE. <html> is
+        additionally settled before first paint by the head script above, because
+        the font stack hangs off it; <body> can't be, as it does not exist yet
+        when a script in <head> runs.
+      */}
+      <body lang="en" className="min-h-full flex flex-col">
         <ThemeProvider>
           <LanguageProvider>
             <LoadingWrapper>{children}</LoadingWrapper>

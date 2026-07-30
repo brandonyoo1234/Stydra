@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, LANG_PARAM, LOCALES, STORAGE_KEY } from "./config";
+import { DEFAULT_LOCALE, ENGLISH_ONLY_PATHS, LANG_PARAM, LOCALES, STORAGE_KEY } from "./config";
 
 /**
  * The script that decides the page's language before React hydrates.
@@ -23,6 +23,7 @@ export function preHydrationLanguageScript(): string {
   const K = JSON.stringify(STORAGE_KEY);
   const D = JSON.stringify(DEFAULT_LOCALE);
   const P = JSON.stringify(LANG_PARAM);
+  const E = JSON.stringify(ENGLISH_ONLY_PATHS);
   return [
     "try{",
     `var L=${L},K=${K},g=null;`,
@@ -49,7 +50,15 @@ export function preHydrationLanguageScript(): string {
     "for(var i=0;i<L.length;i++){if(n.indexOf(L[i])===0){g=L[i];break;}}",
     "}",
     "}",
-    'document.documentElement.setAttribute("lang",g);',
+    // The two attributes say different things, so on seven routes they differ.
+    // `data-lang` is the reader's language and picks the font stack.  `lang` is
+    // the language of the words, and on a page that is English in every locale
+    // it has to say English or a screen reader reads English aloud through a
+    // Spanish voice.  Mirrors pageLanguage() in ./config — see the note there.
+    `var E=${E},p=location.pathname;`,
+    'if(p.length>1)p=p.replace(/\\/+$/,"");',
+    `var w=E.indexOf(p)>=0?${D}:g;`,
+    'document.documentElement.setAttribute("lang",w);',
     'document.documentElement.setAttribute("data-lang",g);',
     "}catch(e){}",
   ].join("");

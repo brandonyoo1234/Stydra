@@ -1,5 +1,5 @@
 /**
- * The language a link opens in.
+ * The language a link opens in — and the language the page is actually in.
  *
  * Auto-detection reads `navigator.language`, which is the language of the
  * phone rather than of the person holding it. For the audience these
@@ -16,14 +16,31 @@
  * in one language and then re-drawn in another — so the tests below run the
  * real script against a stub and hold it to the same answers as the module the
  * provider uses.
+ *
+ * That settles which language the reader gets. A second question, with a
+ * different answer on seven routes, is which language the page is written in:
+ * the two landing pages, `/vs/turbolearn`, the legal pages and `/offline` are
+ * English whatever the reader picked, and `<html lang>` is a claim about the
+ * words, not a preference. The last three sections here keep the two apart.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
-import { DEFAULT_LOCALE, LOCALES, STORAGE_KEY, localeFromParam, localeFromSearch } from "../lib/i18n/config";
+import {
+  DEFAULT_LOCALE,
+  ENGLISH_ONLY_PATHS,
+  LOCALES,
+  STORAGE_KEY,
+  localeFromParam,
+  localeFromSearch,
+  pageLanguage,
+  type Locale,
+} from "../lib/i18n/config";
 import { preHydrationLanguageScript } from "../lib/i18n/pre-hydration";
+import { routesOnDisk, src, tag } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -62,9 +79,120 @@ test("the parameter is read out of a real query string", () => {
   assert.equal(localeFromSearch(null), null);
 });
 
+// ── What language the page itself is in ────────────────────────────────────
+
+test("a page in the reader's language says so", () => {
+  for (const l of LOCALES) assert.equal(pageLanguage("/", l), l);
+  assert.equal(pageLanguage("/quiz", "si"), "si");
+  assert.equal(pageLanguage("/settings", "ja"), "ja");
+});
+
+test("a page that is English whatever the reader picked says English", () => {
+  for (const path of ENGLISH_ONLY_PATHS) {
+    for (const l of LOCALES) {
+      assert.equal(pageLanguage(path, l), DEFAULT_LOCALE, `${path} for ${l}`);
+    }
+  }
+});
+
+test("a trailing slash doesn't turn an English page back into Sinhala", () => {
+  // A link can carry one, and a wrong `lang` is exactly the failure here.
+  assert.equal(pageLanguage("/privacy/", "si"), DEFAULT_LOCALE);
+  assert.equal(pageLanguage("/vs/turbolearn//", "si"), DEFAULT_LOCALE);
+  // But "/" is a route, not a trailing slash on the empty string.
+  assert.equal(pageLanguage("/", "si"), "si");
+});
+
+test("the match is on whole paths, not prefixes", () => {
+  // `/terms-of-service` and `/privacy/eu` are pages someone could add
+  // tomorrow, in the app's own languages. A prefix match would quietly
+  // declare both of them English.
+  assert.equal(pageLanguage("/terms-of-service", "si"), "si");
+  assert.equal(pageLanguage("/privacy/eu", "si"), "si");
+  assert.equal(pageLanguage("/offline-packs", "si"), "si");
+});
+
+// ── The list is the pages, not a list someone maintains ────────────────────
+
+const CODE = new Map<string, string>();
+/** A file's source with comments gone, read once. */
+function code(rel: string): string {
+  let c = CODE.get(rel);
+  if (c === undefined) CODE.set(rel, (c = withoutComments(src(rel))));
+  return c;
+}
+
+/**
+ * Resolve an import specifier to a repo-relative file, or null for a package.
+ *
+ * Nothing in node_modules calls our `t()`, so a specifier that isn't ours is
+ * simply not walked.
+ */
+function resolveImport(spec: string, fromFile: string): string | null {
+  let base: string;
+  if (spec.startsWith("@/")) base = join(ROOT, spec.slice(2));
+  else if (spec.startsWith(".")) base = join(ROOT, dirname(fromFile), spec);
+  else return null;
+  for (const c of [base, `${base}.tsx`, `${base}.ts`, join(base, "index.tsx"), join(base, "index.ts")]) {
+    if ((c.endsWith(".ts") || c.endsWith(".tsx")) && existsSync(c)) return c.slice(ROOT.length + 1);
+  }
+  return null;
+}
+
+/**
+ * Every file of ours that `entry` pulls in, directly or not.
+ *
+ * A page's language isn't a property of its own file: `/privacy` is eight
+ * files, and the one translated sentence that would make the claim false could
+ * be in any of them.
+ *
+ * Only this file needs an import walker, so it lives here rather than in
+ * ./source-scan — which takes a second caller before a helper moves in.
+ */
+function subtree(entry: string): string[] {
+  const seen = new Set<string>();
+  const stack = [entry];
+  while (stack.length) {
+    const rel = stack.pop()!;
+    if (seen.has(rel)) continue;
+    seen.add(rel);
+    // Catches `from "x"`, `import "x"` and `import("x")` alike. A stray
+    // `.from("packs")` matches too and resolves to nothing, which is fine.
+    for (const m of code(rel).matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
+      const resolved = resolveImport(m[1], rel);
+      if (resolved) stack.push(resolved);
+    }
+  }
+  return [...seen];
+}
+
+/** Does this file put anything on screen in the reader's language? */
+const speaksTheReadersLanguage = (rel: string) => /\bt\(|\buseI18n\b/.test(code(rel));
+
+test("ENGLISH_ONLY_PATHS is exactly the pages that never speak the reader's language", () => {
+  // The list decides `<html lang>`, and both ways of being wrong are silent. A
+  // page added to the list that does translate gets announced in an English
+  // voice; a new English-only page left off it gets English prose announced in
+  // the reader's. So the list is checked against the pages rather than trusted.
+  //
+  // The walk starts at page.tsx, never at the layout, and that is the whole
+  // distinction being drawn: the chrome around the page — skip link, bottom
+  // nav, tutor, install banner — is translated on every route including these
+  // seven, which is why it carries the reader's language from <body> instead
+  // (WCAG 3.1.2) and only the page itself claims to be English.
+  const derived = routesOnDisk().filter(
+    (route) => !subtree(`app${route === "/" ? "" : route}/page.tsx`).some(speaksTheReadersLanguage),
+  );
+  assert.deepEqual(
+    derived,
+    [...ENGLISH_ONLY_PATHS].sort(),
+    "a page started or stopped translating; ENGLISH_ONLY_PATHS in lib/i18n/config.ts is now wrong",
+  );
+});
+
 // ── The script that runs before the first paint ────────────────────────────
 
-type Run = { lang: string | null; stored: string | null };
+type Run = { lang: string | null; dataLang: string | null; stored: string | null };
 
 /**
  * Execute the real pre-hydration script against a stub browser.
@@ -76,6 +204,7 @@ type Run = { lang: string | null; stored: string | null };
  */
 function runScript(opts: {
   search?: string;
+  pathname?: string;
   stored?: string | null;
   navLang?: string;
   blocked?: boolean;
@@ -93,7 +222,7 @@ function runScript(opts: {
     },
   };
   const document = { documentElement: { setAttribute: (k: string, v: string) => { attrs[k] = v; } } };
-  const location = { search: opts.search ?? "" };
+  const location = { search: opts.search ?? "", pathname: opts.pathname ?? "/" };
   const navigator = { language: opts.navLang ?? "en-US" };
 
   new Function("document", "localStorage", "location", "navigator", preHydrationLanguageScript())(
@@ -102,7 +231,7 @@ function runScript(opts: {
     location,
     navigator,
   );
-  return { lang: attrs["data-lang"] ?? null, stored };
+  return { lang: attrs["lang"] ?? null, dataLang: attrs["data-lang"] ?? null, stored };
 }
 
 test("the script sets both attributes the CSS and screen readers key on", () => {
@@ -110,7 +239,7 @@ test("the script sets both attributes the CSS and screen readers key on", () => 
   new Function("document", "localStorage", "location", "navigator", preHydrationLanguageScript())(
     { documentElement: { setAttribute: (k: string, v: string) => { attrs[k] = v; } } },
     { getItem: () => "si", setItem: () => {} },
-    { search: "" },
+    { search: "", pathname: "/" },
     { language: "en-US" },
   );
   // `lang` is what a screen reader picks a voice from; `data-lang` is what the
@@ -120,13 +249,13 @@ test("the script sets both attributes the CSS and screen readers key on", () => 
 
 test("a link that names a language beats the phone it's opened on", () => {
   // The case this exists for: a Sinhala reader whose Android is in English.
-  assert.equal(runScript({ search: "?lang=si", navLang: "en-US" }).lang, "si");
+  assert.equal(runScript({ search: "?lang=si", navLang: "en-US" }).dataLang, "si");
 });
 
 test("a link that names a language beats a language chosen earlier", () => {
   // Following a link is a choice made now; the stored value is a choice made
   // once. The picker is still there if they disagree.
-  assert.equal(runScript({ search: "?lang=hi", stored: "en" }).lang, "hi");
+  assert.equal(runScript({ search: "?lang=hi", stored: "en" }).dataLang, "hi");
 });
 
 test("the language a link asked for is kept for the next page", () => {
@@ -137,28 +266,62 @@ test("the language a link asked for is kept for the next page", () => {
 
 test("a link with no language leaves the stored choice alone", () => {
   const run = runScript({ search: "?utm_source=x", stored: "ja", navLang: "en-US" });
-  assert.equal(run.lang, "ja");
+  assert.equal(run.dataLang, "ja");
   assert.equal(run.stored, "ja");
 });
 
 test("a phone's own language is used when nothing else says otherwise", () => {
-  assert.equal(runScript({ navLang: "si-LK" }).lang, "si");
-  assert.equal(runScript({ navLang: "pt-BR" }).lang, "pt");
-  assert.equal(runScript({ navLang: "en-GB" }).lang, "en");
-  assert.equal(runScript({ navLang: "nl-NL" }).lang, DEFAULT_LOCALE);
-  assert.equal(runScript({ navLang: "" }).lang, DEFAULT_LOCALE);
+  assert.equal(runScript({ navLang: "si-LK" }).dataLang, "si");
+  assert.equal(runScript({ navLang: "pt-BR" }).dataLang, "pt");
+  assert.equal(runScript({ navLang: "en-GB" }).dataLang, "en");
+  assert.equal(runScript({ navLang: "nl-NL" }).dataLang, DEFAULT_LOCALE);
+  assert.equal(runScript({ navLang: "" }).dataLang, DEFAULT_LOCALE);
 });
 
 test("blocked storage still gets the right script on the first paint", () => {
   // A read that throws used to take the whole script with it, so neither
   // attribute was set and a Sinhala reader in a private window was drawn in
   // the fallback font for their entire first paint.
-  assert.equal(runScript({ blocked: true, navLang: "si-LK" }).lang, "si");
-  assert.equal(runScript({ blocked: true, search: "?lang=hi" }).lang, "hi");
+  assert.equal(runScript({ blocked: true, navLang: "si-LK" }).dataLang, "si");
+  assert.equal(runScript({ blocked: true, search: "?lang=hi" }).dataLang, "hi");
 });
 
 test("the script survives a page with no query string at all", () => {
-  assert.equal(runScript({ search: "", stored: "de" }).lang, "de");
+  assert.equal(runScript({ search: "", stored: "de" }).dataLang, "de");
+});
+
+test("on an English-only page the first paint already says English", () => {
+  // Before this, a stored preference alone was enough: `/privacy` shipped
+  // `lang="es"` over an all-English page, and VoiceOver read it out through a
+  // Spanish voice, phoneme by phoneme. `navigator.language` did it too, on a
+  // first visit — which is the visit these pages exist for.
+  for (const path of ENGLISH_ONLY_PATHS) {
+    const run = runScript({ pathname: path, stored: "es" });
+    assert.equal(run.lang, DEFAULT_LOCALE, `lang on ${path}`);
+    // The font stack still follows the reader, because it is not a claim about
+    // the words: every stack in globals.css starts with the Latin face, so the
+    // English page is drawn identically under all nine.
+    assert.equal(run.dataLang, "es", `data-lang on ${path}`);
+  }
+  const trailing = runScript({ pathname: "/privacy/", stored: "es" });
+  assert.equal(trailing.lang, DEFAULT_LOCALE);
+  assert.equal(trailing.dataLang, "es");
+});
+
+test("a link naming a language doesn't make an English page claim to be in it", () => {
+  // `?lang=si` on a landing page is a request for the app in Sinhala, not a
+  // statement that the English sales copy on the way in is Sinhala.
+  const run = runScript({ pathname: "/pdf-to-flashcards", search: "?lang=si", navLang: "en-US" });
+  assert.equal(run.lang, DEFAULT_LOCALE);
+  assert.equal(run.dataLang, "si");
+  assert.equal(run.stored, "si", "the language asked for still has to survive the click inwards");
+});
+
+test("everywhere else, the page is in the reader's language and says so", () => {
+  for (const path of ["/", "/quiz", "/settings", "/friends", "/share/abc123"]) {
+    const run = runScript({ pathname: path, stored: "si" });
+    assert.deepEqual({ lang: run.lang, dataLang: run.dataLang }, { lang: "si", dataLang: "si" }, path);
+  }
 });
 
 // ── The two deciders agree ─────────────────────────────────────────────────
@@ -169,11 +332,17 @@ test("the head script and the provider pick the same language, every time", () =
   // in one language and hydrates into another.
   const searches = ["", "?lang=si", "?lang=SI", "?lang=si-LK", "?lang=xx", "?lang=", "?a=b&lang=ja&c=d"];
   const stores = [null, "en", "hi"];
+  const paths = ["/", "/quiz", "/privacy", "/vs/turbolearn", "/offline"];
   for (const search of searches) {
     for (const stored of stores) {
-      const script = runScript({ search, stored, navLang: "en-US" });
-      const provider = localeFromSearch(search) ?? (stored as string | null) ?? "en";
-      assert.equal(script.lang, provider, `search=${search || "(none)"} stored=${stored}`);
+      for (const pathname of paths) {
+        const script = runScript({ search, stored, pathname, navLang: "en-US" });
+        const where = `search=${search || "(none)"} stored=${stored} path=${pathname}`;
+        // What the provider settles on, by the same order of precedence.
+        const locale = (localeFromSearch(search) ?? stored ?? DEFAULT_LOCALE) as Locale;
+        assert.equal(script.dataLang, locale, `data-lang: ${where}`);
+        assert.equal(script.lang, pageLanguage(pathname, locale), `lang: ${where}`);
+      }
     }
   }
 });
@@ -182,9 +351,9 @@ test("the provider reads the query string rather than only storage", () => {
   // A source guard, because the failure is invisible in a passing build: the
   // head would set data-lang="si" and the provider would render English over
   // the top of it.
-  const src = readFileSync(join(ROOT, "app/language-provider.tsx"), "utf8");
-  assert.match(src, /localeFromSearch\(/, "the provider ignores ?lang=");
-  assert.match(src, new RegExp(`setItem\\(${STORAGE_KEY.replace(/-/g, "-")}|setItem\\(STORAGE_KEY`),
+  const source = readFileSync(join(ROOT, "app/language-provider.tsx"), "utf8");
+  assert.match(source, /localeFromSearch\(/, "the provider ignores ?lang=");
+  assert.match(source, new RegExp(`setItem\\(${STORAGE_KEY.replace(/-/g, "-")}|setItem\\(STORAGE_KEY`),
     "the provider doesn't keep the language the link asked for");
 });
 
@@ -193,19 +362,57 @@ test("a saved profile preference doesn't undo the language the link asked for", 
   // the first render. Without an exit, a reader who just followed `?lang=si`
   // would watch the page flip back to whatever they last used on their laptop
   // — which reads as the app overruling them.
-  const src = readFileSync(join(ROOT, "app/language-provider.tsx"), "utf8");
-  const refinement = src.indexOf("readProfile<");
+  const source = readFileSync(join(ROOT, "app/language-provider.tsx"), "utf8");
+  const refinement = source.indexOf("readProfile<");
   assert.ok(refinement > 0, "the profile refinement moved; this guard now checks nothing");
-  assert.match(src.slice(0, refinement), /if \(asked\) return;/);
+  assert.match(source.slice(0, refinement), /if \(asked\) return;/);
 });
 
 test("the head script is the one from the module, not a second copy", () => {
-  const src = readFileSync(join(ROOT, "app/layout.tsx"), "utf8");
-  assert.match(src, /preHydrationLanguageScript\(\)/);
+  const source = readFileSync(join(ROOT, "app/layout.tsx"), "utf8");
+  assert.match(source, /preHydrationLanguageScript\(\)/);
   // The theme and auth pre-hydration scripts still live inline here, so this
   // looks for language logic specifically rather than for storage access.
   assert.ok(
-    !/data-lang|navigator\.language/.test(src),
+    !/data-lang|navigator\.language/.test(source),
     "layout.tsx decides the language itself again — the tests above check the module, not this",
   );
+});
+
+// ── The three attributes stay where they belong ────────────────────────────
+
+test("the chrome inherits the reader's language and the page overrides it", () => {
+  // The split, in three lines across three files. <html lang> is the page's
+  // own language; <body lang> is the reader's, so every translated thing the
+  // app draws around the page inherits it; the element holding the page puts
+  // the page's language back. Drop the <body> line and the skip link on
+  // /privacy — "Ir al contenido", translated on every route — gets read out in
+  // English. Drop the .main-content line and the fix is undone.
+  assert.match(
+    src("app/layout.tsx"),
+    /<body lang="en"/,
+    "nothing carries the reader's language for the chrome to inherit",
+  );
+
+  const wrapper = src("app/loading-wrapper.tsx");
+  const mainAt = wrapper.indexOf("className={`main-content");
+  assert.ok(mainAt > 0, "the element holding the page moved; this guard now checks nothing");
+  assert.match(
+    tag(wrapper, wrapper.lastIndexOf("<", mainAt)),
+    /lang=\{pageLanguage\(pathname, locale\)\}/,
+    "the page inherits the reader's language from <body> instead of declaring its own",
+  );
+
+  // And after hydration, on every navigation — a client-side route change runs
+  // no <head> script, so /privacy reached by a link used to keep whatever the
+  // page before it said.
+  const provider = src("app/language-provider.tsx");
+  for (const line of [
+    /documentElement\.setAttribute\("lang", pageLanguage\(pathname, locale\)\)/,
+    /documentElement\.setAttribute\("data-lang", locale\)/,
+    /document\.body\.setAttribute\("lang", locale\)/,
+  ]) {
+    assert.match(provider, line);
+  }
+  assert.match(provider, /usePathname\(\)/, "the provider can't notice a client-side navigation");
 });

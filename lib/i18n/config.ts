@@ -146,3 +146,53 @@ export function detectLocale(navLang: string | null | undefined): Locale {
 }
 
 export const STORAGE_KEY = "stydra-lang";
+
+/**
+ * Routes whose words are English whatever language the reader picked.
+ *
+ * The search landing pages and `/vs/turbolearn` are English on purpose — they
+ * exist to catch English search strings, and translating them would be nine
+ * locales of upkeep for no extra traffic (see components/UseCasePage.tsx). The
+ * legal pages are English because a translated policy is a second policy. And
+ * `/offline` is English because it renders when there is no network to fetch a
+ * dictionary chunk over. None of the seven page modules calls `t()` once, their
+ * own nav included.
+ *
+ * They still need naming here, because `lang` is not a preference. It is a
+ * claim about the words on the page, and a screen reader acts on it: `lang="es"`
+ * over English prose makes VoiceOver read it aloud through a Spanish voice,
+ * phoneme by phoneme. That was the live behaviour on all seven — not only for
+ * a reader who had chosen a language, but on a first visit, off
+ * `navigator.language` alone, which is the visit these pages exist for.
+ *
+ * What surrounds the page is a separate question and gets a separate answer.
+ * The app chrome — the skip link, the install banner, the signed-in nav — is
+ * translated on every route including these, so it carries its own `lang` at
+ * the element (WCAG 3.1.2, Language of Parts). This constant is about the page.
+ *
+ * `data-lang` is a third fact and keeps the reader's own locale: it selects the
+ * font stack, and every stack in globals.css starts with the Latin face, so
+ * English text is drawn identically under all nine.
+ */
+export const ENGLISH_ONLY_PATHS: readonly string[] = [
+  "/free-flashcard-maker",
+  "/pdf-to-flashcards",
+  "/youtube-to-notes",
+  "/vs/turbolearn",
+  "/privacy",
+  "/terms",
+  "/offline",
+];
+
+/**
+ * The language of the words on `path`, for a reader who chose `locale`.
+ *
+ * Exact paths rather than prefixes, deliberately: a page added later at
+ * `/terms-of-service` or `/privacy/eu` would be silently declared English by a
+ * prefix match, and a wrong `lang` is precisely the failure being fixed. A
+ * trailing slash is tolerated because a link can carry one.
+ */
+export function pageLanguage(path: string, locale: Locale): Locale {
+  const trimmed = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  return ENGLISH_ONLY_PATHS.includes(trimmed) ? DEFAULT_LOCALE : locale;
+}

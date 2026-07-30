@@ -10,7 +10,7 @@ import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
 import { freshRecognition, retireRecognition, type SpeechRecognitionLike } from "@/lib/speech-recognition";
-import { speechLang } from "@/lib/i18n";
+import { pageLanguage, speechLang } from "@/lib/i18n";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { userMessage } from "@/lib/user-error";
@@ -942,7 +942,7 @@ function showsSplash(pathname: string) {
 export default function LoadingWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   // The splash is a brand moment worth having inside the app, but on a public
   // page it is pure cost: it holds the content at opacity 0 for 750ms, and a
   // browser doesn't count opacity-0 content as painted. So it pushes FCP and LCP
@@ -1105,7 +1105,20 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         {t("common.skipToContent")}
       </a>
       {loading && <LoadingScreen exiting={splash === "exit"} />}
+      {/* The page's own language, which is not always the reader's.
+          <body> carries the reader's locale, because everything else this
+          wrapper renders — the skip link above, the bottom nav, the tutor, the
+          install banner — is chrome and is translated on every route. The page
+          inside is not: the seven routes in ENGLISH_ONLY_PATHS are English
+          whichever language was picked. One attribute here, rather than one on
+          each piece of chrome, so a component added to the wrapper tomorrow
+          gets the right answer without knowing this rule exists. WCAG 3.1.2.
+
+          Server-rendered as "en" on every route, matching the markup: the
+          provider starts on DEFAULT_LOCALE, so the HTML that ships really is
+          English until the dictionary chunk lands and re-renders this. */}
       <div
+        lang={pageLanguage(pathname, locale)}
         className={`main-content${loggedIn ? " has-bottom-nav" : ""}`}
         style={{
           // Content fades in underneath the splash while it fades out (crossfade)

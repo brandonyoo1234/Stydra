@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { readProfile, saveProfile } from "@/lib/profile";
 import {
@@ -10,6 +11,7 @@ import {
   isLocale,
   loadDictionary,
   localeFromSearch,
+  pageLanguage,
   translate,
   type Locale,
 } from "@/lib/i18n";
@@ -71,7 +73,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       await loadDictionary(chosen);
       if (cancelled) return;
-      applyLocale(chosen);
       setLocaleState(chosen);
       setReady(true);
 
@@ -93,7 +94,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         if (isLocale(remote) && remote !== chosen) {
           await loadDictionary(remote);
           if (cancelled) return;
-          applyLocale(remote);
           setLocaleState(remote);
           try {
             localStorage.setItem(STORAGE_KEY, remote);
@@ -109,13 +109,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  function applyLocale(l: Locale) {
-    try {
-      document.documentElement.setAttribute("lang", l);
-      document.documentElement.setAttribute("data-lang", l);
-    } catch {}
-  }
-
   const setLocale = useCallback((l: Locale) => {
     // Persist the choice straight away — it must survive even if the user
     // navigates away before the dictionary chunk finishes downloading.
@@ -128,7 +121,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // language at once instead of tearing through a partially-English frame.
       await loadDictionary(l);
       setLocaleState(l);
-      applyLocale(l);
 
       // Persist to the profile in the background (best-effort).
       //
@@ -151,9 +143,57 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <LanguageContext.Provider value={{ locale, setLocale, t, ready }}>
+      <HtmlLanguage />
       {children}
     </LanguageContext.Provider>
   );
+}
+
+/**
+ * Keeps the three language attributes true after hydration. Renders nothing.
+ *
+ * There are three because they are three different facts, and on seven routes
+ * they do not agree:
+ *
+ *  - `<html lang>` is the language of the page's own words. On the routes in
+ *    ENGLISH_ONLY_PATHS that is English however the reader has the app set.
+ *  - `<body lang>` is the reader's language, inherited by every piece of chrome
+ *    the app draws around the page — all of which is translated everywhere.
+ *    app/loading-wrapper.tsx overrides it back on the element holding the page.
+ *  - `data-lang` is the reader's language too, but it is not a language claim
+ *    at all: globals.css selects the font stack off it. Every stack starts with
+ *    the Latin face, so an English page is drawn identically under all nine.
+ *
+ * A component rather than a line inside the provider, because it needs
+ * `usePathname()` and the provider does not: subscribing the provider to the
+ * route would re-render every consumer of the context on every navigation, for
+ * attributes nobody reads through React.
+ *
+ * The pathname matters because it decides `lang`, and a client-side navigation
+ * runs no `<head>` script. Following a link from the homepage to /privacy used
+ * to leave `lang` on whatever the last page said — which, for the seven routes
+ * that are English in every locale, is the reader's language over English
+ * words.
+ *
+ * Gated on `ready`: until the dictionary has loaded, `locale` is still the
+ * DEFAULT_LOCALE placeholder, and writing that here would undo the answer the
+ * pre-hydration script already worked out — a Sinhala reader's first paint in
+ * the fallback font, which is the exact thing that script exists to prevent.
+ */
+function HtmlLanguage() {
+  const { locale, ready } = useI18n();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      document.documentElement.setAttribute("lang", pageLanguage(pathname, locale));
+      document.documentElement.setAttribute("data-lang", locale);
+      document.body.setAttribute("lang", locale);
+    } catch {}
+  }, [ready, locale, pathname]);
+
+  return null;
 }
 
 export const useI18n = () => useContext(LanguageContext);
