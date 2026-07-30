@@ -25,7 +25,13 @@ export function ProgressRing({
 
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
+      {/* The ring draws a number its own children already say — "12/20" and
+          the label under it, on both screens that render this. Unhidden it
+          reached the accessibility tree as an unnamed graphic, which is
+          announced as nothing at all: a stop on the way through with no
+          content. `focusable="false"` because a bare `<svg>` is a tab stop in
+          some engines, and a hidden tab stop is worse than a named one. */}
+      <svg width={size} height={size} className="-rotate-90" aria-hidden focusable="false">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={trackColor} strokeWidth={stroke} />
         <circle
           cx={size / 2}

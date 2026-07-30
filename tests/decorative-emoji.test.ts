@@ -86,6 +86,28 @@ function iconTags(source: string): Set<string> {
   return names;
 }
 
+/**
+ * The pictures spelled as elements rather than as components.
+ *
+ * `iconTags` above reads the Phosphor imports, so it finds `<Check>` and
+ * `<Sparkle>` and every icon anybody imports tomorrow. It cannot find a
+ * picture that was never imported from anywhere, and the rule below was
+ * therefore keyed on how a graphic happened to be written: `<Check size={16}/>`
+ * failed it, and a hand-written `<svg>` drawing the same thing on the line
+ * above produced no site at all. Five of this app's six literal `<svg>`s carry
+ * `aria-hidden` by convention; the sixth is the progress ring on the dashboard
+ * and the signed-in home, and it reached a screen reader unnamed on every
+ * authenticated session with this file green.
+ *
+ * Written out rather than derived, and unusually that is safe here: this is a
+ * fact about HTML, not about this tree. These are the elements that paint and
+ * have no text of their own, so they are the ones that need a name or a hiding
+ * — and unlike a list of the app's own files, it does not go stale when
+ * somebody adds a screen. `<video>` is deliberately absent: it wants captions,
+ * not a name, and `ANNOTATED` is the wrong question to ask it.
+ */
+const GRAPHIC = new Set(["svg", "img", "canvas"]);
+
 /** A picture is named, or it is hidden and something else does the talking. */
 const ANNOTATED = /\baria-hidden\b|\baria-label\b|\balt=/;
 
@@ -179,9 +201,10 @@ function scan(rel: string, raw: string): { sites: Site[]; depth: number; underfl
         }
         sites.push({ where: at(i), kind: "attr", text: squash(t), ok: inHidden() || !EMOJI.test(rest2) });
       }
-      if (icons.has(m[2])) {
+      if (icons.has(m[2]) || GRAPHIC.has(m[2])) {
         // Same rule the emoji live under, for a picture with no code point:
-        // named, or hidden so the words beside it are what gets read.
+        // named, or hidden so the words beside it are what gets read. A
+        // picture is a picture whichever way it is spelled — see `GRAPHIC`.
         sites.push({ where: at(i), kind: "iconName", text: squash(t), ok: inHidden() || ANNOTATED.test(t) });
       }
       if (!t.trimEnd().endsWith("/>")) stack.push({ name: m[2], open: t, body: i + t.length, at: i });
@@ -315,11 +338,59 @@ test("the glyphs that carried meaning have words beside them", () => {
   has("app/landing-page.tsx", "quiz.answerWrong");
 });
 
-test("no icon component reaches a screen reader unnamed", () => {
+test("no picture reaches a screen reader unnamed", () => {
   // An `<svg>` with no name is announced as nothing at all, which is why this
   // one hid for so long: the emoji bug was loud — "house Home, fire" — and
   // this one is silent. Hidden or named, same rule, no code point required.
   assert.deepEqual(failures("iconName"), []);
+});
+
+test("a picture is a picture whichever way it is spelled", () => {
+  // The rule above used to be a rule about imported components, so it read the
+  // spelling and not the thing. `<Check size={16} />` failed it; a hand-drawn
+  // `<svg>` doing the same job on the line above produced no site at all —
+  // which is how components/ProgressRing.tsx reached a screen reader unnamed
+  // on the dashboard and the signed-in home, with this file green, for as long
+  // as the ring has existed.
+  //
+  // A fixture rather than the tree, because the tree is the thing under test:
+  // once the ring is hidden the population is all-passing again, and an
+  // all-passing population cannot tell "the rule holds" from "the rule looks
+  // at nothing". Here both spellings are present and both are wrong, so a
+  // detector that has narrowed back to components fails on the `<svg>`.
+  const fixture = [
+    'import { Check } from "@phosphor-icons/react";',
+    "export const Fixture = () => (",
+    "  <div>",
+    "    <svg width={40} height={40}><circle cx={20} cy={20} r={18} /></svg>",
+    "    <Check size={16} />",
+    '    <img src="/logo.png" />',
+    "  </div>",
+    ");",
+  ].join("\n");
+  const drawn = scan("fixture.tsx", fixture).sites.filter((s) => s.kind === "iconName");
+  assert.deepEqual(
+    drawn.map((s) => `${s.where} ${s.ok ? "named" : "unnamed"}`),
+    ["fixture.tsx:4 unnamed", "fixture.tsx:5 unnamed", "fixture.tsx:6 unnamed"],
+    "a graphic spelled as an element is being waved through",
+  );
+
+  // And the other direction: the ways of naming one all still count, so the
+  // rule can be satisfied rather than only failed.
+  const named = [
+    'import { Check } from "@phosphor-icons/react";',
+    "export const Named = () => (",
+    '  <div aria-hidden>',
+    "    <svg width={40} height={40} />",
+    "    <Check size={16} />",
+    "  </div>",
+    ");",
+  ].join("\n");
+  assert.deepEqual(
+    scan("named.tsx", named).sites.filter((s) => s.kind === "iconName" && !s.ok),
+    [],
+    "an ancestor's aria-hidden still covers what is under it",
+  );
 });
 
 test("a table cell whose content is an icon says the same thing in words", () => {
