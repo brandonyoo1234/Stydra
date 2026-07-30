@@ -20,27 +20,10 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { updateOrInsert } from "../lib/upsert";
 import { fakeWriteClient } from "./fake-write-client";
+import { sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
-
-const ROOT = join(import.meta.dirname, "..");
-const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
-/** Every file the app is built from, so a new read can't quietly opt out. */
-function sources(): [string, string][] {
-  const out: [string, string][] = [];
-  for (const dir of ["app", "components", "lib"]) {
-    for (const rel of readdirSync(join(ROOT, dir), { recursive: true }) as string[]) {
-      if (rel.endsWith(".ts") || rel.endsWith(".tsx")) {
-        out.push([`${dir}/${rel}`, src(`${dir}/${rel}`)]);
-      }
-    }
-  }
-  return out;
-}
 
 test("no read asks for every column of a row it isn't going to render", () => {
   // `head: true` is the exception and the only one: PostgREST answers it with

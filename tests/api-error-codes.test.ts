@@ -20,6 +20,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { pastString } from "./source-scan";
+
 const ROOT = join(import.meta.dirname, "..");
 
 /**
@@ -45,38 +47,6 @@ const UNCODED: Record<string, string> = {
 const SHARED = ["lib/auth-api.ts", "lib/input-limits.ts", "lib/ai-error.ts"];
 
 // ── Reading TypeScript well enough to find object literals ─────────────────
-
-/** Index just past the string starting at `start`, stepping over `${…}` code. */
-function skipString(src: string, start: number): number {
-  const quote = src[start];
-  let i = start + 1;
-  while (i < src.length) {
-    if (src[i] === "\\") {
-      i += 2;
-      continue;
-    }
-    if (src[i] === quote) return i + 1;
-    if (quote === "`" && src[i] === "$" && src[i + 1] === "{") {
-      // A substitution is real code: brace-match through it so a `}` inside
-      // `${enUs(n)}` doesn't close the literal we're standing in.
-      let depth = 1;
-      i += 2;
-      while (i < src.length && depth > 0) {
-        const c = src[i];
-        if (c === '"' || c === "'" || c === "`") {
-          i = skipString(src, i);
-          continue;
-        }
-        if (c === "{") depth++;
-        else if (c === "}") depth--;
-        i++;
-      }
-      continue;
-    }
-    i++;
-  }
-  return i;
-}
 
 type Scan = {
   /** [open, close] of every brace pair, innermost pairs first at equal depth. */
@@ -107,7 +77,7 @@ function scan(src: string): Scan {
       continue;
     }
     if (c === '"' || c === "'" || c === "`") {
-      const end = skipString(src, i);
+      const end = pastString(src, i);
       quoted.push([i, end]);
       i = end;
       continue;

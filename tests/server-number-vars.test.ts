@@ -30,6 +30,7 @@ import { LOCALES, type Locale } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
 import { megabytes, formatMb, MAX_UPLOAD_BYTES } from "../lib/upload-limits";
 import { checkText, checkExtracted, MAX_EXTRACTED_CHARS } from "../lib/input-limits";
+import { pastString } from "./source-scan";
 
 const ROOT = join(import.meta.dirname, "..");
 const MB = 1024 * 1024;
@@ -106,36 +107,6 @@ test("the English error sentence still spells its numbers out for the log", asyn
 
 // ── Source guards: the shapes that turn a number back into text ────────────
 
-/** Index just past the string starting at `start`, stepping over `${…}` code. */
-function skipString(src: string, start: number): number {
-  const quote = src[start];
-  let i = start + 1;
-  while (i < src.length) {
-    if (src[i] === "\\") {
-      i += 2;
-      continue;
-    }
-    if (src[i] === quote) return i + 1;
-    if (quote === "`" && src[i] === "$" && src[i + 1] === "{") {
-      let depth = 1;
-      i += 2;
-      while (i < src.length && depth > 0) {
-        const c = src[i];
-        if (c === '"' || c === "'" || c === "`") {
-          i = skipString(src, i);
-          continue;
-        }
-        if (c === "{") depth++;
-        else if (c === "}") depth--;
-        i++;
-      }
-      continue;
-    }
-    i++;
-  }
-  return i;
-}
-
 /** Index past a comment or string starting at `i`, or -1 if one isn't there. */
 function skipAtomic(src: string, i: number): number {
   if (src[i] === "/" && src[i + 1] === "/") {
@@ -146,7 +117,7 @@ function skipAtomic(src: string, i: number): number {
     const end = src.indexOf("*/", i);
     return end < 0 ? src.length : end + 2;
   }
-  if (src[i] === '"' || src[i] === "'" || src[i] === "`") return skipString(src, i);
+  if (src[i] === '"' || src[i] === "'" || src[i] === "`") return pastString(src, i);
   return -1;
 }
 

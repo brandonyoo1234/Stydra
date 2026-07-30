@@ -16,13 +16,10 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-
 import { SCOPE, ownsKey, scopedKey } from "../lib/user-scope";
+import { sources as allSources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
-const ROOT = join(import.meta.dirname, "..");
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
 
@@ -93,20 +90,8 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   "stydra-account-export": "NOT_STORAGE",
 };
 
-/** Every .ts/.tsx under app/, components/ and lib/, as { file, src }. */
-function sources(): { file: string; src: string }[] {
-  const out: { file: string; src: string }[] = [];
-  const walk = (dir: string) => {
-    for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
-      if (e.name === "node_modules" || e.name.startsWith(".")) continue;
-      const rel = `${dir}/${e.name}`;
-      if (e.isDirectory()) walk(rel);
-      else if (/\.tsx?$/.test(e.name)) out.push({ file: rel, src: readFileSync(join(ROOT, rel), "utf8") });
-    }
-  };
-  for (const d of ["app", "components", "lib"]) walk(d);
-  return out;
-}
+/** Every file the app is built from, named the way the scans below read it. */
+const sources = () => allSources().map(([file, src]) => ({ file, src }));
 
 /** Every `"stydra…"` literal in the app, with the files it appears in. */
 function keyLiterals(): Map<string, string[]> {
@@ -145,8 +130,7 @@ test("every per-user key is built through scopedKey", () => {
   for (const [key, cls] of Object.entries(CLASSIFIED)) {
     if (cls !== "PER_USER") continue;
     for (const file of literals.get(key) ?? []) {
-      const src = readFileSync(join(ROOT, file), "utf8");
-      if (!src.includes("scopedKey(")) unscoped.push(`${key} in ${file}`);
+      if (!src(file).includes("scopedKey(")) unscoped.push(`${key} in ${file}`);
     }
   }
   assert.deepEqual(unscoped, [], "reads or writes a per-student key without the account in it");

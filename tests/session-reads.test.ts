@@ -31,63 +31,10 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { block, closeParen, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
-const ROOT = join(import.meta.dirname, "..");
-const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
 const ONBOARDING = "app/onboarding/page.tsx";
-
-/** Every file the app is built from, so a new session read can't opt out. */
-function sources(): [string, string][] {
-  const out: [string, string][] = [];
-  for (const dir of ["app", "components", "lib"]) {
-    for (const rel of readdirSync(join(ROOT, dir), { recursive: true }) as string[]) {
-      if (rel.endsWith(".ts") || rel.endsWith(".tsx")) out.push([`${dir}/${rel}`, src(`${dir}/${rel}`)]);
-    }
-  }
-  return out;
-}
-
-/** The index just past the closing quote of the literal opening at `start`. */
-function skipString(source: string, start: number): number {
-  const quote = source[start];
-  for (let i = start + 1; i < source.length; i++) {
-    if (source[i] === "\\") { i++; continue; }
-    if (source[i] === quote) return i;
-  }
-  return source.length;
-}
-
-/**
- * The index just past the `)` that closes the `(` at `open`.
- *
- * String and template literals are stepped over, so a parenthesis inside one —
- * `t("onboarding.saveFailed")` sits inside every callback here — doesn't move
- * the count. Comments are the caller's problem: pass source that has none.
- */
-function closeParen(source: string, open: number): number {
-  let depth = 0;
-  for (let i = open; i < source.length; i++) {
-    const c = source[i];
-    if (c === '"' || c === "'" || c === "`") { i = skipString(source, i); continue; }
-    if (c === "(") depth++;
-    else if (c === ")" && --depth === 0) return i + 1;
-  }
-  return source.length;
-}
-
-/** The body of a `{}` block, given the index of its opening brace. */
-function block(source: string, open: number): string {
-  let depth = 0;
-  for (let i = open; i < source.length; i++) {
-    if (source[i] === "{") depth++;
-    else if (source[i] === "}" && --depth === 0) return source.slice(open, i + 1);
-  }
-  return source.slice(open);
-}
 
 /** A named function's body, comments already gone. */
 function bodyOf(source: string, name: string): string {

@@ -100,7 +100,11 @@ export function apiRoutes(): [string, string][] {
  * `admin.storage.from("avatars")` is a bucket, not a table, and it is the one
  * `.from` in the tree that isn't PostgREST. It is excluded by looking back for
  * `storage` rather than by naming `avatars`, so a second bucket doesn't quietly
- * enter the app as a table nobody deletes.
+ * enter the app as a table nobody deletes. The lookback wants `.storage`
+ * immediately before the `.from`, which is how every bucket call in the app is
+ * written; a bucket reached through a variable — `const b = admin.storage`,
+ * then `b.from("x")` — would read as a table, and be reported as one the
+ * account-delete list has never heard of. Loud, and in the safe direction.
  *
  * Comments come out first: this file's own docblocks name tables in prose, and
  * a scan that counts those is a scan that says a dropped table is still in use.
@@ -121,14 +125,59 @@ export function tablesNamed(files: [string, string][] = sources()): Map<string, 
   return out;
 }
 
-/** The index just past the closing quote of the literal opening at `start`. */
+/**
+ * The index **of** the closing quote of the literal opening at `start`.
+ *
+ * On the quote, not past it: every caller steps with `i = skipString(source, i)`
+ * inside a `for (…; i++)`, and the loop's own increment is what moves off it.
+ *
+ * A template literal's `${…}` is code rather than text, and code can hold
+ * quotes, braces, parens and whole nested template literals. Scanning for the
+ * next backtick ends the literal *inside* the substitution — after which every
+ * brace and paren is counted at the wrong nesting, and `blockEnd`, `block`,
+ * `tagEnd` and `closeParen` all hand back a region that stops in the middle of
+ * the thing they were asked for. There are 26 of these in the tree, 25 of them
+ * in the prompt-building of app/api routes:
+ *
+ *     `/auth?redirect=${encodeURIComponent(`${pathname}${search}`)}`
+ *
+ * So a substitution is brace-matched through, with nested literals recursed
+ * into. A guard that reads a truncated handler body doesn't fail — it passes,
+ * having looked at less than it was asked to.
+ */
 export function skipString(source: string, start: number): number {
   const quote = source[start];
   for (let i = start + 1; i < source.length; i++) {
-    if (source[i] === "\\") { i++; continue; }
-    if (source[i] === quote) return i;
+    const c = source[i];
+    if (c === "\\") { i++; continue; }
+    if (c === quote) return i;
+    if (quote !== "`" || c !== "$" || source[i + 1] !== "{") continue;
+    let depth = 1;
+    i += 2;
+    while (i < source.length && depth > 0) {
+      const d = source[i];
+      if (d === '"' || d === "'" || d === "`") i = skipString(source, i);
+      else if (d === "{") depth++;
+      else if (d === "}") depth--;
+      i++;
+    }
+    i--; // back onto the `}`, so the loop's i++ lands just past it
   }
   return source.length;
+}
+
+/**
+ * The index just **past** the literal opening at `start`.
+ *
+ * The same walk as `skipString`, for the callers that advance straight to what
+ * it returns instead of stepping there with a loop's own `i++`. Both readings
+ * were written out longhand in tests/api-error-codes and tests/server-number-vars
+ * — two more copies, differing from this file's by one, which is the sort of
+ * difference that reads as a typo until it silently shifts a scan by a
+ * character. One walk, two names for where it stops.
+ */
+export function pastString(source: string, start: number): number {
+  return Math.min(skipString(source, start) + 1, source.length);
 }
 
 /** The index just past the `}` closing the `{` at `open`, quotes stepped over. */
