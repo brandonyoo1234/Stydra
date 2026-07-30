@@ -27,12 +27,18 @@ const STEPS = [
   { n: "03", icon: CalendarCheck },
 ];
 
-/* One step row in the left rail — lights up while its phase is on stage.
+/* The highlight behind one step row — full while its phase is on stage, gone
+   otherwise. These used to be the row's own opacity, resting at 0.3: on arrival,
+   before anyone has scrolled anywhere, two of the three things this page says it
+   does sat at 1.5:1 against the page. A reader who cannot find the scroll
+   position that lights a row cannot read that row at all, and the three steps
+   are the part of the landing page that says what the product does.
+   So the fade moved off the words and onto something with none.
    NOTE: scroll-linked input ranges must stay inside [0,1] (WAAPI offsets). */
 const STEP_RANGES: { at: number[]; opacity: number[] }[] = [
-  { at: [0, 0.02, 0.29, 0.37], opacity: [1, 1, 1, 0.3] },
-  { at: [0.27, 0.35, 0.62, 0.7], opacity: [0.3, 1, 1, 0.3] },
-  { at: [0.6, 0.68, 0.96, 1], opacity: [0.3, 1, 1, 1] },
+  { at: [0, 0.02, 0.29, 0.37], opacity: [1, 1, 1, 0] },
+  { at: [0.27, 0.35, 0.62, 0.7], opacity: [0, 1, 1, 0] },
+  { at: [0.6, 0.68, 0.96, 1], opacity: [0, 1, 1, 1] },
 ];
 
 function StepItem({ progress, index }: { progress: MotionValue<number>; index: number }) {
@@ -40,18 +46,22 @@ function StepItem({ progress, index }: { progress: MotionValue<number>; index: n
   const active = useTransform(progress, STEP_RANGES[index].at, STEP_RANGES[index].opacity);
   const Icon = STEPS[index].icon;
   return (
-    <motion.div style={{ opacity: active }} className="flex gap-5 py-6">
-      <span className="font-display text-3xl font-bold leading-none shrink-0" style={{ color: S.primary }}>
+    <div className="relative flex gap-5 py-6">
+      {/* A tint, which is a background every theme's text is already checked
+          against, and nothing a screen reader should stop at. */}
+      <motion.span aria-hidden style={{ opacity: active, background: TINT }}
+        className="absolute -inset-x-3 inset-y-2 rounded-2xl" />
+      <span className="relative font-display text-3xl font-bold leading-none shrink-0" style={{ color: S.primary }}>
         {STEPS[index].n}
       </span>
-      <div>
+      <div className="relative">
         <div className="flex items-center gap-2 mb-1.5">
           <Icon aria-hidden size={17} weight="duotone" color="var(--primary)" />
           <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t(`landing.scrollStory.step${index + 1}Title`)}</h3>
         </div>
         <p className="text-sm leading-relaxed max-w-[16rem]" style={{ color: S.muted }}>{t(`landing.scrollStory.step${index + 1}Desc`)}</p>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -62,13 +72,17 @@ function FlyingCard({
   const fanX = [-170, -56, 58, 172][index];
   const fanY = [14, -10, -10, 14][index];
   const fanR = [-11, -4, 4, 11][index];
-  const deckX = -168 + index * 5;
-  const deckY = 34 - index * 4;
-  const deckR = -3 + index * 2;
+  // Settled deck: the three under the top card tuck far enough beneath it that
+  // none of their words shows, which is 9px of x and 6px of y against 14px of
+  // padding. They used to recede by fading to 0.25 instead, and a card that
+  // fades takes its question and its answer with it — 2.2:1 against the card
+  // they are printed on, in all five themes.
+  const deckX = -161 + index * 3;
+  const deckY = 28 - index * 2;
+  const deckR = -1.5 + index;
 
   const t = [0.3 + index * 0.025, 0.42 + index * 0.02, 0.62, 0.74];
-  // Settled deck: only the top card stays fully visible so it reads clean
-  const opacity = useTransform(progress, [t[0], t[0] + 0.04, t[2], t[3]], [0, 1, 1, index === 3 ? 1 : 0.25]);
+  const opacity = useTransform(progress, [t[0], t[0] + 0.04], [0, 1]);
   const x = useTransform(progress, t, [0, fanX, fanX, deckX]);
   const y = useTransform(progress, t, [26, fanY, fanY, deckY]);
   const rotate = useTransform(progress, t, [0, fanR, fanR, deckR]);

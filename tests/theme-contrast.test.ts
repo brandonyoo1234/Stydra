@@ -23,7 +23,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { THEMES, type ThemeName } from "../lib/themes";
-import { sources, src, tag } from "./source-scan";
+import { closeParen, skipString, sources, src, tag } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
 
 /**
@@ -311,28 +311,178 @@ for (const name of themeNames) {
  * exactly the difference between `<div style={{ opacity: 0.5 }}>text</div>` and
  * the eleven self-closing gradient washes, ping rings, heat-map cells and
  * progress fills that legitimately have one. Nothing is listed by name now.
+ *
+ * That left one shape of hole, and it was not about which elements the scan
+ * looked at but about which fades it could see at all: it read a number where a
+ * number was written, and a fade that names its value instead of spelling it
+ * read as no fade. Two more sites lived in it, both on the landing page's
+ * scroll-scrubbed story, both spelled through `motion`:
+ *
+ *   components/ScrollStory  the step rail, 0.3 in a keyframe table → 1.5:1
+ *   components/ScrollStory  the settled deck's back cards, 0.25    → 2.2:1
+ *
+ * The first is the one that cost something. The rail is the page's answer to
+ * "what does this do", and two of its three steps sat at 0.3 from the moment
+ * the page painted — before any scroll, in every theme, for as long as the
+ * section has shipped.
+ *
+ * So the reader follows a name to its numbers now, and the last test below is
+ * the half that keeps it honest: an opacity it cannot resolve is reported,
+ * rather than passing as the absence of one. That is the same failure this
+ * paragraph is about, and it is silent by construction.
  */
 
 /**
- * Every value an `opacity:` is set to in some source, as numbers.
+ * Every `opacity` a style object sets in some source, as the text of its value.
  *
  * A ternary is a fade too, and it is the shape the bottom nav's bug had:
  * `opacity: active ? 1 : 0.5` reads as full opacity right up until you notice
- * the other branch. So this takes the whole declaration and pulls every number
- * out of it, rather than the first one.
+ * the other branch. So this hands back the whole declaration and lets the
+ * caller pull every number out of it, rather than the first one.
+ *
+ * `{ opacity, x, y }` is the same declaration with the value's name left off,
+ * which is how the landing page's flying cards write theirs. Read for
+ * `opacity:` alone, that object sets no opacity at all. The value has to sit in
+ * property position — after a `{` or a `,` — or `willChange: "opacity,
+ * transform"` reads as one.
  */
-function opacities(source: string): number[] {
-  return [...source.matchAll(/\bopacity:\s*([^,}\n]+)/g)]
-    .flatMap((m) => [...m[1].matchAll(/\d*\.?\d+/g)].map((n) => Number(n[0])));
+function opacityValues(source: string): string[] {
+  return [...source.matchAll(/(?:^|[{,]\s*)opacity\s*(?::([^,}\n]+)|(?=\s*[,}]))/g)]
+    .map((m) => m[1] ?? "opacity");
+}
+
+/** One call's arguments, split on the commas that are not inside something. */
+function topLevelArgs(inner: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < inner.length; i++) {
+    const c = inner[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(inner, i); continue; }
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (c === "," && depth === 0) { out.push(inner.slice(start, i)); start = i + 1; }
+  }
+  out.push(inner.slice(start));
+  return out.map((a) => a.trim());
+}
+
+/**
+ * A `useTransform`'s opacities, which are its third argument and nothing else.
+ *
+ * `useTransform(progress, [0.02, 0.38], [0, 1])` is an entrance — nothing to
+ * everything — and the 0.02 and the 0.38 are scroll positions. Reading every
+ * number in the call would take the input range for the output one and report
+ * eight of this app's nine entrances as illegible text. Which argument is which
+ * is a fact about `motion`, the one library this app animates opacity with, and
+ * not a fact about this tree, so it is safe to write down.
+ */
+function outputRange(expr: string): string | null {
+  const call = /\buseTransform\s*\(/.exec(expr);
+  if (!call) return null;
+  const open = call.index + call[0].length - 1;
+  const args = topLevelArgs(expr.slice(open + 1, closeParen(expr, open) - 1));
+  return args.length === 3 ? args[2] : null;
+}
+
+/**
+ * The name whose numbers an expression's numbers are.
+ *
+ * `STEP_RANGES[index].opacity` is answered by what is written under `opacity:`
+ * — the table's other column holds scroll positions, and reading both would
+ * report every scroll position as an opacity. So a property read resolves to
+ * its last segment, an index into an array to the array, and a bare identifier
+ * to itself.
+ */
+function trailingNames(expr: string): string[] {
+  const path = /[A-Za-z_$][\w$]*(?:\s*(?:\[[^\]]*\]|\.\s*[A-Za-z_$][\w$]*))*/g;
+  return [...expr.matchAll(path)].map((m) => {
+    const dotted = m[0].replace(/\s+/g, "").replace(/\[[^\]]*\]/g, "");
+    return dotted.slice(dotted.lastIndexOf(".") + 1);
+  });
+}
+
+/** The text from `from` to the end of the value that starts there. */
+function valueAt(source: string, from: number): string {
+  let depth = 0;
+  for (let i = from; i < source.length; i++) {
+    const c = source[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(source, i); continue; }
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) { if (depth === 0) return source.slice(from, i); depth--; }
+    else if ((c === "," || c === ";") && depth === 0) return source.slice(from, i);
+  }
+  return source.slice(from);
+}
+
+/** The index of the `=` that assigns to a declaration starting at `from`, or -1. */
+function assignAfter(source: string, from: number): number {
+  let depth = 0;
+  for (let i = from; i < source.length; i++) {
+    const c = source[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(source, i); continue; }
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (c === ";" && depth === 0) return -1;
+    // Looked for rather than matched, because a type annotation can hold a `;`
+    // — `{ at: number[]; opacity: number[] }[]` does — and an arrow type's `=>`
+    // is not an assignment.
+    else if (c === "=" && depth === 0 && !"=>".includes(source[i + 1]) && !"=!<>".includes(source[i - 1])) return i;
+  }
+  return -1;
+}
+
+/** Every expression a name is bound to in one file: as a const, or as a property. */
+function bindingsOf(file: string, name: string): string[] {
+  const out: string[] = [];
+  for (const m of file.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`, "g"))) {
+    const eq = assignAfter(file, m.index + m[0].length);
+    if (eq !== -1) out.push(valueAt(file, eq + 1));
+  }
+  for (const m of file.matchAll(new RegExp(`(?:^|[{,]\\s*)${name}\\s*:`, "g"))) {
+    out.push(valueAt(file, m.index + m[0].length));
+  }
+  return out;
+}
+
+/**
+ * Every number an opacity expression can come to rest at.
+ *
+ * The scan used to read a number where a number was written, and a fade that
+ * names its value instead of spelling it was a fade the scan did not see. The
+ * landing page's step rail is written that way — `style={{ opacity: active }}`,
+ * with the 0.3 three hops away in a table of keyframes — so two of the three
+ * things the page says it does have sat at 1.5:1 since the section shipped,
+ * from the moment the page loads and before anyone has scrolled anywhere.
+ *
+ * Names are resolved across the whole file, not in scope: a lint over source
+ * text has no scopes, and the mistake that costs is reading a sibling's
+ * number, which flags something legible rather than waving it through. The
+ * `seen` set is what stops `opacity: active` → `active` → `opacity` going round
+ * for ever.
+ */
+function restingNumbers(file: string, expr: string, seen: Set<string>): number[] {
+  const text = outputRange(expr) ?? expr;
+  const here = [...text.matchAll(/\d*\.?\d+/g)].map((n) => Number(n[0]));
+  if (here.length) return here;
+  const found: number[] = [];
+  for (const name of trailingNames(text)) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    for (const bound of bindingsOf(file, name)) found.push(...restingNumbers(file, bound, seen));
+  }
+  return found;
 }
 
 /** Fully transparent and fully opaque are the two ends of a fade, not a fade. */
 const partial = (n: number) => n > 0 && n < 1;
 
 /** The partial opacity a JSX opening tag sets, by any route, or null. */
-function fade(openTag: string): number | null {
-  const inline = opacities(openTag).find(partial);
-  if (inline !== undefined) return inline;
+function fade(file: string, openTag: string): number | null {
+  for (const value of opacityValues(openTag)) {
+    const inline = restingNumbers(file, value, new Set()).find(partial);
+    if (inline !== undefined) return inline;
+  }
   // Tailwind. `opacity-0` and `opacity-100` are the ends of a fade, and
   // `hover:opacity-100` restores rather than fades, so only the bare utility
   // counts.
@@ -360,24 +510,49 @@ function carriesContent(openTag: string): boolean {
   return /\bcolor[:=]/.test(openTag);
 }
 
-/** Every JSX tag in the app that fades something legible, as the places it is. */
-function fadedContent(): string[] {
+/** Every JSX tag in one file that fades something legible, as the places it is. */
+function fadedIn(rel: string, code: string): string[] {
   const out: string[] = [];
-  for (const [rel, raw] of sources()) {
-    const s = withoutComments(raw);
-    // Components as well as host elements: <Minus color=… style={{ opacity }} />
-    for (const m of s.matchAll(/<[A-Za-z][\w.]*/g)) {
-      const openTag = tag(s, m.index);
-      const f = fade(openTag);
-      if (f === null || !carriesContent(openTag)) continue;
-      out.push(`${rel}:${s.slice(0, m.index).split("\n").length} (${f})`);
-    }
+  const s = withoutComments(code);
+  // Components as well as host elements: <Minus color=… style={{ opacity }} />
+  for (const m of s.matchAll(/<[A-Za-z][\w.]*/g)) {
+    const openTag = tag(s, m.index);
+    const f = fade(s, openTag);
+    if (f === null || !carriesContent(openTag)) continue;
+    out.push(`${rel}:${s.slice(0, m.index).split("\n").length} (${f})`);
   }
   return out;
 }
 
 test("nothing legible is faded", () => {
-  assert.deepEqual(fadedContent(), []);
+  assert.deepEqual(sources().flatMap(([rel, raw]) => fadedIn(rel, raw)), []);
+});
+
+test("a fade is a fade however its value is spelled", () => {
+  // With the two `motion` sites fixed the tree is all-passing again, and an
+  // all-passing tree cannot tell a rule that holds from a rule that looks at
+  // nothing. These are the three spellings the app uses, in one file: a name,
+  // a name left off, and an entrance that only looks like a fade. Delete the
+  // shorthand branch, or the hop through `useTransform`, and this says so.
+  const fixture = [
+    "const STEPS = [{ at: [0, 1], dim: [1, 0.3] }];",
+    "const solid = useTransform(p, [0, 0.4], [0, 1]);",
+    "function Row({ i }) {",
+    "  const active = useTransform(p, STEPS[i].at, STEPS[i].dim);",
+    "  const opacity = useTransform(p, [0, 1], [0, 0.25]);",
+    "  return (",
+    "    <div>",
+    "      <motion.div style={{ opacity: active }}>text</motion.div>",
+    "      <motion.div style={{ opacity, x }}>text</motion.div>",
+    "      <motion.div style={{ opacity: solid }}>text</motion.div>",
+    "    </div>",
+    "  );",
+    "}",
+  ].join("\n");
+  assert.deepEqual(fadedIn("fixture.tsx", fixture), [
+    "fixture.tsx:8 (0.3)",
+    "fixture.tsx:9 (0.25)",
+  ], "a fade this app actually writes is being read as no fade — or an entrance as one");
 });
 
 test("the scan still allows the decoration that legitimately fades", () => {
@@ -392,7 +567,7 @@ test("the scan still allows the decoration that legitimately fades", () => {
     const s = withoutComments(raw);
     for (const m of s.matchAll(/<[A-Za-z][\w.]*/g)) {
       const openTag = tag(s, m.index);
-      if (fade(openTag) !== null && !carriesContent(openTag)) decorative.push(rel);
+      if (fade(s, openTag) !== null && !carriesContent(openTag)) decorative.push(rel);
     }
   }
   // A floor rather than a census: decoration comes and goes, and the thing
@@ -400,6 +575,30 @@ test("the scan still allows the decoration that legitimately fades", () => {
   assert.ok(decorative.length >= 8,
     `only ${decorative.length} decorative fades left — the scan is flagging everything, ` +
     `or it stopped finding tags`);
+});
+
+test("no fade is written in a way this scan cannot read", () => {
+  // The other half of the rule above, and the one the rule above cannot state:
+  // `fade` answers null both for an element that has no opacity and for an
+  // opacity it failed to resolve, and those two are the same green. That is
+  // how the step rail's 0.3 sat here unread — the tag said `opacity: active`,
+  // and `active` was a name this file had no way to follow.
+  //
+  // So an opacity that resolves to no number at all is reported. Fixing one
+  // means either writing the value where the fade is, or giving the scan the
+  // hop it is missing; what it must not mean is leaving a fade nothing checks.
+  const unreadable: string[] = [];
+  for (const [rel, raw] of sources()) {
+    const s = withoutComments(raw);
+    for (const m of s.matchAll(/<[A-Za-z][\w.]*/g)) {
+      const openTag = tag(s, m.index);
+      for (const value of opacityValues(openTag)) {
+        if (restingNumbers(s, value, new Set()).length > 0) continue;
+        unreadable.push(`${rel}:${s.slice(0, m.index).split("\n").length} — opacity: ${value.trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(unreadable, [], "this fade sets an opacity nothing here can put a number to");
 });
 
 test("the bottom nav says which tab is the page you are on", () => {
