@@ -27,6 +27,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { tablesNamed } from "./source-scan";
+
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
@@ -50,11 +52,17 @@ const SOURCES = [...walk(join(ROOT, "app")), ...walk(join(ROOT, "lib"))];
  * Tables whose rows belong to one student. `anon_try_usage` is deliberately
  * absent: its rows belong to a visitor with no account, which is the whole
  * point of the free demo.
+ *
+ * `reminders` used to be in here. There is no such table — db/reminders.sql adds
+ * two columns to `profiles` — so it was a name this guard would have been
+ * checking writes to forever, and a reader's evidence for a table that does not
+ * exist. The test below is what makes that a failure rather than a wrong
+ * comment: every name in here has to be a table the app actually names.
  */
 const OWNED = new Set([
   "packs", "deepdives", "friends", "card_progress", "exam_dates",
   "study_sessions", "profiles", "pack_members", "pack_invites",
-  "api_usage", "reminders", "feedback",
+  "api_usage", "feedback",
 ]);
 
 /** Columns that answer "whose row is this?". `friends` has two. */
@@ -133,6 +141,17 @@ test("the sweep for those writes actually finds them", () => {
   // table is scoped one way and everything else the other.
   assert.ok(owned.some((w) => w.chunk.includes(".or(")), "no or-scoped write found — the or branch is untested");
   assert.ok(owned.some((w) => w.chunk.includes('.eq("user_id"')), "no eq-scoped write found");
+});
+
+test("every table this guard watches is a table the app has", () => {
+  // `reminders` was in the set above for as long as the set existed, and there
+  // has never been such a table — db/reminders.sql adds two columns to
+  // `profiles`. A name in here that nothing uses is a rule with nothing under
+  // it: it reads as coverage, it can never fail, and the next person to look
+  // for the table it names won't find one.
+  const named = tablesNamed();
+  const phantom = [...OWNED].filter((table) => !named.has(table));
+  assert.deepEqual(phantom, [], "these are watched but never used — check the name against db/");
 });
 
 test("every exemption from that rule still points at a real write", () => {

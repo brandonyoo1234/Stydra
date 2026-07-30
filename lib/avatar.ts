@@ -39,15 +39,11 @@
  * anywhere. The re-encode is an optimisation and is allowed to fail — a browser
  * that can't decode the format still uploads the original, which has already
  * passed the allowlist and the cap.
+ *
+ * The allowlist itself lives in lib/avatar-store.ts, with the key shape it
+ * decides and the sweep that has to recognise that shape when the account goes.
  */
-
-/** The formats a browser renders as a picture and nothing else. */
-export const AVATAR_TYPES: Readonly<Record<string, string>> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
+import { AVATAR_TYPES } from "./avatar-store";
 
 /** The number the "JPG, PNG up to 5MB" caption has always claimed. */
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
@@ -87,9 +83,9 @@ export type AvatarUpload =
 /**
  * Whether this file may be uploaded, and the object key it gets.
  *
- * The key stays `<uid>.<ext>` because that's the shape
- * app/api/delete-account/route.ts sweeps for when an account goes; a file that
- * doesn't match that prefix survives the deletion of the person in it.
+ * The key stays `<uid>.<ext>` because that's the shape `isAvatarKey` sweeps for
+ * when an account goes; a file that doesn't match that prefix survives the
+ * deletion of the person in it, in a public bucket.
  */
 export function checkAvatar(file: { type: string; size: number }, userId: string): AvatarCheck {
   if (!userId) return { ok: false, problem: "empty" };

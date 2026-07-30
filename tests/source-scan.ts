@@ -11,10 +11,14 @@
  * wrong stops finding the thing it was written to find without failing.
  *
  * Comments are not stripped here. A caller decides that, because
- * `withoutComments` costs a pass over every file and not every scan needs it.
+ * `withoutComments` costs a pass over every file and not every scan needs it —
+ * `tablesNamed` is the exception, and strips them itself, because a table name
+ * in a comment is never a use of that table.
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, sep } from "node:path";
+
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -81,6 +85,40 @@ export function apiRoutes(): [string, string][] {
     .map((rel) => rel.split(sep).join("/"))
     .sort()
     .map((rel) => [`app/api/${rel}`, src(`app/api/${rel}`)]);
+}
+
+/**
+ * Every database table the app names, as `table → the files that name it`.
+ *
+ * `.from("x")` is how every read and write in this app starts, so this is the
+ * app's own answer to "which tables are there?" — the answer two guards need to
+ * check a hand-written list against: tests/owned-writes (whose rows belong to a
+ * student) and tests/account-delete (which tables a deletion has to reach). A
+ * list checked against nothing drifts in both directions at once, and both
+ * directions have already happened here.
+ *
+ * `admin.storage.from("avatars")` is a bucket, not a table, and it is the one
+ * `.from` in the tree that isn't PostgREST. It is excluded by looking back for
+ * `storage` rather than by naming `avatars`, so a second bucket doesn't quietly
+ * enter the app as a table nobody deletes.
+ *
+ * Comments come out first: this file's own docblocks name tables in prose, and
+ * a scan that counts those is a scan that says a dropped table is still in use.
+ */
+export function tablesNamed(files: [string, string][] = sources()): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [rel, raw] of files) {
+    const code = withoutComments(raw);
+    for (const m of code.matchAll(/\.from\(\s*"([a-z_]+)"\s*\)/g)) {
+      // `.storage.from(` — and the `const bucket = admin.storage; bucket.from(`
+      // shape too, which nothing writes today but which this would still catch.
+      if (/storage[\s.]*$/.test(code.slice(Math.max(0, m.index - 40), m.index))) continue;
+      const seen = out.get(m[1]) ?? [];
+      if (!seen.includes(rel)) seen.push(rel);
+      out.set(m[1], seen);
+    }
+  }
+  return out;
 }
 
 /** The index just past the closing quote of the literal opening at `start`. */

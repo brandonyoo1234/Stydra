@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
 import { requireAuth } from "@/lib/auth-api";
+import { USER_SCOPED_TABLES } from "@/lib/account-delete";
+import { sweepAvatars } from "@/lib/avatar-store";
 import { deletePackChildren, readOwnedPackIds } from "@/lib/pack-delete";
 import { isUuid } from "@/lib/uuid";
 
@@ -26,17 +28,19 @@ export async function POST(req: Request) {
   // means a deleted account's photo stays fetchable at a URL derived from the
   // user id. Uploads are keyed `<uid>.<ext>`, so changing file type leaves the
   // old one behind too; listing by prefix removes those orphans as well.
-  const { data: avatarFiles } = await admin.storage
-    .from("avatars")
-    .list("", { search: uid });
-  const mine = (avatarFiles ?? [])
-    .map((f) => f.name)
-    .filter((name) => name === uid || name.startsWith(`${uid}.`));
-  if (mine.length > 0) {
-    const { error: storageError } = await admin.storage.from("avatars").remove(mine);
-    if (storageError) {
-      console.error(`[delete-account] avatar cleanup failed for ${uid}: ${storageError.message}`);
-    }
+  //
+  // The listing's error used to be dropped on the floor — the only discarded
+  // error left in this route. A failed list returned no names, which read as
+  // "no avatar to remove", and the account was deleted a few lines down: the
+  // photo stayed public and the last record of whose it was went with the
+  // profile row. sweepAvatars falls back to the derivable keys and reports both
+  // halves. See lib/avatar-store.ts.
+  const sweep = await sweepAvatars(admin.storage.from("avatars"), uid);
+  if (sweep.listError) {
+    console.error(`[delete-account] couldn't list avatars for ${uid}, removing the derivable keys:`, sweep.listError);
+  }
+  if (sweep.removeError) {
+    console.error(`[delete-account] avatar cleanup failed for ${uid}:`, sweep.removeError);
   }
 
   // Which packs are about to stop existing, read before anything deletes them.
@@ -57,20 +61,12 @@ export async function POST(req: Request) {
   // still be logged into is worse than one with leftover rows — but they are
   // logged, because silently leaving someone's data behind after they asked for
   // it to go is not a failure anyone should have to discover later.
-  const userScopedTables = [
-    "packs",
-    "profiles",
-    "study_sessions",
-    "card_progress",
-    "exam_dates",
-    "pack_members",
-    "podcast_usage",
-    "api_usage",
-    // Deep dives are full AI-written articles tied to the user; they were
-    // missing here, so they outlived every account that had one.
-    "deepdives",
-  ];
-  for (const table of userScopedTables) {
+  //
+  // The list lives in lib/account-delete.ts so that tests/account-delete.test.ts
+  // can hold it against the tables the app actually names. It has been wrong in
+  // both directions: `deepdives` was missing, and `podcast_usage` outlived the
+  // table itself and failed on every deletion in this very log.
+  for (const table of USER_SCOPED_TABLES) {
     const { error: tableError } = await admin.from(table).delete().eq("user_id", uid);
     if (tableError) {
       console.error(`[delete-account] ${table} cleanup failed for ${uid}: ${tableError.message}`);
@@ -89,6 +85,10 @@ export async function POST(req: Request) {
     console.error(`[delete-account] rows left in ${orphans.join(", ")} for ${uid}`);
   }
 
+  // The two tables that name this account under some other column, written out
+  // one statement each because neither fits the loop above. They are the two
+  // entries in OTHERWISE_SCOPED, and the guard checks they are still here.
+  //
   // `pack_invites` is keyed on `created_by`, not `user_id`, so the loop above
   // never saw it and the list of tables in it never named it. An invite that
   // outlives its author is not a way into anything — app/api/invite/[token]

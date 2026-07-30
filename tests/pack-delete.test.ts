@@ -444,9 +444,12 @@ test("an account with no packs issues no delete at all", async () => {
 
 test("an account's packs are listed before they are deleted", () => {
   const read = ACCOUNT.indexOf("readOwnedPackIds(admin, uid)");
-  const del = ACCOUNT.indexOf("const userScopedTables");
+  // The list of tables moved to lib/account-delete.ts; the loop over it is
+  // still the delete this ordering is about. See tests/account-delete.test.ts.
+  const del = ACCOUNT.indexOf("for (const table of USER_SCOPED_TABLES)");
   const clean = ACCOUNT.indexOf("deletePackChildren(admin, owned.ids)");
   assert.ok(read > 0, "the packs about to go are never listed");
+  assert.ok(del > 0, "the user-scoped delete loop is gone — this ordering checks nothing");
   assert.ok(read < del, "read after the delete and the list is empty every time");
   assert.ok(del < clean, "the pack rows go first, as lib/pack-delete.ts argues");
 });

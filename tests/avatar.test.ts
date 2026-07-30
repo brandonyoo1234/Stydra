@@ -22,7 +22,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  AVATAR_TYPES,
   MAX_AVATAR_BYTES,
   MAX_AVATAR_MB,
   checkAvatar,
@@ -30,6 +29,7 @@ import {
   cacheBusted,
   prepareAvatar,
 } from "../lib/avatar";
+import { AVATAR_TYPES, isAvatarKey } from "../lib/avatar-store";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
 import es from "../lib/i18n/dictionaries/es";
@@ -124,9 +124,10 @@ test("no user id means no upload, rather than an object called 'undefined.png'",
 
 // ── the key stays sweepable ───────────────────────────────────────────────
 test("every key still matches what account deletion looks for", () => {
-  // app/api/delete-account/route.ts finds a leaving user's avatar by listing
-  // the bucket and keeping `name === uid || name.startsWith(uid + ".")`. A key
-  // shaped any other way outlives the person in the photo, in a public bucket.
+  // A key the sweep doesn't recognise outlives the person in the photo, in a
+  // public bucket. This used to be the shape written out here and a regex
+  // pinning the route's copy of it; both are now `isAvatarKey`, so this asks
+  // the sweep directly instead of asking whether it still reads the same.
   const keys = Object.keys(AVATAR_TYPES).map((mime) => {
     const result = checkAvatar(file(mime), UID);
     assert.ok(result.ok);
@@ -134,11 +135,8 @@ test("every key still matches what account deletion looks for", () => {
   });
   keys.push(`${UID}.webp`); // what a shrunk upload is stored as
   for (const key of keys) {
-    assert.ok(key === UID || key.startsWith(`${UID}.`), key);
+    assert.ok(isAvatarKey(key, UID), key);
   }
-
-  const route = readFileSync(join(ROOT, "app/api/delete-account/route.ts"), "utf8");
-  assert.match(route, /startsWith\(`\$\{uid\}\.`\)/, "the sweep changed — check these keys against it");
 });
 
 // ── replacing a photo actually replaces it ────────────────────────────────
