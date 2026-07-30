@@ -338,6 +338,30 @@ html[data-lang="hi"] .font-display {
   transform: scale(0.98);
 }
 
+/* ── Hit area ─────────────────────────────────────────────────
+   A text-only control is as tall as its text. At `text-xs` that is a 16px-high
+   box, and eighteen of them across this app were exactly that: "Forgot your
+   password?" under the sign-in field, the ✕ that clears the dashboard search
+   (9px wide), "Use sample notes" on the free demo, Show/Hide inside all three
+   password boxes. WCAG 2.5.8 asks 24px in both directions, and a thumb asks for
+   rather more; miss one of these on a phone and the tap lands in the field
+   behind it — which on the sign-in screen means the caret drops into a password
+   you then can't see.
+
+   Padding would fix the size and move every one of them, across nine locales.
+   This grows the region that answers a tap and leaves the box, the baseline and
+   the layout exactly as the text drew them: 12px taller, 16px wider, no reflow.
+
+   The element has to be positioned for the inset to mean anything. The three
+   Show/Hide toggles already are; everything else pairs this with `relative`,
+   which is Tailwind's own class rather than a `position` here that would race
+   `absolute` in the cascade. */
+.tap::after {
+  content: "";
+  position: absolute;
+  inset: -6px -8px;
+}
+
 /* Keyboard focus — visible, theme-aware */
 a:focus-visible,
 button:focus-visible,

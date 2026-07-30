@@ -347,7 +347,7 @@ function AuthForm() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-sm transition"
+              className="tap absolute right-4 top-1/2 -translate-y-1/2 text-sm transition"
               style={{ color: "var(--muted)" }}>
               {showPassword ? t("auth.hide") : t("auth.show")}
             </button>
@@ -359,7 +359,7 @@ function AuthForm() {
             type="button"
             disabled={loading !== null}
             onClick={() => void forgot()}
-            className="mt-2 text-xs underline transition hover:opacity-70 disabled:opacity-60"
+            className="relative tap mt-2 text-xs underline transition hover:opacity-70 disabled:opacity-60"
             style={{ color: "var(--muted)" }}
           >
             {loading === "reset" ? t("auth.resetSending") : t("auth.forgotPassword")}

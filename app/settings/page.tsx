@@ -649,7 +649,7 @@ export default function SettingsPage() {
             </div>
 
             <button type="button" onClick={() => void forgotPassword()}
-              className="mt-3 text-xs transition hover:underline"
+              className="relative tap mt-3 text-xs transition hover:underline"
               style={{ color: S.muted }}>
               {t("settings.forgotLink")}
             </button>

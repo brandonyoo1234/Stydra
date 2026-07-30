@@ -522,7 +522,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
               <div role="status">
                 {packsFailed && (
                   <button onClick={retryPacks}
-                    className="text-xs truncate underline text-left" style={{ color: "#F87171" }}>
+                    className="py-1 -my-1 text-xs truncate underline text-left" style={{ color: "#F87171" }}>
                     {t("tutor.packsUnavailable")}
                   </button>
                 )}
@@ -602,7 +602,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                   ))}
                 </div>
                 <span className="text-xs" style={{ color: S.muted }}>{t("tutor.speaking")}</span>
-                <button onClick={stopSpeaking} className="ml-auto text-xs" style={{ color: S.muted }}>■ {t("tutor.stopSpeaking")}</button>
+                <button onClick={stopSpeaking} className="relative tap ml-auto text-xs" style={{ color: S.muted }}>■ {t("tutor.stopSpeaking")}</button>
               </div>
             )}
             <div className="flex gap-2">
@@ -717,7 +717,7 @@ function MobileAISheet({ tutor, open, onClose }: {
             <div role="status">
               {packsFailed && (
                 <button onClick={retryPacks}
-                  className="text-xs truncate underline text-left" style={{ color: "#F87171" }}>
+                  className="py-1 -my-1 text-xs truncate underline text-left" style={{ color: "#F87171" }}>
                   {t("tutor.packsUnavailable")}
                 </button>
               )}
@@ -786,7 +786,7 @@ function MobileAISheet({ tutor, open, onClose }: {
                 ))}
               </div>
               <span className="text-xs" style={{ color: S.muted }}>{t("tutor.speaking")}</span>
-              <button onClick={stopSpeaking} className="ml-auto text-xs" style={{ color: S.muted }}>■ {t("tutor.stopSpeaking")}</button>
+              <button onClick={stopSpeaking} className="relative tap ml-auto text-xs" style={{ color: S.muted }}>■ {t("tutor.stopSpeaking")}</button>
             </div>
           )}
           <div className="flex gap-2">

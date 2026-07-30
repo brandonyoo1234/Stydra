@@ -261,7 +261,7 @@ export default function ResetPasswordPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-sm transition"
+                    className="tap absolute right-4 top-1/2 -translate-y-1/2 text-sm transition"
                     style={{ color: S.muted }}
                   >
                     {showPassword ? t("auth.hide") : t("auth.show")}

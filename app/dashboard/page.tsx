@@ -791,7 +791,7 @@ export default function Dashboard() {
             style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
           {search && (
             <button onClick={() => setSearch("")} aria-label={t("dashboard.clearSearch")}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-sm"
+              className="tap absolute right-4 top-1/2 -translate-y-1/2 text-sm"
               style={{ color: S.muted }}><span aria-hidden>✕</span></button>
           )}
         </div>
@@ -849,7 +849,7 @@ export default function Dashboard() {
         {!loading && packs.length > 0 && sortedFiltered.length === 0 && (
           <div className="mt-16 text-center">
             <p style={{ color: S.muted }}>{t("dashboard.noMatch")} &ldquo;<span style={{ color: S.text }}>{search}</span>&rdquo;</p>
-            <button onClick={() => setSearch("")} className="mt-3 text-sm" style={{ color: S.primary }}>
+            <button onClick={() => setSearch("")} className="relative tap mt-3 text-sm" style={{ color: S.primary }}>
               {t("dashboard.clearSearch")}
             </button>
           </div>

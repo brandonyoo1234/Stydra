@@ -1767,7 +1767,7 @@ function PackScreen({ id }: { id: string }) {
                   </div>
                   {examDate && !settingExamHere && (
                     <button onClick={() => { setSettingExamHere(true); setExamInputHere(examDate); }}
-                      className="text-xs transition"
+                      className="relative tap text-xs transition"
                       style={{ color: S.muted }}>
                       <span aria-hidden>✏️</span> {t("pack.changeDate")}
                     </button>
@@ -1813,7 +1813,7 @@ function PackScreen({ id }: { id: string }) {
                       )}
                       {studyPlan && (
                         <button onClick={() => setShowPlan((v) => !v)}
-                          className="text-xs transition" style={{ color: S.muted }}>
+                          className="relative tap text-xs transition" style={{ color: S.muted }}>
                           {showPlan ? t("pack.hidePlan") : t("pack.showPlan")}
                         </button>
                       )}
@@ -1848,7 +1848,7 @@ function PackScreen({ id }: { id: string }) {
                       <section ref={planRef} tabIndex={-1} aria-labelledby="pack-study-plan-title" className="mt-2">
                         <StudyPlanText plan={studyPlan} />
                         <button onClick={generateStudyPlan}
-                          className="mt-4 text-xs transition"
+                          className="relative tap mt-4 text-xs transition"
                           style={{ color: S.muted }}>
                           {t("pack.regenerate")}
                         </button>

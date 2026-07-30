@@ -434,7 +434,7 @@ export default function ProfilePage() {
                 <div className="mt-2">
                   <h1 className="text-xl font-semibold" style={{ color: S.text }}>{displayName}</h1>
                   <button onClick={() => { setNewUsername(username); setUsernameMsg(null); setEditingUsername(true); }}
-                    className="mt-1 text-xs transition" style={{ color: S.muted }}>
+                    className="relative tap mt-1 text-xs transition" style={{ color: S.muted }}>
                     {username && username.trim() !== "" ? t("profile.editUsername") : t("profile.setUsername")}
                   </button>
                 </div>

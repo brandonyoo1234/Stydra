@@ -405,7 +405,7 @@ export default function DeepDivePage() {
               {article && !loading && (
                 <div className="mt-10">
                   <button onClick={() => { setArticle(null); setSelectedPack(null); }}
-                    className="mb-6 text-sm transition" style={{ color: S.muted }}>
+                    className="relative tap mb-6 text-sm transition" style={{ color: S.muted }}>
                     {t("deepdive.backToSubjects")}
                   </button>
                   <section ref={articleRef} tabIndex={-1} aria-labelledby="deepdive-article-title"

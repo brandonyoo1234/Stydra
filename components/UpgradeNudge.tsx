@@ -100,7 +100,7 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {t("nudge.cta")} <ArrowRight aria-hidden size={14} weight="bold" />
             </CheckoutLink>
-            <button onClick={dismiss} className="text-sm font-medium transition hover:underline"
+            <button onClick={dismiss} className="relative tap text-sm font-medium transition hover:underline"
               style={{ color: S.muted }}>
               {t("nudge.later")}
             </button>

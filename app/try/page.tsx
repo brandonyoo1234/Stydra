@@ -320,7 +320,7 @@ export default function TryPage() {
                 setError(null);
                 setOfferAccount(false);
               }}
-              className="text-xs font-medium underline transition hover:opacity-70"
+              className="relative tap text-xs font-medium underline transition hover:opacity-70"
               style={{ color: S.muted }}
             >
               {t("growth.try.useSample")}
