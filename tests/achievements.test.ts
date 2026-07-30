@@ -54,16 +54,73 @@ const NONE: AchievementStats = { packs: 0, totalCards: 0, mastered: 0, streak: 0
  * Found rather than listed. A written-down pair is a pair that goes stale the
  * day a third screen shows a badge, and it goes stale by passing.
  */
+
+/** The names an `import { … }` brings in, `type` prefixes and aliases removed. */
+function importsFrom(code: string, module: RegExp): string[] {
+  const m = new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*"${module.source}"`).exec(code);
+  return m
+    ? m[1].split(",").map((s) => s.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]).filter(Boolean)
+    : [];
+}
+
+/**
+ * The exports nobody can call without an `AchievementStats` in hand.
+ *
+ * Read out of the module's own signatures, so a fourth function that takes the
+ * stats joins this list by existing rather than by somebody remembering. That
+ * matters because the list is how a badge screen is recognised below.
+ */
+const STATS_READERS = [...withoutComments(src("lib/achievements.ts")).matchAll(/export function (\w+)\(([^)]*)\)/g)]
+  .filter((m) => m[2].includes("AchievementStats"))
+  .map((m) => m[1])
+  .sort();
+
+/**
+ * A screen hands out badges if it imports something that needs the stats.
+ *
+ * This used to be `/: AchievementStats = \{/` — the annotation on the object
+ * literal. That found the two screens, and it found them by a formatting
+ * habit: a third screen that built its stats without writing the type down, or
+ * got them from a helper, would not have been in this list, and the exact-pair
+ * assertion below would have gone on passing while a screen nothing here checks
+ * lit its badges off row counts. The import is the thing that can't be avoided —
+ * `isUnlocked` cannot be called without the six numbers, whatever shape the
+ * caller keeps them in.
+ */
 const BADGE_SCREENS = sources()
-  .filter(([, code]) => /: AchievementStats = \{/.test(withoutComments(code)))
+  .filter(([, code]) => importsFrom(withoutComments(code), /[^"]*\bachievements/).some((n) => STATS_READERS.includes(n)))
   .map(([rel]) => rel)
   .sort();
+
+test("the functions a badge screen is recognised by are the ones that read the stats", () => {
+  // The control on the signature scan, not a design decision: a regex that
+  // stops matching finds no readers, no readers finds no screens, and every
+  // test below then passes over an empty list.
+  assert.deepEqual(STATS_READERS, ["achievementProgress", "isUnlocked", "unlockedCount"]);
+
+  // And the same for the import parser, which has to survive the two things the
+  // real import lines do to a name: `type` in front of one, and `as` after it.
+  const mod = /[^"]*\bachievements/;
+  assert.deepEqual(
+    importsFrom('import { isUnlocked, type AchievementStats } from "@/lib/achievements";', mod),
+    ["isUnlocked", "AchievementStats"],
+  );
+  assert.deepEqual(importsFrom('import { unlockedCount as count } from "../lib/achievements";', mod), ["unlockedCount"]);
+  assert.deepEqual(importsFrom('import { isUnlocked } from "@/lib/gamification";', mod), []);
+  assert.deepEqual(importsFrom('import ACHIEVEMENTS from "@/lib/achievements";', mod), []);
+});
 
 test("the screens that hand out a badge are the two that are supposed to", () => {
   assert.deepEqual(BADGE_SCREENS, ["app/dashboard/page.tsx", "app/profile/page.tsx"]);
 });
 
 test("both screens that hand out a badge fill in every stat a badge reads", () => {
+  // Spelled out at the point it is built, so a seventh stat added to the type is
+  // a compile error on both screens rather than a zero on one of them. Now that
+  // a badge screen is found by its import, this is also what insists the literal
+  // exists at all — so if the two screens ever hand the job to one shared
+  // builder, this is the test to rewrite and not the test to satisfy: one
+  // builder is the better answer, and it needs checking in one place.
   const fields = Object.keys(NONE).sort();
   for (const rel of BADGE_SCREENS) {
     const literal = withoutComments(src(rel)).match(/: AchievementStats = \{([^}]*)\}/);
