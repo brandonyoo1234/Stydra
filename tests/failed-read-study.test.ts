@@ -21,8 +21,8 @@
  * browser remembers a single card reviewed today.
  *
  * app/dashboard already told the truth (it has its own two-level banner). These
- * tests hold the other three to the same standard, and the last one holds every
- * screen that pages a read to checking whether it got all of it.
+ * tests hold the other three to the same standard, and the last three hold every
+ * paged read on every screen to checking whether it got all of it.
  *
  * The pack screen is here for the other half of the same mistake. It said the
  * right thing on a failed read and then logged a study day anyway, on every
@@ -37,6 +37,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { dailyGoal } from "../lib/daily";
 import { withoutComments } from "./strip-comments";
+import { closeParen, skipString } from "./source-scan";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -185,12 +186,255 @@ function clientScreens(): string[] {
   return found;
 }
 
-test("every screen that pages a read checks whether it got all of it", () => {
-  const paged = clientScreens().filter((rel) => /fetchAllRows\s*[<(]/.test(read(rel)));
-  // The four that page today; a fifth added tomorrow is covered without anyone
-  // remembering to come back here.
-  assert.ok(paged.length >= 4, `expected paged screens, found ${paged.join(", ")}`);
-  for (const rel of paged) {
-    assert.match(read(rel), /\.complete/, `${rel} never asks whether the read finished`);
+/**
+ * The helpers in lib/paged.ts that read a table a page at a time, read out of
+ * that file rather than named here.
+ *
+ * There are three, and the scan below used to watch one. A screen paging only
+ * through `fetchAllIn` or `fetchAllPages` was invisible to it; /dashboard and
+ * /profile were seen at all only because they call `fetchAllRows` as well, which
+ * is to say by luck. The comment under it promised that a screen added tomorrow
+ * would be covered without anyone coming back here, and for two of the three
+ * ways to page a read that was not true.
+ *
+ * `export async function` is the shape. Reading pages is asynchronous, and the
+ * one export in that file which isn't — `chunkIds`, which slices a list of ids —
+ * reads nothing, so it has no truncation to report.
+ */
+const PAGERS = [
+  ...withoutComments(readFileSync(join(ROOT, "lib/paged.ts"), "utf8"))
+    .matchAll(/export async function (\w+)/g),
+].map((m) => m[1]);
+
+/** A call to one of them. Global, so it is only ever used with `matchAll`. */
+const PAGED_CALL = new RegExp(`\\b(?:${PAGERS.join("|")})\\s*[<(]`, "g");
+
+/** A paged read, and the name the screen holds its result under. */
+type PagedRead = { rel: string; at: number; line: number; result: string };
+
+/**
+ * The index just past the `>` closing the type arguments opening at `open`.
+ *
+ * `fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>(…)` is why this
+ * exists: that comma sits at the top level of the array below as far as brackets
+ * are concerned, so counting commas without it made the third element of
+ * /dashboard's `Promise.all` read as the fourth and the fourth read as off the
+ * end of the list. `=>` is not a closing angle, and a string is stepped over.
+ */
+function typeArgsEnd(code: string, open: number): number {
+  let angle = 0;
+  for (let i = open; i < code.length; i++) {
+    const c = code[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(code, i); continue; }
+    if (c === "<") angle++;
+    else if (c === ">" && code[i - 1] !== "=" && --angle === 0) return i;
   }
+  // Not a type argument list after all. Returning where it started leaves the
+  // caller to treat the `<` as an ordinary character rather than to stop.
+  return open;
+}
+
+/**
+ * How many top-level commas of the bracketed list opening at `open` fall before
+ * `at`, and where that list closes.
+ *
+ * Quotes are stepped over, and a type argument list at the top level is skipped
+ * whole. Angles are read only there — a `<` deeper in is a comparison as often
+ * as not, and a walker that guessed wrong about one would stop separating the
+ * elements it was written to separate.
+ */
+function element(code: string, open: number, at: number): { index: number; end: number } {
+  let depth = 0, index = 0;
+  for (let i = open; i < code.length; i++) {
+    const c = code[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(code, i); continue; }
+    if (c === "<" && depth === 1 && /[\w$>\]]/.test(code[i - 1] ?? "")) { i = typeArgsEnd(code, i); continue; }
+    if (c === "[" || c === "(" || c === "{") depth++;
+    else if (c === "]" || c === ")" || c === "}") { if (--depth === 0) return { index, end: i }; }
+    else if (c === "," && depth === 1 && i < at) index++;
+  }
+  return { index, end: code.length };
+}
+
+/**
+ * The name bound to the `Promise.all` element holding the call at `at`.
+ *
+ * Four of the five screens read this way, so this is the shape that matters:
+ * the flag a paged read returns is a positional slot in a destructuring fifteen
+ * lines above the call, and nothing but counting commas connects the two.
+ */
+function slot(code: string, at: number): string | null {
+  const call = code.lastIndexOf("Promise.all([", at);
+  if (call < 0) return null;
+  const { index, end } = element(code, code.indexOf("[", call), at);
+  // A `Promise.all` that closed before this call is a different one.
+  if (end < at) return null;
+  const head = code.slice(Math.max(0, call - 300), call).match(/const\s*\[([^\]]*)\]\s*=\s*await\s*$/);
+  return head ? head[1].split(",").map((n) => n.trim())[index] ?? null : null;
+}
+
+/**
+ * Every paged read in `code`, paired with the name its result is bound to.
+ *
+ * Which is the point of naming them. The old check asked whether the word
+ * `complete` appeared anywhere in the file, and /dashboard has four paged reads
+ * in it — so three of them could stop being checked without a word from this
+ * suite.
+ *
+ * Three binding shapes, which is all the app writes. A call bound some fourth
+ * way comes back as `?` and fails, on purpose: a result nothing here can name is
+ * a result nothing here can follow.
+ */
+function pagedReadsIn(code: string, rel: string): PagedRead[] {
+  const out: PagedRead[] = [];
+  for (const m of code.matchAll(PAGED_CALL)) {
+    const before = code.slice(0, m.index);
+    const direct = before.match(/const\s+([\w$]+)\s*=\s*await\s+$/);
+    // `const { rows, complete } = await fetchAllRows(…)` — the flag arrives in
+    // scope under its own name, with nothing to qualify it with.
+    const fields = before.match(/const\s*\{([^}]*)\}\s*=\s*await\s+$/)?.[1];
+    const named = fields?.split(",").map((n) => n.trim()).includes("complete");
+    out.push({
+      rel,
+      at: m.index,
+      line: before.split("\n").length,
+      result: direct?.[1] ?? (fields !== undefined ? (named ? "complete" : "?") : slot(code, m.index) ?? "?"),
+    });
+  }
+  return out;
+}
+
+const pagedReads = (rel: string) => pagedReadsIn(read(rel), rel);
+
+/** Does the screen ask whether this particular read finished? */
+function checks(code: string, r: PagedRead): boolean {
+  if (r.result === "?") return false;
+  // Destructured: the name is in scope on its own, so what has to be shown is a
+  // use of it after the call rather than a use qualified by a result name.
+  if (r.result === "complete") return /\bcomplete\b/.test(code.slice(closeParen(code, code.indexOf("(", r.at))));
+  return new RegExp(`\\b${r.result}\\.complete\\b`).test(code);
+}
+
+const PAGED_READS = clientScreens().sort().flatMap(pagedReads);
+
+test("all three paging helpers are watched, not just the one the screens happen to share", () => {
+  for (const name of ["fetchAllRows", "fetchAllIn", "fetchAllPages"]) {
+    assert.ok(PAGERS.includes(name),
+      `lib/paged.ts exports ${name} and the scan is not looking for it — ${JSON.stringify(PAGERS)}`);
+  }
+  // And the shape discriminates rather than taking every export: `chunkIds`
+  // slices a list of ids and reads nothing, so it has no `complete` to check.
+  assert.ok(!PAGERS.includes("chunkIds"), `chunkIds is not a read — ${JSON.stringify(PAGERS)}`);
+});
+
+test("every paged read on a screen is traced to the name holding its result", () => {
+  // The control on the tracing, and the reason the check below is not vacuous:
+  // a binder that quietly stopped working would hand back an empty list, and an
+  // empty list passes every assertion about what is in it.
+  const byScreen: Record<string, string[]> = {};
+  for (const r of PAGED_READS) (byScreen[r.rel] ??= []).push(r.result);
+  assert.deepEqual(byScreen, {
+    "app/dashboard/page.tsx": ["progressRes", "membersRes", "sessionsRes", "sharedRes"],
+    "app/profile/page.tsx": ["easyRes", "membersRes", "joinedRes"],
+    "app/review/page.tsx": ["progressRes"],
+    "app/signed-in-home.tsx": ["progressRes", "sessionsRes"],
+    "app/weak-spots/page.tsx": ["progressRes"],
+  }, "a screen started or stopped paging, or the binder stopped following one — a read that isn't found here is a read nothing below can check");
+});
+
+test("the shapes a paged read is bound in, including the one that is not bound", () => {
+  const found = (code: string) => pagedReadsIn(code, "fixture");
+  const one = (code: string) => {
+    const rs = found(code);
+    assert.equal(rs.length, 1, `expected one paged read in ${JSON.stringify(code)}`);
+    return rs[0];
+  };
+
+  // A plain const, which is how both fetchAllIn reads are written.
+  const direct = 'const sharedRes = await fetchAllIn<Row, number>(ids, b, "id");\nif (!sharedRes.complete) fail();';
+  assert.equal(one(direct).result, "sharedRes");
+  assert.ok(checks(direct, one(direct)));
+  const ignored = 'const sharedRes = await fetchAllIn<Row, number>(ids, b, "id");\nsetPacks(sharedRes.rows);';
+  assert.equal(checks(ignored, one(ignored)), false, "a read nobody checked read as checked");
+
+  // A positional slot, which is how the other five are written.
+  const promised = 'const [packsRes, progressRes] = await Promise.all([\n  supabase.from("packs").select("id"),\n  fetchAllRows<Row>(() => q, "id"),\n]);\nif (!progressRes.complete) fail();';
+  assert.equal(one(promised).result, "progressRes");
+  assert.ok(checks(promised, one(promised)));
+
+  // The neighbour's flag is not this read's flag. Two paged reads in one
+  // `Promise.all` with one check between them is the whole reason for tracing
+  // names instead of grepping the file for `complete`, so the fixture puts the
+  // check on the first slot and leaves the second unwatched.
+  const wrongSlot = 'const [aRes, bRes] = await Promise.all([\n  fetchAllRows<Row>(() => q, "id"),\n  fetchAllRows<Row>(() => r, "id"),\n]);\nif (!aRes.complete) fail();';
+  assert.deepEqual(found(wrongSlot).map((r) => r.result), ["aRes", "bRes"]);
+  assert.ok(checks(wrongSlot, found(wrongSlot)[0]));
+  assert.equal(checks(wrongSlot, found(wrongSlot)[1]), false, "bRes went unchecked and nothing said so");
+
+  // A bracket inside a string is not a bracket. Take it as one and the array
+  // closes early, which makes the read after it look like a read outside the
+  // array — and a read the walker cannot place is a read it cannot name.
+  const quoted = 'const [aRes, bRes] = await Promise.all([\n  supabase.rpc("f", { where: "a)b" }),\n  fetchAllRows<Row>(() => q, "id"),\n]);\nif (!bRes.complete) fail();';
+  assert.equal(one(quoted).result, "bRes");
+
+  // A `<` that is no type argument at all has to be left where it is. The next
+  // `>` in this app is nearly always the one in an arrow, so consuming up to it
+  // would swallow the comma between two elements — which is why the scan for the
+  // closing angle steps over `=>` and gives up rather than guessing.
+  const compare = 'const [aRes, bRes] = await Promise.all([\n  n<3 ? f() : g(),\n  fetchAllRows<Row>(() => q, "id"),\n]);\nif (!bRes.complete) fail();';
+  assert.equal(one(compare).result, "bRes");
+
+  // The destructuring immediately above the call, not the first one in the
+  // neighbourhood: every screen has a dozen `const [x, setX] = useState(…)`
+  // lines, and any of them would serve as a source of names for a match that
+  // isn't anchored to the end of the window.
+  const decoy = 'const [loading, setLoading] = useState(true);\nconst [aRes, bRes] = await Promise.all([\n  f(),\n  fetchAllRows<Row>(() => q, "id"),\n]);\nif (!bRes.complete) fail();';
+  assert.equal(one(decoy).result, "bRes");
+
+  // Nor the first `await Promise.all` in the window. /dashboard and /profile
+  // both read twice in one loader, and the first read's slot names are no use to
+  // the second's.
+  const twice = 'const [aRes, bRes] = await Promise.all([f(), g()]);\nconst [cRes, dRes] = await Promise.all([\n  h(),\n  fetchAllRows<Row>(() => q, "id"),\n]);\nif (!dRes.complete) fail();';
+  assert.equal(one(twice).result, "dRes");
+
+  // A comma inside a type argument is not an element boundary. /dashboard writes
+  // `fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>(…)`, and reading
+  // that comma as a separator moved every read after it one name along — which
+  // reported two of the four as unchecked when all four are.
+  const typed = 'const [aRes, bRes] = await Promise.all([\n  fetchAllRows<Omit<Row, "ease"> & { ease: string }>(() => q, "id"),\n  fetchAllRows<Row>(() => r, "id"),\n]);\nif (!aRes.complete || !bRes.complete) fail();';
+  assert.deepEqual(found(typed).map((r) => r.result), ["aRes", "bRes"]);
+
+  // Destructured, which no screen writes today — named so that the first one to
+  // write it is checked rather than exempted by the shape being unfamiliar.
+  const fields = 'const { rows, complete } = await fetchAllRows<Row>(() => q, "id");\nif (!complete) fail();';
+  assert.equal(one(fields).result, "complete");
+  assert.ok(checks(fields, one(fields)));
+  const unused = 'const { rows, complete } = await fetchAllRows<Row>(() => q, "id");\nsetPacks(rows);';
+  assert.equal(checks(unused, one(unused)), false, "a flag destructured and never read counted as a check");
+  const norows = 'const { rows } = await fetchAllRows<Row>(() => q, "id");\nsetPacks(rows);';
+  assert.equal(one(norows).result, "?");
+
+  // And a call bound in some way nothing here follows, which has to fail rather
+  // than pass by not being understood.
+  const unbound = 'return [await fetchAllRows<Row>(() => q, "id")];';
+  assert.equal(one(unbound).result, "?");
+  assert.equal(checks(unbound, one(unbound)), false);
+
+  // The same, downstream of a `Promise.all` it is not inside — /dashboard's
+  // fourth paged read sits eighty lines under the array holding the other three.
+  // Without checking that the array closes after the call, the last slot of it
+  // would be handed back as the name holding this one's result.
+  const after = 'const [aRes, bRes] = await Promise.all([f(), g()]);\nreturn [await fetchAllRows<Row>(() => q, "id")];';
+  assert.equal(one(after).result, "?");
+
+  // A helper named in prose is not a call. Every docblock in lib/paged.ts and
+  // half of them in this file would otherwise read as one.
+  assert.deepEqual(found("// fetchAllRows reports a page it could not finish in `complete`"), []);
+});
+
+test("every screen that pages a read checks whether it got all of it", () => {
+  const unchecked = PAGED_READS.filter((r) => !checks(read(r.rel), r))
+    .map((r) => `${r.rel}:${r.line} pages a read into ${r.result} and never asks whether it finished`);
+  assert.deepEqual(unchecked, [],
+    "a paged read that came back short is a prefix, and a prefix rendered as a total is a smaller library, a shorter streak or an emptier queue than the student has");
 });
