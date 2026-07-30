@@ -21,6 +21,13 @@
  * pair this repo can see: with both, a mistaken id matches nothing here *and*
  * there, and because every one of these writes goes through `wroteNothing`,
  * matching nothing is a message on screen rather than silence.
+ *
+ * Inserts were outside all of this until now, and they are more than half the
+ * writes in the app: fifteen of twenty-eight. An insert has no filter to get
+ * wrong, so the failure it has instead is a row with no owner in it — a pack
+ * belonging to nobody, which every later `.eq("user_id", …)` then misses. All
+ * fourteen into owned tables were already right; what was missing was anything
+ * saying they had to be.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -68,23 +75,29 @@ const OWNED = new Set([
 /** Columns that answer "whose row is this?". `friends` has two. */
 const OWNER_COLUMNS = ["user_id", "friend_id", "created_by"];
 
-/**
- * The writes scoped by something other than an owner column, and why each one
- * is allowed to be. Keyed `file:table` — a new write to the same table in the
- * same file is not covered by an entry made for a different one, but that is
- * the correct kind of imprecision here: it fails closed, loudly, on the next
- * write somebody adds.
- */
-const SCOPED_OTHERWISE: Record<string, string> = {
-  // A refund of a row this same request inserted a moment earlier, by the id
-  // that insert handed back. There is no other row it could reach.
-  "lib/rate-limit.ts:api_usage": "refunds the row it just wrote, by returned id",
-};
-
 type Write = { file: string; table: string; op: string; chunk: string; source: string };
 
+/** `lib/rate-limit.ts:delete:api_usage` — a file, an operation and a table. */
+const writeKey = (w: Write) => `${w.file}:${w.op.slice(1, -1)}:${w.table}`;
+
 /**
- * Every `.update()`, `.delete()` and `.upsert()` aimed at a named table.
+ * The writes scoped by something other than an owner column, and why each one
+ * is allowed to be. Keyed by `writeKey` — a different operation on the same
+ * table in the same file is not covered by an entry made for this one, and nor
+ * is a second write of the same kind, but that is the correct sort of
+ * imprecision: it fails closed, loudly, on the next write somebody adds. The op
+ * belongs in the key because `lib/rate-limit.ts` writes `api_usage` twice, and
+ * only one of the two is what this excuses.
+ */
+const SCOPED_OTHERWISE: Record<string, string> = {
+  // Aimed by an id that came out of a select filtered on `user_id` and `route`
+  // eight lines earlier, so the row is the caller's most recent by
+  // construction. The read is what scopes it; the delete only carries the id.
+  "lib/rate-limit.ts:delete:api_usage": "deletes the id an owner-scoped read returned",
+};
+
+/**
+ * Every write aimed at a named table.
  *
  * A chain is taken from `.from("table")` to the semicolon that ends the
  * statement, which is what every one of them is written as. Chains built on a
@@ -93,6 +106,12 @@ type Write = { file: string; table: string; op: string; chunk: string; source: s
  * those — and `deletePackChildren`, which loops over PACK_CHILD_TABLES and is
  * scoped by `pack_id` after `readPackOwner` has established the packs are the
  * caller's. Neither can be written in the shape this scans for.
+ *
+ * `.delete(` rather than `.delete()`: every delete in the tree takes no
+ * argument today, and matching the empty parens meant the one that took
+ * `{ count: "exact" }` would have been not a failure but an absence — a delete
+ * this guard doesn't know exists. The `.from("…")` in the same statement is what
+ * keeps a `Map`'s `.delete(key)` out, and there are two of those.
  */
 function writes(): Write[] {
   const found: Write[] = [];
@@ -101,7 +120,7 @@ function writes(): Write[] {
     for (const m of s.matchAll(/\.from\(\s*"([a-z_]+)"\s*\)/g)) {
       const end = s.indexOf(";", m.index);
       const chunk = s.slice(m.index, end === -1 ? s.length : end);
-      const op = [".update(", ".delete()", ".upsert("].find((o) => chunk.includes(o));
+      const op = [".update(", ".delete(", ".upsert(", ".insert("].find((o) => chunk.includes(o));
       if (op) found.push({ file: relative(ROOT, file), table: m[1], op, chunk, source: s });
     }
   }
@@ -132,11 +151,53 @@ function namesAnOwner(chunk: string, source: string): boolean {
   return false;
 }
 
+/**
+ * Does this chain put an owner *in* the row?
+ *
+ * A filter is the wrong question to ask an insert: there is nothing to filter,
+ * and `.eq()` after `.insert()` is not a thing PostgREST does. What an insert
+ * can get wrong is leaving the column out, so the row lands owned by nobody and
+ * every read that scopes by `user_id` steps over it — the pack is gone, and no
+ * request failed.
+ *
+ * A key, not a mention: `.select("user_id")` and `.eq("user_id", …)` both
+ * contain the name and neither writes it. An insert of several rows at once
+ * passes on one of them having the column, which is a real gap and not one
+ * worth guessing at — the app inserts one row at a time everywhere, and the
+ * floor below is what notices if that changes.
+ */
+function carriesAnOwner(chunk: string): boolean {
+  return OWNER_COLUMNS.some((col) => new RegExp(`\\b${col}\\s*:`).test(chunk));
+}
+
+/**
+ * Which of the two questions this write has to answer.
+ *
+ * A write that *finds* a row says whose row in the filter; a write that
+ * *supplies* one says it in the payload. An update has a payload too, and
+ * naming the owner in it would prove nothing — the filter is what chooses the
+ * row — so update and delete stay on `namesAnOwner`.
+ *
+ * `.upsert(` matches nothing in the tree: `lib/upsert.ts` does an update and
+ * then an insert precisely because a bare upsert with no conflict target
+ * duplicates rows. It is in the op list so the first real one is judged rather
+ * than unseen, and it is grouped with insert because it supplies a row. That
+ * makes it the one op here with no live example — unlike a phantom *table*,
+ * which is a rule about something that cannot exist, this is a rule waiting for
+ * something that can, and the branch it lands on is the one fourteen inserts
+ * already exercise.
+ */
+function saysWhoseRow(w: Write): boolean {
+  return w.op === ".insert(" || w.op === ".upsert("
+    ? carriesAnOwner(w.chunk)
+    : namesAnOwner(w.chunk, w.source);
+}
+
 test("every write to a student's own row says which student it belongs to", () => {
   const unscoped = writes()
     .filter((w) => OWNED.has(w.table))
-    .filter((w) => !namesAnOwner(w.chunk, w.source))
-    .filter((w) => !(`${w.file}:${w.table}` in SCOPED_OTHERWISE))
+    .filter((w) => !saysWhoseRow(w))
+    .filter((w) => !(writeKey(w) in SCOPED_OTHERWISE))
     .map((w) => `${w.file} ${w.op} ${w.table}`);
   assert.deepEqual(
     unscoped, [],
@@ -152,12 +213,45 @@ test("the sweep for those writes actually finds them", () => {
   // writes in the app and still report the other half as the whole of it.
   const found = writes();
   const owned = found.filter((w) => OWNED.has(w.table));
-  assert.ok(found.length >= 13, `only ${found.length} writes found — the chain scanner stopped matching`);
-  assert.ok(owned.length >= 12, `only ${owned.length} writes to owned tables found`);
-  // And the two halves of `namesAnOwner` both have to work, because the friends
-  // table is scoped one way and everything else the other.
+  const inserts = found.filter((w) => w.op === ".insert(");
+  assert.ok(found.length >= 28, `only ${found.length} writes found — the chain scanner stopped matching`);
+  assert.ok(owned.length >= 26, `only ${owned.length} writes to owned tables found`);
+  // Inserts are the majority and were the blind spot, so they get their own
+  // floor: a scan that keeps finding thirteen updates and no inserts at all
+  // reads exactly like the version of this file that never looked.
+  assert.ok(inserts.length >= 15, `only ${inserts.length} inserts found — the insert op stopped matching`);
+  assert.ok(
+    inserts.filter((w) => OWNED.has(w.table)).length >= 14,
+    "the inserts found are all into tables nobody owns, which is not what the app does",
+  );
+  // And all three branches have to work: the friends table is scoped by `or`,
+  // the other updates by `eq`, and every insert by its payload.
   assert.ok(owned.some((w) => w.chunk.includes(".or(")), "no or-scoped write found — the or branch is untested");
   assert.ok(owned.some((w) => w.chunk.includes('.eq("user_id"')), "no eq-scoped write found");
+  assert.ok(inserts.some((w) => carriesAnOwner(w.chunk)), "no insert names an owner — the payload branch is untested");
+});
+
+test("an insert is judged by what it writes, not by a filter it cannot have", () => {
+  // The two halves are asked different questions, and each has to be able to
+  // answer no. Without this, a payload check that returned true for anything
+  // would report the same clean sweep on the same fourteen inserts.
+  const owned = { file: "app/notes/page.tsx", table: "packs", source: "" };
+  const insert = (chunk: string) => saysWhoseRow({ ...owned, op: ".insert(", chunk });
+
+  assert.equal(insert('.from("packs").insert({ user_id: userId, title })'), true);
+  assert.equal(insert('.from("friends").insert({ friend_id: other })'), true);
+  assert.equal(insert('.from("packs").insert({ created_by: userId })'), true);
+  // The column named but not written: a read that selects it, and a filter that
+  // matches on it. Neither puts an owner in the row.
+  assert.equal(insert('.from("packs").insert({ title }).select("user_id")'), false);
+  assert.equal(insert('.from("packs").insert({ title }).eq("user_id", userId)'), false);
+  assert.equal(insert('.from("packs").insert({ title, flashcards })'), false);
+  // And the filter half doesn't accept a payload, because an update's payload
+  // says nothing about which row it lands on.
+  assert.equal(
+    saysWhoseRow({ ...owned, op: ".update(", chunk: '.from("packs").update({ user_id: userId }).eq("id", id)' }),
+    false,
+  );
 });
 
 test("every table this guard watches is a table the app has", () => {
@@ -174,7 +268,7 @@ test("every table this guard watches is a table the app has", () => {
 test("every exemption from that rule still points at a real write", () => {
   // A stale entry here is an exemption nobody granted, waiting for the next
   // write to that table in that file to inherit it.
-  const keys = new Set(writes().map((w) => `${w.file}:${w.table}`));
+  const keys = new Set(writes().map(writeKey));
   const dead = Object.keys(SCOPED_OTHERWISE).filter((k) => !keys.has(k));
   assert.deepEqual(dead, [], "these exempt a write that no longer exists");
 });
