@@ -9,29 +9,37 @@ This version has breaking changes — APIs, conventions, and file structure may 
 Run all four before calling a change done:
 
 ```
-npx tsc --noEmit          # 0 errors
-npm run build             # ✓ Compiled, 48/48 static pages
-npx eslint app components lib
-npm test
+npx tsc --noEmit               # 0 errors
+npm run build                  # ✓ Compiled, 55/55 static pages
+npx eslint app components lib tests
+npm test                       # ℹ fail 0
 ```
 
-ESLint has a known baseline of 10 errors, all `react-hooks/set-state-in-effect`
-on mount-time localStorage reads. Don't chase them; do check the count hasn't
-grown.
+**ESLint's baseline is silence.** It exits 0 and prints nothing — no errors and
+no warnings. So anything it prints is something this change introduced, warnings
+included; there is no list of known ones to read past. (The `tests` directory is
+in that sweep: 150 files, and they are source like any other.)
 
-`npm test` is node's own runner via `tsx` — no framework, no config. The suite
-covers the contracts that are invisible in a type check: locale parity across
-the 9 dictionaries and that every `t()` key resolves, the error-code → i18n-key
-contract between routes and clients, `readApi`/`apiErrorMessage` precedence,
-that no AI provider error text about our account can reach a student, the plan
-gates and quotas against a stub PostgREST, request size caps, and the Office
-extractor's decompression bound.
+`npm test` is node's own runner via `tsx` — no framework, no config. Its output
+is not TAP: the totals are `ℹ pass` / `ℹ fail`, a failure is a line starting
+`✖`, and the reporter prints each failure twice, so
+`npm test 2>&1 | grep -E "^(✖|ℹ (pass|fail))" | sort -u` is the honest summary.
+One file at a time is `npx tsx --test tests/<name>.test.ts`.
+
+The suite covers the contracts that are invisible in a type check: locale parity
+across the dictionaries and that every `t()` key resolves, the error-code →
+i18n-key contract between routes and clients, `readApi`/`apiErrorMessage`
+precedence, that no AI provider error text about our account can reach a
+student, the plan gates and quotas against a stub PostgREST, request size caps,
+and the Office extractor's decompression bound.
 
 # Translations
 
 `lib/i18n/dictionaries/en.ts` is the source of truth — `Dictionary = typeof en`,
-so the other 8 locales fail to typecheck the moment they drift. Adding a key
-means adding it to all nine. `npm test` checks placeholders match too.
+so the other locales fail to typecheck the moment they drift. `LOCALES` in
+`lib/i18n/config.ts` is the list, and adding a key means adding it to all ten.
+`npm test` checks placeholders match too, and `tests/docs.test.ts` fails if this
+sentence's count stops matching `LOCALES`.
 
 # Server errors
 

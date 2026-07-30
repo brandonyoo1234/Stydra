@@ -2,12 +2,13 @@
 
 **Updated 2026-07-31.**
 
-Everything is committed on `feat/conversion-funnel` — **289 commits ahead of
-`main`** (`git rev-list --count main..HEAD`), 415 files, and none of it is in production. `main` is still at
-`739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
+Everything is committed on `feat/conversion-funnel` — **296 commits ahead of
+`main`** (`git rev-list --count main..HEAD`), 424 files, and none of it is in
+production. `main` is still at `739c9c8 Add Hindi, Chinese and Japanese`, which
+is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (2,065 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (2,161 tests), and
 `npm run build` compiling all 55 static pages.
 
 ## Do these in this order
@@ -25,18 +26,23 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 | **9** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug. Now covers `card_progress` too — the table written on every rating |
 
 Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
-`ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
+`ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`. `db/language.sql` and
+`db/reminders.sql` predate this branch — they are on `main` and their features
+are live, so there is nothing to run for those two. That accounts for every file
+in `db/`, which is the point: a migration nobody writes into this table is a
+migration nobody runs, and the feature it belongs to just quietly doesn't work.
+`tests/docs.test.ts` fails if a new one lands without being named here.
 
 ---
 
-## What the 231 commits are
+## What the 296 commits are
 
 Roughly, and in the order they landed:
 
 - **The funnel itself** — the public `/try` demo, `/vs/turbolearn`, three
   non-branded search-intent landing pages, honest proof in place of invented
   testimonials, broader upload support (images, scanned PDFs, `.pptx`, `.docx`).
-- **Nine languages, complete** — the study screen, the tutor, every error a
+- **Ten languages, complete** — the study screen, the tutor, every error a
   student can hit, and the server's own messages. Dictionaries are code-split,
   so a locale costs nothing on the routes that don't use it. **Any link can now
   name its language: `https://stydra.xyz/?lang=si` opens in Sinhala and stays
@@ -195,7 +201,7 @@ Roughly, and in the order they landed:
   are the actual reason to switch. Every claim was re-checked against each
   product's own public pages and now lives in one file with the URL and date it
   was read from; both pages render from it, and a test fails the build if the
-  date under the table stops matching, in any of the nine languages.
+  date under the table stops matching, in every language the site ships in.
 - **The only thing the settings screen could do with a student's work was
   destroy it** — /privacy tells the reader they have "the right to obtain a
   copy" of their personal data and points them at settings, where the one
@@ -365,7 +371,7 @@ Roughly, and in the order they landed:
   writes a comma, sitting in the middle of it. The size cap is the first thing a
   new student can trip over, so for some of them that was the first sentence
   they ever read from us. The numbers now travel as numbers, and the unit moved
-  out of the code and into all nine templates. Two smaller things fell out of
+  out of the code and into every locale's template. Two smaller things fell out of
   it. The megabyte rounding lives in one place instead of five, with sizes
   rounding up and caps rounding down, so a file one byte over can no longer
   produce "that file is 4.3 MB and the cap is 4.3 MB" — the app refusing
@@ -604,7 +610,7 @@ Roughly, and in the order they landed:
   treatment server-side, where three providers ran in sequence with no timeout
   between them: the first one to go quiet meant the other two never got a turn.
 
-There is a test suite now (1571 tests, `npm test`) where there wasn't one.
+There is a test suite now (2,161 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -619,12 +625,12 @@ first paint, and stays there for the rest of the visit:
     https://stydra.xyz/try?lang=hi       Hindi, straight into the free demo
     https://stydra.xyz/?lang=es          Spanish
 
-Codes: `en si es fr pt de hi zh ja`.
+Codes: `en es fr pt de hi zh ja ko si`.
 
 This exists because auto-detection can't do it. It reads the browser's
 language, which is the language of the phone rather than of the person holding
 it — and an English-configured phone is completely normal for someone who reads
-Sinhala or Hindi. So the nine translated dictionaries were being hidden from
+Sinhala or Hindi. So the translated dictionaries were being hidden from
 exactly the readers they were written for, who would have had to find the
 picker inside the app to discover it speaks their language, on a landing page
 they'd already decided to leave.
@@ -639,7 +645,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 231 commits sit on
+This is the gate everything else is behind. 296 commits sit on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your
@@ -1154,7 +1160,7 @@ asked:
 
 Every string in the app is translated in every locale (si, es, fr, pt, de, hi, zh,
 ja, ko), not just falling back to English. Korean was added last and is the tenth.
-A parity check confirms 1,288/1,288 keys present in each, with `{n}`/`{count}`
+A parity check confirms 1,293/1,293 keys present in each, with `{n}`/`{count}`
 placeholders intact — and it runs in `npm test`, so a key added to English in one
 locale and forgotten in the other nine fails the build rather than shipping.
 
