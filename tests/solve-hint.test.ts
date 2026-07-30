@@ -12,13 +12,10 @@ import { join } from "node:path";
 import { parseSolveHint } from "../lib/solve-hint";
 import { contentLanguageName, languageInstruction } from "../lib/i18n/content-language";
 import { LOCALES, LOCALE_ENGLISH_NAMES, LOCALE_NAMES, type Locale } from "../lib/i18n/config";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
-function withoutComments(s: string) {
-  return s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 // ── The reply ──────────────────────────────────────────────────────────────
 

@@ -24,13 +24,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isUuid, forLog } from "../lib/uuid";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
-
-/** The same code with its comments taken out, so prose can't satisfy a guard. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 const ROUTE_PATH = "app/api/webhooks/lemonsqueezy/route.ts";
 const ROUTE = withoutComments(readFileSync(join(ROOT, ROUTE_PATH), "utf8"));

@@ -442,10 +442,7 @@ test("studying past midnight is a new day, not one already recorded", async () =
 // ================================================================ the screens
 
 const ROOT = join(import.meta.dirname, "..");
-const source = (rel: string) =>
-  readFileSync(join(ROOT, rel), "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\/\/[^\n]*/g, "");
+const source = (rel: string) => withoutComments(readFileSync(join(ROOT, rel), "utf8"));
 
 const SCREENS: [string, string][] = [
   ["dashboard", "app/dashboard/page.tsx"],

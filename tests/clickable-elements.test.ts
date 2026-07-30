@@ -27,6 +27,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -81,11 +82,6 @@ function braced(source: string, at: number): string {
 
 /** Elements the browser already makes focusable and key-operable. */
 const NATIVE = new Set(["button", "a", "label", "input", "select", "textarea", "summary"]);
-
-/** Comments describe the intent; the check is about what the code does. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-}
 
 /**
  * A hook or handler that gives the overlay a keyboard way out.

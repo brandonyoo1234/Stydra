@@ -29,15 +29,11 @@ import de from "../lib/i18n/dictionaries/de";
 import hi from "../lib/i18n/dictionaries/hi";
 import zh from "../lib/i18n/dictionaries/zh";
 import ja from "../lib/i18n/dictionaries/ja";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const LOCALES = { en, si, es, fr, pt, de, hi, zh, ja };
 const settings = readFileSync(join(ROOT, "app/settings/page.tsx"), "utf8");
-
-/** Comments say `error.message` on purpose; only code counts. */
-function stripComments(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-}
 
 function screens(dir: string, found: string[] = []): string[] {
   for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
@@ -55,7 +51,7 @@ test("no screen puts an upstream error message on the page", () => {
   // free to name our tables and policies. Logging one is fine — that's for us.
   const offenders: string[] = [];
   for (const path of [...screens("app"), ...screens("components")]) {
-    const src = stripComments(readFileSync(join(ROOT, path), "utf8"));
+    const src = withoutComments(readFileSync(join(ROOT, path), "utf8"));
     src.split("\n").forEach((line, i) => {
       if (line.includes("console.")) return;
       if (/\b(error|err|e|uploadError|signInError|checkError)\.message\b/.test(line)) {

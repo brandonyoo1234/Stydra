@@ -24,14 +24,10 @@ import { join } from "node:path";
 import { demoNotesHint, TRY_MIN_CHARS, TRY_MAX_CHARS } from "../lib/demo-limits";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
-/** Prose in this repo quotes the numbers it explains. Only code counts. */
-function withoutComments(s: string) {
-  return s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 const long = (n: number) => "x".repeat(n);
 

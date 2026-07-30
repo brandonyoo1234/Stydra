@@ -24,9 +24,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { THEMES, type ThemeName } from "../lib/themes";
 import { sources, src, tag } from "./source-scan";
-import { withoutComments } from "./strip-comments";
+import { withoutComments, withoutCssComments } from "./strip-comments";
 
-const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+/**
+ * The sheet with its comments out, because a commented-out declaration is not a
+ * declaration. Reading it raw, the block finder below would happily take a
+ * palette somebody had parked in a comment for the one the browser paints with,
+ * and report agreement with lib/themes.ts on a colour nobody can see.
+ */
+const css = withoutCssComments(readFileSync(new URL("../app/globals.css", import.meta.url), "utf8"));
 
 /** The CSS var block for one theme, as a map of custom property to hex. */
 function cssVars(theme: ThemeName): Record<string, string> {

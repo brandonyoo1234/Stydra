@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { PostgrestError } from "@supabase/supabase-js";
 import { newShareId, writeShareId } from "../lib/share-link";
 import { fakeWriteClient } from "./fake-write-client";
+import { withoutComments } from "./strip-comments";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
 
@@ -162,8 +163,9 @@ test("share ids come from the crypto random source, not Math.random", () => {
   // next id is related to the last one.
   // Comments stripped: the file explains why it doesn't use Math.random, and
   // an explanation is not a call.
-  const lib = readFileSync(join(import.meta.dirname, "../lib/share-link.ts"), "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const lib = withoutComments(
+    readFileSync(join(import.meta.dirname, "../lib/share-link.ts"), "utf8"),
+  );
   assert.doesNotMatch(lib, /Math\.random/, "share ids are minted from a predictable PRNG");
   assert.match(lib, /crypto\.getRandomValues/);
   assert.doesNotMatch(PAGE, /Math\.random\(\)\.toString\(36\)/, "the old id generator is still on the screen");

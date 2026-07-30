@@ -19,14 +19,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PUBLIC_PAGES, SITE_ORIGIN, canonicalUrl } from "../lib/public-pages";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
-/** The same code with its comments taken out. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 // ── the URL a page is ──────────────────────────────────────────────────────
 

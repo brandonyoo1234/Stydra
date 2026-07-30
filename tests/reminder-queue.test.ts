@@ -31,13 +31,9 @@ import {
   REMINDER_HEADROOM_MS,
   REMINDER_MAX_DURATION_S,
 } from "../lib/reminder-queue";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
-
-/** The same code with its comments taken out, so prose can't satisfy a guard. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 const CRON = withoutComments(
   readFileSync(join(ROOT, "app/api/cron/reminders/route.ts"), "utf8"),

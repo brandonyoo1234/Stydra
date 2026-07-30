@@ -28,14 +28,10 @@ import {
   readDataUrl,
   readImagePayload,
 } from "../lib/image-mime";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
-/** The same code with its comments taken out. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 // ── what we can send ────────────────────────────────────────────────────────
 

@@ -21,6 +21,64 @@
  * either side of one don't become a single token.
  */
 
+/**
+ * The same job for a stylesheet, which is a different language.
+ *
+ * `withoutComments` is the wrong walker for CSS, even though on globals.css as it
+ * stands the two agree to the byte — the sheet's one `http://` is inside quotes,
+ * which that walker respects. What it is, is one edit away from wrong in two
+ * ways. CSS has no `//` comments, so a line-comment pass is a pass that can only
+ * do damage: an unquoted `url(http://…)` loses the rest of its line. And a bare
+ * `/` is division-or-regex in JavaScript but a separator in `font: 12px/1.5` and
+ * `border-radius: 50% / 20%`, where the `%` before it is exactly the character
+ * that makes that walker start reading a regex — and it would then swallow the
+ * sheet to the next slash.
+ *
+ * Which is why the tests for this are written on fixtures and not on the file:
+ * the question is which walker is correct for the language, not which one
+ * today's stylesheet happens to survive.
+ *
+ * So: block comments only, strings respected, which is the whole of CSS comment
+ * syntax. It lives here rather than inline in the one test that reads the sheet,
+ * because "strip the comments" having two spellings in two files is how the
+ * twenty copies of the wrong one got written.
+ */
+export function withoutCssComments(source: string): string {
+  let out = "";
+  let i = 0;
+  while (i < source.length) {
+    const c = source[i];
+    if (c === "/" && source[i + 1] === "*") {
+      const start = i;
+      i += 2;
+      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) i++;
+      i += 2;
+      // Newlines kept, so a line number counted here is the line in the sheet.
+      out += " " + "\n".repeat((source.slice(start, i).match(/\n/g) ?? []).length);
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      out += c;
+      i++;
+      while (i < source.length) {
+        if (source[i] === "\\") {
+          out += source[i] + (source[i + 1] ?? "");
+          i += 2;
+          continue;
+        }
+        const ch = source[i];
+        out += ch;
+        i++;
+        if (ch === c) break;
+      }
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
 /** After one of these, a `/` starts a regex literal. After anything else — an
  *  identifier, a `)`, a digit — it is division. The usual heuristic; it misses
  *  `return /re/`, which nothing in this codebase writes. */

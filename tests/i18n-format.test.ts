@@ -20,14 +20,10 @@ import { LOCALES, bcp47, speechLang, type Locale } from "../lib/i18n/config";
 import { formatDate, formatMonthShort, formatNumber } from "../lib/i18n/format";
 import { loadDictionary, translate } from "../lib/i18n";
 import { MAX_UPLOAD_BYTES, formatMb, overUploadLimit } from "../lib/upload-limits";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
-/** The same code with its comments taken out. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 /** Every screen in the app, so a new one can't quietly opt out of these rules. */
 function screenSources(): [string, string][] {

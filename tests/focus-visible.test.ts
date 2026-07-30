@@ -29,11 +29,18 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withoutComments } from "./strip-comments";
+import { withoutComments, withoutCssComments } from "./strip-comments";
 import { sources, src, tag, blockEnd, closeParen } from "./source-scan";
 
-/** Comments stripped once, so the walkers below never have to think about them. */
-const CSS = src("app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
+/**
+ * Comments stripped once, so the walkers below never have to think about them.
+ *
+ * The CSS stripper, not the TypeScript one. On this sheet today they agree to the
+ * byte, so this is not a bug fix — it is the walker written for the language the
+ * file is in, ahead of the first `border-radius: 50% / 20%` or unquoted `url()`
+ * that makes the difference. The reasons are set out where it is defined.
+ */
+const CSS = withoutCssComments(src("app/globals.css"));
 
 type Rule = { selector: string; body: string };
 

@@ -13,13 +13,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { hasRecoveryCredentials } from "../lib/recovery-link";
 import en from "../lib/i18n/dictionaries/en";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
-function withoutComments(s: string) {
-  return s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 const PAGE = "app/reset-password/page.tsx";
 

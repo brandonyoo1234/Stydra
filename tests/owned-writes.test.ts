@@ -29,17 +29,13 @@ import { join, relative } from "node:path";
 
 import { eitherSide } from "../lib/friendship";
 import { tablesNamed } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 /** Any real user id will do — what's wanted is the columns `eitherSide` names. */
 const SOME_UID = "11111111-2222-3333-4444-555555555555";
-
-/** Docblocks here quote the writes they describe. Only code counts. */
-function withoutComments(s: string) {
-  return s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {

@@ -36,13 +36,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { dailyGoal } from "../lib/daily";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
-
-/** The same code with its comments taken out, so prose can't satisfy a guard. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 const REVIEW_PATH = "app/review/page.tsx";
 const WEAK_PATH = "app/weak-spots/page.tsx";

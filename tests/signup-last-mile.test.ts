@@ -28,6 +28,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -38,17 +39,6 @@ const INVITE = "app/invite/[token]/page.tsx";
 
 const claim = read(CLAIM);
 const auth = read(AUTH);
-
-/**
- * The same code with its comments taken out.
- *
- * A guard that forbids a literal trips on that literal being named in a
- * comment explaining why it isn't used — which is exactly what the comment
- * above /claim's failure branch does with `insertError.message`.
- */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 /** Every hook dependency array in a file, as lists of identifiers. */
 function depArrays(source: string): string[][] {

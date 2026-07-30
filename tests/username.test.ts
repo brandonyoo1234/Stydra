@@ -52,13 +52,9 @@ import de from "../lib/i18n/dictionaries/de";
 import hi from "../lib/i18n/dictionaries/hi";
 import zh from "../lib/i18n/dictionaries/zh";
 import ja from "../lib/i18n/dictionaries/ja";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
-
-/** The same code with its comments taken out, so prose can't satisfy a guard. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 function read(rel: string): string {
   return withoutComments(readFileSync(join(ROOT, rel), "utf8"));

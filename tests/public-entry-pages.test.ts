@@ -34,15 +34,11 @@ import { safeInternalPath } from "../lib/safe-path";
 import { uploadModeFrom } from "../lib/upload-mode";
 import { PUBLIC_PAGES } from "../lib/public-pages";
 import { PROTECTED_ROUTES, needsSession } from "../lib/protected-routes";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const WRAPPER = "app/loading-wrapper.tsx";
 const wrapper = readFileSync(join(ROOT, WRAPPER), "utf8");
-
-/** The same code with its comments taken out. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 /**
  * The wrapper's real decision, lifted out of the file and run.

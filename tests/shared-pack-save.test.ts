@@ -23,6 +23,7 @@ import { join } from "node:path";
 
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const VIEW = "app/share/[share_id]/SharePackView.tsx";
@@ -49,17 +50,6 @@ function saveBody(): string {
   const end = code.indexOf("const savePack =");
   assert.ok(start > 0 && end > start, "runSavePack moved");
   return code.slice(start, end);
-}
-
-/**
- * The same code with its comments taken out.
- *
- * A guard that forbids a literal trips on that literal being named in a
- * comment explaining why it isn't used — which is exactly what the comment
- * above the failure branch does with `error.message`. Match the code.
- */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 }
 
 // ── Nobody is asked to sign up for an account they already have ────────────

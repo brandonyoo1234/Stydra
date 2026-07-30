@@ -19,6 +19,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { readProfile, readPlan } from "../lib/profile";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -55,11 +56,6 @@ test("the walled screens are the ones this file thinks they are", () => {
   // Every guard that iterates a hand-written list can be emptied by a rename.
   assert.equal(WALLED.length, 3);
 });
-
-/** Comments describe the bug — several of them quote it. Only code counts. */
-function withoutComments(s: string) {
-  return s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 test("a failed plan read is never written in as the free plan", () => {
   // `(await readPlan(...)) ?? "free"` — the whole bug in one expression, and it

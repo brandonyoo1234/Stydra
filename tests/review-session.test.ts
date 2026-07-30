@@ -27,13 +27,9 @@ import { join } from "node:path";
 import { START, flipCard, rateCard, sessionProgress, type SessionState } from "../lib/review-session";
 import { ratingKey } from "../lib/keyboard";
 import { tag, tagEnd } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
-
-/** The same code with its comments taken out, so prose can't satisfy a guard. */
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-}
 
 function read(rel: string): string {
   return withoutComments(readFileSync(join(ROOT, rel), "utf8"));
