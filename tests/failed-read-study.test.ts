@@ -37,7 +37,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { dailyGoal } from "../lib/daily";
 import { withoutComments } from "./strip-comments";
-import { closeParen, skipString } from "./source-scan";
+import { closeParen, skipString, typeArgsEnd } from "./source-scan";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -213,42 +213,27 @@ const PAGED_CALL = new RegExp(`\\b(?:${PAGERS.join("|")})\\s*[<(]`, "g");
 type PagedRead = { rel: string; at: number; line: number; result: string };
 
 /**
- * The index just past the `>` closing the type arguments opening at `open`.
- *
- * `fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>(…)` is why this
- * exists: that comma sits at the top level of the array below as far as brackets
- * are concerned, so counting commas without it made the third element of
- * /dashboard's `Promise.all` read as the fourth and the fourth read as off the
- * end of the list. `=>` is not a closing angle, and a string is stepped over.
- */
-function typeArgsEnd(code: string, open: number): number {
-  let angle = 0;
-  for (let i = open; i < code.length; i++) {
-    const c = code[i];
-    if (c === '"' || c === "'" || c === "`") { i = skipString(code, i); continue; }
-    if (c === "<") angle++;
-    else if (c === ">" && code[i - 1] !== "=" && --angle === 0) return i;
-  }
-  // Not a type argument list after all. Returning where it started leaves the
-  // caller to treat the `<` as an ordinary character rather than to stop.
-  return open;
-}
-
-/**
  * How many top-level commas of the bracketed list opening at `open` fall before
  * `at`, and where that list closes.
  *
  * Quotes are stepped over, and a type argument list at the top level is skipped
- * whole. Angles are read only there — a `<` deeper in is a comparison as often
- * as not, and a walker that guessed wrong about one would stop separating the
- * elements it was written to separate.
+ * whole — `fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>(…)` is
+ * why: that comma sits at the top level of the array as far as brackets are
+ * concerned, so counting commas without it made the third element of
+ * /dashboard's `Promise.all` read as the fourth and the fourth read as off the
+ * end of the list. Angles are read only there — a `<` deeper in is a comparison
+ * as often as not, and a walker that guessed wrong about one would stop
+ * separating the elements it was written to separate.
+ *
+ * `- 1` because `typeArgsEnd` answers with the index past the `>`, and this
+ * loop's own `i++` is what steps off the character it is handed.
  */
 function element(code: string, open: number, at: number): { index: number; end: number } {
   let depth = 0, index = 0;
   for (let i = open; i < code.length; i++) {
     const c = code[i];
     if (c === '"' || c === "'" || c === "`") { i = skipString(code, i); continue; }
-    if (c === "<" && depth === 1 && /[\w$>\]]/.test(code[i - 1] ?? "")) { i = typeArgsEnd(code, i); continue; }
+    if (c === "<" && depth === 1 && /[\w$>\]]/.test(code[i - 1] ?? "")) { i = typeArgsEnd(code, i) - 1; continue; }
     if (c === "[" || c === "(" || c === "{") depth++;
     else if (c === "]" || c === ")" || c === "}") { if (--depth === 0) return { index, end: i }; }
     else if (c === "," && depth === 1 && i < at) index++;

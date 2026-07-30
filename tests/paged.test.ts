@@ -25,7 +25,7 @@ import {
   chunkIds, fetchAllIn, fetchAllPages, fetchAllRows, ID_CHUNK, MAX_PAGES, PAGE_SIZE,
   type PagedQuery,
 } from "../lib/paged";
-import { closeParen, skipString, sources, src } from "./source-scan";
+import { closeParen, skipString, sources, src, typeArgsEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 /** A PagedQuery whose `range` is whatever a test needs it to be. */
@@ -528,19 +528,28 @@ function args(code: string, open: number): string[] {
  * `fetchAllIn` for the same reason as `fetchAll`: it takes an `orderBy` and hands
  * it to `fetchAllRows` per chunk, so it is a paged read under a different name,
  * and a read that moved onto it would have quietly left this guard.
+ *
+ * The type arguments are walked rather than matched. `<[^<>]*>` cannot span a
+ * generic that has a generic inside it, and both of /dashboard's paged reads are
+ * written that way — `fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>`
+ * and `fetchAllIn<Omit<Pack, "flashcards"> & { flashcards: unknown }, number>`.
+ * The scan looked for the `(`, found a `<`, and passed the call over: the two
+ * heaviest reads on the busiest screen in the app were never checked at all.
  */
-function pagedReads(): [string, string][] {
+function pagedReads(files: Iterable<[string, string]> = sources()): [string, string][] {
   const found: [string, string][] = [];
-  for (const [file, source] of sources()) {
+  for (const [file, source] of files) {
     const code = withoutComments(source);
     for (const m of code.matchAll(/\bfetchAll(?:Rows|In)?\b/g)) {
       const at = m.index;
       if (/\bfunction\s+$/.test(code.slice(Math.max(0, at - 24), at))) continue;
       // A call, optionally through explicit type arguments: `fetchAllRows<T>(`.
-      const call = /^(\s*(?:<[^<>]*>)?\s*)\(/.exec(code.slice(at + m[0].length));
-      if (!call) continue;
-      const parts = args(code, at + m[0].length + call[1].length);
-      found.push([`${file}: ${m[0]}`, parts[parts.length - 1]]);
+      let i = at + m[0].length;
+      const space = () => { while (/\s/.test(code[i] ?? "")) i++; };
+      space();
+      if (code[i] === "<") { i = typeArgsEnd(code, i); space(); }
+      if (code[i] !== "(") continue;
+      found.push([`${file}: ${m[0]}`, args(code, i).at(-1)!]);
     }
   }
   return found;
@@ -548,9 +557,37 @@ function pagedReads(): [string, string][] {
 
 test("every paged read in the app pages on a primary key", () => {
   const reads = pagedReads();
-  // A number that only goes up. If it drops, the scan stopped finding calls —
-  // which is the failure mode where a guard passes by not looking.
-  assert.ok(reads.length >= 13, `found only ${reads.length} paged reads`);
+  // The call sites by name, not a count with a floor under it. `>= 13` is what
+  // this was, and it was satisfied by a scan that had lost two of them — a floor
+  // says how many were found and nothing about which, so the day the walk stops
+  // recognising a shape it stays green with a smaller list under it. Named, the
+  // read that goes missing is the one printed.
+  assert.deepEqual(reads.map(([where]) => where).sort(), [
+    // Three through the cron's own wrapper, and the wrapper's own call.
+    "app/api/cron/reminders/route.ts: fetchAll",
+    "app/api/cron/reminders/route.ts: fetchAll",
+    "app/api/cron/reminders/route.ts: fetchAll",
+    "app/api/cron/reminders/route.ts: fetchAllRows",
+    "app/api/leaderboard/route.ts: fetchAllIn",
+    // The two the nested generic hid, plus the membership read beside them.
+    "app/dashboard/page.tsx: fetchAllIn",
+    "app/dashboard/page.tsx: fetchAllRows",
+    "app/dashboard/page.tsx: fetchAllRows",
+    "app/dashboard/page.tsx: fetchAllRows",
+    "app/profile/page.tsx: fetchAllIn",
+    "app/profile/page.tsx: fetchAllRows",
+    "app/profile/page.tsx: fetchAllRows",
+    "app/review/page.tsx: fetchAllRows",
+    "app/signed-in-home.tsx: fetchAllRows",
+    "app/signed-in-home.tsx: fetchAllRows",
+    "app/weak-spots/page.tsx: fetchAllRows",
+    "lib/account-export.ts: fetchAllRows",
+    "lib/friendship.ts: fetchAllRows",
+    "lib/pack-delete.ts: fetchAllRows",
+    // `fetchAllIn` paging each chunk with the key its caller named.
+    "lib/paged.ts: fetchAllRows",
+    "lib/streak.ts: fetchAllRows",
+  ], "a paged read appeared, moved, or stopped being recognised as one");
 
   const offenders = reads.filter(([, key]) => key !== '"id"' && key !== "orderBy");
   // `id` because it is the primary key on all six tables these reads touch, and
@@ -563,6 +600,35 @@ test("every paged read in the app pages on a primary key", () => {
   // `orderBy` is the cron's wrapper handing its own parameter through, and its
   // three callers are in this same list under their own names.
   assert.deepEqual(offenders, [], "paged on something that isn't a unique key");
+});
+
+test("a paged read is found through a generic with a generic inside it", () => {
+  // The two shapes /dashboard actually writes, side by side with the plain one.
+  // The list above is over a tree that holds these today, so it would fail if
+  // the walk stopped seeing them — but it would fail by naming a file, and the
+  // thing that broke is the reader. This says which spelling stopped being read.
+  const fixture = [
+    'const a = fetchAllRows<QueueProgress>(() => q.select("x"), "id");',
+    'const b = fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>(() => q, "pack_id");',
+    'const c = fetchAllIn<Omit<Pack, "flashcards"> & { flashcards: unknown }, number>(ids, f, "id");',
+    // A function type inside the generic: its `=>` is not the closing angle, and
+    // an arrow read as one ends the list at `(row` and finds no call.
+    "const d = fetchAllRows<(row: Row) => Key>(build, \"id\");",
+  ].join("\n");
+
+  assert.deepEqual(pagedReads([["fixture.ts", fixture]]), [
+    ["fixture.ts: fetchAllRows", '"id"'],
+    ["fixture.ts: fetchAllRows", '"pack_id"'],
+    ["fixture.ts: fetchAllIn", '"id"'],
+    ["fixture.ts: fetchAllRows", '"id"'],
+  ], "a paged read is being passed over, or its page key misread");
+
+  // And the key is read, not just the call: `b` above pages on a column with
+  // ties, which is what the guard exists to catch.
+  assert.deepEqual(
+    pagedReads([["fixture.ts", fixture]]).filter(([, key]) => key !== '"id"'),
+    [["fixture.ts: fetchAllRows", '"pack_id"']],
+  );
 });
 
 // ── the ids the callers name in the URL ───────────────────────────────

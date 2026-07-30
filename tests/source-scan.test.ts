@@ -26,7 +26,7 @@ import { join } from "node:path";
 
 import {
   apiRoutes, block, blockEnd, closeParen, pastString, routesOnDisk,
-  skipString, sources, src, tablesNamed, tag, tagEnd,
+  skipString, sources, src, tablesNamed, tag, tagEnd, typeArgsEnd,
 } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -187,6 +187,39 @@ test("nested calls close in the right order", () => {
   const open = only(s, "(b(");
   assert.equal(s.slice(open, closeParen(s, open)), "(b(c()), d())");
   assert.equal(s.slice(closeParen(s, open)), ".then(e)");
+});
+
+// ── typeArgsEnd: where a call's type arguments actually end ────────────────
+
+test("a generic inside a generic closes the outer one, not the inner", () => {
+  // `<[^<>]*>` — the regex this replaced — matches nothing here, so a scan
+  // looking for the `(` after the type arguments finds a `<` and passes the
+  // whole call over. Both of /dashboard's paged reads are written this way.
+  const s = 'fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>(build, "id");';
+  const open = only(s, "<Omit");
+  assert.equal(s.slice(open, typeArgsEnd(s, open)), '<Omit<CardProgress, "ease"> & { ease: string }>');
+  assert.equal(s[typeArgsEnd(s, open)], "(", "the caller lands somewhere other than the call");
+});
+
+test("the `>` of an arrow inside the type arguments is not the closing angle", () => {
+  // A function type is legal in there, and an arrow counted as a close ends the
+  // list a third of the way in — at `(row`, which reads as the call's own paren
+  // and hands back the type as the arguments.
+  const s = "fetchAllRows<(row: Row) => Key>(build, \"id\");";
+  const open = only(s, "<(row");
+  assert.equal(s.slice(open, typeArgsEnd(s, open)), "<(row: Row) => Key>");
+});
+
+test("an angle inside a string is text, and one that never closes is one character", () => {
+  const s = 'f<Record<string, "a>b">>(x)';
+  const open = only(s, "<Record");
+  assert.equal(s.slice(open, typeArgsEnd(s, open)), '<Record<string, "a>b">>');
+
+  // `a < b` is a comparison, and this walker cannot tell one from the other —
+  // so it says so by answering with the next character rather than by running
+  // to the end of the file and taking every caller's scan with it.
+  const cmp = "if (a < b) return;";
+  assert.equal(typeArgsEnd(cmp, only(cmp, "<")), only(cmp, "<") + 1);
 });
 
 // ── The collection walkers: the claim is that they found everything ────────

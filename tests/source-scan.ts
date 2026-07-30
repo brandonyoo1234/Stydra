@@ -230,3 +230,33 @@ export function closeParen(source: string, open: number): number {
   }
   return source.length;
 }
+
+/**
+ * The index just past the `>` closing the type arguments opening at `open`.
+ *
+ * The same walk again, for the one bracket in this language that a regex cannot
+ * stand in for even once. `<[^<>]*>` reads `fetchAllIn<Omit<Pack, "flashcards">
+ * & { flashcards: unknown }, number>` as no type arguments at all, because a
+ * character class cannot span the inner pair — and a scan that then looks for
+ * the `(` finds a `<` instead and passes the call over. Both of /dashboard's
+ * paged reads are written that way.
+ *
+ * Two differences from the others, and neither is optional. `>` is also the tail
+ * of `=>`, and a type argument list can hold a function type —
+ * `fetchAllRows<(row: Row) => Key>` — so an arrow counted as a close ends the
+ * list a third of the way in. And angles, unlike braces and parens, are not
+ * reliably balanced in source text: `a < b` is a comparison. So this is asked
+ * only where a `<` follows a name, and answers `open + 1` when nothing closes
+ * it — which says "that was one ordinary character", and leaves a caller
+ * stepping forward one at a time exactly where it already was.
+ */
+export function typeArgsEnd(source: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    const c = source[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(source, i); continue; }
+    if (c === "<") depth++;
+    else if (c === ">" && source[i - 1] !== "=" && --depth === 0) return i + 1;
+  }
+  return open + 1;
+}
