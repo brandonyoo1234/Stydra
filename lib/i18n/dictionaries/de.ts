@@ -368,6 +368,8 @@ const de: Dictionary = {
     errTranscript: "Das Transkript dieses Videos konnte nicht geladen werden.",
     errEmpty: "Die Erstellung hat nichts geliefert. Bitte versuche es erneut.",
     errSaveFailed: "Dein Paket wurde erstellt, konnte aber nicht gespeichert werden.",
+    noticeTruncated:
+      "Es war mehr Material, als in ein Paket passt, deshalb endet dieses früher. Was hier ist, wurde gespeichert — lade den Rest separat hoch, dann entsteht ein zweites Paket.",
     untitledPack: "Lernpaket",
     myPacks: "Meine Pakete",
     heading: "Verwandle deine Notizen in ein Lernpaket",
@@ -601,6 +603,8 @@ const de: Dictionary = {
     aiBusy: "Die KI ist gerade ausgelastet. Warte eine Minute und versuch es noch mal.",
     aiUnavailable: "Die KI war gerade nicht erreichbar. Versuch es gleich noch mal.",
     aiEmpty: "Die KI hat nichts zurückgegeben. Versuch es noch einmal — beim zweiten Mal klappt es meistens.",
+    packTruncated:
+      "Es war zu viel Material für ein Paket. Versuch es mit einem kürzeren Abschnitt — ein Kapitel oder eine Vorlesung auf einmal klappt am besten.",
     proRequired: "Das ist eine Pro-Funktion. Upgrade, um sie freizuschalten.",
     maxRequired: "Das ist eine Max-Funktion. Upgrade, um sie freizuschalten.",
     fileTooLarge: "„{name}“ ist zu groß. Halte Dateien unter {limit} MB.",

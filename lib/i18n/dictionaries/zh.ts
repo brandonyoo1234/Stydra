@@ -363,6 +363,8 @@ const zh: Dictionary = {
     errTranscript: "无法获取该视频的字幕文本。",
     errEmpty: "生成没有返回任何内容，请重试。",
     errSaveFailed: "学习包已生成，但保存失败。",
+    noticeTruncated:
+      "材料超出了一个学习包能容纳的量，所以这个包提前结束了。已有的内容已保存 — 把剩下的单独上传，就能再生成一个学习包。",
     untitledPack: "学习包",
     myPacks: "我的学习包",
     heading: "把你的笔记变成一个学习包",
@@ -581,6 +583,8 @@ const zh: Dictionary = {
     aiBusy: "AI 目前已满负荷，请稍等一分钟后重试。",
     aiUnavailable: "暂时无法连接 AI，请稍后再试。",
     aiEmpty: "AI 没有返回内容。请再试一次 — 通常第二次就可以。",
+    packTruncated:
+      "材料太多，无法生成一个学习包。试试更短的一段 — 一次一章或一节课效果最好。",
     proRequired: "这是 Pro 功能。升级后即可解锁。",
     maxRequired: "这是 Max 功能。升级后即可解锁。",
     fileTooLarge: "“{name}”太大了。请把文件控制在 {limit} MB 以内。",

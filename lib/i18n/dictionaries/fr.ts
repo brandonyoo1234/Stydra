@@ -368,6 +368,8 @@ const fr: Dictionary = {
     errTranscript: "Impossible de récupérer la transcription de cette vidéo.",
     errEmpty: "La génération n'a rien renvoyé. Réessaie.",
     errSaveFailed: "Ton pack a été généré mais n'a pas pu être enregistré.",
+    noticeTruncated:
+      "Il y avait plus de matière que ne peut contenir un seul pack, donc celui-ci s'arrête plus tôt. Ce qui est là est enregistré — envoie le reste séparément pour un deuxième pack.",
     untitledPack: "Pack de révision",
     myPacks: "Mes packs",
     heading: "Transformez vos notes en pack de révision",
@@ -601,6 +603,8 @@ const fr: Dictionary = {
     aiBusy: "L'IA est à pleine capacité en ce moment. Attends une minute et réessaie.",
     aiUnavailable: "Impossible de joindre l'IA pour le moment. Réessaie dans un instant.",
     aiEmpty: "L'IA n'a rien renvoyé. Réessaie — ça marche généralement au deuxième essai.",
+    packTruncated:
+      "Il y avait trop de matière pour en faire un pack. Essaie une section plus courte — un chapitre ou un cours à la fois, c'est ce qui marche le mieux.",
     proRequired: "C'est une fonctionnalité Pro. Passe à Pro pour la débloquer.",
     maxRequired: "C'est une fonctionnalité Max. Passe à Max pour la débloquer.",
     fileTooLarge: "« {name} » est trop volumineux. Garde les fichiers sous {limit} MB.",

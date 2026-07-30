@@ -20,6 +20,7 @@ import {
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
 import { readWithStallDeadline } from "@/lib/fetch-deadline";
 import { displayText } from "@/lib/model-json";
+import { TRUNCATED_LINE, TRUNCATED_T } from "@/lib/pack-stream";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
 const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
@@ -95,7 +96,16 @@ type GenItem =
   | { t: "title"; title: string }
   | { t: "step"; step: number; heading: string; content: string }
   | { t: "concept"; term: string; definition: string }
-  | { t: "card"; question: string; answer: string };
+  | { t: "card"; question: string; answer: string }
+  /**
+   * The pack is short because the model ran out of room, not because the
+   * material did. Always last, and never carries content — the objects before
+   * it are a real, usable pack and the student keeps them.
+   *
+   * Spelled `typeof TRUNCATED_T` rather than the word, so the type and the
+   * bytes on the wire can't drift: both come from lib/pack-stream.
+   */
+  | { t: typeof TRUNCATED_T };
 
 export async function POST(request: Request) {
   const { user, errorResponse } = await requireAuth(request);
@@ -190,6 +200,13 @@ export async function POST(request: Request) {
           // anything. An empty stream is a failure they can see, and one we
           // shouldn't have billed.
           let emitted = false;
+          // Why the model stopped. `max_tokens` means the pack is short because
+          // it ran out of room, and it says so here and nowhere else: the
+          // request succeeds, the last line simply never finishes. The client's
+          // brace scanner drops that unterminated line on flush and saves what
+          // arrived as a finished pack — short, silent, and one monthly
+          // generation spent.
+          let stopReason: unknown = null;
           try {
             for (;;) {
               // A provider that goes quiet after handing over its headers is the
@@ -215,6 +232,8 @@ export async function POST(request: Request) {
                   ) {
                     controller.enqueue(encoder.encode(evt.delta.text));
                     emitted = true;
+                  } else if (evt.type === "message_delta" && evt.delta?.stop_reason) {
+                    stopReason = evt.delta.stop_reason;
                   }
                 } catch {
                   // ignore non-JSON keepalive lines
@@ -224,7 +243,21 @@ export async function POST(request: Request) {
           } catch {
             // upstream error — close gracefully; client treats empty output as failure
           } finally {
+            // Appended straight onto whatever the ceiling cut in half, which is
+            // safe because the client scans for balanced braces and salvages:
+            // the half-written object never closes, so it is stepped over and
+            // the buffer rescanned, and the announcement is found on that pass.
+            // tests/pack-truncated.test.ts holds that against the shapes a real
+            // cut-off pack ends in.
+            if (stopReason === "max_tokens") {
+              controller.enqueue(encoder.encode(TRUNCATED_LINE));
+            }
             controller.close();
+            // The announcement deliberately doesn't count as output. A pack
+            // that arrived and was cut short is a real pack the student keeps,
+            // so it stays billed and the line above says it is short — but a
+            // ceiling hit before a single object closed leaves them nothing,
+            // and that is still ours to refund.
             if (!emitted) await refundRateLimit(user.id, "generate");
           }
         },
@@ -246,6 +279,21 @@ export async function POST(request: Request) {
     if (content === null) {
       await refundRateLimit(user.id, "generate");
       return aiEmptyResponse("generate");
+    }
+
+    // The one JSON object this path returns is either whole or it is nothing,
+    // and `stop_reason` is where the API says which. Without this the truncated
+    // object reached JSON.parse, threw, and came out of the catch below as
+    // `server_error` — "something went wrong", for a request that worked and
+    // whose only problem is that the answer didn't fit. Refunded, because
+    // unlike the streaming path there is no partial pack to keep.
+    if (data?.stop_reason === "max_tokens") {
+      console.error("[generate] answer hit max_tokens before it closed");
+      await refundRateLimit(user.id, "generate");
+      return Response.json(
+        { error: "The pack was too long to finish. Try shorter source material.", code: "pack_truncated" },
+        { status: 502 },
+      );
     }
 
     // Robustly extract the JSON object even if the model adds stray prose/fences.

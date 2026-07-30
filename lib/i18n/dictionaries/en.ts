@@ -424,6 +424,12 @@ const en = {
     errTranscript: "Couldn't get the transcript for that video.",
     errEmpty: "Generation didn't return any content. Please try again.",
     errSaveFailed: "Your pack was generated but couldn't be saved.",
+    // Not an error: the pack that arrived is real and is being kept. It just
+    // isn't all of one, and the student would otherwise have no way to tell —
+    // a short pack looks exactly like a finished pack. Says what to do next,
+    // because the fix is theirs and it works: a second pack from the rest.
+    noticeTruncated:
+      "There was more material than fits in one pack, so this one stops early. What's here is saved — upload the rest separately for a second pack.",
     untitledPack: "Study Pack",
     myPacks: "My packs",
     heading: "Turn your notes into a study pack",
@@ -714,6 +720,11 @@ const en = {
     aiBusy: "The AI is at capacity right now. Give it a minute and try again.",
     aiUnavailable: "Couldn’t reach the AI just now. Try again in a moment.",
     aiEmpty: "The AI came back empty. Try that once more — it usually works on a second go.",
+    // The pack ran out of room before a single part of it closed, so there is
+    // nothing to keep and the generation has been given back. Distinct from
+    // upload.noticeTruncated, which is the half-a-pack case: that one is saved.
+    packTruncated:
+      "There was too much material to turn into a pack. Try a shorter section — a chapter or a lecture at a time works best.",
     proRequired: "That’s a Pro feature. Upgrade to unlock it.",
     maxRequired: "That’s a Max feature. Upgrade to unlock it.",
     fileTooLarge: "“{name}” is too large. Keep files under {limit} MB.",

@@ -394,6 +394,8 @@ const ko: Dictionary = {
     errTranscript: "그 영상의 자막을 가져오지 못했습니다.",
     errEmpty: "생성 결과가 비어 있습니다. 다시 시도해 주세요.",
     errSaveFailed: "팩은 생성됐지만 저장하지 못했습니다.",
+    noticeTruncated:
+      "한 팩에 담기는 양보다 자료가 많아 이 팩은 일찍 끝났습니다. 여기 있는 내용은 저장됐습니다 — 나머지는 따로 올리면 두 번째 팩이 됩니다.",
     untitledPack: "학습 팩",
     myPacks: "내 팩",
     heading: "필기를 학습 팩으로",
@@ -679,6 +681,8 @@ const ko: Dictionary = {
     aiBusy: "지금은 AI가 한계 부하 상태입니다. 잠시 후 다시 시도해 주세요.",
     aiUnavailable: "방금 AI에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     aiEmpty: "AI가 빈 응답을 돌려줬습니다. 한 번 더 시도해 보세요 — 대개 두 번째에는 됩니다.",
+    packTruncated:
+      "팩으로 만들기에는 자료가 너무 많았습니다. 더 짧은 부분으로 시도해 보세요 — 한 번에 한 챕터나 한 강의가 가장 좋습니다.",
     proRequired: "Pro 전용 기능입니다. 업그레이드하면 사용할 수 있습니다.",
     maxRequired: "Max 전용 기능입니다. 업그레이드하면 사용할 수 있습니다.",
     fileTooLarge: "“{name}”이(가) 너무 큽니다. 파일은 {limit} MB 미만으로 유지해 주세요.",

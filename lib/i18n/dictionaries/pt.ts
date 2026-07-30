@@ -368,6 +368,8 @@ const pt: Dictionary = {
     errTranscript: "Não foi possível obter a transcrição desse vídeo.",
     errEmpty: "A geração não devolveu conteúdo. Tenta de novo.",
     errSaveFailed: "O teu pacote foi gerado mas não pôde ser guardado.",
+    noticeTruncated:
+      "Havia mais material do que cabe num pacote, por isso este acaba mais cedo. O que está aqui foi guardado — envia o resto em separado para criar um segundo pacote.",
     untitledPack: "Pacote de estudo",
     myPacks: "Meus pacotes",
     heading: "Transforme suas anotações em um pacote de estudo",
@@ -601,6 +603,8 @@ const pt: Dictionary = {
     aiBusy: "A IA está no limite de capacidade agora. Espera um minuto e tenta de novo.",
     aiUnavailable: "Não foi possível contactar a IA agora. Tenta de novo daqui a pouco.",
     aiEmpty: "A IA não devolveu nada. Tenta mais uma vez — costuma funcionar à segunda.",
+    packTruncated:
+      "Havia demasiado material para transformar num pacote. Experimenta uma secção mais curta — um capítulo ou uma aula de cada vez funciona melhor.",
     proRequired: "Isso é uma funcionalidade Pro. Faz upgrade para a desbloquear.",
     maxRequired: "Isso é uma funcionalidade Max. Faz upgrade para a desbloquear.",
     fileTooLarge: "«{name}» é demasiado grande. Mantém os ficheiros abaixo de {limit} MB.",

@@ -400,6 +400,11 @@ const SENT_VARS: Record<string, string[]> = {
   ai_busy: [],
   ai_unavailable: [],
   ai_empty: [],
+  // /api/generate's non-streaming path, when the answer hit its ceiling before
+  // one whole pack closed. Carries no numbers: the ceiling is in tokens and the
+  // student's input is in characters, so a figure here would be a figure they
+  // can't act on. "A chapter at a time" is the actionable version.
+  pack_truncated: [],
   ai_timeout: [],
   server_error: [],
   // /api/try — the public demo. Only the per-visitor cap names a number.

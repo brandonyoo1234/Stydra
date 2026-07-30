@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
+import { TRUNCATED_T } from "@/lib/pack-stream";
 import { formatMb, overUploadLimit } from "@/lib/upload-limits";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { notesHint, canGenerate, NOTES_MIN_CHARS } from "@/lib/notes-limits";
@@ -96,7 +97,12 @@ type GenItem =
   | { t: "title"; title: string }
   | { t: "step"; step: number; heading: string; content: string }
   | { t: "concept"; term: string; definition: string }
-  | { t: "card"; question: string; answer: string };
+  | { t: "card"; question: string; answer: string }
+  // Always last when it appears: the answer hit its ceiling before the pack
+  // ended. It arrives appended to whatever object the ceiling cut in half, and
+  // survives because the parser steps over a candidate that never closes and
+  // rescans what's behind it.
+  | { t: typeof TRUNCATED_T };
 
 
 /**
@@ -174,6 +180,16 @@ function UploadForm() {
   // student needs to be able to see this one sitting above text they've been
   // given rather than instead of it.
   const [notice, setNotice] = useState<string | null>(null);
+  /**
+   * The pack below is the start of one, not all of one.
+   *
+   * The same class of thing as `notice` — succeeded, but not all the way — and
+   * deliberately not the same state, because `notice` renders inside the input
+   * form and this has to render over the finished pack, which is the screen
+   * that replaced it. A boolean rather than a sentence so the words come from
+   * `t()` at render and follow a language change like everything else.
+   */
+  const [truncated, setTruncated] = useState(false);
   // Which quota (if any) the last error was about. Kept separate from `error`
   // so the upgrade CTAs never depend on matching English message text — that
   // broke the moment the message became translatable.
@@ -421,7 +437,7 @@ function UploadForm() {
 
     // Reset and switch to the live streaming view — cards appear as the model writes them.
     setStudyGuide([]); setKeyConcepts([]); setFlashcards([]);
-    setSaved(false); setPackId(null); setTitle("");
+    setSaved(false); setPackId(null); setTitle(""); setTruncated(false);
     setStreaming(true);
 
     // Accumulate in locals (React state is async and would go stale across the read loop).
@@ -455,6 +471,11 @@ function UploadForm() {
         if (!card) return;
         acc.cards.push(card);
         setFlashcards([...acc.cards]);
+      } else if (obj.t === TRUNCATED_T) {
+        // The route's last line, sent when the model reached its ceiling
+        // rather than the end of the pack. Everything above this arrived
+        // whole and is kept; this only says there was meant to be more.
+        setTruncated(true);
       }
     };
 
@@ -940,6 +961,21 @@ function UploadForm() {
                     </Link>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* Cut-short notice. Amber and `status` for the same reason the
+                one over the notes box is: nothing failed, the pack below is
+                real and saved, it just isn't all of one. Under the celebration
+                rather than over it, because "here's your pack" is still the
+                first thing to say. Waits for the stream to end so it doesn't
+                appear beside a spinner still claiming to be writing. */}
+            {truncated && !streaming && (
+              <div className="mb-8 rounded-2xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>
+                  {t("upload.noticeTruncated")}
+                </p>
               </div>
             )}
 

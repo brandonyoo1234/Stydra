@@ -368,6 +368,8 @@ const es: Dictionary = {
     errTranscript: "No se pudo obtener la transcripción de ese vídeo.",
     errEmpty: "La generación no devolvió contenido. Inténtalo de nuevo.",
     errSaveFailed: "Tu pack se generó pero no se pudo guardar.",
+    noticeTruncated:
+      "Había más material del que cabe en un pack, así que este se corta antes de tiempo. Lo que hay está guardado — sube el resto por separado para crear un segundo pack.",
     untitledPack: "Pack de estudio",
     myPacks: "Mis packs",
     heading: "Convierte tus apuntes en un pack de estudio",
@@ -601,6 +603,8 @@ const es: Dictionary = {
     aiBusy: "La IA está al límite de capacidad ahora mismo. Espera un minuto e inténtalo de nuevo.",
     aiUnavailable: "No hemos podido contactar con la IA ahora mismo. Inténtalo de nuevo en un momento.",
     aiEmpty: "La IA no ha devuelto nada. Prueba otra vez — normalmente funciona al segundo intento.",
+    packTruncated:
+      "Había demasiado material para convertirlo en un pack. Prueba con una sección más corta — un capítulo o una clase cada vez funciona mejor.",
     proRequired: "Eso es una función Pro. Mejora tu plan para desbloquearla.",
     maxRequired: "Eso es una función Max. Mejora tu plan para desbloquearla.",
     fileTooLarge: "«{name}» es demasiado grande. Que los archivos no pasen de {limit} MB.",

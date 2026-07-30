@@ -109,6 +109,11 @@ const CODE_KEYS: Record<string, string> = {
   ai_busy: "errors.aiBusy",
   ai_unavailable: "errors.aiUnavailable",
   ai_empty: "errors.aiEmpty",
+  // 502 — the model ran out of room before it finished the pack. Its own code
+  // rather than server_error, because "something went wrong" is wrong: nothing
+  // did, the answer just didn't fit, and shorter source material is a thing the
+  // student can actually do about it.
+  pack_truncated: "errors.packTruncated",
   // 504 — the model never answered inside the route's deadline. Shares the
   // transport timeout string, because from the student's side it is the same
   // event: it took too long, and a smaller input is the thing to change.
