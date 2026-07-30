@@ -14,6 +14,7 @@ import { dueCards, ratedCards } from "@/lib/review-queue";
 import { dayKey, localDateKey } from "@/lib/dates";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
+import { PartialAnswer } from "@/components/PartialAnswer";
 import { ExamPill } from "@/components/ExamPill";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
@@ -762,6 +763,7 @@ function PackScreen({ id }: { id: string }) {
   const [settingExamHere, setSettingExamHere] = useState(false);
   const [examInputHere, setExamInputHere] = useState("");
   const [studyPlan, setStudyPlan] = useState<string | null>(null);
+  const [planTruncated, setPlanTruncated] = useState(false);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
   // "Generate plan" is the only control in its row, and it unmounts the moment
@@ -1033,6 +1035,7 @@ function PackScreen({ id }: { id: string }) {
     setSettingExamHere(false);
     setExamInputHere("");
     setStudyPlan(null); // reset plan if date changed
+    setPlanTruncated(false);
   }
 
   // ── Study plan ──────────────────────────────────────────────────
@@ -1043,6 +1046,10 @@ function PackScreen({ id }: { id: string }) {
     if (!examDate) return;
     setGeneratingPlan(true);
     setShowPlan(true);
+    // Cleared here rather than only set below, so a throw — or a Regenerate
+    // that succeeds where the last one was cut — can't leave the note under a
+    // plan it isn't about.
+    setPlanTruncated(false);
 
     const daysLeft = getDaysUntilExam(examDate);
 
@@ -1065,12 +1072,15 @@ function PackScreen({ id }: { id: string }) {
       // The plan pane is the only surface, so a refusal is rendered as the
       // plan. Preferred over the generic line because a 429 from the fair-use
       // limiter explains itself far better than "couldn't build a plan".
-      const r = await readApi<{ plan?: string }>(res);
+      const r = await readApi<{ plan?: string; truncated?: boolean }>(res);
       setStudyPlan(
         r.ok
           ? apiTextOr(r.data.plan, t("pack.planFailed"))
           : apiErrorMessage(r, t, "pack.planFailed")
       );
+      // A plan cut by the ceiling ends on day 4 of 7 and reads like a plan that
+      // meant to.
+      if (r.ok && r.data.truncated) setPlanTruncated(true);
     } catch (err) {
       setStudyPlan(userMessage(err, t("pack.planFailed")));
     } finally {
@@ -1897,6 +1907,7 @@ function PackScreen({ id }: { id: string }) {
                     {studyPlan && showPlan && !generatingPlan && (
                       <section ref={planRef} tabIndex={-1} aria-labelledby="pack-study-plan-title" className="mt-2">
                         <StudyPlanText plan={studyPlan} />
+                        {planTruncated && <PartialAnswer />}
                         <button onClick={generateStudyPlan}
                           className="relative tap mt-4 text-xs transition"
                           style={{ color: S.muted }}>

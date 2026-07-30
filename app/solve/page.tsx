@@ -14,6 +14,7 @@ import { fetchWithDeadline, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, readImagePayload } from "@/lib/image-mime";
 import { parseSolveHint } from "@/lib/solve-hint";
+import { PartialAnswer } from "@/components/PartialAnswer";
 import { countThisMonth } from "@/lib/usage-month";
 import { quotaFor, PLAN_SOLVE_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
@@ -130,6 +131,10 @@ export default function SolvePage() {
   const [loading, setLoading] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [solution, setSolution] = useState<string | null>(null);
+  // Two, because the route sends two: the hint and the solution are separate
+  // calls against separate ceilings, shown in separate places.
+  const [hintTruncated, setHintTruncated] = useState(false);
+  const [solutionTruncated, setSolutionTruncated] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
@@ -210,6 +215,8 @@ export default function SolvePage() {
     setUpsell(null);
     setHint(null);
     setSolution(null);
+    setHintTruncated(false);
+    setSolutionTruncated(false);
     setShowSolution(false);
 
     try {
@@ -222,7 +229,7 @@ export default function SolvePage() {
         body: JSON.stringify({ imageBase64: image, mimeType, language: locale }),
       }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });
 
-      const r = await readApi<{ hint: string; solution: string | null }>(res);
+      const r = await readApi<{ hint: string; solution: string | null; hintTruncated?: boolean; solutionTruncated?: boolean }>(res);
       if (!r.ok) {
         if (r.code === "quota_solve_free" || r.code === "quota_solve_plan") {
           // Looked up here rather than on mount: the checkout link needs the id
@@ -264,6 +271,8 @@ export default function SolvePage() {
       setProblem(parsed.problem);
       setHint(parsed.hint);
       setSolution(data.solution);
+      if (data.hintTruncated) setHintTruncated(true);
+      if (data.solutionTruncated) setSolutionTruncated(true);
     } catch (err) {
       console.error("[solve] hint request failed:", err);
       setError(userMessage(err, t("common.error")));
@@ -429,6 +438,7 @@ export default function SolvePage() {
                   that the parser stops throwing the rest away, and a plain <p>
                   would run them together into one paragraph. */}
               <p className="text-sm leading-relaxed whitespace-pre-line" style={{ color: S.accent }}>{hint}</p>
+              {hintTruncated && <PartialAnswer />}
               <p className="text-xs mt-3" style={{ color: S.muted }}>
                 {t("solve.thinkFirst")}
               </p>
@@ -452,6 +462,7 @@ export default function SolvePage() {
                   <h2 id="solve-solution-title" className="font-semibold" style={{ color: S.text }}>{t("solve.fullSolution")}</h2>
                 </div>
                 {renderText(solution ?? "")}
+                {solutionTruncated && <PartialAnswer />}
               </section>
             )}
 

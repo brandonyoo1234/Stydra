@@ -12,7 +12,7 @@ import {
   AI_DEADLINE_MS,
   AI_MODEL,
 } from "@/lib/ai-error";
-import { displayText } from "@/lib/model-json";
+import { readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
 
 export async function POST(req: Request) {
@@ -81,11 +81,13 @@ Briefly explain why their answer was wrong and why the correct answer is right.`
     return aiUpstreamFailure("quiz-explain", response);
   }
 
-  const data = await response.json();
-  const explanation = displayText(data.content?.[0]?.text);
+  // The tightest ceiling in the app: 200 tokens for "2-3 sentences max". A
+  // model that writes five hits it, and what the student reads is an
+  // explanation of their wrong answer that stops mid-word.
+  const { text: explanation, truncated } = readProse(await response.json());
   if (!explanation) {
     await refundRateLimit(user.id, "quiz-explain");
     return aiEmptyResponse("quiz-explain");
   }
-  return NextResponse.json({ explanation });
+  return NextResponse.json({ explanation, truncated });
 }

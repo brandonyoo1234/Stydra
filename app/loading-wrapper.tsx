@@ -21,6 +21,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { needsSession } from "@/lib/protected-routes";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
+import { PartialAnswer } from "@/components/PartialAnswer";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -224,6 +225,16 @@ function LoadingScreen({ exiting }: { exiting: boolean }) {
   );
 }
 
+/**
+ * A turn as this screen holds it, which is one field wider than a turn as the
+ * model receives it. `truncated` is a fact about the reply the tutor is showing
+ * — the model ran out of room — and belongs to the bubble, not the
+ * conversation: `recentHistory` picks `role` and `content` and nothing else, so
+ * it never goes back up the wire, and `speak` is handed the reply alone, so the
+ * note is never read aloud.
+ */
+type SidebarMessage = TutorMessage & { truncated?: true };
+
 function renderAssistantMessage(content: string) {
   const clean = (str: string) => str.replace(/\*\*/g, "").replace(/\*/g, "");
   return (
@@ -279,7 +290,7 @@ function trimPacksForTutor(packs: Pack[]) {
 function useAITutor() {
   // The greeting is rendered, not stored: dictionaries load asynchronously, so a
   // translated string captured in a useState initializer would freeze in English.
-  const [messages, setMessages] = useState<TutorMessage[]>([]);
+  const [messages, setMessages] = useState<SidebarMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [packs, setPacks] = useState<Pack[]>([]);
@@ -383,6 +394,7 @@ function useAITutor() {
     // Falling back to a reply also stops an empty assistant bubble appearing
     // when the response carries an error instead of a reply (a 429, say).
     let reply = "";
+    let truncated = false;
     try {
       const res = await fetchWithDeadline("/api/chat", {
         method: "POST",
@@ -393,10 +405,13 @@ function useAITutor() {
         // of which the server then threw away.
         body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), history, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
-      const r = await readApi<{ reply?: string }>(res);
+      const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
       reply = r.ok
         ? apiTextOr(r.data.reply, t("tutor.failed"))
         : apiErrorMessage(r, t, "tutor.failed");
+      // Only when there is a reply to be short of: an error message in the
+      // bubble is a whole message, whatever the response that carried it said.
+      truncated = (r.ok && r.data.truncated) || false;
     } catch (err) {
       // Was a bare `catch`, so a request that never came back read the same as
       // one the model refused. The deadline is what makes them worth telling
@@ -406,7 +421,7 @@ function useAITutor() {
     } finally {
       setLoading(false);
     }
-    setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+    setMessages((prev) => [...prev, { role: "assistant", content: reply, ...(truncated && { truncated: true as const }) }]);
     speak(reply);
   }
 
@@ -561,6 +576,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                     border: msg.role === "assistant" ? `1px solid ${S.border}` : "none",
                   }}>
                   {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-xs">{msg.content}</p>}
+                  {msg.truncated && <PartialAnswer />}
                 </div>
               </div>
             ))}
@@ -747,6 +763,7 @@ function MobileAISheet({ tutor, open, onClose }: {
                   border: msg.role === "assistant" ? `1px solid ${S.border}` : "none",
                 }}>
                 {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-sm">{msg.content}</p>}
+                {msg.truncated && <PartialAnswer />}
               </div>
             </div>
           ))}

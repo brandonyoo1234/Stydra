@@ -727,6 +727,14 @@ const en = {
       "There was too much material to turn into a pack. Try a shorter section — a chapter or a lecture at a time works best.",
     answerTruncated:
       "The answer was cut off before it finished. Try again, or narrow the topic so it fits.",
+    // Not an error and not a refusal: the answer IS on screen, and it stops
+    // mid-thought. Every prose route keeps what it got — half a worked
+    // solution is still worth reading, and the retry lands on the same
+    // ceiling — so the only thing owed is saying so. One sentence for six
+    // screens, with no advice past "try again", because what would actually
+    // help differs per feature and wrong advice is worse than none.
+    partialAnswer:
+      "This stops partway through — there was more to say than there was room for. Try again if you need the rest.",
     proRequired: "That’s a Pro feature. Upgrade to unlock it.",
     maxRequired: "That’s a Max feature. Upgrade to unlock it.",
     fileTooLarge: "“{name}” is too large. Keep files under {limit} MB.",

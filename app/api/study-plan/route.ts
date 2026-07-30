@@ -12,7 +12,7 @@ import {
   AI_DEADLINE_MS,
   AI_MODEL,
 } from "@/lib/ai-error";
-import { displayText } from "@/lib/model-json";
+import { readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
 
 export async function POST(req: Request) {
@@ -90,14 +90,15 @@ Be specific about which types of cards to focus on each day and how long to stud
       return aiUpstreamFailure("study-plan", response);
     }
 
-    const data = await response.json();
-    // `: string` on a field out of JSON.parse is an assertion, not a check.
-    const plan = displayText(data.content?.[0]?.text);
+    // A plan that ran out of room ends on day 4 of 7 and reads like a plan.
+    // Kept — the days it did write are the days that matter most — with the
+    // screen saying it stops early.
+    const { text: plan, truncated } = readProse(await response.json());
     if (!plan) {
       await refundRateLimit(user.id, "study-plan");
       return aiEmptyResponse("study-plan");
     }
-    return NextResponse.json({ plan });
+    return NextResponse.json({ plan, truncated });
   } catch (err) {
     console.error("[study-plan]", err);
     await refundRateLimit(user.id, "study-plan");

@@ -19,7 +19,7 @@ import {
 } from "@/lib/ai-error";
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
 import { readWithStallDeadline } from "@/lib/fetch-deadline";
-import { displayText, hitCeiling } from "@/lib/model-json";
+import { hitCeiling, proseText } from "@/lib/model-json";
 import { TRUNCATED_LINE, TRUNCATED_T } from "@/lib/pack-stream";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
@@ -274,9 +274,10 @@ export async function POST(request: Request) {
 
     // ── Non-streaming path (unchanged contract for existing callers) ──
     const data = await anthropicRes.json();
-    const content = displayText(data.content?.[0]?.text);
+    // Every text block, not `content[0]` — see `proseText`.
+    const content = proseText(data);
 
-    if (content === null) {
+    if (!content) {
       await refundRateLimit(user.id, "generate");
       return aiEmptyResponse("generate");
     }

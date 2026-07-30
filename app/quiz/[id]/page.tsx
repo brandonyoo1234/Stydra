@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect, useRef, use } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
+import { PartialAnswer } from "@/components/PartialAnswer";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
@@ -53,6 +54,7 @@ function QuizScreen({ id }: { id: string }) {
   // is safe", which is a claim neither state can support.
   const [streak, setStreak] = useState<number | null>(0);
   const [explanation, setExplanation] = useState<string | null>(null);
+  const [explanationTruncated, setExplanationTruncated] = useState(false);
   const [loadingExplanation, setLoadingExplanation] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
   // Separate from "no such pack", because the two deserve different sentences
@@ -188,6 +190,7 @@ function QuizScreen({ id }: { id: string }) {
     const isWrong = optionIndex !== q.correct;
     if (isWrong && pack) {
       setExplanation(null);
+      setExplanationTruncated(false);
       setLoadingExplanation(true);
       // try/finally is load-bearing: without it a network failure throws out of
       // this handler with loadingExplanation still true, which leaves the
@@ -208,12 +211,15 @@ function QuizScreen({ id }: { id: string }) {
         // The explanation slot is the only surface here, so a refusal has to
         // land in it. Silently showing "couldn't explain that one" for a
         // fair-use 429 taught students the feature was broken.
-        const r = await readApi<{ explanation?: string }>(res);
+        const r = await readApi<{ explanation?: string; truncated?: boolean }>(res);
         setExplanation(
           r.ok
             ? apiTextOr(r.data.explanation, t("quiz.explainFailed"))
             : apiErrorMessage(r, t, "quiz.explainFailed")
         );
+        // The tightest ceiling in the app — 200 tokens — so this is the screen
+        // most likely to need it.
+        if (r.ok && r.data.truncated) setExplanationTruncated(true);
       } catch (err) {
         setExplanation(userMessage(err, t("quiz.explainFailed")));
       } finally {
@@ -224,6 +230,7 @@ function QuizScreen({ id }: { id: string }) {
 
   function handleNext() {
     setExplanation(null);
+    setExplanationTruncated(false);
     if (current < questions.length - 1) {
       setCurrent(current + 1);
       setSelected(null);
@@ -428,7 +435,10 @@ function QuizScreen({ id }: { id: string }) {
                 ) : explanation ? (
                   <div className="flex gap-3">
                     <span className="text-base shrink-0" aria-hidden>💡</span>
-                    <p className="text-sm leading-relaxed" style={{ color: S.accent }}>{explanation}</p>
+                    <div>
+                      <p className="text-sm leading-relaxed" style={{ color: S.accent }}>{explanation}</p>
+                      {explanationTruncated && <PartialAnswer />}
+                    </div>
                   </div>
                 ) : null}
               </div>

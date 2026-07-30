@@ -63,6 +63,79 @@ test("cleanSubject survives an empty answer", () => {
   assert.equal(cleanSubject('""'), "");
 });
 
+// ── The subject the model writes ───────────────────────────────────────────
+
+/**
+ * Runs `buildSubject` against a Messages response instead of the network.
+ *
+ * Both switches are read at call time, so they are set here and put back: every
+ * other test in this file asserts on the templated subject and would start
+ * asserting on the stub. `anthropicFetch` goes through global `fetch`, which is
+ * the only seam — and the only one worth having, since what is under test is
+ * how the response is *read*.
+ */
+async function withModelReply(reply: unknown, run: () => Promise<string>): Promise<string> {
+  const realFetch = globalThis.fetch;
+  const realAi = process.env.REMINDERS_AI;
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  delete process.env.REMINDERS_AI;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(reply), { headers: { "content-type": "application/json" } })) as typeof fetch;
+  try {
+    return await run();
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.ANTHROPIC_API_KEY;
+    if (realAi === undefined) delete process.env.REMINDERS_AI;
+    else process.env.REMINDERS_AI = realAi;
+  }
+}
+
+test("a subject the model finished is the one that gets sent", async () => {
+  const subject = await withModelReply(
+    { content: [{ type: "text", text: '"12 cards are about to slip away"' }], stop_reason: "end_turn" },
+    () => buildSubject(ctx({ due: 12 })),
+  );
+  assert.equal(subject, "12 cards are about to slip away");
+});
+
+test("a subject the model ran out of room for is thrown away", async () => {
+  // The one truncation in the app that isn't labelled instead. Everywhere else
+  // a cut answer is kept and `errors.partialAnswer` says so — but that note
+  // needs a screen to sit on and a reader in front of it, and a subject line
+  // has neither. The 80-character check below can't catch this either: a cut
+  // subject is *shorter*, so it waves one through. The handwritten one wins
+  // because it is whole.
+  const t = await copyFor("en");
+  const templated = new Set(
+    Object.keys(en.email)
+      .filter((k) => k.startsWith("subject"))
+      .map((k) => t(k, { due: 12, streak: 6, next: 7 })),
+  );
+  const subject = await withModelReply(
+    { content: [{ type: "text", text: "12 cards are about to sl" }], stop_reason: "max_tokens" },
+    () => buildSubject(ctx({ due: 12, streak: 6 })),
+  );
+  assert.ok(templated.has(subject), `shipped a subject that stops mid-word: ${subject}`);
+});
+
+test("the subject is every text block, not whichever block came first", async () => {
+  // `content[0]` is the prose today and a thinking block the day extended
+  // thinking is switched on — at which point the subject reads as empty and
+  // every reminder email quietly falls back, forever, with nothing logged.
+  const subject = await withModelReply(
+    {
+      content: [
+        { type: "thinking", thinking: "They have 12 due and a 6-day streak." },
+        { type: "text", text: "Your 12 cards miss you" },
+      ],
+      stop_reason: "end_turn",
+    },
+    () => buildSubject(ctx({ due: 12 })),
+  );
+  assert.equal(subject, "Your 12 cards miss you");
+});
+
 // ── The fallback subject speaks the student's language ─────────────────────
 
 test("the templated subject is localised for every locale", async () => {

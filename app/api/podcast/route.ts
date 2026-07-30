@@ -18,7 +18,7 @@ import {
   AI_DEADLINE_MS,
   AI_MODEL,
 } from "@/lib/ai-error";
-import { displayText } from "@/lib/model-json";
+import { readProse } from "@/lib/model-json";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -103,8 +103,10 @@ ${notes}${languageInstruction(language) ? `\n\n${languageInstruction(language)}`
       return aiUpstreamFailure("podcast", scriptResponse);
     }
 
-    const scriptData = await scriptResponse.json();
-    const script = displayText(scriptData.content?.[0]?.text) ?? "";
+    // A script that ran out of room is one the speech engine reads aloud and
+    // then simply stops mid-sentence, with no sign-off — which sounds like the
+    // audio broke rather than like the script did.
+    const { text: script, truncated } = readProse(await scriptResponse.json());
     if (!script) {
       await refundRateLimit(userId, "podcast");
       return aiEmptyResponse("podcast");
@@ -112,7 +114,7 @@ ${notes}${languageInstruction(language) ? `\n\n${languageInstruction(language)}`
 
     // The script is read aloud client-side with the browser's free speech engine
     // (no TTS cost). Premium human voice (ElevenLabs) is planned — see the page.
-    return NextResponse.json({ script });
+    return NextResponse.json({ script, truncated });
   } catch (error) {
     console.error("[podcast] unexpected error:", error);
     await refundRateLimit(userId, "podcast");

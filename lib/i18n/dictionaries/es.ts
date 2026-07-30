@@ -607,6 +607,8 @@ const es: Dictionary = {
       "Había demasiado material para convertirlo en un pack. Prueba con una sección más corta — un capítulo o una clase cada vez funciona mejor.",
     answerTruncated:
       "La respuesta se cortó antes de terminar. Inténtalo de nuevo, o acota el tema para que quepa.",
+    partialAnswer:
+      "Esto se corta a la mitad — había más que decir de lo que cabía. Inténtalo de nuevo si necesitas el resto.",
     proRequired: "Eso es una función Pro. Mejora tu plan para desbloquearla.",
     maxRequired: "Eso es una función Max. Mejora tu plan para desbloquearla.",
     fileTooLarge: "«{name}» es demasiado grande. Que los archivos no pasen de {limit} MB.",

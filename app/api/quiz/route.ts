@@ -12,7 +12,7 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
-import { displayText } from "@/lib/model-json";
+import { proseText } from "@/lib/model-json";
 import { coerceQuizQuestions } from "@/lib/quiz-shape";
 
 export async function POST(req: Request) {
@@ -80,7 +80,10 @@ The "correct" field is the 0-based index of the correct option in the options ar
   }
 
   const data = await response.json();
-  const text = displayText(data.content?.[0]?.text);
+  // Every text block, not `content[0]` — see `proseText`. The questions arrive
+  // as one JSON wrapper, so this is the same reading for the case that happens
+  // and a working one for the case where a block precedes it.
+  const text = proseText(data);
   if (!text) {
     await refundRateLimit(user.id, "quiz");
     return aiEmptyResponse("quiz");

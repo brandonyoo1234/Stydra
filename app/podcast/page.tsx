@@ -6,6 +6,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import UpgradeWall from "@/components/UpgradeWall";
 import PlanUnknown from "@/components/PlanUnknown";
 import { S } from "@/lib/theme-tokens";
+import { PartialAnswer } from "@/components/PartialAnswer";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
@@ -66,6 +67,7 @@ export default function PodcastPage() {
   const spent = podcastsUsed !== null && podcastsUsed >= RECAP_QUOTA;
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
   const [script, setScript] = useState<string | null>(null);
+  const [scriptTruncated, setScriptTruncated] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -225,6 +227,7 @@ export default function PodcastPage() {
     setSelectedPack(pack);
     setGenerating(true);
     setScript(null);
+    setScriptTruncated(false);
     setError(null);
     setPlaying(false);
     setProgress(0);
@@ -247,10 +250,15 @@ export default function PodcastPage() {
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes, title: pack.title, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
-      const r = await readApi<{ script: string }>(res);
+      const r = await readApi<{ script: string; truncated?: boolean }>(res);
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       const data = r.data;
       setScript(data.script);
+      // Next to the player, never in `speak`. A script cut by the ceiling is
+      // read aloud and then simply stops, with no sign-off — which sounds like
+      // the audio broke rather than the script — and a note appended to the
+      // text would itself be read out in the tutor's voice.
+      if (data.truncated) setScriptTruncated(true);
       // Still null means the count never came back, and a recap on top of a
       // number we don't have is a number we still don't have. One more than
       // nothing is not one.
@@ -290,6 +298,7 @@ export default function PodcastPage() {
     stopScript();
     setSelectedPack(null);
     setScript(null);
+    setScriptTruncated(false);
     setProgress(0);
     setError(null);
   }
@@ -415,6 +424,7 @@ export default function PodcastPage() {
                 </div>
                 <h2 className="text-xl font-semibold mt-1" style={{ color: S.text }}>{selectedPack.title}</h2>
                 <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("podcast.betaVoiceMeta")}</p>
+                {scriptTruncated && <PartialAnswer />}
 
                 <div className="mt-4 h-1.5 w-full rounded-full" style={{ background: S.border }}>
                   <div className="h-1.5 rounded-full transition-all duration-300"

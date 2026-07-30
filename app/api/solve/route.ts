@@ -12,7 +12,7 @@ import {
   AI_DEADLINE_MS,
   AI_MODEL,
 } from "@/lib/ai-error";
-import { displayText } from "@/lib/model-json";
+import { readProse } from "@/lib/model-json";
 import { normalizeImageMime } from "@/lib/image-mime";
 import { megabytes } from "@/lib/upload-limits";
 
@@ -139,8 +139,8 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
       return aiUpstreamFailure("solve/hint", hintResponse);
     }
 
-    const hintData = await hintResponse.json();
-    const hintText = displayText(hintData.content?.[0]?.text);
+    const hint = readProse(await hintResponse.json());
+    const hintText = hint.text;
     if (!hintText) {
       await refundRateLimit(user.id, "solve");
       return aiEmptyResponse("solve/hint");
@@ -180,14 +180,28 @@ End with the final answer clearly stated.${langNote ? `\n\n${langNote}` : ""}`,
       return aiUpstreamFailure("solve/solution", solutionResponse);
     }
 
-    const solutionData = await solutionResponse.json();
-    const solutionText = displayText(solutionData.content?.[0]?.text);
+    const solution = readProse(await solutionResponse.json());
+    const solutionText = solution.text;
     if (!solutionText) {
       await refundRateLimit(user.id, "solve");
       return aiEmptyResponse("solve/solution");
     }
 
-    return NextResponse.json({ hint: hintText, solution: solutionText });
+    // Two flags for two calls, not one for both. They are two requests against
+    // two ceilings, and the screen shows them in two places — the solution sits
+    // behind a "See solution" button. One flag would put the note under
+    // whichever half is on screen, which for a cut solution means a complete
+    // hint labelled as stopping partway through.
+    //
+    // The solution is where this actually bites: it is asked for full working
+    // and a final answer, and a ceiling hit takes the final answer — the one
+    // line the student came for.
+    return NextResponse.json({
+      hint: hintText,
+      solution: solutionText,
+      hintTruncated: hint.truncated,
+      solutionTruncated: solution.truncated,
+    });
   } catch (err) {
     console.error("[solve] unexpected error:", err);
     await refundRateLimit(user.id, "solve");

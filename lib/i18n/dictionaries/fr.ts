@@ -607,6 +607,8 @@ const fr: Dictionary = {
       "Il y avait trop de matière pour en faire un pack. Essaie une section plus courte — un chapitre ou un cours à la fois, c'est ce qui marche le mieux.",
     answerTruncated:
       "La réponse a été coupée avant d'être terminée. Réessaie, ou réduis le sujet pour qu'il tienne.",
+    partialAnswer:
+      "Ça s'arrête en cours de route — il y avait plus à dire que de place. Réessaie si tu as besoin de la suite.",
     proRequired: "C'est une fonctionnalité Pro. Passe à Pro pour la débloquer.",
     maxRequired: "C'est une fonctionnalité Max. Passe à Max pour la débloquer.",
     fileTooLarge: "« {name} » est trop volumineux. Garde les fichiers sous {limit} MB.",

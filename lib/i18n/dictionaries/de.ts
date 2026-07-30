@@ -607,6 +607,8 @@ const de: Dictionary = {
       "Es war zu viel Material für ein Paket. Versuch es mit einem kürzeren Abschnitt — ein Kapitel oder eine Vorlesung auf einmal klappt am besten.",
     answerTruncated:
       "Die Antwort wurde abgeschnitten, bevor sie fertig war. Versuch es nochmal, oder grenze das Thema ein, damit es passt.",
+    partialAnswer:
+      "Das bricht mittendrin ab — es gab mehr zu sagen, als Platz war. Versuch es nochmal, wenn du den Rest brauchst.",
     proRequired: "Das ist eine Pro-Funktion. Upgrade, um sie freizuschalten.",
     maxRequired: "Das ist eine Max-Funktion. Upgrade, um sie freizuschalten.",
     fileTooLarge: "„{name}“ ist zu groß. Halte Dateien unter {limit} MB.",

@@ -11,6 +11,7 @@ import { speak as speakText } from "@/lib/speech";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
+import { PartialAnswer } from "@/components/PartialAnswer";
 import {
   freshRecognition,
   retireRecognition,
@@ -33,9 +34,12 @@ type Phase = "idle" | "listening" | "thinking" | "speaking";
  * A turn. `hidden` is the one thing a voice turn has that a text one doesn't:
  * the prompt that starts a lecture is a real user turn as far as the model is
  * concerned — it is what the rest of the lecture continues from — and is not
- * something the student said. `recentHistory` drops the flag on its way out.
+ * something the student said. `truncated` is the other: the model ran out of
+ * room mid-answer, which the transcript says and the voice does not, because
+ * `speak` is handed the reply alone. `recentHistory` drops both on their way
+ * out.
  */
-type VoiceMessage = TutorMessage & { hidden?: true };
+type VoiceMessage = TutorMessage & { hidden?: true; truncated?: true };
 /** The three things the status can say when the session is not running. */
 type IdleKey = "voiceTutor.tapToStart" | "voiceTutor.startingLecture" | "voiceTutor.lectureUnavailable";
 
@@ -440,13 +444,17 @@ function VoiceTutorInner() {
       // A failure here is spoken, not swallowed: the student is looking at an
       // orb, not a console, and "the tutor went quiet" is indistinguishable
       // from a hit rate limit unless we say so out loud.
-      const r = await readApi<{ reply?: string }>(res);
+      const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
       // apiTextOr, not `??`: a blank reply is spoken as silence on a screen
       // whose only output is speech, and `??` lets an empty string through.
       const reply = r.ok
         ? apiTextOr(r.data.reply, tRef.current("voiceTutor.noResponse"))
         : apiErrorMessage(r, tRef.current, "voiceTutor.wentWrong");
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      // On the transcript, not in `speak`. A lecture that stops mid-sentence is
+      // exactly what this is for — but read aloud, the note would arrive as the
+      // tutor's own last words, which is the confusion it exists to remove.
+      const cut = r.ok && r.data.truncated;
+      setMessages((prev) => [...prev, { role: "assistant", content: reply, ...(cut && { truncated: true as const }) }]);
       speak(reply);
     } catch (err) {
       // The rule three lines up, applied to the branch that never followed it.
@@ -829,6 +837,7 @@ Cover these, in order: ${topics}`;
                   {m.role === "user" ? t("leaderboard.you") : t("voiceTutor.tutorLabel")}
                 </p>
                 <p className="text-sm" style={{ color: S.text, lineHeight: 1.5 }}>{m.content}</p>
+                {m.truncated && <PartialAnswer />}
               </div>
             ))}
           </div>

@@ -12,7 +12,7 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
-import { arrayItems, displayText, objectFields } from "@/lib/model-json";
+import { arrayItems, displayText, objectFields, readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
 
 /** Mirrors the slice the tutor client applies before it uploads anything. */
@@ -155,11 +155,13 @@ ${packsContext}${[
     return aiUpstreamFailure("chat", response);
   }
 
-  const data = await response.json();
-  const text = displayText(data.content?.[0]?.text);
+  // `truncated` rather than an error: a tutor reply that ran out of room is
+  // still most of an explanation, and the retry lands on the same ceiling. The
+  // sheet says it stops early; see errors.partialAnswer.
+  const { text, truncated } = readProse(await response.json());
   if (!text) {
     await refundRateLimit(user.id, "chat");
     return aiEmptyResponse("chat");
   }
-  return NextResponse.json({ reply: text });
+  return NextResponse.json({ reply: text, truncated });
 }

@@ -5,6 +5,7 @@ import { fetchWithDeadline } from "./fetch-deadline";
 import { loadDictionary, translate } from "./i18n";
 import { DEFAULT_LOCALE, LOCALE_ENGLISH_NAMES, type Locale } from "./i18n/config";
 import { outputTokens } from "./i18n/content-language";
+import { readProse } from "./model-json";
 
 /**
  * Retention re-engagement helpers.
@@ -148,8 +149,17 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
       }),
     }, AI_DEADLINE_MS);
     if (!res.ok) return fallbackSubject(ctx, t);
-    const data = await res.json();
-    const text = cleanSubject(String(data?.content?.[0]?.text ?? ""));
+    // `readProse` rather than `content[0].text`: every text block, and
+    // `stop_reason` read as its own fact. The ceiling here is 40 English
+    // tokens for "max 55 characters", which a model that gets chatty reaches —
+    // and a subject line cut mid-word is the one place in the app where saying
+    // so is impossible. It is the first thing an inbox shows, there is no room
+    // for a note beside it, and nobody is on a screen to read one. So this is
+    // the one truncation the app throws away: the handwritten subject below is
+    // whole, and whole beats generated.
+    const { text: written, truncated } = readProse(await res.json());
+    if (truncated) return fallbackSubject(ctx, t);
+    const text = cleanSubject(written);
     if (!text || text.length > 80) return fallbackSubject(ctx, t);
     return text;
   } catch {
