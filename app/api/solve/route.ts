@@ -10,6 +10,7 @@ import {
   unreadableBody,
   anthropicFetch,
   AI_DEADLINE_MS,
+  AI_MODEL,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 import { normalizeImageMime } from "@/lib/image-mime";
@@ -107,7 +108,7 @@ export async function POST(req: Request) {
       method: "POST",
       headers,
       body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
+        model: AI_MODEL,
         max_tokens: 1000,
         messages: [
           {
@@ -150,7 +151,7 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
       method: "POST",
       headers,
       body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
+        model: AI_MODEL,
         max_tokens: 2000,
         messages: [
           {

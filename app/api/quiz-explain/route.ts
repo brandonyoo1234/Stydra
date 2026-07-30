@@ -10,6 +10,7 @@ import {
   unreadableBody,
   anthropicFetch,
   AI_DEADLINE_MS,
+  AI_MODEL,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
+      model: AI_MODEL,
       max_tokens: 200,
       system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Reference the actual content from their notes. Don't start with "I" or repeat the question back. Just explain clearly and move on.${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
       messages: [

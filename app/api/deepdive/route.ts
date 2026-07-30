@@ -9,6 +9,7 @@ import {
   unreadableBody,
   anthropicFetch,
   AI_DEADLINE_MS,
+  AI_MODEL,
 } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import { displayText, objectFields } from "@/lib/model-json";
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
+      model: AI_MODEL,
       max_tokens: 2000,
       messages: [
         {

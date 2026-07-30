@@ -28,6 +28,38 @@ function isCapacity(status: number): boolean {
 const TIMED_OUT = 504;
 
 /**
+ * Which model, and how long to wait for it. The two facts belong together.
+ *
+ * They were twelve files apart. The deadlines below have always been written in
+ * terms of the model they are sized for — "Haiku on a bounded prompt", "the
+ * strong model" — while the names themselves sat as thirteen string literals in
+ * the request bodies of ten routes, lib/reminders and lib/vision-extract. A
+ * model that is renamed, retired or upgraded then has to be found by grep, and
+ * the copy that is missed goes on asking for something that no longer answers:
+ * a 404 from the provider, which arrives at a student as `ai_unavailable` on
+ * whichever one feature nobody remembered to change.
+ */
+
+/**
+ * The short-call model: twelve of the thirteen sites, and the one both
+ * `AI_DEADLINE_MS` and `AI_VISION_DEADLINE_MS` are sized for.
+ */
+export const AI_MODEL = "claude-haiku-4-5-20251001";
+
+/**
+ * The strong model, for building a whole study pack out of a student's own
+ * material — app/api/generate, and nowhere else.
+ *
+ * Its own name rather than a second default, deliberately. This is the most
+ * expensive call the app makes and the only one that has to be; a route that
+ * reaches for it because it was copied from the pack generator spends several
+ * times what its own job is worth, on every request, and nothing in the app
+ * would say so. tests/ai-model.test.ts names the single route allowed to use
+ * it, so a second one has to be declared rather than arrived at.
+ */
+export const AI_GENERATE_MODEL = "claude-sonnet-4-6";
+
+/**
  * Deadlines, in tiers, sized from what the model is being asked to do.
  *
  * All three sit far above the slowest normal call in their tier. That is the

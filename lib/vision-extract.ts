@@ -8,9 +8,7 @@
  * gain — /api/generate still builds the pack with the better model afterwards.
  */
 
-import { anthropicFetch, AI_VISION_DEADLINE_MS } from "./ai-error";
-
-const MODEL = "claude-haiku-4-5-20251001";
+import { anthropicFetch, AI_VISION_DEADLINE_MS, AI_MODEL } from "./ai-error";
 
 // The Anthropic API rejects images over 5MB base64-encoded. Base64 inflates by
 // ~4/3, so cap the raw bytes below that with room to spare.
@@ -77,7 +75,7 @@ async function transcribe(block: Block, maxTokens: number): Promise<Transcriptio
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: MODEL,
+      model: AI_MODEL,
       max_tokens: maxTokens,
       messages: [{ role: "user", content: [block, { type: "text", text: PROMPT }] }],
     }),

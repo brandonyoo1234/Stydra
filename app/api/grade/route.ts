@@ -8,6 +8,7 @@ import {
   unreadableBody,
   anthropicFetch,
   AI_DEADLINE_MS,
+  AI_MODEL,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 
@@ -65,7 +66,7 @@ Grade the student's answer.`;
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
+        model: AI_MODEL,
         max_tokens: 250,
         system,
         messages: [{ role: "user", content: userMessage }],

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 
-import { anthropicFetch, AI_DEADLINE_MS } from "./ai-error";
+import { anthropicFetch, AI_DEADLINE_MS, AI_MODEL } from "./ai-error";
 import { fetchWithDeadline } from "./fetch-deadline";
 import { loadDictionary, translate } from "./i18n";
 import { DEFAULT_LOCALE, LOCALE_ENGLISH_NAMES, type Locale } from "./i18n/config";
@@ -126,7 +126,7 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
+        model: AI_MODEL,
         max_tokens: 40,
         messages: [
           {

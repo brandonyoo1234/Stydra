@@ -15,6 +15,7 @@ import {
   unreadableBody,
   anthropicFetch,
   AI_GENERATE_DEADLINE_MS,
+  AI_GENERATE_MODEL,
 } from "@/lib/ai-error";
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
 import { readWithStallDeadline } from "@/lib/fetch-deadline";
@@ -146,7 +147,7 @@ export async function POST(request: Request) {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-6",
+        model: AI_GENERATE_MODEL,
         max_tokens: 8000,
         stream: wantsStream,
         system: [

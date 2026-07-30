@@ -19,7 +19,7 @@
  * burns a real person's demo. There's no exploit in it either — to move the
  * counter back you have to make requests that cost us nothing to begin with.
  */
-import { anthropicFetch, AI_DEADLINE_MS } from "@/lib/ai-error";
+import { anthropicFetch, AI_DEADLINE_MS, AI_MODEL } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import {
   claimDemo,
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
+        model: AI_MODEL,
         max_tokens: 1300,
         stream: true,
         system: [

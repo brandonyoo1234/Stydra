@@ -9,6 +9,7 @@ import {
   unreadableBody,
   anthropicFetch,
   AI_DEADLINE_MS,
+  AI_MODEL,
 } from "@/lib/ai-error";
 import { languageInstruction } from "@/lib/i18n/content-language";
 import { displayText } from "@/lib/model-json";
@@ -64,7 +65,7 @@ The "correct" field is the 0-based index of the correct option in the options ar
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
+      model: AI_MODEL,
       max_tokens: 3000,
       system,
       messages: [{ role: "user", content: userMessage }],

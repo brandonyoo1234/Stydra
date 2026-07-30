@@ -10,6 +10,7 @@ import {
   unreadableBody,
   anthropicFetch,
   AI_DEADLINE_MS,
+  AI_MODEL,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
+        model: AI_MODEL,
         max_tokens: 1200,
         system: `You are a study coach. Create a practical, specific day-by-day study plan.
 Be direct and actionable. No filler. Each day should have clear tasks.
