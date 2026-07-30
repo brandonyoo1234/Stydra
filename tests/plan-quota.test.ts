@@ -23,7 +23,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA } from "../lib/plan";
+import { PLANS, PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA } from "../lib/plan";
 import { sources, src, closeParen } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import en from "../lib/i18n/dictionaries/en";
@@ -117,6 +117,55 @@ test("the quota-constant scan tells a name from a value", () => {
   );
 });
 
+/**
+ * Every table of what a plan gets, found by its shape rather than its name.
+ *
+ * The scan above knows a table by the word QUOTA in its identifier, which means
+ * the copy that started all this could come back as
+ * `const PACK_LIMIT = { free: 3, pro: Infinity, max: Infinity }` in
+ * lib/rate-limit.ts and nothing here would have an opinion. So the shape is what
+ * is looked for: a record whose keys are plan names and whose values are
+ * numbers. `PLANS` is imported rather than spelled out, so the day a tier is
+ * added the scan widens with it.
+ *
+ * Two plan keys rather than one, because `{ free: 0 }` on its own is a default
+ * and not a table; and every value a number, which is what tells a table of
+ * allowances from lib/checkout.ts's `{ pro: "https://…", max: "https://…" }`.
+ */
+function planTables(files: [string, string][]): { rel: string; name: string }[] {
+  const out: { rel: string; name: string }[] = [];
+  for (const [rel, code] of files) {
+    for (const m of withoutComments(code).matchAll(/\b(?:const|let)\s+(\w+)[^=;]*=\s*\{([^{}]*)\}/g)) {
+      const pairs = [...m[2].matchAll(/(\w+)\s*:\s*([^,]+)/g)].map((p) => [p[1], p[2].trim()] as const);
+      if (pairs.filter(([k]) => (PLANS as readonly string[]).includes(k)).length < 2) continue;
+      if (!pairs.every(([, v]) => /^\d+$/.test(v) || v === "Infinity")) continue;
+      out.push({ rel, name: m[1] });
+    }
+  }
+  return out;
+}
+
+test("a plan table is recognised by what it holds, not by what it is called", () => {
+  const seen = (files: [string, string][]) => planTables(files).map((t) => `${t.rel} — ${t.name}`);
+  assert.deepEqual(
+    seen([
+      // The copy coming back under a name the QUOTA scan cannot see. This is the
+      // case the shape is for.
+      ["lib/rate-limit.ts", "const PACK_LIMIT = { free: 3, pro: Infinity, max: Infinity };"],
+      [HOME, "export const PLAN_CARDS: Record<Plan, number> = { free: 10, pro: 25, max: Infinity };"],
+      // Keyed by plans, but the values are checkout URLs.
+      ["lib/checkout.ts", 'const CHECKOUT_BASE = { pro: "https://a", max: "https://b" };'],
+      // One plan key is a fallback, not a table.
+      ["x.ts", "const d = { free: 0, other: 1 };"],
+      // A number beside a plan name is not enough; the keys have to be plans.
+      ["y.ts", "const w = { width: 3, height: 7 };"],
+      // And prose describing the bug must not read as the bug.
+      ["z.ts", "// const PACK_LIMIT = { free: 3, pro: Infinity, max: Infinity };"],
+    ]),
+    ["lib/rate-limit.ts — PACK_LIMIT", `${HOME} — PLAN_CARDS`],
+  );
+});
+
 test("each quota is defined once, and read everywhere else", () => {
   const tables = quotaConsts(sources())
     .filter(({ name }) => name.startsWith("PLAN_"))
@@ -130,77 +179,207 @@ test("each quota is defined once, and read everywhere else", () => {
   assert.deepEqual(ownNumbers(sources()), [], "a quota with a value of its own to drift from");
 });
 
+test("every table of what a plan gets lives in the one file a screen can read", () => {
+  // Wider than the three quotas, and deliberately: PLAN_CARDS is a promise the
+  // pricing table makes, and PLAN_RANK is the ordering that decides whether a
+  // plan clears a gate — which lived in two files with two different fallbacks
+  // until it was moved here. All five have the same requirement for the same
+  // reason, and until now only three of them had it checked.
+  const found = planTables(sources());
+  assert.deepEqual(
+    found.map((t) => t.name).sort(),
+    ["PLAN_CARDS", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_RANK", "PLAN_SOLVE_QUOTA"],
+    "a table of per-plan numbers appeared or vanished — if it is a new one, it belongs in lib/plan.ts",
+  );
+  assert.deepEqual(
+    found.filter((t) => t.rel !== HOME).map((t) => `${t.rel} — ${t.name}`),
+    [],
+    "a second table of what a plan gets, somewhere it can drift from the first",
+  );
+});
+
 // ── no screen writes a quota down ───────────────────────────────────────────
 
 /**
- * Usage counters measured against a number typed out beside them.
+ * Usage counters measured against a number, at the comparison or one hop away.
  *
  * Any literal at all, including 0 and 1: `podcastsUsed >= 7` and
  * `podcastsUsed / 7` were the same bug wearing two operators, and a count of
  * things a plan allows has no business being compared to anything but the
- * table that allows them. Nothing in the tree does this today, so there is no
- * exemption list to keep honest.
+ * table that allows them.
+ *
+ * The hop is the part that matters. `podcastsUsed >= 7` is the version somebody
+ * writes in a hurry; `const RECAP_LIMIT = 7` two lines above
+ * `podcastsUsed >= RECAP_LIMIT` is the version somebody writes while tidying up,
+ * and it is the same copy of the same number with a name in front of it. So the
+ * operand is followed to its `const` in the same file, and a name that turns out
+ * to hold a digit is reported with the digit it holds.
+ *
+ * One hop, not a chase: the operand either resolves to a number here or it comes
+ * from somewhere — a table, a prop, a fetch — and `used >= quota` inside
+ * components/UsageMeter.tsx is meant to pass, because the number is the
+ * caller's to get right and the caller is checked by everything above.
+ *
+ * Nothing in the tree does this today, so there is no exemption list to keep
+ * honest.
  */
-function countedAgainstLiterals(files: [string, string][]): string[] {
+function countedAgainstNumbers(files: [string, string][]): string[] {
+  const CMP = String.raw`>=|<=|>|<|===|!==`;
   const pattern = new RegExp(
-    String.raw`\b[A-Za-z]*[Uu]sed\b\s*(?:>=|<=|>|<|===|!==|\/|\*)\s*\d` +
-      String.raw`|\d\s*(?:>=|<=|>|<|===|!==)\s*\b[A-Za-z]*[Uu]sed\b`,
+    String.raw`\b([A-Za-z]*[Uu]sed)\b\s*(${CMP}|\/|\*)\s*([\w.]+)` +
+      String.raw`|\b([\w.]+)\s*(${CMP})\s*\b([A-Za-z]*[Uu]sed)\b`,
     "g",
   );
   const out: string[] = [];
   for (const [rel, code] of files) {
-    for (const hit of withoutComments(code).matchAll(pattern)) out.push(`${rel} — ${hit[0].trim()}`);
+    const s = withoutComments(code);
+    for (const hit of s.matchAll(pattern)) {
+      const operand = hit[3] ?? hit[4];
+      if (/^\d+$/.test(operand)) {
+        out.push(`${rel} — ${hit[0].trim()}`);
+        continue;
+      }
+      if (!/^\w+$/.test(operand)) continue;
+      const held = new RegExp(String.raw`\b(?:const|let)\s+${operand}\s*(?::[^=]+)?=\s*(\d+)\s*[;,)]`).exec(s);
+      if (held) out.push(`${rel} — ${hit[0].trim()} (= ${held[1]})`);
+    }
   }
   return out;
 }
 
-test("the scan reads comparisons in both directions and ignores comments", () => {
+test("the scan reads comparisons in both directions, and through a name", () => {
   const files: [string, string][] = [
     ["gate.tsx", "const spent = podcastsUsed >= 7;"],
     ["bar.tsx", "width: Math.min(1, podcastsUsed / 7)"],
     ["yoda.tsx", "if (3 <= used) return;"],
+    // The same number, tidied up. This is what the hop is for.
+    ["named.tsx", "const RECAP_LIMIT = 7;\nconst spent = podcastsUsed >= RECAP_LIMIT;"],
     // The prose that explains the bug must not read as the bug, or this file
     // fails the moment somebody documents what it is for.
     ["doc.tsx", "// it used to be `podcastsUsed >= 7` here\nconst spent = used >= QUOTA;"],
     ["ok.tsx", "const spent = podcastsUsed >= PLAN_PODCAST_QUOTA.max;"],
+    // A name that holds the table's value, not a copy of it.
+    ["read.tsx", "const RECAP_QUOTA = PLAN_PODCAST_QUOTA.max;\nif (used >= RECAP_QUOTA) return;"],
+    // A number that arrives from outside the file is the caller's to get right.
+    ["meter.tsx", "export function M({ used, quota }: P) { return used >= quota; }"],
     // A counter that isn't one. The rule is about identifiers, and `unused`
     // ending in the same five letters is the cost of that.
     ["other.tsx", "const n = cardCount >= 4;"],
   ];
-  assert.deepEqual(countedAgainstLiterals(files), [
+  assert.deepEqual(countedAgainstNumbers(files), [
     "gate.tsx — podcastsUsed >= 7",
     "bar.tsx — podcastsUsed / 7",
     "yoda.tsx — 3 <= used",
+    "named.tsx — podcastsUsed >= RECAP_LIMIT (= 7)",
   ]);
 });
 
 test("no screen decides what a plan allows by a number written into it", () => {
-  assert.deepEqual(countedAgainstLiterals(sources()), [],
+  assert.deepEqual(countedAgainstNumbers(sources()), [],
     "raise this quota and the screen keeps refusing, without a request the server could allow");
 });
 
 // ── the sentences quote the table ───────────────────────────────────────────
 
+/**
+ * Every sentence the app hands a quota to, and the number it is handed.
+ *
+ * This was five keys typed out, and the five were right — which is the problem
+ * with a list. The sentence being added on the day somebody caps a sixth thing
+ * is the one nobody thinks to add here, and it is added by someone copying an
+ * existing one, which is how a spelled-out number gets in.
+ *
+ * So the population is `{quota}`: a sentence with somewhere to put the number is
+ * a sentence about a quota, and there is no way to write one without it. The
+ * English dictionary is what is scanned, since it is the source the other eight
+ * are translated from.
+ */
+const QUOTA_SENTENCES = (() => {
+  const out: string[] = [];
+  (function walk(node: unknown, path: string[]) {
+    if (typeof node === "string") {
+      if (node.includes("{quota}")) out.push(path.join("."));
+      return;
+    }
+    if (typeof node !== "object" || node === null) return;
+    for (const [k, v] of Object.entries(node)) walk(v, [...path, k]);
+  })(en, []);
+  return out.sort();
+})();
+
+/** The last segment of a dotted key — what `entry` looks for in a dictionary. */
+const leaf = (key: string) => key.split(".").at(-1)!;
+
+/**
+ * What a plan is actually allowed, as a number a sentence could spell out.
+ *
+ * Read off the tables, so the forbidden set widens when a quota changes. The
+ * infinite ones are dropped — "unlimited" is a word, and the pricing table's
+ * right to say it is checked in tests/pricing-truth.test.ts. Zero is dropped
+ * too: it is the absence of an allowance, and a sentence is not wrong for
+ * containing the digit.
+ */
+const ALLOWANCES = [
+  ...new Set(
+    [PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA]
+      .flatMap((table) => Object.values(table))
+      .filter((n) => Number.isFinite(n) && n > 0),
+  ),
+];
+
+/**
+ * The one quota sentence allowed to spell a number out, and which number.
+ *
+ * A free account being refused a solve is told what Pro would give them, and
+ * that is a promise rather than a limit — the test below this one is what holds
+ * it to Pro's real allowance, so the number is checked rather than merely
+ * permitted.
+ */
+const PROMISED: Record<string, number> = {
+  "errors.quotaSolveFree": PLAN_SOLVE_QUOTA.pro,
+};
+
+test("the quota sentences are found, and found once each", () => {
+  // The lookup below matches on the last segment of the key, so a leaf name
+  // that appears twice in en.ts would silently check whichever came first.
+  assert.deepEqual(QUOTA_SENTENCES, [
+    "common.usedThisMonth",
+    "errors.quotaPodcast",
+    "errors.quotaSolveFree",
+    "errors.quotaSolvePlan",
+    "upload.errQuotaFree",
+  ], "a sentence started or stopped being handed a quota");
+  const source = src(`${DICT_DIR}/en.ts`);
+  for (const key of QUOTA_SENTENCES) {
+    const hits = [...source.matchAll(new RegExp(String.raw`\b${leaf(key)}:\s*\n?\s*"`, "g"))].length;
+    assert.equal(hits, 1, `${leaf(key)} is written ${hits} times in en.ts — the lookup is ambiguous`);
+  }
+  assert.deepEqual(
+    Object.keys(PROMISED).filter((k) => !QUOTA_SENTENCES.includes(k)),
+    [],
+    "an exemption names a sentence that is no longer handed a quota",
+  );
+  assert.ok(ALLOWANCES.length >= 4, `only ${ALLOWANCES.length} finite allowances read off the tables`);
+});
+
 test("every quota sentence is handed its number instead of spelling it", () => {
+  // Any allowance, not just this sentence's own. Both routes to "you've run out
+  // of recaps" — the screen's refusal and the server's — resolve to one
+  // sentence, so there is no second number to keep in step with the first; and a
+  // sentence that quotes a *different* quota is the same rot one table over.
   const dicts = dictionaries();
   assert.ok(dicts.length >= 9, `only ${dicts.length} dictionaries found`);
   for (const [locale, source] of dicts) {
-    for (const [key, quota] of [
-      // Both routes to "you've run out of recaps" — the screen's own refusal
-      // and the server's — resolve to this one sentence, so there is no second
-      // number to keep in step with the first.
-      ["quotaPodcast", PLAN_PODCAST_QUOTA.max],
-      ["usedThisMonth", PLAN_PODCAST_QUOTA.max],
-      ["errQuotaFree", PLAN_PACK_QUOTA.free],
-      ["quotaSolveFree", PLAN_SOLVE_QUOTA.free],
-      ["quotaSolvePlan", PLAN_SOLVE_QUOTA.pro],
-    ] as const) {
-      const claim = entry(source, key);
+    for (const key of QUOTA_SENTENCES) {
+      const claim = entry(source, leaf(key));
       assert.match(claim, /\{quota\}/, `${locale} ${key} has nowhere to put the number: ${claim}`);
-      assert.ok(
-        !says(claim, quota),
-        `${locale} ${key} states the quota as well as being given it — one of the two will rot: ${claim}`,
-      );
+      for (const allowed of ALLOWANCES) {
+        if (PROMISED[key] === allowed) continue;
+        assert.ok(
+          !says(claim, allowed),
+          `${locale} ${key} states a quota as well as being given one — one of the two will rot: ${claim}`,
+        );
+      }
     }
   }
 });
