@@ -186,6 +186,13 @@ test("the uuid shape is written down in one place", () => {
 
 test("the account deletion still checks the id it interpolates", () => {
   const del = withoutComments(readFileSync(join(ROOT, "app/api/delete-account/route.ts"), "utf8"));
-  assert.match(del, /if \(isUuid\(uid\)\) \{/);
-  assert.match(del, /\.or\(`user_id\.eq\.\$\{uid\},friend_id\.eq\.\$\{uid\}`\)/);
+  // The check is still there and is still the same one — it moved behind
+  // `eitherSide`, which calls `isUuid` and hands back a filter or nothing. That
+  // it refuses everything that isn't a user id is tests/friendship.test.ts's
+  // business; what matters here is that this route asks it rather than pasting
+  // the id into an `or()` itself, and that it does something when told no.
+  assert.match(del, /const mine = eitherSide\(uid\);/);
+  assert.match(del, /if \(!mine\) \{[^}]*console\.error\(/);
+  assert.match(del, /\.or\(mine\)/);
+  assert.doesNotMatch(del, /\.or\(`/, "the filter is written out here again");
 });

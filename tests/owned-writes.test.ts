@@ -27,10 +27,14 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { eitherSide } from "../lib/friendship";
 import { tablesNamed } from "./source-scan";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+/** Any real user id will do — what's wanted is the columns `eitherSide` names. */
+const SOME_UID = "11111111-2222-3333-4444-555555555555";
 
 /** Docblocks here quote the writes they describe. Only code counts. */
 function withoutComments(s: string) {
@@ -81,7 +85,7 @@ const SCOPED_OTHERWISE: Record<string, string> = {
   "lib/rate-limit.ts:api_usage": "refunds the row it just wrote, by returned id",
 };
 
-type Write = { file: string; table: string; op: string; chunk: string };
+type Write = { file: string; table: string; op: string; chunk: string; source: string };
 
 /**
  * Every `.update()`, `.delete()` and `.upsert()` aimed at a named table.
@@ -102,23 +106,40 @@ function writes(): Write[] {
       const end = s.indexOf(";", m.index);
       const chunk = s.slice(m.index, end === -1 ? s.length : end);
       const op = [".update(", ".delete()", ".upsert("].find((o) => chunk.includes(o));
-      if (op) found.push({ file: relative(ROOT, file), table: m[1], op, chunk });
+      if (op) found.push({ file: relative(ROOT, file), table: m[1], op, chunk, source: s });
     }
   }
   return found;
 }
 
-/** Does this chain say whose row it is — as an `eq`, or inside an `or`? */
-function namesAnOwner(chunk: string): boolean {
-  return OWNER_COLUMNS.some(
+/**
+ * Does this chain say whose row it is — as an `eq`, or inside an `or`?
+ *
+ * The `or` half has two shapes now. It used to be written out at the call site,
+ * columns and id together, so the columns were right there in the chain. The two
+ * friendship writes get their filter from `eitherSide` instead, and `.or(mine)`
+ * names no column at all — which this read as an unscoped write, correctly, on
+ * the evidence in front of it. So a filter held in a variable is resolved: the
+ * columns come from calling the function that produced it, not from a second
+ * copy of the pair written down here. A variable assigned from anything else is
+ * still no proof of anything, and still fails.
+ */
+function namesAnOwner(chunk: string, source: string): boolean {
+  if (OWNER_COLUMNS.some(
     (col) => chunk.includes(`.eq("${col}"`) || new RegExp(`\\.or\\([^)]*${col}\\.eq\\.`).test(chunk),
-  );
+  )) return true;
+  for (const m of chunk.matchAll(/\.or\((\w+)\)/g)) {
+    if (!new RegExp(`(?:const|let)\\s+${m[1]}\\s*=\\s*eitherSide\\(`).test(source)) continue;
+    const columns = eitherSide(SOME_UID)!.split(",").map((term) => term.split(".")[0]);
+    if (columns.every((col) => OWNER_COLUMNS.includes(col))) return true;
+  }
+  return false;
 }
 
 test("every write to a student's own row says which student it belongs to", () => {
   const unscoped = writes()
     .filter((w) => OWNED.has(w.table))
-    .filter((w) => !namesAnOwner(w.chunk))
+    .filter((w) => !namesAnOwner(w.chunk, w.source))
     .filter((w) => !(`${w.file}:${w.table}` in SCOPED_OTHERWISE))
     .map((w) => `${w.file} ${w.op} ${w.table}`);
   assert.deepEqual(
@@ -174,25 +195,68 @@ test("only the person a friend request was sent to can accept it", () => {
 test("either side of a friendship can end it", () => {
   const fn = body(src("app/friends/page.tsx"), "runRemoveFriend");
   // Not `.eq("user_id", …)`: that would let the sender remove and leave the
-  // recipient with a row they can see and no button that works.
-  assert.match(fn, /\.or\(`user_id\.eq\.\$\{userId\},friend_id\.eq\.\$\{userId\}`\)/, "the delete names one side or neither");
+  // recipient with a row they can see and no button that works. The filter used
+  // to be written out here; `eitherSide` is the two-sided one, and that it names
+  // both columns is tests/friendship.test.ts's first assertion.
+  assert.match(fn, /const mine = eitherSide\(userId\);/, "the filter is built somewhere else now");
+  assert.match(fn, /\.or\(mine\)/, "the delete names one side or neither");
   assert.doesNotMatch(fn, /\.eq\("user_id"/, "only the sender can end the friendship");
 });
+
+test("a filter from anywhere but eitherSide proves nothing about an owner", () => {
+  // The resolver above is the only reason `.or(mine)` counts as owner-scoped, and
+  // the tree contains exactly one shape of it — so nothing here exercises the
+  // rejection. Without this, a resolver that accepted any variable at all would
+  // report the same answer on the same two writes and the guard would go quiet:
+  // the next `.or(somethingElse)` on an owned table would read as scoped.
+  const chunk = '.from("friends").delete().eq("id", rowId).or(mine)';
+  assert.equal(namesAnOwner(chunk, "const mine = eitherSide(userId);"), true);
+  for (const source of [
+    "const mine = `user_id.eq.${userId}`;", // written out by hand again
+    "const mine = someoneElsesFilter();", // a filter, from somewhere else
+    "const other = eitherSide(userId);", // never assigned at all
+  ]) {
+    assert.equal(namesAnOwner(chunk, source), false, `${source} passed for an owner check`);
+  }
+});
+
+/**
+ * Variables reaching a filter string unchecked, in a chain that writes.
+ *
+ * The tree has none today, because nothing interpolates into an `or()` any
+ * more — tests/friendship.test.ts holds the stronger line, that an `or()`
+ * argument is a plain variable and never an expression. This stays as the
+ * write-side half of that rule, and takes its input as an argument so it can be
+ * shown a violation: a scan whose only run finds nothing is a scan that would
+ * report a regression as a pass.
+ */
+function uncheckedInFilters(files: [string, string][]): string[] {
+  const found: string[] = [];
+  for (const [rel, raw] of files) {
+    const s = withoutComments(raw);
+    for (const m of s.matchAll(/\.or\(`[^`]*\$\{(\w+)\}[^`]*`\)/g)) {
+      const chain = s.slice(Math.max(0, m.index - 400), m.index);
+      if (!/\.(delete|update|upsert)\(/.test(chain)) continue;
+      if (new RegExp(`isUuid\\(${m[1]}\\)`).test(s.slice(0, m.index))) continue;
+      found.push(`${rel}: ${m[1]} reaches a delete's filter string unchecked`);
+    }
+  }
+  return found;
+}
 
 test("an id spliced into a filter string is checked before it goes in", () => {
   // A value passed to `.eq()` is a value. A value pasted into an `or()`
   // expression is syntax, and syntax that widens the filter it sits in.
-  for (const file of SOURCES) {
-    const s = withoutComments(readFileSync(file, "utf8"));
-    for (const m of s.matchAll(/\.or\(`[^`]*\$\{(\w+)\}[^`]*`\)/g)) {
-      const chain = s.slice(Math.max(0, m.index - 400), m.index);
-      if (!/\.(delete|update|upsert)\(/.test(chain)) continue;
-      assert.match(
-        s.slice(0, m.index), new RegExp(`isUuid\\(${m[1]}\\)`),
-        `${relative(ROOT, file)}: ${m[1]} reaches a delete's filter string unchecked`,
-      );
-    }
-  }
+  assert.deepEqual(
+    uncheckedInFilters(SOURCES.map((file) => [relative(ROOT, file), readFileSync(file, "utf8")])),
+    [],
+  );
+
+  // The delete-account route as it stood, which is the line this was written
+  // for, and the same line with the check restored.
+  const bad = 'admin.from("friends").delete().or(`user_id.eq.${uid},friend_id.eq.${uid}`);';
+  assert.equal(uncheckedInFilters([["route.ts", bad]]).length, 1);
+  assert.deepEqual(uncheckedInFilters([["route.ts", `if (isUuid(uid)) { ${bad} }`]]), []);
 });
 
 test("the study screen won't save a pack without knowing who is saving it", () => {

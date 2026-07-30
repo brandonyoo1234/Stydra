@@ -24,6 +24,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { adminClient } from "@/lib/supabase-admin";
 import { fetchAllIn } from "@/lib/paged";
+import { readFriendships } from "@/lib/friendship";
 import { boardIds, tally, type FriendRow, type PackRow } from "@/lib/leaderboard";
 
 /** The page shows LoadFailed with a retry, so these carry no code to translate. */
@@ -40,18 +41,27 @@ export async function GET(req: Request) {
 
   const me = user.id;
 
-  const { data: friendRows, error: friendsError } = await admin
-    .from("friends")
-    .select("user_id, friend_id")
-    .eq("status", "accepted")
-    .or(`user_id.eq.${me},friend_id.eq.${me}`);
+  // Through readFriendships, which is where the two-sided filter and its paging
+  // both live. This read was the reason for both: it built the `or()` expression
+  // by interpolating `me` into it, and it was unpaged — so the board's
+  // membership was whatever thousand rows PostgREST felt like returning, with
+  // the rest of somebody's friends silently absent.
+  const {
+    rows: friendRows, complete: friendsComplete, error: friendsError,
+  } = await readFriendships<FriendRow>(
+    () => admin.from("friends").select("user_id, friend_id").eq("status", "accepted"),
+    me,
+  );
 
-  if (friendsError) {
-    console.error("[leaderboard] friend list read failed:", friendsError.message);
+  // A prefix of a friend list is not a shorter friend list, it is an unknown
+  // one, and there is no honest board to draw from it. The page shows LoadFailed
+  // with a retry, which is the right answer to "we couldn't read who's on this".
+  if (friendsError || !friendsComplete) {
+    console.error("[leaderboard] friend list read failed:", friendsError ?? "incomplete");
     return unavailable("friends");
   }
 
-  const ids = boardIds((friendRows ?? []) as FriendRow[], me);
+  const ids = boardIds(friendRows, me);
 
   // Paged, because PostgREST caps a select at 1000 rows and says nothing about
   // the rest. A board built on a truncated read doesn't look broken — it looks

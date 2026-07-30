@@ -121,4 +121,8 @@ test("the route takes the friend list from the token, not the caller", () => {
   assert.match(route, /requireAuth\(req\)/);
   assert.match(route, /const me = user\.id/);
   assert.doesNotMatch(route, /searchParams|req\.json\(\)/);
+  // And that `me` is the id the friend list is actually read for. Checking where
+  // the variable comes from and not where it goes leaves the middle of the chain
+  // unpinned: the board would be built for whatever else was passed instead.
+  assert.match(route, /readFriendships<FriendRow>\(\s*\(\) =>[^;]*?,\s*me,\s*\)/);
 });

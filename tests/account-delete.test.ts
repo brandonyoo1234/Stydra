@@ -31,6 +31,7 @@ import {
   sweepAvatars,
   type AvatarBucket,
 } from "../lib/avatar-store";
+import { eitherSide } from "../lib/friendship";
 import { PACK_CHILD_TABLES } from "../lib/pack-delete";
 import { block, src, tablesNamed } from "./source-scan";
 
@@ -91,7 +92,7 @@ test("the route still clears every table the list names", () => {
     const at = route.indexOf(`.from("${table}")`);
     assert.ok(at > 0, `${table} is in OTHERWISE_SCOPED but the route never touches it`);
     assert.deepEqual(
-      filtersOn(route.slice(at, route.indexOf(";", at))),
+      filtersOn(route.slice(at, route.indexOf(";", at)), route),
       columns.split(",").map((c) => c.trim()).sort(),
       `${table}: the columns the route filters on aren't the ones OTHERWISE_SCOPED records`,
     );
@@ -99,17 +100,43 @@ test("the route still clears every table the list names", () => {
 });
 
 /**
- * The columns a PostgREST chain filters on, whether named by `.eq()` or spliced
- * into an `.or()` expression. Sorted, because a set is what the caller compares.
+ * The columns a PostgREST chain filters on, whether named by `.eq()`, spliced
+ * into an `.or()` expression, or held in a variable an `or()` is given. Sorted,
+ * because a set is what the caller compares.
+ *
+ * The third case is `friends`: its filter comes from `eitherSide` now rather
+ * than being written out here, so the chain names no column and this returned
+ * nothing for it. The columns are read back off that function instead of copied
+ * into this file, which would be the third place the pair is written down.
  */
-function filtersOn(chain: string): string[] {
+function filtersOn(chain: string, source: string): string[] {
   const found = new Set<string>();
   for (const m of chain.matchAll(/\.eq\("(\w+)"/g)) found.add(m[1]);
   for (const m of chain.matchAll(/\.or\(`([^`]+)`\)/g)) {
     for (const term of m[1].split(",")) found.add(term.split(".")[0]);
   }
+  for (const m of chain.matchAll(/\.or\((\w+)\)/g)) {
+    // Only a filter this route asked `eitherSide` for. Any other variable is a
+    // filter whose columns this can't know, and reporting none is the honest
+    // answer — the caller compares sets, so it fails.
+    if (!new RegExp(`(?:const|let)\\s+${m[1]}\\s*=\\s*eitherSide\\(`).test(source)) continue;
+    for (const term of eitherSide(UID)!.split(",")) found.add(term.split(".")[0]);
+  }
   return [...found].sort();
 }
+
+test("a filter the route didn't ask eitherSide for names no columns", () => {
+  // The resolver is what makes `.or(mine)` name two columns, and the route holds
+  // one instance of it — so its rejection is never reached from the tree. A
+  // resolver that credited any variable at all would answer `["user_id",
+  // "friend_id"]` for a filter built from anything, including the hand-written
+  // template this replaced, and the comparison above would pass on a chain that
+  // no longer proves what it is read as proving.
+  const chain = '.from("friends").delete().or(mine)';
+  assert.deepEqual(filtersOn(chain, "const mine = eitherSide(uid);"), ["friend_id", "user_id"]);
+  assert.deepEqual(filtersOn(chain, "const mine = buildFriendsFilter(uid);"), []);
+  assert.deepEqual(filtersOn(chain, "const other = eitherSide(uid);"), []);
+});
 
 test("the cleanup check can say no", () => {
   // Without this, `return true` passes all three guards above: every table the

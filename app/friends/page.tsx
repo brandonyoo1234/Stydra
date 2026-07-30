@@ -11,7 +11,7 @@ import { oneRowPerUser, readProfiles } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useSingleFlight } from "@/lib/single-flight";
-import { isUuid } from "@/lib/uuid";
+import { eitherSide, readFriendships } from "@/lib/friendship";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { planFriendRequest } from "@/lib/friend-request";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
@@ -93,19 +93,23 @@ export default function FriendsPage() {
 
   async function loadFriends(uid: string) {
     // Only the four columns this page reads, like every other list read here.
-    const { data, error } = await supabase
-      .from("friends")
-      .select("id, user_id, friend_id, status")
-      .or(`user_id.eq.${uid},friend_id.eq.${uid}`);
+    // The filter and the paging are both readFriendships' — this read used to
+    // interpolate `uid` into an `or()` expression and take whatever came back,
+    // which past a thousand rows is a list with people missing from it and
+    // requests in it that nobody is ever shown. See lib/friendship.ts.
+    const { rows, complete, error } = await readFriendships<{
+      id: number; user_id: string; friend_id: string; status: string;
+    }>(() => supabase.from("friends").select("id, user_id, friend_id, status"), uid);
     // supabase-js reports failure in `error` rather than by throwing. Keep the
     // list that's on screen rather than blanking it — a stale list is closer to
-    // the truth than an empty one.
-    if (error) {
-      console.error("[friends] couldn't load the friend list:", error);
+    // the truth than an empty one. An incomplete read is the same situation:
+    // some of the rows are missing and there is no way to tell which, so the
+    // banner says so rather than the screen quietly losing a friend.
+    if (error || !complete) {
+      console.error("[friends] couldn't load the friend list:", error ?? "incomplete");
       setLoadFailed(true);
       return;
     }
-    const rows = data ?? [];
 
     // One read for everyone, not one read per friend awaited in turn. The loop
     // this replaces made the list take as many sequential round trips as you
@@ -259,10 +263,18 @@ export default function FriendsPage() {
   }
 
   async function runRemoveFriend(friendRowId: number) {
-    // Interpolated into a filter string rather than passed as a value, so it
-    // has to be a uuid before it goes anywhere near one — same guard, same
-    // reason, as the account deletion in app/api/delete-account/route.ts.
-    if (!userId || !isUuid(userId)) return;
+    if (!userId) return;
+    // Interpolated into a filter string rather than passed as a value, so the
+    // shape is checked before it goes anywhere near one — lib/friendship.ts owns
+    // that check now, and returns null rather than a filter when it fails.
+    const mine = eitherSide(userId);
+    // It used to `return` here, silently: the dead button the comment below is
+    // about, in the one state where the id itself is the problem.
+    if (!mine) {
+      console.error("[friends] can't remove a friend without a usable user id");
+      setActionError(t("friends.actionFailed"));
+      return;
+    }
     setActionError(null);
     // A DELETE that removes nothing is a success too, and the row is one both
     // people can see but only one policy may delete. Without this the button
@@ -274,7 +286,7 @@ export default function FriendsPage() {
     // adds one, so the filter reads: this row, and I am on it.
     const result = await supabase.from("friends").delete()
       .eq("id", friendRowId)
-      .or(`user_id.eq.${userId},friend_id.eq.${userId}`)
+      .or(mine)
       .select("id");
     if (wroteNothing(result)) setActionError(t("friends.actionFailed"));
     await loadFriends(userId);

@@ -3,8 +3,8 @@ import { adminClient } from "@/lib/supabase-admin";
 import { requireAuth } from "@/lib/auth-api";
 import { USER_SCOPED_TABLES } from "@/lib/account-delete";
 import { sweepAvatars } from "@/lib/avatar-store";
+import { eitherSide } from "@/lib/friendship";
 import { deletePackChildren, readOwnedPackIds } from "@/lib/pack-delete";
-import { isUuid } from "@/lib/uuid";
 
 /**
  * Permanently delete the signed-in user's account.
@@ -106,13 +106,20 @@ export async function POST(req: Request) {
   // by that column alone left every friend of a deleted account with a row
   // pointing at a user that no longer exists — a permanent ghost entry in
   // their friends list and on the leaderboard.
-  // The id is verified from the JWT, but it is interpolated into the PostgREST
-  // filter string below, so it gets checked rather than trusted.
-  if (isUuid(uid)) {
+  // The id is verified from the JWT, but it is interpolated into a PostgREST
+  // filter string, so it gets checked rather than trusted. `eitherSide` is where
+  // that check lives — it hands back the filter or nothing, and it is the same
+  // filter the leaderboard and the friends screen read this table with.
+  const mine = eitherSide(uid);
+  if (!mine) {
+    // A silent skip here is somebody's friendships surviving them, in the one
+    // log that records real cleanup failures.
+    console.error(`[delete-account] friends cleanup skipped: ${uid} is not a usable user id`);
+  } else {
     const { error: friendsError } = await admin
       .from("friends")
       .delete()
-      .or(`user_id.eq.${uid},friend_id.eq.${uid}`);
+      .or(mine);
     if (friendsError) {
       console.error(`[delete-account] friends cleanup failed for ${uid}: ${friendsError.message}`);
     }
