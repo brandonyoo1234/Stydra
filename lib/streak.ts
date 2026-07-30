@@ -23,16 +23,73 @@ import { fetchAllRows } from "@/lib/paged";
 const DUPLICATE = "23505";
 
 /**
+ * Who is already recorded as having studied today, so a review is one check and
+ * not one check a card.
+ *
+ * Every caller fires this per card rated. The insert was already once a day —
+ * the check in front of it saw to that — but the check itself went out every
+ * time, so a fifty-card review issued fifty reads of `study_sessions` in order
+ * to write one row. The first two of them raced, as well: rate two cards inside
+ * one round trip and both reads came back empty, both inserted, and the day got
+ * two rows. The unique index that would have caught that is in
+ * db/one-row-per-key.sql and has never been applied, so nothing downstream was
+ * told — `streakFromDays` survives duplicate days by ignoring them.
+ *
+ * An entry is dropped when the attempt behind it failed, because a read we
+ * didn't trust is not a day we recorded: the next card tries again.
+ */
+const onRecord = new Map<string, Promise<void>>();
+/**
+ * The day every entry in `onRecord` is about.
+ *
+ * Rolling over empties the map, which is both how studying past midnight gets
+ * its own row and why an installed app whose tab is never closed doesn't keep an
+ * entry for every day it was open.
+ */
+let recordedDay = "";
+
+/**
  * Records that the user studied today, once per day.
  *
- * Both call sites fire this and forget, so it reports rather than throws — an
+ * Every call site fires this and forgets, so it reports rather than throws — an
  * unhandled rejection mid-session would be worse than a missed streak day. It
  * used to discard both errors instead, which meant an outage lost the day with
  * nothing anywhere to say so.
+ *
+ * `today` is a seam for the clock, the same one `streakFromDays` takes. Nothing
+ * in the app passes it.
  */
-export async function logStudySession(supabase: SupabaseClient, userId: string) {
-  const today = localDateKey();
+export function logStudySession(
+  supabase: SupabaseClient,
+  userId: string,
+  today = localDateKey(),
+): Promise<void> {
+  if (today !== recordedDay) {
+    recordedDay = today;
+    onRecord.clear();
+  }
 
+  const already = onRecord.get(userId);
+  if (already) return already;
+
+  const attempt = recordStudyDay(supabase, userId, today)
+    .catch((err) => {
+      // The promise above is that this doesn't reject. supabase-js turns a
+      // dropped connection into `{ error }` rather than a throw, which is what
+      // made that true before — but a promise nobody is holding is not the place
+      // to depend on it.
+      console.error("[streak] couldn't log today's session:", err);
+      return false;
+    })
+    .then((recorded) => {
+      if (!recorded) onRecord.delete(userId);
+    });
+  onRecord.set(userId, attempt);
+  return attempt;
+}
+
+/** Whether the day ends up on record: found already there, or written now. */
+async function recordStudyDay(supabase: SupabaseClient, userId: string, today: string): Promise<boolean> {
   // A list read, not .single(): PostgREST fails .single() with PGRST116 for
   // "more than one row" as well as for "no rows", so an existing duplicate
   // read as "not logged yet" and this added a third.
@@ -42,14 +99,14 @@ export async function logStudySession(supabase: SupabaseClient, userId: string) 
     .eq("user_id", userId)
     .eq("studied_at", today);
 
-  if (existing && existing.length > 0) return;
+  if (existing && existing.length > 0) return true;
   // A read we don't trust isn't a reason to write a duplicate, and supabase-js
   // returns { data: null, error } rather than throwing — so an unchecked read
   // looked exactly like "not logged yet". A list read has no "no rows" error to
   // exempt: an empty result is data, so anything in `error` is a real failure.
   if (readErr) {
     console.error("[streak] couldn't check today's session:", readErr);
-    return;
+    return false;
   }
 
   const { error: writeErr } = await supabase.from("study_sessions").insert({
@@ -59,7 +116,9 @@ export async function logStudySession(supabase: SupabaseClient, userId: string) 
   // A duplicate means a second tab won the race — today is logged either way.
   if (writeErr && writeErr.code !== DUPLICATE) {
     console.error("[streak] couldn't log today's session:", writeErr);
+    return false;
   }
+  return true;
 }
 
 /**

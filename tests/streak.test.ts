@@ -116,6 +116,16 @@ test("month and year boundaries don't break the walk", () => {
 
 const USER = "11111111-1111-1111-1111-111111111111";
 
+/**
+ * A user id no other test in this file uses.
+ *
+ * `logStudySession` remembers who it has recorded today, which is the point of
+ * it: two tests sharing an id would share that answer, and the second one would
+ * never reach the database at all. A fresh id is a fresh student.
+ */
+let ids = 0;
+const someone = () => "22222222-2222-2222-2222-" + String(++ids).padStart(12, "0");
+
 /** The local date key `n` days back from the real now, which is what the
  *  functions below use — they take no clock. */
 function realDay(n: number): string {
@@ -282,20 +292,21 @@ test("it reads only the column it uses", async () => {
 
 test("a day already logged is not logged again", async () => {
   const { db, ops } = fakeDb({ read: { data: [{ id: 7 }] } });
-  await logStudySession(db, USER);
+  await logStudySession(db, someone());
   assert.equal(ops.filter((o) => o.insert).length, 0);
 });
 
 test("a day not yet logged is logged, under today's local date", async () => {
+  const user = someone();
   const { db, ops } = fakeDb({ read: { data: [] } });
-  await logStudySession(db, USER);
+  await logStudySession(db, user);
 
   const writes = ops.filter((o) => o.insert);
   assert.equal(writes.length, 1);
   // Local, not UTC. A student in KST rolls into a new UTC day at 09:00 their
   // time, and a UTC key would file that morning's session under yesterday —
   // which reads as a broken streak the next time they open the app.
-  assert.deepEqual(writes[0].insert, { user_id: USER, studied_at: localDateKey() });
+  assert.deepEqual(writes[0].insert, { user_id: user, studied_at: localDateKey() });
 });
 
 test("a read it doesn't trust doesn't become a write", async () => {
@@ -303,14 +314,15 @@ test("a read it doesn't trust doesn't become a write", async () => {
   // read looks exactly like "not logged yet", and writing on that guess adds a
   // second row for a day that already had one.
   const { db, ops } = fakeDb({ read: { error: { message: "network" } } });
-  await quiet(() => logStudySession(db, USER));
+  await quiet(() => logStudySession(db, someone()));
   assert.equal(ops.filter((o) => o.insert).length, 0);
 });
 
 test("the check is scoped to this user and this day", async () => {
+  const user = someone();
   const { db, ops } = fakeDb({ read: { data: [] } });
-  await logStudySession(db, USER);
-  assert.deepEqual(ops[0].eq, [["user_id", USER], ["studied_at", localDateKey()]]);
+  await logStudySession(db, user);
+  assert.deepEqual(ops[0].eq, [["user_id", user], ["studied_at", localDateKey()]]);
   // `select("id")`, not `.single()`: PostgREST answers PGRST116 for "more than
   // one row" exactly as it does for "no rows", so an existing duplicate read as
   // "not logged yet" and this added a third.
@@ -326,7 +338,7 @@ test("losing the race to a second tab is not an error", async () => {
   console.error = (...args: unknown[]) => void errors.push(args);
   try {
     const { db } = fakeDb({ read: { data: [] }, insert: { error: { code: "23505" } } });
-    await logStudySession(db, USER);
+    await logStudySession(db, someone());
   } finally {
     console.error = original;
   }
@@ -339,7 +351,7 @@ test("a write that failed for any other reason is reported", async () => {
   console.error = (...args: unknown[]) => void errors.push(args);
   try {
     const { db } = fakeDb({ read: { data: [] }, insert: { error: { code: "42501" } } });
-    await logStudySession(db, USER);
+    await logStudySession(db, someone());
   } finally {
     console.error = original;
   }
@@ -351,7 +363,80 @@ test("it doesn't throw, whatever happens", async () => {
   // no await and no catch — so a rejection here is an unhandled one, in the
   // middle of a study session.
   const { db } = fakeDb({ read: { error: { message: "x" } }, insert: { error: { code: "42501" } } });
-  await quiet(() => logStudySession(db, USER));
+  await quiet(() => logStudySession(db, someone()));
+});
+
+test("a client that throws is reported, not left as an unhandled rejection", async () => {
+  // supabase-js answers `{ error }` rather than throwing, which is what made
+  // the line above safe. It is the only thing that made it safe, and nothing
+  // here holds the promise to catch it if that ever stops being true.
+  const throwing = {
+    from() {
+      throw new Error("the client itself came apart");
+    },
+  } as unknown as SupabaseClient;
+  await quiet(() => logStudySession(throwing, someone()));
+});
+
+// ─────────────────────────────── once a day, not once a card ────────────────
+
+test("a session of ratings checks the day once, not once a card", async () => {
+  // Every caller fires this per card rated, so a fifty-card review used to
+  // issue fifty reads of `study_sessions` to write one row.
+  const user = someone();
+  const { db, ops } = fakeDb({ read: { data: [] } });
+  for (let i = 0; i < 5; i++) await logStudySession(db, user);
+
+  assert.equal(ops.filter((o) => !o.insert).length, 1, "one check for the whole session");
+  assert.equal(ops.filter((o) => o.insert).length, 1, "and the one row it was for");
+});
+
+test("two cards rated inside one round trip write one row, not two", async () => {
+  // The race the check couldn't win: both reads came back empty, both inserted,
+  // and the day got two rows. The unique index that would have caught it is in
+  // db/one-row-per-key.sql and has never been applied.
+  const user = someone();
+  const { db, ops } = fakeDb({ read: { data: [] } });
+  await Promise.all([
+    logStudySession(db, user),
+    logStudySession(db, user),
+    logStudySession(db, user),
+  ]);
+  assert.equal(ops.filter((o) => o.insert).length, 1);
+});
+
+test("a check that failed is made again on the next card", async () => {
+  // The other half of remembering: an outage must not be remembered as a day
+  // recorded, or the streak quietly loses it for the rest of the session.
+  const user = someone();
+  const failed = fakeDb({ read: { error: { message: "network" } } });
+  await quiet(() => logStudySession(failed.db, user));
+
+  const retry = fakeDb({ read: { data: [] } });
+  await logStudySession(retry.db, user);
+  assert.equal(retry.ops.filter((o) => o.insert).length, 1, "the day was never recorded");
+});
+
+test("one student's day is not another's", async () => {
+  const first = fakeDb({ read: { data: [] } });
+  await logStudySession(first.db, someone());
+
+  const second = fakeDb({ read: { data: [] } });
+  await logStudySession(second.db, someone());
+  assert.equal(second.ops.filter((o) => o.insert).length, 1,
+    "a shared browser would have skipped the second student's day");
+});
+
+test("studying past midnight is a new day, not one already recorded", async () => {
+  const user = someone();
+  const before = fakeDb({ read: { data: [] } });
+  await logStudySession(before.db, user, "2026-07-27");
+
+  const after = fakeDb({ read: { data: [] } });
+  await logStudySession(after.db, user, "2026-07-28");
+  const writes = after.ops.filter((o) => o.insert);
+  assert.equal(writes.length, 1, "the new day has to be written");
+  assert.equal(writes[0].insert?.studied_at, "2026-07-28");
 });
 
 // ================================================================ the screens
