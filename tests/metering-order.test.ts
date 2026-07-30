@@ -24,21 +24,52 @@ import { withoutComments } from "./strip-comments";
  * every nested route — so a rule stated here stopped applying to a route the
  * moment somebody put it in a subdirectory, silently, with all of these tests
  * still green.
+ *
+ * The source arrives with its comments gone, once, so every rule below reads the
+ * same text. It used to arrive raw and each rule stripped it or didn't: the
+ * position checks ran a line-anchored stripper of their own, and the `includes`
+ * filters ran none at all — which meant a `refundRateLimit(` or a
+ * `displayText(` commented out during an afternoon's debugging still satisfied
+ * the rule that asks for it. Nothing in the tree does that today; the point is
+ * that nothing would have said so.
  */
 function routes(): { name: string; src: string }[] {
   return apiRoutes().map(([rel, src]) => ({
     name: rel.slice("app/api/".length, -"/route.ts".length),
-    src,
+    src: withoutComments(src),
   }));
 }
 
 const metered = () => routes().filter((r) => r.src.includes("enforceRateLimit("));
 
-/** Position of the first match, or -1. Comments are stripped so prose about
- *  the limiter doesn't read as a call to it. */
-function at(src: string, needle: string | RegExp): number {
-  const code = src.replace(/^\s*(\/\/.*|\*.*|\/\*.*)$/gm, "");
-  return typeof needle === "string" ? code.indexOf(needle) : (code.search(needle) ?? -1);
+/** Position of the first occurrence, or -1. */
+const at = (src: string, needle: string) => src.indexOf(needle);
+
+/**
+ * Every point at which a route reads its request body.
+ *
+ * This used to be `await re(q|quest).json()` — the shape twenty of the
+ * twenty-three routes happen to use. The three it missed are the file uploads:
+ * `extract-doc`, `extract-image` and `extract-pdf` all call
+ * `await req.formData()`, all three are metered, and none of them was in this
+ * test's population at all. Not passing it — absent from it. A malformed
+ * multipart body is the likeliest thing on the whole route to fail after the
+ * attempt has been counted, and it was the one case the rule couldn't see.
+ *
+ * So the shape is `await <the request>.<anything>()`, with the request's name
+ * read out of the handler's own signature rather than assumed. Every
+ * promise-returning method on a Request is a body reader — json, text, formData,
+ * arrayBuffer, blob, bytes — so awaiting anything off it is reading the body,
+ * and a method the standard adds tomorrow needs no list updating here.
+ */
+function bodyReads(src: string): number[] {
+  const params = new Set(
+    [...src.matchAll(/export\s+async\s+function\s+(?:GET|POST|PUT|PATCH|DELETE)\(\s*(\w+)\s*:\s*(?:Next)?Request/g)]
+      .map((m) => m[1]),
+  );
+  if (!params.size) return [];
+  const reads = new RegExp(String.raw`await\s+(?:${[...params].join("|")})\.\w+\s*\(\s*\)`, "g");
+  return [...src.matchAll(reads)].map((m) => m.index);
 }
 
 /**
@@ -100,10 +131,7 @@ const SPENDS = spendingNames();
  * which imports `verifyUnsubToken` out of the same file and spends nothing.
  */
 const spending = () =>
-  routes().filter((r) => {
-    const code = withoutComments(r.src);
-    return [...SPENDS].some((n) => new RegExp(`\\b${n}\\s*\\(`).test(code));
-  });
+  routes().filter((r) => [...SPENDS].some((n) => new RegExp(`\\b${n}\\s*\\(`).test(r.src)));
 
 test("there are metered routes to check", () => {
   // Guards the whole file: a rename that made routes() return nothing would
@@ -137,7 +165,13 @@ test("every route that calls a model counts the call", () => {
     // it writes. A per-caller limiter here would be counting against Vercel.
     "cron/reminders",
   ]);
-  const free = spending()
+  const spends = spending();
+  assert.deepEqual(
+    [...exempt].filter((name) => !spends.some((r) => r.name === name)),
+    [],
+    "an exemption names a route that no longer spends — the reason it was written down is gone",
+  );
+  const free = spends
     .filter((r) => !exempt.has(r.name))
     .filter((r) => !r.src.includes("enforceRateLimit("))
     .map((r) => r.name);
@@ -154,10 +188,39 @@ test("the scan can see the nested routes too", () => {
   }
 });
 
+test("the scan finds every way a route reads its body", () => {
+  // The floor, and the three that were missing. `formData` is not a variant
+  // spelling of `json` — it is how every upload route in the app works, and the
+  // rule below had never once been applied to one.
+  const withBody = metered().filter((r) => bodyReads(r.src).length);
+  assert.ok(withBody.length >= 13, `only ${withBody.length} metered routes look like they read a body`);
+  for (const upload of ["extract-doc", "extract-image", "extract-pdf"]) {
+    const r = withBody.find((x) => x.name === upload);
+    assert.ok(r, `${upload} reads a multipart body and the scan didn't find it`);
+  }
+
+  // And each shape, including one the app doesn't use yet.
+  const sig = "export async function POST(req: Request) {\n";
+  assert.equal(bodyReads(`${sig}  const b = await req.json();\n}`).length, 1);
+  assert.equal(bodyReads(`${sig}  const f = await req.formData();\n}`).length, 1);
+  assert.equal(bodyReads(`${sig}  const b = await req.bytes();\n}`).length, 1);
+  // Two handlers, two names, both counted.
+  assert.equal(
+    bodyReads(`${sig}  await req.text();\n}\nexport async function PUT(request: Request) {\n  await request.json();\n}`).length,
+    2,
+  );
+  // Awaiting something that isn't the request is not a body read.
+  assert.equal(bodyReads(`${sig}  const s = await supabase.auth.getUser();\n}`).length, 0);
+  // Nor is reading a body off a handler that never declared one.
+  assert.equal(bodyReads("const f = async () => await req.json();").length, 0);
+});
+
 test("the body is parsed before the attempt is counted", () => {
+  // Every read, not the first: a route that reads twice has to be clear of the
+  // counter on both, and the one that isn't is the one that spends.
   const wrong = metered()
-    .filter((r) => /await re(q|quest)\.json\(\)/.test(r.src))
-    .filter((r) => at(r.src, /await re(q|quest)\.json\(\)/) > at(r.src, "enforceRateLimit("))
+    .filter((r) => bodyReads(r.src).length)
+    .filter((r) => Math.max(...bodyReads(r.src)) > at(r.src, "enforceRateLimit("))
     .map((r) => r.name);
   assert.deepEqual(wrong, [], "these count an attempt before they can read the request");
 });
@@ -188,7 +251,13 @@ test("every route that spends money upstream can hand the attempt back", () => {
     // on function time. Nothing downstream of the counter can fail expensively.
     "extract-doc",
   ]);
-  const wrong = metered()
+  const all = metered();
+  assert.deepEqual(
+    [...exempt].filter((name) => !all.some((r) => r.name === name)),
+    [],
+    "an exemption names a route that is no longer metered",
+  );
+  const wrong = all
     .filter((r) => !exempt.has(r.name))
     .filter((r) => !r.src.includes("refundRateLimit("))
     .map((r) => r.name);
