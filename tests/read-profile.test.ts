@@ -13,6 +13,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { readProfile, readProfiles, readPlan, isUsernameTaken, oneRowPerUser } from "../lib/profile";
+import { chunkIds, ID_CHUNK } from "../lib/paged";
 import { block, skipString, src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -255,6 +256,71 @@ test("a failed batch read is an error and an empty map, never a partial answer",
 
   assert.equal(rows.size, 0);
   assert.deepEqual(error, err);
+});
+
+/** A profiles table that answers each `in` list with the rows that list names. */
+function fakeBatch(rows: Row[], failOn?: (ids: string[]) => PostgrestError | null) {
+  const asked: string[][] = [];
+  const client = {
+    from: () => ({
+      select: () => ({
+        in(_col: string, vals: unknown[]) {
+          const ids = vals as string[];
+          asked.push(ids);
+          const error = failOn?.(ids) ?? null;
+          const result = {
+            data: error ? null : rows.filter((r) => ids.includes(r.user_id as string)),
+            error,
+          };
+          return { then: (res: (v: typeof result) => unknown) => Promise.resolve(result).then(res) };
+        },
+      }),
+    }),
+  } as unknown as SupabaseClient;
+  return { client, asked };
+}
+
+const manyIds = (n: number) => Array.from({ length: n }, (_, i) => `u${i}`);
+
+test("a long id list is split across requests, not named all at once", async () => {
+  // This is the read whose id list is somebody's friend list, and every id in it
+  // rides in the request URL as a 36-character UUID. Past a few hundred, the
+  // request line is longer than Supabase's proxy accepts and the answer is a 414
+  // with no rows — on the accounts with the most friends, on the two screens
+  // that are about having friends.
+  const ids = manyIds(250);
+  const { client, asked } = fakeBatch(ids.map((id) => ({ user_id: id, username: id })));
+  const { rows, error } = await readProfiles<{ user_id: string; username: string }>(
+    client, ids, "user_id, username"
+  );
+
+  assert.ok(asked.length > 1, "250 ids went out in one request");
+  assert.deepEqual(asked.map((c) => c.length), chunkIds(ids).map((c) => c.length));
+  assert.ok(asked.every((c) => c.length <= ID_CHUNK));
+  assert.deepEqual(asked.flat(), ids);
+  // And the map is the whole set, not the last chunk of it.
+  assert.equal(error, null);
+  assert.equal(rows.size, 250);
+  assert.equal(rows.get("u0")?.username, "u0");
+  assert.equal(rows.get("u249")?.username, "u249");
+});
+
+test("one failed chunk empties the map rather than answering for the rest", async () => {
+  // The partial answer is the dangerous one. Every caller now treats an error as
+  // "I don't know who these people are" and says so; a map missing a hundred
+  // entries alongside an error invites reading the part that arrived, and a
+  // missing entry renders as "No username set" next to a rank and a medal.
+  const ids = manyIds(250);
+  const err = { code: "57014", message: "statement timeout" } as PostgrestError;
+  const { client, asked } = fakeBatch(
+    ids.map((id) => ({ user_id: id, username: id })),
+    (chunk) => (chunk.includes("u150") ? err : null),
+  );
+  const { rows, error } = await readProfiles(client, ids, "user_id, username");
+
+  assert.equal(rows.size, 0);
+  assert.deepEqual(error, err);
+  assert.equal(asked.length, 2, "kept asking after a chunk failed");
 });
 
 // ── the reads that can't be keyed by id ────────────────────────────────────

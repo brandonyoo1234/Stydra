@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { adminClient } from "@/lib/supabase-admin";
-import { fetchAllRows } from "@/lib/paged";
+import { fetchAllIn } from "@/lib/paged";
 import { boardIds, tally, type FriendRow, type PackRow } from "@/lib/leaderboard";
 
 /** The page shows LoadFailed with a retry, so these carry no code to translate. */
@@ -56,8 +56,14 @@ export async function GET(req: Request) {
   // Paged, because PostgREST caps a select at 1000 rows and says nothing about
   // the rest. A board built on a truncated read doesn't look broken — it looks
   // like your friend has fewer packs than they do.
-  const { rows, complete, error } = await fetchAllRows<PackRow>(
-    () => admin.from("packs").select("user_id, flashcards").in("user_id", ids), "id",
+  //
+  // Chunked for the other cap: `.in("user_id", ids)` names every id in the
+  // request URL, and this is the one read in the app whose id list is exactly a
+  // person's friend list. A UUID costs 39 characters percent-encoded, so a few
+  // hundred friends is a request line the proxy refuses outright — a 414, on
+  // the accounts that use the social features most.
+  const { rows, complete, error } = await fetchAllIn<PackRow, string>(
+    ids, (chunk) => admin.from("packs").select("user_id, flashcards").in("user_id", chunk), "id",
   );
 
   if (error || !complete) {

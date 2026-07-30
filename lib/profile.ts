@@ -1,6 +1,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { updateOrInsert } from "@/lib/upsert";
 import { PLANS, planRank, type Plan } from "@/lib/plan";
+import { chunkIds } from "@/lib/paged";
 
 /**
  * The caller's column list, plus `plan` if it wasn't already asked for.
@@ -72,6 +73,10 @@ export async function readProfile<T extends Record<string, unknown>>(
  * `columns` must include `user_id` — that's the key. Asking for a column list
  * without it gets you an empty map, not an exception, which is the failure this
  * sentence exists to prevent.
+ *
+ * Chunked, because every id is named in the request URL and this is the read
+ * whose id list grows with how popular someone is: it is called with a friend
+ * list, a leaderboard's worth of people, and a pack's members. See ID_CHUNK.
  */
 export async function readProfiles<T extends Record<string, unknown>>(
   client: SupabaseClient,
@@ -79,19 +84,26 @@ export async function readProfiles<T extends Record<string, unknown>>(
   columns = "*"
 ): Promise<{ rows: Map<string, T>; error: PostgrestError | null }> {
   const ids = [...new Set(userIds)];
+  // `chunkIds` of nothing is no chunks, so an empty input costs no request:
   // `.in("user_id", [])` is a valid query that always matches nothing — a round
   // trip to learn what the empty input already said.
-  if (ids.length === 0) return { rows: new Map(), error: null };
-
-  const { data, error } = await client.from("profiles").select(columns).in("user_id", ids);
-  if (error) return { rows: new Map(), error };
-
   const best = new Map<string, T>();
-  for (const row of (data ?? []) as unknown as T[]) {
-    if (typeof row.user_id !== "string") continue;
-    const current = best.get(row.user_id);
-    if (!current || planRank(row.plan) > planRank(current.plan)) best.set(row.user_id, row);
+
+  for (const chunk of chunkIds(ids)) {
+    const { data, error } = await client.from("profiles").select(columns).in("user_id", chunk);
+    // The map is dropped rather than returned half-filled. Every caller now
+    // treats an error as "I don't know who these people are" and says so; a
+    // partial map alongside an error invites reading the part that arrived,
+    // and a missing entry here renders as "No username set".
+    if (error) return { rows: new Map(), error };
+
+    for (const row of (data ?? []) as unknown as T[]) {
+      if (typeof row.user_id !== "string") continue;
+      const current = best.get(row.user_id);
+      if (!current || planRank(row.plan) > planRank(current.plan)) best.set(row.user_id, row);
+    }
   }
+
   return { rows: best, error: null };
 }
 

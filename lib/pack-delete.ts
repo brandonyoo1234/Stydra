@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readPackOwner } from "@/lib/pack-members";
-import { fetchAllRows } from "@/lib/paged";
+import { chunkIds, fetchAllRows } from "@/lib/paged";
 
 /**
  * Deleting a pack.
@@ -117,9 +117,6 @@ export async function readOwnedPackIds(
   }
 }
 
-/** How many pack ids go into one `in.(...)`, which lands in the request URL. */
-const ID_CHUNK = 200;
-
 /**
  * The five child tables, for one pack or for all of an account's packs.
  *
@@ -154,13 +151,16 @@ export async function deletePackChildren(
   if (packIds.length === 0) return [];
 
   const failed = new Set<string>();
+  // `chunkIds` because an `in.()` list lands in the request URL and this one is
+  // as long as the account is old. It used to be a copy of the rule and a copy
+  // of the number, kept here and in the reminder cron and nowhere near the two
+  // reads that needed it most. The shared cap is sized for UUIDs, so it is
+  // generous for a bigint pack id — the cost of that is one more DELETE per two
+  // hundred packs, which is not a cost.
   for (const table of PACK_CHILD_TABLES) {
-    for (let i = 0; i < packIds.length; i += ID_CHUNK) {
+    for (const chunk of chunkIds(packIds)) {
       try {
-        const { error } = await db
-          .from(table)
-          .delete()
-          .in("pack_id", packIds.slice(i, i + ID_CHUNK));
+        const { error } = await db.from(table).delete().in("pack_id", chunk);
         if (error) failed.add(table);
       } catch {
         failed.add(table);

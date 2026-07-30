@@ -1,7 +1,7 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
-import { fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } from "@/lib/paged";
+import { chunkIds, fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
@@ -76,9 +76,11 @@ async function dueCounts(admin: SupabaseClient, today: string): Promise<Map<stri
  */
 async function streaksFor(admin: SupabaseClient, userIds: string[]): Promise<Map<string, number>> {
   const days = new Map<string, string[]>();
-  // Chunked so the id list can't outgrow the request URL.
-  for (let i = 0; i < userIds.length; i += 200) {
-    const chunk = userIds.slice(i, i + 200);
+  // Chunked so the id list can't outgrow the request URL. The loop and the
+  // number used to be written out here, a second copy of a rule `pack-delete`
+  // also kept privately — and 200 UUIDs is most of the request line on its own,
+  // which is why the shared cap is half that. See ID_CHUNK in lib/paged.ts.
+  for (const chunk of chunkIds(userIds)) {
     const rows = await fetchAll<{ user_id: string; studied_at: string }>(
       () => admin.from("study_sessions").select("user_id, studied_at").in("user_id", chunk), "id",
     );

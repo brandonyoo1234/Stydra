@@ -282,8 +282,11 @@ export default function Dashboard() {
         setConfetti(true);
       }
 
-      // Load packs shared with this user
-      const sharedIds = (membersRes.data ?? []).map((m: { pack_id: number }) => m.pack_id);
+      // Load packs shared with this user. De-duplicated first, the way
+      // /profile's copy of this read is, so a repeated membership row can't
+      // widen the `in` list it is asked with — the list rides in the request
+      // URL, and a pack id naming itself twice buys nothing either way.
+      const sharedIds = [...new Set((membersRes.data ?? []).map((m: { pack_id: number }) => m.pack_id))];
       if (sharedIds.length > 0) {
         const { data: sharedData, error: sharedError } = await supabase
           .from("packs")

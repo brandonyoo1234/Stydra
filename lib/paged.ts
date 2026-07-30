@@ -76,6 +76,69 @@ export async function fetchAllRows<T>(
 }
 
 /**
+ * How many ids go into one `.in(...)` filter.
+ *
+ * PostgREST takes its filters in the query string, so an `.in()` list is part of
+ * a GET request line — and a request line has a length limit that nothing in
+ * supabase-js checks or works around. A user id is a 36-character UUID and
+ * arrives percent-encoded, so it costs 39 characters in the URL: two hundred of
+ * them is most of the 8 KB that Supabase's proxy accepts, before the select
+ * list, the table name and the project host are counted. A hundred leaves room
+ * for all of it.
+ *
+ * The failure is a 414 with no rows, not a truncation, so it is at least loud —
+ * but it arrives all at once, on the accounts with the most friends, on the two
+ * screens that are about having friends. Two places in the app already knew
+ * this: `deletePackChildren` had its own copy of the constant and the reminder
+ * cron had the loop written out with "so the id list can't outgrow the request
+ * URL" above it. The leaderboard, which reads a row per friend, had neither.
+ */
+export const ID_CHUNK = 100;
+
+/** `ids` in runs of at most `size`, in order. An empty list is no chunks. */
+export function chunkIds<Id>(ids: readonly Id[], size: number = ID_CHUNK): Id[][] {
+  // A size of zero would loop forever, and this runs in a browser tab.
+  const step = Math.max(1, Math.floor(size));
+  const out: Id[][] = [];
+  for (let i = 0; i < ids.length; i += step) out.push(ids.slice(i, i + step));
+  return out;
+}
+
+/**
+ * Read every row matching any of `ids`, in chunks the URL can carry.
+ *
+ * Each chunk is paged by `fetchAllRows`, so both caps are handled at once: the
+ * one on how many ids a request can name and the one on how many rows it can
+ * answer with. An empty `ids` costs no requests at all — `.in("user_id", [])` is
+ * a valid query that always matches nothing, which is a round trip to learn what
+ * the input already said.
+ *
+ * The rows come back chunk by chunk, so they are ordered *within* a chunk and
+ * not across them. `orderBy` is the page key, exactly as in `fetchAllRows` — it
+ * is not a sort the caller can render in. A caller that needs one has to sort
+ * the result itself; both callers here reduce it to a map and a total.
+ *
+ * `complete` means the same thing it means everywhere else in this file, and
+ * matters more here: a chunk that fails leaves out every id in it, which reads
+ * as a set of people who own nothing rather than as an error.
+ */
+export async function fetchAllIn<T, Id>(
+  ids: readonly Id[],
+  build: (chunk: Id[]) => PagedQuery<T>,
+  orderBy: string,
+): Promise<{ rows: T[]; complete: boolean; error: unknown }> {
+  const rows: T[] = [];
+
+  for (const chunk of chunkIds(ids)) {
+    const page = await fetchAllRows<T>(() => build(chunk), orderBy);
+    rows.push(...page.rows);
+    if (!page.complete) return { rows, complete: false, error: page.error };
+  }
+
+  return { rows, complete: true, error: null };
+}
+
+/**
  * The same read, for an API that counts pages instead of rows.
  *
  * Supabase's auth admin takes `{ page, perPage }` and is 1-based, so it can't

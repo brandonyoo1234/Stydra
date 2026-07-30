@@ -27,6 +27,7 @@ import {
   deletePackChildren,
   readOwnedPackIds,
 } from "../lib/pack-delete";
+import { chunkIds, ID_CHUNK } from "../lib/paged";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
 const ROUTE = readFileSync(join(import.meta.dirname, "../app/api/pack/[id]/route.ts"), "utf8");
@@ -399,22 +400,32 @@ test("an account's packs are cleaned up in batches, not one enormous request", a
   // The ids land in the request URL. A student with hundreds of packs would
   // otherwise produce a URL long enough to be refused by something in the
   // middle, and the refusal would arrive as a table that "failed".
+  //
+  // Asserted against `chunkIds` rather than against a number written here. The
+  // batch size used to be this file's own constant, which is how the rule went
+  // missing from the two reads that needed it most — so the size now lives in
+  // lib/paged.ts and this test pins the split, not the number.
   const ids = packRows(250).map((r) => r.id);
   const { client, ops } = fakeDb({});
   await deletePackChildren(client, ids);
   const progress = ops.filter((o) => o.table === "card_progress");
-  assert.equal(progress.length, 2);
-  assert.deepEqual(progress.map((o) => (o.filters[0][1] as number[]).length), [200, 50]);
+  assert.ok(progress.length > 1, "250 packs went out in one request");
+  assert.deepEqual(
+    progress.map((o) => (o.filters[0][1] as number[]).length),
+    chunkIds(ids).map((c) => c.length),
+  );
+  assert.ok(progress.every((o) => (o.filters[0][1] as number[]).length <= ID_CHUNK));
   assert.deepEqual(progress.flatMap((o) => o.filters[0][1] as number[]), ids);
 });
 
 test("a batch that refused does not stop the batches after it", async () => {
-  // Giving up on the rest of card_progress because the first two hundred packs
+  // Giving up on the rest of card_progress because the first batch of packs
   // failed leaves progress rows for every pack after them, and the tally of what
   // was left behind names the table either way, so nothing looks different.
+  const ids = packRows(250).map((r) => r.id);
   const { client, ops } = fakeDb({ card_progress: [{ error: denied }] });
-  await deletePackChildren(client, packRows(250).map((r) => r.id));
-  assert.equal(ops.filter((o) => o.table === "card_progress").length, 2);
+  await deletePackChildren(client, ids);
+  assert.equal(ops.filter((o) => o.table === "card_progress").length, chunkIds(ids).length);
 });
 
 test("a table that refused on two batches is named once", async () => {

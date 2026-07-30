@@ -21,8 +21,11 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchAllPages, fetchAllRows, MAX_PAGES, PAGE_SIZE, type PagedQuery } from "../lib/paged";
-import { closeParen, skipString, sources } from "./source-scan";
+import {
+  chunkIds, fetchAllIn, fetchAllPages, fetchAllRows, ID_CHUNK, MAX_PAGES, PAGE_SIZE,
+  type PagedQuery,
+} from "../lib/paged";
+import { closeParen, skipString, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 /** A PagedQuery whose `range` is whatever a test needs it to be. */
@@ -336,6 +339,161 @@ test("both helpers stop at the same ceiling", async () => {
   assert.equal(MAX_PAGES, 200);
 });
 
+// ── the other cap: how many ids one request can name ──────────────────
+
+/** `n` fake user ids, in order. */
+const userIds = (n: number) => Array.from({ length: n }, (_, i) => `u${i}`);
+
+/**
+ * A fake table with `perId` rows per id, recording every request.
+ *
+ * `asked` grows once per *request*, not once per chunk — `fetchAllRows` builds a
+ * fresh query for every page, so a chunk big enough to page shows up more than
+ * once. That is what lets these tests tell "read the chunk" from "paged the
+ * chunk".
+ */
+function inTable(perId: number, fails?: (chunk: string[]) => unknown) {
+  const asked: string[][] = [];
+  const build = (chunk: string[]): PagedQuery<{ id: string; n: number }> => {
+    asked.push(chunk);
+    const all = chunk.flatMap((id) => Array.from({ length: perId }, (_, n) => ({ id, n })));
+    const error = fails?.(chunk) ?? null;
+    const q: PagedQuery<{ id: string; n: number }> = {
+      order: () => q,
+      range: (from, to) =>
+        Promise.resolve(error ? { data: null, error } : { data: all.slice(from, to + 1), error: null }),
+    };
+    return q;
+  };
+  return { build, asked };
+}
+
+test("an empty id list is no chunks, and costs no requests", async () => {
+  assert.deepEqual(chunkIds([]), []);
+
+  const t = inTable(1);
+  const { rows, complete, error } = await fetchAllIn<{ id: string; n: number }, string>([], t.build, "id");
+
+  // `.in("user_id", [])` is a valid query that always matches nothing, so the
+  // old shape of this read was a round trip to learn what the input said.
+  assert.deepEqual(t.asked, []);
+  assert.deepEqual(rows, []);
+  assert.equal(complete, true);
+  assert.equal(error, null);
+});
+
+test("chunking keeps every id, once, in order", () => {
+  const ids = userIds(250);
+  const chunks = chunkIds(ids);
+
+  assert.deepEqual(chunks.map((c) => c.length), [100, 100, 50]);
+  assert.deepEqual(chunks.flat(), ids);
+});
+
+test("an exact multiple doesn't end in an empty chunk", () => {
+  // The trailing empty chunk is the classic off-by-one here, and it isn't
+  // harmless: it would issue one `.in(col, [])` per call, a request whose answer
+  // is always nothing.
+  assert.deepEqual(chunkIds(userIds(200)).map((c) => c.length), [100, 100]);
+});
+
+test("a chunk size of zero doesn't hang", () => {
+  // This runs in a browser tab. `i += 0` is an infinite loop that allocates.
+  assert.deepEqual(chunkIds(["a", "b"], 0), [["a"], ["b"]]);
+  assert.deepEqual(chunkIds(["a", "b"], -5), [["a"], ["b"]]);
+  assert.deepEqual(chunkIds(["a", "b", "c"], 1.7), [["a"], ["b"], ["c"]]);
+});
+
+test("a chunk of user ids leaves room for the rest of the request line", () => {
+  // A UUID is 36 characters and rides in the query string with a separator, so
+  // 40 bytes an id is a generous per-id cost. Supabase's proxy takes about 8 KB
+  // of request line, and what's left has to hold the project host, the table
+  // name, the select list and every other filter on the query.
+  const list = ID_CHUNK * 40;
+  assert.ok(list < 8 * 1024 - 2048, `an id list of ${list} bytes leaves too little over`);
+});
+
+test("every chunk is read, and every row comes back", async () => {
+  const t = inTable(1);
+  const { rows, complete, error } = await fetchAllIn<{ id: string; n: number }, string>(
+    userIds(250), t.build, "id",
+  );
+
+  assert.deepEqual(t.asked.map((c) => c.length), [100, 100, 50]);
+  assert.equal(rows.length, 250);
+  assert.deepEqual(rows.map((r) => r.id), userIds(250));
+  assert.equal(complete, true);
+  assert.equal(error, null);
+});
+
+test("a chunk that overflows a page is paged too", async () => {
+  // Both caps at once: 100 ids is one chunk, and 11 rows each is 1100 rows —
+  // past the 1000 PostgREST will answer with and say nothing about.
+  const t = inTable(11);
+  const { rows, complete } = await fetchAllIn<{ id: string; n: number }, string>(
+    userIds(100), t.build, "id",
+  );
+
+  assert.equal(t.asked.length, 2, "the chunk was read in one request");
+  assert.equal(rows.length, 1100);
+  assert.equal(complete, true);
+});
+
+test("a chunk that fails half way keeps the half that arrived", async () => {
+  // `fetchAllRows` hands back a prefix when a page fails, and this has to pass
+  // that prefix on rather than decide a chunk is all-or-nothing: the caller is
+  // the one being told `complete: false`, and it is the one that knows whether a
+  // prefix is worth anything.
+  const built: string[][] = [];
+  const build = (chunk: string[]): PagedQuery<{ i: number }> => {
+    built.push(chunk);
+    const q: PagedQuery<{ i: number }> = {
+      order: () => q,
+      range: (from) => Promise.resolve(
+        built.length === 2
+          ? { data: null, error: { message: "gone" } }
+          : { data: Array.from({ length: PAGE_SIZE }, (_, i) => ({ i: from + i })), error: null },
+      ),
+    };
+    return q;
+  };
+
+  const { rows, complete, error } = await fetchAllIn<{ i: number }, string>(userIds(100), build, "id");
+  assert.equal(built.length, 2, "the second page was never asked for");
+  assert.equal(rows.length, PAGE_SIZE, "the page that did arrive was thrown away");
+  assert.equal(complete, false);
+  assert.deepEqual(error, { message: "gone" });
+});
+
+test("a chunk that fails says so, and stops asking", async () => {
+  const t = inTable(1, (chunk) => (chunk.includes("u150") ? { message: "boom" } : null));
+  const { rows, complete, error } = await fetchAllIn<{ id: string; n: number }, string>(
+    userIds(250), t.build, "id",
+  );
+
+  // The rows that did arrive are handed back — and `complete` is what says they
+  // are a prefix. A chunk that fails leaves out every id in it, which reads as a
+  // hundred people who own nothing rather than as an error.
+  assert.equal(rows.length, 100);
+  assert.equal(complete, false);
+  assert.deepEqual(error, { message: "boom" });
+  assert.equal(t.asked.length, 2, "kept going after a failed chunk");
+});
+
+test("the page key reaches the query, per chunk", async () => {
+  const orders: string[] = [];
+  const build = (chunk: string[]): PagedQuery<{ i: number }> => {
+    const q: PagedQuery<{ i: number }> = {
+      order(column) { orders.push(column); return q; },
+      range: () => Promise.resolve({ data: chunk.map((_, i) => ({ i })), error: null }),
+    };
+    return q;
+  };
+
+  await fetchAllIn<{ i: number }, string>(userIds(150), build, "id");
+  assert.deepEqual(orders, ["id", "id"]);
+});
+
 // ── the key the callers pick ──────────────────────────────────────────
 
 /** The depth-1 arguments of the call whose `(` sits at `open`. */
@@ -366,12 +524,16 @@ function args(code: string, open: number): string[] {
  * that only knew the helper's name would pass over the file with the most rows
  * to page through in it. Declarations are skipped — a `function fetchAll…(` is
  * where the parameter is named, not where it is chosen.
+ *
+ * `fetchAllIn` for the same reason as `fetchAll`: it takes an `orderBy` and hands
+ * it to `fetchAllRows` per chunk, so it is a paged read under a different name,
+ * and a read that moved onto it would have quietly left this guard.
  */
 function pagedReads(): [string, string][] {
   const found: [string, string][] = [];
   for (const [file, source] of sources()) {
     const code = withoutComments(source);
-    for (const m of code.matchAll(/\bfetchAll(?:Rows)?\b/g)) {
+    for (const m of code.matchAll(/\bfetchAll(?:Rows|In)?\b/g)) {
       const at = m.index;
       if (/\bfunction\s+$/.test(code.slice(Math.max(0, at - 24), at))) continue;
       // A call, optionally through explicit type arguments: `fetchAllRows<T>(`.
@@ -401,4 +563,97 @@ test("every paged read in the app pages on a primary key", () => {
   // `orderBy` is the cron's wrapper handing its own parameter through, and its
   // three callers are in this same list under their own names.
   assert.deepEqual(offenders, [], "paged on something that isn't a unique key");
+});
+
+// ── the ids the callers name in the URL ───────────────────────────────
+
+/**
+ * The columns whose values are user ids.
+ *
+ * These are the `in` lists that grow with how many people an account knows, and
+ * a user id is a 36-character UUID — two orders of magnitude more URL per id
+ * than a bigint pack id, on the only lists in the app with no ceiling on them.
+ */
+const ID_COLUMNS = ['"user_id"', '"friend_id"'];
+
+/** Every `.in(column, list)` in the source, as [where, column, list]. */
+function inFilters(files: Iterable<[string, string]>): [string, string, string][] {
+  const found: [string, string, string][] = [];
+  for (const [file, source] of files) {
+    const code = withoutComments(source);
+    for (const m of code.matchAll(/\.in\s*\(/g)) {
+      const parts = args(code, m.index + m[0].length - 1);
+      if (parts.length < 2) continue;
+      found.push([file, parts[0], parts[1]]);
+    }
+  }
+  return found;
+}
+
+/** The id lists a request can't be shown to survive: not a chunk, not a literal. */
+function unboundedIdFilters(files: Iterable<[string, string]>): string[] {
+  return inFilters(files)
+    .filter(([, column, list]) =>
+      ID_COLUMNS.includes(column) && list !== "chunk" && !list.startsWith("["))
+    .map(([file, column, list]) => `${file}: .in(${column}, ${list})`);
+}
+
+test("no read names an unbounded list of user ids in its URL", () => {
+  const found = inFilters(sources()).filter(([, column]) => ID_COLUMNS.includes(column));
+  // A number that only goes up, for the same reason as above: a scan that has
+  // stopped finding call sites passes by not looking.
+  assert.ok(found.length >= 5, `found only ${found.length} id filters`);
+
+  // `chunk` is the loop variable `chunkIds` hands out; a `[a, b]` literal is a
+  // list whose length is written down. Anything else is a list whose length is
+  // however many friends somebody has, in a GET request line that Supabase's
+  // proxy answers with a 414 — no rows, no truncation, and only for the accounts
+  // that use the social features most.
+  assert.deepEqual(unboundedIdFilters(sources()), []);
+});
+
+test("the chunking rule has one home", () => {
+  const offenders: string[] = [];
+  const handRolled: string[] = [];
+  for (const [file, source] of sources()) {
+    const code = withoutComments(source);
+    // Two copies of this rule is how it went missing from the two reads that
+    // needed it: `lib/pack-delete.ts` kept its own constant and the reminder
+    // cron kept its own loop, so neither read like something the app already
+    // knew, and `readProfiles` and the leaderboard had neither.
+    if (file !== "lib/paged.ts" && /\bID_CHUNK\s*=/.test(code)) offenders.push(file);
+    // A file that chunks by hand can still call its variable `chunk` and satisfy
+    // the scan above without going through the helper. Either name counts:
+    // `fetchAllIn` is `chunkIds` with the paging attached, and its callers name
+    // the chunk without ever naming the function that handed it to them.
+    const chunker = code.includes("chunkIds(") || code.includes("fetchAllIn");
+    if (/\.in\s*\(\s*"(?:user_id|friend_id)"\s*,\s*chunk\b/.test(code) && !chunker)
+      handRolled.push(file);
+  }
+  assert.deepEqual(offenders, [], "a second copy of the chunk size");
+  assert.deepEqual(handRolled, [], "chunked by hand instead of through chunkIds");
+});
+
+test("a membership list is de-duplicated before it becomes a URL", () => {
+  // Two screens ask `packs` which of the packs you joined are still there, and
+  // `pack_members` is free to name the same pack twice. The duplicate id buys
+  // nothing either way — it just lengthens the request line — and the two copies
+  // of this read had drifted: /profile de-duplicated, the dashboard didn't.
+  for (const rel of ["app/dashboard/page.tsx", "app/profile/page.tsx"]) {
+    const code = withoutComments(src(rel));
+    assert.match(code, /const sharedIds = \[\.\.\.new Set\(/, `${rel}: not de-duplicated`);
+  }
+});
+
+test("the id-list scan catches the read it was written for", () => {
+  // The leaderboard's pack read, before and after. Without this the scan above
+  // could be quietly satisfied by a bug in its own parsing.
+  const before = 'admin.from("packs").select("user_id, flashcards").in("user_id", ids)';
+  const after = 'admin.from("packs").select("user_id, flashcards").in("user_id", chunk)';
+
+  assert.equal(unboundedIdFilters([["before.ts", before]]).length, 1);
+  assert.deepEqual(unboundedIdFilters([["after.ts", after]]), []);
+  // A pack id is a bigint and its list is bounded by the ids it was built from,
+  // so the rule is about the UUID columns and says so.
+  assert.deepEqual(unboundedIdFilters([["packs.ts", '.in("id", sharedIds)']]), []);
 });
