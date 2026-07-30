@@ -14,6 +14,16 @@ import {
 } from "@/lib/ai-error";
 import { readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
+import { cardsFor } from "@/lib/card-context";
+
+/**
+ * How many of the student's own cards the explanation is grounded in.
+ *
+ * Ten was always the number; which ten was the bug. The system prompt tells
+ * the model to reference the actual content of their notes, and the notes it
+ * was handed were cards 1–10 of a deck the question might be nowhere near.
+ */
+const EXPLAIN_CARDS = 10;
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -38,6 +48,11 @@ export async function POST(req: Request) {
   // .slice on it regardless — so omitting it threw an uncaught 500 after the
   // explanation had already been counted against the student's monthly cap.
   const cards = coerceCards(flashcards);
+  // Chosen against what the student got wrong — the question and both
+  // answers — rather than by where they sit in the deck. See
+  // lib/card-context.ts; a question with nothing in common with any card
+  // still gets the first ten, which is what this line used to always do.
+  const context = cardsFor(`${question} ${correctAnswer} ${chosenAnswer}`, cards, EXPLAIN_CARDS);
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("quiz-explain");
@@ -65,7 +80,7 @@ Student chose: "${chosenAnswer}"
 Correct answer: "${correctAnswer}"
 
 Their study notes for context:
-${cards.slice(0, 10).map((f) => `Q: ${f.question} | A: ${f.answer}`).join("\n")}
+${context.map((f) => `Q: ${f.question} | A: ${f.answer}`).join("\n")}
 
 Briefly explain why their answer was wrong and why the correct answer is right.`,
         },

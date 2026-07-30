@@ -22,6 +22,7 @@ import { needsSession } from "@/lib/protected-routes";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { PartialAnswer } from "@/components/PartialAnswer";
+import { cardsFor, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -260,16 +261,20 @@ function renderAssistantMessage(content: string) {
 }
 
 /**
- * Mirrors the slice /api/chat applies when it builds the prompt. Kept next to
- * the callers rather than inside the route so the bytes are never uploaded in
- * the first place; the route still caps the size, since it's reachable without
- * this client.
+ * The slice of the library this turn is sent with, narrowed here so the rest is
+ * never uploaded. `/api/chat` narrows again to the same count, since the route
+ * is reachable without this client.
+ *
+ * `asked` is the message being sent, and it is the whole point: this used to
+ * take the first fifteen cards of each pack, so a question about anything a
+ * deck teaches after card fifteen was answered without a single card that
+ * could have answered it — the material never left the phone. See
+ * lib/card-context.ts.
  */
-const TUTOR_CARDS_PER_PACK = 15;
-function trimPacksForTutor(packs: Pack[]) {
+function trimPacksForTutor(packs: Pack[], asked: string) {
   return packs.map((p) => ({
     ...p,
-    flashcards: p.flashcards.slice(0, TUTOR_CARDS_PER_PACK),
+    flashcards: cardsFor(asked, p.flashcards, TUTOR_CARDS_PER_PACK),
   }));
 }
 
@@ -403,7 +408,7 @@ function useAITutor() {
         // cards per pack. Shipping the user's entire library on every single
         // turn was hundreds of KB of upload and input tokens per message, all
         // of which the server then threw away.
-        body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs), history, language: locale }),
+        body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs, text), history, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
       reply = r.ok

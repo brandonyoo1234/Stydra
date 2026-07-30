@@ -14,9 +14,7 @@ import {
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { arrayItems, displayText, objectFields, readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
-
-/** Mirrors the slice the tutor client applies before it uploads anything. */
-const TUTOR_CARDS_PER_PACK = 15;
+import { cardsFor, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
 
 /**
  * The answer is going to a speech synthesiser, not a screen.
@@ -86,7 +84,13 @@ export async function POST(req: Request) {
     .map((entry) => {
       const p = objectFields(entry);
       if (!p) return null;
-      const cards = coerceCards(p.flashcards).slice(0, TUTOR_CARDS_PER_PACK);
+      // Fifteen cards per pack, chosen against the turn the student just
+      // typed. Taking the first fifteen meant a question about anything
+      // taught later in a deck was answered with the opening of it — see
+      // lib/card-context.ts. The client narrows to the same fifteen so the
+      // rest is never uploaded; this runs again because the route is
+      // reachable without that client.
+      const cards = cardsFor(message, coerceCards(p.flashcards), TUTOR_CARDS_PER_PACK);
       const title = displayText(p.title) ?? "Untitled pack";
       return `Pack: "${title}"\n${cards
         .map((f) => `  Q: ${f.question}\n  A: ${f.answer}`)

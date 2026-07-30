@@ -1,0 +1,123 @@
+/**
+ * Which of a student's cards go in front of the model, when something was asked.
+ *
+ * Three prompts in this app are built from a deck plus a question, and all
+ * three chose the cards the same way: the first N of the array.
+ *
+ *  - The AI tutor, which is the feature Pro is sold on. The browser sent the
+ *    first 15 cards of every pack on every turn, and the route sliced 15 again
+ *    at the far end. Ask about something taught on card 40 and none of the
+ *    cards that could answer it ever left the phone — the tutor replied from
+ *    general knowledge, fluently, with fifteen cards about a different chapter
+ *    in front of it. That is the exact failure the tutor was fixed for once
+ *    already, reached from the other side: not "no material" this time, but
+ *    the wrong material, which looks identical from the student's chair.
+ *  - The quiz explanation. The whole pack is uploaded on every wrong answer
+ *    and the route explains it against cards 1–10, while its system prompt
+ *    tells the model to "reference the actual content from their notes". On a
+ *    60-card pack, question 8, about card 45, the notes it references are ten
+ *    cards the question isn't about.
+ *
+ * So: score the cards against what was asked, keep the best `limit`, and hand
+ * them back **in deck order** rather than in score order — the context reads as
+ * an excerpt of their notes, which is what the prompts call it.
+ *
+ * The scoring is term overlap weighted by how rare the term is across this
+ * deck: `log(cards / cards containing it)`. A word in every card scores zero,
+ * which is how "the", "は" and "이란" are dropped without a stopword list in
+ * ten languages — the one this app would otherwise have to maintain. A word in
+ * one card is worth the most, which is the card that question is about.
+ *
+ * Two properties are deliberate and both are tested. Nothing to rank on — an
+ * empty query, or a question sharing no term with any card — returns exactly
+ * the first `limit`, so the worst case is what shipped before rather than
+ * something new. And ties break by position, so the ranking never reorders
+ * cards it has no opinion about.
+ */
+import type { Flashcard } from "@/lib/pack-shape";
+
+/**
+ * How many cards of each pack the AI tutor is given.
+ *
+ * One copy. This was declared twice at the same value — once in the browser so
+ * the bytes are never uploaded, once in `app/api/chat/route.ts` because the
+ * route is reachable without our client — and two constants that must agree
+ * are one edit away from not agreeing.
+ */
+export const TUTOR_CARDS_PER_PACK = 15;
+
+/**
+ * Scripts written without spaces between words, where splitting on whitespace
+ * yields one term per sentence and matches nothing. Hangul is here with the
+ * kana and han ranges because Korean glues its particles on — 광합성이 and
+ * 광합성을 are the same word to a student and two terms to a tokeniser.
+ */
+const UNSPACED = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/u;
+
+/**
+ * The terms a piece of text contributes.
+ *
+ * Latin-script runs are kept whole, and only from three characters up: shorter
+ * ones are almost all grammar, and the rare real word lost that way ("pH") is
+ * one term out of a card that has others. Runs holding an unspaced script are
+ * cut into overlapping two-character shingles instead, which is the cheap
+ * standard answer and the only one that matches a Japanese question against a
+ * Japanese card at all.
+ */
+function terms(text: string): Set<string> {
+  const found = new Set<string>();
+  for (const run of text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
+    if (UNSPACED.test(run)) {
+      if (run.length < 2) found.add(run);
+      for (let i = 0; i + 2 <= run.length; i++) found.add(run.slice(i, i + 2));
+    } else if (run.length >= 3) {
+      found.add(run);
+    }
+  }
+  return found;
+}
+
+/**
+ * The `limit` cards of `cards` most likely to answer `query`, in deck order.
+ *
+ * @param query what the student asked — their tutor message, or the quiz
+ *   question they got wrong together with both answers. Empty means there is
+ *   nothing to be relevant to and the first `limit` are a sample.
+ */
+export function cardsFor<T extends Flashcard>(
+  query: string,
+  cards: T[],
+  limit: number,
+): T[] {
+  if (cards.length <= limit) return cards;
+
+  const asked = terms(query);
+  if (asked.size === 0) return cards.slice(0, limit);
+
+  // Per-card terms, computed once: the loop below reads each card's set twice
+  // over — once to count the deck, once to score it.
+  const perCard = cards.map((c) => terms(`${c.question} ${c.answer}`));
+
+  const deckFrequency = new Map<string, number>();
+  for (const card of perCard) {
+    for (const term of card) {
+      if (asked.has(term)) deckFrequency.set(term, (deckFrequency.get(term) ?? 0) + 1);
+    }
+  }
+
+  const ranked = cards.map((_, at) => {
+    let score = 0;
+    for (const term of perCard[at]) {
+      const seen = asked.has(term) ? deckFrequency.get(term) : undefined;
+      // A term in every card gives log(1) = 0: it says nothing about which card.
+      if (seen) score += Math.log(cards.length / seen);
+    }
+    return { at, score };
+  });
+
+  return ranked
+    .sort((a, b) => b.score - a.score || a.at - b.at)
+    .slice(0, limit)
+    .sort((a, b) => a.at - b.at)
+    .map((r) => cards[r.at]);
+}
