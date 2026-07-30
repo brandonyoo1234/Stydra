@@ -585,6 +585,8 @@ const zh: Dictionary = {
     aiEmpty: "AI 没有返回内容。请再试一次 — 通常第二次就可以。",
     packTruncated:
       "材料太多，无法生成一个学习包。试试更短的一段 — 一次一章或一节课效果最好。",
+    answerTruncated:
+      "回答还没写完就被截断了。再试一次，或者把主题缩小一些。",
     proRequired: "这是 Pro 功能。升级后即可解锁。",
     maxRequired: "这是 Max 功能。升级后即可解锁。",
     fileTooLarge: "“{name}”太大了。请把文件控制在 {limit} MB 以内。",

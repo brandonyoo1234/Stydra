@@ -12,7 +12,7 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
-import { displayText, objectFields } from "@/lib/model-json";
+import { readDeepDive } from "@/lib/deepdive-answer";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -86,33 +86,26 @@ Return ONLY the article in this exact JSON format, nothing else:
     return aiUpstreamFailure("deepdive", response);
   }
 
-  const data = await response.json();
-  const text = displayText(data.content?.[0]?.text);
-  if (!text) {
+  // Whatever comes out of here is what the client saves to the `deepdives`
+  // table and renders from then on, so every way of not having an article is
+  // answered rather than forwarded. See lib/deepdive-answer.ts.
+  const answer = readDeepDive(await response.json(), `Deep dive: ${title}`);
+  if (!answer.ok) {
+    // Nothing to keep in any of the three cases — half an article isn't one —
+    // so the month's count goes back before anything else.
     await refundRateLimit(user.id, "deepdive");
+    if (answer.reason === "truncated") {
+      console.error("[deepdive] the article hit max_tokens before it closed");
+      return NextResponse.json(
+        { error: "The article was cut off before it finished.", code: "answer_truncated" },
+        { status: 502 },
+      );
+    }
+    if (answer.reason === "unreadable") {
+      console.error("[deepdive] nothing readable came out of the JSON the model wrote");
+    }
     return aiEmptyResponse("deepdive");
   }
 
-  // The client saves whatever comes back to the deepdives table and renders it.
-  // `JSON.parse` output used to be forwarded wholesale, so a `content` that
-  // arrived as an object was written to the database and then crashed the
-  // article view — on every visit, not just the first.
-  const fallbackTitle = `Deep dive: ${title}`;
-  try {
-    const clean = text.replace(/```json|```/g, "").trim();
-    const parsed = objectFields(JSON.parse(clean));
-    const content = displayText(parsed?.content);
-    if (content) {
-      return NextResponse.json({
-        title: displayText(parsed?.title) ?? fallbackTitle,
-        content,
-      });
-    }
-  } catch {
-    // Not JSON. The prose below is still the article the student paid for.
-  }
-
-  // The model wrote the piece but not the wrapper. `text` is a string that
-  // passed the empty check above, so it's readable as-is.
-  return NextResponse.json({ title: fallbackTitle, content: text });
+  return NextResponse.json({ title: answer.title, content: answer.content });
 }

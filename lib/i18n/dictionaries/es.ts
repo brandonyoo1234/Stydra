@@ -605,6 +605,8 @@ const es: Dictionary = {
     aiEmpty: "La IA no ha devuelto nada. Prueba otra vez — normalmente funciona al segundo intento.",
     packTruncated:
       "Había demasiado material para convertirlo en un pack. Prueba con una sección más corta — un capítulo o una clase cada vez funciona mejor.",
+    answerTruncated:
+      "La respuesta se cortó antes de terminar. Inténtalo de nuevo, o acota el tema para que quepa.",
     proRequired: "Eso es una función Pro. Mejora tu plan para desbloquearla.",
     maxRequired: "Eso es una función Max. Mejora tu plan para desbloquearla.",
     fileTooLarge: "«{name}» es demasiado grande. Que los archivos no pasen de {limit} MB.",

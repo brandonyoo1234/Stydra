@@ -9,6 +9,7 @@
  */
 
 import { anthropicFetch, AI_VISION_DEADLINE_MS, AI_MODEL } from "./ai-error";
+import { arrayItems, hitCeiling, objectFields } from "./model-json";
 
 // The Anthropic API rejects images over 5MB base64-encoded. Base64 inflates by
 // ~4/3, so cap the raw bytes below that with room to spare.
@@ -60,10 +61,9 @@ function isTextBlock(b: unknown): b is { type: "text"; text: string } {
  * to reach it would mostly be testing the stub.
  */
 export function readTranscription(data: unknown): Transcription {
-  const body = data as { content?: unknown; stop_reason?: unknown } | null | undefined;
-  const blocks = Array.isArray(body?.content) ? body.content : [];
+  const blocks = arrayItems(objectFields(data)?.content);
   const text = blocks.filter(isTextBlock).map((b) => b.text).join("\n").trim();
-  return { text, truncated: body?.stop_reason === "max_tokens" };
+  return { text, truncated: hitCeiling(data) };
 }
 
 async function transcribe(block: Block, maxTokens: number): Promise<Transcription> {

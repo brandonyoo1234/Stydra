@@ -683,6 +683,8 @@ const ko: Dictionary = {
     aiEmpty: "AI가 빈 응답을 돌려줬습니다. 한 번 더 시도해 보세요 — 대개 두 번째에는 됩니다.",
     packTruncated:
       "팩으로 만들기에는 자료가 너무 많았습니다. 더 짧은 부분으로 시도해 보세요 — 한 번에 한 챕터나 한 강의가 가장 좋습니다.",
+    answerTruncated:
+      "답변이 끝나기 전에 잘렸습니다. 다시 시도하거나 주제를 좁혀 보세요.",
     proRequired: "Pro 전용 기능입니다. 업그레이드하면 사용할 수 있습니다.",
     maxRequired: "Max 전용 기능입니다. 업그레이드하면 사용할 수 있습니다.",
     fileTooLarge: "“{name}”이(가) 너무 큽니다. 파일은 {limit} MB 미만으로 유지해 주세요.",

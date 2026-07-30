@@ -405,6 +405,9 @@ const SENT_VARS: Record<string, string[]> = {
   // student's input is in characters, so a figure here would be a figure they
   // can't act on. "A chapter at a time" is the actionable version.
   pack_truncated: [],
+  // /api/deepdive, for the same stop on a route whose answer is prose. No
+  // numbers for the same reason.
+  answer_truncated: [],
   ai_timeout: [],
   server_error: [],
   // /api/try — the public demo. Only the per-visitor cap names a number.

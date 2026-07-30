@@ -114,6 +114,11 @@ const CODE_KEYS: Record<string, string> = {
   // did, the answer just didn't fit, and shorter source material is a thing the
   // student can actually do about it.
   pack_truncated: "errors.packTruncated",
+  // 502 — the same ceiling, hit by a route that answers in prose rather than in
+  // objects. Separate from the one above because there is no half a pack to
+  // keep here: an article or a reply that stops mid-sentence is worth nothing,
+  // so the request is refunded and this is the whole answer.
+  answer_truncated: "errors.answerTruncated",
   // 504 — the model never answered inside the route's deadline. Shares the
   // transport timeout string, because from the student's side it is the same
   // event: it took too long, and a smaller input is the thing to change.

@@ -605,6 +605,8 @@ const fr: Dictionary = {
     aiEmpty: "L'IA n'a rien renvoyé. Réessaie — ça marche généralement au deuxième essai.",
     packTruncated:
       "Il y avait trop de matière pour en faire un pack. Essaie une section plus courte — un chapitre ou un cours à la fois, c'est ce qui marche le mieux.",
+    answerTruncated:
+      "La réponse a été coupée avant d'être terminée. Réessaie, ou réduis le sujet pour qu'il tienne.",
     proRequired: "C'est une fonctionnalité Pro. Passe à Pro pour la débloquer.",
     maxRequired: "C'est une fonctionnalité Max. Passe à Max pour la débloquer.",
     fileTooLarge: "« {name} » est trop volumineux. Garde les fichiers sous {limit} MB.",

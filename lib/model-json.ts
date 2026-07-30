@@ -35,3 +35,20 @@ export function objectFields(value: unknown): Record<string, unknown> | null {
 export function arrayItems(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
+
+/**
+ * Did the model stop because it ran out of room rather than out of answer?
+ *
+ * The failure this exists to catch is the quietest one the API has. Nothing
+ * about the response says it is unfinished — the status is 200, `content` is
+ * there, and what's in it reads like a whole answer right up to the word it
+ * stops on. Only `stop_reason` distinguishes "the model finished" from "the
+ * model was cut off", and a route that doesn't read it hands a student half a
+ * transcription, half an article, or half a pack, and charges them for it.
+ *
+ * Takes the whole response body or a streamed `message_delta`'s `delta`, since
+ * the field sits at the top of both.
+ */
+export function hitCeiling(value: unknown): boolean {
+  return objectFields(value)?.stop_reason === "max_tokens";
+}

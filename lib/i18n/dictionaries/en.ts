@@ -725,6 +725,8 @@ const en = {
     // upload.noticeTruncated, which is the half-a-pack case: that one is saved.
     packTruncated:
       "There was too much material to turn into a pack. Try a shorter section — a chapter or a lecture at a time works best.",
+    answerTruncated:
+      "The answer was cut off before it finished. Try again, or narrow the topic so it fits.",
     proRequired: "That’s a Pro feature. Upgrade to unlock it.",
     maxRequired: "That’s a Max feature. Upgrade to unlock it.",
     fileTooLarge: "“{name}” is too large. Keep files under {limit} MB.",

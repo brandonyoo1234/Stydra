@@ -19,7 +19,7 @@ import {
 } from "@/lib/ai-error";
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
 import { readWithStallDeadline } from "@/lib/fetch-deadline";
-import { displayText } from "@/lib/model-json";
+import { displayText, hitCeiling } from "@/lib/model-json";
 import { TRUNCATED_LINE, TRUNCATED_T } from "@/lib/pack-stream";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
@@ -200,13 +200,13 @@ export async function POST(request: Request) {
           // anything. An empty stream is a failure they can see, and one we
           // shouldn't have billed.
           let emitted = false;
-          // Why the model stopped. `max_tokens` means the pack is short because
-          // it ran out of room, and it says so here and nowhere else: the
-          // request succeeds, the last line simply never finishes. The client's
+          // Whether the pack is short because the model ran out of room. The
+          // stream says so here and nowhere else: the request succeeds, the
+          // last line simply never finishes. The client's
           // brace scanner drops that unterminated line on flush and saves what
           // arrived as a finished pack — short, silent, and one monthly
           // generation spent.
-          let stopReason: unknown = null;
+          let ceiling = false;
           try {
             for (;;) {
               // A provider that goes quiet after handing over its headers is the
@@ -232,8 +232,8 @@ export async function POST(request: Request) {
                   ) {
                     controller.enqueue(encoder.encode(evt.delta.text));
                     emitted = true;
-                  } else if (evt.type === "message_delta" && evt.delta?.stop_reason) {
-                    stopReason = evt.delta.stop_reason;
+                  } else if (evt.type === "message_delta" && hitCeiling(evt.delta)) {
+                    ceiling = true;
                   }
                 } catch {
                   // ignore non-JSON keepalive lines
@@ -249,7 +249,7 @@ export async function POST(request: Request) {
             // the buffer rescanned, and the announcement is found on that pass.
             // tests/pack-truncated.test.ts holds that against the shapes a real
             // cut-off pack ends in.
-            if (stopReason === "max_tokens") {
+            if (ceiling) {
               controller.enqueue(encoder.encode(TRUNCATED_LINE));
             }
             controller.close();
@@ -287,7 +287,7 @@ export async function POST(request: Request) {
     // `server_error` — "something went wrong", for a request that worked and
     // whose only problem is that the answer didn't fit. Refunded, because
     // unlike the streaming path there is no partial pack to keep.
-    if (data?.stop_reason === "max_tokens") {
+    if (hitCeiling(data)) {
       console.error("[generate] answer hit max_tokens before it closed");
       await refundRateLimit(user.id, "generate");
       return Response.json(
