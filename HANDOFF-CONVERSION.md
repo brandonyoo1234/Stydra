@@ -1,13 +1,13 @@
 # Handoff: what's waiting on you
 
-**Updated 2026-07-29.**
+**Updated 2026-07-31.**
 
-Everything is committed on `feat/conversion-funnel` — **231 commits ahead of
-`main`** (`git rev-list --count main..HEAD`), 366 files, and none of it is in production. `main` is still at
+Everything is committed on `feat/conversion-funnel` — **289 commits ahead of
+`main`** (`git rev-list --count main..HEAD`), 415 files, and none of it is in production. `main` is still at
 `739c9c8 Add Hindi, Chinese and Japanese`, which is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (1571 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (2,065 tests), and
 `npm run build` compiling all 55 static pages.
 
 ## Do these in this order
@@ -1101,6 +1101,41 @@ table without the service key. Add `SUPABASE_SERVICE_ROLE_KEY` to `.env.local`
 
 ---
 
+## A decision that is yours: which model builds the packs
+
+Not a bug, and nothing is waiting on it. It's a line about money, so I didn't
+touch it.
+
+Until now the model name was written out thirteen times, once in the body of each
+call to Anthropic. Both names now live in one place,
+[lib/ai-error.ts](lib/ai-error.ts):
+
+- `AI_MODEL` — `claude-haiku-4-5-20251001`, used by twelve of the thirteen calls:
+  the tutor, the quiz, grading, the deep dive, the podcast, the photo solver, the
+  study plan, the free demo, the reminder emails and the vision transcription.
+  Current, cheap, right for all of it.
+- `AI_GENERATE_MODEL` — `claude-sonnet-4-6`, used by exactly one route,
+  [app/api/generate](app/api/generate/route.ts): building a whole study pack out
+  of a student's own material. This is the most expensive call the app makes and
+  the only one that has to be.
+
+**`claude-sonnet-4-6` is a previous generation.** `claude-sonnet-5` is the current
+one, and pack quality is the thing students judge the product on — it is the
+first thing they see and the whole basis of "better than TurboLearn". Moving to it
+is now a one-word edit on line 60 of `lib/ai-error.ts`, and nothing else changes.
+
+I left it alone because changing which model spends your money isn't a call I
+should make quietly. Two things worth knowing before you decide: it will cost more
+per pack, and it's the one route with a 120-second deadline already, so a slower
+model is the one place a timeout could start to matter. If you switch it, generate
+one pack from a long PDF and watch it finish.
+
+`tests/ai-model.test.ts` names `/api/generate` as the only route allowed on the
+strong model, so a future feature can't reach for it by being copied from the pack
+generator — the second one has to be declared on purpose.
+
+---
+
 ## Not in this checklist, on purpose
 
 These are the growth moves that need *you*, not code — I left them alone as you
@@ -1115,12 +1150,13 @@ asked:
 
 ---
 
-## Translations — all 9 locales complete
+## Translations — all 10 locales complete
 
-The new copy in the `growth`, `uploads` and `live` namespaces is now translated in
-every locale (si, es, fr, pt, de, hi, zh, ja), not just falling back to English. A
-parity check confirms 824/824 keys present in each, with `{n}`/`{count}`
-placeholders intact.
+Every string in the app is translated in every locale (si, es, fr, pt, de, hi, zh,
+ja, ko), not just falling back to English. Korean was added last and is the tenth.
+A parity check confirms 1,288/1,288 keys present in each, with `{n}`/`{count}`
+placeholders intact — and it runs in `npm test`, so a key added to English in one
+locale and forgotten in the other nine fails the build rather than shipping.
 
 `/vs/turbolearn` is deliberately still English-only — it targets English search
 intent, so translating it would work against the page's one job.
