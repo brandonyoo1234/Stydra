@@ -55,9 +55,15 @@ export default function PodcastPage() {
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
-  const [podcastsUsed, setPodcastsUsed] = useState(0);
+  // Null until a count comes back, not 0. A 0 is a claim — "nothing used this
+  // month" — and this screen made it in the window between the plan landing
+  // and the count doing, which is one round trip long and long enough to
+  // paint. A Max subscriber with six recaps behind them saw "0 of 7 used" and
+  // every pack offered, then watched the number jump. Wrong in the direction
+  // that costs the student the work.
+  const [podcastsUsed, setPodcastsUsed] = useState<number | null>(null);
   /** Nothing left this month — the gate, the colour and the disabled state. */
-  const spent = podcastsUsed >= RECAP_QUOTA;
+  const spent = podcastsUsed !== null && podcastsUsed >= RECAP_QUOTA;
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
   const [script, setScript] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -211,7 +217,7 @@ export default function PodcastPage() {
     // student isn't charged a round trip to be told no. Same key and same
     // number as `quota_podcast` resolves to, so both routes to this sentence
     // read the same.
-    if (podcastsUsed >= RECAP_QUOTA) {
+    if (spent) {
       setError(t("errors.quotaPodcast", { quota: RECAP_QUOTA }));
       return;
     }
@@ -245,7 +251,10 @@ export default function PodcastPage() {
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       const data = r.data;
       setScript(data.script);
-      setPodcastsUsed((prev) => prev + 1);
+      // Still null means the count never came back, and a recap on top of a
+      // number we don't have is a number we still don't have. One more than
+      // nothing is not one.
+      setPodcastsUsed((prev) => (prev === null ? null : prev + 1));
       speak(data.script);
     } catch (err) {
       console.error("[podcast] script request failed:", err);
@@ -327,7 +336,7 @@ export default function PodcastPage() {
                 <p className="text-sm font-medium" style={{ color: S.accent }}>
                   {t("podcast.choosePack")}
                 </p>
-                <UsageMeter used={podcastsUsed} quota={RECAP_QUOTA} />
+                {podcastsUsed !== null && <UsageMeter used={podcastsUsed} quota={RECAP_QUOTA} />}
               </div>
 
               {spent && (

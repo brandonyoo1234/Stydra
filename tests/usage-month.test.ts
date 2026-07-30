@@ -27,7 +27,7 @@ import { readdirSync } from "node:fs";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { monthStartIso, countThisMonth } from "../lib/usage-month";
 import { LOCALES } from "../lib/i18n/config";
-import { sources, src } from "./source-scan";
+import { closeParen, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const HOME = "lib/usage-month.ts";
@@ -261,13 +261,45 @@ test("no screen counts the month for itself", () => {
 
 // ── one meter ───────────────────────────────────────────────────────────────
 
+const METER = "components/UsageMeter.tsx";
+
+/**
+ * Every screen that draws a usage meter, found by the fact that it draws one.
+ *
+ * This was a written list of two, and the app has three such screens. The
+ * missing one was /podcast, whose count was a plain `useState(0)` — so between
+ * the plan landing and the count doing, it painted "0 of 7 used" from a number
+ * nobody had taken, which is the exact thing the rule below forbids, in the
+ * file the rule below was not looking at. Setting its meter to a literal `0`
+ * left this file 20/20 green.
+ *
+ * A screen that renders the component is, by construction, a screen that draws
+ * a count. That is the property; the list was a guess at who had it.
+ */
+function meterScreens(): string[] {
+  return sources()
+    .filter(([rel]) => rel !== METER)
+    .filter(([, code]) => /<UsageMeter\b/.test(withoutComments(code)))
+    .map(([rel]) => rel)
+    .sort();
+}
+
+/**
+ * The names /upload, /solve and /podcast have had a meter under since it
+ * shipped. The scan above may find more than this and should; it may never
+ * find fewer. A derived population has the opposite failure of a written one —
+ * it shrinks in silence when its last source is rewritten, and an empty
+ * population passes every assertion below it.
+ */
+const METERED_BEFORE = ["app/podcast/page.tsx", "app/solve/page.tsx", "app/upload/page.tsx"];
+
+test("no screen has quietly stopped being found by the meter scan", () => {
+  const gone = METERED_BEFORE.filter((rel) => !meterScreens().includes(rel));
+  assert.deepEqual(gone, [], "this screen draws no meter any more — or the scan stopped seeing it");
+});
+
 test("the server and the screens share the window, by importing it", () => {
-  for (const rel of [
-    "lib/rate-limit.ts",
-    "app/upload/page.tsx",
-    "app/solve/page.tsx",
-    "app/podcast/page.tsx",
-  ]) {
+  for (const rel of ["lib/rate-limit.ts", ...meterScreens()]) {
     assert.match(
       withoutComments(src(rel)),
       /from "@\/lib\/usage-month"/,
@@ -276,36 +308,64 @@ test("the server and the screens share the window, by importing it", () => {
   }
 });
 
-test("the three metered screens draw the same meter", () => {
+test("the metered screens draw the same meter", () => {
   // Three screens, one component. The bar, the amber warning before the wall
   // and the red at it are a judgement about how a limit should be introduced,
   // and it should not be made three times.
-  for (const rel of ["app/upload/page.tsx", "app/solve/page.tsx", "app/podcast/page.tsx"]) {
-    assert.match(withoutComments(src(rel)), /<UsageMeter\b/, `${rel} has no usage meter`);
-  }
   const drawers = sources()
     .filter(([, code]) => /t\(\s*"common\.usedThisMonth"/.test(withoutComments(code)))
     .map(([rel]) => rel);
-  assert.deepEqual(drawers, ["components/UsageMeter.tsx"]);
+  assert.deepEqual(drawers, [METER]);
 });
 
+/**
+ * The state a screen's `used=` prop is drawn from — `used={usage.used}` gives
+ * `usage`, `used={podcastsUsed}` gives itself.
+ *
+ * The root rather than the whole expression, because that is what `useState`
+ * names, and the initialiser is the thing worth reading.
+ */
+function usedFrom(code: string): string[] {
+  return [...code.matchAll(/<UsageMeter\b[^>]*?\bused=\{\s*([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
+}
+
 test("no meter is drawn from a count nobody could take", () => {
-  // `usage` is null until a count comes back, and the render is guarded on it.
-  // The alternative — a meter defaulting to 0 — reads as "nothing used" and is
-  // wrong in the direction that costs the student the work.
-  for (const rel of ["app/upload/page.tsx", "app/solve/page.tsx"]) {
+  // The count is null until one comes back. The alternative — a number
+  // defaulting to 0 — reads as "nothing used", and is wrong in the direction
+  // that costs the student the work: they are shown a full allowance and
+  // offered every button, and the number jumps under them a round trip later.
+  //
+  // Checking the initialiser is enough, and the render gate needs no rule of
+  // its own: `UsageMeter` takes `used: number`, so a nullable count that is
+  // not gated does not compile. The type checker is the second half of this.
+  const offenders: string[] = [];
+  for (const rel of meterScreens()) {
     const s = withoutComments(src(rel));
-    assert.match(s, /useState<\{ used: number; quota: number \} \| null>\(null\)/, rel);
-    assert.match(s, /\{usage && \(/, `${rel} draws a meter without checking it has one`);
+    const names = usedFrom(s);
+    assert.ok(names.length > 0, `${rel} renders a meter this scan can't read the count of`);
+    for (const name of names) {
+      const decl = new RegExp(`\\b(?:const|let)\\s*\\[\\s*${name}\\s*,[^\\]]*\\]\\s*=\\s*useState`).exec(s);
+      if (!decl) {
+        offenders.push(`${rel} — ${name} is not state, so nothing says when it was counted`);
+        continue;
+      }
+      // Walked rather than matched to the next `;`: the type argument of the
+      // shape /upload and /solve use has a semicolon inside it.
+      const open = s.indexOf("(", decl.index + decl[0].length);
+      const init = s.slice(open + 1, closeParen(s, open) - 1).trim();
+      if (init !== "null") offenders.push(`${rel} — ${name} starts at ${init || "nothing"}, not null`);
+    }
   }
+  assert.deepEqual(offenders, []);
 });
 
 test("an unlimited plan is given no bar to fill", () => {
   // "1 of ∞" is noise, and a bar that never moves invents a ceiling a Pro
-  // subscriber has paid not to have.
-  for (const rel of ["app/upload/page.tsx", "app/solve/page.tsx"]) {
-    assert.match(withoutComments(src(rel)), /if \(!isFinite\(quota\)\) return;/, rel);
-  }
+  // subscriber has paid not to have. Asserted on the component rather than on
+  // its callers: it was a per-caller rule, two of the three callers had it,
+  // and the third — whose quota is a constant today — is one repackaging away
+  // from needing it. PLAN_PACK_QUOTA has already made that move for packs.
+  assert.match(withoutComments(src(METER)), /if \(!isFinite\(quota\)\) return null;/);
 });
 
 // ── the sentence ────────────────────────────────────────────────────────────

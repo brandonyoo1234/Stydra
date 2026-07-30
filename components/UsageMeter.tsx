@@ -15,6 +15,12 @@ import { useI18n } from "@/app/language-provider";
  *
  * Shown only when the quota is finite. "1 of ∞" is noise, and an unlimited
  * plan drawing a bar that never fills invents a ceiling the plan doesn't have.
+ * That sentence was true of two of the three screens: /upload and /solve read
+ * a plan-dependent quota and return before counting when it is infinite, and
+ * /podcast — whose quota is a constant today — had nothing. So the rule lived
+ * in its callers, which is one place per caller and none for the next one.
+ * It lives here now. The callers keep their early return, which is worth
+ * something else: it saves a query nobody will read.
  *
  * The bar is `aria-hidden`: it is the sentence beside it, redrawn. A screen
  * reader that announced both would read the same fact twice, once as a number
@@ -31,6 +37,9 @@ export default function UsageMeter({
   label?: string;
 }) {
   const { t } = useI18n();
+  // Before the hooks-free early return: `useI18n` above is the only hook here,
+  // so this one is unconditional and the rule below is not.
+  if (!isFinite(quota)) return null;
   const spent = used >= quota;
   // Amber before the wall, not at it. A student who sees the last one coming
   // can decide what to spend it on; one who doesn't just hits a refusal.
