@@ -38,8 +38,14 @@ export default function LeaderboardPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function loadBoard() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       // Signed out is the gate's job; a failed read is this screen's. Returning
       // here with `loading` still true left the board spinning for good.
       if (!userData.user) {
@@ -61,6 +67,7 @@ export default function LeaderboardPage() {
       const board = await readApi<{ standings?: Standing[] }>(
         await fetchWithDeadline("/api/leaderboard", { headers: await getAuthHeaders() })
       );
+      if (!alive) return;
 
       if (!board.ok || !board.data.standings) {
         console.error("[leaderboard] couldn't load the standings:", board.ok ? "no standings" : board.error);
@@ -78,6 +85,7 @@ export default function LeaderboardPage() {
       const { rows: profiles, error: profilesError } = await readProfiles<{ user_id: string; username?: string; avatar_url?: string }>(
         supabase, standings.map((s) => s.userId), "user_id, username, avatar_url"
       );
+      if (!alive) return;
 
       // Checked for the same reason the standings above are. This board is a
       // list of people, and the fallback for a name it hasn't got is "No
@@ -118,9 +126,11 @@ export default function LeaderboardPage() {
     // as long as the student was willing to wait. See tests/loader-crash.test.ts.
     loadBoard().catch((err) => {
       console.error("[leaderboard] couldn't load the standings:", err);
+      if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
     });
+    return () => { alive = false; };
   }, [reloadKey]);
 
   const getRankEmoji = (rank: number) => {

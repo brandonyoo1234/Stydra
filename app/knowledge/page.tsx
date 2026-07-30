@@ -59,8 +59,14 @@ export default function KnowledgePage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function load() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       // Being signed out is handled once, globally, by the gate in
       // app/loading-wrapper.tsx. A session read that *failed* is not that, and
       // this used to return with `loading` still true — leaving the screen on
@@ -79,6 +85,7 @@ export default function KnowledgePage() {
         .from("packs").select("id, title, created_at, flashcards")
         .eq("user_id", userData.user.id)
         .order("created_at", { ascending: false });
+      if (!alive) return;
       // supabase-js reports failure in `error` rather than by throwing, so an
       // unchecked read is indistinguishable from an empty library.
       if (error) {
@@ -99,9 +106,11 @@ export default function KnowledgePage() {
     // nothing to press. See tests/loader-crash.test.ts.
     load().catch((e) => {
       console.error("[knowledge] couldn't load the packs:", e);
+      if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
     });
+    return () => { alive = false; };
   }, [reloadKey]);
 
   const level = levelStanding(xp);

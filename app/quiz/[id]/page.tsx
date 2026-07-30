@@ -65,6 +65,11 @@ function QuizScreen({ id }: { id: string }) {
   const studyLogged = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function loadPack() {
       // Not a pack id, so not a quiz. Asking Postgres anyway gets 22P02, which
       // isReadFailure reads as our outage — so this screen offered Retry over a
@@ -83,6 +88,7 @@ function QuizScreen({ id }: { id: string }) {
         // screen that used to be the only thing logging it.
         supabase.auth.getUser(),
       ]);
+      if (!alive) return;
       setUserId(userData.user?.id ?? null);
       // PGRST116 is "no rows", which is a real answer. Anything else is us —
       // a dropped connection, a timeout — and this screen used to render
@@ -101,9 +107,11 @@ function QuizScreen({ id }: { id: string }) {
     // nothing to press. See tests/loader-crash.test.ts.
     loadPack().catch((e) => {
       console.error("[quiz] couldn't load the pack:", e);
+      if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
     });
+    return () => { alive = false; };
   }, [packId, reloadKey]);
 
   // One at a time — see lib/single-flight.ts. `generating` disables the start

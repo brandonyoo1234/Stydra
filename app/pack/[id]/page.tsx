@@ -772,6 +772,11 @@ function PackScreen({ id }: { id: string }) {
 
   // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function loadPack() {
       let mine = false;
       // Dev-only design preview: /pack/1?mock renders the sample pack with no
@@ -790,6 +795,7 @@ function PackScreen({ id }: { id: string }) {
         // effect — the one that fetches the pack from the database — re-run
         // every time a student changes language.
         const mock = await demoPack(localeFromSearch(window.location.search) ?? DEFAULT_LOCALE);
+        if (!alive) return;
         setPack({
           id: packId ?? 0, title: mock.title, user_id: "mock", share_id: null,
           study_guide: mock.study_guide, key_concepts: mock.key_concepts,
@@ -837,6 +843,7 @@ function PackScreen({ id }: { id: string }) {
         .select("id, title, study_guide, key_concepts, flashcards, share_id, user_id")
         .eq("id", packId)
         .single();
+      if (!alive) return;
       // PGRST116 is "no rows" — the pack really is gone, and "not found" is
       // the honest answer. Every other error is ours: a timeout, a dropped
       // connection, RLS. Reporting those as "Pack not found" on the one screen
@@ -859,6 +866,7 @@ function PackScreen({ id }: { id: string }) {
       }
 
       const { data: userData } = await supabase.auth.getUser();
+      if (!alive) return;
       if (userData.user) {
         setUserId(userData.user.id);
         // Only for a pack that is actually here. This fired on every mount,
@@ -885,6 +893,7 @@ function PackScreen({ id }: { id: string }) {
           // plan both vanished from the pack whose date was actually set.
           supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", packId),
         ]);
+        if (!alive) return;
 
         // `card_progress.ease` is a text column with no constraint on it, so
         // this read hands back a bare string no matter how carefully the write
@@ -905,6 +914,7 @@ function PackScreen({ id }: { id: string }) {
       // invite panel is built on, and nothing above the fold waits on it.
       if (mine) {
         const list = await fetchMembers(packId);
+        if (!alive) return;
         if (list) setMembers(list);
       }
     }
@@ -913,9 +923,11 @@ function PackScreen({ id }: { id: string }) {
     // nothing to press. See tests/loader-crash.test.ts.
     loadPack().catch((e) => {
       console.error("[pack] couldn't load the pack:", e);
+      if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
     });
+    return () => { alive = false; };
   }, [packId, reloadKey]);
 
   // ── Rate card ───────────────────────────────────────────────────

@@ -313,9 +313,15 @@ function useAITutor() {
   const { speak } = speech;
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function loadPacks() {
       const supabase = await loadSupabase();
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       // Signed out means no tutor at all, and the gate has already sent them
       // to /auth. A session read that *failed* is the failure #101 was about:
       // the tutor came up with an empty pack list and answered anyway, knowing
@@ -341,6 +347,7 @@ function useAITutor() {
       // at "free" — so the tutor these packs feed isn't reachable anyway.
       if ((await readPlan(supabase, userData.user.id)) === "free") return;
       const { data, error } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
+      if (!alive) return;
       // supabase-js reports a failed read in `error` rather than by throwing,
       // so this used to leave `packs` empty and say nothing at all.
       if (error) {
@@ -356,8 +363,10 @@ function useAITutor() {
     // nothing to press. See tests/loader-crash.test.ts.
     loadPacks().catch((e) => {
       console.error("[tutor] couldn't load the packs:", e);
+      if (!alive) return;
       setPacksFailed(true);
     });
+    return () => { alive = false; };
   }, [packsKey]);
 
   async function runSendMessageText(text: string) {

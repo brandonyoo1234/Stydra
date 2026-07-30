@@ -51,8 +51,14 @@ export default function FriendsPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function load() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       // Signed out is the gate's job; a failed read is this screen's. Returning
       // here with `loading` still true left the screen spinning for good.
       if (!userData.user) {
@@ -65,7 +71,8 @@ export default function FriendsPage() {
       }
       setUserId(userData.user.id);
 
-      await loadFriends(userData.user.id);
+      await loadFriends(userData.user.id, () => alive);
+      if (!alive) return;
       setLoading(false);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
@@ -73,9 +80,11 @@ export default function FriendsPage() {
     // nothing to press. See tests/loader-crash.test.ts.
     load().catch((e) => {
       console.error("[friends] couldn't load your friends:", e);
+      if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
     });
+    return () => { alive = false; };
   }, [reloadKey]);
 
   /**
@@ -91,7 +100,14 @@ export default function FriendsPage() {
     setReloadKey((k) => k + 1);
   }
 
-  async function loadFriends(uid: string) {
+  /**
+   * `alive` is how the loader above disowns a run Retry replaced — the setters
+   * are in here, so a guard confined to the effect body would not have stopped
+   * the abandoned attempt writing its failure over the new one's success. The
+   * four action handlers below call this with no predicate: their runs are
+   * started by a click and there is no later run to be stale against.
+   */
+  async function loadFriends(uid: string, alive: () => boolean = () => true) {
     // Only the four columns this page reads, like every other list read here.
     // The filter and the paging are both readFriendships' — this read used to
     // interpolate `uid` into an `or()` expression and take whatever came back,
@@ -100,6 +116,7 @@ export default function FriendsPage() {
     const { rows, complete, error } = await readFriendships<{
       id: number; user_id: string; friend_id: string; status: string;
     }>(() => supabase.from("friends").select("id, user_id, friend_id, status"), uid);
+    if (!alive()) return;
     // supabase-js reports failure in `error` rather than by throwing. Keep the
     // list that's on screen rather than blanking it — a stale list is closer to
     // the truth than an empty one. An incomplete read is the same situation:
@@ -119,6 +136,7 @@ export default function FriendsPage() {
     const { rows: profiles, error: profilesError } = await readProfiles<{
       user_id: string; username?: string; avatar_url?: string;
     }>(supabase, otherIds, "user_id, username, avatar_url");
+    if (!alive()) return;
 
     // The names are half of this list and all of the requests tab: the fallback
     // for a name it hasn't got is "No username set", so a dropped read used to

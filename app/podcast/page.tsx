@@ -113,8 +113,14 @@ export default function PodcastPage() {
   }, []);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function load() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       // Signed out is the gate's job. A session read that *failed* is not that,
       // and it left `plan` null — the PlanUnknown branch below, whose loading
       // text then ran forever. Same flag as a failed plan read: we couldn't
@@ -133,6 +139,7 @@ export default function PodcastPage() {
       // could come off whichever row PostgREST happened to return first.
       const { row: profile, error: profileError } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
         supabase, userData.user.id, "plan, customer_portal_url");
+      if (!alive) return;
       // A null row with a null error is a real account with no profile yet, and
       // that is a free account. An error is not: this screen is behind the Max
       // wall, and the wall it would put in front of a Max subscriber sells Max.
@@ -147,6 +154,7 @@ export default function PodcastPage() {
       // server would allow; a browser-local month didn't either, for one day
       // out of every thirty.
       const { used, error: usageError } = await countThisMonth(supabase, userData.user.id, "podcast");
+      if (!alive) return;
       if (usageError) {
         console.error("[podcast] couldn't read this month's usage:", usageError);
         setLoadFailed(true);
@@ -161,6 +169,7 @@ export default function PodcastPage() {
         .select("id, title, study_guide, key_concepts, flashcards")
         .eq("user_id", userData.user.id)
         .order("created_at", { ascending: false });
+      if (!alive) return;
       if (packsError) {
         console.error("[podcast] couldn't load the packs:", packsError);
         setLoadFailed(true);
@@ -184,8 +193,10 @@ export default function PodcastPage() {
     // nothing to press. See tests/loader-crash.test.ts.
     load().catch((e) => {
       console.error("[podcast] couldn't load the packs:", e);
+      if (!alive) return;
       setLoadFailed(true);
     });
+    return () => { alive = false; };
   }, [reloadKey]);
 
   /**

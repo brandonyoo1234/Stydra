@@ -73,8 +73,14 @@ export default function DeepDivePage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function load() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       // Signed out is handled once, globally, by the gate in app/loading-wrapper
       // .tsx — this route is in PROTECTED_ROUTES and gets sent to /auth. A
       // session read that *failed* is not that, and it left `plan` null, which
@@ -96,6 +102,7 @@ export default function DeepDivePage() {
       // as free shows a subscriber the wall for what they already bought,
       // with a live checkout button on it. Stay unknown and offer a retry.
       const userPlan = await readPlan(supabase, userData.user.id);
+      if (!alive) return;
       setPlanFailed(userPlan === null);
       if (userPlan === null) return;
       setPlan(userPlan);
@@ -111,6 +118,7 @@ export default function DeepDivePage() {
       const { data: divesData, error: divesError } = await supabase.from("deepdives")
         .select("id, title, content, pack_id")
         .eq("user_id", userData.user.id).order("created_at", { ascending: false });
+      if (!alive) return;
 
       // supabase-js reports failure in `error` rather than by throwing, so both
       // of these read as an empty result when they had in fact failed.
@@ -146,9 +154,11 @@ export default function DeepDivePage() {
     // nothing to press. See tests/loader-crash.test.ts.
     load().catch((e) => {
       console.error("[deepdive] couldn't load the library:", e);
+      if (!alive) return;
       setLoadFailed(true);
       setLoadingPacks(false);
     });
+    return () => { alive = false; };
   }, [reloadKey]);
 
   /**

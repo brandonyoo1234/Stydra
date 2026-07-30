@@ -66,8 +66,14 @@ export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function load() {
       const { data: userData } = await supabase.auth.getUser();
+      if (!alive) return;
       if (!userData.user) { router.replace("/auth"); return; }
       setUserId(userData.user.id);
       setEmail(userData.user.email ?? "");
@@ -79,6 +85,7 @@ export default function SettingsPage() {
         customer_portal_url?: string | null;
         reminders_enabled?: boolean | null;
       }>(supabase, userData.user.id);
+      if (!alive) return;
       // The error used to be dropped here. `plan` starts at "free", so a read
       // that failed showed a subscriber the free tier with two live checkout
       // buttons under it and no way to manage the subscription they have — the
@@ -108,9 +115,11 @@ export default function SettingsPage() {
     // nothing to press. See tests/loader-crash.test.ts.
     load().catch((e) => {
       console.error("[settings] couldn't load your settings:", e);
+      if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
     });
+    return () => { alive = false; };
     // `router` is a stable identity in the App Router, so listing it keeps this
     // a mount-only load while satisfying the exhaustive-deps check.
   }, [router, reloadKey]);

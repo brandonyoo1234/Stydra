@@ -49,6 +49,11 @@ export default function ReviewPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function load() {
       if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
           new URLSearchParams(window.location.search).has("mock")) {
@@ -58,6 +63,7 @@ export default function ReviewPage() {
       }
 
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       // The spinner did clear here, but on a failed session read the screen
       // then said the queue was empty — a done-for-today message on an outage.
       // Signed out is the gate's job and still says nothing.
@@ -86,6 +92,7 @@ export default function ReviewPage() {
             .eq("user_id", userData.user.id), "id",
         ),
       ]);
+      if (!alive) return;
 
       // supabase-js reports a dropped connection in `error`, not by throwing,
       // so an unchecked failure arrives here as an empty queue and this screen
@@ -107,9 +114,11 @@ export default function ReviewPage() {
     // nothing to press. See tests/loader-crash.test.ts.
     load().catch((e) => {
       console.error("[review] couldn't load today's queue:", e);
+      if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
     });
+    return () => { alive = false; };
   }, [reloadKey]);
 
   if (loading) {

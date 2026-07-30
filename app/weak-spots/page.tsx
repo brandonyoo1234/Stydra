@@ -36,8 +36,14 @@ export default function WeakSpotsPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function load() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       // The spinner did clear here, but on a failed session read the screen
       // then said the student has no weak spots — congratulating them on an
       // outage. Signed out is the gate's job and still says nothing.
@@ -60,6 +66,7 @@ export default function WeakSpotsPage() {
             .eq("ease", "hard"), "id",
         ),
       ]);
+      if (!alive) return;
 
       // A failed read is an empty queue, and an empty queue here reads as
       // "no weak spots" — congratulating a student for having fixed nothing,
@@ -97,9 +104,11 @@ export default function WeakSpotsPage() {
     // nothing to press. See tests/loader-crash.test.ts.
     load().catch((e) => {
       console.error("[weak-spots] couldn't load the journal:", e);
+      if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
     });
+    return () => { alive = false; };
   }, [reloadKey]);
 
   if (loading) {

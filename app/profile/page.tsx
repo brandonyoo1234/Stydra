@@ -61,8 +61,14 @@ export default function ProfilePage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function load() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       // Signed out is the gate's job; a failed read is this screen's. Returning
       // here with `loading` still true left the screen spinning for good.
       if (!userData.user) {
@@ -97,6 +103,7 @@ export default function ProfilePage() {
         plan?: string | null;
         customer_portal_url?: string | null;
       }>(supabase, uid, "username, avatar_url, plan, customer_portal_url");
+      if (!alive) return;
 
       // supabase-js reports failure in `error` rather than by throwing, so this
       // reads as "no profile row" — and a subscriber gets shown the Free badge
@@ -122,6 +129,7 @@ export default function ProfilePage() {
       // cards inside them, and — since the mastery count below is per card and
       // therefore per deck — the id to group those cards by.
       const { data: packsData, error: packsError } = await supabase.from("packs").select("id, flashcards").eq("user_id", uid);
+      if (!alive) return;
       if (packsError) {
         console.error("[profile] couldn't load the packs:", packsError);
         setLoadFailed(true);
@@ -137,7 +145,9 @@ export default function ProfilePage() {
       // `null` when the read failed, and it stays null rather than becoming a
       // zero. This screen is where a student comes to look at what they have
       // built; the one thing it must not do is tell them it is gone.
-      setStreak(await getStreak(supabase, uid));
+      const streak = await getStreak(supabase, uid);
+      if (!alive) return;
+      setStreak(streak);
 
       // Mastery + collaboration for achievements.
       //
@@ -173,6 +183,7 @@ export default function ProfilePage() {
           supabase.from("pack_members").select("pack_id").eq("user_id", uid), "id",
         ),
       ]);
+      if (!alive) return;
 
       // `ease` is the server's word for it — the filter above — so the rows
       // carry it back rather than being selected with it. One entry per card,
@@ -200,6 +211,7 @@ export default function ProfilePage() {
         (chunk) => supabase.from("packs").select("id").in("id", chunk),
         "id",
       );
+      if (!alive) return;
       setSharedJoined(joinedRes.rows.length);
 
       // A badge is permanent once it unlocks, so a truncated or failed read
@@ -219,9 +231,11 @@ export default function ProfilePage() {
     // nothing to press. See tests/loader-crash.test.ts.
     load().catch((e) => {
       console.error("[profile] couldn't load your profile:", e);
+      if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
     });
+    return () => { alive = false; };
   }, [reloadKey]);
 
   /**

@@ -327,18 +327,26 @@ function VoiceTutorInner() {
 
   // Auth + data load
   useEffect(() => {
+    // Retry starts a second load without cancelling the first, so the attempt
+    // the student gave up on can land afterwards and write its own failure over
+    // a screen that has already loaded. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     supabase.auth.getUser().then(async ({ data }) => {
+      if (!alive) return;
       if (!data.user) { router.replace("/auth"); return; }
       setUserId(data.user.id);
       // Null is "the read failed", not "this account is free" — see the state
       // above. The pitch this screen shows a free account is the wrong answer
       // for a subscriber, and it has no retry on it.
       const p = await readPlan(supabase, data.user.id);
+      if (!alive) return;
       setPlanFailed(p === null);
       if (p === null) return;
       setPlan(p);
       if (p === "free") return;
       const { data: packsData, error: packsError } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", data.user.id).order("created_at", { ascending: false });
+      if (!alive) return;
       // supabase-js reports failure in `error` rather than by throwing, so this
       // used to leave the subject menu showing "No packs yet" — and the tutor
       // then answered with no idea what the student is studying.
@@ -357,8 +365,10 @@ function VoiceTutorInner() {
       // surface here that offers a retry, and "we couldn't check" is what
       // actually happened.
       console.error("[voice-tutor] session lookup failed:", e);
+      if (!alive) return;
       setPlanFailed(true);
     });
+    return () => { alive = false; };
   }, [router, planKey]);
 
   // The transcript is the conversation minus the turns the student didn't make.

@@ -84,12 +84,18 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Two share links in a row reuse this component rather than remounting it,
+    // so the first one's request can land after the second's and put one pack's
+    // cards under the other's heading. Nothing this run read reaches the screen
+    // once the run has been replaced. See tests/stale-effect.test.ts.
+    let alive = true;
     async function load() {
       setLoadError(false);
       try {
         // Packs are owner-only under RLS, so shared reads go through the API,
         // which returns the full pack to any signed-in user.
         const headers = await getAuthHeaders();
+        if (!alive) return;
         // A first guess, from the same session read that decides what we
         // send. Both arms below correct it from what the route actually
         // answered — a token can be present and expired, and the route is the
@@ -97,6 +103,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         setSignedIn(Boolean(headers.Authorization));
         const res = await fetchWithDeadline(`/api/share/${share_id}`, { headers });
         const r = await readApi<{ pack?: Pack; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
+        if (!alive) return;
         if (r.ok && r.data.pack) {
           const p = r.data.pack;
           // The route only hands the pack over to a verified user, so this is
@@ -120,6 +127,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         // else — 5xx, an HTML gateway error, an unparseable 200 — is us.
         else if (!r.ok && r.status !== 404) setLoadError(true);
       } catch {
+        if (!alive) return;
         setLoadError(true);
       }
       setLoading(false);
@@ -128,9 +136,11 @@ export default function SharePackView({ share_id }: { share_id: string }) {
     // satisfies has no exceptions on purpose — see tests/loader-crash.test.ts.
     load().catch((e) => {
       console.error("[share] couldn't load the pack:", e);
+      if (!alive) return;
       setLoadError(true);
       setLoading(false);
     });
+    return () => { alive = false; };
   }, [share_id]);
 
   /**
