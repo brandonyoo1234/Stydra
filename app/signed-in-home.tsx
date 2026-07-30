@@ -76,7 +76,15 @@ export default function SignedInHome({
 }) {
   const { t, locale } = useI18n();
   const [ready, setReady] = useState(false);
-  const [plan, setPlan] = useState<Plan>("free");
+  // `null` is "we asked and the read failed", not "still loading" — nothing
+  // renders until `ready`. The distinction is the whole point: `readProfile`
+  // answers a null row with a null error for an account that genuinely has no
+  // profile row, and that account is free. A dropped connection is not, and
+  // defaulting it to free is how this screen came to show a Max subscriber the
+  // Free badge, a banner selling them Pro, and locks on the three features they
+  // pay for — /settings and /podcast already draw this line, with comments
+  // saying so, and this is the screen every signed-in visit starts on.
+  const [plan, setPlan] = useState<Plan | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
@@ -132,15 +140,20 @@ export default function SignedInHome({
         ]);
         if (!alive) return;
 
-        setPlan((profileRes.row?.plan as Plan) ?? "free");
-        setPortalUrl(profileRes.row?.customer_portal_url ?? null);
-        const uname: string = profileRes.row?.username || "";
-        setUsername(uname ? uname.charAt(0).toUpperCase() + uname.slice(1) : "");
+        // Left null on a failure, so the plan-shaped chrome below stands down
+        // rather than guessing. `usePlanRefresh` fills it in on the next tab
+        // switch without this screen having to ask again.
+        if (!profileRes.error) {
+          setPlan((profileRes.row?.plan as Plan) ?? "free");
+          setPortalUrl(profileRes.row?.customer_portal_url ?? null);
+          const uname: string = profileRes.row?.username || "";
+          setUsername(uname ? uname.charAt(0).toUpperCase() + uname.slice(1) : "");
+        }
 
         // supabase-js reports a dropped read in `error` rather than by
         // throwing, so an unchecked failure arrives as zero packs and zero
         // cards due — which this screen states as fact. See the hero below.
-        setLoadFailed(!!packsRes.error || !progressRes.complete || !sessionsRes.complete);
+        setLoadFailed(!!profileRes.error || !!packsRes.error || !progressRes.complete || !sessionsRes.complete);
 
         const packs = packsRes.data ?? [];
         setPacksCount(packs.length);
@@ -213,6 +226,12 @@ export default function SignedInHome({
 
   function canAccess(access: string) {
     if (access === "free") return true;
+    // Unknown reads as open. The paywall these cards draw is decoration — the
+    // routes behind them check the plan on the server (see the walls on
+    // /deepdive and /podcast) — so a wrong guess here either sends a free
+    // student to a screen that turns them away, or padlocks three features in
+    // front of the person paying for them. Only one of those is worth risking.
+    if (!plan) return true;
     if (access === "pro") return plan === "pro" || plan === "max";
     if (access === "max") return plan === "max";
     return false;
@@ -245,10 +264,12 @@ export default function SignedInHome({
           <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
         </div>
         <div className="flex items-center gap-3">
-          <div className="hidden sm:block rounded-full px-3 py-1 text-xs font-medium"
-            style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-            {plan === "free" ? t("common.free") : plan === "pro" ? "Pro" : "Max"}
-          </div>
+          {plan && (
+            <div className="hidden sm:block rounded-full px-3 py-1 text-xs font-medium"
+              style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
+              {plan === "free" ? t("common.free") : plan === "pro" ? "Pro" : "Max"}
+            </div>
+          )}
           <Link href="/profile" className="hidden sm:block btn-ghost rounded-full px-4 py-2 text-sm font-medium"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.profile")}</Link>
           <LanguageSelector />
@@ -406,7 +427,7 @@ export default function SignedInHome({
         </div>
 
         {/* Contextual upgrade nudge — engaged free users only, dismissible */}
-        <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} />
+        {plan && <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} />}
 
         </div>{/* end left column */}
 

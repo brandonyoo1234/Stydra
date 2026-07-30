@@ -170,6 +170,62 @@ test("the shell doesn't take the tutor away from a subscriber whose read failed"
   assert.match(s, /const p = await readPlan\(supabase, user\.id\);\s*\n\s*if \(p\) setPlan\(p\);/);
 });
 
+// ── the screen every signed-in visit starts on ─────────────────────────────
+
+/**
+ * /home isn't walled — its body renders for everybody — so it was never in the
+ * table above, and it read `?? "free"` for longer than any of them. One dropped
+ * request drew a Max subscriber the Free badge, an upgrade nudge, a banner
+ * selling them Pro with two live checkout buttons on it, and padlocks on the
+ * three features they were paying for. No banner said anything had failed,
+ * because the failure had been dropped: `setLoadFailed` covered the packs, the
+ * progress and the sessions, and not the profile.
+ *
+ * `usePlanRefresh` doesn't rescue this one. It re-reads on a tab switch, and
+ * only once its own timestamp is stale — and that timestamp is set at mount.
+ */
+test("the home screen holds a plan it couldn't read as unknown, not as free", () => {
+  const s = withoutComments(src("app/signed-in-home.tsx"));
+  assert.match(
+    s, /const \[plan, setPlan\] = useState<Plan \| null>\(null\)/,
+    "a plan that starts at a value shows that value's chrome before the read lands",
+  );
+  // `?? "free"` is the right reading of the row and the wrong reading of the
+  // error, so it stays — behind the check that tells the two apart.
+  assert.match(
+    s, /if \(!profileRes\.error\) \{\s*\n\s*setPlan\(/,
+    "the plan is written in from a read whose failure was dropped",
+  );
+  assert.match(
+    s, /setLoadFailed\([^)]*profileRes\.error/,
+    "the student is never told the read that decides their plan failed",
+  );
+});
+
+test("an unknown plan opens the feature cards rather than padlocking them", () => {
+  // The padlocks here are decoration: /deepdive and /podcast check the plan on
+  // the server. Guessing open costs a free student one screen that turns them
+  // away; guessing shut costs a subscriber the three features they pay for.
+  const s = withoutComments(src("app/signed-in-home.tsx"));
+  assert.match(
+    s, /function canAccess\(access: string\) \{[^}]*if \(!plan\) return true;/,
+    "an unresolved plan decides the padlocks",
+  );
+});
+
+test("nothing on the home screen reads an unknown plan as a plan it isn't", () => {
+  const s = withoutComments(src("app/signed-in-home.tsx"));
+  // `null !== "pro"` is true, so a negated comparison quietly answers "not
+  // that plan" for a plan nobody could read — the same defect spelled
+  // backwards, and the reason the walls in the table above are ordered.
+  assert.doesNotMatch(s, /\bplan\s*!==\s*"/, "a negated plan comparison decides something here");
+  // The two pieces of plan-shaped chrome that aren't a comparison stand down
+  // rather than guess. The banner and the on-Pro line already do, by being
+  // positive comparisons that a null fails.
+  assert.match(s, /\{plan && \(/, "the nav badge names a plan the screen may not know");
+  assert.match(s, /\{plan && <UpgradeNudge/, "the upgrade nudge is offered before the plan is known");
+});
+
 // ── stubs ──────────────────────────────────────────────────────────────────
 
 const BOOM = { message: "network", code: "08006", details: "", hint: "" } as PostgrestError;

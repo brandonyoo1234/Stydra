@@ -13,7 +13,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { readProfile, readProfiles, readPlan, isUsernameTaken, oneRowPerUser } from "../lib/profile";
-import { src, sources } from "./source-scan";
+import { block, skipString, src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 type Row = Record<string, unknown>;
@@ -371,4 +371,206 @@ test("the screen that shows a subscription reads the row the same way the paywal
   const page = withoutComments(src("app/profile/page.tsx"));
   assert.match(page, /readProfile</, "the profile screen reads profiles by hand again");
   assert.doesNotMatch(page, /order\("created_at"/, "the profile screen is back to whichever row is oldest");
+});
+
+// ── a read that failed is not a fact ───────────────────────────────────────
+
+/**
+ * Both readers answer with an `error` beside the row, and telling the two
+ * apart is the whole reason they do. A null row with a null error is an
+ * account that genuinely has no profile row yet. A null row with an error is a
+ * question nobody answered — and rendering the first as an answer to the
+ * second is how a screen states a guess as a fact.
+ *
+ * The two guesses this app had. `?? "free"` on the screen every signed-in
+ * visit starts on: one dropped request drew a Max subscriber the Free badge,
+ * an upgrade nudge, a banner selling them Pro with two live checkout buttons
+ * on it, and padlocks on the three features they were paying for — with no
+ * banner anywhere saying anything had failed, because the failure had been
+ * dropped on the floor. And `?? null` for a username on the leaderboard, the
+ * friends list and the members panel, where the fallback for a name we haven't
+ * got is "no username set": a failed read drew a column of identical anonymous
+ * rows, one of them wearing the "You" badge, under medals and ranks that were
+ * perfectly real.
+ *
+ * Eight callers take the error and four drop it. The four each had a comment
+ * saying why, which is a convention rather than a guard, so the callers are
+ * counted out of the tree instead: the census below pins what this rule can
+ * see, and the exemptions pin what it lets through. A thirteenth caller cannot
+ * join either set by being new.
+ */
+const TAKES_THE_ERROR = [
+  "app/friends/page.tsx",
+  "app/leaderboard/page.tsx",
+  "app/podcast/page.tsx",
+  "app/profile/page.tsx",
+  "app/settings/page.tsx",
+  "app/signed-in-home.tsx",
+  "app/solve/page.tsx",
+  "lib/pack-members.ts",
+];
+
+const MAY_DROP_IT: Record<string, string> = {
+  "app/language-provider.tsx":
+    "falls back to the locale storage or the browser already chose — the same one an account that never set a language gets.",
+  "app/dashboard/page.tsx":
+    "the greeting falls back to the email local-part, which is what a student who never set a username already sees.",
+  "app/onboarding/page.tsx":
+    "a name it can't read is treated as not yet set, which leaves the student on the form they are already on.",
+  "app/claim/page.tsx":
+    "the same fall-through, to onboarding, which reads the profile again itself.",
+};
+
+/**
+ * Whether each profile read in a file takes its error, in the order they are
+ * written. Two shapes to follow.
+ *
+ * `const { row, error: profileError } = await readProfile(…)` names it at the
+ * call, and a name that is bound here is a name that is used: an unused one is
+ * a lint error and the lint baseline is zero.
+ *
+ * Inside a `Promise.all` there is no name at the call at all — it is
+ * positional — so it is counted out of the array literal the call sits in, one
+ * top-level comma per element already passed, and then looked for as
+ * `<name>.error`.
+ */
+function profileReadsTakingTheError(code: string): boolean[] {
+  const out: boolean[] = [];
+  for (const m of code.matchAll(/\breadProfiles?\s*[<(]/g)) {
+    const bind = code.slice(code.lastIndexOf("const ", m.index), m.index);
+
+    const direct = bind.match(/^const \{([^}]*)\} = await $/);
+    if (direct) {
+      out.push(direct[1].split(",").some((field) => /^error\b/.test(field.trim())));
+      continue;
+    }
+
+    const spread = bind.match(/^const \[([^\]]*)\] = await Promise\.all\(\[([\s\S]*)$/);
+    // Anything else — a bare call, a read handed straight to something — is
+    // reported as dropping it, so it lands in the census and gets looked at.
+    if (!spread) { out.push(false); continue; }
+
+    const names = spread[1].split(",").map((s) => s.trim());
+    const before = spread[2];
+    let depth = 0;
+    let index = 0;
+    for (let i = 0; i < before.length; i++) {
+      const c = before[i];
+      if (c === '"' || c === "'" || c === "`") { i = skipString(before, i); continue; }
+      if ("([{".includes(c)) depth++;
+      else if (")]}".includes(c)) depth--;
+      // A type argument is a bracket too. `fetchAllRows<Omit<Row, "ease">>(…)`
+      // sits in one of these arrays, and its comma belongs to the type, not to
+      // the array — miscount it and the name that comes back is a sibling
+      // read's. Opened by a `<` written against an identifier, which is what
+      // separates it from a comparison; closed by a `>` that isn't the tail of
+      // an arrow.
+      else if (c === "<" && /\w/.test(before[i - 1] ?? "")) depth++;
+      else if (c === ">" && before[i - 1] !== "=" && depth > 0) depth--;
+      else if (c === "," && depth === 0) index++;
+    }
+    const name = names[index];
+    out.push(!!name && new RegExp(`\\b${name}\\.error\\b`).test(code));
+  }
+  return out;
+}
+
+test("the walk finds the error's name at the call, and counts it out of a Promise.all", () => {
+  // The walker's own fixture, because the two things it can get wrong are both
+  // invisible on today's tree: reading "somewhere in this file there is an
+  // .error" as "this read's error is taken", and losing count of which element
+  // of the array the call actually is.
+  const sample = [
+    `const { row, error: profileError } = await readProfile<X>(db, id, "plan");`,
+    `if (profileError) setLoadFailed(true);`,
+    `const { row: profile } = await readProfile<Y>(db, id, "language");`,
+    `const [packsRes, profileRes] = await Promise.all([`,
+    `  db.from("packs").select("id, title"),`,
+    `  readProfile<Z>(db, id, "username"),`,
+    `]);`,
+    `if (profileRes.error) setLoadFailed(true);`,
+    `const [namesRes, deckRes] = await Promise.all([`,
+    `  readProfiles<W>(db, ids, "user_id, username"),`,
+    `  db.from("packs").select("id"),`,
+    `]);`,
+    `if (deckRes.error) setLoadFailed(true);`,
+    `const [rowsRes, mineRes] = await Promise.all([`,
+    `  fetchAllRows<Omit<Row, "ease"> & { ease: string }>(() => db.from("card_progress")),`,
+    `  readProfile<V>(db, id, "plan"),`,
+    `]);`,
+    `if (mineRes.error) setLoadFailed(true);`,
+  ].join("\n");
+  assert.deepEqual(profileReadsTakingTheError(sample), [true, false, true, false, true]);
+});
+
+/** Every file that reads a profile through this module, and whether it takes the error. */
+function profileReaders(): { all: string[]; dropping: string[] } {
+  const all: string[] = [];
+  const dropping: string[] = [];
+  for (const [file, source] of sources()) {
+    if (file === "lib/profile.ts") continue;
+    const taken = profileReadsTakingTheError(withoutComments(source));
+    if (taken.length === 0) continue;
+    all.push(file);
+    if (taken.some((t) => !t)) dropping.push(file);
+  }
+  return { all: all.sort(), dropping: dropping.sort() };
+}
+
+test("every screen that reads a profile is one this rule has looked at", () => {
+  assert.deepEqual(
+    profileReaders().all,
+    [...TAKES_THE_ERROR, ...Object.keys(MAY_DROP_IT)].sort(),
+    "a profile reader this rule has never been told about",
+  );
+});
+
+test("a profile read that failed is told apart from a profile that isn't there", () => {
+  assert.deepEqual(
+    profileReaders().dropping,
+    Object.keys(MAY_DROP_IT).sort(),
+    "a screen that renders a dropped read as an answer, with no reason written down",
+  );
+});
+
+/**
+ * The two lists of people. The fallback for a name we haven't got is
+ * `t("friends.noUsername")` — "No username set" — which is the true thing to
+ * say about one person who never picked a name, and a lie about a column of
+ * them. A failed names read drew exactly that: identical anonymous rows under
+ * medals, ranks, XP and pack counts that were all perfectly real, with Accept
+ * and Remove buttons beside them, and the "You" badge on one of the strangers.
+ */
+const NAME_LISTS = [
+  ["app/leaderboard/page.tsx", "[leaderboard] couldn't load the names:"],
+  ["app/friends/page.tsx", "[friends] couldn't load your friends' names:"],
+] as const;
+
+test("the two lists of people say so when they couldn't read the names", () => {
+  for (const [file, log] of NAME_LISTS) {
+    const code = withoutComments(src(file));
+    assert.match(
+      code, /if \(profilesError\) \{[^}]*setLoadFailed\(true\);[^}]*return;\s*\}/,
+      `${file}: a failed names read is rendered as a list of people with no names`,
+    );
+    assert.ok(code.includes(log), `${file}: the failure goes nowhere a developer will see it`);
+  }
+});
+
+test("the friends list looks for the failure before it clears the banner", () => {
+  // The banner used to be switched off two lines above the read — which, once
+  // the guard above returns, is only a tidiness: both calls land in the same
+  // batch and the raise wins. What isn't tidiness is the `return` in that
+  // guard, which is why it is asserted above rather than here. Lose it and the
+  // clear below runs straight after the raise and the banner never appears.
+  //
+  // `retry()` clears the flag too, and is supposed to — hence the walk into
+  // the loader rather than a file-wide indexOf.
+  const code = withoutComments(src("app/friends/page.tsx"));
+  const loader = block(code, code.indexOf("{", code.indexOf("async function loadFriends(")));
+  const guard = loader.indexOf("if (profilesError) {");
+  const cleared = loader.indexOf("setLoadFailed(false)");
+  assert.ok(guard !== -1, "the friends loader stopped checking the names read");
+  assert.ok(cleared !== -1, "the friends loader never clears the banner, so it never comes down");
+  assert.ok(guard < cleared, "the loader clears the banner before it has looked for a failure");
 });

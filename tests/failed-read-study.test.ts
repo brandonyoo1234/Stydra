@@ -77,9 +77,14 @@ test("the cards that did arrive are still offered, with the warning above them",
 // state something it doesn't know. Requiring two at once is how a plain
 // dropped connection goes back to being reported as a cleared queue.
 test("a dropped connection is read as a failure, not as an empty deck", () => {
-  for (const [name, src] of [...SESSIONS, ["home", HOME] as [string, string]]) {
+  for (const [name, src] of SESSIONS) {
     assert.match(src, /setLoadFailed\(!!packsRes\.error \|\|/, name);
   }
+  // The home reads a profile alongside the packs, and the plan that read
+  // carries decides more of this screen than the packs do: the badge, the
+  // nudge, the banner and the padlocks. It was the one read here whose failure
+  // wasn't in this list — see tests/read-profile.test.ts.
+  assert.match(HOME, /setLoadFailed\(!!profileRes\.error \|\| !!packsRes\.error \|\|/);
 });
 
 test("a queue cut off at a thousand rows is a failure too, not a short day", () => {

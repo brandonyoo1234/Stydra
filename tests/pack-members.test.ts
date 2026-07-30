@@ -209,16 +209,33 @@ test("the member read asks for one pack and one pack only", async () => {
   assert.deepEqual(members, [{ userId: "a", username: "mira", joinedAt: "2026-01-01" }]);
 });
 
-test("a failed name lookup still shows that somebody is in the pack", async () => {
-  // An owner who can't be told a name is a worse screen. An owner who can't be
-  // told anyone is there at all is the bug.
+test("a name that was never set is still a member with a name we can show", async () => {
+  // The honest half of the pair below. One person in the pack never picked a
+  // username, and "no username set" is the true thing to say about them.
+  const { client } = fakeReadClient({
+    pack_members: [{ data: [{ user_id: "a" }, { user_id: "b" }] }],
+    profiles: [{ data: [{ user_id: "a", username: "mira" }] }],
+  });
+  const { ok, members } = await readMembers(client, 42);
+  assert.equal(ok, true);
+  assert.deepEqual(members.map((m) => m.username), ["mira", null]);
+});
+
+test("a failed name lookup is a failure, not a panel of strangers", async () => {
+  // This used to answer ok, on the reasoning that an owner who can't be told a
+  // name is a better screen than an owner who can't be told anyone is there.
+  // That trade is real for one member with no username. It isn't the trade
+  // being made when the read itself drops: every row falls back to the same
+  // "no username set", so the owner gets a panel of interchangeable strangers
+  // with a Remove button beside each one, and nothing on screen saying the
+  // names are missing rather than absent. The route turns this into a 503 the
+  // owner can retry, which is the true answer — we know who is in the pack and
+  // can't say who they are.
   const { client } = fakeReadClient({
     pack_members: [{ data: [{ user_id: "a" }] }],
     profiles: [{ error: denied }],
   });
-  const { ok, members } = await readMembers(client, 42);
-  assert.equal(ok, true);
-  assert.deepEqual(members.map((m) => m.userId), ["a"]);
+  assert.deepEqual(await readMembers(client, 42), { ok: false, members: [] });
 });
 
 test("a failed member read is a failure, not an empty pack", async () => {

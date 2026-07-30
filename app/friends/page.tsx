@@ -105,7 +105,6 @@ export default function FriendsPage() {
       setLoadFailed(true);
       return;
     }
-    setLoadFailed(false);
     const rows = data ?? [];
 
     // One read for everyone, not one read per friend awaited in turn. The loop
@@ -113,9 +112,22 @@ export default function FriendsPage() {
     // had friends — so the person with the most friends waited longest, which
     // is exactly backwards for a social screen.
     const otherIds = rows.map((row) => (row.user_id === uid ? row.friend_id : row.user_id));
-    const { rows: profiles } = await readProfiles<{
+    const { rows: profiles, error: profilesError } = await readProfiles<{
       user_id: string; username?: string; avatar_url?: string;
     }>(supabase, otherIds, "user_id, username, avatar_url");
+
+    // The names are half of this list and all of the requests tab: the fallback
+    // for a name it hasn't got is "No username set", so a dropped read used to
+    // leave a column of identical anonymous rows with Accept and Remove buttons
+    // on them — and the banner had already been switched off two lines above,
+    // before the read that failed. Kept on screen rather than blanked, for the
+    // same reason as the friend rows themselves.
+    if (profilesError) {
+      console.error("[friends] couldn't load your friends' names:", profilesError);
+      setLoadFailed(true);
+      return;
+    }
+    setLoadFailed(false);
 
     setFriends(rows.map((row) => {
       const isSender = row.user_id === uid;

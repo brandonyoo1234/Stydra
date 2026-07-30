@@ -75,9 +75,22 @@ export default function LeaderboardPage() {
       // same way on both screens. `.find()` took whichever row PostgREST
       // returned first, which is a different person's display name on a
       // different day.
-      const { rows: profiles } = await readProfiles<{ user_id: string; username?: string; avatar_url?: string }>(
+      const { rows: profiles, error: profilesError } = await readProfiles<{ user_id: string; username?: string; avatar_url?: string }>(
         supabase, standings.map((s) => s.userId), "user_id, username, avatar_url"
       );
+
+      // Checked for the same reason the standings above are. This board is a
+      // list of people, and the fallback for a name it hasn't got is "No
+      // username set" — so a dropped read didn't fail, it rendered: medals,
+      // ranks, XP and pack counts, over a column of identical anonymous rows,
+      // one of them wearing the "You" badge. A profile row that genuinely has
+      // no username still reads that way, and is still a real answer.
+      if (profilesError) {
+        console.error("[leaderboard] couldn't load the names:", profilesError);
+        setLoadFailed(true);
+        setLoading(false);
+        return;
+      }
 
       const leaderboard: LeaderboardEntry[] = standings.map((standing) => {
         const profile = profiles.get(standing.userId);

@@ -238,8 +238,13 @@ export default function SolvePage() {
           // somebody already subscribed has a portal to be sent to. `plan`
           // rides along so a duplicate row can't pick the wrong URL.
           if (uid && r.code === "quota_solve_plan") {
-            const { row } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
+            const { row, error } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
               supabase, uid, "plan, customer_portal_url");
+            // Nothing better to show than `managePlanUrl`'s fallback either
+            // way, so this doesn't change what the student sees — but a read
+            // that failed and a subscriber with no portal URL stored used to
+            // be the same silent branch, and only one of them is a bug.
+            if (error) console.error("[solve] couldn't read the billing portal:", error);
             setPortalUrl(row?.customer_portal_url ?? null);
           }
         }

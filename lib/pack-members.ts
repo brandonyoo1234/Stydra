@@ -171,9 +171,17 @@ export async function readMembers(
 
     const rows = (data ?? []) as MemberRow[];
     const ids = rows.map((r) => r.user_id).filter((v): v is string => typeof v === "string");
-    const { rows: profiles } = await readProfiles<{ user_id: string; username?: unknown }>(
+    const { rows: profiles, error: profilesError } = await readProfiles<{ user_id: string; username?: unknown }>(
       db, ids, "user_id, username, plan",
     );
+    // A missing profile row and a failed profiles read are not the same thing,
+    // and only the first is one `toMemberList` can render honestly. Its null
+    // username draws "no username set" beside a Remove button — fine for one
+    // person who never picked a name, and a whole panel of interchangeable
+    // strangers when the read dropped. The route answers `ok: false` with a
+    // 503 the owner can retry, which is the true answer: we know who is in the
+    // pack and can't say who they are.
+    if (profilesError) return { ok: false, members: [] };
     return { ok: true, members: toMemberList(rows, profiles) };
   } catch {
     return { ok: false, members: [] };
