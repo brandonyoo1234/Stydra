@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, checkCards, MAX_CARD_TEXT_CHARS, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
-import { languageInstruction } from "@/lib/i18n/content-language";
+import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
   aiUpstreamFailure,
   aiEmptyResponse,
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     },
     body: JSON.stringify({
       model: AI_MODEL,
-      max_tokens: 200,
+      max_tokens: outputTokens(200, language),
       system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Reference the actual content from their notes. Don't start with "I" or repeat the question back. Just explain clearly and move on.${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
       messages: [
         {

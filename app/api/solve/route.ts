@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforceSolveQuota, refundRateLimit } from "@/lib/rate-limit";
-import { contentLanguageName, languageInstruction } from "@/lib/i18n/content-language";
+import { contentLanguageName, languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { MAX_IMAGE_BYTES } from "@/lib/vision-extract";
 import {
   aiUpstreamFailure,
@@ -109,7 +109,7 @@ export async function POST(req: Request) {
       headers,
       body: JSON.stringify({
         model: AI_MODEL,
-        max_tokens: 1000,
+        max_tokens: outputTokens(1000, language),
         messages: [
           {
             role: "user",
@@ -152,7 +152,7 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
       headers,
       body: JSON.stringify({
         model: AI_MODEL,
-        max_tokens: 2000,
+        max_tokens: outputTokens(2000, language),
         messages: [
           {
             role: "user",

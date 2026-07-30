@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, MAX_MESSAGE_CHARS, MAX_CARD_TEXT_CHARS } from "@/lib/input-limits";
-import { languageInstruction } from "@/lib/i18n/content-language";
+import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
   aiNotConfigured,
   unreadableBody,
@@ -67,7 +67,7 @@ Grade the student's answer.`;
       },
       body: JSON.stringify({
         model: AI_MODEL,
-        max_tokens: 250,
+        max_tokens: outputTokens(250, language),
         system,
         messages: [{ role: "user", content: userMessage }],
       }),

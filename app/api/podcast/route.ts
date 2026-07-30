@@ -19,7 +19,7 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { displayText } from "@/lib/model-json";
-import { languageInstruction } from "@/lib/i18n/content-language";
+import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
   // Verify auth — userId comes from the verified token, never from the body
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
         },
         body: JSON.stringify({
           model: AI_MODEL,
-          max_tokens: 2000,
+          max_tokens: outputTokens(2000, language),
           messages: [
             {
               role: "user",

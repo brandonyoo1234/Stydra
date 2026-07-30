@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkCards, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
-import { languageInstruction } from "@/lib/i18n/content-language";
+import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
   aiUpstreamFailure,
   aiEmptyResponse,
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify({
         model: AI_MODEL,
-        max_tokens: 1200,
+        max_tokens: outputTokens(1200, language),
         system: `You are a study coach. Create a practical, specific day-by-day study plan.
 Be direct and actionable. No filler. Each day should have clear tasks.
 Format each day as: "Day N — [Date label]: [2-3 concrete tasks]"

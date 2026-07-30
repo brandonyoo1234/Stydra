@@ -54,8 +54,9 @@ export const NOTES_MIN_CHARS = 200;
  * would be two numbers that have to agree forever.
  *
  * ~20k tokens, or roughly 40 pages of dense text. Beyond this the pack doesn't
- * get better — max_tokens is 8000 and the prompt asks for 15-24 cards either
- * way — it only gets more expensive.
+ * get better — the prompt asks for a fixed number of cards set by the plan, not
+ * by how much was pasted, and the answer is capped either way — it only gets
+ * more expensive.
  */
 export const MAX_NOTES_CHARS = 80_000;
 

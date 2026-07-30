@@ -7,7 +7,7 @@ import {
 } from "@/lib/rate-limit";
 import { cardTarget } from "@/lib/plan";
 import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
-import { languageInstruction } from "@/lib/i18n/content-language";
+import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
   aiUpstreamFailure,
   aiEmptyResponse,
@@ -148,7 +148,7 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         model: AI_GENERATE_MODEL,
-        max_tokens: 8000,
+        max_tokens: outputTokens(8000, body?.language),
         stream: wantsStream,
         system: [
           { type: "text", text: system, cache_control: { type: "ephemeral" } },

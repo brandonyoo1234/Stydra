@@ -11,7 +11,7 @@ import {
   AI_DEADLINE_MS,
   AI_MODEL,
 } from "@/lib/ai-error";
-import { languageInstruction } from "@/lib/i18n/content-language";
+import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { displayText, objectFields } from "@/lib/model-json";
 
 export async function POST(req: Request) {
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
     },
     body: JSON.stringify({
       model: AI_MODEL,
-      max_tokens: 2000,
+      max_tokens: outputTokens(2000, language),
       messages: [
         {
           role: "user",

@@ -4,6 +4,7 @@ import { anthropicFetch, AI_DEADLINE_MS, AI_MODEL } from "./ai-error";
 import { fetchWithDeadline } from "./fetch-deadline";
 import { loadDictionary, translate } from "./i18n";
 import { DEFAULT_LOCALE, LOCALE_ENGLISH_NAMES, type Locale } from "./i18n/config";
+import { outputTokens } from "./i18n/content-language";
 
 /**
  * Retention re-engagement helpers.
@@ -127,7 +128,10 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
       },
       body: JSON.stringify({
         model: AI_MODEL,
-        max_tokens: 40,
+        // 40 is a 55-character English subject with room to spare. It is a
+        // third of one in Sinhala — and a cut-off subject is *shorter*, so the
+        // 80-character sanity check below waves it through and it ships.
+        max_tokens: outputTokens(40, ctx.locale),
         messages: [
           {
             role: "user",
