@@ -24,14 +24,18 @@
  *   2. `content[0]` takes one block from an array, so anything after the first
  *      was dropped without a trace.
  *
- * The parsing is now `readTranscription`, exported and pure — the alternative
- * is stubbing `anthropicFetch` and mostly testing the stub. The rest of this
- * file follows the flag from there to the sentence the student reads, because
- * a `truncated` nobody passes on is the original bug with more code in it.
+ * The parsing is now `readProse`, pure and shared — the alternative is stubbing
+ * `anthropicFetch` and mostly testing the stub. It lives in `lib/model-json.ts`
+ * because six other routes read a model's prose the same way and used to make
+ * the same two mistakes; these tests are written in the vision path's terms
+ * because that is where both were found, and they hold for all seven. The rest
+ * of this file follows the flag from there to the sentence the student reads,
+ * because a `truncated` nobody passes on is the original bug with more code in
+ * it.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readTranscription } from "../lib/vision-extract";
+import { readProse } from "../lib/model-json";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -51,12 +55,12 @@ const text = (t: string) => ({ type: "text", text: t });
 // ── The parse ──────────────────────────────────────────────────────────────
 
 test("a finished transcription comes back whole and unflagged", () => {
-  const got = readTranscription(reply([text("Photosynthesis converts light into sugar.")]));
+  const got = readProse(reply([text("Photosynthesis converts light into sugar.")]));
   assert.deepEqual(got, { text: "Photosynthesis converts light into sugar.", truncated: false });
 });
 
 test("a transcription that ran out of room says so", () => {
-  const got = readTranscription(reply([text("Chapter 1. The mitochondrion is the")], "max_tokens"));
+  const got = readProse(reply([text("Chapter 1. The mitochondrion is the")], "max_tokens"));
   assert.equal(got.truncated, true);
   // The fragment is still worth having — it is most of a lecture, and the
   // student has already paid for the read.
@@ -65,21 +69,21 @@ test("a transcription that ran out of room says so", () => {
 
 test("every other stop reason is a finished answer", () => {
   for (const reason of ["end_turn", "stop_sequence", "tool_use", "pause_turn", "refusal"]) {
-    assert.equal(readTranscription(reply([text("x")], reason)).truncated, false, reason);
+    assert.equal(readProse(reply([text("x")], reason)).truncated, false, reason);
   }
 });
 
 test("an answer with no stop reason at all is not called truncated", () => {
   // Truncation is a claim about the student's material. Guessing it from a
   // missing field would put the warning on every page of a file that is fine.
-  const got = readTranscription({ content: [text("A whole page of notes.")] });
+  const got = readProse({ content: [text("A whole page of notes.")] });
   assert.deepEqual(got, { text: "A whole page of notes.", truncated: false });
 });
 
 test("every text block is read, not just the first", () => {
   // The original bug's other half: `content[0]` on a two-block answer is a
   // silent 50% loss, and it looks exactly like a short document.
-  const got = readTranscription(reply([text("Page one."), text("Page two."), text("Page three.")]));
+  const got = readProse(reply([text("Page one."), text("Page two."), text("Page three.")]));
   assert.equal(got.text, "Page one.\nPage two.\nPage three.");
 });
 
@@ -88,7 +92,7 @@ test("blocks that aren't text are skipped rather than stringified", () => {
   // `text` field would be a looser rule and a worse one: a block the API adds
   // later — thinking, a citation, a tool result — would splice the model's own
   // working into the middle of somebody's lecture notes.
-  const got = readTranscription(
+  const got = readProse(
     reply([
       { type: "thinking", thinking: "the handwriting is faint", text: "guessing at the third word" },
       text("Newton's second law: F = ma"),
@@ -100,13 +104,13 @@ test("blocks that aren't text are skipped rather than stringified", () => {
 
 test("a text block whose text isn't a string contributes nothing", () => {
   // Not "undefined" or "[object Object]" in the middle of somebody's notes.
-  const got = readTranscription(reply([text("Real notes."), { type: "text", text: { a: 1 } }]));
+  const got = readProse(reply([text("Real notes."), { type: "text", text: { a: 1 } }]));
   assert.equal(got.text, "Real notes.");
   assert.doesNotMatch(got.text, /undefined|\[object/);
 });
 
 test("the transcription is trimmed", () => {
-  assert.equal(readTranscription(reply([text("  \n Trimmed. \n\n ")])).text, "Trimmed.");
+  assert.equal(readProse(reply([text("  \n Trimmed. \n\n ")])).text, "Trimmed.");
 });
 
 test("a malformed answer reads as empty rather than throwing", () => {
@@ -115,7 +119,7 @@ test("a malformed answer reads as empty rather than throwing", () => {
   // the outer catch refunds the slot — so the difference is also whether they
   // are charged.
   for (const junk of [null, undefined, {}, [], "text", 7, { content: null }, { content: "hi" }, { content: [null, 3] }]) {
-    const got = readTranscription(junk);
+    const got = readProse(junk);
     assert.deepEqual(got, { text: "", truncated: false }, JSON.stringify(junk ?? null));
   }
 });
@@ -123,16 +127,16 @@ test("a malformed answer reads as empty rather than throwing", () => {
 test("a malformed answer that ran out of room still says it ran out of room", () => {
   // The empty half of this is what the route reports; the flag is not what
   // decides that, so the two are read independently.
-  assert.deepEqual(readTranscription({ stop_reason: "max_tokens" }), { text: "", truncated: true });
+  assert.deepEqual(readProse({ stop_reason: "max_tokens" }), { text: "", truncated: true });
 });
 
 // ── The wiring ─────────────────────────────────────────────────────────────
 
 const lib = () => withoutComments(src("lib/vision-extract.ts"));
 
-test("the library parses through readTranscription and nowhere else", () => {
+test("the library parses through readProse and nowhere else", () => {
   const code = lib();
-  assert.match(code, /return readTranscription\(await res\.json\(\)\)/);
+  assert.match(code, /return readProse\(await res\.json\(\)\)/);
   // The bug, written down: any index into `content` is the thing this fixed.
   assert.doesNotMatch(code, /content\s*\??\.?\[0\]/, "reads one block out of an array again");
 });

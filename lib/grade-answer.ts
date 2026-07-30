@@ -20,7 +20,7 @@
  * own "compare with the model answer below" was already asking them to do.
  */
 
-import { arrayItems, displayText, objectFields } from "./model-json";
+import { displayText, objectFields, proseText } from "./model-json";
 
 /**
  * The whole vocabulary of a grade, in the order the recall summary counts them.
@@ -38,13 +38,8 @@ export type Grade = { verdict: Verdict; feedback: string } | null;
 
 /** Reads the Messages response /api/grade got back, or `null` if it holds no grade. */
 export function readGrade(data: unknown): Grade {
-  // Every text block, not `content[0]`: the first entry is only reliably the
-  // prose while nothing else is turned on.
-  const text = arrayItems(objectFields(data)?.content)
-    .map((b) => (objectFields(b)?.type === "text" ? displayText(objectFields(b)?.text) : null))
-    .filter((t): t is string => t !== null)
-    .join("\n")
-    .trim();
+  // Every text block, not `content[0]` — see `proseText`.
+  const text = proseText(data);
   if (!text) return null;
 
   const clean = text.replace(/```json|```/g, "").trim();

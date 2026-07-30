@@ -22,7 +22,7 @@
  * endings below are told apart by whether what's left still looks like JSON.
  */
 
-import { arrayItems, displayText, hitCeiling, objectFields } from "./model-json";
+import { displayText, hitCeiling, objectFields, proseText } from "./model-json";
 
 export type DeepDiveAnswer =
   | { ok: true; title: string; content: string }
@@ -41,15 +41,10 @@ export type DeepDiveAnswer =
  * @param fallbackTitle used when the model wrote an article but no title for it.
  */
 export function readDeepDive(data: unknown, fallbackTitle: string): DeepDiveAnswer {
-  // Every text block, not `content[0]`: the API answers with a list, and the
-  // first entry is only reliably the prose while nothing else is turned on. A
-  // JSON wrapper arrives as one block, so this is the same reading for the case
-  // that matters and a working one for the case that isn't.
-  const text = arrayItems(objectFields(data)?.content)
-    .map((b) => (objectFields(b)?.type === "text" ? displayText(objectFields(b)?.text) : null))
-    .filter((t): t is string => t !== null)
-    .join("\n")
-    .trim();
+  // Every text block, not `content[0]` — see `proseText`. A JSON wrapper arrives
+  // as one block, so the shared reading is the same reading for the case that
+  // matters here and a working one for the case that isn't.
+  const text = proseText(data);
   if (!text) return { ok: false, reason: "empty" };
 
   const clean = text.replace(/```json|```/g, "").trim();

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { extractText } from "unpdf";
-import { MAX_PDF_BYTES, transcribeScannedPdf, type Transcription } from "@/lib/vision-extract";
+import { MAX_PDF_BYTES, transcribeScannedPdf } from "@/lib/vision-extract";
+import { type Prose } from "@/lib/model-json";
 import { MAX_PDF_UPLOAD_BYTES, checkExtracted } from "@/lib/input-limits";
 import { megabytes } from "@/lib/upload-limits";
 
@@ -82,7 +83,7 @@ export async function POST(req: Request) {
     metered = true;
 
     const base64 = Buffer.from(buffer).toString("base64");
-    let vision: Transcription = { text: "", truncated: false };
+    let vision: Prose = { text: "", truncated: false };
     try {
       vision = await transcribeScannedPdf(base64);
     } catch (err) {

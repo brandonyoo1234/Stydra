@@ -9,7 +9,7 @@
  */
 
 import { anthropicFetch, AI_VISION_DEADLINE_MS, AI_MODEL } from "./ai-error";
-import { arrayItems, hitCeiling, objectFields } from "./model-json";
+import { readProse, type Prose } from "./model-json";
 
 // The Anthropic API rejects images over 5MB base64-encoded. Base64 inflates by
 // ~4/3, so cap the raw bytes below that with room to spare.
@@ -33,40 +33,21 @@ type Block =
   | { type: "image"; source: { type: "base64"; media_type: string; data: string } }
   | { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } };
 
-/** What one vision call came back with. */
-export type Transcription = {
-  text: string;
-  /** The model ran out of room before it ran out of page. */
-  truncated: boolean;
-};
-
-function isTextBlock(b: unknown): b is { type: "text"; text: string } {
-  const block = b as { type?: unknown; text?: unknown } | null;
-  return block?.type === "text" && typeof block.text === "string";
-}
-
 /**
- * Read a Messages response into a transcription.
+ * What one vision call came back with.
  *
- * Two things `data.content[0].text` gets wrong. It takes one block where the
- * API answers with an array, so anything after the first is dropped without a
- * trace. And it ignores `stop_reason`, which is the only place the API says the
- * answer is unfinished: `max_tokens` means the model hit its ceiling partway
- * down the page, and what comes back is half a document that reads like a whole
- * one. A student uploading a 40-page scan gets the first dozen pages, is
- * charged for the read, and builds a pack out of material that stops mid-
- * sentence — with nothing anywhere saying the rest exists.
- *
- * Exported because this is the part worth testing, and stubbing `anthropicFetch`
- * to reach it would mostly be testing the stub.
+ * `readProse` is the reading, and it is `lib/model-json.ts`'s rather than this
+ * file's because six other routes want the same two facts. Both mattered here
+ * first. `data.content[0].text` takes one block where the API answers with an
+ * array, so anything after the first is dropped without a trace. And it ignores
+ * `stop_reason`, which is the only place the API says the answer is unfinished:
+ * `max_tokens` means the model hit its ceiling partway down the page, and what
+ * comes back is half a document that reads like a whole one. A student
+ * uploading a 40-page scan gets the first dozen pages, is charged for the read,
+ * and builds a pack out of material that stops mid-sentence — with nothing
+ * anywhere saying the rest exists.
  */
-export function readTranscription(data: unknown): Transcription {
-  const blocks = arrayItems(objectFields(data)?.content);
-  const text = blocks.filter(isTextBlock).map((b) => b.text).join("\n").trim();
-  return { text, truncated: hitCeiling(data) };
-}
-
-async function transcribe(block: Block, maxTokens: number): Promise<Transcription> {
+async function transcribe(block: Block, maxTokens: number): Promise<Prose> {
   const res = await anthropicFetch("vision-extract", {
     method: "POST",
     headers: {
@@ -87,11 +68,11 @@ async function transcribe(block: Block, maxTokens: number): Promise<Transcriptio
     throw new Error(msg);
   }
 
-  return readTranscription(await res.json());
+  return readProse(await res.json());
 }
 
 /** Transcribe a single image (photo of notes, slide screenshot, whiteboard). */
-export function transcribeImage(base64: string, mimeType: string): Promise<Transcription> {
+export function transcribeImage(base64: string, mimeType: string): Promise<Prose> {
   return transcribe(
     { type: "image", source: { type: "base64", media_type: mimeType, data: base64 } },
     4000,
@@ -108,7 +89,7 @@ export function transcribeImage(base64: string, mimeType: string): Promise<Trans
  * trades a truncation for a timeout on a route that already runs for a minute —
  * so the answer is to say what happened, which is what `truncated` is for.
  */
-export function transcribeScannedPdf(base64: string): Promise<Transcription> {
+export function transcribeScannedPdf(base64: string): Promise<Prose> {
   return transcribe(
     { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 } },
     8000,
