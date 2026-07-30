@@ -47,6 +47,40 @@ export function dayKey(stored: unknown): string {
   return m ? m[1] : "";
 }
 
+/**
+ * Has a stored deadline gone by?
+ *
+ * Not a day key, and deliberately not truncated to one — this is an instant
+ * compared against an instant. The app has one: `pack_invites.expires_at`, a
+ * moment seven days out, which is the only thing standing between a link
+ * somebody posted in a group chat and a permanent door into their pack.
+ *
+ * The route compared it as `new Date(stored) < new Date()`. That is the obvious
+ * spelling and it fails in the worst available direction: `new Date(x)` is
+ * `Invalid Date` for anything it can't parse, every comparison against NaN is
+ * `false`, and so a value this code cannot read reads as *not expired* — not
+ * for a while, but for good. A column that was renamed or dropped arrives as
+ * `undefined` and does the same thing. The one shape that failed safely was
+ * `null`, which lands on the epoch.
+ *
+ * As with `dayKey`, the repo cannot say what type the column is — db/ holds
+ * migration snippets, not the schema — so this doesn't assume it can read one.
+ * Anything unreadable counts as passed. That direction costs an owner a link
+ * they can replace with the button that is already on the pack screen; the
+ * other direction is a token that never stops working and never says so.
+ *
+ * The three shapes are spelled out rather than funnelled through `String()`,
+ * because `new Date(String(1736899200000))` is the year 1736, not a timestamp.
+ */
+export function deadlinePassed(stored: unknown, now: number = Date.now()): boolean {
+  const at =
+    stored instanceof Date ? stored.getTime()
+    : typeof stored === "number" ? stored
+    : typeof stored === "string" ? new Date(stored).getTime()
+    : NaN;
+  return !Number.isFinite(at) || at <= now;
+}
+
 function daysBefore(from: Date, n: number): string {
   const d = new Date(from);
   d.setDate(from.getDate() - n);

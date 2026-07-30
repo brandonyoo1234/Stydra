@@ -3,6 +3,7 @@ import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { displayText } from "@/lib/model-json";
 import { storedCardCount } from "@/lib/pack-shape";
+import { deadlinePassed } from "@/lib/dates";
 
 /**
  * An invite link, read and redeemed on the server.
@@ -42,7 +43,27 @@ async function readViewer(req: Request, db: SupabaseClient): Promise<string | nu
   return data?.user?.id ?? null;
 }
 
-type EmbeddedPack = { title?: unknown; flashcards?: unknown; user_id?: string };
+/**
+ * The pack columns each verb needs, and nothing past them.
+ *
+ * `flashcards` is the whole card array — every question and every answer in the
+ * pack, as jsonb. GET has to have it, because the card count it prints is only
+ * derivable by counting the cards until `packs` grows a column holding the
+ * number. POST wants one fact off the pack: whether the person joining already
+ * owns it. It was reading the array too, and throwing it away — on the Join
+ * click, which is the one request in this route that a real invite always
+ * makes, and the one whose pack is by definition somebody's full set of cards.
+ */
+const PACK_COLUMNS = {
+  render: "title, flashcards, user_id",
+  join: "user_id",
+} as const;
+
+/** What each column list actually hands back, so a narrower read can't be read wide. */
+type EmbeddedPack = {
+  render: { title?: unknown; flashcards?: unknown; user_id?: string };
+  join: { user_id?: string };
+};
 
 /**
  * The invite and the pack it points at, or a response saying why not.
@@ -50,29 +71,45 @@ type EmbeddedPack = { title?: unknown; flashcards?: unknown; user_id?: string };
  * Both verbs need exactly this, and both have to answer a stale token the same
  * way — a link that 404s on load must not 200 on the join.
  */
-async function loadInvite(db: SupabaseClient, token: string) {
-  if (!token || token.length > 64) return { failure: notFound() } as const;
+async function loadInvite<K extends keyof typeof PACK_COLUMNS>(
+  db: SupabaseClient,
+  token: string,
+  need: K,
+): Promise<
+  | { failure: NextResponse; packId?: undefined; pack?: undefined }
+  | { failure: null; packId: number; pack: EmbeddedPack[K] }
+> {
+  if (!token || token.length > 64) return { failure: notFound() };
 
+  // The row shape is stated rather than inferred. supabase-js parses the column
+  // string at the type level, and it can only do that for a literal — a list
+  // chosen at the call site leaves it with an unresolved conditional, and every
+  // field on `data` goes away. The embedded pack is `unknown` either way: what
+  // comes back depends on which list was asked for, which is what `EmbeddedPack`
+  // below is for.
   const { data, error } = await db
     .from("pack_invites")
-    .select("pack_id, expires_at, packs(title, flashcards, user_id)")
+    .select(`pack_id, expires_at, packs(${PACK_COLUMNS[need]})`)
     .eq("token", token)
-    .single();
-  if (error || !data) return { failure: notFound() } as const;
+    .single<{ pack_id: number; expires_at: unknown; packs: unknown }>();
+  if (error || !data) return { failure: notFound() };
 
   // PostgREST returns an embedded row as an object or a one-element array
   // depending on how it reads the relationship.
   const pack = (Array.isArray(data.packs) ? data.packs[0] : data.packs) as
-    | EmbeddedPack
+    | EmbeddedPack[K]
     | null
     | undefined;
   // The invite outlived the pack it points at. From the visitor's side that is
   // a dead link, not an error.
-  if (!pack) return { failure: notFound() } as const;
+  if (!pack) return { failure: notFound() };
 
-  if (new Date(data.expires_at) < new Date()) return { failure: expired() } as const;
+  // An expiry this code can't read is an expiry, not a licence — see
+  // deadlinePassed. The comparison here used to be the plain one, which turns
+  // an unreadable timestamp into a token that works forever.
+  if (deadlinePassed(data.expires_at)) return { failure: expired() };
 
-  return { failure: null, packId: data.pack_id as number, pack } as const;
+  return { failure: null, packId: data.pack_id, pack };
 }
 
 export async function GET(
@@ -83,7 +120,7 @@ export async function GET(
   const db = adminClient("invite");
   if (!db) return NextResponse.json({ error: "not_configured" }, { status: 500 });
 
-  const invite = await loadInvite(db, token);
+  const invite = await loadInvite(db, token, "render");
   if (invite.failure) return invite.failure;
 
   const viewer = await readViewer(req, db);
@@ -124,7 +161,7 @@ export async function POST(
   // page left open past its expiry still had a working Join button, and
   // someone who went off to sign in and came back had been away for exactly as
   // long as that takes.
-  const invite = await loadInvite(db, token);
+  const invite = await loadInvite(db, token, "join");
   if (invite.failure) return invite.failure;
 
   const viewer = await readViewer(req, db);
