@@ -1,10 +1,9 @@
 /**
  * A stored day is read one way, everywhere.
  *
- * Three columns hold a day the app then compares as a string: `studied_at`,
- * `next_review` and `exam_date`. All three are written from `localDateKey` and
- * all three are read back as whatever the column's type is — and the repo
- * cannot say which, because db/ holds migration snippets rather than the
+ * Some columns hold a day the app then compares as a string. They are written
+ * from `localDateKey` and read back as whatever the column's type is — and the
+ * repo cannot say which, because db/ holds migration snippets rather than the
  * schema. A `date` comes back "2026-07-29". A `timestamptz` comes back
  * "2026-07-29T00:00:00+00:00": the same day, a longer string, and the opposite
  * answer to every `<=` and `>` and `Set.has` in the app.
@@ -19,13 +18,20 @@
  * more than none in the way that matters — whichever copy is wrong stops
  * defending without failing. So there is one reader now, `dayKey`, and what
  * this file holds is that no seventh read grows a fourth spelling.
+ *
+ * Which columns those are is derived rather than listed. The list here read
+ * `studied_at`, `next_review` and `exam_date`, and `profiles.last_reminder_sent`
+ * was never on it — so the retention cron's once-a-day guard, which is a day
+ * comparison on a column nothing below was looking at, could have been rewritten
+ * into a raw `===` with every rule in this file still green. A list is right on
+ * the day it is written and silently short from the next column onwards.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dayKey, localDateKey, streakFromDays } from "../lib/dates";
 import { buildReviewQueue, isDue } from "../lib/review-queue";
 import { getDaysUntilExam } from "../lib/spaced-repetition";
-import { sources, src } from "./source-scan";
+import { closeParen, skipString, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 // ================================================================== the reading
@@ -151,9 +157,6 @@ test("a heatmap cell is looked up by the key StudyHeatmap draws", () => {
 
 // ============================================================== one reading
 
-/** The columns that hold a day the app compares as a string. */
-const DAY_COLUMNS = ["studied_at", "next_review", "exam_date"];
-
 /**
  * The functions allowed to receive one straight off a row.
  *
@@ -163,6 +166,76 @@ const DAY_COLUMNS = ["studied_at", "next_review", "exam_date"];
  * out by wrapping a raw comparison in a new name.
  */
 const READERS = ["dayKey", "isDue", "getDaysUntilExam"];
+
+/** The text of the first argument of the call whose `(` is at `open`. */
+function firstArg(code: string, open: number): string {
+  const end = closeParen(code, open);
+  let depth = 0;
+  for (let i = open; i < end; i++) {
+    const c = code[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(code, i); continue; }
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") { if (--depth === 0) return code.slice(open + 1, i); }
+    else if (c === "," && depth === 1) return code.slice(open + 1, i);
+  }
+  return code.slice(open + 1, end);
+}
+
+/**
+ * The columns `code` hands to a day reader. `dayKey(row.studied_at)` names one.
+ *
+ * A member access, because that is what reading a column off a row looks like.
+ * An argument that arrives as a plain name — `dayKey(stored)`,
+ * `getDaysUntilExam(examDate)` — is a parameter, and the column it came from
+ * was named at whichever call site filled it.
+ */
+export function dayColumnsIn(code: string): string[] {
+  const c = withoutComments(code);
+  const out: string[] = [];
+  const re = new RegExp(`\\b(?:${READERS.join("|")})\\s*\\(`, "g");
+  for (let m = re.exec(c); m; m = re.exec(c)) {
+    const prop = /\.([A-Za-z_$][\w$]*)\s*$/.exec(firstArg(c, m.index + m[0].length - 1));
+    if (prop) out.push(prop[1]);
+  }
+  return out;
+}
+
+/**
+ * The columns that hold a day the app compares as a string.
+ *
+ * The app's own answer, not one kept alongside it: a column is on this list
+ * because somewhere in the tree it is handed to a reader. Which means a column
+ * added tomorrow is scanned from its first correct read onwards, with nobody
+ * having to remember this file exists.
+ *
+ * It buys one thing a list cannot and misses one thing a list would. A read
+ * that was never wrapped in the first place is invisible to both — but the
+ * moment any one read of that column goes through `dayKey`, every other read of
+ * it in the tree comes under the rule below, which is how
+ * `profiles.last_reminder_sent` arrived here.
+ */
+const DAY_COLUMNS = [...new Set(sources().flatMap(([, code]) => dayColumnsIn(code)))].sort();
+
+/**
+ * A floor under the derivation, not a second copy of it.
+ *
+ * The set above is read out of the tree, so a column leaves it the moment its
+ * last wrapped read does — and `next_review` has exactly one, `isDue(r.next_review, …)`
+ * in lib/review-queue.ts. Rewritten into a raw `<=` that read would take the
+ * column out of the scan and the scan would find nothing to complain about,
+ * which is the failure this whole file exists to make impossible.
+ *
+ * So: a column that has been derived once is named here and has to stay
+ * derivable. A new column still costs nothing — the scan picks it up on its
+ * first wrapped read — and losing one costs a deliberate edit, made with this
+ * comment next to it.
+ */
+const FOUND_BEFORE = ["exam_date", "last_reminder_sent", "next_review", "studied_at"];
+
+test("no column has quietly dropped out of the scan", () => {
+  const gone = FOUND_BEFORE.filter((col) => !DAY_COLUMNS.includes(col));
+  assert.deepEqual(gone, [], "nothing hands these to a day reader any more — was one rewritten raw?");
+});
 
 /**
  * Every read of a day column that doesn't go through one of them.
@@ -221,19 +294,87 @@ test("the scanner reads code, not the comments about it", () => {
   assert.deepEqual(rawDayReads("// row.next_review <= today\n/* s.studied_at */\n"), []);
 });
 
+test("the scanner reads the columns the app reads, not a list kept beside them", () => {
+  const fixture = `
+    const a = dayKey(row.studied_at);
+    const b = isDue(prog?.next_review, today);
+    const c = getDaysUntilExam(res.data[0].exam_date);
+    const d = dayKey(rows.at(-1).last_reminder_sent) === today;
+    // dayKey(row.commented_out) is not a call.
+    const e = dayKey(stored);            // a parameter names no column
+    const f = getDaysUntilExam(examDate); // nor does this
+  `;
+  assert.deepEqual(dayColumnsIn(fixture).sort(), [
+    "exam_date", "last_reminder_sent", "next_review", "studied_at",
+  ]);
+});
+
+/**
+ * Reads of a day column that are not reading a day.
+ *
+ * One column here carries a real moment rather than a day —
+ * `profiles.last_reminder_sent` marks a send — and the cron asks it both
+ * questions: which day it fell on, through `dayKey`, and which of two sends came
+ * later, which is the whole timestamp and would be wrong truncated. So the
+ * column is scanned like the rest and the timestamp reads are named here, each
+ * with why, and checked below for still being reads the scan finds.
+ */
+const NOT_A_DAY: Record<string, string> = {
+  // sendOrder ranks by how long someone has waited, and the time of day is the
+  // tie-break. Read as a day, everyone last emailed on the same date ties, the
+  // sort falls through to the id, and the rotation that stops a truncated run
+  // serving the same prefix every day is back to a fixed order.
+  "app/api/cron/reminders/route.ts — users.map((u) => ({ ...u, lastSent: pmap.get(u.id)?.last_reminder_sent ?? null })),":
+    "sendOrder ranks by the moment, not the day",
+
+  // `profiles` has no unique index yet, so a user can arrive as two rows, and
+  // this keeps the later send off them. Two sends on one date is exactly the
+  // case a day comparison cannot separate — it would call them equal and keep
+  // whichever row PostgREST happened to return first.
+  "lib/reminder-queue.ts — const sent = row.last_reminder_sent;":
+    "picking the later of two rows' sends",
+  "lib/reminder-queue.ts — if (sent && (!seen.last_reminder_sent || sent > seen.last_reminder_sent)) {":
+    "picking the later of two rows' sends",
+
+  // A write onto the merged row, not a read of a stored one. The scan looks for
+  // a leading dot, which cannot tell an assignment from a comparison.
+  "lib/reminder-queue.ts — seen.last_reminder_sent = sent;": "a write, not a read",
+};
+
 test("nothing in the app reads a stored day for itself", () => {
   const guilty = sources()
     .flatMap(([rel, code]) => rawDayReads(code).map((hit) => `${rel} — ${hit}`))
+    .filter((hit) => !(hit in NOT_A_DAY))
     .sort();
   assert.deepEqual(guilty, [], "these compare a day the app hasn't read yet");
 });
 
-test("the two rules on the list are rules about a day dayKey read", () => {
+test("nothing sits in the not-a-day list that the scan no longer finds", () => {
+  // An entry that has stopped matching is an exemption for a line nobody will
+  // read again — and the line it was written about has gone unwatched since.
+  const found = new Set(
+    sources().flatMap(([rel, code]) => rawDayReads(code).map((hit) => `${rel} — ${hit}`)),
+  );
+  const stale = Object.keys(NOT_A_DAY).filter((hit) => !found.has(hit));
+  assert.deepEqual(stale, [], "these read nothing any more: take them off the list");
+});
+
+test("every rule on the reader list is a rule about a day dayKey read", () => {
   // Otherwise READERS is a way in: name a function, take the row raw, compare.
   assert.match(src("lib/review-queue.ts"), /export function isDue\([\s\S]*?\{\n  const due = dayKey\(nextReview\);/);
   assert.match(src("lib/spaced-repetition.ts"), /const key = dayKey\(stored\);/);
-  assert.equal(READERS.length, 3, "a fourth reader needs the same proof");
-  assert.equal(DAY_COLUMNS.length, 3, "a fourth day column needs to be scanned too");
+  // And a fourth name added to the list needs a proof of its own, rather than
+  // the two above quietly covering a third function nobody checked. The proof
+  // asked for here is the weak one — the module that exports it reads a day the
+  // one way — because `getDaysUntilExam` reaches `dayKey` through
+  // `localMidnight`, a hop away. It is the floor, not the ceiling.
+  for (const reader of READERS.filter((r) => r !== "dayKey")) {
+    const owner = sources().find(([, code]) =>
+      new RegExp(`export function ${reader}\\s*\\(`).test(withoutComments(code)),
+    );
+    assert.ok(owner, `${reader} is on the reader list, and nothing in the app exports it`);
+    assert.match(withoutComments(owner[1]), /\bdayKey\(/, `${reader} never reaches dayKey`);
+  }
 });
 
 test("the day columns this file names are the ones the app stores", () => {
@@ -246,13 +387,14 @@ test("the day columns this file names are the ones the app stores", () => {
 
 test("nobody hand-rolls the reading any more", () => {
   // The two spellings this replaced. Either one reappearing is a second answer
-  // to a question that now has one.
+  // to a question that now has one. Over DAY_COLUMNS rather than the three that
+  // were written out here, for the same reason as the scan above.
+  const sliced = new RegExp(`\\b(?:${DAY_COLUMNS.join("|")})\\b[^\\n]*slice\\(0,\\s*10\\)`);
   const guilty = sources()
     .filter(([rel]) => rel !== "lib/dates.ts")
     .filter(([, code]) => {
       const c = withoutComments(code);
-      return /\bstudied_at\b[^\n]*slice\(0,\s*10\)|\bnext_review\b[^\n]*slice\(0,\s*10\)|\bexam_date\b[^\n]*slice\(0,\s*10\)/.test(c)
-        || /\/\^\(?\\d\{4\}\)?-/.test(c);
+      return sliced.test(c) || /\/\^\(?\\d\{4\}\)?-/.test(c);
     })
     .map(([rel]) => rel);
   assert.deepEqual(guilty, [], "a second way to read a stored day");
