@@ -39,8 +39,23 @@ const failureKey = (status: number) =>
     : status >= 500 ? "common.error"
       : "invite.invalidLink";
 
+/**
+ * Keyed on the token, so a second link is a second screen.
+ *
+ * Every piece of state below is about one invitation — the pack it names, the
+ * error the load settled on, whether this reader already joined. React reuses a
+ * component across a route change when the element type is the same, so without
+ * the key a client transition from one invite link to another would run the load
+ * again while the previous invitation was still on screen, and the reader would
+ * see one pack's title above the other's Join button. `/pack/[id]` and
+ * `/quiz/[id]` are keyed for the same reason. See tests/route-state-reset.test.ts.
+ */
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
+  return <InviteScreen key={token} token={token} />;
+}
+
+function InviteScreen({ token }: { token: string }) {
   const router = useRouter();
   const { t } = useI18n();
 

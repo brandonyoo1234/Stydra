@@ -86,11 +86,22 @@ export async function generateMetadata({
   };
 }
 
+/**
+ * Keyed on the share id, so a second link is a second screen.
+ *
+ * React reuses a component across a route change when the element type is the
+ * same, and everything SharePackView holds is about one pack — the cards, the
+ * signed-out gate, the id it was saved under. Without the key a client
+ * transition from one share link to another would render the first pack's cards
+ * under the second's heading until the new load landed, and leave the "open it
+ * in your library" link pointing at the wrong pack. `/pack/[id]` and
+ * `/quiz/[id]` are keyed for the same reason. See tests/route-state-reset.test.ts.
+ */
 export default async function Page({
   params,
 }: {
   params: Promise<{ share_id: string }>;
 }) {
   const { share_id } = await params;
-  return <SharePackView share_id={share_id} />;
+  return <SharePackView key={share_id} share_id={share_id} />;
 }

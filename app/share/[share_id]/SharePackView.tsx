@@ -84,10 +84,12 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Two share links in a row reuse this component rather than remounting it,
-    // so the first one's request can land after the second's and put one pack's
-    // cards under the other's heading. Nothing this run read reaches the screen
-    // once the run has been replaced. See tests/stale-effect.test.ts.
+    // Belt to the `key={share_id}` on the page that renders this: with the key,
+    // a second share link remounts and this effect never re-runs with a changed
+    // id; without it, the first link's request can land after the second's and
+    // put one pack's cards under the other's heading. The key is one line in
+    // another file, and this is three here. Nothing this run read reaches the
+    // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
     async function load() {
       setLoadError(false);
