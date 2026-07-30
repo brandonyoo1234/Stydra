@@ -568,13 +568,23 @@ test("every paged read in the app pages on a primary key", () => {
 // ── the ids the callers name in the URL ───────────────────────────────
 
 /**
- * The columns whose values are user ids.
+ * The columns whose values are row ids.
  *
- * These are the `in` lists that grow with how many people an account knows, and
- * a user id is a 36-character UUID — two orders of magnitude more URL per id
- * than a bigint pack id, on the only lists in the app with no ceiling on them.
+ * These are the `in` lists whose length is a fact about an account rather than a
+ * number written in the source, and chunking them is the only thing standing
+ * between a heavy user and a request line nobody will serve.
+ *
+ * It was `user_id` and `friend_id` alone, on the reasoning that a user id is a
+ * 36-character UUID costing 39 in the URL against a bigint pack id's seven, and
+ * that the pack-id lists had a ceiling anyway. Both halves were true and the
+ * conclusion was still wrong, because the ceiling *was* PostgREST's silent
+ * 1000-row cap on the `pack_members` read that produced the list — and a thousand
+ * seven-digit ids is about 7 KB, past the 8 KB Supabase's proxy accepts once the
+ * select list, the ordering and the project host are counted. The exemption's own
+ * bound was over the limit, on the dashboard and /profile, for the students in the
+ * most shared packs.
  */
-const ID_COLUMNS = ['"user_id"', '"friend_id"'];
+const ID_COLUMNS = ['"id"', '"user_id"', '"friend_id"', '"pack_id"'];
 
 /** Every `.in(column, list)` in the source, as [where, column, list]. */
 function inFilters(files: Iterable<[string, string]>): [string, string, string][] {
@@ -600,9 +610,21 @@ function unboundedIdFilters(files: Iterable<[string, string]>): string[] {
 
 test("no read names an unbounded list of user ids in its URL", () => {
   const found = inFilters(sources()).filter(([, column]) => ID_COLUMNS.includes(column));
-  // A number that only goes up, for the same reason as above: a scan that has
-  // stopped finding call sites passes by not looking.
-  assert.ok(found.length >= 5, `found only ${found.length} id filters`);
+  // The call sites by name rather than a count with a floor under it, which is
+  // what this was: `>= 7` is satisfied by a scan that has lost track of which
+  // seven, and satisfied by a `>= 0` nobody would notice. Named, a scan that has
+  // stopped reading a file fails on the file it stopped reading, and a new id
+  // filter fails here — which is the moment somebody should be made to decide
+  // whether it is chunked, rather than the moment it 414s for one account.
+  assert.deepEqual([...new Set(found.map(([file]) => file))].sort(), [
+    "app/api/cron/reminders/route.ts",
+    "app/api/leaderboard/route.ts",
+    "app/dashboard/page.tsx",
+    "app/friends/page.tsx",
+    "app/profile/page.tsx",
+    "lib/pack-delete.ts",
+    "lib/profile.ts",
+  ]);
 
   // `chunk` is the loop variable `chunkIds` hands out; a `[a, b]` literal is a
   // list whose length is written down. Anything else is a list whose length is
@@ -611,6 +633,26 @@ test("no read names an unbounded list of user ids in its URL", () => {
   // that use the social features most.
   assert.deepEqual(unboundedIdFilters(sources()), []);
 });
+
+/**
+ * Does this file name a chunk it didn't get from `lib/paged.ts`?
+ *
+ * A file that chunks by hand can still call its variable `chunk` and satisfy the
+ * scan above without going through the helper — the id list would be bounded by
+ * whatever number that file wrote down, which is the arrangement `ID_CHUNK`
+ * exists to end. Either import counts: `fetchAllIn` is `chunkIds` with the
+ * paging attached, and its callers name the chunk without ever naming the
+ * function that handed it to them.
+ *
+ * Every column in `ID_COLUMNS`, built from it rather than spelled again, because
+ * a list of columns that has to be kept in step with another list of columns is
+ * how `"id"` and `"pack_id"` came to be missing from the first one.
+ */
+function chunksByHand(code: string): boolean {
+  const columns = ID_COLUMNS.map((c) => c.slice(1, -1)).join("|");
+  if (!new RegExp(`\\.in\\s*\\(\\s*"(?:${columns})"\\s*,\\s*chunk\\b`).test(code)) return false;
+  return !(code.includes("chunkIds(") || code.includes("fetchAllIn"));
+}
 
 test("the chunking rule has one home", () => {
   const offenders: string[] = [];
@@ -622,16 +664,28 @@ test("the chunking rule has one home", () => {
     // cron kept its own loop, so neither read like something the app already
     // knew, and `readProfiles` and the leaderboard had neither.
     if (file !== "lib/paged.ts" && /\bID_CHUNK\s*=/.test(code)) offenders.push(file);
-    // A file that chunks by hand can still call its variable `chunk` and satisfy
-    // the scan above without going through the helper. Either name counts:
-    // `fetchAllIn` is `chunkIds` with the paging attached, and its callers name
-    // the chunk without ever naming the function that handed it to them.
-    const chunker = code.includes("chunkIds(") || code.includes("fetchAllIn");
-    if (/\.in\s*\(\s*"(?:user_id|friend_id)"\s*,\s*chunk\b/.test(code) && !chunker)
-      handRolled.push(file);
+    if (chunksByHand(code)) handRolled.push(file);
   }
   assert.deepEqual(offenders, [], "a second copy of the chunk size");
   assert.deepEqual(handRolled, [], "chunked by hand instead of through chunkIds");
+});
+
+test("a hand-rolled chunk is caught on every id column, not just the two", () => {
+  // Nothing in the tree chunks by hand any more, so the rejection above is never
+  // reached from the source and a narrowed rule would report the same empty list.
+  // That is not hypothetical: the version of this that only watched `user_id` and
+  // `friend_id` is what let the two shared-pack reads name a thousand ids each.
+  for (const column of ["id", "user_id", "friend_id", "pack_id"]) {
+    const byHand = `for (const chunk of slices(ids)) await supabase.from("t").in("${column}", chunk);`;
+    assert.equal(chunksByHand(byHand), true, `${column}: a hand-rolled chunk passed`);
+    // `chunkIds(` — the call, not the import. A file that imports the helper and
+    // then slices the list itself is the thing being looked for.
+    assert.equal(chunksByHand(byHand.replace("slices(ids)", "chunkIds(ids)")), false);
+    assert.equal(chunksByHand(`await fetchAllIn(ids, (chunk) => q.in("${column}", chunk), "id")`), false);
+  }
+  // A column that isn't an id is somebody else's problem: a list of eases or
+  // locales has a length written down in the source.
+  assert.equal(chunksByHand('for (const chunk of x) q.in("ease", chunk);'), false);
 });
 
 test("a membership list is de-duplicated before it becomes a URL", () => {
@@ -653,7 +707,30 @@ test("the id-list scan catches the read it was written for", () => {
 
   assert.equal(unboundedIdFilters([["before.ts", before]]).length, 1);
   assert.deepEqual(unboundedIdFilters([["after.ts", after]]), []);
-  // A pack id is a bigint and its list is bounded by the ids it was built from,
-  // so the rule is about the UUID columns and says so.
-  assert.deepEqual(unboundedIdFilters([["packs.ts", '.in("id", sharedIds)']]), []);
+  // And the two shared-pack reads, which this line used to assert were fine:
+  // `.in("id", sharedIds)` was exempt because a pack id is short and the list was
+  // bounded, and the bound turned out to be a thousand ids — 7 KB of request line.
+  // The exemption is gone; a numeric id list is chunked like any other.
+  assert.equal(unboundedIdFilters([["dashboard.tsx", '.in("id", sharedIds)']]).length, 1);
+  assert.deepEqual(unboundedIdFilters([["dashboard.tsx", '.in("id", chunk)']]), []);
+});
+
+test("neither shared-pack read hands its own ids to one request", () => {
+  // The two call sites by name, because the scan above proves the shape and not
+  // the place. Both build the list from `pack_members` and both used to name every
+  // id in it at once; the dashboard renders those packs and /profile counts them,
+  // so a 414 was an empty shared-packs row on one screen and a locked
+  // collaboration badge on the other, for the accounts furthest from either.
+  for (const rel of ["app/dashboard/page.tsx", "app/profile/page.tsx"]) {
+    const code = withoutComments(src(rel));
+    assert.match(code, /fetchAllIn</, `${rel}: the shared-pack read is one request again`);
+    assert.match(code, /\.in\("id", chunk\)/, `${rel}: names its ids outside a chunk`);
+    // And the list is as long as the membership read allows, which is now every
+    // row rather than the first thousand — so the chunking above is what bounds
+    // the URL, and nothing else is pretending to.
+    assert.match(
+      code, /fetchAllRows<\{ pack_id: number \}>\(\s*\(\)\s*=>\s*supabase\.from\("pack_members"\)/,
+      `${rel}: the membership read is capped at 1000 again`,
+    );
+  }
 });

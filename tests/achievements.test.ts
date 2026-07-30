@@ -187,9 +187,19 @@ test("a joined pack is a pack that is still there", () => {
   // `pack_members` answers "which packs did you join", and only `packs` can say
   // how many of those are left. Counted there, over de-duplicated ids, which is
   // the same set the dashboard renders its shared-pack list from.
+  //
+  // Counted by reading the ids back rather than with `count: "exact", head: true`,
+  // which is what this asserted until the list got long enough to matter: a count
+  // arrives as a header on a request that returns no rows, so it can't be summed
+  // across the chunks the request line forces the ids into. The ids *are* what is
+  // being counted, so counting the rows is the same number with a `complete` flag
+  // attached — and without it a chunk that failed subtracted its packs from the
+  // badge silently.
   const code = withoutComments(src("app/profile/page.tsx"));
   assert.match(code, /const sharedIds = \[\.\.\.new Set\(/);
-  assert.match(code, /from\("packs"\)\.select\("id", \{ count: "exact", head: true \}\)\.in\("id", sharedIds\)/);
+  assert.match(code, /fetchAllIn<\{ id: number \}, number>\(\s*sharedIds,/);
+  assert.match(code, /from\("packs"\)\.select\("id"\)\.in\("id", chunk\)/);
+  assert.doesNotMatch(code, /count: "exact"/, "a header count can't be chunked");
 });
 
 // ── Every badge has words to show ──────────────────────────────────────────

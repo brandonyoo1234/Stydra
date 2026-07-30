@@ -6,9 +6,9 @@ import { readProfile, saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
-import { fetchAllRows } from "@/lib/paged";
+import { fetchAllIn, fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
-import { coerceStoredPacks } from "@/lib/pack-shape";
+import { coerceStoredPacks, newestFirst } from "@/lib/pack-shape";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
@@ -216,7 +216,12 @@ export default function Dashboard() {
             .select("pack_id, card_index, ease, next_review")
             .eq("user_id", uid), "id",
         ),
-        supabase.from("pack_members").select("pack_id").eq("user_id", uid),
+        // Paged like the two reads above it, and for a reason the `in` list below
+        // makes sharper than the usual one: the cap here was also the ceiling that
+        // list's length was assumed to have.
+        fetchAllRows<{ pack_id: number }>(() =>
+          supabase.from("pack_members").select("pack_id").eq("user_id", uid), "id",
+        ),
         // Through readProfile: not .single(), which answers PGRST116 for "more
         // than one row" exactly as it does for "no rows" — a duplicate profile
         // made the greeting fall back to the email local-part — and not a bare
@@ -250,7 +255,7 @@ export default function Dashboard() {
       // would render every readiness bar too low, a failed exam read would drop
       // the countdowns, and a failed members read would hide packs shared with
       // this student — all silently, all indistinguishable from having none.
-      if (!progressRes.complete || !sessionsRes.complete || examRes.error || membersRes.error) {
+      if (!progressRes.complete || !sessionsRes.complete || examRes.error || !membersRes.complete) {
         console.error("[dashboard] part of the dashboard didn't load:",
           progressRes.error ?? sessionsRes.error ?? examRes.error ?? membersRes.error);
         setLoadError("loadIncomplete");
@@ -286,19 +291,34 @@ export default function Dashboard() {
       // /profile's copy of this read is, so a repeated membership row can't
       // widen the `in` list it is asked with — the list rides in the request
       // URL, and a pack id naming itself twice buys nothing either way.
-      const sharedIds = [...new Set((membersRes.data ?? []).map((m: { pack_id: number }) => m.pack_id))];
+      const sharedIds = [...new Set(membersRes.rows.map((m) => m.pack_id))];
       if (sharedIds.length > 0) {
-        const { data: sharedData, error: sharedError } = await supabase
-          .from("packs")
+        // Chunked, because this list is as long as the number of packs the
+        // student has joined and every id in it rides in the request line. A
+        // bigint pack id is a twentieth of a UUID, which is why the guard in
+        // tests/paged.test.ts used to let it past — but the ceiling that
+        // exemption rested on was PostgREST's 1000-row cap on the read above, and
+        // a thousand seven-digit ids is about 7 KB before the select list, the
+        // ordering and the host are counted. That is over the 8 KB Supabase's
+        // proxy accepts, so the bound was never the reassurance it read as, and
+        // paging that read has now removed it.
+        const sharedRes = await fetchAllIn<Omit<Pack, "flashcards"> & { flashcards: unknown }, number>(
+          sharedIds,
           // Same four columns as the owned-packs read above. These cards show a
           // title and a card count; select("*") also fetched the study guide
           // and the key concepts for every pack anyone has shared with you.
-          .select("id, title, created_at, flashcards")
-          .in("id", sharedIds)
-          .order("created_at", { ascending: false });
-        setSharedPacks(coerceStoredPacks(sharedData));
-        if (sharedError) {
-          console.error("[dashboard] couldn't load the shared packs:", sharedError);
+          (chunk) => supabase.from("packs").select("id, title, created_at, flashcards").in("id", chunk),
+          "id",
+        );
+        // Newest first, sorted here rather than asked for. `fetchAllIn` pages each
+        // chunk by `id` — that is the key that makes a page boundary safe, not a
+        // display order — and rows arrive chunk by chunk, so an `.order()` inside
+        // the callback would sort within a chunk and leave the seams unsorted.
+        setSharedPacks(coerceStoredPacks(sharedRes.rows).sort(newestFirst));
+        // A chunk that failed leaves out every pack named in it, which reads as
+        // packs nobody shared rather than as packs that didn't arrive.
+        if (!sharedRes.complete) {
+          console.error("[dashboard] couldn't load the shared packs:", sharedRes.error);
           // Never downgrades a loadFailed that's already up.
           setLoadError((prev) => prev ?? "loadIncomplete");
         }

@@ -15,7 +15,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n";
 import { coerceStoredPacks } from "@/lib/pack-shape";
-import { fetchAllRows } from "@/lib/paged";
+import { fetchAllIn, fetchAllRows } from "@/lib/paged";
 import { flattenCards, ratedCardsByPack } from "@/lib/review-queue";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
@@ -165,7 +165,13 @@ export default function ProfilePage() {
             .eq("user_id", uid)
             .eq("ease", "easy"), "id",
         ),
-        supabase.from("pack_members").select("pack_id").eq("user_id", uid),
+        // Paged for the same reason as the read above it, and for one more: the
+        // `in` list built from these rows was let past the URL-length guard in
+        // tests/paged.test.ts on the grounds that a pack id is short and this
+        // list is bounded — and the bound was this read's own 1000-row cap.
+        fetchAllRows<{ pack_id: number }>(() =>
+          supabase.from("pack_members").select("pack_id").eq("user_id", uid), "id",
+        ),
       ]);
 
       // `ease` is the server's word for it — the filter above — so the rows
@@ -182,17 +188,25 @@ export default function ProfilePage() {
       // A membership row names a pack; how many of those packs are left is a
       // question only `packs` can answer. De-duplicated first so a repeated
       // row can't widen the `in` list it is asked with.
-      const sharedIds = [...new Set((membersRes.data ?? []).map((m: { pack_id: number }) => m.pack_id))];
-      const joinedRes = sharedIds.length > 0
-        ? await supabase.from("packs").select("id", { count: "exact", head: true }).in("id", sharedIds)
-        : { count: 0, error: null };
-      setSharedJoined(joinedRes.count ?? 0);
+      const sharedIds = [...new Set(membersRes.rows.map((m) => m.pack_id))];
+      // Chunked, because every id in that list rides in the request line, and a
+      // thousand of them is already more of one than Supabase's proxy will accept.
+      // Rows rather than `count: "exact", head: true`: a count comes back as a
+      // header on a request that returns nothing, which cannot be chunked without
+      // adding the parts up here — and the ids are the thing being counted, so
+      // counting them is the same answer with a `complete` flag attached.
+      const joinedRes = await fetchAllIn<{ id: number }, number>(
+        sharedIds,
+        (chunk) => supabase.from("packs").select("id").in("id", chunk),
+        "id",
+      );
+      setSharedJoined(joinedRes.rows.length);
 
       // A badge is permanent once it unlocks, so a truncated or failed read
       // has to say so rather than hand one out on a short count — and has to
       // say so here, where the banner is, rather than by quietly showing a
       // smaller number than the dashboard does.
-      if (!easyRes.complete || membersRes.error || joinedRes.error) {
+      if (!easyRes.complete || !membersRes.complete || !joinedRes.complete) {
         console.error("[profile] couldn't count the achievements:",
           easyRes.error ?? membersRes.error ?? joinedRes.error);
         setLoadFailed(true);

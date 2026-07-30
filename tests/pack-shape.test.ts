@@ -20,9 +20,12 @@ import {
   coerceStoredPack,
   coerceStoredPacks,
   coerceTitle,
+  newestFirst,
   storedCardCount,
   isEmptyPack,
 } from "../lib/pack-shape";
+import { src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 test("a well-formed card comes through untouched", () => {
   assert.deepEqual(coerceCard({ question: "Why?", answer: "Because." }), {
@@ -208,6 +211,38 @@ test("a list read coerces every row, not just the broken one", () => {
   assert.deepEqual(packs[1].flashcards, []);
   assert.equal(packs[2].flashcards.length, 2);
   assert.deepEqual(packs[2].flashcards[1], { question: "", answer: "" });
+});
+
+test("the newest pack is first, and equal timestamps keep their places", () => {
+  const rows = [
+    { id: 1, created_at: "2026-01-02T10:00:00.000Z" },
+    { id: 2, created_at: "2026-03-09T08:30:00.000Z" },
+    { id: 3, created_at: "2026-01-02T10:00:00.000Z" },
+    { id: 4, created_at: "2025-12-31T23:59:59.000Z" },
+  ];
+  // 2 is newest; 1 and 3 share a timestamp and stay in the order they arrived
+  // (`sort` is stable), which is the only reason a tie can be returned as 0.
+  assert.deepEqual([...rows].sort(newestFirst).map((r) => r.id), [2, 1, 3, 4]);
+  // Descending is the direction, not just "sorted": every other pack list in the
+  // app asks the database for `ascending: false`, and this one is the same list
+  // with the ordering moved into JS. A flipped comparator shows the student the
+  // packs they were shared longest ago at the top of the screen.
+  assert.equal(newestFirst(rows[1], rows[0]) < 0, true);
+  assert.equal(newestFirst(rows[0], rows[1]) > 0, true);
+  assert.equal(newestFirst(rows[0], rows[2]), 0);
+});
+
+test("the shared-pack list is the one that sorts in JS, and it says why", () => {
+  // The dashboard can't ask PostgREST for this order: the read is chunked by id
+  // so the request line stays under the proxy's limit, and rows arrive chunk by
+  // chunk. An `.order()` in that callback sorts within a chunk and leaves the
+  // seams — which looks sorted for anyone in under a hundred shared packs.
+  const code = withoutComments(src("app/dashboard/page.tsx"));
+  assert.match(code, /coerceStoredPacks\(sharedRes\.rows\)\.sort\(newestFirst\)/);
+  assert.doesNotMatch(
+    code, /\.in\("id", chunk\)[\s\S]{0,80}\.order\(/,
+    "ordering inside the chunk callback sorts each chunk, not the list",
+  );
 });
 
 test("counting cards doesn't measure something that isn't a list", () => {

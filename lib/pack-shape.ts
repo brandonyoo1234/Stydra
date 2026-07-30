@@ -149,6 +149,30 @@ export function coerceStoredPacks<T extends { flashcards?: unknown }>(
 }
 
 /**
+ * Newest first, for a pack list the database didn't get to order.
+ *
+ * Every other pack list in the app asks PostgREST for `.order("created_at",
+ * { ascending: false })` and renders what arrives. The dashboard's shared packs
+ * can't: that read names its ids in chunks so the request line stays under the
+ * proxy's limit, and each chunk is ordered by `id` because that is the key that
+ * makes a page boundary safe. So the rows arrive sorted within a chunk and
+ * unsorted across the seams, and the order the student sees has to be applied
+ * here — the one list in the app whose ordering is a line of code rather than a
+ * query, which is reason enough for it to be a named function with a test.
+ *
+ * `created_at` is a PostgREST timestamp, so lexicographic order is chronological
+ * order: fixed-width fields, largest first, and a shared UTC offset. Compared as
+ * strings rather than parsed, because `new Date(...)` on an unparseable value
+ * yields NaN, every comparison with NaN is false, and a comparator that answers
+ * false both ways is inconsistent — which is unspecified behaviour in `sort`,
+ * not merely a row in the wrong place.
+ */
+export function newestFirst(a: { created_at: string }, b: { created_at: string }): number {
+  if (a.created_at === b.created_at) return 0;
+  return a.created_at < b.created_at ? 1 : -1;
+}
+
+/**
  * How many cards a stored pack has, without building them.
  *
  * For the screens that only count — a home screen's total, a leaderboard's XP —
