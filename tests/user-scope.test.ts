@@ -20,6 +20,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { SCOPE, ownsKey, scopedKey } from "../lib/user-scope";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const ALICE = "11111111-1111-4111-8111-111111111111";
@@ -149,6 +150,218 @@ test("every per-user key is built through scopedKey", () => {
     }
   }
   assert.deepEqual(unscoped, [], "reads or writes a per-student key without the account in it");
+});
+
+// ── Every storage call, traced back to a classified key ────────────────────
+
+/**
+ * The classification above is only as wide as the scan that feeds it, and that
+ * scan finds keys by their spelling: `"stydra…"` inside quotes. Every key in the
+ * app is spelled that way, which is exactly the problem — the convention is
+ * doing the work of the guard, and a convention is the thing a newcomer doesn't
+ * know. `localStorage.setItem("lastPack", id)` is one student's state under a
+ * name `keyLiterals()` cannot see: not classified, so not required to be
+ * scoped, and nothing here says a word about it. That is the original bug, with
+ * the guard against it looking the other way.
+ *
+ * So the population becomes the storage calls themselves — there is no way to
+ * write one without one of these four method names — and each call's key is
+ * traced back to whatever it was built from. Anything that doesn't trace is a
+ * failure, which is the point: an unresolvable key is one this file can't
+ * classify, and an unclassified key is one nobody decided the owner of.
+ */
+const STORAGE_CALL = /(?:local|session)Storage\.(?:get|set|remove)Item\(/g;
+
+/** Top-level comma-separated arguments of a call, `open` at the `(`. */
+function argsOf(s: string, open: number): string[] {
+  const out: string[] = [];
+  let depth = 0, start = open + 1;
+  for (let i = open; i < s.length; i++) {
+    const c = s[i];
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) {
+      if (--depth === 0) { out.push(s.slice(start, i).trim()); return out; }
+    } else if (c === "," && depth === 1) { out.push(s.slice(start, i).trim()); start = i + 1; }
+  }
+  return out;
+}
+
+/** Every `const NAME = "literal"` in the app, by name. Assignments, not scopes. */
+const CONST_STRINGS = (() => {
+  const found = new Map<string, Set<string>>();
+  for (const { src } of sources()) {
+    for (const m of withoutComments(src).matchAll(/(?:export )?const (\w+)\s*=\s*"([^"]*)"/g)) {
+      found.set(m[1], (found.get(m[1]) ?? new Set()).add(m[2]));
+    }
+  }
+  return found;
+})();
+
+type Resolved = { keys: string[]; scoped: boolean };
+
+/**
+ * What key does this expression end up being, and was the account put in it?
+ *
+ * Five shapes, which is every shape the app uses. A literal is itself. An
+ * identifier is followed to its `const`, to the `scopedKey()` that built it, to
+ * the argument its caller passed, or — for the three boot scripts, which are
+ * browser JS assembled as strings — to the constant interpolated into the
+ * `var K=…` beside it.
+ *
+ * `scopedKey(PREFIX + day, userId)` resolves to `PREFIX`, so a scoped key is
+ * still classified by its base rather than waved through for being scoped. The
+ * suffix is a date or a streak count and belongs to the same student either way.
+ */
+function resolveKey(expr: string, src: string, seen = new Set<string>()): Resolved | null {
+  const e = expr.trim();
+  if (seen.has(e)) return null;
+  seen.add(e);
+
+  const literal = /^"([^"]*)"$/.exec(e);
+  if (literal) return { keys: [literal[1]], scoped: false };
+  if (!/^\w+$/.test(e)) return null;
+
+  const built = new RegExp(`(?:const|let)\\s+${e}\\s*=\\s*scopedKey\\(`).exec(src);
+  if (built) {
+    const base = argsOf(src, built.index + built[0].length - 1)[0]?.split("+")[0];
+    const under = base ? resolveKey(base, src, seen) : null;
+    return under ? { keys: under.keys, scoped: true } : null;
+  }
+
+  const script = new RegExp(`\\b${e}\\s*=\\s*(?:\\$\\{)?JSON\\.stringify\\((\\w+)\\)`).exec(src);
+  if (script) return resolveKey(script[1], src, seen);
+
+  if (CONST_STRINGS.has(e)) return { keys: [...CONST_STRINGS.get(e)!], scoped: false };
+
+  // A parameter: resolved through what its callers hand it, in this file.
+  const decl = new RegExp(`function (\\w+)\\(([^)]*\\b${e}\\s*:[^)]*)\\)`).exec(src);
+  if (decl) {
+    const at = decl[2].split(",").findIndex((p) => new RegExp(`^\\s*${e}\\s*:`).test(p));
+    const keys = new Set<string>();
+    let scoped = true;
+    for (const call of src.matchAll(new RegExp(`\\b${decl[1]}\\(`, "g"))) {
+      if (call.index === decl.index + "function ".length) continue;
+      const arg = argsOf(src, call.index + call[0].length - 1)[at];
+      const under = arg ? resolveKey(arg, src, new Set(seen)) : null;
+      if (!under) return null;
+      under.keys.forEach((k) => keys.add(k));
+      scoped = scoped && under.scoped;
+    }
+    return keys.size ? { keys: [...keys], scoped } : null;
+  }
+  return null;
+}
+
+/**
+ * The storage calls whose key isn't authored anywhere, and why.
+ *
+ * One, and it is the sweep: `dropStaleDays` reads the key names *out of*
+ * localStorage and removes the ones for days gone by, so there is no literal to
+ * trace — the names were written by an earlier run of the code that is
+ * classified above. It can only remove keys that already exist, and
+ * tests/streak.test.ts checks it removes the right ones.
+ */
+const UNAUTHORED: Record<string, string> = {
+  "lib/daily.ts:removeItem(k)": "removes key names read back out of storage, not names written here",
+};
+
+/**
+ * Per-student keys touched without the account in them, on purpose.
+ *
+ * Both are the legacy-draft migration in lib/notes-draft.ts, and they are the
+ * one place that has to touch the unscoped key: reading it is how a lecture
+ * recorded before drafts were scoped gets adopted, and removing it is how it
+ * stops being offered to every other account on the machine. The copy it writes
+ * *is* scoped, which is the line above these two.
+ *
+ * Listed per call rather than per file, so the exemption covers the migration
+ * and not the screen: a third unscoped touch of the same key in the same file
+ * fails, which is what should happen the day somebody adds one.
+ */
+const DELIBERATELY_UNSCOPED: Record<string, string> = {
+  "lib/notes-draft.ts:getItem(DRAFT_KEY)": "adopts a draft written before drafts were scoped",
+  "lib/notes-draft.ts:removeItem(DRAFT_KEY)": "and stops showing it to the next account",
+};
+
+function storageCalls(): { file: string; call: string; arg: string; src: string }[] {
+  const out: { file: string; call: string; arg: string; src: string }[] = [];
+  for (const { file, src } of sources()) {
+    const s = withoutComments(src);
+    for (const m of [...s.matchAll(STORAGE_CALL)]) {
+      const arg = argsOf(s, m.index + m[0].length - 1)[0] ?? "";
+      out.push({ file, call: `${m[0].split(".")[1]}${arg})`, arg, src: s });
+    }
+  }
+  return out;
+}
+
+test("every storage call in the app is one whose key this file has classified", () => {
+  const loose: string[] = [];
+  for (const c of storageCalls()) {
+    if (`${c.file}:${c.call}` in UNAUTHORED) continue;
+    const resolved = resolveKey(c.arg, c.src);
+    if (!resolved) {
+      loose.push(`${c.file}: ${c.call} — can't tell what key this is`);
+      continue;
+    }
+    for (const key of resolved.keys) {
+      if (!(key in CLASSIFIED)) loose.push(`${c.file}: ${c.call} uses "${key}", which isn't classified`);
+    }
+  }
+  assert.deepEqual(
+    loose,
+    [],
+    "A key reaching localStorage that CLASSIFIED doesn't name. Add it there and " +
+      "decide whose it is — the scan for `stydra…` literals only finds keys that " +
+      "follow the naming convention, and this one is the guard that doesn't care.",
+  );
+});
+
+test("a per-student key reaches storage with the account already in it", () => {
+  // The rule the classification exists for, checked at the call rather than at
+  // the file: `scopedKey()` being imported somewhere in the file is not the same
+  // as this call having gone through it.
+  const bare: string[] = [];
+  for (const c of storageCalls()) {
+    if (`${c.file}:${c.call}` in UNAUTHORED) continue;
+    const resolved = resolveKey(c.arg, c.src);
+    if (`${c.file}:${c.call}` in DELIBERATELY_UNSCOPED) continue;
+    if (!resolved) continue; // the test above is the one that fails for this
+    for (const key of resolved.keys) {
+      if (CLASSIFIED[key] === "PER_USER" && !resolved.scoped) bare.push(`${c.file}: ${c.call} — "${key}" unscoped`);
+    }
+  }
+  assert.deepEqual(bare, [], "one student's key, written without the account in it");
+});
+
+test("the trace finds every storage call and can fail to resolve one", () => {
+  // Counted. A resolver that returns something for everything and a scan that
+  // finds nothing produce the same clean sweep above.
+  const calls = storageCalls();
+  assert.ok(calls.length >= 35, `only ${calls.length} storage calls found — the scan stopped matching`);
+  assert.ok(new Set(calls.map((c) => c.file)).size >= 13, "the storage calls found are all in a handful of files");
+  const keys = new Set(calls.map((c) => `${c.file}:${c.call}`));
+  assert.deepEqual(
+    [...Object.keys(UNAUTHORED), ...Object.keys(DELIBERATELY_UNSCOPED)].filter((k) => !keys.has(k)),
+    [],
+    "an exemption above names a call that no longer exists",
+  );
+
+  // Each shape, and each way of not being a key.
+  assert.deepEqual(resolveKey('"stydra-theme"', ""), { keys: ["stydra-theme"], scoped: false });
+  assert.deepEqual(resolveKey("KEY", ""), { keys: ["stydra-pending-pack"], scoped: false });
+  assert.deepEqual(resolveKey("k", "const k = scopedKey(PREFIX + day, uid);"), {
+    keys: ["stydra-reviewed-"], scoped: true,
+  });
+  assert.deepEqual(resolveKey("K", "var K=${JSON.stringify(THEME_STORAGE_KEY)},g=1;"), {
+    keys: ["stydra-theme"], scoped: false,
+  });
+  assert.deepEqual(resolveKey("p", 'function f(p: string) {}\nf("stydra-lang");'), {
+    keys: ["stydra-lang"], scoped: false,
+  });
+  for (const nothing of ["whatever", "props.name", "`${a}-${b}`", "k"]) {
+    assert.equal(resolveKey(nothing, "const other = scopedKey(KEY, uid);"), null, `${nothing} resolved to a key`);
+  }
 });
 
 test("signing out doesn't reach for the keys a lecture recording depends on", () => {
