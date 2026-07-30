@@ -275,7 +275,7 @@ export default function SignedInHome({
           <LanguageSelector />
           <Link href="/settings" aria-label={t("nav.settings")} className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            <GearSix size={16} />
+            <GearSix aria-hidden size={16} />
           </Link>
           <button onClick={async () => { await (await loadSupabase()).auth.signOut(); onSignOut(); }}
             className="btn-ghost rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap"
@@ -343,7 +343,7 @@ export default function SignedInHome({
                   <>
                     <Link href="/review" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {t("home.startReview")} <ArrowRight size={15} weight="bold" />
+                      {t("home.startReview")} <ArrowRight aria-hidden size={15} weight="bold" />
                     </Link>
                     <Link href="/upload" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
@@ -354,7 +354,7 @@ export default function SignedInHome({
                   <>
                     <Link href="/upload" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")} <ArrowRight size={15} weight="bold" />
+                      {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")} <ArrowRight aria-hidden size={15} weight="bold" />
                     </Link>
                     {(packsCount > 0 || loadFailed) && (
                       <Link href="/dashboard" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
@@ -390,7 +390,7 @@ export default function SignedInHome({
             onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
             <div className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0"
               style={{ background: TINT, border: `1px solid ${S.border}` }}>
-              <Books size={20} weight="duotone" color="var(--primary)" />
+              <Books aria-hidden size={20} weight="duotone" color="var(--primary)" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("home.continueStudying")}</p>
@@ -398,7 +398,7 @@ export default function SignedInHome({
             </div>
             <div className="flex items-center gap-3 shrink-0">
               <span className="hidden sm:block text-xs" style={{ color: S.muted }}>{t("home.cardsLabel", { count: lastPack.cards })}</span>
-              <ArrowRight size={16} color="var(--primary)" className="transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight aria-hidden size={16} color="var(--primary)" className="transition-transform group-hover:translate-x-0.5" />
             </div>
           </Link>
         )}
@@ -417,7 +417,7 @@ export default function SignedInHome({
                 onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
                 <div className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: TINT }}>
-                  <Icon size={17} weight="duotone" color="var(--primary)" />
+                  <Icon aria-hidden size={17} weight="duotone" color="var(--primary)" />
                 </div>
                 <span className="text-sm font-medium" style={{ color: S.text }}>{q.label}</span>
               </Link>
@@ -443,7 +443,7 @@ export default function SignedInHome({
                 {streak === null ? "—" : formatNumber(locale, streak)}
               </span>
               <span className="text-sm font-medium" style={{ color: S.muted }}>
-                {t("home.dayStreak")} {streak !== null && streak > 0 && <Flame size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
+                {t("home.dayStreak")} {streak !== null && streak > 0 && <Flame aria-hidden size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
               </span>
             </div>
             <p className="mt-1.5 text-xs" style={{ color: S.muted }}>
@@ -494,7 +494,7 @@ export default function SignedInHome({
               <>
                 <div className="h-10 w-10 rounded-xl flex items-center justify-center mb-3.5"
                   style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                  <Icon size={19} weight="duotone" color="var(--primary)" />
+                  <Icon aria-hidden size={19} weight="duotone" color="var(--primary)" />
                 </div>
                 <h3 className="text-sm font-semibold" style={{ color: accessible ? S.text : S.muted }}>{item.title}</h3>
                 <p className="mt-1 text-xs leading-relaxed" style={{ color: S.muted }}>{item.desc}</p>
@@ -535,7 +535,7 @@ export default function SignedInHome({
               <div key={item.href} className="rounded-2xl p-5 relative" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
                   style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                  <Lock size={10} weight="bold" /> {badge}
+                  <Lock aria-hidden size={10} weight="bold" /> {badge}
                 </div>
                 {/* No dimming. `inner` already says locked — its heading is
                     painted `--muted` instead of `--text` when `accessible` is
@@ -552,13 +552,13 @@ export default function SignedInHome({
                     target="_blank" rel="noopener noreferrer"
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("home.switchToMaxProrated")} <ArrowRight size={11} weight="bold" />
+                    {t("home.switchToMaxProrated")} <ArrowRight aria-hidden size={11} weight="bold" />
                   </a>
                 ) : (
                   <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail}
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("home.upgradeTo", { badge: badge ?? "" })} <ArrowRight size={11} weight="bold" />
+                    {t("home.upgradeTo", { badge: badge ?? "" })} <ArrowRight aria-hidden size={11} weight="bold" />
                   </CheckoutLink>
                 )}
               </div>

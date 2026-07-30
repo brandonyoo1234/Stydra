@@ -67,7 +67,7 @@ export default function PendingPackBanner() {
             border: "1px solid color-mix(in srgb, var(--primary) 35%, transparent)",
           }}
         >
-          <Books size={20} weight="duotone" color="var(--primary)" />
+          <Books aria-hidden size={20} weight="duotone" color="var(--primary)" />
         </div>
         <div className="flex-1 min-w-0">
           <h2 className="font-display text-lg font-bold tracking-tight" style={{ color: S.text }}>
@@ -81,7 +81,7 @@ export default function PendingPackBanner() {
             className="btn-glow mt-4 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
             style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
           >
-            {t("growth.pending.cta")} <ArrowRight size={14} weight="bold" />
+            {t("growth.pending.cta")} <ArrowRight aria-hidden size={14} weight="bold" />
           </Link>
         </div>
       </div>

@@ -79,13 +79,13 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
       <button onClick={dismiss} aria-label={t("common.dismiss")}
         className="absolute top-3 right-3 rounded-full p-1.5"
         style={{ color: S.muted }}>
-        <X size={15} weight="bold" />
+        <X aria-hidden size={15} weight="bold" />
       </button>
 
       <div className="relative flex items-start gap-4">
         <div className="hidden sm:flex h-11 w-11 rounded-xl items-center justify-center shrink-0"
           style={{ background: "color-mix(in srgb, var(--primary) 14%, transparent)", border: `1px solid color-mix(in srgb, var(--primary) 35%, transparent)` }}>
-          <Sparkle size={20} weight="fill" color="var(--primary)" />
+          <Sparkle aria-hidden size={20} weight="fill" color="var(--primary)" />
         </div>
         <div className="flex-1 min-w-0 pr-6">
           <h3 className="font-display text-lg font-bold tracking-tight" style={{ color: S.text }}>
@@ -98,7 +98,7 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
             <CheckoutLink plan="pro" userId={userId}
               className="btn-glow inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              {t("nudge.cta")} <ArrowRight size={14} weight="bold" />
+              {t("nudge.cta")} <ArrowRight aria-hidden size={14} weight="bold" />
             </CheckoutLink>
             <button onClick={dismiss} className="text-sm font-medium transition hover:underline"
               style={{ color: S.muted }}>

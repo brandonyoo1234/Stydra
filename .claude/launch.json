@@ -7,6 +7,12 @@
       "runtimeArgs": ["run", "dev"],
       "port": 3000,
       "autoPort": true
+    },
+    {
+      "name": "voice-tutor-shoot",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "4321", "--directory", "/Users/brandon/Desktop/stydra-ad/voice-tutor-shoot"],
+      "port": 4321
     }
   ]
 }

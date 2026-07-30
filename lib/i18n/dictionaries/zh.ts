@@ -215,6 +215,8 @@ const zh: Dictionary = {
     comparison: {
       eyebrow: "并排对比", title: "Stydra 真正的不同之处。", note: "基于公开列出的功能对比，2026 年 7 月。这些工具持续更新——最新信息请查看各自官网。",
       capability: "功能",
+      // 有/无 rather than 是/否: this is "has the feature", not "yes/no".
+      has: "有", lacks: "无",
       r1: "从你的材料生成笔记、卡片和测验",
       r2: "间隔重复排程",
       r3: "针对你自己笔记的 AI 对话",

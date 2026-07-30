@@ -215,6 +215,9 @@ const ja: Dictionary = {
     comparison: {
       eyebrow: "横並び比較", title: "Stydra が本当に違うところ。", note: "公開されている機能に基づく比較（2026年7月）。各ツールは頻繁に更新されるため、最新情報は公式サイトをご確認ください。",
       capability: "機能",
+      // あり/なし rather than はい/いいえ: a feature table states presence,
+      // and はい answers a question nobody asked.
+      has: "あり", lacks: "なし",
       r1: "教材からノート・カード・クイズを生成",
       r2: "間隔反復のスケジューリング",
       r3: "自分のノートに対するAIチャット",

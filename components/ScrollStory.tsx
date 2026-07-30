@@ -46,7 +46,7 @@ function StepItem({ progress, index }: { progress: MotionValue<number>; index: n
       </span>
       <div>
         <div className="flex items-center gap-2 mb-1.5">
-          <Icon size={17} weight="duotone" color="var(--primary)" />
+          <Icon aria-hidden size={17} weight="duotone" color="var(--primary)" />
           <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t(`landing.scrollStory.step${index + 1}Title`)}</h3>
         </div>
         <p className="text-sm leading-relaxed max-w-[16rem]" style={{ color: S.muted }}>{t(`landing.scrollStory.step${index + 1}Desc`)}</p>
@@ -201,13 +201,13 @@ export function ScrollStory() {
                   className="absolute left-[12%] top-[30%] flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
                   >
                   <span className="absolute inset-0 rounded-full" style={{ background: S.bg, border: `1px solid ${S.border}` }} />
-                  <FilePdf size={14} color="var(--primary)" className="relative" />
+                  <FilePdf aria-hidden size={14} color="var(--primary)" className="relative" />
                   <span className="relative text-xs font-medium" style={{ color: S.text }}>chapter-12.pdf</span>
                 </motion.div>
                 <motion.div style={{ opacity: chipYtO, y: chipYtY }}
                   className="absolute right-[10%] top-[48%] flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl">
                   <span className="absolute inset-0 rounded-full" style={{ background: S.bg, border: `1px solid ${S.border}` }} />
-                  <YoutubeLogo size={14} color="var(--primary)" className="relative" />
+                  <YoutubeLogo aria-hidden size={14} color="var(--primary)" className="relative" />
                   <span className="relative text-xs font-medium" style={{ color: S.text }}>{t("landing.scrollStory.chipYt")}</span>
                 </motion.div>
 
@@ -254,14 +254,14 @@ export function ScrollStory() {
                 <motion.div style={{ opacity: streakO, y: streakY }}
                   className="absolute right-[12%] bottom-[14%] flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl">
                   <span className="absolute inset-0 rounded-full" style={{ background: S.bg, border: `1px solid ${S.border}` }} />
-                  <Flame size={14} weight="fill" color="var(--primary)" className="relative" />
+                  <Flame aria-hidden size={14} weight="fill" color="var(--primary)" className="relative" />
                   <span className="relative text-xs font-medium" style={{ color: S.text }}>{t("landing.scrollStory.streak12")}</span>
                 </motion.div>
 
                 <motion.div style={{ opacity: doneO, scale: doneScale }}
                   className="absolute left-[10%] bottom-[12%] flex items-center gap-2.5 rounded-2xl px-4 py-3 shadow-2xl">
                   <span className="absolute inset-0 rounded-2xl" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }} />
-                  <Check size={16} weight="bold" color="var(--primary)" className="relative" />
+                  <Check aria-hidden size={16} weight="bold" color="var(--primary)" className="relative" />
                   <span className="relative text-sm font-semibold" style={{ color: S.text }}>{t("landing.scrollStory.examReady")}</span>
                 </motion.div>
               </div>
@@ -271,7 +271,7 @@ export function ScrollStory() {
           {/* Scroll hint */}
           <motion.div style={{ opacity: hintO }}
             className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2">
-            <CaretDown size={14} color="var(--muted)" className="animate-bounce" />
+            <CaretDown aria-hidden size={14} color="var(--muted)" className="animate-bounce" />
             <span className="text-xs" style={{ color: S.muted }}>{t("landing.scrollStory.keepScrolling")}</span>
           </motion.div>
         </div>

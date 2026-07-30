@@ -263,6 +263,11 @@ const en = {
       eyebrow: "Side by side", title: "Where Stydra is actually different.",
       note: "Compared on publicly listed features, July 2026. These tools ship changes constantly — check their own sites for the latest.",
       capability: "Capability",
+      // What each cell's tick or dash says, for a reader who gets no pixels.
+      // The mark is the entire content of the cell, so without these the whole
+      // table is ten rows of a feature name and four cells that say nothing.
+      // Read after the row and column headers — "Anki, Spaced repetition, Yes".
+      has: "Yes", lacks: "No",
       // Row labels only. Who has what is in lib/comparison.ts, with the date
       // and URL each claim was read from — these used to be booleans sitting
       // next to the text, and they said Anki has no spaced repetition.

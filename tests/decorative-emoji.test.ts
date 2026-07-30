@@ -52,17 +52,60 @@ const VERDICT = /[\u2713\u2715\u2717\u2718\u2248]/u;
 /** One code point that renders as a picture. Matched per code point — see below. */
 const EMOJI = new RegExp(`\\p{Extended_Pictographic}|${VERDICT.source}`, "u");
 
+/**
+ * The icon components a file imports, by the names it imports them under.
+ *
+ * A Phosphor icon renders an `<svg>`, so it is invisible to everything above:
+ * `Extended_Pictographic` is a property of characters and there is no character
+ * here, and the `ICON_BINDING` skip below waves these through by name because
+ * they are not glyphs. Both readings are right, and between them the landing
+ * page's comparison table — forty `<Check>` and `<Minus>` marks that were the
+ * entire content of their cells, with no label, no title and no `aria-hidden`
+ * — sat under every test in this file with nothing looking at it. Each of
+ * those cells had a `textContent` of "": the block whose whole job is to say
+ * how Stydra differs from Turbo AI told a screen reader that ten features
+ * exist and nothing else.
+ *
+ * Read from the import rather than a hardcoded list, so an icon nobody here
+ * has heard of is covered the day it is imported.
+ *
+ * Plus the locals an icon gets re-bound to on the way to being rendered. A row
+ * of a `{ icon: Lightning, title, desc }` array is drawn by `const Icon = s.icon`
+ * and then `<Icon …/>`, and `Icon` appears in no import statement — reading the
+ * import alone left six of those on the landing page and in ScrollStory, which
+ * is how they were found: the source said clean and the rendered page still had
+ * six `<svg>`s nothing would announce. Capitalised only, because JSX reads a
+ * lowercase tag as a DOM element and `<icon>` is not this.
+ */
+function iconTags(source: string): Set<string> {
+  const m = /import\s*\{([^}]*)\}\s*from\s*"@phosphor-icons\/react"/.exec(source);
+  const names = new Set(m ? m[1].split(",").map((n) => n.trim()).filter(Boolean) : []);
+  for (const b of source.matchAll(/\b(?:const|let|var)\s+([A-Z]\w*)\s*=[^=]/g)) {
+    if (ICON_NAME.test(b[1])) names.add(b[1]);
+  }
+  return names;
+}
+
+/** A picture is named, or it is hidden and something else does the talking. */
+const ANNOTATED = /\baria-hidden\b|\baria-label\b|\balt=/;
+
+/** Words in a cell: a translated string, hidden text, or a name on the mark. */
+const WORDS = /sr-only|aria-label|\balt=|\bt\(/;
+
+/** Does this cell render `<Name …`? Bounded, so `<Checkbox` is not `<Check`. */
+const cellHas = (body: string, name: string) => new RegExp(`<${name}[\\s/>]`).test(body);
+
 /** The naming convention that makes emoji data findable. */
 const ICON_NAME = /\b\w*(icon|emoji|glyph)\w*\b/i;
 
 /** …bound to a local, which is a definition rather than a render. */
 const ICON_BINDING = /\b(const|let|var)\s+\w*(icon|emoji|glyph)\w*\b/i;
 
-type Kind = "text" | "attr" | "data" | "render";
+type Kind = "text" | "attr" | "data" | "render" | "iconName" | "cellWords";
 type Site = { where: string; kind: Kind; text: string; ok: boolean };
 
 /** The nearest enclosing open tag, and everything above it. */
-type Frame = { name: string; open: string };
+type Frame = { name: string; open: string; body: number; at: number };
 
 /**
  * Walk one file's JSX, keeping the chain of open tags, and report every place
@@ -75,6 +118,7 @@ type Frame = { name: string; open: string };
  */
 function scan(rel: string, raw: string): { sites: Site[]; depth: number; underflow: number } {
   const s = withoutComments(raw);
+  const icons = iconTags(s);
   const stack: Frame[] = [];
   const sites: Site[] = [];
   let underflow = 0;
@@ -94,7 +138,18 @@ function scan(rel: string, raw: string): { sites: Site[]; depth: number; underfl
       if (!m) continue;
       if (m[1]) {
         if (stack.length === 0) underflow++;
-        stack.pop();
+        const closed = stack.pop();
+        // A data cell is where a picture *is* the datum, so it is the one place
+        // an unnamed mark deletes information rather than adding noise. Cells
+        // don't nest, so the frame just popped is the whole cell.
+        if (closed && /^(td|th)$/.test(closed.name) && [...icons].some((n) => cellHas(s.slice(closed.body, i), n))) {
+          sites.push({
+            where: at(closed.at),
+            kind: "cellWords",
+            text: squash(s.slice(closed.at, i)),
+            ok: WORDS.test(s.slice(closed.body, i)),
+          });
+        }
         const gt = s.indexOf(">", i);
         i = gt < 0 ? s.length : gt;
         continue;
@@ -124,7 +179,12 @@ function scan(rel: string, raw: string): { sites: Site[]; depth: number; underfl
         }
         sites.push({ where: at(i), kind: "attr", text: squash(t), ok: inHidden() || !EMOJI.test(rest2) });
       }
-      if (!t.trimEnd().endsWith("/>")) stack.push({ name: m[2], open: t });
+      if (icons.has(m[2])) {
+        // Same rule the emoji live under, for a picture with no code point:
+        // named, or hidden so the words beside it are what gets read.
+        sites.push({ where: at(i), kind: "iconName", text: squash(t), ok: inHidden() || ANNOTATED.test(t) });
+      }
+      if (!t.trimEnd().endsWith("/>")) stack.push({ name: m[2], open: t, body: i + t.length, at: i });
       i += t.length - 1;
       continue;
     }
@@ -253,6 +313,26 @@ test("the glyphs that carried meaning have words beside them", () => {
   // the landing page's demo card. It borrows the quiz's own word rather than
   // spending a tenth translation of "Incorrect".
   has("app/landing-page.tsx", "quiz.answerWrong");
+});
+
+test("no icon component reaches a screen reader unnamed", () => {
+  // An `<svg>` with no name is announced as nothing at all, which is why this
+  // one hid for so long: the emoji bug was loud — "house Home, fire" — and
+  // this one is silent. Hidden or named, same rule, no code point required.
+  assert.deepEqual(failures("iconName"), []);
+});
+
+test("a table cell whose content is an icon says the same thing in words", () => {
+  // The comparison table's forty cells. `<Check>` alone in a `<td>` is the
+  // whole value of that row for that product, and it rendered a cell whose
+  // textContent was "" — so the table announced ten feature names and four
+  // columns of silence, and a reader could not learn a single fact from the
+  // block the page is built around.
+  //
+  // Scoped to cells on purpose. Elsewhere an icon sits beside a heading that
+  // already says it, and hiding it is the whole fix; in a data cell there is
+  // no heading, and hiding it leaves nothing.
+  assert.deepEqual(failures("cellWords"), []);
 });
 
 test("the tutor's collapse toggle says what it does", () => {

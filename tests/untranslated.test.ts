@@ -113,6 +113,7 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "deepdive.conceptsCount.one": "fr", // "{count} concept"
   "deepdive.conceptsCount.other": "fr", // "{count} concepts"
   "feedback.typeIdea": "es", // "💡 Idea"
+  "landing.comparison.lacks": "es", // "No" — Spanish spells it the same way.
   "knowledge.conceptsCount.one": "fr", // "{count} concept"
   "knowledge.conceptsCount.other": "fr", // "{count} concepts"
   "landing.scrollStory.rev3": "fr", // "Enzymes"

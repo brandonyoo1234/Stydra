@@ -188,7 +188,7 @@ function AppPreview() {
           /* Phase 2: study guide steps */
           <motion.div key="guide" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
             <div className="flex items-center gap-2 mb-3">
-              <ListChecks size={14} color="var(--primary)" />
+              <ListChecks aria-hidden size={14} color="var(--primary)" />
               <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>{t("landing.preview.studyGuide")}</p>
             </div>
             <div className="space-y-2">
@@ -212,7 +212,7 @@ function AppPreview() {
           /* Phase 3: flashcards */
           <motion.div key="cards" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
             <div className="flex items-center gap-2 mb-3">
-              <Brain size={14} color="var(--primary)" />
+              <Brain aria-hidden size={14} color="var(--primary)" />
               <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>{t("landing.preview.flashcards")} · {cardCount}/4</p>
             </div>
             <div className="grid grid-cols-2 gap-2 mb-2">
@@ -229,7 +229,7 @@ function AppPreview() {
                 style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}
                 initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ type: "spring", stiffness: 280, damping: 22 }}>
-                <Check size={14} weight="bold" color="var(--primary)" />
+                <Check aria-hidden size={14} weight="bold" color="var(--primary)" />
                 <p className="text-xs" style={{ color: S.accent }}>{t("landing.preview.packSaved")}</p>
               </motion.div>
             )}
@@ -253,34 +253,48 @@ function ComparisonTable() {
   const Cell = ({ on, hero }: { on: boolean; hero?: boolean }) => (
     <td className="px-4 py-3.5 text-center" style={hero ? { background: TINT } : undefined}>
       {on ? (
-        <Check size={16} weight="bold" color={hero ? "var(--primary)" : "var(--accent)"} style={{ display: "inline" }} />
+        <Check aria-hidden size={16} weight="bold" color={hero ? "var(--primary)" : "var(--accent)"} style={{ display: "inline" }} />
       ) : (
         // No fade. This mark is the whole content of the cell — it is what
         // says the competitor does not have the row — and at 0.5 it sat at
         // 2.25:1 where WCAG 1.4.11 asks 3:1 of a graphic that carries meaning.
-        <Minus size={14} color="var(--muted)" style={{ display: "inline" }} />
+        <Minus aria-hidden size={14} color="var(--muted)" style={{ display: "inline" }} />
       )}
+      {/* The mark being the whole content of the cell cuts both ways: it is
+          also the whole content for a reader who gets no pixels, and an <svg>
+          with no name is nothing at all. Every one of these forty cells read
+          as empty, so the table that exists to say how Stydra differs said,
+          to a screen reader, only that ten features exist. #192 fixed this
+          for the ✓ glyph; an icon component was the same bug wearing a shape
+          \p{Extended_Pictographic} cannot see. */}
+      <span className="sr-only">{t(on ? "landing.comparison.has" : "landing.comparison.lacks")}</span>
     </td>
   );
   return (
     <div>
       <div className="rounded-2xl overflow-x-auto" style={{ border: `1px solid ${S.border}` }}>
         <table className="w-full min-w-[560px]">
+          {/* The heading above this is an <h2> in the section, not the table's
+              own name, and "table, 5 columns, 11 rows" is what a reader gets
+              without one. `scope` is what makes a cell announce its row and
+              column rather than a bare "Yes" — the two headers are the whole
+              of what a cell means here. */}
+          <caption className="sr-only">{t("landing.comparison.title")}</caption>
           <thead>
             <tr style={{ background: S.surface }}>
-              <th className="text-left px-4 py-4 text-xs font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("landing.comparison.capability")}</th>
-              <th className="px-4 py-4 text-sm font-semibold" style={{ color: S.primary, background: TINT }}>Stydra</th>
+              <th scope="col" className="text-left px-4 py-4 text-xs font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("landing.comparison.capability")}</th>
+              <th scope="col" className="px-4 py-4 text-sm font-semibold" style={{ color: S.primary, background: TINT }}>Stydra</th>
               {RIVALS.map((rival) => (
-                <th key={rival.name} className="px-4 py-4 text-sm font-medium" style={{ color: S.muted }}>{rival.name}</th>
+                <th scope="col" key={rival.name} className="px-4 py-4 text-sm font-medium" style={{ color: S.muted }}>{rival.name}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {CAPABILITIES.map((capability) => (
               <tr key={capability} style={{ borderTop: `1px solid ${S.border}` }}>
-                <td className="px-4 py-3.5 text-xs sm:text-sm" style={{ color: S.text }}>
+                <th scope="row" className="text-left font-normal px-4 py-3.5 text-xs sm:text-sm" style={{ color: S.text }}>
                   {t(`landing.comparison.${capabilityKey(capability)}`)}
-                </td>
+                </th>
                 <Cell on hero />
                 {RIVALS.map((rival) => (
                   <Cell key={rival.name} on={rivalHas(rival, capability)} />
@@ -531,7 +545,7 @@ export default function Home() {
                   <Link href="/auth"
                     className="btn-glow inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("landing.hero.ctaPrimary")} <ArrowRight size={17} weight="bold" />
+                    {t("landing.hero.ctaPrimary")} <ArrowRight aria-hidden size={17} weight="bold" />
                   </Link>
                   {/* The demo, not an anchor. This slot is what a visitor who
                       isn't ready to hand over an email presses, and pointing it
@@ -566,12 +580,12 @@ export default function Home() {
                   <>
                     <div className="absolute -top-4 -right-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
                       style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1s both" }}>
-                      <Timer size={14} color="var(--primary)" />
+                      <Timer aria-hidden size={14} color="var(--primary)" />
                       <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.generate")}</p>
                     </div>
                     <div className="absolute -bottom-4 -left-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
                       style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1.3s both" }}>
-                      <Flame size={14} weight="fill" color="var(--primary)" />
+                      <Flame aria-hidden size={14} weight="fill" color="var(--primary)" />
                       <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.streak")}</p>
                     </div>
                   </>
@@ -631,7 +645,7 @@ export default function Home() {
                       <span className="font-display text-4xl sm:text-5xl font-bold shrink-0 leading-none" style={{ color: S.border }}>{s.n}</span>
                       <div className="flex-1 pt-1">
                         <div className="flex items-center gap-2.5 mb-2">
-                          <Icon size={18} weight="duotone" color="var(--primary)" />
+                          <Icon aria-hidden size={18} weight="duotone" color="var(--primary)" />
                           <h3 className="text-lg sm:text-xl font-semibold" style={{ color: S.text }}>{s.title}</h3>
                         </div>
                         <p className="text-sm sm:text-base leading-relaxed max-w-lg" style={{ color: S.muted }}>{s.desc}</p>
@@ -662,7 +676,7 @@ export default function Home() {
                 style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex-1">
                   <div className="flex items-center gap-2.5 mb-3">
-                    <Target size={20} weight="duotone" color="var(--primary)" />
+                    <Target aria-hidden size={20} weight="duotone" color="var(--primary)" />
                     <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.reviewTitle")}</h3>
                   </div>
                   <p className="text-sm leading-relaxed max-w-sm" style={{ color: S.muted }}>
@@ -693,7 +707,7 @@ export default function Home() {
             <Reveal delay={80} className="md:row-span-2">
               <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center gap-2.5 mb-3">
-                  <ChatCircleDots size={20} weight="duotone" color="var(--primary)" />
+                  <ChatCircleDots aria-hidden size={20} weight="duotone" color="var(--primary)" />
                   <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.tutorTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>
@@ -719,7 +733,7 @@ export default function Home() {
             <Reveal delay={120}>
               <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center gap-2.5 mb-3">
-                  <Brain size={20} weight="duotone" color="var(--primary)" />
+                  <Brain aria-hidden size={20} weight="duotone" color="var(--primary)" />
                   <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.quizTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
@@ -745,7 +759,7 @@ export default function Home() {
             <Reveal delay={160}>
               <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center gap-2.5 mb-3">
-                  <Camera size={20} weight="duotone" color="var(--primary)" />
+                  <Camera aria-hidden size={20} weight="duotone" color="var(--primary)" />
                   <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.solverTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
@@ -765,7 +779,7 @@ export default function Home() {
             <Reveal delay={200}>
               <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center gap-2.5 mb-3">
-                  <Headphones size={20} weight="duotone" color="var(--primary)" />
+                  <Headphones aria-hidden size={20} weight="duotone" color="var(--primary)" />
                   <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.audioTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
@@ -797,7 +811,7 @@ export default function Home() {
                 style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex-1">
                   <div className="flex items-center gap-2.5 mb-3">
-                    <Flame size={20} weight="duotone" color="var(--primary)" />
+                    <Flame aria-hidden size={20} weight="duotone" color="var(--primary)" />
                     <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.weakspotsTitle")}</h3>
                   </div>
                   <p className="text-sm leading-relaxed max-w-md" style={{ color: S.muted }}>
@@ -861,13 +875,17 @@ export default function Home() {
                       <div className="flex items-start gap-4">
                         <div className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
                           style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                          <Icon size={20} weight="duotone" color="var(--primary)" />
+                          {/* Decoration: the h3 beside it says the same thing
+                              in words. Unlike the table's marks, nothing is
+                              lost by hiding it — and it is the only other icon
+                              on this page alone in its box. */}
+                          <Icon aria-hidden size={20} weight="duotone" color="var(--primary)" />
                         </div>
                         <div className="flex-1">
                           <h3 className="font-semibold text-base sm:text-lg mb-1.5" style={{ color: S.text }}>{row.title}</h3>
                           <p className="text-sm leading-relaxed max-w-xl" style={{ color: S.muted }}>{row.body}</p>
                           <p className="mt-2.5 text-xs flex items-center gap-1.5" style={{ color: S.muted }}>
-                            <Minus size={12} /> {row.them}
+                            <Minus aria-hidden size={12} /> {row.them}
                           </p>
                         </div>
                       </div>
@@ -1005,7 +1023,7 @@ export default function Home() {
                   <ul className="mt-6 space-y-2.5 flex-1">
                     {p.features.map((f) => (
                       <li key={f} className="flex items-start gap-2.5 text-sm" style={{ color: S.accent }}>
-                        <Check size={15} weight="bold" color="var(--primary)" className="mt-0.5 shrink-0" /> {f}
+                        <Check aria-hidden size={15} weight="bold" color="var(--primary)" className="mt-0.5 shrink-0" /> {f}
                       </li>
                     ))}
                   </ul>
@@ -1023,7 +1041,7 @@ export default function Home() {
           <Reveal delay={120}>
             <div className="mt-6 rounded-2xl px-6 py-5 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left"
               style={{ border: `1px solid ${S.border}` }}>
-              <ShieldCheck size={26} weight="duotone" color="var(--primary)" className="shrink-0" />
+              <ShieldCheck aria-hidden size={26} weight="duotone" color="var(--primary)" className="shrink-0" />
               <p className="text-sm leading-relaxed flex-1" style={{ color: S.muted }}>
                 <span style={{ color: S.text, fontWeight: 600 }}>{t("landing.pricing.riskTitle")}</span>{" "}
                 {t("landing.pricing.riskBody")}
@@ -1084,7 +1102,7 @@ export default function Home() {
                 <div className="mt-9 flex flex-col sm:flex-row sm:justify-center items-center gap-4">
                   <Link href="/auth" className="btn-glow inline-flex items-center gap-2 rounded-full px-9 py-4 text-base"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("landing.finalCta.button")} <ArrowRight size={17} weight="bold" />
+                    {t("landing.finalCta.button")} <ArrowRight aria-hidden size={17} weight="bold" />
                   </Link>
                   {/* Somebody who read the whole page and still didn't press
                       the button at the top is exactly who this is for. */}

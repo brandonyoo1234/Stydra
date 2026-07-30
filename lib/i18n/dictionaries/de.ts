@@ -221,6 +221,7 @@ const de: Dictionary = {
     comparison: {
       eyebrow: "Direkter Vergleich", title: "Wo Stydra wirklich anders ist.", note: "Verglichen anhand öffentlich genannter Funktionen, Juli 2026. Diese Tools ändern sich ständig — prüfe die jeweiligen Websites.",
       capability: "Funktion",
+      has: "Ja", lacks: "Nein",
       r1: "Notizen, Karten & Quiz aus deinem Material",
       r2: "Planung mit verteilter Wiederholung",
       r3: "KI-Chat über deine eigenen Notizen",

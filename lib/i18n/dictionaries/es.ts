@@ -221,6 +221,7 @@ const es: Dictionary = {
     comparison: {
       eyebrow: "Cara a cara", title: "En qué se diferencia Stydra de verdad.", note: "Comparado con funciones publicadas públicamente, julio de 2026. Estas herramientas cambian constantemente — consulta sus webs para lo último.",
       capability: "Función",
+      has: "Sí", lacks: "No",
       r1: "Apuntes, tarjetas y cuestionarios desde tu material",
       r2: "Programación con repetición espaciada",
       r3: "Chat de IA sobre tus propios apuntes",

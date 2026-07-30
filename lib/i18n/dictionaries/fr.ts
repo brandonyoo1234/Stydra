@@ -221,6 +221,7 @@ const fr: Dictionary = {
     comparison: {
       eyebrow: "Côte à côte", title: "Là où Stydra fait vraiment la différence.", note: "Comparaison basée sur les fonctionnalités publiées, juillet 2026. Ces outils évoluent constamment — vérifiez sur leurs sites.",
       capability: "Fonctionnalité",
+      has: "Oui", lacks: "Non",
       r1: "Notes, cartes et quiz à partir de vos documents",
       r2: "Planification par répétition espacée",
       r3: "Chat IA sur vos propres notes",
