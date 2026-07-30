@@ -472,7 +472,7 @@ export default function Home() {
           <div className="flex items-center gap-2.5 sm:gap-3">
             <LanguageSelector />
             <ThemePicker />
-            <Link href="/auth" className="hidden sm:block text-sm font-medium transition whitespace-nowrap" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
+            <Link href="/auth" className="relative tap hidden sm:block text-sm font-medium transition whitespace-nowrap" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
             <Link href="/auth" className="btn-glow rounded-full px-5 py-2.5 text-sm whitespace-nowrap"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {t("landing.nav.getStarted")}

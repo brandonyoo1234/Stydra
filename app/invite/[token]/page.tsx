@@ -176,7 +176,7 @@ function InviteScreen({ token }: { token: string }) {
           // The redirect, like the two automatic pushes above: signing in from
           // here used to land on the homepage, with the invite they were
           // reading about nowhere in sight.
-          <Link href={`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`} className="text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
+          <Link href={`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`} className="relative tap text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
         )}
       </nav>
 
@@ -228,7 +228,7 @@ function InviteScreen({ token }: { token: string }) {
             {invite.isOwner ? (
               <div className="mt-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.ownPack")}</p>
-                <Link href={`/pack/${invite.packId}`} className="mt-2 inline-flex text-sm underline" style={{ color: S.accent }}>
+                <Link href={`/pack/${invite.packId}`} className="relative tap mt-2 inline-flex text-sm underline" style={{ color: S.accent }}>
                   {t("invite.openPack")}
                 </Link>
               </div>

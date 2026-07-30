@@ -128,8 +128,52 @@ const CLIPS = /\btruncate\b|\boverflow-hidden\b|\boverflow-y-hidden\b/;
 /** The pseudo-element is `position: absolute`; it needs something to be absolute to. */
 const POSITIONED = /\b(relative|absolute|fixed|sticky)\b/;
 
-/** Things you tap. `<input>` and `<select>` draw their own box and are sized by it. */
-const CONTROL = /<(button|a|summary)[\s>]/g;
+/**
+ * Things you tap. `<input>` and `<select>` draw their own box and are sized by it.
+ *
+ * `Link` is here because next/link is how this app writes a link: 139 of them
+ * against 43 bare `<a>`. Leaving it out is what let the 16px "View profile" on
+ * the dashboard through — a guard that walks a quarter of the links reads
+ * exactly like one that walks all of them.
+ */
+const TAGS = ["button", "a", "Link", "summary"];
+
+/** A control whose class list is whatever its caller handed down. */
+const FORWARDS = /className=\{className\}/;
+
+/**
+ * Components that put their caller's `className` straight onto a control.
+ *
+ * `<CheckoutLink>` is the live one, and it is every buy button in the app: the
+ * element is an `<a>` or a `<button>` in components/CheckoutLink.tsx, but its
+ * padding comes from twelve call sites in five other files. Reading only the
+ * component, the guard sees `className={className}` and nothing to measure;
+ * reading only the call sites, it sees a tag name it does not recognise. So it
+ * has to learn the name.
+ *
+ * Learned, not listed. Writing `CheckoutLink` into the alternation above would
+ * be the same mistake one floor up — the next wrapper gets a different name and
+ * is silently exempt. What matters is the property: this component decides
+ * nothing about its own size. That is what this looks for.
+ */
+function forwarders(): string[] {
+  const found = new Set<string>();
+  const control = new RegExp(`<(${TAGS.join("|")})[\\s>]`, "g");
+  for (const [rel, raw] of sources()) {
+    if (!rel.endsWith(".tsx")) continue;
+    const s = withoutComments(raw);
+    for (const m of s.matchAll(control)) {
+      if (!FORWARDS.test(tag(s, m.index))) continue;
+      // The nearest capitalised declaration above the tag is the component it
+      // is returned from.
+      const decl = [...s.slice(0, m.index).matchAll(/(?:function|const)\s+([A-Z]\w*)/g)].pop();
+      if (decl) found.add(decl[1]);
+    }
+  }
+  return [...found].sort();
+}
+
+const CONTROL = new RegExp(`<(${[...TAGS, ...forwarders()].join("|")})[\\s>]`, "g");
 
 type Site = { where: string; cls: string; box: number };
 

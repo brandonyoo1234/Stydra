@@ -666,7 +666,7 @@ export default function Dashboard() {
                   {achUnlocked}/{ACHIEVEMENTS.length}
                 </span>
               </div>
-              <Link href="/profile" className="text-xs font-medium transition" style={{ color: S.accent }}>
+              <Link href="/profile" className="relative tap text-xs font-medium transition" style={{ color: S.accent }}>
                 {t("dashboard.viewAll")}
               </Link>
             </div>

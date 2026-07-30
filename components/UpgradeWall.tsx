@@ -72,7 +72,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
             </div>
           )}
         </div>
-        <Link href="/" className="mt-4 inline-block text-sm" style={{ color: S.muted }}>{t("upgradeWall.backToHome")}</Link>
+        <Link href="/" className="relative tap mt-4 inline-block text-sm" style={{ color: S.muted }}>{t("upgradeWall.backToHome")}</Link>
       </div>
     </div>
   );
