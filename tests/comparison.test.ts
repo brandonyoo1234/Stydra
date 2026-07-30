@@ -33,6 +33,7 @@ import {
   rivalHas,
   type Capability,
 } from "../lib/comparison";
+import { LOCALES } from "../lib/i18n/config";
 import en from "../lib/i18n/dictionaries/en";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -125,11 +126,15 @@ test("the table says when it was checked, and means it", () => {
 });
 
 test("every language's version of the note names the same year", () => {
-  // The month is a different word in nine languages; the year is four digits
+  // The month is a different word in every language; the year is four digits
   // in all of them, and a stale year is the part a reader would notice.
+  //
+  // LOCALES, not a list written out here: a list is right on the day it is
+  // written and silently short from the next locale onwards — it was nine
+  // names, and Korean would have been the tenth nobody checked.
   const year = String(new Date(`${RIVALS[0].checked}T00:00:00Z`).getUTCFullYear());
   const dir = join(ROOT, "lib/i18n/dictionaries");
-  for (const locale of ["en", "si", "es", "fr", "pt", "de", "hi", "zh", "ja"]) {
+  for (const locale of LOCALES) {
     const src = readFileSync(join(dir, `${locale}.ts`), "utf8");
     // `[^{}]` rather than `[\s\S]`, so a locale that has lost its note can't
     // be matched by the next block's one and pass.

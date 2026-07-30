@@ -295,14 +295,48 @@ test("every locale translates every badge", async () => {
   }
 });
 
+/**
+ * Titles a locale shares with English because that is its own word for it, not
+ * because someone pasted. Same rule as tests/untranslated.test.ts: written
+ * down once with a reason, and checked the other way below, so the list can
+ * only shrink.
+ */
+const SAME_WORD: Record<string, string> = {
+  // "Centurion" is French for centurion. The Latin is the same in both.
+  "fr streak_100": "Centurion",
+};
+
 test("a translated badge is actually translated, not the English copied over", () => {
-  // Loaded by the test above. Sampling three scripts rather than all nine:
-  // the point is that the block was filled in, not that every word differs.
-  for (const locale of ["hi", "ja", "si"] as Locale[]) {
+  // Loaded by the test above. This used to sample three scripts — hi, ja, si —
+  // which is a list: right the day it was written, and silently short from the
+  // next locale onwards. Korean would have been the tenth nobody checked, and
+  // the sample skipped the five Latin-script locales, which are the ones where
+  // pasting the English is invisible. Every locale but the source, derived.
+  const copied: string[] = [];
+  for (const locale of LOCALES.filter((l) => l !== "en")) {
     const dict = getDictionary(locale).achievements as Record<string, { title: string }>;
-    const same = ACHIEVEMENTS.filter((a) => dict[a.id].title === en.achievements[a.id as keyof typeof en.achievements].title);
-    assert.equal(same.length, 0, `${locale} left ${same.map((a) => a.id).join(", ")} in English`);
+    for (const a of ACHIEVEMENTS) {
+      const mine = dict[a.id].title;
+      if (mine !== en.achievements[a.id as keyof typeof en.achievements].title) continue;
+      if (SAME_WORD[`${locale} ${a.id}`] === mine) continue;
+      copied.push(`${locale} ${a.id}: "${mine}" is the English`);
+    }
   }
+  assert.deepEqual(copied, []);
+});
+
+test("nothing sits in the same-word list that isn't the same word any more", () => {
+  // A translated title makes its entry a lie that hides the next paste.
+  const stale: string[] = [];
+  for (const [entry, expected] of Object.entries(SAME_WORD)) {
+    const [locale, id] = entry.split(" ");
+    const dict = getDictionary(locale as Locale).achievements as Record<string, { title: string }>;
+    const english = en.achievements[id as keyof typeof en.achievements]?.title;
+    if (!dict?.[id]) stale.push(`${entry} names no badge`);
+    else if (dict[id].title !== expected) stale.push(`${entry} is now "${dict[id].title}"`);
+    else if (english !== expected) stale.push(`${entry}: English is now "${english}"`);
+  }
+  assert.deepEqual(stale, []);
 });
 
 // ── The goal number is stated once ─────────────────────────────────────────

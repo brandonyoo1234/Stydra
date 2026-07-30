@@ -37,6 +37,7 @@ import de from "../lib/i18n/dictionaries/de";
 import hi from "../lib/i18n/dictionaries/hi";
 import zh from "../lib/i18n/dictionaries/zh";
 import ja from "../lib/i18n/dictionaries/ja";
+import ko from "../lib/i18n/dictionaries/ko";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -49,7 +50,7 @@ const QUIZ = read("app/quiz/[id]/page.tsx");
 const PACK = read("app/pack/[id]/page.tsx");
 const UPLOAD = read("app/upload/page.tsx");
 
-const DICTS = { en, si, es, fr, pt, de, hi, zh, ja };
+const DICTS = { en, si, es, fr, pt, de, hi, zh, ja, ko };
 
 /** `n` questions whose right answer is always option 0. */
 function questions(n: number): QuizQuestion[] {

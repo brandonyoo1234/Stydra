@@ -1,7 +1,7 @@
 // Central i18n config: the languages Stydra supports.
 // Add a new locale here + a dictionary in ./dictionaries and it flows everywhere.
 
-export const LOCALES = ["en", "es", "fr", "pt", "de", "hi", "zh", "ja", "si"] as const;
+export const LOCALES = ["en", "es", "fr", "pt", "de", "hi", "zh", "ja", "ko", "si"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "en";
@@ -16,6 +16,7 @@ export const LOCALE_NAMES: Record<Locale, string> = {
   hi: "हिन्दी",
   zh: "中文",
   ja: "日本語",
+  ko: "한국어",
   si: "සිංහල",
 };
 
@@ -32,6 +33,7 @@ export const LOCALE_ENGLISH_NAMES: Record<Locale, string> = {
   hi: "Hindi",
   zh: "Simplified Chinese",
   ja: "Japanese",
+  ko: "Korean",
   si: "Sinhala",
 };
 
@@ -45,6 +47,7 @@ export const LOCALE_FLAGS: Record<Locale, string> = {
   hi: "🇮🇳",
   zh: "🇨🇳",
   ja: "🇯🇵",
+  ko: "🇰🇷",
   si: "🇱🇰",
 };
 
@@ -70,6 +73,7 @@ const BCP47_TAGS: Record<Locale, string> = {
   hi: "hi-IN",
   zh: "zh-CN",
   ja: "ja-JP",
+  ko: "ko-KR",
   si: "si-LK",
 };
 
@@ -142,6 +146,7 @@ export function detectLocale(navLang: string | null | undefined): Locale {
   if (lc.startsWith("hi")) return "hi";
   if (lc.startsWith("zh")) return "zh";
   if (lc.startsWith("ja")) return "ja";
+  if (lc.startsWith("ko")) return "ko";
   return DEFAULT_LOCALE;
 }
 
@@ -151,8 +156,9 @@ export const STORAGE_KEY = "stydra-lang";
  * Routes whose words are English whatever language the reader picked.
  *
  * The search landing pages and `/vs/turbolearn` are English on purpose — they
- * exist to catch English search strings, and translating them would be nine
- * locales of upkeep for no extra traffic (see components/UseCasePage.tsx). The
+ * exist to catch English search strings, and translating them would be one
+ * more page of upkeep per locale — a bill that grows every time a language is
+ * added — for no extra traffic (see components/UseCasePage.tsx). The
  * legal pages are English because a translated policy is a second policy. And
  * `/offline` is English because it renders when there is no network to fetch a
  * dictionary chunk over. None of the seven page modules calls `t()` once, their
@@ -172,7 +178,7 @@ export const STORAGE_KEY = "stydra-lang";
  *
  * `data-lang` is a third fact and keeps the reader's own locale: it selects the
  * font stack, and every stack in globals.css starts with the Latin face, so
- * English text is drawn identically under all nine.
+ * English text is drawn identically under every one of them.
  */
 export const ENGLISH_ONLY_PATHS: readonly string[] = [
   "/free-flashcard-maker",

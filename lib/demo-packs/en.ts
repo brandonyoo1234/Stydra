@@ -2,8 +2,8 @@ import type { StudyPack } from "@/lib/pack-shape";
 
 /**
  * The pack every other locale is a translation of. Changing the shape here —
- * a step added, a card removed — is a change all nine files have to make
- * together, which is what tests/demo-pack.test.ts is counting.
+ * a step added, a card removed — is a change every one of those files has to
+ * make together, which is what tests/demo-pack.test.ts is counting.
  */
 const en: StudyPack = {
   title: "Photosynthesis (sample pack)",

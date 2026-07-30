@@ -3,10 +3,10 @@
  *
  * `Dictionary = typeof en` catches a locale that is missing a key, and
  * tests/i18n.test.ts catches one whose placeholders drifted. Neither can see
- * the failure that is easiest to commit: adding a key means adding it to all
- * nine files, and the quickest way to make eight of them typecheck is to paste
- * the English in. The key is there, the placeholders match, and the reader gets
- * a sentence in a language they may not have.
+ * the failure that is easiest to commit: adding a key means adding it to every
+ * dictionary, and the quickest way to make the rest of them typecheck is to
+ * paste the English in. The key is there, the placeholders match, and the
+ * reader gets a sentence in a language they may not have.
  *
  * That is how `home.cardsLabel`, `dashboard.flashcardsCount` and
  * `pack.cardsCount` came to say "{count} cards" in Portuguese — on the home
@@ -28,13 +28,13 @@
  * prove it uses.
  *
  * The second rule needs a word named in advance, though, and the third does
- * not. Four of the nine — Hindi, Japanese, Sinhala and Chinese — write in
- * scripts with no Latin letters in them, so every Latin word in one of their
- * strings is either something that stays Latin in that language or something
- * nobody translated. Both are worth seeing; only one is a defect. That is a
- * scan rather than a list of suspects, which is what it took to catch si's
- * voice tutor telling a Sinhala student to say 'next' in the middle of a
- * Sinhala sentence — while the other seven locales all translated the word.
+ * not. Hindi, Japanese, Korean, Sinhala and Chinese write in scripts with no
+ * Latin letters in them, so every Latin word in one of their strings is either
+ * something that stays Latin in that language or something nobody translated.
+ * Both are worth seeing; only one is a defect. That is a scan rather than a
+ * list of suspects, which is what it took to catch si's voice tutor telling a
+ * Sinhala student to say 'next' in the middle of a Sinhala sentence — while
+ * every other locale translated the word.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -44,11 +44,12 @@ import es from "../lib/i18n/dictionaries/es";
 import fr from "../lib/i18n/dictionaries/fr";
 import hi from "../lib/i18n/dictionaries/hi";
 import ja from "../lib/i18n/dictionaries/ja";
+import ko from "../lib/i18n/dictionaries/ko";
 import pt from "../lib/i18n/dictionaries/pt";
 import si from "../lib/i18n/dictionaries/si";
 import zh from "../lib/i18n/dictionaries/zh";
 
-const OTHERS: Record<string, unknown> = { de, es, fr, hi, ja, pt, si, zh };
+const OTHERS: Record<string, unknown> = { de, es, fr, hi, ja, ko, pt, si, zh };
 
 /** Every string in a dictionary, by dotted path — plurals included, as
  *  `.one` and `.other`, because one half can be translated without the other. */
@@ -62,7 +63,9 @@ function leaves(dict: unknown, prefix = "", out: Record<string, string> = {}): R
 }
 
 /**
- * Paths allowed to read exactly like English, and where. `"*"` is all eight.
+ * Paths allowed to read exactly like English, and where. `"*"` is every locale
+ * but the source — no count written here, because a count is right on the day
+ * it is written and silently short from the next language onwards.
  *
  * Adding a line here is a claim that a reader of that language would write the
  * same thing — not that nobody has got round to it yet.
@@ -76,12 +79,12 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "upload.tabYoutube": "*", // "▶️ YouTube"
 
   // ── Nothing in them to translate: placeholders, a URL, a formula. ──
-  "auth.emailPlaceholder": "ja si zh", // "you@email.com"
+  "auth.emailPlaceholder": "ja ko si zh", // "you@email.com"
   "common.heatmapDay": "*", // "{date}"
   "dashboard.greetingName": "de es fr hi pt si", // "{greeting}, {name} 👋"
   "dashboard.greetingPlain": "*", // "{greeting} 👋"
   "landing.scrollStory.c3a": "*", // "ATP + NADPH"
-  "onboarding.usernamePlaceholder": "ja si zh", // "yourusername" — usernames are ASCII
+  "onboarding.usernamePlaceholder": "ja ko si zh", // "yourusername" — usernames are ASCII
   "podcast.minRange": "es fr pt", // "~2-3 min"
   "upload.youtubeLabel": "hi ja si", // "YouTube URL"
   "upload.youtubePlaceholder": "*", // a youtube.com link
@@ -223,17 +226,17 @@ test("Portuguese counts cards the way the rest of the file does", () => {
 });
 
 /**
- * The four that write in a script with no Latin letters in it.
+ * The locales that write in a script with no Latin letters in it.
  *
  * Which is what makes the scan below possible at all: in German or Portuguese a
  * stray English word is a needle in a haystack of Latin letters, and in Sinhala
  * it is the only Latin on the line.
  */
-const NON_LATIN: Record<string, unknown> = { hi, ja, si, zh };
+const NON_LATIN: Record<string, unknown> = { hi, ja, ko, si, zh };
 
 /**
- * Latin words those four are allowed to keep, and which of them may keep it.
- * `"*"` is all four.
+ * Latin words those locales are allowed to keep, and which of them may keep it.
+ * `"*"` is every one of them.
  *
  * Adding a line here is a claim that a reader of that language would see this
  * word in Latin letters — a brand, a file extension, a key on their keyboard,
@@ -265,7 +268,7 @@ const LATIN_OK: Record<string, string> = {
   DELETE: "*", // settings.typeDeletePlaceholder — the confirmation word
   Add: "hi si", Home: "hi si", Screen: "hi si", to: "hi si", // iOS's “Add to Home Screen”
   Share: "si", // YouTube and iOS both ship no Sinhala UI, so the button says this
-  aapkausername: "hi", yourusername: "ja si zh", // usernames are ASCII
+  aapkausername: "hi", yourusername: "ja ko si zh", // usernames are ASCII
 
   // ── Taken into the language. ──
   bug: "zh", Bug: "zh", // as ordinary in Chinese tech speech as it is in English

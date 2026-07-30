@@ -6,7 +6,7 @@
 //
 // The name comes from LOCALE_ENGLISH_NAMES, not the endonyms in LOCALE_NAMES —
 // which is what this used to read, and config.ts says why next to both tables.
-// Two of the nine are not the same language under the two names. The endonym
+// Two locales are not the same language under the two names. The endonym
 // "Português" names neither Brazil nor Portugal and "中文" names neither script,
 // while the dictionaries and the BCP-47 tags the app formats dates with are
 // pt-BR and zh-CN. So a Chinese student could get Traditional characters inside

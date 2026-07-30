@@ -8,7 +8,7 @@ export * from "./format";
 export type { Dictionary };
 
 /**
- * Only English is bundled eagerly. The other eight dictionaries are ~460 KB of
+ * Only English is bundled eagerly. The other nine dictionaries are ~520 KB of
  * JS combined, and statically importing them here put ALL of it in the shared
  * chunk — every visitor downloaded Sinhala, Hindi, Japanese and the rest just
  * to read the English landing page.
@@ -29,6 +29,7 @@ const LOADERS: Record<Exclude<Locale, "en">, () => Promise<{ default: Dictionary
   hi: () => import("./dictionaries/hi"),
   zh: () => import("./dictionaries/zh"),
   ja: () => import("./dictionaries/ja"),
+  ko: () => import("./dictionaries/ko"),
   si: () => import("./dictionaries/si"),
 };
 
@@ -112,7 +113,7 @@ function pickForm(node: unknown, locale: Locale, vars?: Record<string, string | 
  * Fill the `{name}` holes, printing numbers the way the reader writes them.
  *
  * This was `String(vars[name])`, which is to say English digits and English
- * grouping for all nine languages: forty-six `{count}` keys, plus every xp,
+ * grouping in every language: forty-six `{count}` keys, plus every xp,
  * streak, achievement goal and character count in the app, printed 10000 to a
  * German reader who writes it 10.000. The locale was already an argument to
  * `translate` — it just never reached the one place in this file that turns a

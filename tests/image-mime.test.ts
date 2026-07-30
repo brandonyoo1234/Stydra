@@ -28,6 +28,7 @@ import {
   readDataUrl,
   readImagePayload,
 } from "../lib/image-mime";
+import { LOCALES } from "../lib/i18n/config";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -256,8 +257,12 @@ test("the list of image formats has one home", () => {
 });
 
 test("every language names all four formats it will accept", () => {
-  // The routes take GIF; all nine dictionaries used to offer three of the four.
-  for (const locale of ["en", "si", "es", "fr", "pt", "de", "hi", "zh", "ja"]) {
+  // The routes take GIF; every dictionary used to offer three of the four.
+  //
+  // LOCALES, not a list written out here: a list is right on the day it is
+  // written and silently short from the next locale onwards — it was nine
+  // names, and Korean would have been the tenth nobody checked.
+  for (const locale of LOCALES) {
     const dict = read(`lib/i18n/dictionaries/${locale}.ts`);
     const line = dict.split("\n").find((l) => l.includes("unsupportedImage:"));
     assert.ok(line, `${locale} has no unsupportedImage string`);

@@ -11,9 +11,12 @@
  * `other` is the form for every count a language doesn't give its own; the rest
  * are the CLDR categories, and which of them a language actually uses is not
  * ours to decide — `Intl.PluralRules` picks, and a form nobody selects is a
- * form nobody should have to write. Of the nine locales here, Japanese and
- * Chinese never select anything but `other`, so those two write one sentence;
- * the rest write `one` as well.
+ * form nobody should have to write. Japanese, Chinese and Korean never select
+ * anything but `other`, so those three write one sentence; the rest write
+ * `one` as well. Nothing depends on that sentence being current — "a
+ * pluralised key declares exactly the forms its language selects" in
+ * tests/i18n.test.ts asks `Intl.PluralRules` per locale, so a new language
+ * gets checked against its own rules on the day it arrives.
  *
  * `count` is the variable that drives the choice, always, so a pluralised
  * sentence interpolates `{count}` and not `{n}`.
@@ -696,8 +699,8 @@ const en = {
     failed: "That didn't work. Please try again.",
     // Failures the server DID describe, matched by the `code` it sends — see
     // CODE_KEYS in lib/api-response.ts. The English here restates the route's
-    // own sentence; the point of the key is that the other eight locales don't
-    // have to read English at the moments that matter most.
+    // own sentence; the point of the key is that no other locale has to read
+    // English at the moments that matter most.
     quotaSolveFree:
       "You've used all {quota} free problem solves this month. Upgrade to Pro for 40 a month — your packs and progress stay exactly as they are.",
     quotaSolvePlan:
@@ -1459,9 +1462,9 @@ const en = {
    * The retention email — lib/reminders.ts.
    *
    * The only copy in this app that leaves the product and arrives somewhere
-   * else. It was English for everyone, in a product that ships in nine
-   * languages and was built for a Sinhala-speaking audience, and it is the
-   * message whose entire job is to bring someone back.
+   * else. It was English for everyone, in a product that ships in every
+   * language in the picker and was built for a Sinhala-speaking audience, and
+   * it is the message whose entire job is to bring someone back.
    *
    * Subjects come in threes and one is picked at random, so the same nudge
    * doesn't land in the same inbox every morning.

@@ -104,13 +104,14 @@ export function formatDate(
  * plural, so a student with one card due read "1 cards due" and a student the
  * day before an exam read "Exam in 1 days". The single place anyone noticed
  * chose a singular with `size === 1 ? tOne : tOther` at the call site, which is
- * the right answer for English and wrong for most of the nine — it is not a
- * question call sites can answer, because the number of forms isn't the same
- * from one language to the next.
+ * the right answer for English and wrong for most of the locales we ship — it
+ * is not a question call sites can answer, because the number of forms isn't
+ * the same from one language to the next.
  *
- * Intl knows the rules. Of the nine we ship, six take one/other, Japanese and
- * Chinese take only other, and French counts 0 as "one". Nothing here needs to
- * know which is which.
+ * Intl knows the rules, and they differ from locale to locale: some select
+ * "one" and "other", some select only "other", some add "many", and French
+ * counts 0 as "one". Nothing here needs to know which is which — no count of
+ * locales is written down here, because that is the part that goes stale.
  */
 export function pluralCategory(locale: Locale, count: number): Intl.LDMLPluralRule {
   // A NaN count would come back "other", which is a sentence rather than a

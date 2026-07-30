@@ -22,12 +22,12 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
- * The five strings, verbatim from the nine dictionaries.
+ * The five strings, verbatim from every dictionary.
  *
  * This is the screen a student sees when the app has broken hardest, and the
  * sentence that matters on it is the one saying their work is safe. It was
- * English to everyone, on a page eight of the nine locales cannot read —
- * including Sinhala, which is most of who reads it.
+ * English to everyone, on a page every locale but one cannot read — including
+ * Sinhala, which is most of who reads it.
  *
  * The keys are `errors.title`, `errors.body`, `errors.retry`,
  * `errors.reference` and `common.backHome`. tests/global-error.test.ts fails if
@@ -90,6 +90,13 @@ const TEXT = {
     retry: "再試行",
     reference: "参照番号",
     home: "ホームへ戻る",
+  },
+  ko: {
+    title: "문제가 발생했습니다.",
+    body: "Stydra에서 예기치 않은 오류가 발생했습니다. 학습 팩과 진행 상황은 서버에 저장되어 있으니 손실된 내용은 없습니다.",
+    retry: "다시 시도",
+    reference: "참조 번호",
+    home: "홈으로 돌아가기",
   },
   si: {
     title: "යම් දෙයක් වැරදී ගියා.",

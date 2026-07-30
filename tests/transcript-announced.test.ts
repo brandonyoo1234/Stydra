@@ -38,8 +38,9 @@ import de from "../lib/i18n/dictionaries/de";
 import hi from "../lib/i18n/dictionaries/hi";
 import zh from "../lib/i18n/dictionaries/zh";
 import ja from "../lib/i18n/dictionaries/ja";
+import ko from "../lib/i18n/dictionaries/ko";
 
-const LOCALES = { en, si, es, fr, pt, de, hi, zh, ja };
+const LOCALES = { en, si, es, fr, pt, de, hi, zh, ja, ko };
 
 /**
  * Every screen that renders a back-and-forth with the tutor, and how each one

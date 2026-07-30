@@ -10,14 +10,13 @@
  * because the button writes a row, it stayed in their library that way.
  *
  * A translated interface wrapped around untranslated content is a particular
- * kind of broken promise, so the pack is now nine packs, one per locale, loaded
- * on demand.
+ * kind of broken promise, so the pack is now one per locale, loaded on demand.
  *
- * Nine copies of the same prose is nine chances to drift, and none of the drift
- * is visible from the screen that shows one of them. So: the same number of
- * steps, concepts and cards in every language, the same step numbering, nothing
- * blank, the chemistry unchanged — and, the one this file exists for, no locale
- * quietly still holding the English.
+ * A copy of the same prose per locale is a chance to drift per locale, and
+ * none of the drift is visible from the screen that shows one of them. So: the
+ * same number of steps, concepts and cards in every language, the same step
+ * numbering, nothing blank, the chemistry unchanged — and, the one this file
+ * exists for, no locale quietly still holding the English.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -37,11 +36,12 @@ import de from "../lib/demo-packs/de";
 import hi from "../lib/demo-packs/hi";
 import zh from "../lib/demo-packs/zh";
 import ja from "../lib/demo-packs/ja";
+import ko from "../lib/demo-packs/ko";
 import si from "../lib/demo-packs/si";
 
 /** Imported statically so a missing file is a compile error, not a skipped
  *  locale. `demoPack` is what the app calls; these are what it should hand back. */
-const PACKS: Record<Locale, StudyPack> = { en, es, fr, pt, de, hi, zh, ja, si };
+const PACKS: Record<Locale, StudyPack> = { en, es, fr, pt, de, hi, zh, ja, ko, si };
 
 const OTHERS = LOCALES.filter((l) => l !== DEFAULT_LOCALE);
 
@@ -65,7 +65,7 @@ test("every language the app speaks has a pack of its own", () => {
   }
 });
 
-test("the loader can reach all eight of them", async () => {
+test("the loader can reach every one of them", async () => {
   // The table in lib/demo-pack.ts is typed against Locale, so a missing entry
   // is a compile error — but a *wrong* entry (si pointing at hi) is not, and
   // this is a file nobody re-reads. Resolving each one is the only check that
@@ -178,10 +178,10 @@ test("signup writes the pack in the language it was asked in", () => {
 
 test("the loaders are written the way the bundler can read", () => {
   // Same rule as lib/i18n/index.ts, for the same reason: a template literal
-  // makes the bundler include every possible match, which puts all nine packs
-  // in the chunk of a screen that shows one.
+  // makes the bundler include every possible match, which puts every pack in
+  // the chunk of a screen that shows one.
   const lib = withoutComments(src("lib/demo-pack.ts"));
-  assert.doesNotMatch(lib, /import\(`/, "a template-literal import pulls in all nine packs");
+  assert.doesNotMatch(lib, /import\(`/, "a template-literal import pulls in every pack");
   for (const locale of OTHERS) {
     assert.ok(
       lib.includes(`import("@/lib/demo-packs/${locale}")`),

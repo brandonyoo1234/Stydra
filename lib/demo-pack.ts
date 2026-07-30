@@ -9,7 +9,7 @@
  * zero wait, zero API call, zero failure mode. Shape matches what
  * app/api/generate emits and app/pack/[id] renders.
  *
- * It was one English pack for all nine locales, and onboarding wrote it into
+ * It was one English pack for every locale, and onboarding wrote it into
  * the account's real library. So the "aha" of a student who signed up in
  * Sinhala was seven steps of English biology, permanently, as the first thing
  * their library ever held — and this is a product whose audience was reached
@@ -17,8 +17,8 @@
  * arguably worse than no translation at all: it promises in their language and
  * delivers in someone else's.
  *
- * One file per locale, loaded on demand, because the alternative is nine packs
- * of prose in the bundle of a screen that shows exactly one of them.
+ * One file per locale, loaded on demand, because the alternative is every
+ * locale's prose in the bundle of a screen that shows exactly one of them.
  */
 import { type Locale } from "@/lib/i18n/config";
 import type { StudyPack } from "@/lib/pack-shape";
@@ -27,7 +27,7 @@ import en from "@/lib/demo-packs/en";
 /**
  * Written as literal, statically analysable specifiers so the bundler emits one
  * chunk per locale — see the same note in lib/i18n/index.ts. Collapsing these
- * into `import(`./demo-packs/${locale}`)` makes the bundler include all nine,
+ * into `import(`./demo-packs/${locale}`)` makes the bundler include all ten,
  * which is the cost this file exists to avoid.
  */
 const LOADERS: Record<Exclude<Locale, "en">, () => Promise<{ default: StudyPack }>> = {
@@ -38,6 +38,7 @@ const LOADERS: Record<Exclude<Locale, "en">, () => Promise<{ default: StudyPack 
   hi: () => import("@/lib/demo-packs/hi"),
   zh: () => import("@/lib/demo-packs/zh"),
   ja: () => import("@/lib/demo-packs/ja"),
+  ko: () => import("@/lib/demo-packs/ko"),
   si: () => import("@/lib/demo-packs/si"),
 };
 

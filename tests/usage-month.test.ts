@@ -26,6 +26,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { monthStartIso, countThisMonth } from "../lib/usage-month";
+import { LOCALES } from "../lib/i18n/config";
 import { sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -356,7 +357,12 @@ test("every locale's counter is handed both numbers", () => {
     assert.ok(m, `${locale} has no common.usedThisMonth`);
     return [locale, m[1]] as [string, string];
   });
-  assert.equal(counters.length, 9);
+  // LOCALES.length, not a number written here. A literal is right the day it
+  // is written and silently short from the next locale onwards — it said 9,
+  // and Korean was the tenth. Deriving it also makes this the check that a
+  // dictionary on disk and a locale in the config are the same set: a file
+  // nobody registered, or a locale with no file, fails here.
+  assert.equal(counters.length, LOCALES.length);
   assert.deepEqual(badCounters(counters), []);
 });
 

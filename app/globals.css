@@ -139,18 +139,32 @@ html {
 :root {
   --font-jp: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic Medium", "Yu Gothic", Meiryo, "Noto Sans JP", "Noto Sans CJK JP";
   --font-sc: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC";
+  --font-kr: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", "Nanum Gothic";
 }
 
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: var(--font-geist-sans), var(--font-jp), var(--font-sc), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-geist-sans), var(--font-jp), var(--font-sc), var(--font-kr), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 /* Chinese: prefer Simplified-Chinese glyphs over Japanese for shared Han characters. */
 html[data-lang="zh"] body,
 html[data-lang="zh"] .font-display {
   font-family: var(--font-geist-sans), var(--font-sc), var(--font-jp), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Korean is in the default stack above rather than only here, because the
+   language selector names every language in its own script — so 한국어 is drawn
+   on an English page too, and a stack that reaches Hangul only under
+   data-lang="ko" would draw it in whatever the browser fell back to. It is
+   fourth there and first here: the Han characters Korean shares with Japanese
+   and Chinese are rare in this UI, but where one appears a Korean reader should
+   see the Korean form. Costs nothing either way — every family named is one the
+   OS already has. */
+html[data-lang="ko"] body,
+html[data-lang="ko"] .font-display {
+  font-family: var(--font-geist-sans), var(--font-kr), var(--font-jp), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 /* The two web fonts are named only for the languages written in them.
@@ -193,7 +207,7 @@ html[data-lang="hi"] body {
 
 /* Display typeface for headlines */
 .font-display {
-  font-family: var(--font-display), var(--font-geist-sans), var(--font-jp), var(--font-sc), system-ui, sans-serif;
+  font-family: var(--font-display), var(--font-geist-sans), var(--font-jp), var(--font-sc), var(--font-kr), system-ui, sans-serif;
   letter-spacing: -0.03em;
 }
 
