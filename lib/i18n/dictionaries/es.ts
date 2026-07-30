@@ -864,9 +864,6 @@ const es: Dictionary = {
     title: "Todo lo que sé",
     subtitle: "Todo tu recorrido de aprendizaje en un solo lugar.",
     loading: "Cargando...",
-    conceptsMastered: "Conceptos dominados",
-    subjectsStudied: "Materias estudiadas",
-    totalXpEarned: "XP total ganada",
     levelStat: "Nivel · {name}",
     progressTo: "Progreso hacia {name}",
     maxLevel: "Nivel máximo",
@@ -887,7 +884,7 @@ const es: Dictionary = {
     you: "Tú",
     rank: "Puesto {rank}",
     levelPacks: { one: "{level} · {count} pack", other: "{level} · {count} packs" },
-    footer: "La XP se calcula a partir del total de tarjetas estudiadas · Añade más amigos para hacer crecer la clasificación",
+    footer: "{xp} XP por cada tarjeta creada · Añade más amigos para hacer crecer la clasificación",
   },
   upgradeWall: {
     isFeature: "{feature} es una función {plan}",

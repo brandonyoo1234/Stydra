@@ -241,10 +241,15 @@ export default function LeaderboardPage() {
           </div>
         )}
 
-        {/* Weekly reset note */}
+        {/* How the score works. It used to say XP came from "total flashcards
+            studied", in all nine languages, on a board whose XP is
+            `xpFromCards(standing.cards)` — the size of a person's library, which
+            nothing here has read a single review of. The rate comes from the
+            function rather than a "10" written into nine dictionaries, so the
+            sentence can't outlive the arithmetic. */}
         {!loading && entries.length > 1 && (
           <p className="mt-8 text-center text-xs" style={{ color: S.muted }}>
-            {t("leaderboard.footer")}
+            {t("leaderboard.footer", { xp: xpFromCards(1) })}
           </p>
         )}
       </main>

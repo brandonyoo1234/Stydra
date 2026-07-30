@@ -11,7 +11,14 @@ export const LEVELS = [
 
 export type Level = (typeof LEVELS)[number];
 
-/** XP is derived from total flashcards studied: 10 XP per card. */
+/**
+ * XP is derived from the size of the library: 10 XP per flashcard owned.
+ *
+ * Not per card studied — nothing that calls this reads `card_progress`. The
+ * comment here used to say "studied" and so did the leaderboard's own footer,
+ * which is the kind of wrong that survives because it sounds like what the
+ * number ought to be. Whatever the screens say about XP, they have to say this.
+ */
 export function xpFromCards(totalCards: number): number {
   return totalCards * 10;
 }

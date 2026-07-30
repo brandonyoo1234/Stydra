@@ -136,10 +136,19 @@ export default function KnowledgePage() {
         ) : (
           <>
             <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {/* The same three numbers /profile shows, so they are named with
+                  the same three strings. This screen used to have its own set —
+                  "Concepts mastered", "Subjects studied", "Total XP earned" —
+                  over `totalCards`, `packs.length` and `xpFromCards(totalCards)`:
+                  the size of the library, in all three cases, and not one of
+                  them a measure of studying. A student who uploaded a 200-card
+                  pack and reviewed none of it was told they had mastered 200
+                  concepts. `card_progress` is where studying is recorded, and
+                  none of these numbers reads it. */}
               {[
-                { value: totalCards, label: t("knowledge.conceptsMastered") },
-                { value: packs.length, label: t("knowledge.subjectsStudied") },
-                { value: xp, label: t("knowledge.totalXpEarned") },
+                { value: totalCards, label: t("profile.totalFlashcards") },
+                { value: packs.length, label: t("profile.packsCreated") },
+                { value: xp, label: t("profile.totalXp") },
                 { value: level.index + 1, label: t("knowledge.levelStat", { name: lvlName(level.index) }), highlight: true },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center"

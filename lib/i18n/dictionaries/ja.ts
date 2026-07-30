@@ -843,9 +843,6 @@ const ja: Dictionary = {
     title: "私が知っているすべて",
     subtitle: "あなたの学習の旅すべてを一か所に。",
     loading: "読み込み中…",
-    conceptsMastered: "習得した概念",
-    subjectsStudied: "学んだ科目",
-    totalXpEarned: "獲得した合計 XP",
     levelStat: "レベル · {name}",
     progressTo: "{name}への進捗",
     maxLevel: "最高レベル",
@@ -866,7 +863,7 @@ const ja: Dictionary = {
     you: "あなた",
     rank: "{rank}位",
     levelPacks: { other: "{level} · {count}パック" },
-    footer: "XP は学んだフラッシュカードの合計から計算されます · 友達を増やしてランキングを広げましょう",
+    footer: "作成したフラッシュカードごとに {xp} XP · 友達を増やしてランキングを広げましょう",
   },
   upgradeWall: {
     isFeature: "{feature}は{plan}機能です",

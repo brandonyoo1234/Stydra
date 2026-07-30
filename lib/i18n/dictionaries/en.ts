@@ -992,9 +992,6 @@ const en = {
     title: "Everything I know",
     subtitle: "Your entire learning journey in one place.",
     loading: "Loading...",
-    conceptsMastered: "Concepts mastered",
-    subjectsStudied: "Subjects studied",
-    totalXpEarned: "Total XP earned",
     levelStat: "Level · {name}",
     progressTo: "Progress to {name}",
     maxLevel: "Max level",
@@ -1015,7 +1012,7 @@ const en = {
     you: "You",
     rank: "Rank {rank}",
     levelPacks: { one: "{level} · {count} pack", other: "{level} · {count} packs" },
-    footer: "XP is calculated from total flashcards studied · Add more friends to grow the leaderboard",
+    footer: "{xp} XP per flashcard created · Add more friends to grow the leaderboard",
   },
   upgradeWall: {
     isFeature: "{feature} is a {plan} feature",

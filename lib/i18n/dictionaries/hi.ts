@@ -861,9 +861,6 @@ const hi: Dictionary = {
     title: "जो सब मैं जानता हूँ",
     subtitle: "आपकी पूरी सीखने की यात्रा एक जगह।",
     loading: "लोड हो रहा है...",
-    conceptsMastered: "महारत हासिल अवधारणाएँ",
-    subjectsStudied: "पढ़े गए विषय",
-    totalXpEarned: "कुल XP कमाई",
     levelStat: "स्तर · {name}",
     progressTo: "{name} की ओर प्रगति",
     maxLevel: "अधिकतम स्तर",
@@ -884,7 +881,7 @@ const hi: Dictionary = {
     you: "आप",
     rank: "रैंक {rank}",
     levelPacks: { one: "{level} · {count} पैक", other: "{level} · {count} पैक" },
-    footer: "XP की गणना कुल पढ़े गए फ़्लैशकार्ड से होती है · लीडरबोर्ड बढ़ाने के लिए और दोस्त जोड़ें",
+    footer: "हर बनाए गए फ़्लैशकार्ड पर {xp} XP · लीडरबोर्ड बढ़ाने के लिए और दोस्त जोड़ें",
   },
   upgradeWall: {
     isFeature: "{feature} एक {plan} फ़ीचर है",

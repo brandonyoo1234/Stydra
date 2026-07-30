@@ -843,9 +843,6 @@ const zh: Dictionary = {
     title: "我所知道的一切",
     subtitle: "你的整个学习旅程，尽在一处。",
     loading: "加载中…",
-    conceptsMastered: "已掌握的概念",
-    subjectsStudied: "已学科目",
-    totalXpEarned: "累计获得 XP",
     levelStat: "等级 · {name}",
     progressTo: "距 {name} 的进度",
     maxLevel: "最高等级",
@@ -866,7 +863,7 @@ const zh: Dictionary = {
     you: "你",
     rank: "第 {rank} 名",
     levelPacks: { other: "{level} · {count} 个学习包" },
-    footer: "XP 根据累计学习的抽认卡数量计算 · 添加更多好友以扩大排行榜",
+    footer: "每张创建的抽认卡 {xp} XP · 添加更多好友以扩大排行榜",
   },
   upgradeWall: {
     isFeature: "{feature} 是 {plan} 功能",

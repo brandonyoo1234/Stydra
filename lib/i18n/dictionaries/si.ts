@@ -873,9 +873,6 @@ const si: Dictionary = {
     title: "මම දන්නා සියල්ල",
     subtitle: "ඔබේ මුළු ඉගෙනුම් ගමන එකම තැනක.",
     loading: "පූරණය වෙමින්...",
-    conceptsMastered: "ප්‍රගුණ කළ සංකල්ප",
-    subjectsStudied: "අධ්‍යයනය කළ විෂයයන්",
-    totalXpEarned: "උපයාගත් මුළු XP",
     levelStat: "මට්ටම · {name}",
     progressTo: "{name} වෙත ප්‍රගතිය",
     maxLevel: "උපරිම මට්ටම",
@@ -896,7 +893,7 @@ const si: Dictionary = {
     you: "ඔබ",
     rank: "ශ්‍රේණිය {rank}",
     levelPacks: { one: "{level} · පැකේජ {count}ක්", other: "{level} · පැකේජ {count}ක්" },
-    footer: "XP ගණනය කරන්නේ අධ්‍යයනය කළ මුළු ෆ්ලෑෂ්කාඩ් වලිනි · ප්‍රමුඛ ලැයිස්තුව වර්ධනය කිරීමට තවත් මිතුරන් එක් කරන්න",
+    footer: "සාදන ලද එක් ෆ්ලෑෂ්කාඩ් එකකට {xp} XP · ප්‍රමුඛ ලැයිස්තුව වර්ධනය කිරීමට තවත් මිතුරන් එක් කරන්න",
   },
   upgradeWall: {
     isFeature: "{feature} යනු {plan} විශේෂාංගයකි",

@@ -14,6 +14,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { src } from "./source-scan";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
 import es from "../lib/i18n/dictionaries/es";
@@ -141,5 +142,76 @@ test("a standing agrees with the functions it is built from", () => {
     assert.equal(standing.name, getLevel(xp).name, `at ${xp} XP`);
     assert.equal(standing.next, getNextLevel(xp), `at ${xp} XP`);
     assert.equal(standing.progress, levelProgress(xp), `at ${xp} XP`);
+  }
+});
+
+// ── what the screens say these numbers are ────────────────────────────────
+/**
+ * Every number above counts what a student owns, not what they have done.
+ * `xpFromCards` multiplies the size of a library; nothing that reaches it has
+ * read a row of `card_progress`. That is a defensible way to score an app whose
+ * point is making packs — it stops being defensible the moment a screen calls
+ * it studying, and three of them did.
+ */
+const KNOWLEDGE = src("app/knowledge/page.tsx");
+const PROFILE = src("app/profile/page.tsx");
+const LEADERBOARD = src("app/leaderboard/page.tsx");
+
+test("the two screens showing the same three numbers give them the same three names", () => {
+  // /knowledge and /profile both render `totalCards`, the pack count and
+  // `xpFromCards(totalCards)`. /knowledge had its own names for them —
+  // "Concepts mastered", "Subjects studied", "Total XP earned" — so the same
+  // three numbers described a library on one screen and a study record on the
+  // other. One set of strings now, so there is nothing left to drift.
+  const stats: [string, string][] = [
+    ["totalCards", "profile.totalFlashcards"],
+    ["packs.length", "profile.packsCreated"],
+    ["xp", "profile.totalXp"],
+  ];
+  for (const [value, key] of stats) {
+    const expr = value.replace(".", "\\.");
+    assert.match(KNOWLEDGE, new RegExp(`\\{ value: ${expr}, label: t\\("${key}"\\) \\}`),
+      `/knowledge should label ${value} with ${key}`);
+    assert.match(PROFILE, new RegExp(`label: t\\("${key}"\\)`),
+      `/profile should still be the screen ${key} is named after`);
+  }
+  // And the three can't be renamed back into this screen's own namespace. The
+  // level badge is the one stat that is genuinely only here, which makes it the
+  // positive control that this is reading the right lines.
+  const own = [...KNOWLEDGE.matchAll(/label: t\("knowledge\.([A-Za-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(own, ["levelStat"]);
+});
+
+test("no language still has a name for a number the app stopped claiming", () => {
+  for (const [code, dict] of Object.entries(LOCALES)) {
+    const knowledge = dict.knowledge as Record<string, unknown>;
+    // The positive control: this is the namespace those three keys lived in.
+    assert.ok(knowledge.levelStat, `${code} has no knowledge.levelStat`);
+    for (const key of ["conceptsMastered", "subjectsStudied", "totalXpEarned"]) {
+      assert.ok(!(key in knowledge),
+        `${code} still carries knowledge.${key} — a count of cards owned, named as studying`);
+    }
+    // And the names that replaced them exist everywhere they are now read.
+    const profile = dict.profile as Record<string, string>;
+    for (const key of ["totalFlashcards", "packsCreated", "totalXp"]) {
+      assert.ok(profile[key], `${code} has no profile.${key}`);
+    }
+  }
+});
+
+test("the leaderboard quotes the rate the code charges, not one written into nine dictionaries", () => {
+  // The footer said XP came from "total flashcards studied" — in all nine
+  // languages, under a column computed as `xpFromCards(standing.cards)`. The
+  // rate is a hole the page fills from the function now, so changing
+  // `xpFromCards` can't leave nine sentences behind saying the old one.
+  assert.match(LEADERBOARD, /t\("leaderboard\.footer", \{ xp: xpFromCards\(1\) \}\)/);
+  assert.doesNotMatch(en.leaderboard.footer, /studied/i,
+    "the board has never read a review, so it can't say it counted one");
+  for (const [code, dict] of Object.entries(LOCALES)) {
+    const footer = dict.leaderboard.footer;
+    assert.ok(footer.includes("{xp}"), `${code}'s footer states the rate without the {xp} hole`);
+    assert.ok(footer.includes("XP"), `${code}'s footer doesn't mention XP at all`);
+    assert.doesNotMatch(footer, /\d/,
+      `${code}'s footer spells a number out; the only number in it may be the one the page passes`);
   }
 });
