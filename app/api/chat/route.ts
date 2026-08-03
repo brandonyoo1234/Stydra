@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforcePlanFeature, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, checkCards, MAX_MESSAGE_CHARS, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS } from "@/lib/input-limits";
+import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
 import {
   aiUpstreamFailure,
   aiEmptyResponse,
@@ -14,7 +15,6 @@ import {
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { arrayItems, displayText, objectFields, readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
-import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
 
 /**
  * The answer is going to a speech synthesiser, not a screen.
@@ -61,8 +61,11 @@ export async function POST(req: Request) {
   const badMessage = checkText(message, MAX_MESSAGE_CHARS, "message");
   if (badMessage) return badMessage;
   // packs is the user's own library replayed as context on every single turn,
-  // so its size multiplies by the number of messages in a conversation.
-  const badPacks = checkCards(packs, 30, MAX_TUTOR_CONTEXT_CHARS, "packs");
+  // so its size multiplies by the number of messages in a conversation. The
+  // count is the one our own clients narrow to rather than a number of its own
+  // — the two disagreed, and the gap was the tutor refusing every turn from a
+  // student who owned thirty-one packs. See lib/card-context.ts.
+  const badPacks = checkCards(packs, TUTOR_PACKS, MAX_TUTOR_CONTEXT_CHARS, "packs");
   if (badPacks) return badPacks;
   const badHistory = checkCards(history, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS, "history");
   if (badHistory) return badHistory;

@@ -22,7 +22,7 @@ import { needsSession } from "@/lib/protected-routes";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { PartialAnswer } from "@/components/PartialAnswer";
-import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
+import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -262,8 +262,16 @@ function renderAssistantMessage(content: string) {
 
 /**
  * The slice of the library this turn is sent with, narrowed here so the rest is
- * never uploaded. `/api/chat` narrows again to the same count, since the route
- * is reachable without this client.
+ * never uploaded. `/api/chat` narrows cards again to the same count, since the
+ * route is reachable without this client, and refuses anything carrying more
+ * packs than this returns.
+ *
+ * Packs first, then the cards inside the ones that survive: which pack the
+ * question is about is a question about the whole pack, and it is only worth
+ * asking which fifteen cards of a pack matter once the pack does. Every pack
+ * used to be sent, all of them, on every turn — which is the bug in
+ * `TUTOR_PACKS`, and separately meant a student with twenty packs paid for
+ * three hundred cards of context to be read a question about one of them.
  *
  * `asked` is what this turn is about, and it is the whole point: this used to
  * take the first fifteen cards of each pack, so a question about anything a
@@ -273,7 +281,7 @@ function renderAssistantMessage(content: string) {
  * lib/card-context.ts.
  */
 function trimPacksForTutor(packs: Pack[], asked: string) {
-  return packs.map((p) => ({
+  return packsFor(asked, packs, TUTOR_PACKS).map((p) => ({
     ...p,
     flashcards: cardsFor(asked, p.flashcards, TUTOR_CARDS_PER_PACK),
   }));
@@ -363,7 +371,13 @@ function useAITutor() {
       // nothing, because a failed read also leaves the shell's own plan below
       // at "free" — so the tutor these packs feed isn't reachable anyway.
       if ((await readPlan(supabase, userData.user.id)) === "free") return;
-      const { data, error } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id);
+      // Ordered because the order is now load-bearing. Every pack used to be
+      // sent, so which one came back first decided nothing; `trimPacksForTutor`
+      // keeps twelve, and on a turn with no term in common with any pack it
+      // keeps the first twelve — which without this is whatever order the
+      // database felt like. Newest first, the same order /voice-tutor lists
+      // them in, so "the packs I'm working on" is what an unrankable turn gets.
+      const { data, error } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id).order("created_at", { ascending: false });
       if (!alive) return;
       // supabase-js reports a failed read in `error` rather than by throwing,
       // so this used to leave `packs` empty and say nothing at all.

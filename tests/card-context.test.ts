@@ -24,14 +24,32 @@
  *
  * `app/voice-tutor` still takes the first eight card questions, deliberately:
  * "Cover these, in order" is a lecture plan, and deck order is the order.
+ *
+ * The third rule is about the other end of the same request. A route caps what
+ * it will accept; the client decides what to send; and when those are two
+ * numbers rather than one, they are one edit from disagreeing — which is not a
+ * 413 in a log but a feature that stops working on a date nobody wrote down.
+ * The tutor's was the thirty-first pack. So: a route replaying a conversation
+ * may not cap a list at a literal, because a literal is a number the sending
+ * side cannot import. That is derived too, from `MAX_HISTORY_TURNS`, which is
+ * what a route replaying a conversation guards it with.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK } from "../lib/card-context";
+import {
+  cardsFor,
+  packsFor,
+  turnQuery,
+  TUTOR_CARDS_PER_PACK,
+  TUTOR_PACKS,
+} from "../lib/card-context";
+import { TUTOR_HISTORY_TURNS } from "../lib/tutor-history";
+import { MAX_HISTORY_TURNS } from "../lib/input-limits";
 import { apiRoutes, block, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 type Card = { question: string; answer: string };
+type Deck = { title: string; flashcards: Card[] };
 
 /** A deck about one thing, with a single card about another buried in it. */
 function deck(size: number, needleAt: number, needle: Card): Card[] {
@@ -44,6 +62,25 @@ function deck(size: number, needleAt: number, needle: Card): Card[] {
     );
   }
   return cards;
+}
+
+/**
+ * A library about one thing, with a single pack about another buried in it.
+ *
+ * `deck` one size up, and deliberately the same shape: the packs around the
+ * needle are all about mitosis, so a question about anything else has exactly
+ * one right answer in the library and every wrong answer is a near miss.
+ */
+function library(size: number, needleAt: number, needle: Deck): Deck[] {
+  const packs: Deck[] = [];
+  for (let i = 0; i < size; i++) {
+    packs.push(
+      i === needleAt
+        ? needle
+        : { title: `Mitosis ${i}`, flashcards: deck(20, -1, { question: "", answer: "" }) },
+    );
+  }
+  return packs;
 }
 
 test("the card the question is about is chosen, wherever it sits", () => {
@@ -230,6 +267,87 @@ test("only the last exchange comes with the turn", () => {
   assert.equal(turnQuery("epsilon", history), "gamma delta epsilon");
 });
 
+test("the pack the question is about is chosen, wherever it sits", () => {
+  const needle = {
+    title: "Photosynthesis",
+    flashcards: [
+      { question: "What does rubisco catalyse?", answer: "Rubisco fixes carbon dioxide." },
+      { question: "Where does the Calvin cycle run?", answer: "In the chloroplast stroma." },
+    ],
+  };
+  // Pack 31 of 40 — one past the cap the route used to refuse the whole
+  // request at, so a student who owns this library is exactly the student the
+  // tutor had stopped answering.
+  const picked = packsFor("why is rubisco important?", library(40, 31, needle), TUTOR_PACKS);
+  assert.equal(picked.length, TUTOR_PACKS);
+  assert.ok(picked.includes(needle), "the one pack that could answer this was left behind");
+});
+
+test("a pack is chosen by what it teaches, not by what it is called", () => {
+  // Named the way students name packs — after the week they were set, not the
+  // subject. Only the cards inside say what it is about.
+  const needle = {
+    title: "Week 7",
+    flashcards: [
+      { question: "What does rubisco catalyse?", answer: "Rubisco fixes carbon dioxide." },
+    ],
+  };
+  const picked = packsFor("why is rubisco important?", library(40, 31, needle), TUTOR_PACKS);
+  assert.ok(picked.includes(needle), "a pack is only its title, so untitled material is unreachable");
+});
+
+test("a pack is chosen by what it is called, not only by what it teaches", () => {
+  // The other direction, and the commoner one: the title is where a student
+  // writes down the subject, and the cards inside are written in the words of
+  // the material. "The enzyme" is what the card says; "rubisco" is what the
+  // student called the pack, and what they type at the tutor.
+  const needle = {
+    title: "Photosynthesis: rubisco and the Calvin cycle",
+    flashcards: [
+      { question: "What fixes the gas?", answer: "The enzyme does, in the stroma." },
+    ],
+  };
+  const picked = packsFor("why is rubisco important?", library(40, 31, needle), TUTOR_PACKS);
+  assert.ok(picked.includes(needle), "a pack the student named after its subject was passed over");
+});
+
+test("a pack is ranked on its answers, not only on its questions", () => {
+  // A term the question asks around and the answer names outright. Cards are
+  // written this way on purpose — that is what makes them cards.
+  const needle = {
+    title: "Week 7",
+    flashcards: [
+      { question: "What fixes the gas?", answer: "Rubisco does, during the Calvin cycle." },
+    ],
+  };
+  const picked = packsFor("why is rubisco important?", library(40, 31, needle), TUTOR_PACKS);
+  assert.ok(picked.includes(needle), "half of every card is invisible to the ranker");
+});
+
+test("nothing to rank on is the first N packs, unchanged", () => {
+  // The tutor's own worst case. A turn like "hi" shares no term with anything,
+  // and what it gets has to be the packs the student has been working on —
+  // which is what the newest-first read on the other side is for.
+  const packs = library(40, -1, { title: "", flashcards: [] });
+  assert.deepEqual(packsFor("", packs, TUTOR_PACKS), packs.slice(0, TUTOR_PACKS));
+  assert.deepEqual(packsFor("...", packs, TUTOR_PACKS), packs.slice(0, TUTOR_PACKS));
+});
+
+test("a library smaller than the limit comes back whole", () => {
+  const packs = library(TUTOR_PACKS, -1, { title: "", flashcards: [] });
+  assert.equal(packsFor("rubisco", packs, TUTOR_PACKS), packs);
+});
+
+test("packs come back in library order, not in score order", () => {
+  const packs = library(40, 31, {
+    title: "Photosynthesis",
+    flashcards: [{ question: "What does rubisco catalyse?", answer: "It fixes carbon dioxide." }],
+  });
+  const picked = packsFor("why is rubisco important?", packs, TUTOR_PACKS);
+  const at = picked.map((p) => packs.indexOf(p));
+  assert.deepEqual(at, [...at].sort((a, b) => a - b), "the library was reordered on its way to the tutor");
+});
+
 /** Routes holding both a question and a deck, found by how they guard them. */
 function routesWithQuestionAndCards(): string[] {
   return apiRoutes()
@@ -315,33 +433,108 @@ test("the tutor is given the cards for the message it is sending", () => {
     assert.ok(at >= 0, `${path} builds packs with ${named}, which isn't declared here`);
     const body = block(src, src.indexOf("{", at));
     assert.match(body, /\bcardsFor\(/, `${named} takes the message and picks cards without it`);
+    // And the library, not just the decks in it. This is the half that was
+    // missing entirely: every pack the student owned went up on every turn,
+    // which the route refuses past its own cap.
+    assert.match(body, /\bpacksFor\(/, `${named} sends every pack the student owns`);
     assert.doesNotMatch(
-      body, /(?:[Cc]ards|flashcards)\s*\.slice\(/,
-      `${named} still truncates a card list by position`,
+      body, /(?:[Cc]ards|flashcards|[Pp]acks)\s*\.slice\(/,
+      `${named} still truncates a list by position`,
     );
   }
 });
 
-test("the tutor's card count is one number, not two that must agree", () => {
-  // It was declared twice at 15 — once in the browser so the rest is never
-  // uploaded, once in the route because the route is reachable without that
-  // browser. Two constants that must agree are one edit from not agreeing, and
-  // this one decides how much of a student's material the tutor can see.
-  const declared = sources().filter(([, code]) =>
-    /\bconst\s+TUTOR_CARDS_PER_PACK\b/.test(withoutComments(code)));
-  assert.deepEqual(
-    declared.map(([path]) => path), ["lib/card-context.ts"],
-    "TUTOR_CARDS_PER_PACK is declared somewhere other than the module that owns it",
-  );
+test("a cap only the server can see is a cap the student will hit", () => {
+  // The rule the tutor broke, stated once for every field of the request.
+  //
+  // `checkCards(packs, 30, …)` was a number written down on the server and
+  // nowhere else. The browser read the student's whole library and sent all of
+  // it, so at the thirty-first pack every tutor turn came back "That's too big
+  // to send in one go. Split it into smaller files — a chapter or a lecture
+  // each." to a student who had sent no file, about a limit no screen mentions,
+  // with nothing to do about it but delete their own packs. A cap the client
+  // has no way to read is not a size guard, it is a date the feature stops
+  // working on.
+  //
+  // A named constant can at least be imported by the side doing the sending.
+  // The conversation route is derived the way it is everywhere else in this
+  // file — a route that caps a list against MAX_HISTORY_TURNS is a route
+  // replaying one — so nothing here names a route or a field.
+  const conversations = apiRoutes()
+    .map(([path, code]) => [path, withoutComments(code)] as const)
+    .filter(([, code]) => /checkCards\(\s*\w+\s*,\s*MAX_HISTORY_TURNS/.test(code));
+  assert.ok(conversations.length >= 1, "no route replays a conversation any more");
 
-  const users = sources().filter(([path, code]) =>
-    path !== "lib/card-context.ts" && withoutComments(code).includes("TUTOR_CARDS_PER_PACK"));
-  assert.ok(users.length >= 2, `only ${users.length} files use it, so this proves nothing`);
-  for (const [path, code] of users) {
-    assert.match(
-      withoutComments(code), /import\s*\{[^}]*TUTOR_CARDS_PER_PACK[^}]*\}\s*from\s*"@\/lib\/card-context"/,
-      `${path} names TUTOR_CARDS_PER_PACK without importing it`,
-    );
+  let capped = 0;
+  for (const [path, code] of conversations) {
+    for (const call of code.matchAll(/checkCards\(\s*(\w+)\s*,\s*([^,]+?)\s*,/g)) {
+      capped++;
+      assert.doesNotMatch(
+        call[2], /^\d[\d_]*$/,
+        `${path} caps "${call[1]}" at ${call[2]}, a number the browser sending it cannot read`,
+      );
+    }
   }
+  assert.ok(capped >= 2, `only ${capped} capped fields, so this proves nothing`);
+});
+
+test("what the browser bounds a conversation at fits what the route takes", () => {
+  // The other field of the same request body, checked the way its shape allows:
+  // history is bounded in the browser by `recentHistory` and capped again on
+  // the server, and those are two different constants in two different modules
+  // — so no derivation ties them, and the only honest test is the comparison
+  // itself. Twelve turns sent, twenty accepted.
+  //
+  // `packs` needs no line here, which is the fix: it is one constant now, so
+  // there is no pair left to disagree.
+  assert.ok(
+    TUTOR_HISTORY_TURNS <= MAX_HISTORY_TURNS,
+    `the tutor sends ${TUTOR_HISTORY_TURNS} turns of history to a route that takes ${MAX_HISTORY_TURNS}`,
+  );
+});
+
+const OWNER = "lib/card-context.ts";
+
+test("the tutor's sizes are one number each, not two that must agree", () => {
+  // The cards count was declared twice at 15 — once in the browser so the rest
+  // is never uploaded, once in the route because the route is reachable without
+  // that browser. The packs count was worse: declared once, on the server, as a
+  // bare 30, with the browser sending however many the student happened to own.
+  //
+  // Both are the same shape of mistake, so the test is written against the
+  // shape rather than against either name: every number this module exports is
+  // a number two sides of one request have to agree on, and the way they agree
+  // is that there is only one of it.
+  const [, ownSource] = sources().find(([path]) => path === OWNER)!;
+  const shared = [...withoutComments(ownSource).matchAll(/export const (\w+)\s*=/g)]
+    .map((m) => m[1]);
+  assert.ok(shared.length >= 3, `only ${shared.length} exported constants, so this proves nothing`);
+
+  let importers = 0;
+  for (const name of shared) {
+    const declared = sources().filter(([, code]) =>
+      new RegExp(`\\bconst\\s+${name}\\b`).test(withoutComments(code)));
+    assert.deepEqual(
+      declared.map(([path]) => path), [OWNER],
+      `${name} is declared somewhere other than the module that owns it`,
+    );
+
+    const users = sources().filter(([path, code]) =>
+      path !== OWNER && withoutComments(code).includes(name));
+    importers += users.length;
+    for (const [path, code] of users) {
+      assert.match(
+        withoutComments(code),
+        new RegExp(`import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*"@/lib/card-context"`),
+        `${path} names ${name} without importing it`,
+      );
+    }
+  }
+  // A floor across the set rather than per name: TURNS_AS_CONTEXT is used only
+  // inside this module, and a constant with one user is allowed to have one.
+  assert.ok(importers >= 4, `only ${importers} uses across ${shared.length} constants`);
+
+  // The values themselves, because everything above holds equally at zero.
   assert.equal(TUTOR_CARDS_PER_PACK, 15);
+  assert.equal(TUTOR_PACKS, 12);
 });

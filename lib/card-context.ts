@@ -33,6 +33,13 @@
  * the first `limit`, so the worst case is what shipped before rather than
  * something new. And ties break by position, so the ranking never reorders
  * cards it has no opinion about.
+ *
+ * The same question is asked one size up. The tutor is given a library, not a
+ * deck, and it was given all of it: every pack, on every turn, which is both
+ * what a turn costs and what the tutor has to read past to answer. `packsFor`
+ * is `cardsFor` with a pack for a card — see `rank` — and `TUTOR_PACKS` is the
+ * number that had been missing on one side of a request the other side was
+ * refusing.
  */
 import type { Flashcard } from "@/lib/pack-shape";
 import { arrayItems, displayText, objectFields } from "@/lib/model-json";
@@ -79,6 +86,58 @@ function terms(text: string): Set<string> {
 }
 
 /**
+ * The `limit` of `items` most likely to answer `query`, in their original order.
+ *
+ * A card and a pack are the same problem asked at two sizes — which of these
+ * does the question want — so they are the same function, given a different
+ * answer to "what is the text of one of these". Everything the card ranker is
+ * tested for holds for packs by construction: the no-signal fallback, the
+ * original ordering on the way out, ties broken by position, and the shingles
+ * that are the only reason any of it works in four of the ten locales.
+ *
+ * @param text how to read one item as a document. Not applied until there is
+ *   ranking to do, so the short-circuit below stays free.
+ */
+function rank<T>(
+  query: string,
+  items: T[],
+  text: (item: T) => string,
+  limit: number,
+): T[] {
+  if (items.length <= limit) return items;
+
+  const asked = terms(query);
+  if (asked.size === 0) return items.slice(0, limit);
+
+  // Per-item terms, computed once: the loop below reads each item's set twice
+  // over — once to count the collection, once to score it.
+  const perItem = items.map((item) => terms(text(item)));
+
+  const frequency = new Map<string, number>();
+  for (const item of perItem) {
+    for (const term of item) {
+      if (asked.has(term)) frequency.set(term, (frequency.get(term) ?? 0) + 1);
+    }
+  }
+
+  const ranked = items.map((_, at) => {
+    let score = 0;
+    for (const term of perItem[at]) {
+      const seen = asked.has(term) ? frequency.get(term) : undefined;
+      // A term in every item gives log(1) = 0: it says nothing about which one.
+      if (seen) score += Math.log(items.length / seen);
+    }
+    return { at, score };
+  });
+
+  return ranked
+    .sort((a, b) => b.score - a.score || a.at - b.at)
+    .slice(0, limit)
+    .sort((a, b) => a.at - b.at)
+    .map((r) => items[r.at]);
+}
+
+/**
  * The `limit` cards of `cards` most likely to answer `query`, in deck order.
  *
  * @param query what the student asked — their tutor message, or the quiz
@@ -90,37 +149,54 @@ export function cardsFor<T extends Flashcard>(
   cards: T[],
   limit: number,
 ): T[] {
-  if (cards.length <= limit) return cards;
+  return rank(query, cards, (c) => `${c.question} ${c.answer}`, limit);
+}
 
-  const asked = terms(query);
-  if (asked.size === 0) return cards.slice(0, limit);
+/**
+ * How many packs of a student's library one tutor turn carries.
+ *
+ * There was no such number, and that is the whole bug. The browser read every
+ * pack the student owns and sent all of them on every turn; `/api/chat` refused
+ * any request carrying more than thirty. So at the thirty-first pack the AI
+ * tutor — the feature Pro is sold on — began answering every turn, forever,
+ * with "That's too big to send in one go. Split it into smaller files — a
+ * chapter or a lecture each." The student had sent no file. Nothing on the
+ * screen connects that sentence to owning too many packs, and the only way out
+ * was deleting their own work. It arrives at ten generated packs a month in the
+ * fourth month of paying, so it was aimed squarely at the students who use the
+ * app most and had the most subscription left to cancel.
+ *
+ * One number now, imported by both sides: the browser sends at most this many,
+ * the route accepts at most this many. A cap our own client cannot reach is a
+ * cap on a caller that isn't us, which is what it was always for.
+ *
+ * Twelve rather than thirty because these are ranked now, not arbitrary. Twelve
+ * packs at fifteen cards is a hundred and eighty cards of context — already
+ * more than a tutor turn can use — and the twelve are the twelve the question
+ * is about, where the thirty were whatever order the database happened to
+ * return. Every turn is paid for in tokens at the size of this number.
+ */
+export const TUTOR_PACKS = 12;
 
-  // Per-card terms, computed once: the loop below reads each card's set twice
-  // over — once to count the deck, once to score it.
-  const perCard = cards.map((c) => terms(`${c.question} ${c.answer}`));
-
-  const deckFrequency = new Map<string, number>();
-  for (const card of perCard) {
-    for (const term of card) {
-      if (asked.has(term)) deckFrequency.set(term, (deckFrequency.get(term) ?? 0) + 1);
-    }
-  }
-
-  const ranked = cards.map((_, at) => {
-    let score = 0;
-    for (const term of perCard[at]) {
-      const seen = asked.has(term) ? deckFrequency.get(term) : undefined;
-      // A term in every card gives log(1) = 0: it says nothing about which card.
-      if (seen) score += Math.log(cards.length / seen);
-    }
-    return { at, score };
-  });
-
-  return ranked
-    .sort((a, b) => b.score - a.score || a.at - b.at)
-    .slice(0, limit)
-    .sort((a, b) => a.at - b.at)
-    .map((r) => cards[r.at]);
+/**
+ * The `limit` packs of `packs` most likely to answer `query`, in library order.
+ *
+ * A pack reads as its title and everything in it, so the pack holding the one
+ * card that answers the question outranks a pack that mentions the word in
+ * passing — and a question about nothing in the library still returns the
+ * first `limit`, unchanged, the way `cardsFor` does.
+ */
+export function packsFor<T extends { title: string; flashcards: Flashcard[] }>(
+  query: string,
+  packs: T[],
+  limit: number,
+): T[] {
+  return rank(
+    query,
+    packs,
+    (p) => `${p.title} ${p.flashcards.map((c) => `${c.question} ${c.answer}`).join(" ")}`,
+    limit,
+  );
 }
 
 /**
