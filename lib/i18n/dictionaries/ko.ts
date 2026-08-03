@@ -1337,6 +1337,10 @@ const ko: Dictionary = {
     restored: "지난 세션의 받아쓴 내용을 되살렸습니다 — 이 기기에 저장돼 있었습니다.",
     discard: "버리기",
     autosaved: "말하는 동안 이 기기에 저장되므로 새로고침해도 사라지지 않습니다.",
+    roomLeft: "학습 팩 하나의 길이 한도에 거의 다 왔습니다. 지금 멈추고 생성하세요 — 바로 이어서 새로 녹음할 수 있습니다.",
+    overLength: "이 녹음은 학습 팩 하나의 길이 한도를 넘었습니다. 멈춘 뒤 받아쓴 내용을 줄이고 생성하세요.",
+    tooShort: { other: "{count}자 더 필요합니다 — 지금 있는 내용만으로는 팩을 만들기에 부족합니다." },
+    tooLong: { other: "{count}자 초과입니다. 위의 받아쓴 내용을 줄인 뒤 생성하세요." },
   },
 
   // Broadened file upload (photos of handwriting, scanned PDFs, slide decks and

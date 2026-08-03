@@ -95,6 +95,37 @@ export function notesHint(notes: string): NotesHint {
  * again beside it, so the button and the sentence cannot disagree — which is
  * exactly what "minimum 200" over a button that unlocked at 50 was.
  */
+/**
+ * How much room to leave before the ceiling when the text is arriving by
+ * itself.
+ *
+ * ~8,000 characters is about ten minutes of speech. That is the whole point
+ * of the number: it has to be long enough to notice the warning, finish the
+ * sentence and press stop.
+ */
+export const NOTES_HEADROOM_CHARS = 8_000;
+
+/**
+ * Whether to say "stop soon" — for a transcript, not for a paste.
+ *
+ * `notesHint` answers about text that is already there and can be edited on
+ * the spot. A recording is not that. It is being written by the microphone
+ * while the student listens to a lecture, and by the time it crosses
+ * MAX_NOTES_CHARS there is no version of the last two hours that fits — the
+ * only exits are trimming a transcript of something that happened once, or
+ * Clear. So the warning has to arrive with room left to act on it.
+ *
+ * Deliberately false once over, so this and `notesHint`'s `long` are mutually
+ * exclusive: "you're nearly out of room" and "you are out of room, trim this
+ * much" are different instructions and only one of them is true at a time.
+ */
+export function nearingNotesLimit(notes: string): boolean {
+  return (
+    notes.length > MAX_NOTES_CHARS - NOTES_HEADROOM_CHARS &&
+    notes.length <= MAX_NOTES_CHARS
+  );
+}
+
 export function canGenerate(notes: string): boolean {
   return notesHint(notes) === null && notes.trim().length > 0;
 }

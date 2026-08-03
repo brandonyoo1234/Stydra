@@ -1227,6 +1227,16 @@ const pt: Dictionary = {
     restored: "Recuperamos a transcrição da sua última sessão — ela estava salva neste dispositivo.",
     discard: "Descartar",
     autosaved: "Salvo neste dispositivo enquanto você fala, então recarregar não perde nada.",
+    roomLeft: "Quase no limite de tamanho de um pack. Pare e gere agora — dá para começar outra gravação logo em seguida.",
+    overLength: "Esta gravação passou do limite de tamanho de um pack. Corte a transcrição depois de parar e então gere.",
+    tooShort: {
+      one: "Adicione mais {count} caractere — não há material suficiente aqui para um pack.",
+      other: "Adicione mais {count} caracteres — não há material suficiente aqui para um pack.",
+    },
+    tooLong: {
+      one: "Sobra {count} caractere. Corte a transcrição acima e depois gere.",
+      other: "Sobram {count} caracteres. Corte a transcrição acima e depois gere.",
+    },
   },
 
   // Upload ampliado (fotos, PDFs escaneados, slides e Word).

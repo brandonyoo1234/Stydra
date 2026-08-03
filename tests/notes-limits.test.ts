@@ -30,7 +30,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { notesHint, canGenerate, NOTES_MIN_CHARS, MAX_NOTES_CHARS } from "../lib/notes-limits";
+import {
+  notesHint, canGenerate, nearingNotesLimit,
+  NOTES_MIN_CHARS, MAX_NOTES_CHARS, NOTES_HEADROOM_CHARS,
+} from "../lib/notes-limits";
 import { MAX_EXTRACTED_CHARS } from "../lib/input-limits";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
@@ -42,6 +45,8 @@ const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 const PAGE = "app/upload/page.tsx";
 const ROUTE = "app/api/generate/route.ts";
+/** The other screen that posts `notes` to that route — see the second half. */
+const LIVE = "app/notes/page.tsx";
 
 const long = (n: number) => "x".repeat(n);
 
@@ -228,6 +233,198 @@ test("no locale was left with the English sentence", async () => {
       await loadDictionary(locale);
       assert.notEqual(
         translate(locale, key, { min: 200, count: 143 }),
+        english,
+        `${locale} ${key} was copied from English rather than translated`,
+      );
+    }
+  }
+});
+
+// ── The lecture screen, which is governed by the same two numbers ──────────
+/**
+ * /notes posts the same field to the same route, and honoured neither end.
+ *
+ * Under the floor: Generate took the press on any non-empty transcript. Twelve
+ * words of test speech spent one of a free account's three monthly packs on a
+ * pack the prompt had to pad. /upload has refused that since #164.
+ *
+ * Over the ceiling: the route answers 413, and nothing on the screen said so,
+ * warned it was coming, or could be done about it — the transcript rendered as
+ * a read-only <p>, so the server's own advice ("split it into a few smaller
+ * uploads") named an action the screen did not have. The only control was
+ * Clear, which deletes a lecture that happened once.
+ *
+ * And it is reachable rather than theoretical, because the transcript is
+ * cumulative: `readDraft` restores it on mount, starting a recording does not
+ * clear it, and `onresult` appends. 80,000 characters is roughly two hours of
+ * speech, or a few lectures that were never generated from.
+ */
+test("a recording is warned before the ceiling, not at it", () => {
+  assert.equal(nearingNotesLimit(long(NOTES_MIN_CHARS)), false, "a fresh transcript is being nagged");
+  assert.equal(
+    nearingNotesLimit(long(MAX_NOTES_CHARS - NOTES_HEADROOM_CHARS)), false,
+    "the warning starts a character early",
+  );
+  assert.equal(nearingNotesLimit(long(MAX_NOTES_CHARS - NOTES_HEADROOM_CHARS + 1)), true);
+  assert.equal(nearingNotesLimit(long(MAX_NOTES_CHARS)), true, "the last character before the refusal is unwarned");
+  // Deliberately false past the ceiling: "you are nearly out of room" and "you
+  // are out of room, cut this much" are different instructions, and showing
+  // both is the screen contradicting itself.
+  assert.equal(nearingNotesLimit(long(MAX_NOTES_CHARS + 1)), false);
+});
+
+test("the warning and the refusal never speak at once", () => {
+  for (const n of [
+    MAX_NOTES_CHARS - NOTES_HEADROOM_CHARS,
+    MAX_NOTES_CHARS - 1,
+    MAX_NOTES_CHARS,
+    MAX_NOTES_CHARS + 1,
+    MAX_NOTES_CHARS + 4321,
+  ]) {
+    const text = long(n);
+    assert.ok(
+      !(nearingNotesLimit(text) && notesHint(text)?.kind === "long"),
+      `${n} characters is both nearly over and over`,
+    );
+  }
+});
+
+test("the headroom is enough time to act, and still leaves a usable window", () => {
+  // Without this the constant could be 0 — every test above still passes and
+  // the warning arrives on the character the refusal does, which is no warning.
+  assert.equal(NOTES_HEADROOM_CHARS, 8_000);
+  assert.ok(NOTES_HEADROOM_CHARS > 0, "the warning fires at the ceiling, which is too late to stop");
+  assert.ok(
+    MAX_NOTES_CHARS - NOTES_HEADROOM_CHARS > NOTES_MIN_CHARS,
+    "the warning starts before there is enough material to generate from",
+  );
+  // And there is a stretch where the transcript is fine and unwarned, which is
+  // where nearly every recording lives.
+  const ordinary = long(MAX_NOTES_CHARS - NOTES_HEADROOM_CHARS - 1);
+  assert.equal(nearingNotesLimit(ordinary), false);
+  assert.equal(notesHint(ordinary), null);
+  assert.equal(canGenerate(ordinary), true);
+});
+
+test("the lecture screen reads the rule instead of having one", () => {
+  const page = withoutComments(src(LIVE));
+  assert.match(page, /import \{ notesHint, canGenerate, nearingNotesLimit \} from "@\/lib\/notes-limits";/);
+  assert.match(page, /const hint = notesHint\(transcript\);/);
+  assert.match(page, /const nearing = nearingNotesLimit\(transcript\);/);
+  // The same gate /upload's button has. `!transcript.trim()` inside the handler
+  // stays — it is the empty case, and it answers with notes.noTranscript — but
+  // it is not a length rule and was the only thing standing between twelve
+  // words and one of three monthly packs.
+  assert.match(page, /disabled=\{generating \|\| !canGenerate\(transcript\)\}/);
+  const code = codeOnly(LIVE);
+  assert.doesNotMatch(code, /\b200\b/, "the screen spells the minimum out rather than importing it");
+  assert.doesNotMatch(code, /\b80[_,]?000\b/, "the screen spells the ceiling out rather than importing it");
+});
+
+test("a transcript over the ceiling can be cut, not just cleared", () => {
+  const page = withoutComments(src(LIVE));
+  assert.match(page, /<textarea\s+id="notes-transcript"/);
+  assert.match(page, /value=\{transcript\}/);
+  assert.match(page, /onChange=\{\(e\) => editTranscript\(e\.target\.value\)\}/);
+  // Read-only while the microphone is writing it — an interim result lands
+  // mid-word and a caret cannot survive that. Editable the moment it stops.
+  // Scoped to the panel: the record button one screenful up is a `recording ?`
+  // too, and a check that only asks whether the file contains one passes with
+  // this ternary replaced by a constant.
+  const panel = page.slice(
+    page.indexOf('id="notes-transcript-heading"'),
+    page.indexOf('id="notes-transcript-hint"'),
+  );
+  assert.match(panel, /\{recording \? \(/, "the panel no longer chooses by recording state");
+  assert.ok(
+    panel.indexOf("<textarea") > panel.indexOf(") : ("),
+    "the box is rendered while the microphone is still typing into it",
+  );
+});
+
+test("an edit lands where the draft is read back from", () => {
+  // Three writes, because lib/notes-draft.ts is explicit that what is on screen
+  // and what is in storage are one invariant. Setting only the state would show
+  // the trim, keep the original, and hand the over-length version back on the
+  // next refresh — with the student having watched themselves fix it.
+  const page = withoutComments(src(LIVE));
+  const at = page.indexOf("function editTranscript(text: string) {");
+  assert.ok(at > 0, "editTranscript was renamed — the three writes have to stay together");
+  const body = page.slice(at, page.indexOf("\n  }", at));
+  assert.match(body, /transcriptRef\.current = text;/, "the ref the appender reads is stale");
+  assert.match(body, /setTranscript\(text\);/);
+  assert.match(body, /persistDraft\(userIdRef\.current, text\);/, "storage keeps the untrimmed transcript");
+});
+
+test("the recording-time warning is said out loud and carries no number", () => {
+  const page = withoutComments(src(LIVE));
+  const at = page.indexOf('<div role="status">');
+  assert.ok(at > 0, "the warning is no longer announced");
+  const region = page.slice(at, page.indexOf("</div>", at));
+  assert.match(region, /t\("live\.overLength"\)/);
+  assert.match(region, /t\("live\.roomLeft"\)/);
+  // Both fixed sentences. A live region holding a countdown re-announces itself
+  // on every phrase the microphone resolves, which is a lecture read aloud over
+  // the lecture.
+  assert.doesNotMatch(region, /\{ count:/, "the announced warning counts, so it will announce on every phrase");
+  // And it only speaks while the transcript is being written. Once stopped the
+  // student is looking at the box, and the counted hint below says more.
+  assert.match(region, /\{recording && hint\?\.kind === "long" &&/);
+  assert.match(region, /\{recording && nearing &&/);
+});
+
+test("the counted hint hangs off the box instead of announcing itself", () => {
+  const page = withoutComments(src(LIVE));
+  assert.match(page, /aria-describedby="notes-transcript-hint"/);
+  assert.match(page, /<p id="notes-transcript-hint"/, "the hint nothing points at is a hint nobody hears");
+  assert.match(page, /t\("live\.tooShort", \{ count: hint\.needed \}\)/);
+  assert.match(page, /t\("live\.tooLong", \{ count: hint\.over \}\)/);
+  // Named by the heading it sits under rather than by a label of its own — the
+  // heading already says "Live transcript" in ten languages.
+  assert.match(page, /<p id="notes-transcript-heading"/);
+  assert.match(page, /aria-labelledby="notes-transcript-heading"/);
+  // The hint is outside the live region: it changes on every keystroke of a
+  // trim, and a polite announcement per character is worse than none.
+  const region = page.slice(page.indexOf('<div role="status">'));
+  assert.ok(
+    region.indexOf("</div>") < region.indexOf('id="notes-transcript-hint"'),
+    "the counted hint is inside the live region",
+  );
+});
+
+test("the lecture screen's four sentences exist in every language", async () => {
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    for (const key of ["live.roomLeft", "live.overLength"]) {
+      const out = translate(locale, key);
+      assert.notEqual(out, key, `${locale} has no ${key}`);
+      assert.ok(out.trim().length > 0, `${locale} ${key} is blank`);
+      // These two are announced, so a placeholder left in one would be read out
+      // as a brace and a word.
+      assert.doesNotMatch(out, /\{\w+\}/, `${locale} ${key} takes a variable nothing supplies`);
+    }
+    const short = translate(locale, "live.tooShort", { count: 143 });
+    const over = translate(locale, "live.tooLong", { count: 4321 });
+    for (const [key, out] of [["tooShort", short], ["tooLong", over]] as const) {
+      assert.notEqual(out, `live.${key}`, `${locale} has no ${key}`);
+      assert.doesNotMatch(out, /\{count\}/, `${locale} left ${key}'s placeholder unfilled`);
+    }
+    // The number is the instruction — "trim it" without one is the state the
+    // screen was already in.
+    assert.match(short, /143/, `${locale}'s tooShort prints no count`);
+    assert.match(over, /4.?321/, `${locale}'s tooLong prints no count`);
+  }
+});
+
+test("no locale was left with the English sentence, here either", async () => {
+  for (const key of ["live.roomLeft", "live.overLength", "live.tooShort", "live.tooLong"]) {
+    await loadDictionary("en");
+    const english = translate("en", key, { count: 143 });
+    for (const locale of LOCALES) {
+      if (locale === "en") continue;
+      await loadDictionary(locale);
+      assert.notEqual(
+        translate(locale, key, { count: 143 }),
         english,
         `${locale} ${key} was copied from English rather than translated`,
       );

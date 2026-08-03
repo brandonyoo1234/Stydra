@@ -1392,6 +1392,16 @@ const en = {
     restored: "We recovered the transcript from your last session — it was saved on this device.",
     discard: "Discard",
     autosaved: "Saved on this device as you speak, so a refresh won't lose it.",
+    roomLeft: "Nearly at the length limit for one pack. Stop and generate now — you can start a new recording straight after.",
+    overLength: "This recording is past the length limit for one pack. Trim the transcript once you stop, then generate.",
+    tooShort: {
+      one: "Add {count} more character — there isn't enough here to build a pack from.",
+      other: "Add {count} more characters — there isn't enough here to build a pack from.",
+    },
+    tooLong: {
+      one: "That's {count} character too many. Trim the transcript above, then generate.",
+      other: "That's {count} characters too many. Trim the transcript above, then generate.",
+    },
   },
 
   // Broadened file upload (photos of handwriting, scanned PDFs, slide decks and

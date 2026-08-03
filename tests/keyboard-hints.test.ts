@@ -76,6 +76,7 @@ const FIELDS: Record<string, Kind> = {
   "settings.leaveReasonPlaceholder": "prose",
   "try-notes": "prose",
   "upload-notes": "prose",
+  "notes-transcript": "prose",
   "pack.recallAnswerLabel": "prose",
   "common.packTitle": "prose",              // /upload and /pack
   "common.stepHeading": "prose",

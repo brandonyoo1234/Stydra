@@ -12,6 +12,7 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
+import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
 import {
   freshRecognition,
   retireRecognition,
@@ -335,6 +336,21 @@ export default function LiveNotesPage() {
     }
   }
 
+  /**
+   * A transcript the student changed by hand.
+   *
+   * The same three writes `onresult` makes, for the same reason lib/notes-
+   * draft.ts gives: what is on screen and what is in storage have to agree.
+   * Setting only the state would leave the trim on screen and the original in
+   * storage, and the next refresh would hand back the version that is over the
+   * limit — with the student having watched themselves fix it.
+   */
+  function editTranscript(text: string) {
+    transcriptRef.current = text;
+    setTranscript(text);
+    persistDraft(userIdRef.current, text);
+  }
+
   function reset() {
     setTranscript("");
     setInterimTranscript("");
@@ -357,6 +373,12 @@ export default function LiveNotesPage() {
   }
 
   const hasResults = studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0;
+  // The same two answers /upload draws its hint from. This screen posts the
+  // same field to the same route, so it is governed by the same numbers; it
+  // just never said so, and a transcript is the one input a student cannot
+  // shorten before sending.
+  const hint = notesHint(transcript);
+  const nearing = nearingNotesLimit(transcript);
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -456,14 +478,56 @@ export default function LiveNotesPage() {
             {/* Live transcript */}
             {(transcript || interimTranscript) && (
               <div className="rounded-2xl p-5 mb-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                <p className="text-xs font-medium uppercase tracking-wide mb-3" style={{ color: S.primary }}>
+                <p id="notes-transcript-heading" className="text-xs font-medium uppercase tracking-wide mb-3" style={{ color: S.primary }}>
                   {t("notes.liveTranscript")}
                 </p>
-                <p className="text-sm leading-relaxed" style={{ color: S.text }}>
-                  {transcript}
-                  <span style={{ color: S.muted }}>{interimTranscript}</span>
+                {recording ? (
+                  <p className="text-sm leading-relaxed" style={{ color: S.text }}>
+                    {transcript}
+                    <span style={{ color: S.muted }}>{interimTranscript}</span>
+                  </p>
+                ) : (
+                  /* Editable once the mic is no longer writing it. Not a nicety:
+                     past the ceiling the server says "split it into a few smaller
+                     uploads", and without this the only thing the screen offers
+                     is Clear — which deletes a lecture that happened once. It
+                     also lets a misheard term be fixed before it becomes a
+                     month of flashcards. Named by the heading above it rather
+                     than by a label of its own; the heading already says what
+                     the box holds, in ten languages. */
+                  <textarea
+                    id="notes-transcript"
+                    value={transcript}
+                    onChange={(e) => editTranscript(e.target.value)}
+                    aria-labelledby="notes-transcript-heading"
+                    aria-describedby="notes-transcript-hint"
+                    className="min-h-48 w-full resize-y rounded-xl p-3 text-sm leading-relaxed outline-none"
+                    style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
+                  />
+                )}
+                {/* Said out loud, because while recording the student is
+                    listening to a lecture rather than watching this panel. Both
+                    sentences are fixed — a live region carrying a countdown
+                    would re-announce itself on every phrase the mic resolves. */}
+                <div role="status">
+                  {recording && hint?.kind === "long" && (
+                    <p className="mt-3 text-xs font-medium" style={{ color: "#F87171" }}>{t("live.overLength")}</p>
+                  )}
+                  {recording && nearing && (
+                    <p className="mt-3 text-xs font-medium" style={{ color: "#F59E0B" }}>{t("live.roomLeft")}</p>
+                  )}
+                </div>
+                {/* Not a live region: it counts, and it changes on every
+                    keystroke of a trim. It hangs off the box by
+                    aria-describedby, the same call /upload makes. */}
+                <p id="notes-transcript-hint" className="mt-4 text-xs"
+                  style={{ color: !recording && hint?.kind === "long" ? "#F87171" : S.muted }}>
+                  {!recording && hint?.kind === "short"
+                    ? t("live.tooShort", { count: hint.needed })
+                    : !recording && hint?.kind === "long"
+                      ? t("live.tooLong", { count: hint.over })
+                      : t("live.autosaved")}
                 </p>
-                <p className="mt-4 text-xs" style={{ color: S.muted }}>{t("live.autosaved")}</p>
               </div>
             )}
 
@@ -476,7 +540,7 @@ export default function LiveNotesPage() {
 
             {transcript && !recording && (
               <div className="flex gap-3">
-                <button onClick={generateFromTranscript} disabled={generating}
+                <button onClick={generateFromTranscript} disabled={generating || !canGenerate(transcript)}
                   className="flex-1 rounded-full py-3.5 text-sm font-medium transition disabled:opacity-60"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
                   {generating ? (

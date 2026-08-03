@@ -1230,6 +1230,16 @@ const fr: Dictionary = {
     restored: "Nous avons récupéré la transcription de votre dernière session — elle était enregistrée sur cet appareil.",
     discard: "Supprimer",
     autosaved: "Enregistré sur cet appareil pendant que vous parlez : un rafraîchissement ne perdra rien.",
+    roomLeft: "Presque à la longueur maximale d'un pack. Arrêtez et générez maintenant : vous pourrez relancer un enregistrement juste après.",
+    overLength: "Cet enregistrement dépasse la longueur maximale d'un pack. Raccourcissez la transcription après l'arrêt, puis générez.",
+    tooShort: {
+      one: "Ajoutez encore {count} caractère : il n'y a pas assez de matière ici pour un pack.",
+      other: "Ajoutez encore {count} caractères : il n'y a pas assez de matière ici pour un pack.",
+    },
+    tooLong: {
+      one: "Il y a {count} caractère de trop. Raccourcissez la transcription ci-dessus, puis générez.",
+      other: "Il y a {count} caractères de trop. Raccourcissez la transcription ci-dessus, puis générez.",
+    },
   },
 
   // Import de fichiers élargi (photos, PDF scannés, diapositives, Word).

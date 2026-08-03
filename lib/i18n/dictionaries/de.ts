@@ -1233,6 +1233,16 @@ const de: Dictionary = {
     restored: "Wir haben das Transkript deiner letzten Sitzung wiederhergestellt — es war auf diesem Gerät gespeichert.",
     discard: "Verwerfen",
     autosaved: "Wird beim Sprechen auf diesem Gerät gespeichert — ein Neuladen verliert nichts.",
+    roomLeft: "Fast an der Längengrenze für ein Paket. Stoppe und generiere jetzt — direkt danach kannst du neu aufnehmen.",
+    overLength: "Diese Aufnahme ist länger, als ein Paket sein darf. Kürze das Transkript nach dem Stoppen und generiere dann.",
+    tooShort: {
+      one: "Füge noch {count} Zeichen hinzu — daraus lässt sich noch kein Paket bauen.",
+      other: "Füge noch {count} Zeichen hinzu — daraus lässt sich noch kein Paket bauen.",
+    },
+    tooLong: {
+      one: "Das ist {count} Zeichen zu viel. Kürze das Transkript oben und generiere dann.",
+      other: "Das sind {count} Zeichen zu viel. Kürze das Transkript oben und generiere dann.",
+    },
   },
 
   // Erweiterter Upload (Fotos, gescannte PDFs, Folien und Word-Dokumente).

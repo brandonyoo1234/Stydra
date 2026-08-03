@@ -1227,6 +1227,16 @@ const es: Dictionary = {
     restored: "Recuperamos la transcripción de tu última sesión — estaba guardada en este dispositivo.",
     discard: "Descartar",
     autosaved: "Se guarda en este dispositivo mientras hablas, así una recarga no lo pierde.",
+    roomLeft: "Casi en el límite de longitud de un pack. Detén la grabación y genera ahora: podrás empezar otra justo después.",
+    overLength: "Esta grabación supera el límite de longitud de un pack. Recorta la transcripción al parar y luego genera.",
+    tooShort: {
+      one: "Añade {count} carácter más: aquí no hay suficiente para construir un pack.",
+      other: "Añade {count} caracteres más: aquí no hay suficiente para construir un pack.",
+    },
+    tooLong: {
+      one: "Sobra {count} carácter. Recorta la transcripción de arriba y luego genera.",
+      other: "Sobran {count} caracteres. Recorta la transcripción de arriba y luego genera.",
+    },
   },
 
   // Subida de archivos ampliada (fotos, PDF escaneados, diapositivas, Word).
