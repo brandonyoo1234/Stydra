@@ -139,17 +139,32 @@ test("neither read asks for the whole row", () => {
   assert.equal((code.match(/\.select\(/g) ?? []).length, 2, "a third read appeared");
 });
 
-test("the two screens that generate from one pack fetch that pack, not the library", () => {
+test("the screens that generate from one pack fetch that pack, not the library", () => {
   // Derived rather than listed: a screen that imports from here is a screen
   // that reads one pack's text on demand, and the pairing is what the picker
-  // change bought. A third screen joining them is welcome; a screen that
+  // change bought. A fourth screen joining them is welcome; a screen that
   // stopped is a screen that went back to loading everything.
   const readers = sources()
     .filter(([rel]) => rel !== "lib/pack-content.ts")
     .filter(([, raw]) => /from "@\/lib\/pack-content"/.test(raw))
     .map(([rel]) => rel)
     .sort();
-  assert.deepEqual(readers, ["app/deepdive/page.tsx", "app/podcast/page.tsx"]);
+  assert.deepEqual(readers, [
+    "app/deepdive/page.tsx",
+    "app/podcast/page.tsx",
+    "app/voice-tutor/page.tsx",
+  ]);
+
+  // And none of them asks a list read for the text as well. All three draw a
+  // picker over the whole library, which is where a column costs what a column
+  // costs times every pack in the account.
+  for (const rel of readers) {
+    assert.doesNotMatch(
+      withoutComments(src(rel)),
+      /\.select\([^)]*\b(?:study_guide|key_concepts)\b/,
+      `${rel} is back to reading the whole library's notes to draw a list`,
+    );
+  }
 });
 
 test("both screens stop on a read that failed, and on a pack that is gone", () => {
@@ -191,4 +206,78 @@ test("both screens stop on a read that failed, and on a pack that is gone", () =
       `${rel} only stops when both went wrong, so either one alone gets through`,
     );
   }
+});
+
+// ── and the third one, which is a conversation rather than one request ──────
+/**
+ * The voice tutor is the same change with a different shape, and a worse
+ * failure to guard.
+ *
+ * It doesn't generate once from a pack; it holds a spoken conversation about
+ * one, a request per sentence. So the cards can't be fetched per turn and can't
+ * be fetched for the library either — they are read when the student picks a
+ * subject and awaited when they speak. What matters is the awaiting: #101 was
+ * this tutor answering fluently from general knowledge while the student
+ * believed it was reading their notes, and on a screen whose entire output is
+ * speech there is nothing to see that would say otherwise.
+ */
+const TUTOR = "app/voice-tutor/page.tsx";
+
+test("the tutor's subject menu is a list of titles", () => {
+  const code = withoutComments(src(TUTOR));
+  assert.doesNotMatch(
+    code, /\.select\([^)]*\bflashcards\b/,
+    "the tutor is downloading every card of every pack to draw a menu of names",
+  );
+  // And nothing downstream still expects a picker row to carry them.
+  assert.doesNotMatch(code, /\b(?:pack|chosen)\.flashcards\b/);
+});
+
+test("a turn is not sent until the pack behind it has arrived", () => {
+  const code = withoutComments(src(TUTOR));
+  const send = code.indexOf("const sendToAI = useCallback");
+  assert.notEqual(send, -1, "sendToAI was renamed");
+  const upTo = code.indexOf('fetchWithDeadline("/api/chat"', send);
+  assert.notEqual(upTo, -1, "the turn no longer goes to /api/chat");
+  const before = code.slice(send, upTo);
+
+  const read = before.indexOf("await packCards(");
+  assert.notEqual(read, -1, "the turn is built without reading the pack it is about");
+  assert.match(
+    before.slice(read), /throw new UserFacingError\(/,
+    "a pack that couldn't be read must stop the turn, not become an empty deck",
+  );
+  // Which is the difference between this and #101: the sentence reaches the
+  // student, spoken, instead of the tutor carrying on as though it had the
+  // material. `userMessage` only shows a message we wrote.
+  assert.match(code.slice(send), /const failed = userMessage\(err,/);
+});
+
+test("the read is shared across the turns of one conversation", () => {
+  // Once per subject, not once per sentence. A spoken session is a request per
+  // sentence, usually on mobile data, and the cards do not change between them.
+  const code = withoutComments(src(TUTOR));
+  assert.match(code, /if \(cached\?\.packId === packId\) return cached\.load;/);
+  // But a failure is not cached: otherwise the first dropped request apologises
+  // on every turn for the rest of the session, on a screen whose only cure
+  // would be reloading it mid-conversation.
+  assert.match(code, /if \(\(res\.error \|\| !res\.content\) && packCardsRef\.current === entry\) packCardsRef\.current = null;/);
+});
+
+test("a lecture that can't read its pack says so instead of teaching from nothing", () => {
+  const code = withoutComments(src(TUTOR));
+  const at = code.indexOf("lectureStartedRef.current ||");
+  assert.notEqual(at, -1, "the lecture's auto-start effect is still here");
+  const body = code.slice(code.lastIndexOf("useEffect(", at), code.indexOf("}, [packs", at));
+
+  const read = body.indexOf("packCards(pack.id)");
+  assert.notEqual(read, -1, "the lecture starts without reading the pack it is about");
+  assert.match(
+    body.slice(read), /setIdleKey\("voiceTutor\.lectureUnavailable"\)/,
+    "a pack whose cards never arrived leaves the student on 'Starting lecture…' forever",
+  );
+  assert.match(
+    body.slice(read), /content\.slice\(0, 8\)/,
+    "the lecture plan has to come from what was read, not from a picker row",
+  );
 });

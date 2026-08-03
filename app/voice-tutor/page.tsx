@@ -22,14 +22,23 @@ import {
 } from "@/lib/speech-recognition";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
-import { userMessage } from "@/lib/user-error";
+import { userMessage, UserFacingError } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
-import { coerceStoredPacks } from "@/lib/pack-shape";
+import { type Flashcard } from "@/lib/pack-shape";
+import { readPackCards, type PackRead } from "@/lib/pack-content";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 import PlanUnknown from "@/components/PlanUnknown";
 
-type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
+/**
+ * A pack as the subject menu draws it: a name, and the id to read it by. The
+ * menu shows nothing else — not even a count — and this screen used to load
+ * every card of every pack in the account to render it, on the one screen in
+ * the app where the student is usually holding a phone to their ear. The cards
+ * of the pack they settle on arrive when they settle on it; see
+ * lib/pack-content.ts.
+ */
+type Pack = { id: number; title: string };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
 /**
  * A turn. `hidden` is the one thing a voice turn has that a text one doesn't:
@@ -350,7 +359,7 @@ function VoiceTutorInner() {
       if (p === null) return;
       setPlan(p);
       if (p === "free") return;
-      const { data: packsData, error: packsError } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", data.user.id).order("created_at", { ascending: false });
+      const { data: packsData, error: packsError } = await supabase.from("packs").select("id, title").eq("user_id", data.user.id).order("created_at", { ascending: false });
       if (!alive) return;
       // supabase-js reports failure in `error` rather than by throwing, so this
       // used to leave the subject menu showing "No packs yet" — and the tutor
@@ -361,7 +370,7 @@ function VoiceTutorInner() {
         setPacksLoaded(true);
         return;
       }
-      setPacks(coerceStoredPacks(packsData));
+      setPacks(packsData ?? []);
       setPacksLoaded(true);
     }).catch((e) => {
       // Nothing used to catch this, and everything below the first await is a
@@ -387,6 +396,42 @@ function VoiceTutorInner() {
   // a ref at call time instead: stable identity, and always the current pack.
   const selectedPackRef = useRef(selectedPack);
   useEffect(() => { selectedPackRef.current = selectedPack; }, [selectedPack]);
+
+  /**
+   * The read of one pack's cards, kept for as long as that pack is the subject.
+   *
+   * A ref rather than state because nothing renders these: they are read at the
+   * moment a turn is sent, and `sendToAI` is deliberately stable, so state here
+   * would either freeze inside its closure or rebuild the speech handlers every
+   * time a pack was chosen — the churn the ref above already exists to avoid.
+   *
+   * The promise, not the cards, so that a turn spoken while the read is still
+   * in flight waits for the one already running instead of starting a second.
+   */
+  const packCardsRef = useRef<{ packId: number; load: Promise<PackRead<Flashcard[]>> } | null>(null);
+
+  /** Start the read for a pack, or hand back the one already in flight. */
+  const packCards = useCallback((packId: number) => {
+    const cached = packCardsRef.current;
+    if (cached?.packId === packId) return cached.load;
+    const entry = { packId, load: readPackCards(supabase, packId) };
+    packCardsRef.current = entry;
+    // A failure is deliberately not remembered. Without this the first dropped
+    // request would apologise on every turn for the rest of the session, and
+    // the only cure on a live voice screen would be reloading it.
+    void entry.load.then((res) => {
+      if ((res.error || !res.content) && packCardsRef.current === entry) packCardsRef.current = null;
+    });
+    return entry.load;
+  }, []);
+
+  // Warmed when the subject is chosen, so the wait lands in the pause before
+  // the student speaks rather than inside their first sentence. Only for a pack
+  // that is actually theirs: `?pack=` can name one this account doesn't own,
+  // and a read RLS will refuse is not worth sending on arrival.
+  useEffect(() => {
+    if (selectedPackId !== null && packs.some((p) => p.id === selectedPackId)) void packCards(selectedPackId);
+  }, [selectedPackId, packs, packCards]);
 
   // speak → startListening → sendToAI → speak is a real cycle, not an accident
   // of ordering: the tutor speaks, then listens, then answers, then speaks
@@ -438,13 +483,27 @@ function VoiceTutorInner() {
     const chosen = selectedPackRef.current;
     setMessages((prev) => [...prev, { role: "user", content: userText, ...(hidden && { hidden }) }]);
     try {
+      // The chosen pack's cards, read when it was chosen and awaited here. A
+      // turn that cannot get them is not sent: #101 is this tutor answering
+      // fluently from general knowledge while the student believes it is
+      // reading their notes, and it is the one failure on a screen made of
+      // speech that sounds exactly like success.
+      let cards: Flashcard[] = [];
+      if (chosen) {
+        const got = await packCards(chosen.id);
+        if (got.error || !got.content) {
+          console.error("[voice-tutor] couldn't reach the pack to answer from:", got.error);
+          throw new UserFacingError(tRef.current("common.loadFailed"));
+        }
+        cards = got.content;
+      }
       const headers = await getAuthHeaders();
       const res = await fetchWithDeadline("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({
           message: userText,
-          packs: chosen ? [{ ...chosen, flashcards: cardsFor(asked, chosen.flashcards, TUTOR_CARDS_PER_PACK) }] : [],
+          packs: chosen ? [{ id: chosen.id, title: chosen.title, flashcards: cardsFor(asked, cards, TUTOR_CARDS_PER_PACK) }] : [],
           history,
           voiceMode: true,
           lectureMode: lectureModeRef.current,
@@ -477,7 +536,7 @@ function VoiceTutorInner() {
       setStatusText(failed);
       speak(failed);
     }
-  }, [speak]);
+  }, [speak, packCards]);
 
   // Auto-start lecture when the pack arrives. Lives below `sendToAI` rather
   // than up with the other mount effects because it calls it — reading a
@@ -501,13 +560,24 @@ function VoiceTutorInner() {
       setIdleKey("voiceTutor.lectureUnavailable");
       return;
     }
-    // "Starting lecture…" stops being true the moment it does. Without this,
-    // ending the session put the screen back on it, waiting for a second
-    // lecture that this effect has already refused to start.
-    setIdleKey("voiceTutor.tapToStart");
-    setActive(true);
-    // Build lecture intro message
-    const topics = pack.flashcards.slice(0, 8).map((c) => c.question).join(", ");
+    let alive = true;
+    void packCards(pack.id).then(({ content, error }) => {
+      if (!alive) return;
+      // The fifth way a lecture can fail to start, and the only one the picker
+      // above cannot see: the pack is there, and its cards did not arrive. The
+      // student hears silence either way, so it is the same sentence.
+      if (error || !content) {
+        console.error("[voice-tutor] couldn't load the pack to lecture from:", error);
+        setIdleKey("voiceTutor.lectureUnavailable");
+        return;
+      }
+      // "Starting lecture…" stops being true the moment it does. Without this,
+      // ending the session put the screen back on it, waiting for a second
+      // lecture that this effect has already refused to start.
+      setIdleKey("voiceTutor.tapToStart");
+      setActive(true);
+      // Build lecture intro message
+      const topics = content.slice(0, 8).map((c) => c.question).join(", ");
     // How a lecture behaves is `lectureMode` in the system prompt now, not five
     // lines restated in the student's own turn. What is left here is the only
     // part that is about this pack: what to teach, and in what order.
@@ -517,12 +587,14 @@ function VoiceTutorInner() {
     // status line under the orb tells a Portuguese student to say "próximo" and
     // a German one "weiter". Naming the behaviour instead of the words lets
     // `languageInstruction` do its job.
-    const lecturePrompt = `Give a spoken lecture on "${pack.title}".
+      const lecturePrompt = `Give a spoken lecture on "${pack.title}".
 Introduce the topic warmly, then teach the first concept.
 Cover these, in order: ${topics}`;
-    // `hidden`: the model needs this turn to have a lecture to continue; the
-    // student did not say it and should not see it attributed to them.
-    sendToAI(lecturePrompt, { hidden: true });
+      // `hidden`: the model needs this turn to have a lecture to continue; the
+      // student did not say it and should not see it attributed to them.
+      sendToAI(lecturePrompt, { hidden: true });
+    });
+    return () => { alive = false; };
   }, [packs, packsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start continuous listening
