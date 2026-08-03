@@ -98,6 +98,25 @@ export const AI_GENERATE_DEADLINE_MS = 120_000;
  * need no new branch: their existing `if (!res.ok)` already refunds and calls
  * `aiUpstreamFailure`, which turns a 504 into `ai_timeout`.
  *
+ * The caller's own `init.signal` is honoured as well as the clock, and on these
+ * routes that signal is `request.signal` — the one Node fires when the student's
+ * connection ends. They closed the tab, pressed back, or went into a tunnel
+ * halfway through a pack. Until this was relayed, the generation ran to its last
+ * token and we were billed for every one of them, several seconds after the only
+ * person who was going to read them had gone. On /api/generate that is the
+ * strong model with an eight-thousand-token ceiling; it is the most expensive
+ * call the app makes and the one students most often walk away from.
+ *
+ * Nothing is lost by stopping. No route here writes the model's answer anywhere
+ * but its own response body — the client is what saves a pack — so an answer
+ * nobody is connected to receive is an answer that was going to be discarded.
+ *
+ * `{ ...init, signal: ours }` on its own is what drops it: the request is still
+ * sent and still finishes, and the cancel lands nowhere with nothing thrown to
+ * say so. lib/fetch-deadline.ts is the browser's half of this same wrapper and
+ * fixed exactly this bug for itself; forwarded by hand here too, so the two read
+ * alike.
+ *
  * @param deadlineMs Sized per call site from that call's own workload — see
  *   each caller. Deliberately generous: this is a guard against a hang, not a
  *   latency budget, and cutting off a slow-but-working generation would be a
@@ -116,12 +135,25 @@ export async function anthropicFetch(
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deadlineMs);
+
+  const caller = init.signal;
+  const relay = () => controller.abort();
+  if (caller?.aborted) controller.abort();
+  else caller?.addEventListener("abort", relay, { once: true });
+
+  // Set on the one path that hands back a response still attached to the
+  // upstream socket, and read in the `finally`.
+  let streaming = false;
+
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       ...init,
       signal: controller.signal,
     });
-    if (opts.until === "headers") return res;
+    if (opts.until === "headers") {
+      streaming = true;
+      return res;
+    }
 
     // Buffered inside the deadline so a body that stops mid-transfer is caught
     // too. The caller gets a Response it can still read normally.
@@ -136,16 +168,30 @@ export async function anthropicFetch(
       headers: { "content-type": res.headers.get("content-type") ?? "application/json" },
     });
   } catch (err) {
-    // `aborted` distinguishes our own deadline from DNS failures, refused
-    // connections and TLS errors. Both are a 504 to the caller — neither is an
-    // answer — but only one of them is worth raising the deadline over.
-    const detail = controller.signal.aborted
-      ? `no response within ${deadlineMs}ms`
-      : `request failed: ${err instanceof Error ? err.message : String(err)}`;
+    // Three ways to land here and they are three different events. A caller who
+    // went away is not a provider that hung, and neither is a refused
+    // connection: all of them end the request, only one is worth raising the
+    // deadline over, and the one nobody should chase is the student who simply
+    // left. The status is the same 504 for all three so callers still need no
+    // new branch — the difference is in the sentence, which is where an
+    // operator reads it.
+    const detail = caller?.aborted
+      ? "client disconnected before the answer arrived"
+      : controller.signal.aborted
+        ? `no response within ${deadlineMs}ms`
+        : `request failed: ${err instanceof Error ? err.message : String(err)}`;
     console.error(`[${route}] anthropic ${detail}`);
     return new Response(detail, { status: TIMED_OUT });
   } finally {
+    // The timer always goes: on the streaming path it would otherwise abort a
+    // response already handed back, mid-pack.
     clearTimeout(timer);
+    // The caller's relay does not, on that same path. The stream is where the
+    // tokens are still being spent — releasing it there would keep the whole
+    // generation running for a student who has already gone, which is the
+    // expensive half of the thing this exists to stop. It costs one closure
+    // that lives exactly as long as the request it belongs to.
+    if (!streaming) caller?.removeEventListener("abort", relay);
   }
 }
 

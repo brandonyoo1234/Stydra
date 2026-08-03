@@ -139,6 +139,7 @@ export async function POST(request: Request) {
 
     const anthropicRes = await anthropicFetch("try", {
       method: "POST",
+      signal: request.signal,
       headers: {
         "Content-Type": "application/json",
         "x-api-key": apiKey,

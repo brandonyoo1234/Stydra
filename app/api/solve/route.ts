@@ -113,6 +113,7 @@ export async function POST(req: Request) {
     // --- Hint call ---
     const hintResponse = await anthropicFetch("solve/hint", {
       method: "POST",
+      signal: req.signal,
       headers,
       body: JSON.stringify({
         model: AI_MODEL,
@@ -156,6 +157,7 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
     // --- Solution call ---
     const solutionResponse = await anthropicFetch("solve/solution", {
       method: "POST",
+      signal: req.signal,
       headers,
       body: JSON.stringify({
         model: AI_MODEL,

@@ -9,6 +9,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { aiUpstreamFailure, aiEmptyResponse, anthropicFetch } from "../lib/ai-error";
+import { closeParen, sources } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 /** Substrings that would mean we leaked something about our own account. */
 const NEVER = [
@@ -230,4 +232,194 @@ test("a finished call doesn't get aborted afterwards", async () => {
   await anthropicFetch("test", INIT, 30);
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(signal?.aborted, false);
+});
+
+/**
+ * The student who left.
+ *
+ * `request.signal` is what Node fires when the connection to the browser ends —
+ * the tab closed, the back button, a phone off the end of the platform's wifi.
+ * None of the thirteen calls in this file's care knew about it: the deadline
+ * controller is built here and `{ ...init, signal: ours }` dropped whatever the
+ * caller passed, so a generation somebody abandoned two seconds in ran on to its
+ * last token and we paid for every one of them. On /api/generate that is the
+ * strong model with an eight-thousand-token ceiling.
+ *
+ * Verified against a running server before any of this was written, because a
+ * signal that fired when it shouldn't would abort every working generation in
+ * the app: it fires at the moment a client hangs up, and stays quiet for the
+ * whole of a request nobody abandons.
+ *
+ * Nothing is lost by stopping. No route here writes the model's answer anywhere
+ * but its own response body — the client is what saves a pack — so an answer
+ * nobody is connected to receive was going to be discarded.
+ */
+
+/**
+ * The call, or the word "waiting" if it hasn't settled in `ms`.
+ *
+ * Every failure this file is about ends the same way in the end: the deadline
+ * fires, the call comes back 504, and the assertions pass — several seconds
+ * later, having spent every token in between. So the two tests that are about a
+ * cancel arriving are written against a window far shorter than the deadline
+ * they run under. What they are asking is not "did this return a 504" but "did
+ * it return one *now*".
+ */
+function settledWithin<T>(work: Promise<T>, ms: number): Promise<T | "still waiting"> {
+  return Promise.race([
+    work,
+    new Promise<"still waiting">((r) => setTimeout(() => r("still waiting"), ms)),
+  ]);
+}
+
+test("a request the student already abandoned is never really sent", async () => {
+  const caller = new AbortController();
+  caller.abort();
+  let sent: AbortSignal | undefined;
+  stub((init) => {
+    sent = init.signal ?? undefined;
+    // undici's behaviour: an already-aborted signal rejects before a socket is
+    // opened. Which is the value of checking `aborted` up front rather than
+    // only listening — the cheapest call is the one never made.
+    if (init.signal?.aborted) return Promise.reject(new Error("aborted"));
+    return Promise.resolve(new Response("{}", { status: 200 }));
+  });
+
+  // Three seconds of deadline against a window of half of one: a wrapper that
+  // only *listens* attaches to a signal that has already fired, hears nothing
+  // ever, and waits out the clock — which is the whole request made and paid
+  // for on behalf of somebody who was gone before it started.
+  const res = await settledWithin(
+    anthropicFetch("test", { ...INIT, signal: caller.signal }, 3000),
+    500,
+  );
+  assert.notEqual(res, "still waiting", "the wrapper waited out its clock for somebody who had gone");
+  assert.equal((res as Response).status, 504);
+  assert.equal(sent?.aborted, true, "the request went out for somebody who had already gone");
+});
+
+test("a student who leaves mid-call stops paying for it", async () => {
+  stub(
+    (init) =>
+      new Promise((_ok, reject) => {
+        init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      })
+  );
+
+  const caller = new AbortController();
+  // Six times the window below, so a call that settles in time settled because
+  // the abort reached it and not because the clock ran out. Without the relay
+  // this sits here for the full three seconds with the tokens still arriving,
+  // which is what production did — at forty-five, ninety and a hundred and
+  // twenty seconds.
+  const call = anthropicFetch("test", { ...INIT, signal: caller.signal }, 3000);
+  caller.abort();
+  const res = await settledWithin(call, 500);
+
+  assert.notEqual(res, "still waiting", "the cancel landed nowhere — the tokens keep coming");
+  assert.equal((res as Response).status, 504);
+});
+
+test("a cancel and a timeout are not written down as the same thing", async () => {
+  // Same status either way, so no route needs a new branch. The sentence is
+  // where they differ, and it is the sentence an operator reads: one of these
+  // is worth raising the deadline over and the other is somebody changing their
+  // mind, and a log that calls both "no response within 45000ms" turns a quiet
+  // afternoon of closed tabs into a hunt for a provider problem.
+  stub(
+    (init) =>
+      new Promise((_ok, reject) => {
+        init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      })
+  );
+
+  const caller = new AbortController();
+  const cancelled = anthropicFetch("test", { ...INIT, signal: caller.signal }, 3000);
+  caller.abort();
+  assert.match(await (await cancelled).text(), /client/i);
+
+  assert.match(await (await anthropicFetch("test", INIT, 20)).text(), /within 20ms/);
+});
+
+test("leaving mid-stream stops the stream, not just the waiting", async () => {
+  // The path /api/generate and /api/try take, and where the money is: the body
+  // IS the generation there, arriving over a minute or two. The clock is
+  // deliberately released once the headers land — capping the stream would cut
+  // off a pack that was working — and the student's own signal deliberately is
+  // not, because they are the entire reason to keep going.
+  let sent: AbortSignal | undefined;
+  stub((init) => {
+    sent = init.signal ?? undefined;
+    return Promise.resolve(new Response("chunk", { status: 200 }));
+  });
+
+  const caller = new AbortController();
+  const res = await anthropicFetch("test", { ...INIT, signal: caller.signal }, 30_000, {
+    until: "headers",
+  });
+  assert.equal(res.status, 200);
+
+  caller.abort();
+  assert.equal(sent?.aborted, true, "the pack kept generating after the student closed the tab");
+});
+
+test("a buffered call lets go of its caller once it has the answer", async () => {
+  // The other side of that: here the body is already in hand and the work is
+  // over, so the listener comes off. A relay left on a finished call is a signal
+  // that fires out of nowhere at a response somebody is still holding — the same
+  // bug the timer's own clearTimeout exists to prevent.
+  let sent: AbortSignal | undefined;
+  stub((init) => {
+    sent = init.signal ?? undefined;
+    return Promise.resolve(new Response("{}", { status: 200 }));
+  });
+
+  const caller = new AbortController();
+  await anthropicFetch("test", { ...INIT, signal: caller.signal }, 30_000);
+  caller.abort();
+  assert.equal(sent?.aborted, false, "the relay outlived the call it was for");
+});
+
+/**
+ * Which call sites hand one over.
+ *
+ * Everything above is what the wrapper does with a signal it is given. This is
+ * whether it is given one — a different failure, and the one that actually
+ * happened: the relay could be perfect and thirteen callers passing nothing
+ * would leave every generation in the app running past the student who left.
+ * Nothing in a type check says so, because the parameter it goes in is
+ * `RequestInit`, where every field is optional.
+ */
+const NO_CALLER = new Map([
+  [
+    "lib/reminders.ts",
+    "the caller is the reminder cron; the email goes out whether or not the scheduler is still connected",
+  ],
+]);
+
+test("every call to the model forwards the signal of whoever asked for it", () => {
+  const missing: string[] = [];
+  const sites: string[] = [];
+  for (const [rel, raw] of sources()) {
+    const code = withoutComments(raw);
+    // Not the declaration in lib/ai-error.ts, which is the one place the name is
+    // followed by a `(` and means something else.
+    for (const m of code.matchAll(/(?<!function )\banthropicFetch\(/g)) {
+      const call = code.slice(m.index, closeParen(code, m.index + m[0].length - 1));
+      sites.push(rel);
+      if (NO_CALLER.has(rel)) continue;
+      if (!/[{,\s]signal\s*[:,]/.test(call)) {
+        missing.push(`${rel}: ${call.replace(/\s+/g, " ").slice(0, 70)}…`);
+      }
+    }
+  }
+
+  assert.ok(sites.length >= 12, `only ${sites.length} call sites — the scan is not scanning`);
+  assert.deepEqual(missing, [], "a paid call that carries on after the student has gone");
+
+  // An exemption whose call site moved away is one nobody re-argued, and it
+  // would go on excusing whatever else lands in that file.
+  for (const [rel, why] of NO_CALLER) {
+    assert.ok(sites.includes(rel), `${rel} is excused (${why}) and no longer calls the model`);
+  }
 });

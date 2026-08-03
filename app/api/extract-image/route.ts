@@ -82,7 +82,7 @@ export async function POST(req: Request) {
     for (const { file, mediaType } of images) {
       const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
       try {
-        const { text, truncated: cut } = await transcribeImage(base64, mediaType);
+        const { text, truncated: cut } = await transcribeImage(base64, mediaType, req.signal);
         readable++;
         if (cut) truncated = true;
         if (text) parts.push(text);

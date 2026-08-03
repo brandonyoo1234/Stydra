@@ -67,6 +67,7 @@ export async function POST(req: Request) {
       "podcast",
       {
         method: "POST",
+        signal: req.signal,
         headers: {
           "Content-Type": "application/json",
           "x-api-key": apiKey,

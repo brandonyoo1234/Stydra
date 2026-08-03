@@ -237,7 +237,10 @@ test("the solve route forwards the media type it validated", () => {
 test("the photo extractor forwards the media type it validated", () => {
   const code = withoutComments(read("app/api/extract-image/route.ts"));
   assert.match(code, /normalizeImageMime\(file\.type\)/, "the route does not normalize the type");
-  assert.match(code, /transcribeImage\(base64, mediaType\)/,
+  // Open-ended after the second argument: what this is about is that the
+  // validated value goes where the media type goes, not how many parameters
+  // that function has this month.
+  assert.match(code, /transcribeImage\(base64, mediaType[,)]/,
     "the route sends the raw file.type it never checked in that form");
 });
 

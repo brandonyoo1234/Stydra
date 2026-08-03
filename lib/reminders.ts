@@ -127,6 +127,13 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
   try {
     const res = await anthropicFetch("reminders", {
       method: "POST",
+      // The one call in the app with no caller signal, deliberately. Everywhere
+      // else forwards `request.signal`, so a student who closes the tab stops
+      // paying for tokens they will never see. Nobody is watching this one: the
+      // subject line is for an email that goes out whether or not Vercel's
+      // scheduler is still holding the connection, and relaying that hang-up
+      // would swap a written subject for the template on every student left in
+      // the batch. tests/ai-error.ts names this file as the exception.
       headers: {
         "x-api-key": key,
         "anthropic-version": "2023-06-01",

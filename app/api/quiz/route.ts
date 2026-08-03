@@ -75,6 +75,7 @@ The "correct" field is the 0-based index of the correct option in the options ar
 
   const response = await anthropicFetch("quiz", {
     method: "POST",
+    signal: req.signal,
     headers: {
       "Content-Type": "application/json",
       "x-api-key": apiKey,

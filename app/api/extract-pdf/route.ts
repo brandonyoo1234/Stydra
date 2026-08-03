@@ -85,7 +85,7 @@ export async function POST(req: Request) {
     const base64 = Buffer.from(buffer).toString("base64");
     let vision: Prose = { text: "", truncated: false };
     try {
-      vision = await transcribeScannedPdf(base64);
+      vision = await transcribeScannedPdf(base64, req.signal);
     } catch (err) {
       console.error("[extract-pdf] vision fallback failed:", err);
       // Nothing was transcribed, so nothing was owed.

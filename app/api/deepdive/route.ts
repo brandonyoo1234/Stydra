@@ -49,6 +49,7 @@ export async function POST(req: Request) {
 
   const response = await anthropicFetch("deepdive", {
     method: "POST",
+    signal: req.signal,
     headers: {
       "Content-Type": "application/json",
       "x-api-key": apiKey,

@@ -62,6 +62,7 @@ Grade the student's answer.`;
   try {
     const response = await anthropicFetch("grade", {
       method: "POST",
+      signal: req.signal,
       headers: {
         "Content-Type": "application/json",
         "x-api-key": apiKey,

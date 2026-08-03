@@ -46,10 +46,17 @@ type Block =
  * uploading a 40-page scan gets the first dozen pages, is charged for the read,
  * and builds a pack out of material that stops mid-sentence — with nothing
  * anywhere saying the rest exists.
+ *
+ * `signal` is the uploading student's own request. Required rather than optional
+ * so the two routes that call this have to hand one over: a multi-page scan is
+ * the longest single model call in the app and the one somebody is most likely
+ * to give up on, and see anthropicFetch for what carries on happening if they
+ * do and nothing was passed.
  */
-async function transcribe(block: Block, maxTokens: number): Promise<Prose> {
+async function transcribe(block: Block, maxTokens: number, signal: AbortSignal): Promise<Prose> {
   const res = await anthropicFetch("vision-extract", {
     method: "POST",
+    signal,
     headers: {
       "Content-Type": "application/json",
       "x-api-key": process.env.ANTHROPIC_API_KEY!,
@@ -72,10 +79,15 @@ async function transcribe(block: Block, maxTokens: number): Promise<Prose> {
 }
 
 /** Transcribe a single image (photo of notes, slide screenshot, whiteboard). */
-export function transcribeImage(base64: string, mimeType: string): Promise<Prose> {
+export function transcribeImage(
+  base64: string,
+  mimeType: string,
+  signal: AbortSignal,
+): Promise<Prose> {
   return transcribe(
     { type: "image", source: { type: "base64", media_type: mimeType, data: base64 } },
     4000,
+    signal,
   );
 }
 
@@ -89,9 +101,10 @@ export function transcribeImage(base64: string, mimeType: string): Promise<Prose
  * trades a truncation for a timeout on a route that already runs for a minute —
  * so the answer is to say what happened, which is what `truncated` is for.
  */
-export function transcribeScannedPdf(base64: string): Promise<Prose> {
+export function transcribeScannedPdf(base64: string, signal: AbortSignal): Promise<Prose> {
   return transcribe(
     { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 } },
     8000,
+    signal,
   );
 }
