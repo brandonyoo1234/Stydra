@@ -280,30 +280,13 @@ test("no screen retires a recogniser by hand", () => {
   }
 });
 
-test("the shell tutor doesn't speak an answer that arrived after it left", () => {
-  // The reply is spoken after an await. Sign out with a question in flight and
-  // the answer used to be read aloud to the signed-out screen behind it — which
-  // the unmount cleanup can't catch, because it has already run by then.
-  const code = withoutComments(src("app/loading-wrapper.tsx"));
-  const speak = code.indexOf("const speak = useCallback(");
-  assert.ok(speak > -1, "the tutor's speak callback moved");
-  const body = code.slice(speak, speak + 400);
-  assert.match(body, /if \(!alive\.current\) return;/);
-  assert.ok(
-    body.indexOf("alive.current") < body.indexOf("speakText("),
-    "the guard has to come before the sentence is handed to the synthesiser",
-  );
-});
-
-test("the shell tutor stops talking when it is taken off the screen", () => {
-  // `stopSpeaking` bumps lib/speech's generation as well as cancelling, so a
-  // `speak` still awaiting `loadVoices()` is superseded rather than starting
-  // after the tutor is gone.
-  const code = withoutComments(src("app/loading-wrapper.tsx"));
-  const cleanup = code.indexOf("alive.current = false;");
-  assert.ok(cleanup > -1, "the tutor's unmount cleanup moved");
-  assert.match(code.slice(cleanup, cleanup + 220), /stopSpeakingFn\(\)/);
-});
+// The voice going out is the other half of this, and it used to be two tests
+// here: the shell tutor not speaking a reply that arrived after it left, and
+// its cleanup silencing what was already playing. Both checked a ref that one
+// of the three screens that speak happened to have. The rule is now a contract
+// in lib/speech.ts that all three keep by construction, so it is checked over
+// all three in tests/speech-left.test.ts rather than over the one it was found
+// on.
 
 test("a screen that stops listening on purpose keeps what it already heard", () => {
   // /notes is a 50-minute lecture with no second take, so its stop button uses

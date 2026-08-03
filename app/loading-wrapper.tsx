@@ -37,6 +37,7 @@ import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from
 // doesn't change the identity of callbacks the whole tutor depends on.
 // ---------------------------------------------------------------------------
 function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
+  const leaveSignal = useLeaveSignal();
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -46,9 +47,7 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
   }, [lang]);
 
   /**
-   * Whether this tutor is still on screen.
-   *
-   * Unlike /voice-tutor and /notes, this one isn't unmounted by navigating
+   * Unlike /voice-tutor and /notes, this tutor isn't unmounted by navigating
    * away — the shell doesn't remount between routes. It's unmounted by the two
    * things that take `AITutorChrome` off the tree: signing out flips
    * `loggedIn`, and a lapsed subscription flips `plan`. Neither reads like
@@ -57,9 +56,7 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
    * whoever is at the machine now. On a shared library computer that is the
    * whole problem, in both directions at once.
    */
-  const alive = useRef(true);
   useEffect(() => () => {
-    alive.current = false;
     retireRecognition(recognitionRef.current);
     recognitionRef.current = null;
     stopSpeakingFn();
@@ -116,14 +113,15 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
   }, []);
 
   const speak = useCallback((text: string) => {
-    // The reply is spoken after an await, so the tutor can be gone by the time
-    // it arrives: sign out with a question in flight and the answer was read
-    // out to the signed-out screen behind it. The unmount cleanup above can't
-    // catch this one — it has already run by then — so the check belongs here,
-    // where the sentence is about to be said.
-    if (!alive.current) return;
     speakText(text, {
       lang: langRef.current,
+      // The reply is spoken after an await, so the tutor can be gone by the
+      // time it arrives: sign out with a question in flight and the answer was
+      // read out to the signed-out screen behind it. The unmount cleanup above
+      // can't catch this one — it has already run by then — so the check
+      // belongs where the sentence is about to be said. Once its own ref,
+      // which was this bug found on one of the three screens that have it.
+      signal: leaveSignal(),
       onStart: () => setSpeaking(true),
       onEnd: () => setSpeaking(false),
       onError: () => setSpeaking(false),
@@ -134,7 +132,7 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
       // state now, and clearing it would blank an indicator it just set.
       if (outcome !== "ok" && outcome !== "superseded") setSpeaking(false);
     });
-  }, []);
+  }, [leaveSignal]);
 
   const stopSpeaking = useCallback(() => {
     stopSpeakingFn();

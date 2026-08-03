@@ -99,6 +99,10 @@ export default function PodcastPage() {
     try {
       const outcome = await speakText(text, {
         lang: speechLang(locale),
+        // Same reason as the request above it: the recap is spoken from after
+        // an await, and a narration that starts once the student has left the
+        // page has no Stop button anywhere on screen to end it.
+        signal: leaveSignal(),
         onProgress: (f) => setProgress(Math.round(f * 100)),
         onEnd: () => { setPlaying(false); setProgress(100); },
         onError: () => setPlaying(false),

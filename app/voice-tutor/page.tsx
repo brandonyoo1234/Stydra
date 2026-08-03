@@ -7,7 +7,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { packIdFrom } from "@/lib/pack-id";
 import { NavLogo } from "@/components/NavLogo";
-import { speak as speakText } from "@/lib/speech";
+import { speak as speakText, stopSpeaking } from "@/lib/speech";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
@@ -325,7 +325,7 @@ function VoiceTutorInner() {
   useEffect(() => {
     return () => {
       activeRef.current = false;
-      try { window.speechSynthesis?.cancel(); } catch {}
+      try { stopSpeaking(); } catch {}
       retireRecognition(recognitionRef.current);
       recognitionRef.current = null;
     };
@@ -335,7 +335,7 @@ function VoiceTutorInner() {
   useEffect(() => {
     const onHide = () => {
       if (document.visibilityState === "hidden") {
-        window.speechSynthesis?.cancel();
+        stopSpeaking();
       }
     };
     document.addEventListener("visibilitychange", onHide);
@@ -459,6 +459,12 @@ function VoiceTutorInner() {
     setPhase("speaking");
     speakText(text, {
       lang: speechLang(localeRef.current),
+      // The reply is spoken from after an await, so this screen can be gone by
+      // the time it is said — and on the failure path below it is *because*
+      // this screen is gone, since leaving is what aborted the request. Without
+      // this the student who tapped away from the orb heard "something went
+      // wrong" read out to them on the dashboard.
+      signal: leaveSignal(),
       onStart: () => { setPhase("speaking"); setStatusText(lectureModeRef.current ? tRef.current("voiceTutor.speakAnytime") : tRef.current("voiceTutor.tapToInterrupt")); },
       onEnd: () => { if (activeRef.current) startListeningRef.current(); },
       onError: () => { if (activeRef.current) startListeningRef.current(); },
@@ -472,7 +478,7 @@ function VoiceTutorInner() {
       if (activeRef.current) startListeningRef.current();
       else setPhase("idle");
     });
-  }, []);
+  }, [leaveSignal]);
 
   // Send message to AI
   const sendToAI = useCallback(async (userText: string, { hidden }: { hidden?: true } = {}) => {
@@ -648,7 +654,7 @@ Cover these, in order: ${topics}`;
 
       // Interrupt AI if it's speaking
       if (phaseRef.current === "speaking") {
-        window.speechSynthesis?.cancel();
+        stopSpeaking();
       }
 
       if (isFinal && text.trim()) {
@@ -684,7 +690,7 @@ Cover these, in order: ${topics}`;
     if (active) {
       // Stop everything
       recognitionRef.current?.stop();
-      window.speechSynthesis?.cancel();
+      stopSpeaking();
       setActive(false);
       setPhase("idle");
       setStatusText(tRef.current("voiceTutor.tapToStart"));
@@ -699,7 +705,7 @@ Cover these, in order: ${topics}`;
   const handleOrbClick = useCallback(() => {
     if (!active) { toggleSession(); return; }
     if (phase === "speaking") {
-      window.speechSynthesis?.cancel();
+      stopSpeaking();
       startListening();
     } else if (phase === "listening" || phase === "idle") {
       toggleSession();

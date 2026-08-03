@@ -173,6 +173,20 @@ export type SpeakOptions = {
    * recap on every iPhone.
    */
   onProgress?: (fraction: number) => void;
+  /**
+   * The screen that asked, ended when that screen comes off the tree.
+   *
+   * Speech outlives React. `window.speechSynthesis` belongs to the document,
+   * not to the component that reached for it, and every caller here speaks
+   * from after an await — so a reply that arrives once the student has tapped
+   * away starts reading out loud on whatever screen they are now on, which has
+   * no orb and no stop button on it anywhere. Their own unmount cleanups
+   * cannot catch that one: they have already run by the time the answer lands.
+   *
+   * Pass `useLeaveSignal()`'s signal and nothing is said from the moment that
+   * screen is gone, and anything already saying it is stopped.
+   */
+  signal?: AbortSignal;
 };
 
 /**
@@ -181,7 +195,11 @@ export type SpeakOptions = {
  *
  * `superseded` matters more than it sounds: speak() awaits the voice list, so
  * a student who hits play and then stop inside that window would otherwise
- * have the audio start right after they stopped it.
+ * have the audio start right after they stopped it. A screen that has gone is
+ * the same answer and deliberately not a new one — leaving is a stop, every
+ * caller already reads `superseded` as "something else owns this now, don't
+ * touch the screen", and that is exactly the right thing to do about a screen
+ * that isn't there.
  */
 export type SpeakOutcome = "ok" | "unsupported" | "empty" | "no-voice" | "superseded";
 
@@ -198,6 +216,11 @@ let generation = 0;
  */
 export async function speak(text: string, opts: SpeakOptions = {}): Promise<SpeakOutcome> {
   if (typeof window === "undefined" || !window.speechSynthesis) return "unsupported";
+  // Above the cancel, not below it. A call whose screen has already gone must
+  // leave the queue exactly as it found it: by the time a stale reply lands the
+  // next screen may be speaking already, and silencing that is the same bug
+  // pointed the other way.
+  if (opts.signal?.aborted) return "superseded";
   const synth = window.speechSynthesis;
   const mine = ++generation;
   synth.cancel();
@@ -208,6 +231,11 @@ export async function speak(text: string, opts: SpeakOptions = {}): Promise<Spea
   const lang = opts.lang || "en-US";
   const voices = await loadVoices();
   if (mine !== generation) return "superseded";
+  // The await above is the window this is for. `loadVoices` waits on the
+  // browser for up to 1.2 seconds, which is long enough to tap away twice, and
+  // a signal that fires inside it reaches no listener yet — there is nothing
+  // queued to cancel, only this call to stop before it queues anything.
+  if (opts.signal?.aborted) return "superseded";
 
   const voice = pickBestVoice(voices, lang);
   // Voices enumerated and not one of them speaks this language. An empty list
@@ -254,6 +282,17 @@ export async function speak(text: string, opts: SpeakOptions = {}): Promise<Spea
     };
     synth.speak(utt);
   }
+
+  // Queued speech is the browser's now and it talks straight through a
+  // navigation, so the screen leaving after this point still has to silence it.
+  // Through stopSpeaking rather than a bare cancel, because the queue is only
+  // half of it — see there. Guarded on still owning the generation: a screen
+  // that left after being superseded would otherwise cut off the speech that
+  // superseded it.
+  opts.signal?.addEventListener("abort", () => {
+    if (mine === generation) stopSpeaking();
+  }, { once: true });
+
   return "ok";
 }
 
