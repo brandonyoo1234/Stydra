@@ -272,7 +272,12 @@ function ComparisonTable() {
   );
   return (
     <div>
-      <div className="rounded-2xl overflow-x-auto" style={{ border: `1px solid ${S.border}` }}>
+      {/* `tabIndex` because a box that scrolls has to be scrollable by
+          somebody who isn't holding a mouse — a keyboard-only reader can
+          otherwise reach every cell by tabbing and still never see the two
+          columns past the right edge (WCAG 2.1.1). The <caption> below is what
+          names it, so no `role`/`aria-label` here would only say it twice. */}
+      <div className="rounded-2xl overflow-x-auto" tabIndex={0} style={{ border: `1px solid ${S.border}` }}>
         <table className="w-full min-w-[560px]">
           {/* The heading above this is an <h2> in the section, not the table's
               own name, and "table, 5 columns, 11 rows" is what a reader gets

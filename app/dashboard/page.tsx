@@ -695,7 +695,16 @@ export default function Dashboard() {
                 {t("dashboard.viewAll")}
               </Link>
             </div>
-            <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+            {/* Twelve 64px tiles in a row is wider than a phone, `no-scrollbar`
+                takes away even the bar that would say so, and every tile in
+                here is a plain <div> — so before `tabIndex` there was no way
+                to reach the locked half of this strip without a finger or a
+                mouse (WCAG 2.1.1). Named as a group because a focus stop that
+                announces nothing is its own problem; the name is the same one
+                the <h2> above carries, which is what a reader tabbing in is
+                looking for. */}
+            <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"
+              tabIndex={0} role="group" aria-label={t("dashboard.achievements")}>
               {ACHIEVEMENTS.map((a) => {
                 const unlocked = isUnlocked(a, achStats);
                 const title = t(achievementTitleKey(a));

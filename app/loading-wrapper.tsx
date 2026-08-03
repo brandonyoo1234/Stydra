@@ -628,7 +628,13 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
               screen reader needs told. The region is mounted with the greeting
               already in it — a live region only announces changes, so the
               greeting is silent and every reply after it is read. */}
+          {/* `tabIndex` for the same reason the log has a name: a transcript
+              long enough to scroll is a transcript with earlier replies above
+              the fold, and message bubbles are <div>s, so tabbing lands on the
+              question box below and never on anything that would scroll this
+              back up (WCAG 2.1.1). */}
           <div role="log" aria-live="polite" aria-relevant="additions" aria-label={t("tutor.title")}
+            tabIndex={0}
             className="flex-1 overflow-y-auto p-3 space-y-2 no-scrollbar">
             <div className="flex justify-start">
               <div className="max-w-[90%] rounded-2xl px-3 py-2"
@@ -816,6 +822,7 @@ function MobileAISheet({ tutor, open, onClose }: {
             above takes the sheet out of the accessibility tree while it is
             closed, so only the surface actually on screen announces. */}
         <div role="log" aria-live="polite" aria-relevant="additions" aria-label={t("tutor.title")}
+          tabIndex={0}
           className="flex-1 overflow-y-auto p-3 space-y-2 scroll-touch no-scrollbar">
           <div className="flex justify-start">
             <div className="max-w-[85%] rounded-2xl px-3 py-2"

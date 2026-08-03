@@ -45,7 +45,24 @@ export default function PrivacyPage() {
             .privacy-content .copy-email:hover { color: var(--text); }
             .privacy-content strong { color: var(--text); font-weight: 600; }
             .privacy-content em { color: var(--muted); }
-            .privacy-content table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.85rem; }
+            /* The one table in the pasted policy scrolls inside its own box.
+               Three columns of legal prose have a min-content width of 324px,
+               and the card holding them is 261px wide on a 375px phone — so
+               the table used to overflow the card, the card's page, and the
+               viewport, and /privacy was the one public page a phone could
+               swipe sideways past its right edge (measured: 380px of document
+               in a 375px window). The overflow-wrap rule in globals.css cannot
+               help here: nothing is unbreakable, the table is simply wider than
+               the room, and width:100% cannot shrink a table below min-content.
+               Scrolled rather than squeezed. table-layout:fixed would fit it by
+               giving each column ~86px, which at 0.85rem is eight characters a
+               line — a CCPA disclosure nobody can read is worse than one that
+               needs a swipe. This is also what the landing page's comparison
+               table already does.
+               (No backticks in here: this whole stylesheet is a template
+               literal, so one would end it mid-sentence.) */
+            .privacy-content .table-scroll { overflow-x: auto; margin: 1rem 0; }
+            .privacy-content table { width: 100%; border-collapse: collapse; margin: 0; font-size: 0.85rem; }
             .privacy-content th { background: var(--bg); color: var(--accent); padding: 0.6rem 0.75rem; text-align: left; border: 1px solid var(--border); }
             .privacy-content td { padding: 0.6rem 0.75rem; border: 1px solid var(--border); color: var(--prose); vertical-align: top; }
             .privacy-content bdt { display: none; }
@@ -222,8 +239,10 @@ const PRIVACY_HTML = `
 <div id="uslaws"><strong><span data-custom-class="heading_1"><h2>12. DO UNITED STATES RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?</h2></span></strong>
 <p data-custom-class="body_text"><em><strong>In Short:</strong> If you are a resident of California, Colorado, Connecticut, Delaware, Florida, Indiana, Iowa, Kentucky, Maryland, Minnesota, Montana, Nebraska, New Hampshire, New Jersey, Oregon, Rhode Island, Tennessee, Texas, Utah, or Virginia, you may have the right to request access to and receive details about the personal information we maintain about you and how we have processed it, correct inaccuracies, get a copy of, or delete your personal information.</em></p>
 <h3 data-custom-class="heading_2">Categories of Personal Information We Collect</h3>
+<div class="table-scroll" tabindex="0">
 <table>
-  <thead><tr><th>Category</th><th>Examples</th><th>Collected</th></tr></thead>
+  <caption class="sr-only">Categories of personal information we collect</caption>
+  <thead><tr><th scope="col">Category</th><th scope="col">Examples</th><th scope="col">Collected</th></tr></thead>
   <tbody>
     <tr><td>A. Identifiers</td><td>Contact details, such as real name, alias, email address, and account name</td><td>YES</td></tr>
     <tr><td>B. Personal information (CA Customer Records statute)</td><td>Name, contact information, financial information</td><td>NO</td></tr>
@@ -239,6 +258,7 @@ const PRIVACY_HTML = `
     <tr><td>L. Sensitive personal Information</td><td></td><td>NO</td></tr>
   </tbody>
 </table>
+</div>
 <p data-custom-class="body_text">We will use and retain the collected personal information as needed to provide the Services or for as long as the user has an account with us.</p>
 <h3 data-custom-class="heading_2">Your Rights</h3>
 <p data-custom-class="body_text">You have rights under certain US state data protection laws, including:</p>

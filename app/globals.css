@@ -146,6 +146,22 @@ body {
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-geist-sans), var(--font-jp), var(--font-sc), var(--font-kr), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* One long word must not take the whole page sideways.
+     `overflow-wrap` defaults to `normal`, which means a run of characters with
+     nowhere to break — a URL, a chemical name, a German compound noun, a
+     file-derived pack title, a student's pasted answer — is laid out at its
+     full width whatever box it is in. It overflows, the document grows wider
+     than the viewport, and every page on the phone can then be swiped
+     sideways past its own right edge. Measured: one 130-character URL dropped
+     into a card took the document from 375px to 487px.
+     Here rather than at the call sites. The app has 51 `truncate`s and two
+     `line-clamp`s, all on places somebody thought of; the text this protects
+     is written by a language model, by a translator, and by the student, so
+     the places it can appear are not a list anyone can finish. This is
+     inherited, so it covers all of them including the ones added tomorrow.
+     `break-word` and not `break-all`: a word is only broken when it cannot
+     fit on a line of its own, so nothing that fits today wraps differently. */
+  overflow-wrap: break-word;
 }
 
 /* Chinese: prefer Simplified-Chinese glyphs over Japanese for shared Han characters. */

@@ -81,15 +81,22 @@ export function StudyHeatmap({
   );
 
   return (
-    <div className="w-full overflow-x-auto no-scrollbar">
-      <div
-        className="inline-flex flex-col gap-1 min-w-full"
-        role="img"
-        aria-label={t("common.heatmapLabel", {
-          weeks,
-          count: studiedShown,
-        })}
-      >
+    /* The box that scrolls is the box that is the image, and it is focusable:
+       18 columns at 14px is 252px of grid in whatever the card leaves of a
+       375px phone, the scrollbar is hidden, and nothing inside is focusable —
+       so a keyboard could not reach the older weeks at all (WCAG 2.1.1).
+       `role="img"` sits out here rather than on the grid within so that the
+       one element a reader lands on is also the one that has a name. */
+    <div
+      className="w-full overflow-x-auto no-scrollbar"
+      tabIndex={0}
+      role="img"
+      aria-label={t("common.heatmapLabel", {
+        weeks,
+        count: studiedShown,
+      })}
+    >
+      <div className="inline-flex flex-col gap-1 min-w-full">
         {/* Month labels */}
         <div className="flex gap-1 pl-0">
           {columns.map((_, w) => {
