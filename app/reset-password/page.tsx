@@ -218,7 +218,7 @@ export default function ResetPasswordPage() {
         {phase === "done" && (
           <div className="mt-12 rounded-3xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.primary}` }}>
             <div className="mb-3 text-4xl" aria-hidden>🔓</div>
-            <h1 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-bold tracking-tight outline-none">
+            <h1 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-bold tracking-tight">
               {t("reset.done")}
             </h1>
             <Link

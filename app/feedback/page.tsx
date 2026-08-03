@@ -153,7 +153,7 @@ export default function FeedbackPage() {
               style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
             <div className="relative">
               <div className="text-5xl mb-4" aria-hidden>🙌</div>
-              <h1 ref={thanksRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
+              <h1 ref={thanksRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
                 {t("feedback.thankYou")}
               </h1>
               <p className="mt-2 text-sm max-w-sm mx-auto" style={{ color: S.muted }}>

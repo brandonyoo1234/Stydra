@@ -392,12 +392,50 @@ html[data-lang="hi"] .font-display {
   inset: -6px -8px;
 }
 
-/* Keyboard focus — visible, theme-aware */
-a:focus-visible,
-button:focus-visible,
-[role="button"]:focus-visible {
+/* Keyboard focus — visible, theme-aware.
+ *
+ * Written as an exclusion, for the reason the field rule below it is: the list
+ * this replaces named `a`, `button` and `[role="button"]`, which is the two
+ * tags anyone thinks of plus a role the tree does not contain one instance of.
+ * What it missed was the other way to be focusable — `tabIndex={0}` on a plain
+ * box. There are five of those, all of them scroll containers that
+ * tests/wrapping.test.ts requires be reachable from a keyboard: the dashboard's
+ * achievement strip, the landing comparison table, the tutor transcript on both
+ * of its screens, and the study heatmap. Every one fell out of the list and got
+ * the browser's own ring, which is not the theme's colour and on these surfaces
+ * is a dark line on a dark card.
+ *
+ * The exclusions, both of which are the rule rather than exceptions to it:
+ *
+ *   input, textarea, select — the rule below draws their ring as a box-shadow,
+ *     sized and coloured for a field. Both at once is two rings. (The inputs
+ *     that rule deliberately skips — file, radio, checkbox — are every one of
+ *     them `sr-only` or `hidden` behind a <label>, and it is the label that
+ *     shows the focus; see the `peer-focus-visible` on /upload's drop zone.)
+ *
+ *   [tabindex="-1"] — not in the tab order, so 2.4.7 does not ask for a ring,
+ *     and a ring is wrong: these are the places the app *moves* focus to.
+ *     `<main id="main" tabindex="-1">` is the skip link's target on 37 screens,
+ *     and the three modal dialogs and two confirmation headings are the same
+ *     idea. Ringing them means the reward for using the skip link is a 2px box
+ *     drawn around the whole page. Five of those elements already carry
+ *     Tailwind's `outline-none` by hand to say so one at a time; this says it
+ *     once, for the 42 that do not.
+ */
+:focus-visible:not(input, textarea, select, [tabindex="-1"]) {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* …and the other half of that last exclusion: no ring at all where focus is
+ * only ever moved to. Skipping our own rule leaves the browser's, and Chrome
+ * does draw one — a 1px box around the whole of a 369px-wide <main>, because
+ * :focus-visible matches a script-focused element when the element that had
+ * focus matched it, and the skip link did. Written here rather than one
+ * `outline-none` at a time, which is how the three dialogs and the two
+ * confirmation headings said it while the 37 <main>s went without. */
+[tabindex="-1"]:focus {
+  outline: none;
 }
 
 /* Text inputs — themed focus ring (inputs use outline-none inline).

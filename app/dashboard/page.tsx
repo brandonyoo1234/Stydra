@@ -51,7 +51,7 @@ function MilestoneModal({ days, onClose }: { days: number; onClose: () => void }
         role="dialog"
         aria-modal="true"
         aria-label={t("dashboard.milestoneTitle", { count: days })}
-        className="rounded-3xl p-8 max-w-sm w-full text-center relative overflow-hidden outline-none"
+        className="rounded-3xl p-8 max-w-sm w-full text-center relative overflow-hidden"
         style={{ background: S.surface, border: `1px solid ${S.primary}` }}
         onClick={(e) => e.stopPropagation()}>
         <div className="absolute inset-0 pointer-events-none"

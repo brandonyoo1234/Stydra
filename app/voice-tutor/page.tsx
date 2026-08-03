@@ -880,8 +880,16 @@ Cover these, in order: ${topics}`;
       {/* Main area */}
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-8 px-6 pb-16">
 
-        {/* Orb */}
-        <button onClick={handleOrbClick} className="focus:outline-none" style={{ touchAction: "manipulation" }}
+        {/* Orb. `rounded-full` is not decoration — it is what the focus ring
+            follows. The button is the orb's 180px square, so a rectangle drawn
+            round a circle is the one place in the app where the shared ring in
+            globals.css would look like a mistake. It used to carry
+            `focus:outline-none` instead, which said no ring and never got one:
+            Tailwind's utilities are inside `@layer utilities` and globals.css
+            is not in a layer at all, so the app's rule won whatever the
+            specificity said. A class that has never once applied is worse than
+            no class — it is a note saying the opposite of what the screen does. */}
+        <button onClick={handleOrbClick} className="rounded-full" style={{ touchAction: "manipulation" }}
           aria-label={phase === "idle" ? t("voiceTutor.tapToStart") : t("voiceTutor.tapToInterrupt")}>
           <TutorOrb phase={phase} />
         </button>

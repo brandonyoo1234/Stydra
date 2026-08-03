@@ -221,7 +221,7 @@ function StudyMode({
 
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={modeLabel}
-      className="fixed inset-0 z-50 flex flex-col font-sans outline-none" style={{ background: S.bg }}>
+      className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
         <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
@@ -473,7 +473,7 @@ function RecallMode({
 
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("pack.recallMode")}
-      className="fixed inset-0 z-50 flex flex-col font-sans outline-none" style={{ background: S.bg }}>
+      className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
         <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
