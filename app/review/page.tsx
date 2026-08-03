@@ -81,8 +81,13 @@ export default function ReviewPage() {
         // Newest pack first. That ordering is what decides which never-seen
         // cards today's session introduces, and the pack a student uploaded an
         // hour ago is the one they came here to learn.
-        supabase.from("packs").select("id, title, flashcards")
-          .eq("user_id", userData.user.id).order("created_at", { ascending: false }),
+        // And paged, for the same reason as the progress rows below: a pack
+        // past the cut-off contributes none of its cards to the session, and
+        // the shorter session is indistinguishable from being caught up.
+        fetchAllRows<QueuePack>(() =>
+          supabase.from("packs").select("id, title, flashcards")
+            .eq("user_id", userData.user.id).order("created_at", { ascending: false }), "id",
+        ),
         // Paged. This is the review queue itself, and PostgREST caps a select
         // at 1000 rows without saying so — the cards past the cut-off simply
         // weren't offered, and nothing anywhere reported a shorter session.
@@ -100,10 +105,10 @@ export default function ReviewPage() {
       // student close the tab without studying, and the streak they lose to it
       // is most of why they came back today. A partial page is the same lie in
       // miniature: the cards past the cut-off were never offered.
-      setLoadFailed(!!packsRes.error || !progressRes.complete);
+      setLoadFailed(!!packsRes.error || !packsRes.complete || !progressRes.complete);
 
       setQueue(buildReviewQueue(
-        (packsRes.data ?? []) as QueuePack[],
+        packsRes.rows,
         progressRes.rows,
         localDateKey(),
       ));

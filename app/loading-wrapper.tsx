@@ -17,6 +17,7 @@ import { userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
+import { fetchAllRows } from "@/lib/paged";
 import { useSingleFlight } from "@/lib/single-flight";
 import { needsSession } from "@/lib/protected-routes";
 import { isSessionOutage } from "@/lib/supabase-errors";
@@ -395,16 +396,23 @@ function useAITutor() {
       // keeps the first twelve — which without this is whatever order the
       // database felt like. Newest first, the same order /voice-tutor lists
       // them in, so "the packs I'm working on" is what an unrankable turn gets.
-      const { data, error } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id).order("created_at", { ascending: false });
+      // Paged, because `packsFor` chooses twelve out of this list and
+      // PostgREST stops at 1000 rows without saying so: past that the tutor
+      // would be picking from a library the student doesn't have.
+      const { rows, complete, error } = await fetchAllRows<{ id: number; title: string; flashcards: unknown }>(() =>
+        supabase.from("packs").select("id, title, flashcards")
+          .eq("user_id", userData.user.id).order("created_at", { ascending: false }), "id",
+      );
       if (!alive) return [];
       // supabase-js reports a failed read in `error` rather than by throwing,
-      // so this used to leave `packs` empty and say nothing at all.
-      if (error) {
-        console.error("[tutor] couldn't load the packs:", error);
+      // so this used to leave `packs` empty and say nothing at all. A partial
+      // page is the same silence with some of the library in it.
+      if (error || !complete) {
+        console.error("[tutor] couldn't load the packs:", error ?? "incomplete");
         setPacksFailed(true);
         return [];
       }
-      const loaded = coerceStoredPacks(data);
+      const loaded = coerceStoredPacks(rows);
       setPacksFailed(false);
       setPacks(loaded);
       return loaded;

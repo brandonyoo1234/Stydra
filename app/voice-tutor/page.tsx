@@ -27,6 +27,7 @@ import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { type Flashcard } from "@/lib/pack-shape";
 import { readPackCards, type PackRead } from "@/lib/pack-content";
+import { fetchAllRows } from "@/lib/paged";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 import PlanUnknown from "@/components/PlanUnknown";
 
@@ -359,18 +360,24 @@ function VoiceTutorInner() {
       if (p === null) return;
       setPlan(p);
       if (p === "free") return;
-      const { data: packsData, error: packsError } = await supabase.from("packs").select("id, title").eq("user_id", data.user.id).order("created_at", { ascending: false });
+      // Paged: this list is the subject menu, and a pack past PostgREST's
+      // silent 1000-row cut-off is a pack the student cannot ask about.
+      const { rows: packsData, complete: packsComplete, error: packsError } =
+        await fetchAllRows<Pack>(() =>
+          supabase.from("packs").select("id, title")
+            .eq("user_id", data.user.id).order("created_at", { ascending: false }), "id",
+        );
       if (!alive) return;
       // supabase-js reports failure in `error` rather than by throwing, so this
       // used to leave the subject menu showing "No packs yet" — and the tutor
       // then answered with no idea what the student is studying.
-      if (packsError) {
-        console.error("[voice-tutor] couldn't load the packs:", packsError);
+      if (packsError || !packsComplete) {
+        console.error("[voice-tutor] couldn't load the packs:", packsError ?? "incomplete");
         setPacksFailed(true);
         setPacksLoaded(true);
         return;
       }
-      setPacks(packsData ?? []);
+      setPacks(packsData);
       setPacksLoaded(true);
     }).catch((e) => {
       // Nothing used to catch this, and everything below the first await is a

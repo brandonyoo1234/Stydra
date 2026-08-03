@@ -21,6 +21,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { readPackNotes } from "@/lib/pack-content";
+import { fetchAllRows } from "@/lib/paged";
 import { PLAN_PODCAST_QUOTA } from "@/lib/plan";
 import { countThisMonth } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
@@ -175,21 +176,26 @@ export default function PodcastPage() {
       // column where the database has one — see lib/pack-counts.ts — so the
       // widest read in the app is now one of the narrowest.
       const userId = userData.user.id;
-      const { data, error: packsError } = await readCounted((column) =>
-        supabase
-          .from("packs")
-          .select(`id, title, ${column}`)
-          .eq("user_id", userId)
-          .order("created_at", { ascending: false })
+      // Paged inside the count fallback: PostgREST caps a select at 1000 rows
+      // without saying so, and a pack that isn't on this list can't be turned
+      // into an episode.
+      const { rows, complete, error: packsError } = await readCounted((column) =>
+        fetchAllRows<Pack>(() =>
+          supabase
+            .from("packs")
+            .select(`id, title, ${column}`)
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false }), "id",
+        )
       );
       if (!alive) return;
-      if (packsError) {
-        console.error("[podcast] couldn't load the packs:", packsError);
+      if (packsError || !complete) {
+        console.error("[podcast] couldn't load the packs:", packsError ?? "incomplete");
         setLoadFailed(true);
         return;
       }
       setLoadFailed(false);
-      setPacks(data ?? []);
+      setPacks(rows);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
     // anywhere inside left the screen on its spinner with no message and

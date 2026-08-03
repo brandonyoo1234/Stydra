@@ -16,6 +16,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { readPackCards } from "@/lib/pack-content";
+import { fetchAllRows } from "@/lib/paged";
 import { useSingleFlight } from "@/lib/single-flight";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 
@@ -115,9 +116,14 @@ export default function DeepDivePage() {
       // title and a card count, and `readCounted` asks for the count as a
       // column. See lib/pack-counts.ts.
       const userId = userData.user.id;
-      const { data: packsData, error: packsError } = await readCounted((column) =>
-        supabase.from("packs").select(`id, title, ${column}`)
-          .eq("user_id", userId).order("created_at", { ascending: false })
+      // Paged inside the count fallback, the way the leaderboard composes the
+      // same two helpers: a picker missing its newest packs is a picker the
+      // student can't find their subject in.
+      const { rows: packsData, complete: packsComplete, error: packsError } = await readCounted((column) =>
+        fetchAllRows<Pack>(() =>
+          supabase.from("packs").select(`id, title, ${column}`)
+            .eq("user_id", userId).order("created_at", { ascending: false }), "id",
+        )
       );
       // The four fields the mapping below reads. The list this builds is held
       // in memory for the whole visit, so `*` kept every column the table has
@@ -129,14 +135,14 @@ export default function DeepDivePage() {
 
       // supabase-js reports failure in `error` rather than by throwing, so both
       // of these read as an empty result when they had in fact failed.
-      if (packsError || divesError) {
-        console.error("[deepdive] couldn't load the library:", packsError ?? divesError);
+      if (packsError || !packsComplete || divesError) {
+        console.error("[deepdive] couldn't load the library:", packsError ?? divesError ?? "incomplete");
         setLoadFailed(true);
         setLoadingPacks(false);
         return;
       }
 
-      setPacks(packsData ?? []);
+      setPacks(packsData);
       // Dives whose pack no longer exists are dropped rather than listed. One
       // used to render as an untitled card that opened onto a "pack not found"
       // — the title comes from the pack, so a missing pack means a blank
@@ -146,12 +152,12 @@ export default function DeepDivePage() {
       // filter here and nowhere else: both reads above abort together on
       // error, so reaching this line means `packsData` is the real list of
       // packs and not the empty array a failed query would have handed over.
-      const livePackIds = new Set((packsData ?? []).map((p: Pack) => p.id));
+      const livePackIds = new Set(packsData.map((p: Pack) => p.id));
       setSavedDives((divesData ?? [])
         .filter((d) => livePackIds.has(d.pack_id))
         .map((d) => ({
           id: d.id, title: d.title, content: d.content,
-          packTitle: packsData?.find((p: Pack) => p.id === d.pack_id)?.title ?? "",
+          packTitle: packsData.find((p: Pack) => p.id === d.pack_id)?.title ?? "",
           pack_id: d.pack_id,
         })));
       setLoadingPacks(false);

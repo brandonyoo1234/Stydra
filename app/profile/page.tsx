@@ -128,10 +128,16 @@ export default function ProfilePage() {
       // Two columns rather than every pack in full: the count of packs, the
       // cards inside them, and — since the mastery count below is per card and
       // therefore per deck — the id to group those cards by.
-      const { data: packsData, error: packsError } = await supabase.from("packs").select("id, flashcards").eq("user_id", uid);
+      // Paged: XP and the level badge are computed from the cards this
+      // returns, and a level that quietly drops on a big account is the one
+      // number on this screen a student would notice and not believe.
+      const { rows: packsData, complete: packsComplete, error: packsError } =
+        await fetchAllRows<{ id: number; flashcards: unknown }>(() =>
+          supabase.from("packs").select("id, flashcards").eq("user_id", uid), "id",
+        );
       if (!alive) return;
-      if (packsError) {
-        console.error("[profile] couldn't load the packs:", packsError);
+      if (packsError || !packsComplete) {
+        console.error("[profile] couldn't load the packs:", packsError ?? "incomplete");
         setLoadFailed(true);
         setLoading(false);
         return;

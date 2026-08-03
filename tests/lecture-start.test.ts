@@ -70,7 +70,7 @@ test("the lecture waits for the read to finish, not for a pack to appear", () =>
   // point: it is the branch that used to leave the lecture waiting.
   const read = code.slice(code.indexOf('.from("packs")'), code.indexOf("}).catch("));
   assert.match(read, /setPacksFailed\(true\);\s*setPacksLoaded\(true\);/, "the read that failed");
-  assert.match(read, /setPacks\(packsData \?\? \[\]\);\s*setPacksLoaded\(true\);/, "and the one that worked");
+  assert.match(read, /setPacks\(packsData\);\s*setPacksLoaded\(true\);/, "and the one that worked");
 });
 
 /** Where `needle` is in `body` — asserting it is there at all, because an

@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
+import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 
 /**
@@ -66,18 +67,22 @@ export default function QuizPickerPage() {
       // guide and key concepts of every pack the student owns — and not the
       // cards either, which is what `readCounted` is for. See lib/pack-counts.ts.
       const userId = userData.user.id;
-      const { data, error } = await readCounted((column) =>
-        supabase.from("packs").select(`id, title, ${column}`)
-          .eq("user_id", userId).order("created_at", { ascending: false })
+      // Paged inside the count fallback: PostgREST caps a select at 1000 rows
+      // in silence, and the packs past the cut-off simply aren't offered.
+      const { rows, complete, error } = await readCounted((column) =>
+        fetchAllRows<Pack>(() =>
+          supabase.from("packs").select(`id, title, ${column}`)
+            .eq("user_id", userId).order("created_at", { ascending: false }), "id",
+        )
       );
       if (!alive) return;
 
       // supabase-js reports failure in `error` rather than by throwing, so an
       // unchecked read arrives as an empty list — and an empty list here reads
       // as "you have no packs" to a student whose library is full.
-      if (error) console.error("[quiz] couldn't load the packs:", error);
-      setLoadFailed(!!error);
-      setPacks(data ?? []);
+      if (error || !complete) console.error("[quiz] couldn't load the packs:", error ?? "incomplete");
+      setLoadFailed(!!error || !complete);
+      setPacks(rows);
       setLoading(false);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw

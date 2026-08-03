@@ -53,12 +53,13 @@ const loadPacks = (() => {
 test("the packs read looks at its error", () => {
   // The defect in one line. Destructuring only `data` is how it went unnoticed:
   // nothing throws, nothing logs, and the screen renders its empty state.
-  assert.match(loadPacks, /const \{ data, error \} = await supabase\s*\n?\s*\.?from\("packs"\)/);
-  assert.match(loadPacks, /if \(error\)/, "the error must change what happens next");
+  assert.match(loadPacks, /const \{ rows, complete, error \} = await fetchAllRows<[^\n]*\(\) =>\s*\n?\s*supabase\.from\("packs"\)/);
+  assert.match(loadPacks, /if \(error \|\| !complete\)/,
+    "the error must change what happens next, and so must a page that never finished");
 });
 
 test("a failed read is recorded rather than treated as an empty library", () => {
-  const guard = loadPacks.slice(loadPacks.indexOf("if (error)"));
+  const guard = loadPacks.slice(loadPacks.indexOf("if (error || !complete)"));
   assert.match(guard, /setPacksFailed\(true\)/);
   // And it must stop there — falling through would overwrite whatever packs a
   // previous successful read had loaded with an empty list.

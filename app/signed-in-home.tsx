@@ -126,7 +126,13 @@ export default function SignedInHome({
         const [profileRes, packsRes, progressRes, sessionsRes] = await Promise.all([
           readProfile<{ plan?: string; username?: string; customer_portal_url?: string }>(
             supabase, userId, "plan, username, customer_portal_url"),
-          supabase.from("packs").select("id, title, flashcards, created_at").eq("user_id", userId).order("created_at", { ascending: false }),
+          // Paged for the same reason: packs owned, cards owned, the last
+          // pack and the number on the review button are all derived from
+          // this one list, and past 1000 rows it arrives short in silence.
+          fetchAllRows<{ id: number; title: string; flashcards: unknown; created_at: string }>(() =>
+            supabase.from("packs").select("id, title, flashcards, created_at")
+              .eq("user_id", userId).order("created_at", { ascending: false }), "id",
+          ),
           // Paged: PostgREST caps a select at 1000 rows silently, and cards due
           // is the number on the button people come back for. Truncated, it reads
           // low for exactly the users with the most to review.
@@ -153,9 +159,9 @@ export default function SignedInHome({
         // supabase-js reports a dropped read in `error` rather than by
         // throwing, so an unchecked failure arrives as zero packs and zero
         // cards due — which this screen states as fact. See the hero below.
-        setLoadFailed(!!profileRes.error || !!packsRes.error || !progressRes.complete || !sessionsRes.complete);
+        setLoadFailed(!!profileRes.error || !!packsRes.error || !packsRes.complete || !progressRes.complete || !sessionsRes.complete);
 
-        const packs = packsRes.data ?? [];
+        const packs = packsRes.rows;
         setPacksCount(packs.length);
         setTotalCards(packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0));
         if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });

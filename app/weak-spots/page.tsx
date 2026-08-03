@@ -58,7 +58,13 @@ export default function WeakSpotsPage() {
       setUserId(userData.user.id);
 
       const [packsRes, progressRes] = await Promise.all([
-        supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id),
+        // Paged like the ratings beside it. A weak card is a rating joined to
+        // the pack that holds it, so a pack past the 1000-row cut-off takes
+        // its weak cards off this list without a word.
+        fetchAllRows<{ id: number; title: string; flashcards: unknown }>(() =>
+          supabase.from("packs").select("id, title, flashcards")
+            .eq("user_id", userData.user.id), "id",
+        ),
         fetchAllRows<CardProgress>(() =>
           supabase.from("card_progress")
             .select("pack_id, card_index, review_count, ease")
@@ -71,9 +77,9 @@ export default function WeakSpotsPage() {
       // A failed read is an empty queue, and an empty queue here reads as
       // "no weak spots" — congratulating a student for having fixed nothing,
       // about the cards they got wrong, which is the list they came to see.
-      setLoadFailed(!!packsRes.error || !progressRes.complete);
+      setLoadFailed(!!packsRes.error || !packsRes.complete || !progressRes.complete);
 
-      const packs = (packsRes.data ?? []) as Pack[];
+      const packs = packsRes.rows as Pack[];
       // Narrowed at the read like every other screen that takes `ease` back
       // out of the column — the filter above is the server's word for it, and
       // `ratedCardsByPack` compares against an `Ease`, not against a string.

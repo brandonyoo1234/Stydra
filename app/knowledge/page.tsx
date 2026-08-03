@@ -9,6 +9,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { formatDate, formatNumber } from "@/lib/i18n";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
+import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 
@@ -80,27 +81,31 @@ export default function KnowledgePage() {
         return;
       }
       const userId = userData.user.id;
-      const { data, error } = await readCounted((column) =>
-        supabase
-          // Only what this page reads — study_guide and key_concepts are the
-          // biggest fields on the row and neither is rendered here. Nor are
-          // the cards: this screen shows a title, a date and a number, so
-          // `readCounted` asks for the number as a column and only falls back
-          // to counting the cards until db/pack-card-count.sql has been run.
-          .from("packs").select(`id, title, created_at, ${column}`)
-          .eq("user_id", userId)
-          .order("created_at", { ascending: false })
+      // Paged inside the count fallback. The XP total below is a sum over
+      // this list, so a truncated read is a level the student never lost.
+      const { rows, complete, error } = await readCounted((column) =>
+        fetchAllRows<Pack>(() =>
+          supabase
+            // Only what this page reads — study_guide and key_concepts are the
+            // biggest fields on the row and neither is rendered here. Nor are
+            // the cards: this screen shows a title, a date and a number, so
+            // `readCounted` asks for the number as a column and only falls
+            // back to counting the cards until db/pack-card-count.sql has run.
+            .from("packs").select(`id, title, created_at, ${column}`)
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false }), "id",
+        )
       );
       if (!alive) return;
       // supabase-js reports failure in `error` rather than by throwing, so an
       // unchecked read is indistinguishable from an empty library.
-      if (error) {
-        console.error("[knowledge] couldn't load the packs:", error);
+      if (error || !complete) {
+        console.error("[knowledge] couldn't load the packs:", error ?? "incomplete");
         setLoadFailed(true);
         setLoading(false);
         return;
       }
-      const packList: Pack[] = data ?? [];
+      const packList: Pack[] = rows;
       setPacks(packList);
       const cards = packList.reduce((acc: number, p: Pack) => acc + cardCount(p), 0);
       setTotalCards(cards);

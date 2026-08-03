@@ -208,7 +208,12 @@ export default function Dashboard() {
         // Only the columns this page reads. select("*") also ships
         // study_guide and key_concepts — the two biggest fields on the row —
         // for every pack, on a screen that never renders either.
-        supabase.from("packs").select("id, title, created_at, flashcards").eq("user_id", uid).order("created_at", { ascending: false }),
+        // Paged as well: readiness, the card totals and the review button all
+        // count over this list, and PostgREST stops at 1000 rows in silence.
+        fetchAllRows<{ id: number; title: string; created_at: string; flashcards: unknown }>(() =>
+          supabase.from("packs").select("id, title, created_at, flashcards")
+            .eq("user_id", uid).order("created_at", { ascending: false }), "id",
+        ),
         // Same reason as the packs read above: the countdown needs the date
         // and the pack it belongs to, which is the whole ExamDate type.
         supabase.from("exam_dates").select("pack_id, exam_date").eq("user_id", uid),
@@ -242,7 +247,7 @@ export default function Dashboard() {
         ),
       ]);
 
-      setPacks(coerceStoredPacks(packsRes.data));
+      setPacks(coerceStoredPacks(packsRes.rows));
       setExamDates(examRes.data ?? []);
       setCardProgress(progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })));
       // From the rows already in hand. `getStreak` used to run here as a
@@ -263,9 +268,12 @@ export default function Dashboard() {
       // would render every readiness bar too low, a failed exam read would drop
       // the countdowns, and a failed members read would hide packs shared with
       // this student — all silently, all indistinguishable from having none.
-      if (!progressRes.complete || !sessionsRes.complete || examRes.error || !membersRes.complete) {
+      // A truncated pack read belongs here rather than below: the library did
+      // arrive, just not all of it, and every number on the screen is then
+      // counted over a slice.
+      if (!packsRes.complete || !progressRes.complete || !sessionsRes.complete || examRes.error || !membersRes.complete) {
         console.error("[dashboard] part of the dashboard didn't load:",
-          progressRes.error ?? sessionsRes.error ?? examRes.error ?? membersRes.error);
+          packsRes.error ?? progressRes.error ?? sessionsRes.error ?? examRes.error ?? membersRes.error);
         setLoadError("loadIncomplete");
       }
       // Checked last because it outranks the above: an empty `packs` is the

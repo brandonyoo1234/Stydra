@@ -210,8 +210,16 @@ const PAGERS = [
 /** A call to one of them. Global, so it is only ever used with `matchAll`. */
 const PAGED_CALL = new RegExp(`\\b(?:${PAGERS.join("|")})\\s*[<(]`, "g");
 
-/** A paged read, and the name the screen holds its result under. */
-type PagedRead = { rel: string; at: number; line: number; result: string };
+/**
+ * A paged read, and the name the screen holds its result under.
+ *
+ * `bare` is how that name has to be read: false when it is an object with a
+ * `complete` on it, true when the flag was destructured out and is in scope
+ * on its own. Both are written in this app, and the difference is the whole
+ * difference between looking for `packsRes.complete` and looking for
+ * `packsComplete`.
+ */
+type PagedRead = { rel: string; at: number; line: number; result: string; bare: boolean };
 
 /**
  * How many top-level commas of the bracketed list opening at `open` fall before
@@ -260,6 +268,37 @@ function slot(code: string, at: number): string | null {
 }
 
 /**
+ * What can sit between the binding and the call: nothing, or the wrapper that
+ * asks for a pack's card count as a column.
+ *
+ * `readCounted((column) => fetchAllRows(…))`. That wrapper's whole contract is
+ * to hand back the result it was given — see lib/pack-counts.ts — so the name
+ * on the left still holds this read's rows and this read's `complete`. Optional
+ * rather than a shape of its own, because the four pickers that page a count
+ * through it bind exactly the way the seven that page rows do. Spelled from the
+ * function itself rather than typed out, so renaming it moves the guard instead
+ * of silently exempting the reads underneath it.
+ */
+const THROUGH = `await\\s+(?:${readCounted.name}\\(\\s*\\([\\w$]+\\)\\s*=>\\s*)?$`;
+
+/**
+ * The name `complete` is in scope under, read out of a destructuring's fields.
+ *
+ * `{ rows, complete }` and `{ rows: packsData, complete: packsComplete }` are
+ * one binding under two spellings, and a scan that knew only the first read the
+ * second as a shape it could not follow — which is to say as a read it silently
+ * stopped checking. Null when the flag was never taken out at all, which is a
+ * read whose truncation nothing in the screen can see.
+ */
+function flagName(fields: string): string | null {
+  for (const f of fields.split(",")) {
+    const [key, alias] = f.split(":").map((n) => n.trim());
+    if (key === "complete") return alias || key;
+  }
+  return null;
+}
+
+/**
  * Every paged read in `code`, paired with the name its result is bound to.
  *
  * Which is the point of naming them. The old check asked whether the word
@@ -267,35 +306,28 @@ function slot(code: string, at: number): string | null {
  * in it — so three of them could stop being checked without a word from this
  * suite.
  *
- * Four binding shapes, which is all the app writes. A call bound some fifth
- * way comes back as `?` and fails, on purpose: a result nothing here can name is
- * a result nothing here can follow.
+ * Three binding shapes, each of them optionally through `THROUGH`, which is all
+ * the app writes. A call bound some fourth way comes back as `?` and fails, on
+ * purpose: a result nothing here can name is a result nothing here can follow.
  */
 function pagedReadsIn(code: string, rel: string): PagedRead[] {
   const out: PagedRead[] = [];
   for (const m of code.matchAll(PAGED_CALL)) {
     const before = code.slice(0, m.index);
-    const direct = before.match(/const\s+([\w$]+)\s*=\s*await\s+$/);
+    // `const packsRes = await fetchAllRows(…)`, and the same through the
+    // wrapper — the result is an object, and the flag is a field on it.
+    const direct = before.match(new RegExp(`const\\s+([\\w$]+)\\s*=\\s*${THROUGH}`));
     // `const { rows, complete } = await fetchAllRows(…)` — the flag arrives in
     // scope under its own name, with nothing to qualify it with.
-    const fields = before.match(/const\s*\{([^}]*)\}\s*=\s*await\s+$/)?.[1];
-    const named = fields?.split(",").map((n) => n.trim()).includes("complete");
-    // `const sharedRes = await readCounted((column) => fetchAllIn(…))`. That
-    // wrapper's whole contract is to hand back the result it was given — see
-    // lib/pack-counts.ts — so the name on the left still holds this read's
-    // rows and this read's `complete`. Spelled from the function itself rather
-    // than typed out, so renaming it moves the guard instead of silently
-    // exempting the read underneath it.
-    const wrapped = before.match(
-      new RegExp(`const\\s+([\\w$]+)\\s*=\\s*await\\s+${readCounted.name}\\(\\s*\\([\\w$]+\\)\\s*=>\\s*$`),
-    );
+    const fields = before.match(new RegExp(`const\\s*\\{([^}]*)\\}\\s*=\\s*${THROUGH}`))?.[1];
     out.push({
       rel,
       at: m.index,
       line: before.split("\n").length,
+      bare: fields !== undefined,
       result:
-        direct?.[1] ?? wrapped?.[1] ??
-        (fields !== undefined ? (named ? "complete" : "?") : slot(code, m.index) ?? "?"),
+        direct?.[1] ??
+        (fields !== undefined ? flagName(fields) ?? "?" : slot(code, m.index) ?? "?"),
     });
   }
   return out;
@@ -308,7 +340,7 @@ function checks(code: string, r: PagedRead): boolean {
   if (r.result === "?") return false;
   // Destructured: the name is in scope on its own, so what has to be shown is a
   // use of it after the call rather than a use qualified by a result name.
-  if (r.result === "complete") return /\bcomplete\b/.test(code.slice(closeParen(code, code.indexOf("(", r.at))));
+  if (r.bare) return new RegExp(`\\b${r.result}\\b`).test(code.slice(closeParen(code, code.indexOf("(", r.at))));
   return new RegExp(`\\b${r.result}\\.complete\\b`).test(code);
 }
 
@@ -331,11 +363,17 @@ test("every paged read on a screen is traced to the name holding its result", ()
   const byScreen: Record<string, string[]> = {};
   for (const r of PAGED_READS) (byScreen[r.rel] ??= []).push(r.result);
   assert.deepEqual(byScreen, {
-    "app/dashboard/page.tsx": ["progressRes", "membersRes", "sessionsRes", "sharedRes"],
-    "app/profile/page.tsx": ["easyRes", "membersRes", "joinedRes"],
-    "app/review/page.tsx": ["progressRes"],
-    "app/signed-in-home.tsx": ["progressRes", "sessionsRes"],
-    "app/weak-spots/page.tsx": ["progressRes"],
+    "app/dashboard/page.tsx": ["packsRes", "progressRes", "membersRes", "sessionsRes", "sharedRes"],
+    "app/deepdive/page.tsx": ["packsComplete"],
+    "app/knowledge/page.tsx": ["complete"],
+    "app/loading-wrapper.tsx": ["complete"],
+    "app/podcast/page.tsx": ["complete"],
+    "app/profile/page.tsx": ["packsComplete", "easyRes", "membersRes", "joinedRes"],
+    "app/quiz/page.tsx": ["complete"],
+    "app/review/page.tsx": ["packsRes", "progressRes"],
+    "app/signed-in-home.tsx": ["packsRes", "progressRes", "sessionsRes"],
+    "app/voice-tutor/page.tsx": ["packsComplete"],
+    "app/weak-spots/page.tsx": ["packsRes", "progressRes"],
   }, "a screen started or stopped paging, or the binder stopped following one — a read that isn't found here is a read nothing below can check");
 });
 
@@ -426,6 +464,23 @@ test("the shapes a paged read is bound in, including the one that is not bound",
   assert.equal(checks(unused, one(unused)), false, "a flag destructured and never read counted as a check");
   const norows = 'const { rows } = await fetchAllRows<Row>(() => q, "id");\nsetPacks(rows);';
   assert.equal(one(norows).result, "?");
+
+  // Renamed on the way out, which is how three of the screens write it: a
+  // loader that already has a `data` and an `error` in scope has to call this
+  // read's something else. Before this the rename read as an unfamiliar shape,
+  // and an unfamiliar shape is a read that stops being checked.
+  const renamed = 'const { rows: packsData, complete: packsComplete, error: packsError } =\n  await fetchAllRows<Row>(() => q, "id");\nif (packsError || !packsComplete) fail();';
+  assert.equal(one(renamed).result, "packsComplete");
+  assert.ok(checks(renamed, one(renamed)));
+  const renamedIgnored = 'const { rows: packsData, complete: packsComplete } =\n  await fetchAllRows<Row>(() => q, "id");\nsetPacks(packsData);';
+  assert.equal(checks(renamedIgnored, one(renamedIgnored)), false, "a renamed flag nobody read counted as a check");
+
+  // And destructured through the wrapper, which is how the four pickers that
+  // page a card count are written — a destructuring on the left and the call
+  // inside a callback, neither of which the shapes above reach on their own.
+  const countedFields = 'const { rows, complete, error } = await readCounted((column) =>\n  fetchAllRows<Row>(() => q, "id"),\n);\nif (error || !complete) fail();';
+  assert.equal(one(countedFields).result, "complete");
+  assert.ok(checks(countedFields, one(countedFields)));
 
   // And a call bound in some way nothing here follows, which has to fail rather
   // than pass by not being understood.
