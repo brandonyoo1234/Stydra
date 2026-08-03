@@ -5,13 +5,17 @@
  * The route's job is to be allowed to read the rows; this file's job is to turn
  * them into standings, and neither should need the other to be checked.
  */
-import { storedCardCount } from "@/lib/pack-shape";
+import { cardCount, type CountedPack } from "@/lib/pack-counts";
 
 /** A row of the `friends` table — the pair, in whichever order it was made. */
 export type FriendRow = { user_id: string; friend_id: string };
 
-/** Only what the tally needs from a pack. Never the cards themselves. */
-export type PackRow = { user_id: string; flashcards: unknown };
+/**
+ * Only what the tally needs from a pack. Never the cards themselves — and now
+ * that is true of the request as well as of this type. `CountedPack` is the two
+ * columns the count can arrive in; see lib/pack-counts.ts for why there are two.
+ */
+export type PackRow = { user_id: string } & CountedPack;
 
 /** One person's line on the board. Numbers only — no names, no content. */
 export type Standing = { userId: string; cards: number; packs: number };
@@ -54,7 +58,7 @@ export function tally(ids: readonly string[], rows: readonly PackRow[]): Standin
     // query matched more than it was asked for. Counting it would credit its
     // cards to nobody, or worse, to whoever sorts next to them.
     if (!standing) continue;
-    standing.cards += storedCardCount(row.flashcards);
+    standing.cards += cardCount(row);
     standing.packs += 1;
   }
 

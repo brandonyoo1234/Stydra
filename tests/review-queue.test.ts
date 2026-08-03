@@ -491,6 +491,11 @@ test("the pill over the pack list counts the pack list", () => {
     "dueLine = totalDue",
     "dueTodayLong = packsDue",
     "dueTodayShort = packsDue",
+    // One key, two expressions, and that is the honest state of the screen:
+    // the owned packs arrive with their cards because the review queue is
+    // built from them, and the shared ones arrive as a number because nothing
+    // here opens them. Both say "N cards"; see lib/pack-counts.ts.
+    "flashcardsCount = cardCount(pack)",
     "flashcardsCount = pack.flashcards.length",
     "milestoneTitle = days",
     "studiedOn = studiedDates.size",

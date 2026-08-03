@@ -9,6 +9,7 @@ import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } f
 import { fetchAllIn, fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPacks, newestFirst } from "@/lib/pack-shape";
+import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
@@ -84,6 +85,13 @@ type Pack = {
   flashcards: { question: string; answer: string }[];
 };
 
+/**
+ * A pack somebody shared with me, as this screen renders it: a title, a date
+ * and a number. Not `Pack` — the cards are the difference, and the whole point
+ * of this type is that they don't arrive. See lib/pack-counts.ts.
+ */
+type SharedPack = { id: number; title: string; created_at: string } & CountedPack;
+
 type ExamDate = {
   pack_id: number;
   exam_date: string;
@@ -115,7 +123,7 @@ export default function Dashboard() {
   const [loadError, setLoadError] = useState<"loadIncomplete" | "loadFailed" | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [hoveredExam, setHoveredExam] = useState<number | null>(null);
-  const [sharedPacks, setSharedPacks] = useState<Pack[]>([]);
+  const [sharedPacks, setSharedPacks] = useState<SharedPack[]>([]);
   const [streak, setStreak] = useState<number | null>(0);
   const [firstName, setFirstName] = useState<string>("");
   const [reviewedToday, setReviewedToday] = useState(0);
@@ -302,19 +310,23 @@ export default function Dashboard() {
         // ordering and the host are counted. That is over the 8 KB Supabase's
         // proxy accepts, so the bound was never the reassurance it read as, and
         // paging that read has now removed it.
-        const sharedRes = await fetchAllIn<Omit<Pack, "flashcards"> & { flashcards: unknown }, number>(
-          sharedIds,
-          // Same four columns as the owned-packs read above. These cards show a
-          // title and a card count; select("*") also fetched the study guide
-          // and the key concepts for every pack anyone has shared with you.
-          (chunk) => supabase.from("packs").select("id, title, created_at, flashcards").in("id", chunk),
-          "id",
+        const sharedRes = await readCounted((column) =>
+          fetchAllIn<SharedPack, number>(
+            sharedIds,
+            // Narrower than the owned-packs read above, and it can be: these
+            // cards show a title, a date and a count, and nothing on this screen
+            // ever opens one. So the cards themselves are not asked for — the
+            // count is, through `readCounted`, which reads them the old way
+            // until db/pack-card-count.sql has been run.
+            (chunk) => supabase.from("packs").select(`id, title, created_at, ${column}`).in("id", chunk),
+            "id",
+          ),
         );
         // Newest first, sorted here rather than asked for. `fetchAllIn` pages each
         // chunk by `id` — that is the key that makes a page boundary safe, not a
         // display order — and rows arrive chunk by chunk, so an `.order()` inside
         // the callback would sort within a chunk and leave the seams unsorted.
-        setSharedPacks(coerceStoredPacks(sharedRes.rows).sort(newestFirst));
+        setSharedPacks([...sharedRes.rows].sort(newestFirst));
         // A chunk that failed leaves out every pack named in it, which reads as
         // packs nobody shared rather than as packs that didn't arrive.
         if (!sharedRes.complete) {
@@ -978,7 +990,7 @@ export default function Dashboard() {
                   </div>
                   <h3 className="font-semibold truncate group-hover:text-emerald-400 transition"
                     style={{ color: S.text }}>{pack.title}</h3>
-                  <p className="text-sm" style={{ color: S.muted }}>{t("dashboard.flashcardsCount", { count: pack.flashcards.length })}</p>
+                  <p className="text-sm" style={{ color: S.muted }}>{t("dashboard.flashcardsCount", { count: cardCount(pack) })}</p>
                 </Link>
               ))}
             </div>

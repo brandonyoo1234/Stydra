@@ -14,16 +14,21 @@ export const dynamic = "force-dynamic";
  * The service role can read across users, which is exactly why the friend list
  * is resolved here from the verified token rather than taken from the caller:
  * ask for a stranger's id and this route has no way to refuse. And what goes
- * back is two integers per person. The old read pulled down the full
- * `flashcards` JSON of every pack of every friend — hundreds of KB of card
- * content, on a screen that shows a name and a number — for a total the server
- * can work out on its own.
+ * back is two integers per person.
+ *
+ * What came *in* was another matter, and stayed that way for longer. Moving the
+ * read here stopped hundreds of KB of card content reaching the browser and did
+ * nothing at all about it reaching this function: the query still named
+ * `flashcards`, so every question and answer of every pack of every friend was
+ * still fetched and parsed, here, to be counted and dropped. It is read as a
+ * count now — see lib/pack-counts.ts.
  */
 
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { adminClient } from "@/lib/supabase-admin";
 import { fetchAllIn } from "@/lib/paged";
+import { readCounted } from "@/lib/pack-counts";
 import { readFriendships } from "@/lib/friendship";
 import { boardIds, tally, type FriendRow, type PackRow } from "@/lib/leaderboard";
 
@@ -72,8 +77,16 @@ export async function GET(req: Request) {
   // person's friend list. A UUID costs 39 characters percent-encoded, so a few
   // hundred friends is a request line the proxy refuses outright — a 414, on
   // the accounts that use the social features most.
-  const { rows, complete, error } = await fetchAllIn<PackRow, string>(
-    ids, (chunk) => admin.from("packs").select("user_id, flashcards").in("user_id", chunk), "id",
+  // And read as a count rather than as cards. This is the read that made
+  // lib/pack-counts.ts worth having: the service role, over every friend's
+  // every pack, fetching every question and answer in them so the tally could
+  // call `.length`. `readCounted` asks for `packs.card_count` and falls back to
+  // `flashcards` until db/pack-card-count.sql has been run, so this is the same
+  // number either way — just not the same megabyte.
+  const { rows, complete, error } = await readCounted((column) =>
+    fetchAllIn<PackRow, string>(
+      ids, (chunk) => admin.from("packs").select(`user_id, ${column}`).in("user_id", chunk), "id",
+    ),
   );
 
   if (error || !complete) {

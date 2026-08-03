@@ -94,6 +94,17 @@ test("a row whose flashcards aren't a list counts as a pack with no cards", () =
   assert.deepEqual(tally([ME], rows), [{ userId: ME, cards: 0, packs: 3 }]);
 });
 
+test("a row that came back counted scores the same as one that came back with cards", () => {
+  // The two shapes the read can answer in. Which one arrives depends on
+  // whether db/pack-card-count.sql has been run, and a board that could tell
+  // the difference would move every friend's XP the day somebody pastes it.
+  const counted = [{ user_id: ME, card_count: 3 }, { user_id: ME, card_count: 4 }];
+  assert.deepEqual(tally([ME], counted), [{ userId: ME, cards: 7, packs: 2 }]);
+  assert.deepEqual(tally([ME], counted), tally([ME], [pack(ME, 3), pack(ME, 4)]));
+  // An empty pack is still a pack, from either column.
+  assert.deepEqual(tally([ME], [{ user_id: ME, card_count: 0 }]), [{ userId: ME, cards: 0, packs: 1 }]);
+});
+
 test("the order asked for is the order returned", () => {
   // The page sorts by XP afterwards, but `me` leading is what marks the row
   // as yours before that happens.
@@ -125,4 +136,17 @@ test("the route takes the friend list from the token, not the caller", () => {
   // the variable comes from and not where it goes leaves the middle of the chain
   // unpinned: the board would be built for whatever else was passed instead.
   assert.match(route, /readFriendships<FriendRow>\(\s*\(\) =>[^;]*?,\s*me,\s*\)/);
+});
+
+test("the cards it never renders are cards it never asks for", () => {
+  // `PackRow` has said "Never the cards themselves" since it was written,
+  // while the request under it named `flashcards` and pulled every question
+  // and answer of every friend's every pack through this function to call
+  // `.length`. The column comes from `readCounted` now — see
+  // lib/pack-counts.ts — so the select can't name either column directly.
+  const route = readFileSync(join(ROOT, "app/api/leaderboard/route.ts"), "utf8");
+  assert.match(route, /readCounted\(/);
+  assert.match(route, /\.select\(`user_id, \$\{column\}`\)/);
+  const lib = readFileSync(join(ROOT, "lib/leaderboard.ts"), "utf8");
+  assert.match(lib, /standing\.cards \+= cardCount\(row\);/);
 });

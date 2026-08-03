@@ -8,7 +8,7 @@ production. `main` is still at `739c9c8 Add Hindi, Chinese and Japanese`, which
 is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (2,257 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (2,277 tests), and
 `npm run build` compiling all 55 static pages.
 
 ## Do these in this order
@@ -24,6 +24,7 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 | **7** | Delete the unused older Google OAuth client secret (`****WahB`) | Housekeeping. Two secrets exist for one client; the spare is just a second key that can leak |
 | **8** | Run [`db/feedback.sql`](db/feedback.sql) | ➕ Confirms the one channel students have when something breaks actually accepts a write. The table exists but its insert policy was never written down — if it's wrong, every bug report and refund request fails and you never hear about it |
 | **9** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug. Now covers `card_progress` too — the table written on every rating |
+| **10** | Run [`db/pack-card-count.sql`](db/pack-card-count.sql) | ➕ Speed and bandwidth, not correctness. Four screens show a card *count*; until this runs they download every card of every pack to arrive at it — the leaderboard does it for every friend, on the service role |
 
 Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`. `db/language.sql` and
@@ -610,7 +611,7 @@ Roughly, and in the order they landed:
   treatment server-side, where three providers ran in sequence with no timeout
   between them: the first one to go quiet meant the other two never got a turn.
 
-There is a test suite now (2,257 tests, `npm test`) where there wasn't one.
+There is a test suite now (2,277 tests, `npm test`) where there wasn't one.
 
 ---
 
@@ -980,6 +981,54 @@ If any of them *does* return rows before you run it, that's worth a look first �
 `exam_dates` has no "written at" column, so the file keeps the later exam date,
 and `card_progress` keeps the row that brings the card back soonest. Both are
 guesses about what you meant rather than records of it.
+
+---
+
+## 10. Run `db/pack-card-count.sql` — ➕ NICE TO HAVE
+
+Four places in the app show a number of cards and nothing else: the dashboard's
+shared-pack list, `/knowledge`, the `/quiz` picker, and the leaderboard. Until
+this file is run, all four get that number by downloading every card of every
+pack and calling `.length` on the array. A pack is a few hundred KB of question
+and answer text; a student with thirty packs pays that to see thirty numbers,
+and the leaderboard pays it for *every friend's every pack*, on the service-role
+key, on one request.
+
+This adds a stored generated column, `packs.card_count`, so the count is a
+number Postgres already has:
+
+```sql
+case when jsonb_typeof(flashcards) = 'array'
+     then jsonb_array_length(flashcards)
+     else 0 end
+```
+
+That `else 0` is deliberate and it matches `storedCardCount` in
+`lib/pack-shape.ts` exactly — a null column, a JSON null, an object and a string
+that happens to hold JSON all count zero rather than throwing. The count means
+the same thing on both sides of this migration, which is what makes it safe to
+run whenever you like.
+
+**Nothing breaks if you never run it.** Every one of those four reads asks for
+`card_count` first, and the one error that means "no such column" (`42703`, or
+`PGRST204` from PostgREST's schema cache) makes it fall back to the cards and
+remember not to ask again — see `lib/pack-counts.ts`. On a database without the
+column that costs one failed request per serverless instance, then nothing.
+
+Same place, same method: paste
+[db/pack-card-count.sql](db/pack-card-count.sql) into the SQL Editor and Run.
+Idempotent, and it reads `pg_attribute` first to find out whether your
+`flashcards` column is `json` or `jsonb` rather than assuming — the function
+names differ and the wrong guess is a syntax error.
+
+**Verify:**
+
+```sql
+select id, card_count, jsonb_array_length(flashcards) from public.packs limit 5;
+```
+
+Both numbers should agree on every row. If `flashcards` turns out to be `json`
+rather than `jsonb`, use `json_array_length` in that query instead.
 
 ---
 

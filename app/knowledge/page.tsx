@@ -8,16 +8,16 @@ import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { formatDate, formatNumber } from "@/lib/i18n";
-import { coerceStoredPacks } from "@/lib/pack-shape";
+import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 
-type Pack = {
-  id: number;
-  title: string;
-  created_at: string;
-  flashcards: { question: string; answer: string }[];
-};
+/**
+ * A subject, as this screen draws it: a name, a date and a size. The cards are
+ * what is missing on purpose — nothing here opens one, so nothing here asks
+ * for them. See lib/pack-counts.ts for how the size arrives.
+ */
+type Pack = { id: number; title: string; created_at: string } & CountedPack;
 
 /**
  * A subject card gets one of these by position, so a shelf of packs reads as a
@@ -79,12 +79,18 @@ export default function KnowledgePage() {
         setLoading(false);
         return;
       }
-      const { data, error } = await supabase
-        // Only what this page reads — study_guide and key_concepts are the
-        // biggest fields on the row and neither is rendered here.
-        .from("packs").select("id, title, created_at, flashcards")
-        .eq("user_id", userData.user.id)
-        .order("created_at", { ascending: false });
+      const userId = userData.user.id;
+      const { data, error } = await readCounted((column) =>
+        supabase
+          // Only what this page reads — study_guide and key_concepts are the
+          // biggest fields on the row and neither is rendered here. Nor are
+          // the cards: this screen shows a title, a date and a number, so
+          // `readCounted` asks for the number as a column and only falls back
+          // to counting the cards until db/pack-card-count.sql has been run.
+          .from("packs").select(`id, title, created_at, ${column}`)
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+      );
       if (!alive) return;
       // supabase-js reports failure in `error` rather than by throwing, so an
       // unchecked read is indistinguishable from an empty library.
@@ -94,9 +100,9 @@ export default function KnowledgePage() {
         setLoading(false);
         return;
       }
-      const packList = coerceStoredPacks(data);
+      const packList: Pack[] = data ?? [];
       setPacks(packList);
-      const cards = packList.reduce((acc: number, p: Pack) => acc + p.flashcards.length, 0);
+      const cards = packList.reduce((acc: number, p: Pack) => acc + cardCount(p), 0);
       setTotalCards(cards);
       setXp(xpFromCards(cards));
       setLoading(false);
@@ -202,7 +208,7 @@ export default function KnowledgePage() {
                 <h2 className="mt-10 text-xl font-semibold">{t("knowledge.yourSubjects")}</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {packs.map((pack, i) => {
-                    const packXp = xpFromCards(pack.flashcards.length);
+                    const packXp = xpFromCards(cardCount(pack));
                     const packLevel = levelStanding(packXp);
                     const accent = ACCENT_COLORS[i % ACCENT_COLORS.length];
                     return (
@@ -213,7 +219,7 @@ export default function KnowledgePage() {
                           <h3 className="font-semibold truncate pr-2" style={{ color: S.text }}>{pack.title}</h3>
                           <span className="text-xs font-medium shrink-0" style={{ color: accent.text }}>{lvlName(packLevel.index)}</span>
                         </div>
-                        <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("knowledge.conceptsCount", { count: pack.flashcards.length })}</p>
+                        <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("knowledge.conceptsCount", { count: cardCount(pack) })}</p>
                         <div className="mt-4 h-1.5 w-full rounded-full" style={{ background: S.border }}>
                           <div className="h-1.5 rounded-full" style={{ width: `${packLevel.progress}%`, background: accent.bar }} />
                         </div>

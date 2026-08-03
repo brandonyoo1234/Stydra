@@ -7,7 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
-import { coerceStoredPacks } from "@/lib/pack-shape";
+import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { isSessionOutage } from "@/lib/supabase-errors";
 
 /**
@@ -31,7 +31,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
  * /api/quiz: a request that spends the student's quota and can only come back
  * with nothing to answer.
  */
-type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
+type Pack = { id: number; title: string } & CountedPack;
 
 export default function QuizPickerPage() {
   const { t } = useI18n();
@@ -63,9 +63,13 @@ export default function QuizPickerPage() {
       }
 
       // Not select("*"): a picker needs a title and a card count, not the study
-      // guide and key concepts of every pack the student owns.
-      const { data, error } = await supabase.from("packs").select("id, title, flashcards")
-        .eq("user_id", userData.user.id).order("created_at", { ascending: false });
+      // guide and key concepts of every pack the student owns — and not the
+      // cards either, which is what `readCounted` is for. See lib/pack-counts.ts.
+      const userId = userData.user.id;
+      const { data, error } = await readCounted((column) =>
+        supabase.from("packs").select(`id, title, ${column}`)
+          .eq("user_id", userId).order("created_at", { ascending: false })
+      );
       if (!alive) return;
 
       // supabase-js reports failure in `error` rather than by throwing, so an
@@ -73,8 +77,7 @@ export default function QuizPickerPage() {
       // as "you have no packs" to a student whose library is full.
       if (error) console.error("[quiz] couldn't load the packs:", error);
       setLoadFailed(!!error);
-      // A row whose cards aren't cards would otherwise count its characters.
-      setPacks(coerceStoredPacks(data) as Pack[]);
+      setPacks(data ?? []);
       setLoading(false);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
@@ -144,7 +147,7 @@ export default function QuizPickerPage() {
         {packs.length > 0 && (
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             {packs.map((pack) => {
-              const count = pack.flashcards.length;
+              const count = cardCount(pack);
               const card = (
                 <>
                   <h2 className="font-semibold truncate" style={{ color: S.text }}>{pack.title}</h2>

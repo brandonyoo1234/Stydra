@@ -273,7 +273,7 @@ test("the shared-pack list is the one that sorts in JS, and it says why", () => 
   // chunk. An `.order()` in that callback sorts within a chunk and leaves the
   // seams — which looks sorted for anyone in under a hundred shared packs.
   const code = withoutComments(src("app/dashboard/page.tsx"));
-  assert.match(code, /coerceStoredPacks\(sharedRes\.rows\)\.sort\(newestFirst\)/);
+  assert.match(code, /setSharedPacks\(\[\.\.\.sharedRes\.rows\]\.sort\(newestFirst\)\)/);
   assert.doesNotMatch(
     code, /\.in\("id", chunk\)[\s\S]{0,80}\.order\(/,
     "ordering inside the chunk callback sorts each chunk, not the list",

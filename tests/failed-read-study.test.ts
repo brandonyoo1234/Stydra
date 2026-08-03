@@ -38,6 +38,7 @@ import { join } from "node:path";
 import { dailyGoal } from "../lib/daily";
 import { withoutComments } from "./strip-comments";
 import { closeParen, skipString, typeArgsEnd } from "./source-scan";
+import { readCounted } from "../lib/pack-counts";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -266,7 +267,7 @@ function slot(code: string, at: number): string | null {
  * in it — so three of them could stop being checked without a word from this
  * suite.
  *
- * Three binding shapes, which is all the app writes. A call bound some fourth
+ * Four binding shapes, which is all the app writes. A call bound some fifth
  * way comes back as `?` and fails, on purpose: a result nothing here can name is
  * a result nothing here can follow.
  */
@@ -279,11 +280,22 @@ function pagedReadsIn(code: string, rel: string): PagedRead[] {
     // scope under its own name, with nothing to qualify it with.
     const fields = before.match(/const\s*\{([^}]*)\}\s*=\s*await\s+$/)?.[1];
     const named = fields?.split(",").map((n) => n.trim()).includes("complete");
+    // `const sharedRes = await readCounted((column) => fetchAllIn(…))`. That
+    // wrapper's whole contract is to hand back the result it was given — see
+    // lib/pack-counts.ts — so the name on the left still holds this read's
+    // rows and this read's `complete`. Spelled from the function itself rather
+    // than typed out, so renaming it moves the guard instead of silently
+    // exempting the read underneath it.
+    const wrapped = before.match(
+      new RegExp(`const\\s+([\\w$]+)\\s*=\\s*await\\s+${readCounted.name}\\(\\s*\\([\\w$]+\\)\\s*=>\\s*$`),
+    );
     out.push({
       rel,
       at: m.index,
       line: before.split("\n").length,
-      result: direct?.[1] ?? (fields !== undefined ? (named ? "complete" : "?") : slot(code, m.index) ?? "?"),
+      result:
+        direct?.[1] ?? wrapped?.[1] ??
+        (fields !== undefined ? (named ? "complete" : "?") : slot(code, m.index) ?? "?"),
     });
   }
   return out;
@@ -388,6 +400,22 @@ test("the shapes a paged read is bound in, including the one that is not bound",
   // reported two of the four as unchecked when all four are.
   const typed = 'const [aRes, bRes] = await Promise.all([\n  fetchAllRows<Omit<Row, "ease"> & { ease: string }>(() => q, "id"),\n  fetchAllRows<Row>(() => r, "id"),\n]);\nif (!aRes.complete || !bRes.complete) fail();';
   assert.deepEqual(found(typed).map((r) => r.result), ["aRes", "bRes"]);
+
+  // Through the wrapper that reads a pack's card count instead of its cards.
+  // The paged call is inside a callback there, so none of the shapes above
+  // reach it, and before this it came back `?` — a read the suite could no
+  // longer follow, which is the one thing this file is for.
+  const counted =
+    'const sharedRes = await readCounted((column) =>\n  fetchAllIn<Row, number>(ids, b, "id"),\n);\nif (!sharedRes.complete) fail();';
+  assert.equal(one(counted).result, "sharedRes");
+  assert.ok(checks(counted, one(counted)));
+
+  // And only that wrapper. Any other function taking a callback might return
+  // something other than what it was handed, in which case the name on the
+  // left is not this read's flag — so an unfamiliar one stays unfollowed.
+  const stranger =
+    'const sharedRes = await withRetries((column) =>\n  fetchAllIn<Row, number>(ids, b, "id"),\n);\nif (!sharedRes.complete) fail();';
+  assert.equal(one(stranger).result, "?");
 
   // Destructured, which no screen writes today — named so that the first one to
   // write it is checked rather than exempted by the shape being unfamiliar.
