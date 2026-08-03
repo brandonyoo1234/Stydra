@@ -523,14 +523,26 @@ function VoiceTutorInner() {
       const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
       // apiTextOr, not `??`: a blank reply is spoken as silence on a screen
       // whose only output is speech, and `??` lets an empty string through.
-      const reply = r.ok
-        ? apiTextOr(r.data.reply, tRef.current("voiceTutor.noResponse"))
-        : apiErrorMessage(r, tRef.current, "voiceTutor.wentWrong");
+      const answer = r.ok ? apiTextOr(r.data.reply, "") : "";
+      // Marked when there was no answer, because the sentence below is this
+      // app's and not the tutor's. It is spoken and it is on the transcript —
+      // an orb that goes quiet is the failure this screen cannot afford — but
+      // the next turn must not replay it as the tutor's own last words. See
+      // lib/tutor-history.ts.
+      const failed = !answer;
+      const reply = answer || (r.ok
+        ? tRef.current("voiceTutor.noResponse")
+        : apiErrorMessage(r, tRef.current, "voiceTutor.wentWrong"));
       // On the transcript, not in `speak`. A lecture that stops mid-sentence is
       // exactly what this is for — but read aloud, the note would arrive as the
       // tutor's own last words, which is the confusion it exists to remove.
       const cut = r.ok && r.data.truncated;
-      setMessages((prev) => [...prev, { role: "assistant", content: reply, ...(cut && { truncated: true as const }) }]);
+      setMessages((prev) => [...prev, {
+        role: "assistant",
+        content: reply,
+        ...(cut && { truncated: true as const }),
+        ...(failed && { failed: true as const }),
+      }]);
       speak(reply);
     } catch (err) {
       // The rule three lines up, applied to the branch that never followed it.

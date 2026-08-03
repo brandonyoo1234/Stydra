@@ -100,13 +100,15 @@ test("role and content and nothing else goes on the wire", () => {
   // what keeps that a filter on a transcript instead of a 400 from the model.
   const said = [
     { role: "user", content: "a", hidden: true },
-    { role: "assistant", content: "b" },
+    { role: "assistant", content: "b", truncated: true },
     { role: "user", content: "c", id: 7, timestamp: "now" },
+    { role: "assistant", content: "d" },
   ] as unknown as TutorMessage[];
   assert.deepEqual(recentHistory(said), [
     { role: "user", content: "a" },
     { role: "assistant", content: "b" },
     { role: "user", content: "c" },
+    { role: "assistant", content: "d" },
   ]);
   for (const turn of recentHistory(said)) {
     assert.deepEqual(Object.keys(turn).sort(), ["content", "role"]);
@@ -120,8 +122,113 @@ test("the caller's turns are not rewritten under it", () => {
   assert.equal(said[0].content, "a");
 });
 
+// ── what the tutor actually said ──────────────────────────────────────────
+//
+// Both screens put their own failures in the transcript, because a tutor that
+// goes silent is indistinguishable from one still thinking. None of those
+// sentences came from the model.
+
+/** A turn the model produced. */
+const said = (content: string): TutorMessage => ({ role: "assistant", content });
+/** A bubble this app wrote — a timeout, a rate limit, an empty answer. */
+const ours = (content: string): TutorMessage => ({ role: "assistant", content, failed: true });
+/** The student. */
+const asked = (content: string): TutorMessage => ({ role: "user", content });
+
+test("what this app said when the answer never came is not the tutor's memory", () => {
+  // The turn after a dropped connection told the model it had already answered,
+  // with our sentence in its mouth. The rate-limit one is worse: the model reads
+  // its own refusal and plays along.
+  const replayed = recentHistory([asked("what is entropy"), ours("Something went wrong. Try again?")]);
+  assert.deepEqual(replayed, []);
+});
+
+test("the question an error answered goes with it", () => {
+  // Left behind, it is a question the model is about to be asked twice — and
+  // two `user` turns in a row, which is not a conversation the API is sent.
+  const replayed = recentHistory([
+    asked("what is entropy"), said("Disorder. Now explain it back to me."),
+    asked("like a messy room?"), ours("You have hit today's limit."),
+    asked("like a messy room?"), said("Close — say what the room has more of."),
+  ]);
+  assert.deepEqual(replayed.map((m) => m.content), [
+    "what is entropy", "Disorder. Now explain it back to me.",
+    "like a messy room?", "Close — say what the room has more of.",
+  ]);
+});
+
+test("a question nothing came back for at all is not replayed either", () => {
+  // /voice-tutor appends the student's turn before the request and appends no
+  // reply when the request throws. One blip left that question in the array for
+  // the rest of the session, and every later turn arrived as two `user`
+  // messages in a row.
+  const replayed = recentHistory([
+    asked("what is entropy"), said("Disorder."),
+    asked("and enthalpy?"),
+  ]);
+  assert.deepEqual(replayed.map((m) => m.content), ["what is entropy", "Disorder."]);
+});
+
+test("a reply that ran out of room is still the tutor's own words", () => {
+  // `truncated` is a fact about the bubble, not a failure: the model wrote it,
+  // it is most of an explanation, and the next turn follows from it.
+  const replayed = recentHistory([asked("explain"), { ...said("Disorder is"), truncated: true } as TutorMessage]);
+  assert.deepEqual(replayed, [{ role: "user", content: "explain" }, { role: "assistant", content: "Disorder is" }]);
+});
+
+test("whatever it replays alternates, starting with the student", () => {
+  // The property the two rules above are for, over every arrangement of every
+  // length: the API is sent one side of a conversation at a time. Roles vary
+  // too, not just which bubbles failed — what keeps a run of them from going up
+  // is this function, and a fixture that alternates by construction would be
+  // asserting the screens' good manners instead. They already lapse: the voice
+  // tutor's throw path appends nothing after the student's turn.
+  const kinds = [
+    (i: number) => asked(`q${i}`),
+    (i: number) => said(`a${i}`),
+    (i: number) => ours(`x${i}`),
+  ];
+  for (let n = 0; n < 3 ** 6; n++) {
+    const conversation = Array.from({ length: 6 }, (_, i) => kinds[Math.floor(n / 3 ** i) % 3](i));
+    const replayed = recentHistory(conversation);
+    assert.equal(replayed.length % 2, 0, `${n}: half an exchange`);
+    replayed.forEach((m, i) => {
+      assert.equal(m.role, i % 2 === 0 ? "user" : "assistant", `${n}: turn ${i}`);
+    });
+    for (const m of replayed) assert.doesNotMatch(m.content, /^x/, `${n}: replayed our own sentence`);
+  }
+});
+
+test("the window is even, because what it counts are pairs", () => {
+  // An odd one would cut the oldest exchange in half at the front, which is the
+  // leading-assistant turn this used to trim by hand.
+  assert.equal(TUTOR_HISTORY_TURNS % 2, 0, `a window of ${TUTOR_HISTORY_TURNS}`);
+});
+
 /** Every file the app is built from, comments gone. */
 const CODE = sources().map(([file, source]) => [file, withoutComments(source)] as const);
+
+test("both tutors say which bubbles are theirs rather than the model's", () => {
+  // The marker is the only thing that can tell them apart — an error string is
+  // a string. A screen that stops setting it goes back to teaching the model
+  // its own error messages, and nothing else would say so.
+  for (const [file] of CODE.filter(([, code]) => code.includes('"/api/chat"'))) {
+    const code = withoutComments(src(file));
+    const at = code.indexOf('role: "assistant"');
+    assert.ok(at > 0, `${file} never writes the tutor's turn down`);
+    const append = code.slice(at, code.indexOf("]", at));
+    // Conditionally, or it marks the model's answers as ours too and the tutor
+    // remembers nothing at all.
+    assert.match(append, /\.\.\.\(failed && \{ failed: true/, `${file} keeps its own error text in the tutor's memory`);
+    // And the condition is the absence of an answer. Both screens write their
+    // fallback sentence and the model's reply into the same variable — by the
+    // time it reaches the bubble the two are one string, and a marker set from
+    // anything else is set from something that cannot tell them apart.
+    const before = code.slice(0, at);
+    assert.match(before, /failed = !/, `${file} decides nothing about whose sentence this is`);
+    assert.doesNotMatch(before, /failed = false/, `${file} calls a reply the tutor's without looking`);
+  }
+});
 
 test("every screen that talks to the tutor sends what it has already said", () => {
   // The regression this file exists for. One of the two callers sent `history`

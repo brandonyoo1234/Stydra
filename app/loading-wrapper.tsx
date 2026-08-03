@@ -445,6 +445,12 @@ function useAITutor() {
     // when the response carries an error instead of a reply (a 429, say).
     let reply = "";
     let truncated = false;
+    // Ours until the model's own words replace it. Every way out of this block
+    // that isn't an answer is a sentence this app wrote — a timeout, a rate
+    // limit, a dropped connection — and it goes in the transcript so the tutor
+    // doesn't just go quiet. What it must not do is come back on the next turn
+    // as something the tutor said. See lib/tutor-history.ts.
+    let failed = true;
     try {
       // The library as the read left it. See `packsRef`: reading `packs` here
       // sends whatever had arrived by the time the student pressed send,
@@ -464,9 +470,9 @@ function useAITutor() {
         body: JSON.stringify({ message: text, packs: trimPacksForTutor(library, turnQuery(text, history)), history, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
-      reply = r.ok
-        ? apiTextOr(r.data.reply, t("tutor.failed"))
-        : apiErrorMessage(r, t, "tutor.failed");
+      const answer = r.ok ? apiTextOr(r.data.reply, "") : "";
+      failed = !answer;
+      reply = answer || (r.ok ? t("tutor.failed") : apiErrorMessage(r, t, "tutor.failed"));
       // Only when there is a reply to be short of: an error message in the
       // bubble is a whole message, whatever the response that carried it said.
       truncated = (r.ok && r.data.truncated) || false;
@@ -479,7 +485,12 @@ function useAITutor() {
     } finally {
       setLoading(false);
     }
-    setMessages((prev) => [...prev, { role: "assistant", content: reply, ...(truncated && { truncated: true as const }) }]);
+    setMessages((prev) => [...prev, {
+      role: "assistant",
+      content: reply,
+      ...(truncated && { truncated: true as const }),
+      ...(failed && { failed: true as const }),
+    }]);
     speak(reply);
   }
 

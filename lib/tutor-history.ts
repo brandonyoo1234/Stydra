@@ -8,14 +8,32 @@
  * the last one.
  */
 
-/** A turn, in the shape /api/chat forwards to the model. */
-export type TutorMessage = { role: "user" | "assistant"; content: string };
+/**
+ * A turn, as the screen holding the conversation holds it.
+ *
+ * Wider than the turn `/api/chat` forwards, which is `role` and `content` and
+ * nothing else — see `recentHistory`, which is what narrows one to the other.
+ */
+export type TutorMessage = {
+  role: "user" | "assistant";
+  content: string;
+  /**
+   * This bubble is ours, not the model's: a dropped connection, a timeout, a
+   * rate limit, an empty answer. It is on screen because a tutor that goes
+   * quiet is worse than one that says why — and it is marked because the next
+   * turn must not replay it as something the tutor said. See `recentHistory`.
+   */
+  failed?: true;
+};
 
 /**
  * Turns to replay as context. Twelve is six exchanges — enough to hold a
  * thread, and bounded so a long session doesn't grow the prompt without end.
  * The route accepts `MAX_HISTORY_TURNS` (20); staying under it means the cap
  * is ours to tune without a server change.
+ *
+ * Even, and `recentHistory` counts on it: what it replays are exchanges, and an
+ * odd window would cut the last one in half at the front.
  */
 export const TUTOR_HISTORY_TURNS = 12;
 
@@ -29,18 +47,47 @@ export const TUTOR_HISTORY_TURNS = 12;
  * no idea what question it had asked. The single most valuable thing the tutor
  * does was the thing least able to work.
  *
- * Trimmed from a leading assistant turn because the API requires the first
- * message to be the user's, and a window taken from the end lands mid-exchange
- * half the time.
+ * Complete exchanges only, and that is the rule the rest of this follows from.
+ * A transcript is not a conversation: both screens put their own failures in it,
+ * because a tutor that goes silent is indistinguishable from one still thinking.
+ * Those bubbles were replayed as the model's own words, so the turn after a
+ * dropped connection told the model it had said "something went wrong, try
+ * again" — and the Feynman loop, whose every answer ends in a question, was
+ * handed a turn that ends in nothing to answer. The rate-limit sentence is
+ * worse: the model reads its own refusal and plays along with it.
  *
- * `role` and `content` and nothing else: the voice tutor's own turns carry a
- * `hidden` flag so its kickoff prompt stays out of the transcript, and the
- * Anthropic API rejects a message object with a field it doesn't know. Picking
- * the two fields here rather than trusting the caller's object is what keeps
- * that a rendering concern instead of a 400 from the model.
+ * A question is worth replaying because of the answer that followed it, so a
+ * question nothing came back for goes too. That is not tidiness — /voice-tutor
+ * appends the student's turn before the request and appends no reply when the
+ * request throws, so one blip left an unanswered question in the array for the
+ * rest of the session, and every later turn arrived as two `user` messages in a
+ * row.
+ *
+ * It also decides where the window starts, which used to be its own rule: the
+ * API requires the first message to be the user's, and a tail of a fixed length
+ * lands mid-exchange half the time. Exchanges are pairs, so a tail of them
+ * cannot.
+ *
+ * `role` and `content` and nothing else: `failed` is this module's, the voice
+ * tutor's turns carry a `hidden` flag so its kickoff prompt stays out of the
+ * transcript, and the Anthropic API rejects a message object with a field it
+ * doesn't know. Picking the two fields here rather than trusting the caller's
+ * object is what keeps all of that a rendering concern instead of a 400 from
+ * the model.
  */
 export function recentHistory(messages: readonly TutorMessage[]): TutorMessage[] {
-  const tail = messages.slice(-TUTOR_HISTORY_TURNS);
-  const trimmed = tail[0]?.role === "assistant" ? tail.slice(1) : tail;
-  return trimmed.map(({ role, content }) => ({ role, content }));
+  const exchanges: TutorMessage[] = [];
+  for (let i = 0; i < messages.length; i++) {
+    const question = messages[i];
+    const answer = messages[i + 1];
+    if (question.role !== "user") continue;
+    if (answer?.role !== "assistant" || answer.failed) continue;
+    exchanges.push(question, answer);
+    i++;
+  }
+  // An even window over an even list, so the tail is still whole exchanges and
+  // still starts on the student.
+  return exchanges
+    .slice(-TUTOR_HISTORY_TURNS)
+    .map(({ role, content }) => ({ role, content }));
 }
