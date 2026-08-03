@@ -1,12 +1,17 @@
 /**
  * How many cards a pack has, without downloading the cards.
  *
- * Four reads in this app want a number and nothing else: the leaderboard's
- * tally, the dashboard's shared-pack cards, /knowledge's subject list and the
- * quiz picker. None of them renders a question or an answer. All four asked
- * PostgREST for the `flashcards` column anyway, because a jsonb array has no
- * length you can select — so every one of them fetched, transferred and parsed
- * every card of every pack to call `.length` on the result.
+ * Some reads in this app want a number and nothing else — the leaderboard's
+ * tally, the dashboard's shared-pack cards, /knowledge's subject list, the quiz
+ * picker, and the invite link a stranger opens. None of them renders a question
+ * or an answer. Every one of them asked PostgREST for the `flashcards` column
+ * anyway, because a jsonb array has no length you can select — so every one of
+ * them fetched, transferred and parsed every card of every pack to call
+ * `.length` on the result.
+ *
+ * How many there are is not written down here on purpose. It was, and it went
+ * out of date the first time a fifth one appeared; the list that is checked is
+ * the one tests/pack-counts.test.ts derives from the tree.
  *
  * The expensive one is the leaderboard. It runs on the service role over every
  * friend of whoever is looking, and `PackRow` in lib/leaderboard.ts has said
@@ -21,8 +26,8 @@
  *
  * The awkward part is the in-between. That migration is a file somebody pastes
  * into a SQL editor, and the app has to be correct on both sides of the moment
- * they do — before it, `select("card_count")` is an error that would empty four
- * screens. So `readCounted` asks for the new column, recognises the specific
+ * they do — before it, `select("card_count")` is an error that would empty
+ * every one of those screens. So `readCounted` asks for the new column, recognises the specific
  * error that means it isn't there yet, remembers the answer, and re-reads the
  * old way. One wasted round trip per process, once, and none after the
  * migration lands. `cardCount` then reads whichever of the two columns actually

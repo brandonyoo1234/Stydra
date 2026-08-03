@@ -1,12 +1,19 @@
 /**
  * Counting a pack's cards without fetching them.
  *
- * Four screens print a number off a pack row and nothing else, and until now
- * all four asked PostgREST for the `flashcards` column to get it — because a
+ * Several reads print a number off a pack row and nothing else, and every one
+ * of them asked PostgREST for the `flashcards` column to get it — because a
  * jsonb array has no length you can select. The leaderboard is the one that
- * matters: it runs on the service role over every friend of whoever is looking,
- * and `PackRow` in lib/leaderboard.ts has said "Never the cards themselves"
- * since it was written while the request underneath it fetched exactly them.
+ * matters most: it runs on the service role over every friend of whoever is
+ * looking, and `PackRow` in lib/leaderboard.ts has said "Never the cards
+ * themselves" since it was written while the request underneath it fetched
+ * exactly them.
+ *
+ * How many there are is not a number written down anywhere, here or in
+ * lib/pack-counts.ts. It was four, then five, and each time the count moved the
+ * prose in three files went stale together. The last section of this file scans
+ * the tree for the reads that still ask for the cards instead, and makes each
+ * one say why — a list that cannot go stale, because it is measured.
  *
  * db/pack-card-count.sql adds the column that makes that honest. The awkward
  * part is that a migration is a file somebody pastes into a SQL editor, so the
@@ -235,6 +242,7 @@ function countedReads(): string[] {
 
 test("the reads that want a number and nothing else all go through the wrapper", () => {
   assert.deepEqual(countedReads(), [
+    "app/api/invite/[token]/route.ts",
     "app/api/leaderboard/route.ts",
     "app/dashboard/page.tsx",
     "app/deepdive/page.tsx",
@@ -251,8 +259,12 @@ test("every one of them puts the column it was handed into the request", () => {
   // every database until somebody pastes the file, including production.
   for (const rel of countedReads()) {
     const code = withoutComments(src(rel));
+    // `${column}` or `${SOMETHING(column)}`: the invite route picks its list by
+    // verb and calls it with the name, so the interpolation there is a call and
+    // not the bare identifier. What has to be true is that the name reaches the
+    // select — spelling it into the template by hand is what this catches.
     assert.match(
-      code, /\.select\(`[^`]*\$\{column\}[^`]*`\)/,
+      code, /\.select\(`[^`]*\$\{[^}]*\bcolumn\b[^}]*\}[^`]*`\)/,
       `${rel} calls readCounted without interpolating the column it was given`,
     );
     assert.doesNotMatch(
@@ -281,6 +293,170 @@ test("the screens that count cards don't also ask for them", () => {
       `${rel} shows a card count and is downloading the cards to get it`,
     );
   }
+});
+
+// ── and the reads that still ask for the cards ──────────────────────────────
+
+/**
+ * A PostgREST column list, or null for a string that only looks like one.
+ *
+ * The list is what a read is: `"id, title, flashcards"` names three columns and
+ * `"flashcards"` names one, but so does the word "flashcards" in a page title,
+ * an error label and a type argument. Every part has to parse as a column name
+ * — lowercase, no spaces — or an interpolation, which is how the count column's
+ * name reaches a select. A parenthesis is an embedded table and separates parts
+ * like a comma does, so `packs(title, card_count)` is read as a list too.
+ *
+ * The alternative was a list of files to skip, which is a list that goes stale
+ * the moment somebody writes the fifth `checkCards(cards, …, "flashcards")`.
+ */
+function columnList(text: string): string[] | null {
+  // Interpolations are set aside first, because one can hold parentheses of its
+  // own — the invite route's select is `packs(${PACK_COLUMNS[need](column)})` —
+  // and the paren-splitting below would tear that in half, fail to parse the
+  // halves, and quietly declare the whole string not a column list. Which is
+  // the read this section exists to be able to see.
+  const holes: string[] = [];
+  const flat = text.replace(/\$\{[^{}]*\}/g, (hole) => `$${holes.push(hole) - 1}$`);
+  const parts = flat.replace(/[()]/g, ",").split(",").map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  if (!parts.every((p) => /^(?:[a-z][a-z0-9_]*|\$\d+\$)$/.test(p))) return null;
+  return parts.map((p) => (/^\$\d+\$$/.test(p) ? holes[Number(p.slice(1, -1))] : p));
+}
+
+/** Quoted strings and template literals, which is where a column list lives. */
+const LITERAL = /`(?:[^`\\]|\\.)*`|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g;
+
+/**
+ * Every place in app/ and lib/ that asks a pack row for its cards, by file.
+ *
+ * Two rules, because one of them alone misses a real read. A list of two or
+ * more columns is taken wherever it appears, not only next to `.select(`: the
+ * invite route named its columns in a module constant and interpolated the
+ * constant into the select, which a scan anchored on `.select(` cannot see —
+ * and that read was on the service role, for a stranger holding a link. A
+ * one-word list is only taken as a read when it is the argument of `.select(`,
+ * because on its own `"flashcards"` is as likely to be a label as a column.
+ */
+function cardReads(): Record<string, number> {
+  const found: Record<string, number> = {};
+  const files = sources();
+  assert.ok(files.length > 100, `only ${files.length} source files — the walk is not walking`);
+  for (const [rel, raw] of files) {
+    if (!/^(app|lib)\//.test(rel)) continue;
+    const code = withoutComments(raw);
+    for (const m of code.matchAll(LITERAL)) {
+      const parts = columnList(m[0].slice(1, -1));
+      if (!parts?.includes(CARDS_COLUMN)) continue;
+      const selected = /\.select\(\s*$/.test(code.slice(Math.max(0, m.index - 40), m.index));
+      if (parts.length < 2 && !selected) continue;
+      found[rel] = (found[rel] ?? 0) + 1;
+    }
+  }
+  return found;
+}
+
+/**
+ * Why each of them is allowed to, and how many times.
+ *
+ * Downloading a pack's cards is the right thing to do when the cards are what
+ * the screen is for. It is the wrong thing to do to produce an integer, and the
+ * two are indistinguishable at the read — which is why the reason is written
+ * down here rather than inferred. `reads` is part of it: a second read added to
+ * a file that already has a justified one is a new decision, and it should not
+ * inherit the old one's excuse by being in the same file.
+ */
+const WANTS_THE_CARDS: Record<string, { reads: number; why: string }> = {
+  "app/loading-wrapper.tsx": { reads: 1, why: "the tutor answers out of the student's own cards" },
+  "app/signed-in-home.tsx": { reads: 1, why: "the review queue is built from card text" },
+  "app/dashboard/page.tsx": { reads: 1, why: "readiness counts cards, and the queue needs them" },
+  "app/profile/page.tsx": { reads: 1, why: "a rating is only real if the card it names exists" },
+  "app/review/page.tsx": { reads: 1, why: "this screen is the cards" },
+  "app/weak-spots/page.tsx": { reads: 1, why: "a weak spot is a card, shown with both its sides" },
+  "app/pack/[id]/page.tsx": { reads: 1, why: "the study screen renders every one of them" },
+  "app/quiz/[id]/page.tsx": { reads: 1, why: "the questions are made from the cards" },
+  "lib/account-export.ts": { reads: 2, why: "the export is the student's cards; the type and the value" },
+  "lib/pack-content.ts": { reads: 2, why: "what the model is given to write from" },
+  "lib/shared-pack.ts": { reads: 1, why: "a shared link opens onto the cards" },
+};
+
+test("a column list is told apart from a sentence with the same word in it", () => {
+  // The parser above is the whole population, so what it calls a list decides
+  // what gets audited. "flashcards" is also a route segment, a dictionary key,
+  // a page title and an argument that labels an error — forty-odd strings in
+  // this tree contain the word and thirteen of them are reads.
+  assert.deepEqual(columnList("id, title, flashcards"), ["id", "title", "flashcards"]);
+  assert.deepEqual(columnList("flashcards"), ["flashcards"]);
+  // An embedded table: PostgREST spells a join as `table(col, col)`, and those
+  // are columns of a read like any other — the invite route's pack arrives
+  // through exactly this shape.
+  assert.deepEqual(columnList("packs(title, flashcards)"), ["packs", "title", "flashcards"]);
+  // A name handed in rather than written down, which is how the count column
+  // reaches a select before anyone knows which of the two it will be.
+  assert.deepEqual(columnList("title, ${column}, user_id"), ["title", "${column}", "user_id"]);
+  // And one holding parentheses, which is the shape the invite route's select
+  // is actually written in. Splitting on those before the hole is set aside
+  // makes that list unparseable, and an unparseable list is never audited.
+  assert.deepEqual(
+    columnList("pack_id, packs(${PACK_COLUMNS[need](column)}, flashcards)"),
+    ["pack_id", "packs", "${PACK_COLUMNS[need](column)}", "flashcards"],
+  );
+
+  // Whitespace around a part is a select someone wrote with a space in it, not
+  // a sentence — `.select("id, title ")` is a real read and reads the same.
+  assert.deepEqual(columnList(" flashcards "), ["flashcards"]);
+
+  for (const notAList of [
+    "Flashcards from your notes", "/pdf-to-flashcards", "landing.preview.flashcards",
+    "flash cards", "", "  ", "Flashcards", "flashcards[]", "row.flashcards",
+  ]) {
+    assert.equal(columnList(notAList), null, `${JSON.stringify(notAList)} parsed as a column list`);
+  }
+});
+
+test("every read of the whole card array is a read that needs the whole card array", () => {
+  // The failure this catches has no symptom. A screen that counts cards by
+  // fetching them is correct, and stays correct, and costs a megabyte of other
+  // people's flashcards per page view to print a number nobody notices came
+  // from anywhere. It is only visible as a line of source, so it is checked as
+  // one — and the fix is `readCounted`, which is the rest of this file.
+  const found = cardReads();
+  assert.ok(
+    Object.keys(found).length > 5,
+    `only ${Object.keys(found).length} files read the cards — the scan stopped seeing them`,
+  );
+
+  for (const [rel, reads] of Object.entries(found)) {
+    const justified = WANTS_THE_CARDS[rel];
+    assert.ok(
+      justified,
+      `${rel} downloads every card of every pack it reads. If it renders them, say so here. ` +
+      `If it wants a number, lib/pack-counts.ts is how to get one without them.`,
+    );
+    assert.equal(
+      reads, justified.reads,
+      `${rel} reads the cards ${reads}× and is justified for ${justified.reads}: ${justified.why}`,
+    );
+  }
+
+  // The other direction. An entry left behind after its read is gone is an
+  // excuse waiting for the next read to be written under it.
+  for (const rel of Object.keys(WANTS_THE_CARDS)) {
+    assert.ok(rel in found, `${rel} no longer reads the cards — delete its entry`);
+  }
+});
+
+test("the invite a stranger opens is a door, not a copy of what's behind it", () => {
+  // The route's own docblock has said that since it was written, about what it
+  // sends back, while what it fetched was the pack. On the service role: RLS is
+  // off for it, so the size of that read is whatever the pack is, for a request
+  // made by someone who has not joined anything yet and may never.
+  const code = withoutComments(src("app/api/invite/[token]/route.ts"));
+  assert.doesNotMatch(
+    code, new RegExp(`\\b${CARDS_COLUMN}\\b`),
+    "the invite route names the card column again",
+  );
+  assert.match(code, /cardCount\(/, "the count it prints is being arrived at some other way");
 });
 
 // ── and the migration that makes the first branch worth taking ──────────────

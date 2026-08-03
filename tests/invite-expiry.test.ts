@@ -99,13 +99,25 @@ test("a stored epoch is a time, not the year 1736", () => {
 /** The route file, once, for the source-derived half. */
 const ROUTE = "app/api/invite/[token]/route.ts";
 
-/** The `mode: "col, col"` map the route selects with, read off the source. */
+/**
+ * The slot the count column is interpolated into, as it is spelled in the list.
+ *
+ * `card_count` is not written into either list: the name is handed in, because
+ * lib/pack-counts.ts has to be able to hand in `flashcards` instead on a
+ * database where db/pack-card-count.sql has not been run. So what the source
+ * says is a hole, and this is the hole.
+ */
+const COUNT_SLOT = "${column}";
+
+/** The `mode: (column) => "col, col"` map the route selects with, off the source. */
 function packColumns(code: string): Record<string, string[]> {
-  const at = code.indexOf("const PACK_COLUMNS = {");
+  const at = code.indexOf("const PACK_COLUMNS");
   assert.ok(at >= 0, "the route stopped naming its column lists");
-  const body = code.slice(at, code.indexOf("} as const;", at));
+  const body = code.slice(at, code.indexOf("\n};", at));
   const out: Record<string, string[]> = {};
-  for (const m of body.matchAll(/^\s*(\w+):\s*"([^"]*)",$/gm)) {
+  // Each entry is a function of the count column's name, so the list is behind
+  // an arrow — including the one that ignores the argument it is given.
+  for (const m of body.matchAll(/^\s*(\w+):\s*\([^)]*\)\s*=>\s*[`"]([^`"]*)[`"],$/gm)) {
     out[m[1]] = m[2].split(",").map((c) => c.trim()).filter(Boolean);
   }
   return out;
@@ -143,14 +155,24 @@ test("what each verb asks the pack for is what that verb reads off it", () => {
     checked += asked.length;
 
     // Set-equal, both directions, because both directions are a bug and only
-    // one of them is visible. A column asked for and not read is `flashcards`:
-    // an entire pack of cards fetched and parsed to be discarded, on the click
-    // that redeems the invite. A column read and not asked for is `undefined`
-    // rendered as a title or counted as zero cards — no error, no log, just a
-    // screen quietly saying something untrue.
+    // one of them is visible. A column asked for and not read is a field
+    // fetched and parsed to be discarded, on a request made with the service
+    // role for a stranger holding a link. A column read and not asked for is
+    // `undefined` rendered as a title — no error, no log, just a screen quietly
+    // saying something untrue.
+    //
+    // The count is excluded from that comparison and checked on its own line,
+    // because it is the one column nothing reads as a field: which of the two
+    // names came back is not knowable here, so `cardCount` is what reads it.
+    // Asking for it and not calling that is the old bug in a new spelling.
+    const named = asked.filter((c) => c !== COUNT_SLOT);
     assert.deepEqual(
-      [...new Set(asked)].sort(), [...new Set(read)].sort(),
-      `${verb} selects ${asked.join(", ")} and reads ${[...new Set(read)].join(", ")}`,
+      [...new Set(named)].sort(), [...new Set(read)].sort(),
+      `${verb} selects ${named.join(", ")} and reads ${[...new Set(read)].join(", ")}`,
+    );
+    assert.equal(
+      /\bcardCount\(\s*\w+\.pack\s*\)/.test(body), asked.includes(COUNT_SLOT),
+      `${verb} asks for the count and doesn't count with it, or counts without asking`,
     );
   }
   assert.ok(checked >= 4, `only ${checked} columns were checked, so this proves nothing`);

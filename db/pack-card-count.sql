@@ -1,10 +1,10 @@
 -- A card count that doesn't cost the cards. Safe to run more than once.
 -- Reversible: alter table public.packs drop column card_count;
 --
--- Four reads in the app want one number off a pack row — how many cards it
+-- Several reads in the app want one number off a pack row — how many cards it
 -- has — and there is no way to ask PostgREST for the length of a jsonb array,
--- so all four asked for the array. The whole array. Every question and every
--- answer of every pack, parsed in a browser, to render "24 cards".
+-- so every one of them asked for the array. The whole array. Every question and
+-- every answer of every pack, parsed in a browser, to render "24 cards".
 --
 -- The one that is not merely wasteful is app/api/leaderboard/route.ts. It runs
 -- on the service role, across every friend of whoever is looking, and its own

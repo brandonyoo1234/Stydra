@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { displayText } from "@/lib/model-json";
-import { storedCardCount } from "@/lib/pack-shape";
+import { cardCount, readCounted, type CountColumn, type CountedPack } from "@/lib/pack-counts";
 import { deadlinePassed } from "@/lib/dates";
 
 /**
@@ -46,22 +46,29 @@ async function readViewer(req: Request, db: SupabaseClient): Promise<string | nu
 /**
  * The pack columns each verb needs, and nothing past them.
  *
- * `flashcards` is the whole card array — every question and every answer in the
- * pack, as jsonb. GET has to have it, because the card count it prints is only
- * derivable by counting the cards until `packs` grows a column holding the
- * number. POST wants one fact off the pack: whether the person joining already
- * owns it. It was reading the array too, and throwing it away — on the Join
- * click, which is the one request in this route that a real invite always
- * makes, and the one whose pack is by definition somebody's full set of cards.
+ * Neither verb renders a card, and until now both read every one of them. POST
+ * wants a single fact — whether the person joining already owns the pack — and
+ * was fetching the array to throw it away, on the Join click, whose pack is by
+ * definition somebody's full set of cards. GET prints a count, and arrived at
+ * it by fetching the array and calling `.length`: on the service role, for a
+ * stranger holding a link, because a jsonb array has no length PostgREST can be
+ * asked for. The docblock above says an invite is a door and not a copy of
+ * what's behind it. That was true of what went back and not of what came in.
+ *
+ * `packs.card_count` is that length as a column — see lib/pack-counts.ts, which
+ * asks for it and falls back to the array until db/pack-card-count.sql has been
+ * run, so this is the same number on both sides of that migration. The count is
+ * a parameter rather than a name here because the fallback has to be able to
+ * change it: the render list is the same list either way apart from that word.
  */
-const PACK_COLUMNS = {
-  render: "title, flashcards, user_id",
-  join: "user_id",
-} as const;
+const PACK_COLUMNS: Record<"render" | "join", (column: CountColumn) => string> = {
+  render: (column) => `title, ${column}, user_id`,
+  join: () => "user_id",
+};
 
 /** What each column list actually hands back, so a narrower read can't be read wide. */
 type EmbeddedPack = {
-  render: { title?: unknown; flashcards?: unknown; user_id?: string };
+  render: { title?: unknown; user_id?: string } & CountedPack;
   join: { user_id?: string };
 };
 
@@ -87,11 +94,19 @@ async function loadInvite<K extends keyof typeof PACK_COLUMNS>(
   // field on `data` goes away. The embedded pack is `unknown` either way: what
   // comes back depends on which list was asked for, which is what `EmbeddedPack`
   // below is for.
-  const { data, error } = await db
+  //
+  // Through `readCounted`, which is what makes the count column safe to name
+  // before the migration that adds it: a column PostgREST hasn't got answers
+  // 42703, and without this that error would arrive here as `!data` and turn
+  // every invite link in the project into a dead one. Verified against the live
+  // project — the embedded form reports it too, as `packs_1.card_count does not
+  // exist`. The join path ignores the column it is handed, so it is one query
+  // either way and there is no branch to keep in step.
+  const { data, error } = await readCounted((column) => db
     .from("pack_invites")
-    .select(`pack_id, expires_at, packs(${PACK_COLUMNS[need]})`)
+    .select(`pack_id, expires_at, packs(${PACK_COLUMNS[need](column)})`)
     .eq("token", token)
-    .single<{ pack_id: number; expires_at: unknown; packs: unknown }>();
+    .single<{ pack_id: number; expires_at: unknown; packs: unknown }>());
   if (error || !data) return { failure: notFound() };
 
   // PostgREST returns an embedded row as an object or a one-element array
@@ -142,8 +157,8 @@ export async function GET(
   return NextResponse.json({
     packId: invite.packId,
     title: displayText(invite.pack.title) ?? "",
-    // The count, not the cards.
-    cardCount: storedCardCount(invite.pack.flashcards),
+    // The count, not the cards — and now the count without them.
+    cardCount: cardCount(invite.pack),
     isOwner,
     alreadyMember,
   });
