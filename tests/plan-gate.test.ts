@@ -85,8 +85,10 @@ test("a free account is refused a Pro feature", async () => {
   assert.equal(res?.status, 403);
   const body = await res!.json();
   assert.equal(body.code, "pro_required");
-  assert.equal(body.vars.feature, "tutor");
   assert.ok(typeof body.error === "string" && body.error.length > 10);
+  // And nothing to interpolate. "tutor" is the word this file indexes a table
+  // with; the sentence a student reads names the plan, not the endpoint.
+  assert.equal(body.vars, undefined);
 });
 
 test("the plan is read as the caller, scoped to their own row", async () => {
@@ -116,6 +118,7 @@ test("a Max-only feature is refused to Pro, not just to free", async () => {
   assert.equal(res?.status, 403);
   const body = await res!.json();
   assert.equal(body.code, "max_required");
+  assert.equal(body.vars, undefined);
   assert.match(body.error, /Max/);
   assert.doesNotMatch(body.error, /Pro/, "telling a Pro subscriber to upgrade to Pro helps nobody");
 

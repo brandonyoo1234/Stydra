@@ -291,7 +291,12 @@ function UploadForm() {
     const chosen = docs.length > 0 ? [docs[0]] : images;
     const tooBig = overUploadLimit(chosen, locale);
     if (tooBig) {
-      setError(t(docs.length > 0 ? "uploads.tooBig" : "uploads.photosTooBig", tooBig));
+      // Spelled out rather than handed over whole: both sentences have a
+      // {size} and a {limit} in them, and this is the line that has to fill
+      // them. Passing the object means the next person to read either sentence
+      // has to open another file to find out whether it will.
+      setError(t(docs.length > 0 ? "uploads.tooBig" : "uploads.photosTooBig",
+        { size: tooBig.size, limit: tooBig.limit }));
       return;
     }
 

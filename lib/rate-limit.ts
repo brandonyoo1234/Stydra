@@ -487,10 +487,17 @@ export async function enforcePlanFeature(
   // The UI blocks these before a request is made, so this response is only
   // ever read by a stale client or a direct caller — but it still has to name
   // the right plan. "That's a Pro feature" is no help to a Pro subscriber.
+  //
+  // And no `vars`. `feature` is "tutor" | "deepdive" | "podcast" — the word
+  // this file indexes a table with, not a word for a student — and neither
+  // sentence has a hole to put it in. Sending it anyway wrote it into the
+  // SENT_VARS table as a value the sentence may use, which is an invitation:
+  // the first translator to accept it ships an English identifier into ten
+  // languages, and every check passes, because it really was sent.
   return NextResponse.json(
     required === "max"
-      ? { error: "That's a Max feature. Upgrade to unlock it.", code: "max_required", vars: { feature } }
-      : { error: "That's a Pro feature. Upgrade to unlock it.", code: "pro_required", vars: { feature } },
+      ? { error: "That's a Max feature. Upgrade to unlock it.", code: "max_required" }
+      : { error: "That's a Pro feature. Upgrade to unlock it.", code: "pro_required" },
     { status: 403 }
   );
 }

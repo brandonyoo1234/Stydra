@@ -356,14 +356,20 @@ test("the dashboard's hero line says what the home screen says", () => {
  * dictionaries, and writing it down is the only way a translation that reaches
  * for a value the route never sends becomes a test failure instead of a
  * literal "{quota}" in front of a student.
+ *
+ * Read in both directions by the two tests below, because a contract only
+ * checked one way is a list of permissions. An entry no sentence uses reads to
+ * whoever writes the next translation as a value they may have — and the ten
+ * dictionaries are the one place in this app where the person adding a line has
+ * nothing but this table to go on.
  */
 const SENT_VARS: Record<string, string[]> = {
   quota_packs_free: ["quota"],
   quota_solve_free: ["quota"],
   quota_solve_plan: ["quota"],
   quota_podcast: ["quota"],
-  pro_required: ["feature"],
-  max_required: ["feature"],
+  pro_required: [],
+  max_required: [],
   rate_burst: [],
   rate_month: [],
   file_too_large: ["name", "limit"],
@@ -449,4 +455,23 @@ test("every error code resolves in every locale, using only vars its route sends
     }
   }
   assert.deepEqual(problems, []);
+});
+
+test("and every var a route sends has a hole waiting for it", () => {
+  // The other direction, which is the one that goes wrong quietly. Above, a
+  // sentence reaching for a value nobody sends shows up as literal braces on
+  // screen the first time anyone triggers it. A value sent for a sentence with
+  // no hole shows up as nothing at all: it sits in the table above looking like
+  // an offer, and the cost lands on a translator months later.
+  //
+  // English only, deliberately — the parity test has already made every locale
+  // carry exactly en's placeholders for a given key, so the other nine would
+  // report the same line ten times.
+  const map = codeKeys();
+  const unused = Object.entries(map).flatMap(([code, key]) => {
+    const value = lookup(en, key);
+    const holes = typeof value === "string" ? placeholders(value) : [];
+    return SENT_VARS[code].filter((v) => !holes.includes(v)).map((v) => `${code} sends {${v}}, ${key} has no hole for it`);
+  });
+  assert.deepEqual(unused, []);
 });

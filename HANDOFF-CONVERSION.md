@@ -8,7 +8,7 @@ production. `main` is still at `739c9c8 Add Hindi, Chinese and Japanese`, which
 is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (2,428 tests), and
+`npx eslint app components lib tests` clean, `npm test` green (2,435 tests), and
 `npm run build` compiling all 55 static pages.
 
 ## Do these in this order
@@ -611,7 +611,7 @@ Roughly, and in the order they landed:
   treatment server-side, where three providers ran in sequence with no timeout
   between them: the first one to go quiet meant the other two never got a turn.
 
-There is a test suite now (2,428 tests, `npm test`) where there wasn't one.
+There is a test suite now (2,435 tests, `npm test`) where there wasn't one.
 
 ---
 
