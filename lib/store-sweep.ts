@@ -22,8 +22,37 @@
  * bytes are worth. This walks it once per visit to the screen that owns the
  * prefix, over the twenty-odd keys one origin holds, while that screen is
  * already waiting on two network round-trips.
+ *
+ * `forgetAccount` below is the other end of the same problem: not a key this
+ * student is finished with, but every key an account that has been deleted left
+ * behind.
  */
 import { SCOPE } from "@/lib/user-scope";
+
+/**
+ * Take every key `matches` says to take.
+ *
+ * The walk both callers share, and the reason it is worth having one: a store
+ * is indexed, and removing an entry shifts every later index down by one. The
+ * loop that deletes as it goes therefore skips the key after each one it took,
+ * clears half of what it was asked for, and reports itself finished.
+ *
+ * Silent, because both callers are housekeeping on a screen that is doing
+ * something else. Whatever is left stays until the next visit, which is where
+ * both of them started.
+ */
+function take(matches: (key: string) => boolean): void {
+  const doomed: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key !== null && matches(key)) doomed.push(key);
+    }
+    for (const key of doomed) localStorage.removeItem(key);
+  } catch {
+    // Storage off, or a `matches` that threw on a value it couldn't read.
+  }
+}
 
 /**
  * Remove the keys under `prefix` that this student is finished with.
@@ -49,20 +78,39 @@ export function sweepScoped(
 ): void {
   if (!userId) return;
   const mine = SCOPE + userId;
-  const stale: string[] = [];
-  try {
-    // Collect first, remove after. Removing during the walk shifts every later
-    // index down one, so a loop that deletes as it goes clears every other
-    // match and reports itself done.
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key || !key.startsWith(prefix)) continue;
-      if (!key.includes(SCOPE)) stale.push(key);
-      else if (key.endsWith(mine) && finished(key, localStorage.getItem(key))) stale.push(key);
-    }
-    for (const key of stale) localStorage.removeItem(key);
-  } catch {
-    // Storage off, or a `finished` that threw on something it couldn't read.
-    // Whatever is left stays until the next visit, which is where this started.
-  }
+  take(
+    (key) =>
+      key.startsWith(prefix) &&
+      (!key.includes(SCOPE) ||
+        (key.endsWith(mine) && finished(key, localStorage.getItem(key)))),
+  );
+}
+
+/**
+ * Forget everything this browser is holding for an account that no longer
+ * exists.
+ *
+ * For the one button in this app that cannot be undone. app/api/delete-account
+ * /route.ts takes the rows and the avatar; what it has no reach over is the
+ * copy on the machine, and on the shared school computer lib/user-scope.ts is
+ * written for, that copy is the lecture transcript, the quiz questions with the
+ * student's own answers still against them, the last piece of homework they
+ * photographed, and every day they studied. Nothing was ever going to read
+ * those keys again — the account that names them is gone — and nothing was ever
+ * going to remove them either.
+ *
+ * Every prefix at once, and not one of them named. A key belongs to an account
+ * when it ends with the account, which is the rule lib/user-scope.ts writes
+ * them by; a list here would be a second list, and the module that forgot to
+ * join it is the one holding the transcript.
+ *
+ * The unscoped keys stay. Some belong to the browser rather than to anybody —
+ * the theme, the language — and the rest are from before accounts were in the
+ * key, so they may be the other student's. Deleting those is deleting on a
+ * guess, and this is the one moment there is nothing left to check against.
+ */
+export function forgetAccount(userId: string | null | undefined): void {
+  if (!userId) return;
+  const mine = SCOPE + userId;
+  take((key) => key.endsWith(mine));
 }

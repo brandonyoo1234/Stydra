@@ -12,9 +12,9 @@
  */
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { sweepScoped } from "../lib/store-sweep";
+import { forgetAccount, sweepScoped } from "../lib/store-sweep";
 import { SCOPE, scopedKey } from "../lib/user-scope";
-import { sources } from "./source-scan";
+import { block, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 /** Two students who share a computer. Real UUID shape: hyphens, no "::". */
@@ -34,10 +34,21 @@ const CAROL = `${ALICE}-9`;
 /** Not one of the app's own prefixes: this file is about the walk, not a feature. */
 const PREFIX = "test-thing-";
 
-/** Node has no Web Storage, and `block` is how Safari's private mode is spelled. */
-function installStorage(): { store: Map<string, string>; block: (on: boolean) => void } {
+/**
+ * Node has no Web Storage.
+ *
+ * `block` is how Safari's private mode is spelled, and `hole` is how a second
+ * tab is: the store is shared across every tab on the origin, so an index that
+ * was occupied when the length was read can answer null a moment later.
+ */
+function installStorage(): {
+  store: Map<string, string>;
+  block: (on: boolean) => void;
+  hole: (at: number | null) => void;
+} {
   const store = new Map<string, string>();
   let blocked = false;
+  let gap: number | null = null;
   const check = () => {
     if (blocked) throw new DOMException("blocked", "SecurityError");
   };
@@ -46,14 +57,14 @@ function installStorage(): { store: Map<string, string>; block: (on: boolean) =>
       check();
       return store.size;
     },
-    key: (i: number) => (check(), [...store.keys()][i] ?? null),
+    key: (i: number) => (check(), i === gap ? null : [...store.keys()][i] ?? null),
     getItem: (k: string) => (check(), store.get(k) ?? null),
     setItem: (k: string, v: string) => void (check(), store.set(k, String(v))),
     removeItem: (k: string) => void (check(), store.delete(k)),
     clear: () => store.clear(),
   };
   Object.defineProperty(globalThis, "localStorage", { value: fake, configurable: true });
-  return { store, block: (on) => void (blocked = on) };
+  return { store, block: (on) => void (blocked = on), hole: (at) => void (gap = at) };
 }
 
 let storage = installStorage();
@@ -66,14 +77,43 @@ function keyFor(base: string, userId: string): string {
   return scopedKey(base, userId)!;
 }
 
+/**
+ * Every name the app scopes a key under, read out of the app.
+ *
+ * Written down here instead, it would be the second list `forgetAccount` exists
+ * not to have — and the module that forgot to join it is the one holding the
+ * lecture. So this asks the source: every `scopedKey(NAME, …)` in the tree, and
+ * the string `NAME` was declared as beside it. The one call that resolves to
+ * nothing is `scopedKey`'s own, whose argument is its parameter.
+ */
+function scopedBases(): string[] {
+  const found = new Set<string>();
+  for (const [, source] of sources()) {
+    const s = withoutComments(source);
+    for (const [, name] of s.matchAll(/scopedKey\(\s*([A-Za-z_$][\w$]*)/g)) {
+      const declared = new RegExp(`const ${name} = "([^"]+)"`).exec(s);
+      if (declared) found.add(declared[1]);
+    }
+  }
+  return [...found];
+}
+
 test("one student's sweep never reaches the other students' keys", () => {
   for (const uid of [ALICE, BOB, CAROL]) {
     for (const n of [1, 2, 3]) storage.store.set(keyFor(PREFIX + n, uid), "finished");
   }
   // Everything here is finished with, so the only thing standing between the
   // other six keys and deletion is whose they are.
-  sweepScoped(PREFIX, ALICE, () => true);
+  let asked = 0;
+  sweepScoped(PREFIX, ALICE, () => {
+    asked++;
+    return true;
+  });
 
+  // Counted because the value is handed over with the key, and reading another
+  // account's is the first half of the same bug as deleting it. Whose the key
+  // is has to be settled before anything is read out of it.
+  assert.equal(asked, 3, "read the value out of a key that was not this student's");
   const left = [...storage.store.keys()];
   assert.equal(left.length, 6, "took a key that was not this student's to take");
   assert.ok(
@@ -171,6 +211,100 @@ test("a caller that throws part-way through leaves the store as it was", () => {
   });
   assert.equal(storage.store.size, 3, "removed as it walked, so a throw left the store half swept");
 });
+
+test("a key that vanishes under the walk doesn't take the rest of it down", () => {
+  // The store is shared with every other tab on the origin, and its length is
+  // read on each turn of the loop. A second tab removing something between two
+  // turns leaves `key(i)` answering null for an index that was occupied when
+  // the turn began. The answer to that is the next key — not a throw that
+  // abandons every key after it, on a walk whose whole premise is that nothing
+  // else is ever going to do it.
+  for (const n of [1, 2, 3]) storage.store.set(keyFor(`${PREFIX}${n}`, ALICE), "hers");
+  storage.hole(1);
+  forgetAccount(ALICE);
+  storage.hole(null);
+  assert.equal(storage.store.size, 1, "one missing key and the rest of the walk was abandoned");
+});
+
+// ── The account that isn't there any more ──────────────────────────────────
+
+test("a deleted account leaves nothing of itself on the machine", () => {
+  // The rows and the avatar are app/api/delete-account/route.ts's to take. This
+  // is the half it has no reach over, and on the shared computer it is the half
+  // that matters: the lecture transcript, the quiz questions with the student's
+  // answers still against them, the last piece of homework they photographed.
+  // Nothing was ever going to read those keys again, and nothing was ever going
+  // to remove them.
+  const bases = scopedBases();
+  assert.ok(bases.length >= 7, `only ${bases.length} scoped key names in the app — the scan stopped matching`);
+  for (const base of bases) {
+    storage.store.set(keyFor(base, ALICE), "hers");
+    // Both shapes, because a name is used either as the whole key or as the
+    // start of one per pack, and this must not care which.
+    storage.store.set(keyFor(`${base}42`, ALICE), "hers, about one pack");
+    storage.store.set(keyFor(base, BOB), "his");
+    storage.store.set(keyFor(base, CAROL), "theirs");
+    storage.store.set(base, "from before accounts were in the key");
+  }
+  storage.store.set("stydra-theme", "dark");
+
+  forgetAccount(ALICE);
+
+  const left = [...storage.store.keys()];
+  assert.deepEqual(
+    left.filter((k) => k.endsWith(SCOPE + ALICE)),
+    [],
+    "left one of hers behind",
+  );
+  // The unscoped ones stay: some belong to the browser rather than to anybody,
+  // and the rest are from before accounts were in the key, so they may be his.
+  // This is the one moment there is nothing left to check them against.
+  assert.equal(left.length, bases.length * 3 + 1, "took something that was not hers to take");
+});
+
+test("forgetting an account that isn't there is not a licence to delete", () => {
+  storage.store.set(keyFor("stydra-thing", ALICE), "hers");
+  storage.store.set("stydra-thing", "nobody's");
+  for (const nobody of [null, undefined, ""]) forgetAccount(nobody);
+  assert.equal(storage.store.size, 2);
+});
+
+test("forgetting an account through a store that is off says nothing", () => {
+  storage.store.set(keyFor("stydra-thing", ALICE), "hers");
+  storage.block(true);
+  assert.doesNotThrow(() => forgetAccount(ALICE));
+  storage.block(false);
+  assert.equal(storage.store.size, 1);
+});
+
+test("forgetting an account names not one of the keys it forgets", () => {
+  // The whole of why the test above can be written against the app's own key
+  // names rather than a copy of them. A literal in here is a second list, and
+  // the first thing that happens to a second list is that a module joins the
+  // app without joining it.
+  const s = withoutComments(src("lib/store-sweep.ts"));
+  const declared = s.indexOf("export function forgetAccount");
+  assert.ok(declared > 0, "forgetAccount was renamed");
+  const body = block(s, s.indexOf("{", declared));
+  assert.match(body, /\btake\(/, "found the wrong function, or it stopped doing the walk");
+  assert.doesNotMatch(body, /["'`]/, "a key name in here is a second list of the app's storage keys");
+});
+
+test("deleting the account is what forgets it, on the one screen that asks", () => {
+  const askers = sources().filter(([, source]) =>
+    withoutComments(source).includes('"/api/delete-account"'),
+  );
+  assert.equal(askers.length, 1, `${askers.length} screens ask for an account to be deleted`);
+  const [file, source] = askers[0];
+  const s = withoutComments(source);
+  assert.match(
+    s.slice(s.indexOf('"/api/delete-account"')),
+    /forgetAccount\(/,
+    `${file}: the rows go and the lecture transcript stays on the machine`,
+  );
+});
+
+// ── The rule, held to the source ───────────────────────────────────────────
 
 test("a module that writes a key per pack sweeps the ones it isn't looking at", () => {
   // A key built from a constant plus something that varies is not one key: it is

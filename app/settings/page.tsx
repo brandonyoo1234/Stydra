@@ -24,6 +24,7 @@ import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { buildAccountExport } from "@/lib/account-export";
 import { downloadFile, exportFilename } from "@/lib/export";
 import { NOT_A_SENTENCE, SHOUTED } from "@/lib/field-keyboard";
+import { forgetAccount } from "@/lib/store-sweep";
 
 
 
@@ -455,6 +456,12 @@ export default function SettingsPage() {
         setEmailMsg({ type: "error", text: t("settings.deleteFailed") });
         return;
       }
+      // The rows and the avatar are gone; this is the copy the route has no
+      // reach over. On the shared computer lib/user-scope.ts is written for, it
+      // is the lecture transcript, the quiz answers, and the last piece of
+      // homework this account photographed — and with the account deleted,
+      // nothing will ever read those keys again or take them back.
+      forgetAccount(userId);
       await supabase.auth.signOut();
       window.location.href = "/";
     } catch (err) {
