@@ -45,7 +45,7 @@ import {
 } from "../lib/card-context";
 import { TUTOR_HISTORY_TURNS } from "../lib/tutor-history";
 import { MAX_HISTORY_TURNS } from "../lib/input-limits";
-import { apiRoutes, block, sources } from "./source-scan";
+import { apiRoutes, block, closeParen, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 type Card = { question: string; answer: string };
@@ -442,6 +442,90 @@ test("the tutor is given the cards for the message it is sending", () => {
       `${named} still truncates a list by position`,
     );
   }
+});
+
+/** Whether an expression ranks, itself or through a function declared here. */
+function ranks(source: string, expression: string): boolean {
+  if (/\b(?:cardsFor|packsFor)\(/.test(expression)) return true;
+  // One hop, because one hop is what the code does: the tutor's body reads
+  // `packs: trimPacksForTutor(packs, asked)`, and the ranking is in there.
+  for (const [, name] of expression.matchAll(/\b(\w+)\(/g)) {
+    const at = source.indexOf(`function ${name}(`);
+    if (at >= 0 && /\b(?:cardsFor|packsFor)\(/.test(block(source, source.indexOf("{", at)))) return true;
+  }
+  return false;
+}
+
+/**
+ * The rule the test above states for the tutor, stated for anything that sends
+ * a deck to something that ranks one.
+ *
+ * That test finds its clients by the shape of the body — `message: x` next to
+ * `packs: f(…)` — and two screens didn't have that shape. The quiz posted the
+ * whole pack on every wrong answer for a route that grounds the explanation in
+ * ten cards. The voice tutor posted the whole selected deck on every spoken
+ * sentence for a route that keeps fifteen. Neither was wrong on screen: both
+ * routes rank what arrives, so the student got the right answer either way, and
+ * the only symptom is bytes — uploaded from a phone, once per turn, to be
+ * discarded on arrival.
+ *
+ * So the derivation runs the other way here: a route that ranks is one that
+ * calls `cardsFor` or `packsFor`, its URL is its own path on disk, and every
+ * file naming that URL has to build what it sends rather than pass a deck
+ * through. Adding a screen that talks to one of these routes brings it under
+ * the rule; adding a route that ranks brings its callers under it.
+ */
+test("a deck is narrowed before it is uploaded, not after", () => {
+  const ranking = apiRoutes()
+    .filter(([, code]) => /\b(?:cardsFor|packsFor)\(/.test(withoutComments(code)))
+    .map(([path]) => `/${path.slice("app/".length, -"/route.ts".length)}`);
+  assert.ok(ranking.length >= 2, `only ${ranking.length} routes rank a deck, so this proves nothing`);
+
+  let checked = 0;
+  for (const url of ranking) {
+    const callers = sources().filter(([path, code]) =>
+      !path.startsWith("app/api/") && withoutComments(code).includes(`"${url}"`));
+    assert.ok(callers.length >= 1, `${url} ranks a deck that nothing in the app sends it`);
+
+    for (const [path, code] of callers) {
+      const src = withoutComments(code);
+      // Every mention, not the first: a screen may talk to the same route from
+      // two places, and the second is the one that gets forgotten.
+      for (const at of src.matchAll(new RegExp(`"${url}"`, "g"))) {
+        const sent = src.indexOf("JSON.stringify({", at.index!);
+        assert.ok(sent >= 0, `${path} names ${url} without posting a body to it`);
+        const body = block(src, src.indexOf("{", sent));
+        for (const [, field, value] of body.matchAll(/\b(flashcards|packs):\s*(.+)/g)) {
+          checked++;
+          assert.ok(
+            ranks(src, value),
+            `${path} sends "${field}" to ${url} as ${value.trim()}, which is the whole deck for a route that keeps part of one`,
+          );
+        }
+      }
+    }
+  }
+  assert.ok(checked >= 3, `only ${checked} decks uploaded, so this proves nothing`);
+
+  // The other half of the same agreement. How many a route keeps is a number
+  // the screen sending the deck has to know in order to send that many, so it
+  // cannot be spelled as a digit here — a digit is the one form the sender
+  // cannot import, and two copies of a number are one edit from being two
+  // numbers.
+  let limits = 0;
+  for (const [path, code] of apiRoutes()) {
+    const src = withoutComments(code);
+    for (const call of src.matchAll(/\b(cardsFor|packsFor)\(/g)) {
+      const args = src.slice(call.index!, closeParen(src, call.index! + call[0].length - 1));
+      const kept = args.slice(args.lastIndexOf(",") + 1, -1).trim();
+      limits++;
+      assert.doesNotMatch(
+        kept, /^\d[\d_]*$/,
+        `${path} keeps ${kept} ${call[1] === "packsFor" ? "packs" : "cards"}, a number the screen sending them cannot read`,
+      );
+    }
+  }
+  assert.ok(limits >= 2, `only ${limits} ranking calls on the server, so this proves nothing`);
 });
 
 test("a cap only the server can see is a cap the student will hit", () => {

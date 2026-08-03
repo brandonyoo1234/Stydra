@@ -11,6 +11,7 @@ import { speak as speakText } from "@/lib/speech";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
+import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import {
   freshRecognition,
@@ -426,6 +427,15 @@ function VoiceTutorInner() {
     // Read before the optimistic append below, so the turn being sent isn't
     // duplicated into its own history.
     const history = recentHistory(messagesRef.current);
+    // The typed tutor's narrowing, at one pack instead of a library. `/api/chat`
+    // keeps TUTOR_CARDS_PER_PACK of whatever arrives and ranks them on this
+    // turn plus the exchange before it — a query already in hand here — so the
+    // cards it is going to drop can be dropped before they are uploaded. The
+    // fifteen are the same fifteen either way; the difference is that a spoken
+    // session is one round trip per sentence, often on mobile data, and this
+    // one was sending a forty-card deck on every one of them.
+    const asked = turnQuery(userText, history);
+    const chosen = selectedPackRef.current;
     setMessages((prev) => [...prev, { role: "user", content: userText, ...(hidden && { hidden }) }]);
     try {
       const headers = await getAuthHeaders();
@@ -434,7 +444,7 @@ function VoiceTutorInner() {
         headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({
           message: userText,
-          packs: selectedPackRef.current ? [selectedPackRef.current] : [],
+          packs: chosen ? [{ ...chosen, flashcards: cardsFor(asked, chosen.flashcards, TUTOR_CARDS_PER_PACK) }] : [],
           history,
           voiceMode: true,
           lectureMode: lectureModeRef.current,

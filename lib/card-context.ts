@@ -55,6 +55,22 @@ import { arrayItems, displayText, objectFields } from "@/lib/model-json";
 export const TUTOR_CARDS_PER_PACK = 15;
 
 /**
+ * How many of the student's own cards a wrong-answer explanation is grounded in.
+ *
+ * Ten was always the number; which ten was the first bug, and who narrows to
+ * them was the second. The quiz screen posted `pack.flashcards` — the whole
+ * deck, on every wrong answer — for the route to keep ten of. A ten-question
+ * quiz half wrong uploaded the pack five times to use a quarter of it once,
+ * over whatever connection the student is revising on.
+ *
+ * It is narrowed on both sides for the reason the tutor's count is: the ranking
+ * query is the question and both answers, all three of which the screen has in
+ * its hand before it asks, so the ten it picks are the ten the route would have
+ * picked. The route ranks again because it is reachable without our client.
+ */
+export const EXPLAIN_CARDS = 10;
+
+/**
  * Scripts written without spaces between words, where splitting on whitespace
  * yields one term per sentence and matches nothing. Hangul is here with the
  * kana and han ranges because Korean glues its particles on — 광합성이 and

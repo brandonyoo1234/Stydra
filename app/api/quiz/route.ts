@@ -55,7 +55,18 @@ OUTPUT FORMAT:
 
 The "correct" field is the 0-based index of the correct option in the options array.${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`;
 
-  const userMessage = `Write exactly 10 multiple-choice questions covering the breadth of this material on "${title}". Test understanding, not just memorization.\n\nSOURCE FLASHCARDS:\n${JSON.stringify(flashcards, null, 2)}`;
+  // `flashcards` is already a string — `checkText` above returns 400 for
+  // anything else — so `JSON.stringify` here was encoding it a second time.
+  // The deck arrived at the model as one quoted line with every newline spelled
+  // `\n` and every quotation mark inside a card spelled `\"`:
+  //
+  //   "Q: What is the \"Krebs cycle\"?\nA: The stage after glycolysis.\n\nQ: …
+  //
+  // rather than as the block of cards the client actually joined. The `null, 2`
+  // is the tell — an indent argument does nothing to a string, and was written
+  // for the array this field looks like and isn't. It cost tokens on every
+  // quiz, and every quiz in the app is written from this one prompt.
+  const userMessage = `Write exactly 10 multiple-choice questions covering the breadth of this material on "${title}". Test understanding, not just memorization.\n\nSOURCE FLASHCARDS:\n${flashcards}`;
 
   const response = await anthropicFetch("quiz", {
     method: "POST",

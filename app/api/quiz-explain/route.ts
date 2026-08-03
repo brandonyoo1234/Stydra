@@ -14,16 +14,7 @@ import {
 } from "@/lib/ai-error";
 import { readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
-import { cardsFor } from "@/lib/card-context";
-
-/**
- * How many of the student's own cards the explanation is grounded in.
- *
- * Ten was always the number; which ten was the bug. The system prompt tells
- * the model to reference the actual content of their notes, and the notes it
- * was handed were cards 1–10 of a deck the question might be nowhere near.
- */
-const EXPLAIN_CARDS = 10;
+import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -42,6 +33,12 @@ export async function POST(req: Request) {
 
   const badQuestion = checkText(question, MAX_CARD_TEXT_CHARS, "question");
   if (badQuestion) return badQuestion;
+  // Deliberately far above what the quiz screen sends, which is EXPLAIN_CARDS
+  // exactly. Unlike the tutor's pack count — where the client's number and the
+  // route's cap were one concept written down twice — these are two: how many
+  // cards ground an explanation, and how large a body this route will read at
+  // all. The gap is headroom for a tab that was already open when a deploy
+  // changed the first number, and it is a cap on a caller that isn't us.
   const badCards = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
   if (badCards) return badCards;
   // checkCards allows the field to be absent, and the prompt below used to call

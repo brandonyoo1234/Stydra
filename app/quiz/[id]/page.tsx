@@ -20,6 +20,7 @@ import { quizResult, quizProgress, bandKey } from "@/lib/quiz-progress";
 
 import type { QuizQuestion as Question } from "@/lib/quiz-shape";
 import { packIdFrom } from "@/lib/pack-id";
+import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
 
 type Pack = {
   id: number;
@@ -204,7 +205,17 @@ function QuizScreen({ id }: { id: string }) {
             question: q.question,
             chosenAnswer: q.options[optionIndex],
             correctAnswer: q.options[q.correct],
-            flashcards: pack.flashcards,
+            // The ten the route would have kept, chosen here so the other
+            // thirty are never uploaded. This posted `pack.flashcards` — the
+            // whole deck, once per wrong answer — for the route to rank and
+            // keep a quarter of. The ranking query is the question and both
+            // answers, and all three are already on this screen, so the same
+            // ten come out. See lib/card-context.ts.
+            flashcards: cardsFor(
+              `${q.question} ${q.options[q.correct]} ${q.options[optionIndex]}`,
+              pack.flashcards,
+              EXPLAIN_CARDS,
+            ),
             language: locale,
           }),
         }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });

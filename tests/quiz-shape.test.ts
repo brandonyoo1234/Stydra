@@ -61,6 +61,34 @@ test("the correct index has to point at an option that exists", () => {
   assert.equal(coerceQuizQuestion({ ...good, correct: 3 })?.correct, 3);
 });
 
+/**
+ * `Number` is the wrong reader for a field whose absence has to be noticed.
+ *
+ * `Number(null)`, `Number("")`, `Number([])` and `Number(false)` are all `0` —
+ * a valid option index — so a question the model never said the answer to came
+ * through with option A marked correct. The student picks the answer that is
+ * actually right, is told they got it wrong, and is then offered a paid AI
+ * explanation of why the wrong option is the right one. Dropping the question
+ * is the only thing worth doing with it.
+ */
+const notAnIndex: [string, unknown][] = [
+  ["null", null],
+  ["an absent field", undefined],
+  ["an empty string", ""],
+  ["a string of spaces", "  "],
+  ["an empty array", []],
+  ["false", false],
+  ["true", true],
+  ["an object", {}],
+  ["a word", "two"],
+  ["a fraction", "1.5"],
+];
+for (const [name, stated] of notAnIndex) {
+  test(`${name} as the correct index is a question with no answer`, () => {
+    assert.equal(coerceQuizQuestion({ ...good, correct: stated }), null);
+  });
+}
+
 test("an index written as a string is still an index", () => {
   assert.equal(coerceQuizQuestion({ ...good, correct: "2" })?.correct, 2);
 });

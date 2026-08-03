@@ -43,7 +43,19 @@ export function coerceQuizQuestion(value: unknown): QuizQuestion | null {
 
   // A model that writes the index as "2" has still told us which answer is
   // right; one that writes "the second one" has not.
-  const correct = Number(o.correct);
+  //
+  // Read before it is converted, because `Number` says 0 to things that are not
+  // an answer: `null`, `""`, `[]` and `false` all come out as zero, which is a
+  // valid index, which marks option A correct on a question nobody said option
+  // A was the answer to. The student picks the real answer, is told they were
+  // wrong, and is then handed a paid AI explanation of why the wrong option is
+  // right — which is worse than dropping the question, and the only thing a
+  // question with no stated answer can be dropped in favour of.
+  const stated = o.correct;
+  const correct =
+    typeof stated === "number" ? stated
+    : typeof stated === "string" && stated.trim() !== "" ? Number(stated)
+    : NaN;
   if (!Number.isInteger(correct) || correct < 0 || correct >= OPTION_COUNT) return null;
 
   return { question, options, correct };
