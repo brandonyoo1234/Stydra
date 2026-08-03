@@ -2,10 +2,13 @@
 
 **Updated 2026-07-31.**
 
-Everything is committed on `feat/conversion-funnel` — **296 commits ahead of
-`main`** (`git rev-list --count main..HEAD`), 424 files, and none of it is in
+Everything is committed on `feat/conversion-funnel` and none of it is in
 production. `main` is still at `739c9c8 Add Hindi, Chinese and Japanese`, which
-is what stydra.xyz serves today.
+is what stydra.xyz serves today. For the size of it, ask git rather than this
+file — `git log --oneline main..HEAD` is the branch and `git diff --stat
+main..HEAD` is what it touches. Those numbers used to be written out here and
+were wrong within the week, which is worse than not saying: a stale count reads
+as a measured one.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 `npx eslint app components lib tests` clean, `npm test` green, and `npm run
@@ -37,7 +40,7 @@ migration nobody runs, and the feature it belongs to just quietly doesn't work.
 
 ---
 
-## What the 296 commits are
+## What the branch is
 
 Roughly, and in the order they landed:
 
@@ -647,7 +650,7 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ## 1. Deploy — 🚀 THE GATE
 
-This is the gate everything else is behind. 296 commits sit on
+This is the gate everything else is behind. The whole branch sits on
 `feat/conversion-funnel`; production is still on `main`.
 
 I have deliberately **not** run this — putting a new build in front of your

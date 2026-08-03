@@ -18,7 +18,7 @@ npm test                       # ℹ fail 0
 **ESLint's baseline is silence.** It exits 0 and prints nothing — no errors and
 no warnings. So anything it prints is something this change introduced, warnings
 included; there is no list of known ones to read past. (The `tests` directory is
-in that sweep: 150 files, and they are source like any other.)
+in that sweep, and it is source like any other.)
 
 `npm test` is node's own runner via `tsx` — no framework, no config. Its output
 is not TAP: the totals are `ℹ pass` / `ℹ fail`, a failure is a line starting

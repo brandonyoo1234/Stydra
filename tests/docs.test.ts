@@ -5,8 +5,8 @@
  * project — they are the project's control surface. `AGENTS.md` is loaded ahead
  * of every session and says which four commands gate a change; the whole point
  * of it is that it is obeyed without being re-derived. `HANDOFF-CONVERSION.md`
- * is the list of things only the account owner can do: nine ordered steps, most
- * of them "open the Supabase SQL editor and paste this file".
+ * is the list of things only the account owner can do, in order, most of them
+ * "open the Supabase SQL editor and paste this file".
  *
  * So a wrong number in either one is not a typo, it is a wrong instruction, and
  * it fails in the direction nobody notices. `AGENTS.md` claimed ESLint had a
@@ -27,7 +27,12 @@
  *      a database that never grew the column.
  *   3. The counts. `LOCALES` decides how many languages there are and `en.ts`
  *      decides how many keys, so both documents are read against those rather
- *      than against a number typed a month ago.
+ *      than against a number typed a month ago. And the counts with no source
+ *      to be read against — commits, files on the branch, tests in the suite —
+ *      are not stated at all, because there is nothing that could keep them
+ *      current and every one of them was wrong when this was written.
+ *   4. The handoff's own joins: a numbered step and the section that says what
+ *      to paste, and a `#link` and the anchor it lands on.
  *
  * Deliberately not swept: the changelog's own "all nine languages" phrasings.
  * That section is a record of what each fix touched when it landed, and eight
@@ -109,13 +114,79 @@ test("every migration in db/ is accounted for in the handoff", () => {
   // A .sql file that lands without a line here is one the owner never sees,
   // and the code that needs its column fails against a database that never
   // got it — as a 42703 on a screen, weeks later, with nothing connecting the
-  // two. Named anywhere in the file counts: the nine steps, or the paragraph
+  // two. Named anywhere in the file counts: a numbered step, or the paragraph
   // under them that says which ones predate this branch and are already live.
   const handoff = readFileSync(join(ROOT, "HANDOFF-CONVERSION.md"), "utf8");
   const unmentioned = readdirSync(join(ROOT, "db"))
     .filter((f) => f.endsWith(".sql"))
     .filter((f) => !handoff.includes(`db/${f}`));
   assert.deepEqual(unmentioned, [], "migrations nobody is told to run");
+});
+
+test("every numbered step has the section that says how to do it", () => {
+  // The table at the top of the handoff is a summary — one line of "why now"
+  // per step. The section further down is the one that says what to paste, what
+  // it changes and what to check afterwards. A row added without its section is
+  // a step whose reason the owner reads and whose instructions do not exist,
+  // which is most of the way back to a migration nobody runs.
+  //
+  // The number is the whole join between the two, so it has to be 1..N with
+  // nothing skipped and nothing used twice — a second "8" reads as an ordering
+  // in the table and lands on one section.
+  const handoff = readFileSync(join(ROOT, "HANDOFF-CONVERSION.md"), "utf8");
+  const rows = [...handoff.matchAll(/^\| \*\*(\d+)\*\* \|/gm)].map((m) => Number(m[1]));
+  // One heading may answer two rows: "## 6 and 7. Google sign-in" is a single
+  // set of instructions for two steps, and splitting it would be worse writing.
+  const sections = [...handoff.matchAll(/^## (\d+(?: and \d+)*)\. /gm)]
+    .flatMap((m) => m[1].split(" and ").map(Number));
+
+  assert.ok(rows.length >= 5, `only ${rows.length} steps — the table stopped matching`);
+  assert.deepEqual(rows, rows.map((_, i) => i + 1), "the steps are not numbered 1..N in order");
+  assert.deepEqual(sections, rows, "a step with no section, or a section with no step");
+});
+
+test("every in-document link lands on an anchor the document declares", () => {
+  // `pathsNamedIn` skips these on purpose: a `#target` is not a path, and it
+  // resolves inside the file rather than against the tree. It is still a link
+  // somebody clicks, and the handoff's are the way from the table of steps into
+  // the two longest sections.
+  //
+  // Only an explicit `<a id="…">` counts. Renderers disagree about the id a
+  // heading gets — GitHub, VS Code's preview and every other markdown pipeline
+  // slug punctuation and emoji differently, and these headings have both, so a
+  // link to a heading is a link that works in one of them. Both documents
+  // already write the anchor out; this is what keeps them doing it.
+  const broken: string[] = [];
+  let checked = 0;
+  for (const [name, text] of docs()) {
+    const declared = new Set([...text.matchAll(/<a id="([^"]+)">/g)].map((m) => m[1]));
+    for (const m of text.matchAll(/\]\(#([^)\s]+)\)/g)) {
+      checked++;
+      if (!declared.has(m[1])) broken.push(`${name}: #${m[1]} — no <a id> with that name`);
+    }
+  }
+  assert.deepEqual(broken, []);
+  assert.ok(checked >= 2, `only ${checked} in-document links were checked`);
+});
+
+test("no document freezes a count that the next commit moves", () => {
+  // The counts elsewhere in this file are checked against something that
+  // decides them. These three have no such thing — the number of commits on the
+  // branch, of files it touches, of tests in the suite. Nothing can keep them
+  // current, and a reader has no way to tell a measured number from one that
+  // was measured once. All three were stated here and all three were wrong —
+  // the branch count by nearly forty, the file count by more than twenty, and
+  // the suite total in the two places it appeared — inside a fortnight.
+  //
+  // So they are not stated. `git log --oneline main..HEAD` prints the first two
+  // and `npm test` prints the third, and the documents say to run them.
+  const frozen: string[] = [];
+  for (const [name, text] of docs()) {
+    for (const m of text.matchAll(/\b[\d,]+ (?:commits?|files?|tests?)\b/g)) {
+      frozen.push(`${name}: "${m[0]}"`);
+    }
+  }
+  assert.deepEqual(frozen, [], "a count nothing can keep current — name the command instead");
 });
 
 test("the language codes a reader is told to use are the ones the app accepts", () => {
