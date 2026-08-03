@@ -230,6 +230,45 @@ export function dueCards(
   return dueCardsByPack([pack], scopeTo(pack, progress), today).get(pack.id) ?? [];
 }
 
+/**
+ * The cards of a pack that have never been studied.
+ *
+ * The counterpart of `ratedCards`, and the other half of what a study plan is
+ * for: `hardCount` and `unstudied` are the two numbers its prompt is told to
+ * prioritise, and only one of them had a list behind it.
+ *
+ * "Never studied" is no `card_progress` row, not a row with `review_count` 0 —
+ * the same distinction `QueuedCard.isNew` is about, and for the same reason:
+ * since the scheduler started resetting the count on a lapse, 0 also means
+ * "got it wrong just now", which is the opposite of never seen.
+ *
+ * Blank cards are dropped here as they are in `cardsForRows`, so a card edited
+ * to nothing is not offered as something to study. That makes this a different
+ * rule from the pack screen's `unseenCount`, which is the deck length less the
+ * three ratings so that the four numbers under the chart add up to the deck —
+ * deliberately, and not a number this list is trying to match.
+ */
+export function unseenCards(
+  pack: QueuePack,
+  progress: readonly Omit<QueueProgress, "pack_id">[]
+): QueuedCard[] {
+  const studied = new Set(progress.map((row) => row.card_index));
+  const out: QueuedCard[] = [];
+  coerceStoredCards(pack.flashcards).forEach((card, cardIndex) => {
+    if (studied.has(cardIndex) || !card.question || !card.answer) return;
+    out.push({
+      packId: pack.id,
+      packTitle: pack.title,
+      cardIndex,
+      question: card.question,
+      answer: card.answer,
+      reviewCount: 0,
+      isNew: true,
+    });
+  });
+  return out;
+}
+
 /** `ratedCardsByPack` for the pack screen, which holds one pack. */
 export function ratedCards(
   pack: QueuePack,

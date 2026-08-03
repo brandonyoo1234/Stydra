@@ -10,7 +10,8 @@ import { gradeCard, getDaysUntilExam, examUrgency, toEase, type Ease } from "@/l
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
-import { dueCards, ratedCards } from "@/lib/review-queue";
+import { dueCards, ratedCards, unseenCards } from "@/lib/review-queue";
+import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { dayKey, localDateKey } from "@/lib/dates";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
@@ -1065,7 +1066,18 @@ function PackScreen({ id }: { id: string }) {
           // The same four the student is looking at, and cards rather than
           // progress rows: `unstudied` used to be able to come out negative.
           hardCount: hardCardPairs.length, mediumCount, easyCount, unstudied: unseenCount,
-          flashcards: flashcards.slice(0, 15),
+          // The cards those four numbers are about. The prompt on the other
+          // end ends "Prioritise the N hard cards and the M unstudied ones",
+          // and this used to send the first fifteen of the deck for it to
+          // plan around — which are fifteen cards chosen by array position,
+          // out of a deck whose hard ones may all be in chapter seven. The
+          // plan came back naming the topics at the front of the pack.
+          flashcards: studyPlanCards(
+            hardCardPairs.map((p) => p.card),
+            unseenCards(packRow, cardProgress),
+            flashcards,
+            STUDY_PLAN_CARDS,
+          ),
           language: locale,
         }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });

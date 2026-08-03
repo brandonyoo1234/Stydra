@@ -10,9 +10,11 @@
  * field with `checkText` and a card array with `checkCards` is a route holding
  * a question and the material to answer it, and the material it picks has to be
  * picked by the question. Nothing is listed by name. `/api/study-plan` takes
- * cards and no `checkText` field — its prompt calls them "Sample flashcard
- * topics" and a sample is what it wants — so the derivation excludes it, and
- * would stop excluding it the day someone adds a free-text field to it.
+ * cards and no `checkText` field, so it is outside that rule and inside the
+ * next one: what it is planning around is not words the student typed but
+ * which of their cards are hard and which they have never opened, so the
+ * cards are picked by that instead — see `studyPlanCards` and the test below
+ * named for it.
  *
  * The second rule is narrower and sits inside the first: a route that also
  * replays a `history` is holding a conversation, and a turn of a conversation
@@ -39,7 +41,9 @@ import assert from "node:assert/strict";
 import {
   cardsFor,
   packsFor,
+  studyPlanCards,
   turnQuery,
+  STUDY_PLAN_CARDS,
   TUTOR_CARDS_PER_PACK,
   TUTOR_PACKS,
 } from "../lib/card-context";
@@ -444,14 +448,14 @@ test("the tutor is given the cards for the message it is sending", () => {
   }
 });
 
-/** Whether an expression ranks, itself or through a function declared here. */
+/** Whether an expression chooses cards, itself or through a function here. */
 function ranks(source: string, expression: string): boolean {
-  if (/\b(?:cardsFor|packsFor)\(/.test(expression)) return true;
+  if (/\b(?:cardsFor|packsFor|studyPlanCards)\(/.test(expression)) return true;
   // One hop, because one hop is what the code does: the tutor's body reads
   // `packs: trimPacksForTutor(packs, asked)`, and the ranking is in there.
   for (const [, name] of expression.matchAll(/\b(\w+)\(/g)) {
     const at = source.indexOf(`function ${name}(`);
-    if (at >= 0 && /\b(?:cardsFor|packsFor)\(/.test(block(source, source.indexOf("{", at)))) return true;
+    if (at >= 0 && /\b(?:cardsFor|packsFor|studyPlanCards)\(/.test(block(source, source.indexOf("{", at)))) return true;
   }
   return false;
 }
@@ -469,17 +473,22 @@ function ranks(source: string, expression: string): boolean {
  * the only symptom is bytes — uploaded from a phone, once per turn, to be
  * discarded on arrival.
  *
- * So the derivation runs the other way here: a route that ranks is one that
- * calls `cardsFor` or `packsFor`, its URL is its own path on disk, and every
- * file naming that URL has to build what it sends rather than pass a deck
- * through. Adding a screen that talks to one of these routes brings it under
- * the rule; adding a route that ranks brings its callers under it.
+ * So the derivation runs the other way here: a route handed a student's deck
+ * is one that reads it with `coerceCards`, its URL is its own path on disk,
+ * and every file naming that URL has to build what it sends rather than pass a
+ * deck through. Adding a screen that talks to one of these routes brings it
+ * under the rule; adding a route that takes a deck brings its callers under it.
+ *
+ * Derived from `coerceCards` rather than from `cardsFor`, which is the same set
+ * plus the one that was missing it. `/api/study-plan` reads a deck and ranks
+ * nothing — there is no question to rank on — and it was the last screen still
+ * posting `flashcards.slice(0, 15)` for a route that read ten.
  */
 test("a deck is narrowed before it is uploaded, not after", () => {
   const ranking = apiRoutes()
-    .filter(([, code]) => /\b(?:cardsFor|packsFor)\(/.test(withoutComments(code)))
+    .filter(([, code]) => /\bcoerceCards\(/.test(withoutComments(code)))
     .map(([path]) => `/${path.slice("app/".length, -"/route.ts".length)}`);
-  assert.ok(ranking.length >= 2, `only ${ranking.length} routes rank a deck, so this proves nothing`);
+  assert.ok(ranking.length >= 3, `only ${ranking.length} routes take a deck, so this proves nothing`);
 
   let checked = 0;
   for (const url of ranking) {
@@ -621,4 +630,179 @@ test("the tutor's sizes are one number each, not two that must agree", () => {
   // The values themselves, because everything above holds equally at zero.
   assert.equal(TUTOR_CARDS_PER_PACK, 15);
   assert.equal(TUTOR_PACKS, 12);
+});
+
+
+/** A deck of `n` cards, each identifiable by its number. */
+function plainDeck(n: number): Card[] {
+  return Array.from({ length: n }, (_, i) => ({
+    question: `Card ${i}?`,
+    answer: `Answer ${i}.`,
+  }));
+}
+
+test("the plan is built from the hard cards first, then the unstudied ones", () => {
+  const cards = plainDeck(40);
+  const hard = [cards[30], cards[31]];
+  const unseen = [cards[35], cards[36], cards[37]];
+  assert.deepEqual(
+    studyPlanCards(hard, unseen, cards, 6),
+    [cards[30], cards[31], cards[35], cards[36], cards[37], cards[0]],
+  );
+});
+
+test("priority order is kept, unlike the ranked ones", () => {
+  // `cardsFor` hands its picks back in deck order because the tutor's context
+  // reads as an excerpt of the student's notes. This is a worklist, so the
+  // order is the answer: card 30 is the first thing to do because it is hard,
+  // and putting it after card 0 would say the opposite.
+  const cards = plainDeck(20);
+  const picked = studyPlanCards([cards[19]], [cards[10]], cards, 3);
+  assert.deepEqual(picked.map((c) => c.question), ["Card 19?", "Card 10?", "Card 0?"]);
+});
+
+test("a card that is both hard and in the deck is sent once", () => {
+  // The deck is passed whole as the filler, so every hard and unstudied card is
+  // in it twice over. Listed twice, two of the four slots below say the same
+  // thing and the two cards that would have filled them fall off the end.
+  //
+  // Which cards matters: a hard card from the back of a thirty-card deck is
+  // deduped by a bound that was going to stop long before reaching it again, so
+  // these two are at the front where the second pass can still be seen.
+  const cards = plainDeck(30);
+  const picked = studyPlanCards([cards[1]], [cards[0]], cards, 4);
+  assert.deepEqual(picked.map((c) => c.question), ["Card 1?", "Card 0?", "Card 2?", "Card 3?"]);
+});
+
+test("nothing hard and nothing new is the first N, which is what shipped before", () => {
+  // The floor under the whole change: a student who has studied every card and
+  // rated none of them hard gets exactly the old behaviour rather than an empty
+  // prompt. `hard` and `unseen` are both empty in that case and the deck fills.
+  const cards = plainDeck(30);
+  assert.deepEqual(studyPlanCards([], [], cards, STUDY_PLAN_CARDS), cards.slice(0, STUDY_PLAN_CARDS));
+});
+
+test("more cards needing work than fit still fills with the ones that need it", () => {
+  const cards = plainDeck(60);
+  const hard = cards.slice(20, 50);
+  const picked = studyPlanCards(hard, [], cards, STUDY_PLAN_CARDS);
+  assert.equal(picked.length, STUDY_PLAN_CARDS);
+  assert.deepEqual(picked, hard.slice(0, STUDY_PLAN_CARDS).map((c) => ({ ...c })));
+});
+
+test("only the two sides of a card are uploaded", () => {
+  // `hard` and `unseen` arrive as QueuedCards — a pack id, a pack title and a
+  // card index the prompt has no use for, on every card, once per plan.
+  const rich = [{ question: "Q", answer: "A", packId: 7, packTitle: "Bio", cardIndex: 3 }];
+  assert.deepEqual(studyPlanCards(rich, [], plainDeck(30), 1), [{ question: "Q", answer: "A" }]);
+});
+
+test("the plan is planned around the cards its own numbers are about", () => {
+  // The defect this closes, stated where it happened rather than as a roster.
+  //
+  // The screen sent four counts — hard, medium, easy, not yet studied — and
+  // the prompt on the other end ends "Prioritise the N hard cards and the M
+  // unstudied ones". The cards it was shown to plan those days around were the
+  // first fifteen of the deck. Nothing tied the two: a student whose hard
+  // cards were all in chapter seven got a plan naming chapter one, confidently,
+  // with the right number of hard cards printed above it.
+  //
+  // So: a body that reports a progress breakdown has to send the cards that
+  // breakdown is about, and the hard list has to be the one the count came
+  // from. Found by the shape of the body, the way the tutor's test finds its
+  // client by `message:` sitting next to `packs:`.
+  let checked = 0;
+  for (const [path, code] of sources()) {
+    const src = withoutComments(code);
+    for (const at of src.matchAll(/JSON\.stringify\(\{/g)) {
+      const body = block(src, src.indexOf("{", at.index!));
+      if (!/\bhardCount:/.test(body) || !/\bunstudied:/.test(body)) continue;
+      checked++;
+
+      const call = body.match(/flashcards:\s*(\w+)\(/);
+      assert.ok(call, `${path} reports a progress breakdown and sends no cards for it`);
+      assert.equal(
+        call[1], "studyPlanCards",
+        `${path} counts the hard cards and then picks which to send with ${call[1]}`,
+      );
+
+      const args = body.slice(call.index!, closeParen(body, body.indexOf("(", call.index!)));
+      const named = [...args.matchAll(/\b([\w$]+)\b/g)].map((m) => m[1]);
+      const fromHard = new Set(
+        named.filter((name) =>
+          new RegExp(`\\bconst\\s+${name}\\s*=[^;]*\\bratedCards\\([^;]*"hard"`).test(src),
+        ),
+      );
+      // One of the names, not at least one: `some` would hold just as happily if
+      // this stopped reading the file and said yes to `map`, `flashcards` and
+      // every other word in the call, which is the shape a weakened guard has.
+      assert.equal(
+        fromHard.size, 1,
+        `${path} plans around cards that are not the hard ones it just counted`,
+      );
+      assert.match(
+        args, /\bunseenCards\(/,
+        `${path} plans around cards that are not the unstudied ones it just counted`,
+      );
+    }
+  }
+  assert.ok(checked >= 1, "no screen sends a progress breakdown, so this proves nothing");
+});
+
+test("no card list is cut to a number the other side cannot read", () => {
+  // The same rule as the caps above, for the other way a budget gets written
+  // down twice. `/api/study-plan` kept `cards.slice(0, 10)` while the screen
+  // sending them kept `flashcards.slice(0, 15)`, so a third of every upload was
+  // read past — and neither number could see the other, because a digit is the
+  // one form that cannot be imported.
+  //
+  // Whole-tree and by receiver name, so it covers a deck cut on its way into a
+  // prompt as well as one cut on its way into a request.
+  let sliced = 0;
+  let bounded = 0;
+  for (const [path, code] of sources()) {
+    for (const [, list, args] of withoutComments(code)
+      .matchAll(/\b([\w$]*(?:[Cc]ards|[Dd]eck)[\w$]*)\s*\.slice\(([^)]*)\)/g)) {
+      sliced++;
+      // `.slice(n)` is a drop, not a budget; only a stated end is one.
+      const end = args.includes(",") ? args.slice(args.lastIndexOf(",") + 1).trim() : "";
+      if (end) bounded++;
+      assert.doesNotMatch(
+        end, /^\d[\d_]*$/,
+        `${path} keeps ${end} of ${list}, a number the other side of the request cannot read`,
+      );
+    }
+  }
+  assert.ok(sliced >= 2, `only ${sliced} card lists sliced, so this proves nothing`);
+  // Both of them state one. Counted because the rule above holds trivially for
+  // an empty `end`, so a reader that stopped finding the end of a range would
+  // report a clean sweep of every slice in the tree.
+  assert.equal(bounded, sliced, `${sliced - bounded} card slices had no end to read`);
+});
+
+test("a route caps an upload at what it is going to read of it", () => {
+  // The other half of the same number. `/api/study-plan` read the first ten
+  // cards of what arrived and rejected the body at two hundred, so a caller
+  // could upload a whole deck for it to charge for and read a twelfth of.
+  //
+  // The population is routes that cut a card list to a named constant, which is
+  // the shape of a route whose appetite is fixed and knowable — not every route
+  // that takes cards. `/api/quiz-explain` caps at a deliberately loose 200 and
+  // ranks the whole of what arrives, so a bigger upload there buys a better
+  // answer; there is nothing for its cap to agree with, and this does not ask.
+  let checked = 0;
+  for (const [path, code] of apiRoutes()) {
+    const src = withoutComments(code);
+    const cut = src.match(/\.slice\(0,\s*([A-Z][A-Z0-9_]*)\s*\)/);
+    if (!cut) continue;
+    const cap = src.match(/\bcheckCards\([^,]+,\s*([^,]+),/);
+    if (!cap) continue;
+    checked++;
+    assert.equal(
+      cap[1].trim(), cut[1],
+      `${path} reads ${cut[1]} cards and takes ${cap[1].trim()} of them, so the rest is` +
+        " paid for, parsed and thrown away",
+    );
+  }
+  assert.ok(checked >= 1, "no route cuts a card list to a constant, so this proves nothing");
 });

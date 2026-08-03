@@ -8,6 +8,7 @@ import {
   oneRowPerCard,
   ratedCards,
   ratedCardsByPack,
+  unseenCards,
   NEW_CARDS_PER_SESSION,
   type QueuePack,
   type QueueProgress,
@@ -557,4 +558,60 @@ test("the migration that stops the duplicate being made covers this table", () =
   const sql = src("db/one-row-per-key.sql");
   assert.match(sql, /create unique index if not exists card_progress_user_pack_card_key\s*\n\s*on card_progress \(user_id, pack_id, card_index\);/);
   assert.match(sql, /partition by user_id, pack_id, card_index/, "and de-duplicates what is already there");
+});
+
+
+test("the cards never studied are the ones with no row at all", () => {
+  // The other half of what a study plan is told to prioritise. `hardCount` had
+  // a list behind it and `unstudied` was a subtraction, so the plan's prompt
+  // could name a number of unstudied cards without anything being able to say
+  // which ones they were.
+  const cards = unseenCards(pack(1, 5), [rated(1, 1, "hard"), rated(1, 3, "easy")]);
+  assert.deepEqual(cards.map((c) => c.cardIndex), [0, 2, 4]);
+  assert.ok(cards.every((c) => c.isNew), "a card with no row is new by definition");
+  assert.deepEqual(cards.map((c) => c.question), ["q1.0", "q1.2", "q1.4"]);
+});
+
+test("a row with review_count 0 is studied, not unseen", () => {
+  // The distinction QueuedCard.isNew is about, from the other side: since the
+  // scheduler started resetting the count on a lapse, 0 means "got it wrong
+  // just now" as often as it means anything. Reading it as never-studied would
+  // put the card a student has just failed into the list of ones they have not
+  // opened — the two halves of the plan's prompt, swapped.
+  assert.deepEqual(
+    unseenCards(pack(1, 3), [row(1, 0, undefined, 0)]).map((c) => c.cardIndex),
+    [1, 2],
+  );
+});
+
+test("a card edited to nothing is not offered as something to study", () => {
+  // Same rule cardsForRows applies to the rated lists, so the three lists a
+  // plan is built from agree about what a card is.
+  const blank = { id: 1, title: "Pack 1", flashcards: [
+    { question: "q0", answer: "a0" },
+    { question: "", answer: "a1" },
+    { question: "q2", answer: "" },
+    { question: "q3", answer: "a3" },
+  ] };
+  assert.deepEqual(unseenCards(blank, []).map((c) => c.cardIndex), [0, 3]);
+});
+
+test("a duplicate row still only marks its card studied once", () => {
+  assert.deepEqual(
+    unseenCards(pack(1, 3), [rated(1, 0, "hard"), rated(1, 0, "easy")]).map((c) => c.cardIndex),
+    [1, 2],
+  );
+});
+
+test("a row pointing past the end of the deck hides no card", () => {
+  // The rows outlive the deck they were written against — an edit that removes
+  // cards leaves them behind — so a stale index must not silently take a real
+  // card out of the list by matching nothing.
+  assert.deepEqual(unseenCards(pack(1, 2), [rated(1, 9, "hard")]).map((c) => c.cardIndex), [0, 1]);
+});
+
+test("an unreadable deck has no cards to study rather than throwing", () => {
+  // `flashcards` is jsonb and unvalidated, the same reason coerceStoredCards
+  // exists. This runs on the pack screen while a plan is being generated.
+  assert.deepEqual(unseenCards({ id: 1, title: "x", flashcards: "not a deck" }, []), []);
 });

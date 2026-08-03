@@ -17,6 +17,11 @@
  *    tells the model to "reference the actual content from their notes". On a
  *    60-card pack, question 8, about card 45, the notes it references are ten
  *    cards the question isn't about.
+ *  - The study plan, which is the third and does not have a question. Its
+ *    prompt ends "Prioritise the 23 hard cards and 40 unstudied cards", and
+ *    the topics it is shown to plan those days around are cards 1–10 of the
+ *    deck — chosen with no reference to which cards are hard or unstudied,
+ *    which is the one thing the whole prompt is about. See `studyPlanCards`.
  *
  * So: score the cards against what was asked, keep the best `limit`, and hand
  * them back **in deck order** rather than in score order — the context reads as
@@ -213,6 +218,68 @@ export function packsFor<T extends { title: string; flashcards: Flashcard[] }>(
     (p) => `${p.title} ${p.flashcards.map((c) => `${c.question} ${c.answer}`).join(" ")}`,
     limit,
   );
+}
+
+/**
+ * How many of a student's cards a study plan is written from.
+ *
+ * One copy, for the reason the two above are: the browser sends this many so
+ * the rest is never uploaded, and the route caps at this many because it is
+ * reachable without our browser. It had been two numbers — fifteen sent, ten
+ * used — so a third of every upload was read past.
+ *
+ * Twelve is a week of study at a couple of topics a day, which is what the
+ * plan around them is asked for.
+ *
+ * Spelled in full rather than `PLAN_CARDS`, which is taken: in lib/plan.ts it
+ * is how many cards a *subscription* plan generates a month. Two features in
+ * this app are called "plan" and only one of them is about studying.
+ */
+export const STUDY_PLAN_CARDS = 12;
+
+/**
+ * The `limit` cards a study plan should be built around, most in need of work
+ * first.
+ *
+ * The other two prompts here rank on words because a question is words. This
+ * one has no question: what the plan is about is which cards the student is
+ * getting wrong and which they have never seen, and that lives in
+ * `card_progress` rather than in anything they typed. So the selector is the
+ * priority order itself — hard, then unstudied, then the rest of the deck to
+ * fill — and unlike `cardsFor` the order is kept, because here the order is
+ * the message. The first card in the list is the first thing to work on.
+ *
+ * The fallback is the same one as above and for the same reason: a deck with
+ * nothing rated and nothing new to show — every card studied and none of them
+ * hard — returns the first `limit`, which is exactly what shipped before.
+ *
+ * @param hard the cards a progress row calls hard, and `unseen` the cards with
+ *   no progress row at all. Both come from lib/review-queue.ts, so both are
+ *   already one entry per card and already dropped of cards edited blank.
+ */
+export function studyPlanCards(
+  hard: readonly Flashcard[],
+  unseen: readonly Flashcard[],
+  deck: readonly Flashcard[],
+  limit: number,
+): Flashcard[] {
+  const picked: Flashcard[] = [];
+  const seen = new Set<string>();
+  for (const card of [...hard, ...unseen, ...deck]) {
+    if (picked.length >= limit) break;
+    // A card is in `hard` and in `deck` both, so the run below has to collapse
+    // them or a hard card is listed twice and crowds out an unstudied one.
+    // Keyed on the text rather than on identity because these arrive as three
+    // separate arrays of separate objects describing the same cards.
+    const key = `${card.question}\u0000${card.answer}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    // Rebuilt rather than passed through: `hard` and `unseen` carry a pack id,
+    // a pack title and a card index that the prompt has no use for and the
+    // upload should not be paying for.
+    picked.push({ question: card.question, answer: card.answer });
+  }
+  return picked;
 }
 
 /**

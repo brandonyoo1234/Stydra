@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkCards, requestCount, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
+import { STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
   aiUpstreamFailure,
@@ -30,7 +31,15 @@ export async function POST(req: Request) {
   }
   const { flashcards, language } = body;
 
-  const oversize = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
+  // Capped at what the plan is built from rather than at a round number well
+  // above it. Two hundred here meant a caller could send a whole deck for this
+  // to read twelve of, which is what our own screen did — and a cap the sender
+  // cannot read is the shape of mistake `STUDY_PLAN_CARDS` exists to close.
+  //
+  // The prompt below slices to the same constant rather than trusting this
+  // line: it should be the right size on its own reading, and a comment inside
+  // a template literal is not somewhere the source guards can see.
+  const oversize = checkCards(flashcards, STUDY_PLAN_CARDS, MAX_PACK_TEXT_CHARS, "flashcards");
   if (oversize) return oversize;
   // checkCards allows the field to be absent; the prompt below reads the
   // question off every card and would throw on one that isn't a card.
@@ -103,9 +112,9 @@ Progress breakdown:
 - Easy (know well): ${easyCount} cards
 - Not yet studied: ${unstudied} cards
 
-Sample flashcard topics:
+The cards to plan around, most in need of work first:
 ${cards
-  .slice(0, 10)
+  .slice(0, STUDY_PLAN_CARDS)
   .map((f, i) => `${i + 1}. ${f.question}`)
   .join("\n")}
 
