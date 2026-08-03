@@ -242,14 +242,16 @@ function resolveKey(expr: string, src: string, seen = new Set<string>()): Resolv
 /**
  * The storage calls whose key isn't authored anywhere, and why.
  *
- * One, and it is the sweep: `dropStaleDays` reads the key names *out of*
- * localStorage and removes the ones for days gone by, so there is no literal to
- * trace — the names were written by an earlier run of the code that is
- * classified above. It can only remove keys that already exist, and
- * tests/streak.test.ts checks it removes the right ones.
+ * Two, and they are one thing: lib/store-sweep.ts reads key names back *out of*
+ * localStorage and takes the ones a student is finished with, so there is no
+ * literal to trace — every name it handles was written by an earlier run of the
+ * code classified above. It can only touch keys that already exist, only under
+ * the prefix its caller named, and only this account's own; tests/store-sweep
+ * .test.ts is what holds it to that last part.
  */
 const UNAUTHORED: Record<string, string> = {
-  "lib/daily.ts:removeItem(k)": "removes key names read back out of storage, not names written here",
+  "lib/store-sweep.ts:getItem(key)": "asks its caller about a key name read back out of storage",
+  "lib/store-sweep.ts:removeItem(key)": "and removes it — neither name is authored here",
 };
 
 /**

@@ -22,6 +22,7 @@
  * plan is not their history plan.
  */
 import { scopedKey } from "@/lib/user-scope";
+import { sweepScoped } from "@/lib/store-sweep";
 import { getDaysUntilExam, studyPlanDays } from "@/lib/spaced-repetition";
 
 const PLAN_PREFIX = "stydra-study-plan-";
@@ -85,15 +86,35 @@ function coercePlan(raw: string | null): StoredPlan | null {
 }
 
 /**
+ * Which day of the plan today is, or nothing if it has run out of them.
+ *
+ * Answered out of the plan itself — the exam it was written for is stored
+ * alongside it — which is what lets the same question be asked about a pack
+ * nobody is looking at. See the sweep below.
+ */
+function planDay(stored: StoredPlan, now: Date): RestoredPlan | null {
+  // Day 1 is the day it was written: a plan written with six days to go, read
+  // with four left, is on its third day. `studyPlanDays` on both sides of that
+  // subtraction is what stops "day 3 of 7" appearing over a plan the route was
+  // asked to write in one day — it is the same clamp app/api/study-plan
+  // /route.ts sized the request with.
+  const total = studyPlanDays(stored.daysLeft);
+  const day = stored.daysLeft - getDaysUntilExam(stored.examDate, now) + 1;
+  return day >= 1 && day <= total ? { ...stored, day, total } : null;
+}
+
+/**
  * The plan this account last generated for this pack, if it is still about
  * today.
  *
  * Three things make a stored plan unusable — it is for a different exam date,
  * it has run out of days, or it isn't a plan — and all three mean it will never
- * be usable again, so this removes what it rejects. That is the whole of the
- * cleanup: nothing else in the app knows the name of a key belonging to a pack
- * the student isn't looking at, and walking every key in the store on every
- * load to find them would cost more than the bytes are worth.
+ * be usable again, so this removes what it rejects. It also takes the plans
+ * this account left on every other pack that have run out of days, because this
+ * screen is the only thing in the app that ever knows one of these keys exists.
+ * Two of those three tests need nothing but the plan, and the third — the exam
+ * date — is deliberately not applied to another pack, whose plan is about its
+ * own exam. See lib/store-sweep.ts.
  *
  * Never called without a date, and it refuses to touch storage without one.
  * `examDate` is null for the moment between mount and the exam row arriving,
@@ -114,25 +135,21 @@ export function readStudyPlan(
   if (!examDate || packId === null) return null;
   const key = scopedKey(PLAN_PREFIX + packId, userId);
   if (!key) return null;
+  let restored: RestoredPlan | null = null;
   try {
     const stored = coercePlan(localStorage.getItem(key));
-    if (stored && stored.examDate === examDate) {
-      // Day 1 is the day it was written: a plan written with six days to go,
-      // read with four left, is on its third day. `studyPlanDays` on both
-      // sides of that subtraction is what stops "day 3 of 7" appearing over a
-      // plan the route was asked to write in one day — it is the same clamp
-      // app/api/study-plan/route.ts sized the request with.
-      const total = studyPlanDays(stored.daysLeft);
-      const day = stored.daysLeft - getDaysUntilExam(examDate, now) + 1;
-      if (day >= 1 && day <= total) return { ...stored, day, total };
-    }
-    localStorage.removeItem(key);
+    if (stored && stored.examDate === examDate) restored = planDay(stored, now);
+    if (!restored) localStorage.removeItem(key);
   } catch {
     // Storage blocked, or full, or holding something this can't read. Either
     // way there is no plan to restore, which is the answer this screen gave to
     // every visit before this file existed.
   }
-  return null;
+  sweepScoped(PLAN_PREFIX, userId, (_key, raw) => {
+    const stored = coercePlan(raw);
+    return stored === null || planDay(stored, now) === null;
+  });
+  return restored;
 }
 
 /**

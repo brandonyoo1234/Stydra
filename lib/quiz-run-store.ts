@@ -20,6 +20,7 @@
  * another's.
  */
 import { scopedKey } from "@/lib/user-scope";
+import { sweepScoped } from "@/lib/store-sweep";
 import { arrayItems, objectFields } from "@/lib/model-json";
 import { coerceQuizQuestions, type QuizQuestion } from "@/lib/quiz-shape";
 
@@ -109,12 +110,28 @@ function coerceRun(raw: string | null): StoredQuiz | null {
 }
 
 /**
+ * Is a stored run still one this student could sit back down to?
+ *
+ * Everything the question needs is inside the run, which is what lets it be
+ * asked about a pack nobody is looking at — see the sweep below.
+ */
+function resumable(run: StoredQuiz | null, now: number): run is StoredQuiz {
+  // `now - at` rather than `at > now - MAX_AGE_MS` so a clock that went
+  // backwards — a device correcting its time, a timezone change on a machine
+  // that keeps local time in the RTC — reads as old rather than as fresh.
+  return run !== null && Math.abs(now - run.at) <= MAX_AGE_MS;
+}
+
+/**
  * The quiz this account left unfinished on this pack, if it is still worth
  * resuming.
  *
- * Removes what it rejects — too old, or not a quiz — because nothing else in
- * the app knows the key of a pack the student isn't looking at, and walking
- * every key in the store on every load would cost more than the bytes.
+ * Removes what it rejects, and — because this screen is the only thing in the
+ * app that ever knows one of these keys exists — the runs this account left on
+ * every *other* pack that have gone the same way. Without that second half the
+ * week above is the life of the offer rather than the life of the bytes: a pack
+ * quizzed once in March and never opened again keeps its questions, and the
+ * student's answers to them, until the browser is wiped. See lib/store-sweep.ts.
  *
  * @param now Injected so a test can be on a different day.
  */
@@ -126,18 +143,17 @@ export function readQuizRun(
   if (packId === null) return null;
   const key = scopedKey(QUIZ_PREFIX + packId, userId);
   if (!key) return null;
+  let resumed: StoredQuiz | null = null;
   try {
     const run = coerceRun(localStorage.getItem(key));
-    // `now - at` rather than `at > now - MAX_AGE_MS` so a clock that went
-    // backwards — a device correcting its time, a timezone change on a machine
-    // that keeps local time in the RTC — reads as old rather than as fresh.
-    if (run && Math.abs(now - run.at) <= MAX_AGE_MS) return run;
-    localStorage.removeItem(key);
+    if (resumable(run, now)) resumed = run;
+    else localStorage.removeItem(key);
   } catch {
     // Storage off, full, or holding something this can't read. No quiz to
     // resume, which is the answer this screen gave to every visit before.
   }
-  return null;
+  sweepScoped(QUIZ_PREFIX, userId, (_key, raw) => !resumable(coerceRun(raw), now));
+  return resumed;
 }
 
 /**

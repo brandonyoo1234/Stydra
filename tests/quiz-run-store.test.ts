@@ -85,6 +85,11 @@ function stored(value: unknown): void {
   storage.store.set(KEY, JSON.stringify(value));
 }
 
+/** Where some other pack's run lives. One key per pack is the point of it. */
+function runKey(pack: number, userId: string): string {
+  return scopedKey(`stydra-quiz-run-${pack}`, userId)!;
+}
+
 test("the quiz and the answers come back the way they were left", () => {
   saveQuizRun(USER, PACK, run());
   assert.deepEqual(readQuizRun(USER, PACK, NOW), run());
@@ -106,6 +111,31 @@ test("a week is still worth resuming; a moment more is not", () => {
   // key of a pack the student isn't looking at, so this is the only sweep the
   // run will ever get.
   assert.equal(storage.store.has(KEY), false);
+});
+
+test("opening one pack takes back the room the dead runs on the others sit in", () => {
+  // This screen is the only thing in the app that ever learns one of these keys
+  // is there — and it learns them all at once. Without that second half, the
+  // week above is the life of the offer rather than the life of the bytes: a
+  // pack quizzed in March and never opened again keeps its questions, and the
+  // student's own answers to them, until the browser is wiped — in the 5 MB the
+  // lecture autosave in lib/notes-draft.ts is competing for.
+  const dead = JSON.stringify(run({ at: NOW - MAX_AGE_MS - 1 }));
+  for (const pack of [7, 8]) storage.store.set(runKey(pack, USER), dead);
+  const unreadable = runKey(9, USER);
+  storage.store.set(unreadable, "half a run, from a version that wrote them differently");
+  const live = runKey(11, USER);
+  storage.store.set(live, JSON.stringify(run({ at: NOW - DAY })));
+  const theirs = runKey(7, OTHER);
+  storage.store.set(theirs, dead);
+
+  saveQuizRun(USER, PACK, run());
+  assert.deepEqual(readQuizRun(USER, PACK, NOW), run(), "the pack being opened is unaffected");
+
+  // The other student's dead run is as dead as this one's. It is still not ours
+  // to take, and on the shared computer that is the more destructive half of
+  // the same bug as reading it.
+  assert.deepEqual([...storage.store.keys()].sort(), [KEY, live, theirs].sort());
 });
 
 test("a clock that went backwards reads as old, not as new", () => {

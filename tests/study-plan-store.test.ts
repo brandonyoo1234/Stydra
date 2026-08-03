@@ -73,6 +73,11 @@ function dayAfter(from: Date, n: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** Where some other pack's plan lives. One key per pack is the point of it. */
+function planKey(pack: number, userId: string): string {
+  return scopedKey(`stydra-study-plan-${pack}`, userId)!;
+}
+
 const MONDAY = new Date(2026, 8, 7, 9, 30);
 /** `n` days on from the day the plan was written. */
 const laterBy = (n: number) => new Date(2026, 8, 7 + n, 9, 30);
@@ -168,6 +173,48 @@ test("and not even when the arithmetic happens to work out", () => {
 
   assert.equal(readStudyPlan(USER, PACK, dayAfter(MONDAY, 2), MONDAY), null);
   assert.equal(storage.store.has(KEY), false);
+});
+
+test("opening one pack takes back the room the spent plans on the others sit in", () => {
+  // This screen is the only thing in the app that ever learns one of these keys
+  // is there — and it learns them all at once. Without that, the plan for an
+  // exam three months gone is still on disk, in the 5 MB the lecture autosave
+  // in lib/notes-draft.ts is competing for.
+  const spent = JSON.stringify(written(1));
+  for (const pack of [7, 8]) storage.store.set(planKey(pack, USER), spent);
+  const unreadable = planKey(9, USER);
+  storage.store.set(unreadable, "half a plan, from a version that wrote them differently");
+  const live = planKey(11, USER);
+  storage.store.set(live, JSON.stringify(written(9)));
+  const theirs = planKey(7, OTHER);
+  storage.store.set(theirs, spent);
+
+  const entry = written(5);
+  saveStudyPlan(USER, PACK, entry);
+  assert.equal(
+    readStudyPlan(USER, PACK, entry.examDate, laterBy(2))?.day, 3,
+    "the pack being opened is unaffected",
+  );
+
+  // The other student's spent plan is as spent as this one's. It is still not
+  // ours to take, and on the shared computer that is the more destructive half
+  // of the same bug as reading it.
+  assert.deepEqual([...storage.store.keys()].sort(), [KEY, live, theirs].sort());
+});
+
+test("another pack's plan is judged on its own exam, not on this one's", () => {
+  // The date check above is what stops a plan being renumbered against an exam
+  // it was never written for — but that is *this* pack's exam. Another pack is
+  // another subject on another date, and a sweep that reused this date would
+  // delete every other plan a student has the moment they opened any pack.
+  const other = planKey(11, USER);
+  storage.store.set(other, JSON.stringify(written(9)));
+
+  const entry = written(5);
+  saveStudyPlan(USER, PACK, entry);
+  readStudyPlan(USER, PACK, entry.examDate, MONDAY);
+
+  assert.equal(storage.store.has(other), true, "deleted a chemistry plan because the history exam moved");
 });
 
 test("clearing a plan removes it rather than leaving it to expire", () => {

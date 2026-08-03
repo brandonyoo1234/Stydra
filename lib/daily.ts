@@ -14,7 +14,8 @@
 // Hence the user id in every key; see lib/user-scope.ts.
 
 import { localDateKey } from "@/lib/dates";
-import { SCOPE, scopedKey } from "@/lib/user-scope";
+import { scopedKey } from "@/lib/user-scope";
+import { sweepScoped } from "@/lib/store-sweep";
 
 const PREFIX = "stydra-reviewed-";
 const MILESTONE_PREFIX = "stydra-milestone-";
@@ -90,23 +91,19 @@ export function incrementReviewedToday(userId: string | null | undefined, n = 1)
  * meant a daily student left 365 dead keys a year in a 5 MB store they share
  * with their Supabase session. Nothing reads yesterday's, so nothing keeps it.
  *
+ * The walk itself, and the rule that another account's key is never ours to
+ * delete, are lib/store-sweep.ts — this was the first key family in the app to
+ * need them and is no longer the only one.
+ *
  * @param keep This student's key for today, the one key here that is still live.
  */
 function sweep(userId: string, keep: string): void {
-  const mine = SCOPE + userId;
-  const stale: string[] = [];
-  // Collect first: removing during the walk shifts every later index.
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (!k || k === keep) continue;
-    const counter = k.startsWith(PREFIX);
-    if (!counter && !k.startsWith(MILESTONE_PREFIX)) continue;
-    // Another account's key is not ours to delete — that is the same bug as
-    // reading it, pointed the other way. Only this student's older days, and
-    // the unscoped keys left behind by the versions before this one.
-    if (!k.includes(SCOPE) || (counter && k.endsWith(mine))) stale.push(k);
-  }
-  for (const k of stale) localStorage.removeItem(k);
+  sweepScoped(PREFIX, userId, (key) => key !== keep);
+  // A milestone claim is once and forever, so this student's own are never
+  // finished with: not showing the seven-day badge twice is the whole of what
+  // they are for. What this call clears is the unscoped ones, which the sweep
+  // takes under any prefix because they belong to nobody.
+  sweepScoped(MILESTONE_PREFIX, userId, () => false);
 }
 
 /**
