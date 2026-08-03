@@ -379,6 +379,12 @@ export default function LiveNotesPage() {
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       const data = r.data;
 
+      // Metered by the route the moment it accepted this, so the count the
+      // meter was drawn from is already one behind. Moving it here rather than
+      // re-reading keeps the screen off a round trip it doesn't need — and the
+      // press above re-reads anyway, so a drift can't outlive one attempt.
+      setUsage((u) => u && { ...u, used: u.used + 1 });
+
       setTitle(data.title);
       setStudyGuide(data.study_guide ?? []);
       setKeyConcepts(data.key_concepts ?? []);

@@ -181,6 +181,25 @@ test("every screen that spends a metered route draws it before the press", () =>
   }
 });
 
+/**
+ * The state each `<UsageMeter used={…}>` on a screen reads, and the setter that
+ * moves it, taken from the `useState` line that declares the pair.
+ *
+ * `used={usage.used}` on three screens and `used={podcastsUsed}` on the fourth,
+ * so the state is the head of the expression and the setter is whatever its
+ * declaration named — not `set` + the capitalised state, which is a convention
+ * rather than a rule.
+ */
+function meterState(rel: string): { state: string; setter: string; declared: string }[] {
+  const s = withoutComments(src(rel));
+  return [...s.matchAll(/<UsageMeter\b[^>]*\bused=\{([A-Za-z][\w.]*)\}/g)].map((m) => {
+    const state = m[1].split(".")[0];
+    const decl = s.match(new RegExp(`\\[${state}, (set[A-Z]\\w*)\\] = useState(<[^>]*>)?\\([^)]*\\)`));
+    assert.ok(decl, `${rel}: ${state} is drawn as a meter and isn't state — this walk has drifted`);
+    return { state, setter: decl[1], declared: decl[0] };
+  });
+}
+
 test("the meter is drawn from a read that may have failed, never from a guess", () => {
   // The number is optional state on every one of these screens, because all
   // three ways of not having it — unknown plan, unlimited plan, count that
@@ -188,16 +207,40 @@ test("the meter is drawn from a read that may have failed, never from a guess", 
   // reassuring reading of a failed read, and the one that costs a student the
   // work they were about to do. See lib/usage-month.ts.
   for (const rel of spendingScreens().keys()) {
-    const s = withoutComments(src(rel));
-    const meters = [...s.matchAll(/<UsageMeter\b[^>]*\bused=\{([A-Za-z][\w.]*)\}/g)];
+    const meters = meterState(rel);
     assert.ok(meters.length > 0, `${rel}: no meter found to check — the attribute walk has drifted`);
-    for (const m of meters) {
-      const state = m[1].split(".")[0];
+    for (const { state, declared } of meters) {
       assert.match(
-        s,
-        new RegExp(`\\[${state}, set[A-Z]\\w*\\] = useState<[^>]*(?:\\| null|null \\|)[^>]*>\\(null\\)`),
+        declared,
+        /useState<[^>]*(?:\| null|null \|)[^>]*>\(null\)/,
         `${rel}: ${state} starts at a number, so a failed count draws as a real one`,
       );
+    }
+  }
+});
+
+test("a spend moves the meter it was drawn beside", () => {
+  // The route counts the request the moment it accepts it, so from that instant
+  // the number on screen is one behind — and it stays behind until the screen
+  // is loaded again, which on /notes is a lecture later. /upload, /solve and
+  // /podcast each learned this; /notes was given the meter without it, and read
+  // "1 of 3" through a second pack and a third.
+  //
+  // Functional updater, not `set({ used: usage.used + 1 })`: this fires after
+  // an await, and the `usage` captured in that closure is the render's, not the
+  // one the press-time re-read just wrote.
+  for (const [rel, quotas] of spendingScreens()) {
+    const s = withoutComments(src(rel));
+    for (const { state, setter } of meterState(rel)) {
+      const bump = new RegExp(`${setter}\\(\\s*\\(\\w+\\)\\s*=>[^;]*\\+ 1`);
+      assert.match(s, bump, `${rel}: nothing moves ${state} when a ${quotas.map((q) => q.route).join("/")} is spent`);
+      // And after the request, not at mount: a screen that incremented on load
+      // would draw a number the server disagrees with from the first paint.
+      const press = s.search(new RegExp(`\\(\\s*"${pathOf(handlersFor(quotas[0])[0])}"`));
+      const moved = s.search(bump);
+      // Both found, or the comparison below is two -1s agreeing about nothing.
+      assert.ok(press >= 0 && moved >= 0, `${rel}: the press or the bump moved out of this walk's sight`);
+      assert.ok(press < moved, `${rel}: ${state} moves before the request that would justify it`);
     }
   }
 });

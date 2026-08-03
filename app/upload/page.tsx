@@ -23,7 +23,7 @@ import {
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
-import { readAllowance } from "@/lib/usage-month";
+import { readAllowance, type Allowance } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
 import { wroteNothing } from "@/lib/wrote";
 import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
@@ -199,7 +199,7 @@ function UploadForm() {
    * This month's packs against the allowance, or null when there is nothing
    * honest to draw: signed out, unlimited, or a count that didn't come back.
    */
-  const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
+  const [usage, setUsage] = useState<Allowance | null>(null);
   const [saved, setSaved] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);

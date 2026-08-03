@@ -15,7 +15,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, readImagePayload } from "@/lib/image-mime";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
-import { readAllowance } from "@/lib/usage-month";
+import { readAllowance, type Allowance } from "@/lib/usage-month";
 import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
@@ -150,7 +150,7 @@ export default function SolvePage() {
    * This month's solves against the allowance, or null when there is nothing
    * honest to draw: signed out, unlimited, or a count that didn't come back.
    */
-  const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
+  const [usage, setUsage] = useState<Allowance | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   // The hint replaces the upload panel outright, and the solution replaces the
