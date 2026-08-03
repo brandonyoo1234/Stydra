@@ -324,9 +324,105 @@ function refundDominates(src: string, depths: number[], at: number): boolean {
 }
 
 /**
+ * Every helper that answers "here is the refusal, or null if it's fine".
+ *
+ * Derived from the return type rather than listed, because the list is the
+ * thing that goes stale: `checkText`, `checkCards`, `checkExtracted` and five
+ * `enforce…` gates all have this shape today, they live in two different lib
+ * modules, and the next one will be written by copying one of them.
+ *
+ * This matters to the scan below for a reason that isn't obvious. A route that
+ * refuses through one of these writes `if (bad) return bad;` — no `status:`, no
+ * `code:`, nothing the text scan for a literal `NextResponse.json` can see. The
+ * refusal is real and it is 4xx; it was just built one file away.
+ */
+function refusalHelpers(): Set<string> {
+  const names = new Set<string>();
+  for (const [rel, raw] of sources()) {
+    if (!rel.startsWith("lib/")) continue;
+    const src = withoutComments(raw);
+    for (const m of src.matchAll(/function\s+(\w+)\s*\(/g)) {
+      // closeParen lands just past the `)`, so what follows is the annotation.
+      const after = src.slice(closeParen(src, m.index + m[0].length - 1));
+      if (/^\s*:\s*(?:Promise\s*<\s*)?(?:Next)?Response\s*\|\s*null/.test(after)) names.add(m[1]);
+    }
+  }
+  return names;
+}
+
+const REFUSERS = refusalHelpers();
+
+/**
+ * Where a refusal one of those helpers built is handed back, and which helper
+ * built it — found by the name the route bound it to, so the label is the gate's
+ * own name rather than a variable called `bad` or `oversize`.
+ *
+ * Every spelling, because the tree already has two of them —
+ * `if (tooMuch) return tooMuch;` in extract-doc and
+ * `return tooMuch ?? NextResponse.json({ text });` in extract-pdf, which is the
+ * same `checkExtracted` refusal written as a fallback — and the third is one
+ * keystroke from either. A gate that grows a second statement becomes
+ * `if (bad) { log(); return bad; }`, and a scan that only knows the one-line
+ * form stops seeing it at exactly the moment somebody adds a refund to it.
+ */
+function helperExits(src: string): { at: number; label: string }[] {
+  const out: { at: number; label: string }[] = [];
+  const boundBefore = (name: string, before: number): string | null => {
+    const bind = [...src.matchAll(new RegExp(String.raw`const\s+${name}\s*=\s*(?:await\s+)?(\w+)\s*\(`, "g"))]
+      .filter((b) => b.index < before)
+      .pop();
+    return bind && REFUSERS.has(bind[1]) ? bind[1] : null;
+  };
+  for (const m of src.matchAll(/if\s*\(\s*(\w+)\s*\)\s*return\s+(\w+)\s*;/g)) {
+    if (m[1] !== m[2]) continue;
+    const fn = boundBefore(m[1], m.index);
+    if (fn) out.push({ at: m.index, label: fn });
+  }
+  for (const m of src.matchAll(/if\s*\(\s*(\w+)\s*\)\s*\{/g)) {
+    const brace = src.indexOf("{", m.index);
+    const body = block(src, brace);
+    const handed = new RegExp(String.raw`return\s+${m[1]}\s*;`).exec(body);
+    if (!handed) continue;
+    const fn = boundBefore(m[1], m.index);
+    // The `return`, not the `if`. The reason a gate grows a block in the first
+    // place is usually a `refundRateLimit` on the line above the return, and
+    // anchoring the exit at the `if` puts that refund *after* it — so a route
+    // that does exactly the right thing would be reported as doing nothing.
+    if (fn) out.push({ at: brace + handed.index, label: fn });
+  }
+  for (const m of src.matchAll(/return\s+(\w+)\s*\?\?/g)) {
+    const fn = boundBefore(m[1], m.index);
+    if (fn) out.push({ at: m.index, label: fn });
+  }
+  return out;
+}
+
+/**
+ * The point past which an attempt has been counted.
+ *
+ * Not the `enforceRateLimit(` call site, which is what every other rule in this
+ * file means by "the charge" and is right for them: they ask what has to happen
+ * *before* the limiter is consulted. This asks the opposite question, and the
+ * limiter's own 429 is the one refusal in the app that provably costs nothing —
+ * see meterRequest, which answers `burst` and `month` with `logged: false` and
+ * returns before it inserts the row. Measuring from the call site would file
+ * that 429 as a counted attempt nobody handed back, which is backwards, and
+ * would put an unearned entry in every one of the thirteen metered routes.
+ */
+function chargedFrom(src: string): number {
+  const call = src.indexOf("enforceRateLimit(");
+  if (call < 0) return -1;
+  const bind = /const\s+(\w+)\s*=\s*await\s+enforceRateLimit\s*\(/.exec(src);
+  if (!bind) return call;
+  const handed = new RegExp(String.raw`if\s*\(\s*${bind[1]}\s*\)\s*return\s+${bind[1]}\s*;`).exec(src);
+  return handed ? handed.index + handed[0].length : call;
+}
+
+/**
  * Every way a route hands back a failure, as its position and the name a reader
- * would know it by — the `code` the screen translates, or the helper's name for
- * the three that get their code from lib/api-response.ts.
+ * would know it by — the `code` the screen translates, the helper's name for the
+ * three that get their code from lib/api-response.ts, and the gate's name for a
+ * refusal that was built in lib/ and returned through a variable.
  *
  * A `NextResponse.json` is only one of these if the call itself carries a 4xx or
  * 5xx. Reading for `status:` anywhere after the `return` matches the success
@@ -345,6 +441,7 @@ function failureExits(src: string): { at: number; label: string }[] {
     const code = /\bcode:\s*"([^"]+)"/.exec(call);
     exits.push({ at: m.index, label: code ? code[1] : "(uncoded)" });
   }
+  exits.push(...helperExits(src));
   return exits.sort((a, b) => a.at - b.at);
 }
 
@@ -393,11 +490,12 @@ test("every failure after the charge hands the attempt back, or says why not", (
     ["extract-doc:server_error", "past the parse, so the time was spent whatever went wrong"],
     ["extract-image:photo_unreadable", "the model read the photo — that is the tokens — and couldn't make it out"],
     ["extract-pdf:pdf_no_text", "the vision call ran over the scan; the pages were transcribed to nothing"],
+    ["extract-doc:checkExtracted", "you can't measure extracted text before extracting it, and extracting is the cost"],
   ]);
 
   const uncovered: string[] = [];
   for (const r of metered()) {
-    const charge = at(r.src, "enforceRateLimit(");
+    const charge = chargedFrom(r.src);
     const depths = braceDepths(r.src);
     for (const exit of failureExits(r.src)) {
       // Before the counter moves there is nothing to hand back, and Unit
@@ -417,6 +515,71 @@ test("every failure after the charge hands the attempt back, or says why not", (
     [...CHARGED_ANYWAY.keys()].filter((key) => !uncovered.includes(key)),
     [],
     "an exemption names an exit that no longer exists or now refunds — delete it",
+  );
+});
+
+test("the scan sees a refusal that was built one file away", () => {
+  // The floor for the two rules above and below, and the reason both were blind:
+  // eight of the refusals in the metered routes are spelled `if (bad) return
+  // bad;`, and not one of them contains a status, a code, or the word
+  // NextResponse. A scan that reads route text for a literal misses every gate
+  // in the app.
+  for (const n of ["enforceRateLimit", "enforcePlanFeature", "checkText", "checkCards", "checkExtracted"]) {
+    assert.ok(REFUSERS.has(n), `${n} answers a refusal or null and the walk didn't find it`);
+  }
+  const gates = metered().flatMap((r) => helperExits(r.src));
+  assert.ok(gates.length >= 25, `only ${gates.length} helper-built refusals across the metered routes`);
+
+  // And the shapes, including the ones that must not match. A binding whose
+  // right-hand side isn't one of these helpers is an ordinary early return —
+  // `if (!user) return unauthorized;` is not a gate being consulted.
+  const ask = (src: string) => helperExits(src).map((e) => e.label);
+  assert.deepEqual(ask("const bad = checkText(x); if (bad) return bad;"), ["checkText"]);
+  assert.deepEqual(ask("const g = await enforcePlanFeature(r, u, 'tutor'); if (g) return g;"), ["enforcePlanFeature"]);
+  assert.deepEqual(ask("const t = checkExtracted(x); return t ?? NextResponse.json({ x });"), ["checkExtracted"]);
+  assert.deepEqual(ask("const bad = checkText(x); if (bad) { log(x); return bad; }"), ["checkText"]);
+  assert.deepEqual(ask("const bad = checkText(x); if (bad) { log(x); }"), [], "a block that doesn't return it");
+  assert.deepEqual(ask("const bad = somethingElse(x); if (bad) return bad;"), []);
+  assert.deepEqual(ask("if (bad) return bad;"), [], "no binding at all");
+  assert.deepEqual(ask("const bad = checkText(x); if (bad) return other;"), [], "returns something else");
+  assert.deepEqual(ask("if (bad) return bad;\nconst bad = checkText(x);"), [], "bound after the return");
+});
+
+test("no gate is consulted after the counter has moved", () => {
+  // Distinct from the rule above, which would accept a plan gate moved below the
+  // limiter as long as somebody remembered to refund on the way out. The refund
+  // makes the arithmetic right and the request wrong: a free account asking for
+  // a Pro feature should be told no before we spend a database round-trip
+  // counting it, and the 403 it gets should never have been an attempt at all.
+  //
+  // Everything here is derived — the gates from their return type, the position
+  // from the route — so a gate written tomorrow is in this population without
+  // anyone adding it, and the rule is about all of them rather than the three
+  // that happen to be plan gates today.
+  const LATE = new Map<string, string>([
+    ["extract-doc:checkExtracted", "the text it measures doesn't exist until the parse it's guarding has run"],
+  ]);
+
+  const late: string[] = [];
+  for (const r of metered()) {
+    const call = at(r.src, "enforceRateLimit(");
+    for (const gate of helperExits(r.src)) {
+      // The limiter is the counter, not a gate in front of it.
+      if (gate.label === "enforceRateLimit") continue;
+      if (gate.at < call) continue;
+      late.push(`${r.name}:${gate.label}`);
+    }
+  }
+
+  assert.deepEqual(
+    late.filter((key) => !LATE.has(key)),
+    [],
+    "these refuse the request after counting it, when they could have refused it first",
+  );
+  assert.deepEqual(
+    [...LATE.keys()].filter((key) => !late.includes(key)),
+    [],
+    "an exemption names a gate that no longer runs late — delete it",
   );
 });
 
