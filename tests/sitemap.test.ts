@@ -144,19 +144,13 @@ test("robots.txt points at the sitemap through the same origin", () => {
   assert.equal(canonicalUrl("/sitemap.xml"), `${SITE_ORIGIN}/sitemap.xml`);
 });
 
-test("nothing a crawler is pointed at is a page robots.txt forbids", () => {
-  // Submitting a URL and disallowing it are the two halves of a Search Console
-  // error, and both lists live in this repo.
-  const robots = read("app/robots.ts");
-  const disallowed = [...robots.matchAll(/^\s*"(\/[^"]*)",$/gm)].map((m) => m[1]);
-  assert.ok(disallowed.length >= 20, `only parsed ${disallowed.length} disallow rules`);
-  for (const { path } of PUBLIC_PAGES) {
-    for (const rule of disallowed) {
-      const blocked = rule.endsWith("/") ? path.startsWith(rule) : path === rule;
-      assert.ok(!blocked, `${path} is in the sitemap and disallowed by "${rule}"`);
-    }
-  }
-});
+// Whether a submitted page is one robots.txt forbids is asked in
+// tests/crawl-contract.test.ts, which calls `app/robots.ts` rather than
+// scraping its source and reads a rule as the prefix Googlebot reads it as.
+// This file used to do it with a regex and an exact match on any rule without a
+// trailing slash, which would have let a public page named /notesapp through
+// the block written for /notes. Knowing how to match a robots rule belongs in
+// exactly one place.
 
 test("the sitemap builds its URLs through the canonical helper", () => {
   const code = withoutComments(read("app/sitemap.ts"));
