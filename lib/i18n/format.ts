@@ -15,9 +15,11 @@ import { bcp47, DEFAULT_LOCALE, type Locale } from "./config";
 // Intl formatters are expensive to construct and immutable once built, so they
 // are worth keeping. The heatmap alone asks for one per month label on every
 // render; the study screen prints numbers inside a list.
-const cache = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat | Intl.PluralRules>();
+type Formatter = Intl.DateTimeFormat | Intl.NumberFormat | Intl.PluralRules | Intl.ListFormat;
 
-function get<T extends Intl.DateTimeFormat | Intl.NumberFormat | Intl.PluralRules>(key: string, build: () => T): T {
+const cache = new Map<string, Formatter>();
+
+function get<T extends Formatter>(key: string, build: () => T): T {
   const hit = cache.get(key);
   if (hit) return hit as T;
   const made = build();
@@ -121,6 +123,41 @@ export function pluralCategory(locale: Locale, count: number): Intl.LDMLPluralRu
   return safely(
     () => get(`p:${locale}`, () => new Intl.PluralRules(bcp47(locale))).select(count),
     () => (count === 1 ? "one" : "other"),
+  );
+}
+
+/**
+ * "JPG, PNG, GIF, or WebP" — the app's word for "or", not English's, and the
+ * app's separator, which in Chinese and Japanese is not a comma at all.
+ *
+ * This one arrived from outside the file, which is the reason it now lives in
+ * it: lib/image-mime.ts built the same sentence with `new Intl.ListFormat` on a
+ * `locale: string` parameter, so all three of the things above were skipped.
+ *
+ * The tag is the smallest of the three and the least visible: every locale we
+ * ship produces the same list from `pt` as from `pt-BR`, so nothing on screen
+ * was wrong — but "same answer today" is what a second door always looks like
+ * before it doesn't. The cache is a real cost: a new formatter per render, on
+ * the two screens whose whole job is a file the student is waiting on.
+ *
+ * The third is a crash. `Intl` throws RangeError for a tag it can't parse, and
+ * `""` and `"e"` both qualify — a `string` parameter is exactly the type that
+ * can hold one. /upload calls this while it is already telling a student their
+ * file was rejected, so the throw would replace a sentence about a bad file
+ * with a blank screen, on the path a student only reaches when something has
+ * already gone wrong. `bcp47` closes that by construction and `safely` catches
+ * what a future caller finds anyway.
+ */
+export function formatList(
+  locale: Locale,
+  items: readonly string[],
+  type: Intl.ListFormatType = "disjunction",
+): string {
+  return safely(
+    () => get(`l:${locale}:${type}`, () => new Intl.ListFormat(bcp47(locale), { type })).format(items),
+    // A comma list reads in every language we ship. It loses the conjunction,
+    // which is a worse sentence and still a sentence.
+    () => items.join(", "),
   );
 }
 

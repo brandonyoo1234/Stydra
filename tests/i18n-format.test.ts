@@ -17,9 +17,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { LOCALES, bcp47, speechLang, type Locale } from "../lib/i18n/config";
-import { formatDate, formatMonthShort, formatNumber } from "../lib/i18n/format";
+import { formatDate, formatList, formatMonthShort, formatNumber } from "../lib/i18n/format";
 import { loadDictionary, translate } from "../lib/i18n";
 import { MAX_UPLOAD_BYTES, formatMb, overUploadLimit } from "../lib/upload-limits";
+import { imageFormats } from "../lib/image-mime";
+import { sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -177,26 +179,165 @@ test("asking twice gives the same answer", () => {
   );
 });
 
+// ── Lists ──────────────────────────────────────────────────────────────────
+
+test("a list is joined with the reader's own word for \"or\"", () => {
+  // The separator is half of it and the conjunction is the other half. Two of
+  // these don't use a comma at all, and one puts its word before the last item
+  // rather than between the last two.
+  assert.equal(formatList("en", ["JPG", "PNG", "GIF", "WebP"]), "JPG, PNG, GIF, or WebP");
+  assert.equal(formatList("de", ["JPG", "PNG"]), "JPG oder PNG");
+  assert.equal(formatList("fr", ["JPG", "PNG"]), "JPG ou PNG");
+  assert.match(formatList("zh", ["JPG", "PNG", "GIF"]), /、/);
+  assert.match(formatList("ja", ["JPG", "PNG", "GIF"]), /または/);
+});
+
+test("a list can also be an \"and\" list, since that is the other half of Intl's job", () => {
+  assert.equal(formatList("en", ["a", "b"], "conjunction"), "a and b");
+  // Keyed by type as well as locale: one cache entry per locale would hand the
+  // next caller whichever conjunction the first one happened to ask for.
+  assert.equal(formatList("en", ["a", "b"]), "a or b");
+  assert.equal(formatList("en", ["a", "b"], "conjunction"), "a and b");
+});
+
+test("a list of one is that one, and a list of none is nothing", () => {
+  assert.equal(formatList("en", ["JPG"]), "JPG");
+  assert.equal(formatList("en", []), "");
+  assert.equal(formatList("ja", ["JPG"]), "JPG");
+});
+
+test("every locale can join a list without throwing", () => {
+  const seen = new Set<string>();
+  for (const l of LOCALES) {
+    const out = formatList(l, ["JPG", "PNG", "GIF", "WebP"]);
+    for (const label of ["JPG", "PNG", "GIF", "WebP"]) {
+      assert.ok(out.includes(label), `${l} dropped ${label}: ${out}`);
+    }
+    seen.add(out);
+  }
+  // Ten identical strings would mean the locale is being ignored — which is
+  // what a raw `Intl` call with a tag it can't parse silently does.
+  assert.ok(seen.size > 1, "every language joined the list the same way");
+});
+
+test("a tag Intl can't parse never reaches Intl", () => {
+  // Worth pinning because the shape of this failure is not a wrong word. A tag
+  // Intl can't parse is a RangeError, and `""` and `"e"` both are one — while
+  // the two screens that build this sentence do it in the branch that tells a
+  // student their file was rejected. A throw there replaces the explanation
+  // with a blank screen, on the one path a student only reaches when something
+  // has already gone wrong.
+  assert.throws(() => new Intl.ListFormat("", { type: "disjunction" }), RangeError);
+  assert.throws(() => new Intl.ListFormat("e", { type: "disjunction" }), RangeError);
+  // Neither can get in: a Locale is a key into a table, and a value that isn't
+  // one resolves to English before Intl sees it. That is the guarantee — not
+  // "we catch it", but "there is nothing to catch".
+  assert.equal(formatList("" as Locale, ["JPG", "PNG"]), "JPG or PNG");
+  assert.equal(formatList("e" as Locale, ["JPG", "PNG"]), "JPG or PNG");
+});
+
+test("a runtime with no Intl.ListFormat prints a comma list, not nothing", () => {
+  // The backstop under the guarantee above. Intl.ListFormat is ES2021 and the
+  // newest thing this file asks for; a browser old enough to lack it throws a
+  // TypeError on the constructor rather than a RangeError on the tag, which no
+  // amount of care about tags prevents.
+  const real = Intl.ListFormat;
+  const slot = Intl as unknown as Record<string, unknown>;
+  try {
+    slot.ListFormat = () => {
+      throw new TypeError("Intl.ListFormat is not a constructor");
+    };
+    // A locale and type nothing else here asks for, so the cache can't answer
+    // with a formatter built before the stub went in.
+    assert.equal(formatList("ko", ["JPG", "PNG"], "unit"), "JPG, PNG");
+  } finally {
+    slot.ListFormat = real;
+  }
+  // And the stub is gone — a leaked one would quietly make every later test in
+  // the process assert against the fallback.
+  assert.equal(formatList("ko", ["JPG", "PNG"], "conjunction"), "JPG 및 PNG");
+});
+
+test("the format sentence the two upload screens print is this one", () => {
+  // The sentence is built rather than written down, so what a student reads is
+  // whatever `IMAGE_MIME` says — the point of building it. This asserts the two
+  // ends meet: the label list, and the joining.
+  assert.equal(imageFormats("en"), "JPG, PNG, GIF, or WebP");
+  assert.equal(imageFormats("de"), formatList("de", ["JPG", "PNG", "GIF", "WebP"]));
+  assert.notEqual(imageFormats("ja"), imageFormats("en"));
+});
+
 // ── Nobody reintroduces the browser's locale ───────────────────────────────
 
-test("no screen formats a date or number with the browser's locale", () => {
+/** The one file allowed to construct an Intl formatter. */
+const INTL_HOME = "lib/i18n/format.ts";
+
+/**
+ * Reaching for Intl directly. Deliberately matches the type names too — an
+ * `Intl.NumberFormatOptions` in a signature is one keystroke from the
+ * constructor it belongs to, no call site outside the home has ever needed one,
+ * and a rule with no exceptions is a rule nobody has to remember the shape of.
+ */
+const INTL_USE = /\bIntl\.[A-Za-z]+/;
+
+/** A date or a number printed in whatever language the machine is set to. */
+const BROWSER_LOCALE = /\.toLocale(?:Date|Time)?String\(\s*\)|toLocaleString\(\s*["']default["']/;
+
+test("the two locale scans match the shapes they are named for", () => {
+  // Both of the tests below are one regex holding a whole rule, and a regex
+  // that stops matching fails by finding nothing — which is indistinguishable
+  // from a clean tree. So the patterns are pinned against what they are for.
+  assert.match("new Intl.ListFormat(locale, { type })", INTL_USE);
+  assert.match('Intl.DateTimeFormat.supportedLocalesOf(["si"])', INTL_USE);
+  assert.match("const opts: Intl.NumberFormatOptions = {};", INTL_USE);
+  // A word that merely contains it is not a use of it.
+  assert.doesNotMatch("internationalise(locale)", INTL_USE);
+  assert.doesNotMatch("thisIntl.thing", INTL_USE);
+
+  assert.match("d.toLocaleDateString()", BROWSER_LOCALE);
+  assert.match("d.toLocaleTimeString()", BROWSER_LOCALE);
+  assert.match("n.toLocaleString( )", BROWSER_LOCALE);
+  assert.match('n.toLocaleString("default")', BROWSER_LOCALE);
+  // An explicit tag is the whole difference, so it has to survive the scan.
+  assert.doesNotMatch('n.toLocaleString("en-US")', BROWSER_LOCALE);
+  assert.doesNotMatch("d.toLocaleDateString(bcp47(locale), opts)", BROWSER_LOCALE);
+});
+
+test("Intl is spoken in one file, and that file still speaks it", () => {
+  // Not a style rule. Three things have to be true of every formatter in the
+  // app — a region-tagged locale, a cache, and a fallback for a tag that won't
+  // parse — and a call site that constructs its own gets none of them by
+  // default. The last one to do it was lib/image-mime.ts, which was written
+  // long after the rule and passed a raw `string` straight through.
+  for (const [rel, code] of sources()) {
+    if (rel === INTL_HOME) continue;
+    const hit = INTL_USE.exec(withoutComments(code));
+    assert.equal(hit, null, `${rel} reaches for ${hit?.[0]} itself — go through ${INTL_HOME}`);
+  }
+  // The reverse, so that renaming the home doesn't turn the rule above into a
+  // sweep that passes because there is nothing left to find.
+  const home = src(INTL_HOME);
+  for (const kind of ["DateTimeFormat", "NumberFormat", "PluralRules", "ListFormat"]) {
+    assert.match(home, new RegExp(`new Intl\\.${kind}\\(`), `${INTL_HOME} no longer builds an Intl.${kind}`);
+  }
+});
+
+test("nothing in the app formats with the browser's locale", () => {
   // The original bug is one keystroke away at every call site — `toLocaleString()`
   // with no argument compiles, runs, and looks right to whoever wrote it,
   // because their browser is set to the language they were testing in.
-  const files = [
-    "app/signed-in-home.tsx",
-    "app/dashboard/page.tsx",
-    "app/leaderboard/page.tsx",
-    "app/knowledge/page.tsx",
-    "components/StudyHeatmap.tsx",
-  ];
-  for (const f of files) {
-    const code = src(f);
-    assert.ok(
-      !/\.toLocaleString\(\)|\.toLocaleDateString\(\)|toLocaleString\("default"/.test(code),
-      `${f} formats with the browser's locale instead of the reader's`,
-    );
+  //
+  // This used to name five files. Five is the number that were wrong when it
+  // was written, and a rule that lists its own violations stops applying to the
+  // sixth screen somebody adds.
+  for (const [rel, code] of sources()) {
+    const hit = BROWSER_LOCALE.exec(withoutComments(code));
+    assert.equal(hit, null, `${rel} formats with the browser's locale: ${hit?.[0]}`);
   }
+  // An explicit tag is a different thing and is allowed: lib/input-limits.ts
+  // writes the English `error` sentence that goes to logs, where the reader is
+  // us. The check above has to keep letting that through.
+  assert.match(src("lib/input-limits.ts"), /toLocaleString\("en-US"\)/);
 });
 
 test("the heatmap names itself to a screen reader", () => {

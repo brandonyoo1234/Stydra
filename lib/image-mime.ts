@@ -20,6 +20,9 @@
  * type back out of the data URL the browser produced, because a data URL is
  * self-describing and is therefore the only honest source for it.
  */
+import type { Locale } from "./i18n/config";
+import { formatList } from "./i18n/format";
+
 
 /**
  * The media types the Anthropic vision API accepts. The one list — a format
@@ -56,14 +59,18 @@ export const IMAGE_LABEL: Readonly<Record<ImageMime, string>> = {
 };
 
 /**
- * "JPG, PNG, GIF or WebP" — in the reader's language, with that language's own
+ * "JPG, PNG, GIF, or WebP" — in the reader's language, with that language's own
  * separator and its own word for "or". Sentences that named the formats were
  * written out ten times each, once per dictionary, and two of them had been
  * three-quarters right since the GIF was added: they are built from this list
  * now, so a fifth format is a sentence in ten languages for free.
+ *
+ * The joining is lib/i18n/format.ts's, because every other Intl formatter in
+ * the app is already there and this one was not — see `formatList` for what
+ * that costs. What belongs here is only the list and its labels.
  */
-export function imageFormats(locale: string): string {
-  return new Intl.ListFormat(locale, { type: "disjunction" }).format(IMAGE_MIME.map((m) => IMAGE_LABEL[m]));
+export function imageFormats(locale: Locale): string {
+  return formatList(locale, IMAGE_MIME.map((m) => IMAGE_LABEL[m]));
 }
 
 /**
