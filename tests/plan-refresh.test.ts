@@ -30,6 +30,7 @@ import {
   takeUpgradeStarted,
 } from "../lib/plan-refresh";
 import { MANAGE_SUBSCRIPTION, checkoutUrl } from "../lib/checkout";
+import { writtenWithin } from "../lib/dates";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -145,6 +146,76 @@ test("a tab with no storage at all doesn't take the app down", () => {
   delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
   assert.doesNotThrow(() => markUpgradeStarted(1_000));
   assert.equal(takeUpgradeStarted(2_000), false);
+});
+
+// ── The rule under the mark, which one other screen reinvented wrong ───────
+
+/**
+ * `writtenWithin` reads a moment *this app* wrote down: `String(Date.now())`,
+ * handed back by web storage as a string or not at all. It is tested here
+ * because the mark above is where it came from — `takeUpgradeStarted` had the
+ * three conditions spelled out inline, and components/UpgradeNudge.tsx, doing
+ * the same job over a seven-day window instead of an hour, got two of them
+ * wrong.
+ *
+ * Which mattered more than this one does. `Number(localStorage.getItem(key) ||
+ * 0)` answers 0 for a mark that was never set — the epoch, not the absence of a
+ * mark — and NaN for a corrupted one, and every comparison against NaN is
+ * false. So a single unreadable byte in a student's browser hid the only screen
+ * in the app that asks them to pay: not for a week, for good, one line above a
+ * `catch` that fails open on the same question.
+ *
+ * The parser is separate from `deadlinePassed` on purpose. That one reads a
+ * moment Postgres wrote, which arrives as an ISO string, and
+ * `new Date("1736899200000")` is not the moment this one means.
+ */
+test("a moment we wrote down is inside the window, or it isn't", () => {
+  assert.equal(writtenWithin("1000", 500, 1_000), true, "written this instant");
+  assert.equal(writtenWithin("1000", 500, 1_200), true, "written 200ms ago");
+  assert.equal(writtenWithin("1000", 500, 1_499), true, "one ms inside");
+  assert.equal(writtenWithin("1000", 500, 1_500), false, "the window is half-open");
+});
+
+test("nothing written down is not a mark set at the epoch", () => {
+  // The two shapes storage answers with when the key was never set, and what
+  // `Number` makes of both: 0 — a mark from 1970, which is inside any window a
+  // test picks and outside every window in production. The nudge read that as
+  // "already dismissed", which is why it is asserted at both extremes.
+  for (const nothing of [null, undefined, "", "   "]) {
+    assert.equal(writtenWithin(nothing, 500, 1_200), false, String(nothing));
+    assert.equal(writtenWithin(nothing, Number.MAX_SAFE_INTEGER, 1_200), false, String(nothing));
+  }
+});
+
+test("a mark nobody can read is not a mark", () => {
+  for (const junk of ["abc", "NaN", "Infinity", "-Infinity", "12px", "{}", "[]", "1e999"]) {
+    assert.equal(writtenWithin(junk, 500, 1_200), false, junk);
+  }
+});
+
+test("a mark from the future is a clock that moved, not a thing that happened", () => {
+  // Without this, a value a day ahead snoozes the nudge for eight days and one
+  // written in 2050 snoozes it for good — a corrupted clock costing every
+  // upgrade prompt that browser would ever have shown.
+  assert.equal(writtenWithin("2000", 500, 1_000), false);
+  assert.equal(writtenWithin(String(2 ** 42), 7 * 24 * 60 * 60 * 1_000, 1_000), false);
+});
+
+test("a moment passed as a number reads like one passed as text", () => {
+  // Storage only ever answers with strings; nothing stops a caller handing over
+  // what it just wrote, and surrounding space is how a string gets written.
+  assert.equal(writtenWithin(1_000, 500, 1_200), true);
+  assert.equal(writtenWithin(" 1000 ", 500, 1_200), true);
+  assert.equal(writtenWithin(NaN, 500, 1_200), false);
+  assert.equal(writtenWithin(Infinity, 500, 1_200), false);
+});
+
+test("the upgrade nudge asks that reader rather than a second Number()", () => {
+  const src = readFileSync(join(ROOT, "components", "UpgradeNudge.tsx"), "utf8");
+  // The component needs a DOM to run, so the regression is pinned where it was
+  // written: one call, over a value the app can't trust it wrote.
+  assert.match(src, /writtenWithin\(localStorage\.getItem\(/);
+  assert.ok(!/Number\(\s*localStorage/.test(src), "reading storage with Number() again");
 });
 
 // ── When an ordinary tab switch is worth a read ────────────────────────────

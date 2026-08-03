@@ -65,15 +65,32 @@ export function coerceConcept(value: unknown): KeyConcept | null {
  *
  * @param index position in the guide, used when the model forgets to number
  *   the step or numbers it with something that isn't a number.
+ *
+ * `Number(o.step)` was the wrong reader for that last part, and only looked
+ * right because `undefined` — the one shape anybody tests — comes out NaN and
+ * falls back. Every other way of not being a number comes out **zero**:
+ * `Number(null)`, `Number("")`, `Number([])` and `Number(false)` are all 0,
+ * `Number.isFinite(0)` is true, and the guide the student paid for opens on
+ * "Step 0". `true` is 1, so a second step can be numbered the same as the
+ * first. Fractions and negatives pass too, which is "Step 2.5" and "Step -1".
+ *
+ * Through `text` first, which is the reader every other field on this shape
+ * already goes through and which happens to draw exactly the right line: a
+ * number or a numeric string comes back as digits — models emit `"step": "2"`
+ * about as often as `2`, and the position is right either way — and null,
+ * `""`, `[]`, `false`, `true` and a non-finite number all come back null,
+ * where `Number(null)` is 0 and would not. What is left to require is that it
+ * read back as a whole step, at least one. Anything else is the model having
+ * forgotten, which is what `index` is for.
  */
 export function coerceStep(value: unknown, index: number): StudyStep | null {
   const o = fields(value);
   if (!o) return null;
   const content = text(o.content);
   if (!content) return null;
-  const step = Number(o.step);
+  const stated = Number(text(o.step));
   return {
-    step: Number.isFinite(step) ? step : index + 1,
+    step: Number.isInteger(stated) && stated >= 1 ? stated : index + 1,
     heading: text(o.heading) ?? "",
     content,
   };

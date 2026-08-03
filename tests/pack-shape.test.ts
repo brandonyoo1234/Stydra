@@ -103,6 +103,41 @@ test("a step with no content is nothing", () => {
   assert.equal(coerceStep({ step: 1, heading: "Intro" }, 0), null);
 });
 
+/**
+ * Every way of not being a step number, because only one of them used to fall
+ * back.
+ *
+ * The reader was `Number(o.step)` behind `Number.isFinite`, and `undefined` —
+ * the shape the test above uses and the only one anybody pictures — is the
+ * single value that comes out NaN. `null`, `""`, `[]` and `false` are all 0,
+ * which is finite, so the study guide a student paid for opened on "Step 0".
+ * `true` is 1, which numbers a step in the middle of a guide the same as its
+ * first. Fractions and negatives were finite too.
+ *
+ * `index + 1` for all of them: the model didn't say, and where the step sits
+ * is something we know for certain.
+ */
+for (const [name, step] of [
+  ["absent", undefined], ["null", null], ["an empty string", ""],
+  ["spaces", "  "], ["an empty array", []], ["an array", [2]],
+  ["false", false], ["true", true], ["an object", {}],
+  ["a word", "third"], ["zero", 0], ["a negative", -1],
+  ["a fraction", 2.5], ["a fraction as text", "2.5"], ["Infinity", Infinity], ["NaN", NaN],
+] as [string, unknown][]) {
+  test(`a step numbered ${name} is numbered by position instead`, () => {
+    assert.equal(coerceStep({ step, content: "C" }, 6)?.step, 7);
+  });
+}
+
+test("a step number the model did state is the number it stated", () => {
+  assert.equal(coerceStep({ step: 1, content: "C" }, 99)?.step, 1);
+  assert.equal(coerceStep({ step: 12, content: "C" }, 0)?.step, 12);
+  // Written as text, which models do about as often. Padding and surrounding
+  // space are how a string gets written, not a different number.
+  assert.equal(coerceStep({ step: "12", content: "C" }, 0)?.step, 12);
+  assert.equal(coerceStep({ step: " 3 ", content: "C" }, 0)?.step, 3);
+});
+
 test("a concept needs both halves", () => {
   assert.deepEqual(coerceConcept({ term: "Stroma", definition: "The fluid." }), {
     term: "Stroma",

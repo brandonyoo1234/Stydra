@@ -120,14 +120,38 @@ function readZip(buf: Buffer): Map<string, () => Buffer> {
   return entries;
 }
 
+/**
+ * A numeric character reference, or the text of one that names no character.
+ *
+ * `String.fromCodePoint` throws a RangeError above 0x10FFFF, and `&#99999999;`
+ * is four keystrokes. Uncaught here it unwinds the whole extraction, and the
+ * route above catches everything the parse throws and answers with one
+ * message — so a student whose deck came out of a converter that emits a bad
+ * entity is told their .docx is a renamed .doc and loses the upload, over one
+ * character every other reader on their machine renders as nothing.
+ *
+ * Left as written when it can't be read, rather than dropped or replaced. The
+ * document still says what it said; `&#99999999;` sits in the text where the
+ * character would have been, which is what Word does with it too.
+ *
+ * Zero is out with the rest. `fromCodePoint(0)` doesn't throw — it returns a
+ * NUL byte, which XML has no character for and which Postgres refuses in a
+ * text column, so it is the one value here that fails somewhere further away
+ * than this file.
+ */
+function codePoint(digits: string, radix: number, raw: string): string {
+  const n = parseInt(digits, radix);
+  return n >= 1 && n <= 0x10ffff ? String.fromCodePoint(n) : raw;
+}
+
 function decodeEntities(s: string): string {
   return s
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (raw, d: string) => codePoint(d, 10, raw))
+    .replace(/&#x([0-9a-fA-F]+);/g, (raw, h: string) => codePoint(h, 16, raw))
     .replace(/&amp;/g, "&"); // last, so "&amp;lt;" doesn't become "<"
 }
 

@@ -81,6 +81,41 @@ export function deadlinePassed(stored: unknown, now: number = Date.now()): boole
   return !Number.isFinite(at) || at <= now;
 }
 
+/**
+ * Was a moment we wrote down written within the last `ms`?
+ *
+ * The other half of `deadlinePassed`, and a different reading for a reason.
+ * That one reads a moment Postgres wrote, which arrives as an ISO string;
+ * this one reads a moment *we* wrote, which arrives as `String(Date.now())` in
+ * `localStorage` — and `new Date("1736899200000")` is not that moment, so the
+ * two cannot share a parser. Storage hands back `string | null` and nothing
+ * else, and every string it can hold has an answer here rather than an error.
+ *
+ * False for all four ways of not being one: absent, empty, unreadable, and
+ * still to come. `Number` is what got this wrong twice — `Number(null)` and
+ * `Number("")` are 0, which is a mark set at the epoch rather than the absence
+ * of one, and `Number("corrupt")` is NaN, which is worse than either because
+ * every comparison against it is false. `Date.now() - NaN > SNOOZE_MS` is
+ * false, so the upgrade prompt read one unreadable byte as "dismissed" and was
+ * never shown again — fail-closed on the only place the app asks to be paid,
+ * one line above a `catch` that fails open.
+ *
+ * A mark from the future is a clock that moved, not a thing that happened.
+ * Without that, a value a day ahead snoozes for eight days instead of seven,
+ * and a value written in the year 2050 snoozes for good.
+ *
+ * `Number.isFinite` is, strictly, already implied by the two comparisons under
+ * it: NaN fails both, `+Infinity` fails the first and `-Infinity` the second.
+ * It stays because "false by way of NaN" is the exact reasoning that produced
+ * the bug this function exists to close, and it should not be what a reader has
+ * to reconstruct to believe the answer.
+ */
+export function writtenWithin(stored: unknown, ms: number, now: number = Date.now()): boolean {
+  const raw = typeof stored === "string" ? stored.trim() : stored;
+  const at = typeof raw === "number" ? raw : raw === "" || raw == null ? NaN : Number(raw);
+  return Number.isFinite(at) && now - at >= 0 && now - at < ms;
+}
+
 function daysBefore(from: Date, n: number): string {
   const d = new Date(from);
   d.setDate(from.getDate() - n);

@@ -19,6 +19,7 @@
  * it can be tested without a DOM; lib/use-plan-refresh.ts is the React around
  * it — the listeners, and nothing else worth getting wrong.
  */
+import { writtenWithin } from "./dates";
 
 /**
  * Every host lib/checkout.ts sends people to: the two checkout links, the
@@ -88,12 +89,11 @@ export function takeUpgradeStarted(now: number = Date.now()): boolean {
   } catch {
     return false;
   }
-  if (raw === null) return false;
-  // `Number("")` is 0, not NaN — an empty value would otherwise read as a mark
-  // set at the epoch, which is a timestamp rather than the absence of one.
-  const at = raw.trim() === "" ? NaN : Number(raw);
-  // A mark from the future is a clock that moved, not a purchase.
-  return Number.isFinite(at) && now - at >= 0 && now - at < MARK_TTL_MS;
+  // Empty is not a mark set at the epoch, unreadable is not a mark at all, and
+  // a mark from the future is a clock that moved rather than a purchase. All
+  // three used to be spelled out here; they are the whole of `writtenWithin`,
+  // and the upgrade nudge had reinvented two of them wrong.
+  return writtenWithin(raw, MARK_TTL_MS, now);
 }
 
 /** Is a plan read from `lastReadAt` old enough to be worth repeating? */

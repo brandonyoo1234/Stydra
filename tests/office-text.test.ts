@@ -97,6 +97,48 @@ test("a .docx reads back as plain text", () => {
   assert.ok(!/\n{3,}/.test(text), "empty paragraphs shouldn't stack up blank lines");
 });
 
+/**
+ * An entity naming no character costs the character, not the upload.
+ *
+ * `String.fromCodePoint` throws a RangeError past 0x10FFFF, and `&#99999999;`
+ * is four keystrokes in a converter whose arithmetic went wrong. Uncaught, the
+ * throw unwound the whole extraction — and /api/extract-doc turns any parse
+ * throw into one message, so a student whose handout came out of that converter
+ * is told their .docx is a renamed .doc and loses the upload, over a single
+ * character every other reader on their machine draws as nothing.
+ *
+ * Left as written rather than dropped or replaced, which is what Word does with
+ * it too: the document still says what it said, with `&#99999999;` sitting
+ * where the character would have been.
+ */
+test("an out-of-range character reference costs a character, not the document", () => {
+  const lines = [
+    "In range: &#65; &#x1F600; &#x10FFFF;",
+    "Past the last code point: &#1114112; &#x110000;",
+    "Overflowed outright: &#99999999; &#xFFFFFFFF;",
+    "Zero: &#0; &#x0;",
+  ];
+  const body = lines.map((l) => `<w:p><w:r><w:t>${l}</w:t></w:r></w:p>`).join("");
+
+  // A throw here is the bug itself, not a broken test: it is what the route
+  // above turns into "we couldn't read that file".
+  const text = extractDocx(
+    zip([{ name: "word/document.xml", data: xml(`<w:document xmlns:w="x"><w:body>${body}</w:body></w:document>`) }])
+  );
+
+  assert.match(text, /In range: A \u{1F600} \u{10FFFF}/u, "a code point at the top of the range is still one");
+  // 0x110000 is one past the last, written both ways, and the two overflows are
+  // the shape a bad converter's output actually takes.
+  for (const raw of ["&#1114112;", "&#x110000;", "&#99999999;", "&#xFFFFFFFF;"]) {
+    assert.ok(text.includes(raw), `${raw} should survive as its own text, got: ${text}`);
+  }
+  // Zero is the one that doesn't throw: `fromCodePoint(0)` returns a NUL byte,
+  // which XML has no character for and Postgres refuses in a text column. Same
+  // answer as the rest, for a failure that would have landed further away.
+  assert.ok(!text.includes("\0"), "a NUL byte reached the extracted text");
+  assert.ok(text.includes("&#0;") && text.includes("&#x0;"), `zero decoded: ${text}`);
+});
+
 test("a .docx with no document body is rejected clearly", () => {
   assert.throws(
     () => extractDocx(zip([{ name: "[Content_Types].xml", data: xml("<Types/>") }])),

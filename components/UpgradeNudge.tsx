@@ -6,6 +6,7 @@ import { S } from "@/lib/theme-tokens";
 import type { Plan } from "@/lib/plan";
 import { useI18n } from "@/app/language-provider";
 import { scopedKey } from "@/lib/user-scope";
+import { writtenWithin } from "@/lib/dates";
 import { CheckoutLink } from "@/components/CheckoutLink";
 
 const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
@@ -45,9 +46,14 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
     // in particular, since the dismissal would have nowhere to go.
     if (!key) return;
     try {
-      const dismissedAt = Number(localStorage.getItem(key) || 0);
+      // Through the one reader for a moment this app wrote down, because the
+      // `Number(… || 0)` here answered "dismissed" to every value it couldn't
+      // read: NaN, and `Date.now() - NaN > SNOOZE_MS` is false, so the nudge
+      // stayed hidden — not for a week, for good. Fail-closed on the only
+      // place the app asks to be paid, one line above a `catch` that fails
+      // open on the same question. See writtenWithin in lib/dates.ts.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the dismissal from localStorage once; hidden until then by design
-      if (Date.now() - dismissedAt > SNOOZE_MS) setHidden(false);
+      if (!writtenWithin(localStorage.getItem(key), SNOOZE_MS)) setHidden(false);
     } catch {
       setHidden(false);
     }
