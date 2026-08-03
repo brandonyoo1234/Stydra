@@ -19,6 +19,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { meterRequest, LIMITS } from "../lib/rate-limit";
+import { monthStartIso } from "../lib/usage-month";
 
 const ERR = { message: "permission denied for table api_usage", details: "", hint: "", code: "42501" } as PostgrestError;
 
@@ -34,27 +35,57 @@ type Opts = {
 };
 
 /**
- * The two counting reads differ only in their `created_at` lower bound, and
- * the limiter always asks for the burst window first, so they're told apart by
- * order. Both are `head: true` counts, which resolve at the end of the chain
- * rather than at a `.select()`.
+ * Which of the two counts a read is, from the lower bound it asked for.
+ *
+ * They used to be told apart by the order they were issued in, which was sound
+ * while the limiter awaited one and then the other, and became a coin flip the
+ * moment it asked for both at once. The fake would have gone on answering, with
+ * the two numbers swapped, and every assertion in this file would quietly have
+ * been about the other read.
+ *
+ * The bound is what actually distinguishes them, and it is also the thing the
+ * limiter is being trusted to get right — a window that is neither the month's
+ * start nor the last minute fails here rather than being filed as the burst one.
+ */
+function windowOf(since: unknown): "recent" | "month" {
+  assert.equal(typeof since, "string", "a count with no created_at bound counts the whole table");
+  const bound = String(since);
+  if (bound === monthStartIso()) return "month";
+  const at = Date.parse(bound);
+  assert.ok(
+    Number.isFinite(at) && Date.now() - at <= 5 * 60_000,
+    `neither this month's start nor a recent burst window: ${bound}`,
+  );
+  return "recent";
+}
+
+/**
+ * A database that answers the two counting reads and records what was asked.
+ *
+ * Both are `head: true` counts, which resolve at the end of the chain rather
+ * than at a `.select()` — so the answer is chosen when the chain is read back,
+ * by which point every filter on it has been recorded.
  */
 function fakeDb(o: Opts = {}) {
-  const seen = { tables: [] as string[], inserted: [] as unknown[], filters: [] as [string, unknown][][] };
-  let reads = 0;
+  const seen = {
+    tables: [] as string[],
+    inserted: [] as unknown[],
+    filters: [] as [string, unknown][][],
+    /**
+     * How many reads had been issued by the time each one was answered. Two
+     * awaited one after the other give [1, 2]; two asked together give [2, 2],
+     * because both chains are built before either of them is read back.
+     */
+    openWhenRead: [] as number[],
+  };
 
   const client = {
     from(table: string) {
       seen.tables.push(table);
       return {
         select() {
-          const answer = reads++ === 0 ? o.recent : o.month;
           const filters: [string, unknown][] = [];
           seen.filters.push(filters);
-          const settled =
-            typeof answer === "object" && answer !== null
-              ? { count: null, error: answer }
-              : { count: answer ?? 0, error: null };
           const chain = {
             eq(col: string, val: unknown) {
               filters.push([col, val]);
@@ -64,7 +95,18 @@ function fakeDb(o: Opts = {}) {
               filters.push([col, val]);
               return chain;
             },
-            then: (res: (v: unknown) => unknown) => Promise.resolve(settled).then(res),
+            then: (res: (v: unknown) => unknown) => {
+              seen.openWhenRead.push(seen.filters.length);
+              const answer =
+                windowOf(filters.find(([col]) => col === "created_at")?.[1]) === "month"
+                  ? o.month
+                  : o.recent;
+              const settled =
+                typeof answer === "object" && answer !== null
+                  ? { count: null, error: answer }
+                  : { count: answer ?? 0, error: null };
+              return Promise.resolve(settled).then(res);
+            },
           };
           return chain;
         },
@@ -151,10 +193,33 @@ test("a count that failed is not read as zero usage", async () => {
 
 test("a failed burst count doesn't skip the monthly one", async () => {
   // The monthly cap is the expensive one, and the two reads differ only by a
-  // date — whatever broke the first may well leave the second readable.
+  // date — whatever broke the first may well leave the second readable. Both
+  // are in flight before either answers now, which makes this harder to lose,
+  // but the verdict is still the thing being pinned.
   const { client } = fakeDb({ recent: ERR, month: perMonth });
   const { value } = await logged(() => meterRequest(client, "user-1", ROUTE));
   assert.equal(value.verdict, "month");
+});
+
+test("the two counts are asked at once, not one after the other", async () => {
+  // They were two serial round trips in front of every metered request in the
+  // app, preserving an ordering that was never one: the burst verdict still
+  // wins, it just no longer has to arrive before the monthly question may be
+  // asked. Read off the shape of the calls rather than a stopwatch — the fake
+  // records how many reads were outstanding when each of them was answered.
+  const { client, seen } = fakeDb({ recent: 0, month: 0 });
+  await meterRequest(client, "user-1", ROUTE);
+  assert.deepEqual(seen.openWhenRead, [2, 2], "one count waited for the other to come back");
+});
+
+test("a burst refusal is still a burst refusal, not this month's sentence", async () => {
+  // Both counts run now, so a request that is over both caps has two true
+  // answers available and has to keep giving the one it gave before. "Wait a
+  // few seconds" is retryable; "reach out if you genuinely need more" is the
+  // month, and telling someone that for a double-click is a support email.
+  const { client, seen } = fakeDb({ recent: perMinute, month: perMonth });
+  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "burst", logged: false });
+  assert.deepEqual(seen.inserted, []);
 });
 
 test("a request that couldn't be logged is allowed, and says so", async () => {

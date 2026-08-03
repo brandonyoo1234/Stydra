@@ -9,9 +9,13 @@
  *   const limited = await enforceRateLimit(req, user.id, "generate");
  *   if (limited) return limited;
  *
- * Requires the `api_usage` table (see the migration shared with this change).
- * All counting is done with the caller's JWT, and the table has no UPDATE/DELETE
- * policy, so usage rows can't be tampered with to reset a count.
+ * Requires the `api_usage` table. All counting is done with the caller's JWT,
+ * and the table has no UPDATE/DELETE policy, so usage rows can't be tampered
+ * with to reset a count.
+ *
+ * db/api-usage-index.sql is the index those counts stand on. Until it is run
+ * every one of them is a sequential scan of a table that only ever grows, and
+ * the way this file fails means that gets expensive quietly — see meterRequest.
  */
 import { createClient } from "@supabase/supabase-js";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
@@ -169,7 +173,21 @@ export type Metered = {
  *
  * The two counts are independent, so a failure in the burst read doesn't skip
  * the monthly one — the expensive cap is the monthly one, and it may well be
- * readable when the other isn't.
+ * readable when the other isn't. Being independent, they are also asked at the
+ * same time. Awaiting them one after the other put two serial round trips in
+ * front of every metered request in the app to preserve an ordering that was
+ * never load-bearing: the burst verdict still wins, it just no longer has to
+ * arrive before the monthly question is allowed to be asked. The only caller
+ * that pays for the pairing is one already over its burst cap, and that request
+ * is refused either way and spends nothing.
+ *
+ * What both of them cost is the other half of this change. `api_usage` gains a
+ * row per API call and loses none, and a count over three predicates with no
+ * index behind it reads the whole table — before any work starts, on every
+ * metered request, getting slower for the life of the product. Which would be a
+ * performance note and not a correctness one except for the paragraph above:
+ * this limiter fails open, so the day those counts reach a statement timeout it
+ * does not start refusing people, it stops limiting. db/api-usage-index.sql.
  */
 export async function meterRequest(
   client: SupabaseClient,
@@ -195,13 +213,19 @@ export async function meterRequest(
     return count ?? 0;
   }
 
-  const recent = await used(new Date(Date.now() - 60_000).toISOString());
-  if (recent !== null && recent >= limit.perMinute) return { verdict: "burst", logged: false };
-
   // See lib/usage-month.ts. The month this counts has to be the month the
   // student's screen counts, and "midnight on the 1st" is two different
   // instants in two different timezones.
-  const month = await used(monthStartIso());
+  const [recent, month] = await Promise.all([
+    used(new Date(Date.now() - 60_000).toISOString()),
+    used(monthStartIso()),
+  ]);
+
+  // Burst first, which is the order the serial version decided in and the order
+  // the two sentences are written for: "you're going a bit fast, wait a few
+  // seconds" is the true thing to say to someone who is also out of monthly
+  // quota, and "reach out if you genuinely need more" is not.
+  if (recent !== null && recent >= limit.perMinute) return { verdict: "burst", logged: false };
   if (month !== null && month >= limit.perMonth) return { verdict: "month", logged: false };
 
   // Log the request so it counts toward future checks.

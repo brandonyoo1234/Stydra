@@ -8,8 +8,8 @@ production. `main` is still at `739c9c8 Add Hindi, Chinese and Japanese`, which
 is what stydra.xyz serves today.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green (2,472 tests), and
-`npm run build` compiling all 55 static pages.
+`npx eslint app components lib tests` clean, `npm test` green, and `npm run
+build` compiling all 55 static pages.
 
 ## Do these in this order
 
@@ -25,6 +25,7 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 | **8** | Run [`db/feedback.sql`](db/feedback.sql) | ➕ Confirms the one channel students have when something breaks actually accepts a write. The table exists but its insert policy was never written down — if it's wrong, every bug report and refund request fails and you never hear about it |
 | **9** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug. Now covers `card_progress` too — the table written on every rating |
 | **10** | Run [`db/pack-card-count.sql`](db/pack-card-count.sql) | ➕ Speed and bandwidth, not correctness. Four screens show a card *count*; until this runs they download every card of every pack to arrive at it — the leaderboard does it for every friend, on the service role |
+| **11** | Run [`db/api-usage-index.sql`](db/api-usage-index.sql) | ➕ Speed, and then correctness. Every request that spends money counts `api_usage` before it starts, and there is no index for that count — a sequential scan of a table that only ever grows. The limiter fails *open* by design, so when those counts eventually reach a statement timeout it doesn't begin refusing people, it stops limiting, and the Anthropic invoice is the first sign |
 
 Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
 `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`. `db/language.sql` and
@@ -611,7 +612,7 @@ Roughly, and in the order they landed:
   treatment server-side, where three providers ran in sequence with no timeout
   between them: the first one to go quiet meant the other two never got a turn.
 
-There is a test suite now (2,472 tests, `npm test`) where there wasn't one.
+There is a test suite now (`npm test`) where there wasn't one.
 
 ---
 
@@ -1029,6 +1030,67 @@ select id, card_count, jsonb_array_length(flashcards) from public.packs limit 5;
 
 Both numbers should agree on every row. If `flashcards` turns out to be `json`
 rather than `jsonb`, use `json_array_length` in that query instead.
+
+---
+
+## 11. Run `db/api-usage-index.sql` — ➕ NICE TO HAVE
+
+Every request that spends money asks the same question before it starts: how
+many times has this account called this route, in the last minute and so far
+this month. That is three predicates against `api_usage` —
+
+```sql
+where user_id = $1 and route = $2 and created_at >= $3
+```
+
+— and there is no index for it. The table gains a row per API call and nothing
+ever removes one, so each of those counts reads all of it, before any of the
+work starts, getting slower for the life of the product.
+
+On its own that would be a performance note. What puts it in this list is *how
+the limiter fails*. It fails **open**, deliberately — a limiter that breaks must
+not stop a paying customer working. So the day those counts get slow enough to
+hit a statement timeout, nothing starts refusing anybody: the limiter quietly
+stops limiting and goes on answering "under the limit". Nothing in the product
+looks wrong. The Anthropic invoice is the first sign.
+
+One index answers all of it, and the column order is the whole of it:
+
+```sql
+create index if not exists api_usage_user_route_time_idx
+  on public.api_usage (user_id, route, created_at);
+```
+
+The two equality columns first and the time column last, because that is the
+only order a btree can use all three in — with `created_at` in front, the scan
+starts at a moment and every row after it has to be checked for the route by
+hand, which on this table is most of them. The refund path reads the same three
+predicates and then takes the newest row, which this index serves read
+backwards, so there is no second one here.
+
+**Nothing breaks if you never run it.** The counts are right either way; they
+just cost the whole table to arrive at. This is the one item in this list that
+gets *more* expensive the longer it waits, because the thing it scans is the
+table that grows every time anybody uses the app.
+
+Same place, same method: paste
+[db/api-usage-index.sql](db/api-usage-index.sql) into the SQL Editor and Run.
+Idempotent, and it checks the table is there first rather than failing on the
+name — a missing table and a missing index read the same in that editor, and
+only one of them means "run something else first".
+
+**Verify:**
+
+```sql
+explain analyze
+select count(*) from public.api_usage
+where user_id = '00000000-0000-0000-0000-000000000000'
+  and route = 'generate'
+  and created_at >= date_trunc('month', now() at time zone 'utc');
+```
+
+"Index Only Scan using api_usage_user_route_time_idx" is the answer. "Seq Scan"
+means this hasn't run.
 
 ---
 
