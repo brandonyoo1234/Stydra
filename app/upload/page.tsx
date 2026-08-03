@@ -12,6 +12,7 @@ import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { TRUNCATED_T } from "@/lib/pack-stream";
 import { formatMb, overUploadLimit } from "@/lib/upload-limits";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
+import { IMAGE_ACCEPT, imageFormats, normalizeImageMime } from "@/lib/image-mime";
 import { notesHint, canGenerate, NOTES_MIN_CHARS } from "@/lib/notes-limits";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import {
@@ -111,12 +112,22 @@ type GenItem =
  */
 type InputMode = UploadMode;
 
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_PHOTOS = 5;
+
+/** The two Office formats, in both the shapes this screen needs them in. */
+const OFFICE_EXTS = ["pptx", "docx"] as const;
 
 // Browsers are inconsistent about the MIME type they report for Office files
 // (Windows especially often sends ""), so match on the extension too.
-const OFFICE_EXT = /\.(pptx|docx)$/i;
+const OFFICE_EXT = new RegExp(`\\.(${OFFICE_EXTS.join("|")})$`, "i");
+
+/**
+ * What the Browse button offers. The image half is the same list the check
+ * below uses and the same list the route accepts: it was written out here by
+ * hand without the GIF, so a student could drag one in and have it work while
+ * the picker refused to show it to them.
+ */
+const ACCEPT = [".pdf", ...OFFICE_EXTS.map((e) => `.${e}`), IMAGE_ACCEPT].join(",");
 
 function isDoc(f: File) {
   return f.type === "application/pdf" || OFFICE_EXT.test(f.name);
@@ -270,14 +281,18 @@ function UploadForm() {
     if (picked.length === 0) return;
 
     const docs = picked.filter(isDoc);
-    const images = picked.filter((f) => IMAGE_TYPES.includes(f.type) && !isDoc(f));
+    // Not `IMAGE_MIME.includes(f.type)`, which this was: `file.type` comes from
+    // the operating system's own type database, and it says `image/jpg` for a
+    // great deal of ordinary photos and appends `; charset=…` for some others.
+    // Every one of those was an "Unsupported file" for a perfectly good JPEG.
+    const images = picked.filter((f) => normalizeImageMime(f.type) !== null && !isDoc(f));
 
     if (docs.length > 0 && images.length > 0) {
       setError(t("uploads.mixedTypes"));
       return;
     }
     if (docs.length === 0 && images.length === 0) {
-      setError(t("uploads.unsupported"));
+      setError(t("uploads.unsupported", { formats: imageFormats(locale) }));
       return;
     }
     if (images.length > MAX_PHOTOS) {
@@ -802,7 +817,7 @@ function UploadForm() {
                     keeps it reachable and announced; the label opens the picker
                     from a click anywhere in the zone with no JS at all, and
                     carries the focus ring for whoever arrived by Tab. */}
-                <input id="upload-file" ref={fileRef} type="file" multiple accept=".pdf,.pptx,.docx,image/jpeg,image/png,image/webp"
+                <input id="upload-file" ref={fileRef} type="file" multiple accept={ACCEPT}
                   className="peer sr-only" onChange={(e) => acceptFiles(e.target.files)} />
                 <label htmlFor="upload-file"
                   className="block rounded-2xl p-12 text-center cursor-pointer transition peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"

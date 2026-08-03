@@ -31,6 +31,42 @@ export const IMAGE_MIME = ["image/jpeg", "image/png", "image/gif", "image/webp"]
 export type ImageMime = (typeof IMAGE_MIME)[number];
 
 /**
+ * What a file picker is told to offer. `accept` is a filter and not a check —
+ * every picker has an "All Files" escape and a drag-drop consults it not at all
+ * — so this is a convenience, and the check is `normalizeImageMime` below.
+ *
+ * It is derived because it was not. /upload's picker was written out by hand as
+ * `image/jpeg,image/png,image/webp` and lost the GIF: dragging one in worked,
+ * the route accepted it, and the server's own refusal message named GIF as a
+ * format to use — but the Browse button greyed it out. The two doors into the
+ * same screen disagreed, and only one of them was in this file's list.
+ */
+export const IMAGE_ACCEPT = IMAGE_MIME.join(",");
+
+/**
+ * What each of these is called when a student is the one reading it. Nobody
+ * calls a photo an `image/jpeg`; the media type is the machine's name for the
+ * format and "JPG" is everyone else's.
+ */
+export const IMAGE_LABEL: Readonly<Record<ImageMime, string>> = {
+  "image/jpeg": "JPG",
+  "image/png": "PNG",
+  "image/gif": "GIF",
+  "image/webp": "WebP",
+};
+
+/**
+ * "JPG, PNG, GIF or WebP" — in the reader's language, with that language's own
+ * separator and its own word for "or". Sentences that named the formats were
+ * written out ten times each, once per dictionary, and two of them had been
+ * three-quarters right since the GIF was added: they are built from this list
+ * now, so a fifth format is a sentence in ten languages for free.
+ */
+export function imageFormats(locale: string): string {
+  return new Intl.ListFormat(locale, { type: "disjunction" }).format(IMAGE_MIME.map((m) => IMAGE_LABEL[m]));
+}
+
+/**
  * The canonical spelling of a media type we can send, or null for one we can't.
  *
  * Accepts what real files carry rather than only the exact four strings:

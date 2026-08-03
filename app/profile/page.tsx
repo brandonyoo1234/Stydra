@@ -19,6 +19,7 @@ import { fetchAllIn, fetchAllRows } from "@/lib/paged";
 import { flattenCards, ratedCardsByPack } from "@/lib/review-queue";
 import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
+import { AVATAR_ACCEPT } from "@/lib/avatar-store";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -376,7 +377,7 @@ export default function ProfilePage() {
                   which a keyboard can press. The caption is the label, so it is
                   also what a screen reader announces the control as; the avatar
                   itself keeps its click for the mouse. */}
-              <input id="profile-avatar" ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+              <input id="profile-avatar" ref={fileRef} type="file" accept={AVATAR_ACCEPT}
                 className="peer sr-only"
                 onChange={(e) => {
                   const file = e.target.files?.[0];

@@ -110,17 +110,24 @@ test("the naive form still eats real code out of this tree, both halves of it", 
   // Not a fixture — the files as they are on disk. Both halves of the two-regex
   // form are wrong on this codebase, in different places:
   //
-  // The block half, on app/settings/page.tsx: a line comment there quotes an
-  // `accept` attribute whose value is a glob, and a scan looking for delimiters
-  // reads that glob as a comment opening. The next real closing delimiter is a
-  // hundred and sixty-eight lines down, so the avatar upload and the feedback
-  // insert in between vanish — two writes that guards in this suite exist to
-  // find, in a file eleven of them read.
-  const settings = readFileSync(join(ROOT, "app/settings/page.tsx"), "utf8");
-  assert.match(withoutComments(settings), /\.upload\(/, "the upload moved; this needs a new anchor");
-  assert.match(withoutComments(settings), /from\("feedback"\)\.insert\(/);
-  assert.doesNotMatch(naive(settings), /\.upload\(/);
-  assert.doesNotMatch(naive(settings), /from\("feedback"\)\.insert\(/);
+  // The block half, on app/solve/page.tsx: `accept="image/*"` is a real
+  // attribute on that screen's file input — the wildcard is deliberate there,
+  // because the canvas re-encodes whatever the browser can decode — and the
+  // slash-star in the middle of it opens a comment as far as a scan looking
+  // only for delimiters is concerned. The next real closing delimiter is
+  // forty-odd lines down, so the drop zone, its instructions and the camera
+  // button all vanish: every way into the page, out of the file that draws it.
+  // (The input's own tag survives in part — the phantom opens halfway through
+  // it — which is the shape of this failure: not a hole with edges, a splice.)
+  //
+  // This anchor used to be a comment in app/settings/page.tsx quoting the same
+  // glob, and moved when that comment stopped quoting it. Real code is the
+  // better demonstration anyway — a swallowed comment costs a scan nothing.
+  const solve = readFileSync(join(ROOT, "app/solve/page.tsx"), "utf8");
+  assert.match(withoutComments(solve), /htmlFor="solve-photo"/, "the zone moved; this needs a new anchor");
+  assert.match(withoutComments(solve), /capture="environment"/);
+  assert.doesNotMatch(naive(solve), /htmlFor="solve-photo"/);
+  assert.doesNotMatch(naive(solve), /capture="environment"/);
 
   // And the line half, on every file that writes down a URL: `//` inside a
   // string is not a comment, and treating it as one deletes the rest of the

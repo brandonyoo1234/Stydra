@@ -19,6 +19,7 @@ import { type FieldMsg, soleFieldError, groupFieldError } from "@/lib/field-erro
 import { fetchWithDeadline, thrownMessageKey } from "@/lib/fetch-deadline";
 import { userMessage } from "@/lib/user-error";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
+import { AVATAR_ACCEPT } from "@/lib/avatar-store";
 import { MIN_PASSWORD } from "@/lib/password";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { buildAccountExport } from "@/lib/account-export";
@@ -329,8 +330,8 @@ export default function SettingsPage() {
   }
 
   async function uploadAvatar(file: File) {
-    // `accept="image/*"` on the input below is a filter for the file picker,
-    // not a check — see lib/avatar.ts for what used to get through it.
+    // The `accept` on the input below is a filter for the file picker, not a
+    // check — see lib/avatar.ts for what used to get through it.
     const ready = await prepareAvatar(file, userId);
     if (!ready.ok) {
       setAvatarMsg(t(avatarProblemKey(ready.problem, "settings"), { mb: MAX_AVATAR_MB }));
@@ -544,7 +545,7 @@ export default function SettingsPage() {
               <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint", { mb: MAX_AVATAR_MB })}</p>
               {avatarMsg && <p role="alert" className="text-xs mt-1" style={{ color: "#F87171" }}>{avatarMsg}</p>}
             </div>
-            <input id="settings-avatar" ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden"
+            <input id="settings-avatar" ref={fileRef} type="file" accept={AVATAR_ACCEPT} className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 // Cleared so choosing the same file again after a refusal still

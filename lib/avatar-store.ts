@@ -27,6 +27,13 @@ export const AVATAR_TYPES: Readonly<Record<string, string>> = {
   "image/gif": "gif",
 };
 
+/**
+ * The same allowlist, as the two avatar pickers' filter. Both had it typed out
+ * a second time; the picker offering a format the check refuses is a file a
+ * student can choose and then be told off for.
+ */
+export const AVATAR_ACCEPT = Object.keys(AVATAR_TYPES).join(",");
+
 /** Does this object key belong to `uid`? The sweep's whole definition of "mine". */
 export function isAvatarKey(name: string, uid: string): boolean {
   // An empty uid would make this true of every key in the bucket, which on the

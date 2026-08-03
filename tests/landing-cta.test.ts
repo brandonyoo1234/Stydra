@@ -96,7 +96,11 @@ test("the demo really is text-only, which is the whole reason for this file", ()
 test("/upload is the screen that takes a file and a link", () => {
   const upload = src("app/upload/page.tsx");
   assert.match(upload, /type="file"/, "the page the file CTAs point at can't open a file");
-  assert.match(upload, /accept="[^"]*\.pdf/, "the file input no longer offers PDFs");
+  // Two halves, because the attribute is derived — see lib/image-mime.ts. The
+  // list is what says PDFs are offered; the attribute is what says the input is
+  // given the list rather than a second copy of it that can disagree.
+  assert.match(upload, /const ACCEPT = \[["']\.pdf["']/, "the file input no longer offers PDFs");
+  assert.match(upload, /accept=\{ACCEPT\}/, "the file input filters on something else now");
   assert.match(upload, /extract-youtube/, "the page the link CTA points at can't take a link");
   assert.ok(
     existsSync(join(ROOT, "app/api/extract-youtube/route.ts")),

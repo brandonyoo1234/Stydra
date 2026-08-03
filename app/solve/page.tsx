@@ -12,7 +12,7 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { fetchWithDeadline, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useSingleFlight } from "@/lib/single-flight";
-import { encodeTargetMime, readImagePayload } from "@/lib/image-mime";
+import { encodeTargetMime, imageFormats, readImagePayload } from "@/lib/image-mime";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, type Allowance } from "@/lib/usage-month";
@@ -405,7 +405,7 @@ export default function SolvePage() {
               <div className="text-5xl mb-4" aria-hidden>📸</div>
               <p className="font-medium text-lg" style={{ color: S.text }}>{t("solve.dropPhoto")}</p>
               <p className="text-sm mt-1" style={{ color: S.muted }}>{t("solve.orBrowse")}</p>
-              <p className="text-xs mt-3" style={{ color: S.muted }}>{t("solve.supports")}</p>
+              <p className="text-xs mt-3" style={{ color: S.muted }}>{t("solve.supports", { formats: imageFormats(locale) })}</p>
             </label>
 
             <input ref={cameraRef} id="solve-camera" type="file" accept="image/*" capture="environment" className="hidden"
