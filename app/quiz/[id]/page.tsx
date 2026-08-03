@@ -21,6 +21,7 @@ import { quizResult, quizProgress, bandKey } from "@/lib/quiz-progress";
 import type { QuizQuestion as Question } from "@/lib/quiz-shape";
 import { packIdFrom } from "@/lib/pack-id";
 import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
+import { clearQuizRun, readQuizRun, saveQuizRun } from "@/lib/quiz-run-store";
 
 type Pack = {
   id: number;
@@ -62,6 +63,10 @@ function QuizScreen({ id }: { id: string }) {
   // and only one of them is worth a Retry button.
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // When the quiz on screen was generated. State rather than a fresh timestamp
+  // at each save, so resuming a quiz doesn't push its expiry a week further
+  // out every time the student opens the page and closes it again.
+  const [generatedAt, setGeneratedAt] = useState<number | null>(null);
   // Today's study day, in flight from the first answer. Held rather than fired
   // and forgotten so the results screen can wait on it before reading back the
   // streak it just extended.
@@ -103,6 +108,22 @@ function QuizScreen({ id }: { id: string }) {
       // The quiz is built by joining every card into one prompt, so a row
       // whose cards aren't cards throws before the quiz starts.
       if (data) setPack(coerceStoredPack(data));
+      // Restored from inside this read rather than from an effect of its own,
+      // because it needs both things this read produced: whose session it is,
+      // and whether the pack is there at all. A resumed quiz rendered next to
+      // "we couldn't find that pack" is two answers to the same question.
+      const resumed = data ? readQuizRun(userData.user?.id, packId) : null;
+      if (resumed) {
+        setQuestions(resumed.questions);
+        setAnswers(resumed.answers);
+        setCurrent(resumed.current);
+        // Their own answer to the question they were on, put back under them.
+        // The explanation of it is not: that is a second metered call, and
+        // buying one the student didn't ask for is the charge this whole change
+        // exists to stop.
+        setSelected(resumed.answers[resumed.current] ?? null);
+        setGeneratedAt(resumed.at);
+      }
       setLoading(false);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
@@ -116,6 +137,21 @@ function QuizScreen({ id }: { id: string }) {
     });
     return () => { alive = false; };
   }, [packId, reloadKey]);
+
+  // What is in storage has to be what is on screen, and that is one rule — so
+  // it is written in one place rather than at each of the three points the run
+  // moves. Three call sites is three chances for the next edit to add a fourth
+  // mover and not think of the save; this cannot miss one, because it is the
+  // state itself that triggers it.
+  //
+  // Nothing is written once the quiz is finished: `handleNext` removes the run
+  // at that moment, and re-saving it here would drop the student back into the
+  // last question of a quiz they have already seen the results of.
+  useEffect(() => {
+    if (!userId || packId === null || generatedAt === null) return;
+    if (finished || questions.length === 0) return;
+    saveQuizRun(userId, packId, { questions, answers, current, at: generatedAt });
+  }, [userId, packId, questions, answers, current, finished, generatedAt]);
 
   // One at a time — see lib/single-flight.ts. `generating` disables the start
   // button a render after the click, which a double-tap fits through.
@@ -154,6 +190,7 @@ function QuizScreen({ id }: { id: string }) {
       }
       setQuestions(r.data.questions);
       setAnswers(new Array(r.data.questions.length).fill(null));
+      setGeneratedAt(Date.now());
     } catch (err) {
       setGenError(userMessage(err, t("quiz.generateFailed")));
     } finally {
@@ -248,6 +285,10 @@ function QuizScreen({ id }: { id: string }) {
       return;
     }
     setFinished(true);
+    // Nothing left to resume: the study day is logged and the streak is about
+    // to be read back. Cleared here rather than left to expire so the room goes
+    // back now, and so a reload of the results screen doesn't reopen the quiz.
+    clearQuizRun(userId, packId);
     if (userId) showStreak(userId);
   }
 
@@ -435,7 +476,12 @@ function QuizScreen({ id }: { id: string }) {
                 {selected === questions[current].correct ? t("quiz.answerCorrect") : t("quiz.answerWrong")}
               </p>
             )}
-            {selected !== null && selected !== questions[current].correct && (
+            {/* `loadingExplanation || explanation` because a resumed quiz has
+                neither: the answer comes back with the run, the paid
+                explanation of it does not, and without this the student
+                returns to an empty red box. Every live path sets one or the
+                other, which is why this was never reachable before. */}
+            {selected !== null && selected !== questions[current].correct && (loadingExplanation || explanation) && (
               <div className="mb-4 rounded-2xl p-5" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 {loadingExplanation ? (
                   <div className="flex items-center gap-3">
@@ -528,7 +574,10 @@ function QuizScreen({ id }: { id: string }) {
             </div>
 
             <div className="mt-8 flex gap-3 justify-center">
-              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); }}
+              {/* Retake buys a new quiz, so the old run has to go with the old
+                  questions — otherwise the load effect restores it over the
+                  start screen the moment this page is opened again. */}
+              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); clearQuizRun(userId, packId); }}
                 className="rounded-full px-6 py-3 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                 {t("quiz.retakeQuiz")}

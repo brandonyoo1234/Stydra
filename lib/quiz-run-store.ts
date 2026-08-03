@@ -1,0 +1,187 @@
+/**
+ * A quiz in progress, kept where the student left it.
+ *
+ * Same shape of loss as lib/study-plan-store.ts and a larger one. A quiz is a
+ * metered model call — app/api/quiz/route.ts counts it against the student's
+ * month before it spends anything — and the questions lived in `useState` and
+ * nowhere else. So did the answers. Tapping a notification on a phone, taking
+ * a call, or switching tabs long enough for the browser to evict the page threw
+ * away both: the generation they paid for, and the six answers they had already
+ * given it. What they came back to was the start screen, and the only button on
+ * it buys another quiz.
+ *
+ * Browser-local for the same reason as the study plan: a column is a migration
+ * the owner runs by hand against the live project, and a quiz run is the least
+ * durable thing in the app to spend one on. The cost is that a quiz started on
+ * a laptop can't be finished on a phone, which is not how anyone takes a quiz.
+ *
+ * Keyed per account and per pack (lib/user-scope.ts). Two students on a school
+ * computer must not resume each other's quiz, and one pack's quiz is not
+ * another's.
+ */
+import { scopedKey } from "@/lib/user-scope";
+import { arrayItems, objectFields } from "@/lib/model-json";
+import { coerceQuizQuestions, type QuizQuestion } from "@/lib/quiz-shape";
+
+const QUIZ_PREFIX = "stydra-quiz-run-";
+
+/**
+ * How long an unfinished quiz is still worth resuming, in milliseconds.
+ *
+ * Counted from when it was generated rather than from the last visit, so a
+ * quiz that gets opened and abandoned every day doesn't live forever. A week
+ * covers the reason this exists — the interruption, the closed tab, the
+ * "I'll finish this tonight" — and stops well short of the point where the
+ * questions are about a deck the student has since rewritten.
+ */
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The most a quiz run may take of the shared store.
+ *
+ * Ten questions and four options each is a few kilobytes; this is the backstop
+ * for a model that wrote something far longer, and the room it is protecting
+ * belongs to the lecture autosave in lib/notes-draft.ts — audio that cannot be
+ * recorded again, against a quiz that can be generated for the price of one
+ * request.
+ */
+const MAX_QUIZ_CHARS = 100_000;
+
+/** A quiz run as it is written down. */
+export type StoredQuiz = {
+  questions: QuizQuestion[];
+  /** One slot per question: the option the student picked, or null. */
+  answers: (number | null)[];
+  /** Which question is on screen. */
+  current: number;
+  /** When the quiz was generated, as `Date.now()`. */
+  at: number;
+};
+
+/**
+ * A stored run, read back as the thing it claims to be — or nothing.
+ *
+ * All-or-nothing about the questions, which is the one place this is stricter
+ * than `coerceQuizQuestions`. That function is for model output, where dropping
+ * the one broken question out of ten is the salvage worth having. Here the
+ * questions are already paired with answers by position, so dropping one
+ * renumbers the rest — and the student is then shown their answer to question
+ * four against question five, and marked wrong on both.
+ */
+function coerceRun(raw: string | null): StoredQuiz | null {
+  let value: unknown;
+  try {
+    value = raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const o = objectFields(value);
+  if (!o) return null;
+
+  const stated = arrayItems(o.questions);
+  const questions = coerceQuizQuestions(stated);
+  if (!questions.length || questions.length !== stated.length) return null;
+
+  // One slot per question, and every filled one an option that exists. A
+  // `correct` index is checked by the coercion above; this is the other half of
+  // the same worry, on the number the student chose rather than the right one.
+  const answers = arrayItems(o.answers);
+  if (answers.length !== questions.length) return null;
+  const picked: (number | null)[] = [];
+  for (const [i, answer] of answers.entries()) {
+    if (answer === null) {
+      picked.push(null);
+      continue;
+    }
+    if (!Number.isInteger(answer) || (answer as number) < 0) return null;
+    if ((answer as number) >= questions[i].options.length) return null;
+    picked.push(answer as number);
+  }
+
+  const current = o.current;
+  if (!Number.isInteger(current) || (current as number) < 0) return null;
+  if ((current as number) >= questions.length) return null;
+
+  const at = o.at;
+  if (typeof at !== "number" || !Number.isFinite(at)) return null;
+
+  return { questions, answers: picked, current: current as number, at };
+}
+
+/**
+ * The quiz this account left unfinished on this pack, if it is still worth
+ * resuming.
+ *
+ * Removes what it rejects — too old, or not a quiz — because nothing else in
+ * the app knows the key of a pack the student isn't looking at, and walking
+ * every key in the store on every load would cost more than the bytes.
+ *
+ * @param now Injected so a test can be on a different day.
+ */
+export function readQuizRun(
+  userId: string | null | undefined,
+  packId: number | null,
+  now: number = Date.now(),
+): StoredQuiz | null {
+  if (packId === null) return null;
+  const key = scopedKey(QUIZ_PREFIX + packId, userId);
+  if (!key) return null;
+  try {
+    const run = coerceRun(localStorage.getItem(key));
+    // `now - at` rather than `at > now - MAX_AGE_MS` so a clock that went
+    // backwards — a device correcting its time, a timezone change on a machine
+    // that keeps local time in the RTC — reads as old rather than as fresh.
+    if (run && Math.abs(now - run.at) <= MAX_AGE_MS) return run;
+    localStorage.removeItem(key);
+  } catch {
+    // Storage off, full, or holding something this can't read. No quiz to
+    // resume, which is the answer this screen gave to every visit before.
+  }
+  return null;
+}
+
+/**
+ * Write the run down.
+ *
+ * Silent on failure: the quiz is on screen either way, and a student halfway
+ * through one is the last person to interrupt with a message about a disk.
+ */
+export function saveQuizRun(
+  userId: string | null | undefined,
+  packId: number | null,
+  run: StoredQuiz,
+): void {
+  if (packId === null || !run.questions.length) return;
+  const key = scopedKey(QUIZ_PREFIX + packId, userId);
+  if (!key) return;
+  const { questions, answers, current, at } = run;
+  try {
+    // The four fields by name rather than the object as handed over. The caller
+    // is a component holding a whole pack, and the day somebody passes this the
+    // wrong object the deck goes into the shared store with the quiz.
+    const json = JSON.stringify({ questions, answers, current, at });
+    if (json.length > MAX_QUIZ_CHARS) return;
+    localStorage.setItem(key, json);
+  } catch {
+    // Private mode, or a full quota — see MAX_QUIZ_CHARS for whose room this is.
+  }
+}
+
+/**
+ * Forget the run.
+ *
+ * For finishing and for Retake, which are the two ways a run stops being one.
+ * A finished quiz has nothing left to resume — the study day is already logged
+ * and the streak already read — and leaving it behind would drop the student
+ * back into the last question of a quiz they have seen the results of.
+ */
+export function clearQuizRun(userId: string | null | undefined, packId: number | null): void {
+  if (packId === null) return;
+  const key = scopedKey(QUIZ_PREFIX + packId, userId);
+  if (!key) return;
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Nothing to do and nothing to say: the run on screen is already gone.
+  }
+}
