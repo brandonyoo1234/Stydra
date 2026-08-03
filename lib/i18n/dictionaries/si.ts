@@ -1107,6 +1107,7 @@ const si: Dictionary = {
     setExamPrompt: "ඔබේ අධ්‍යයන සැලසුම ලබා ගැනීමට විභාග දිනය දමන්න",
     hidePlan: "සඟවන්න",
     showPlan: "සැලසුම බලන්න",
+    planDay: "ඔබ සිටින්නේ දින {total} න් {day} වන දිනයේ",
     unseen: "නොබැලූ",
     almostThere: "බොහෝ දුරට හරි",
     notQuite: "හරි නැහැ",

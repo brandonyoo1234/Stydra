@@ -1076,6 +1076,7 @@ const ja: Dictionary = {
     setExamPrompt: "試験日を設定すると学習プランが作られます",
     hidePlan: "隠す",
     showPlan: "プランを表示",
+    planDay: "{total}日中{day}日目です",
     unseen: "未表示",
     almostThere: "惜しい",
     notQuite: "違います",

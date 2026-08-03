@@ -1249,6 +1249,7 @@ const en = {
     setExamPrompt: "Set exam date to get your study plan",
     hidePlan: "Hide",
     showPlan: "Show plan",
+    planDay: "You’re on day {day} of {total}",
     unseen: "Unseen",
     almostThere: "Almost there",
     notQuite: "Not quite",

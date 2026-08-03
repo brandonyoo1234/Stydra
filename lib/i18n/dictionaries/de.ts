@@ -1101,6 +1101,7 @@ const de: Dictionary = {
     setExamPrompt: "Prüfungsdatum eintragen, um deinen Lernplan zu bekommen",
     hidePlan: "Ausblenden",
     showPlan: "Plan anzeigen",
+    planDay: "Du bist bei Tag {day} von {total}",
     unseen: "Ungesehen",
     almostThere: "Fast richtig",
     notQuite: "Nicht ganz",

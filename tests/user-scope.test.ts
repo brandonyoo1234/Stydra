@@ -72,6 +72,7 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   "stydra-reviewed-": "PER_USER",
   "stydra-milestone-": "PER_USER",
   "stydra-live-transcript": "PER_USER",
+  "stydra-study-plan-": "PER_USER",
   stydra_upgrade_nudge_dismissed_at: "PER_USER",
 
   // The browser's, the tab's, or the not-yet-signed-up visitor's.

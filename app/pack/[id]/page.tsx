@@ -6,12 +6,13 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
 import { saveCardRating } from "@/lib/card-progress";
-import { gradeCard, getDaysUntilExam, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
+import { gradeCard, getDaysUntilExam, examUrgency, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
 import { dueCards, ratedCards, unseenCards } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
+import { clearStudyPlan, readStudyPlan, saveStudyPlan } from "@/lib/study-plan-store";
 import { dayKey, localDateKey } from "@/lib/dates";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
@@ -767,6 +768,11 @@ function PackScreen({ id }: { id: string }) {
   const [planTruncated, setPlanTruncated] = useState(false);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
+  // Which day of the plan today is, and how many days it covers. Worth saying
+  // out loud only because the plan now outlives the visit that bought it: a
+  // schedule that opens on "Day 1 — revise chapter 3" three days after it was
+  // written is describing a day that has gone.
+  const [planDay, setPlanDay] = useState<{ day: number; total: number } | null>(null);
   // "Generate plan" is the only control in its row, and it unmounts the moment
   // the plan it asked for exists — so the student is left on <body> when a
   // schedule that took half a minute to write appears somewhere below them.
@@ -956,7 +962,27 @@ function PackScreen({ id }: { id: string }) {
         // Through dayKey: `examDate` is handed to <input type="date">, which
         // renders empty for anything that isn't a bare YYYY-MM-DD, so a
         // timestamp here shows a student with an exam set an empty field.
-        if (examRes.data?.[0]) setExamDate(dayKey(examRes.data[0].exam_date) || null);
+        const exam = examRes.data?.[0] ? dayKey(examRes.data[0].exam_date) || null : null;
+        if (examRes.data?.[0]) setExamDate(exam);
+        // The plan this student last paid for, if it is still about today.
+        //
+        // Read here rather than from an effect of its own, because this is the
+        // line the exam date arrives on and a plan can only be judged against
+        // one: an effect keyed on `examDate` would run once with it null and
+        // once with it set, and the first of those two runs is the one that
+        // throws the plan away. See lib/study-plan-store.ts.
+        //
+        // `showPlan` deliberately stays false, so the restored plan sits behind
+        // its own Show button. Unfolding it here would move focus onto it (see
+        // lib/focus-on-arrival.ts) on a screen the student has only just
+        // opened, which is the "focus moves unexpectedly" failure rather than
+        // the arrival that hook is for.
+        const saved = readStudyPlan(userData.user.id, packId, exam);
+        if (saved) {
+          setStudyPlan(saved.plan);
+          setPlanTruncated(saved.truncated);
+          setPlanDay({ day: saved.day, total: saved.total });
+        }
 
         mine = data?.user_id === userData.user.id;
         setIsOwner(mine);
@@ -1035,8 +1061,14 @@ function PackScreen({ id }: { id: string }) {
     setExamDate(examInputHere);
     setSettingExamHere(false);
     setExamInputHere("");
-    setStudyPlan(null); // reset plan if date changed
+    // A plan is about one exam date, so a new date is a new plan. Dropped from
+    // storage as well as from state: the stored copy would be rejected on the
+    // next visit anyway, and deleting it now is that same deletion done while
+    // the student is watching rather than a day later.
+    setStudyPlan(null);
     setPlanTruncated(false);
+    setPlanDay(null);
+    clearStudyPlan(userId, pack.id);
   }
 
   // ── Study plan ──────────────────────────────────────────────────
@@ -1049,8 +1081,11 @@ function PackScreen({ id }: { id: string }) {
     setShowPlan(true);
     // Cleared here rather than only set below, so a throw — or a Regenerate
     // that succeeds where the last one was cut — can't leave the note under a
-    // plan it isn't about.
+    // plan it isn't about. The day counter is cleared for the same reason and
+    // one more: after a failed Regenerate it would otherwise sit over an error
+    // message, telling the student which day of a plan they no longer have.
     setPlanTruncated(false);
+    setPlanDay(null);
 
     const daysLeft = getDaysUntilExam(examDate);
 
@@ -1081,18 +1116,26 @@ function PackScreen({ id }: { id: string }) {
           language: locale,
         }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
+      const r = await readApi<{ plan?: string; truncated?: boolean }>(res);
+      // Empty rather than the failure sentence, so that what gets written down
+      // below is a plan and never a message about not having one.
+      const plan = r.ok ? apiTextOr(r.data.plan, "") : "";
       // The plan pane is the only surface, so a refusal is rendered as the
       // plan. Preferred over the generic line because a 429 from the fair-use
       // limiter explains itself far better than "couldn't build a plan".
-      const r = await readApi<{ plan?: string; truncated?: boolean }>(res);
-      setStudyPlan(
-        r.ok
-          ? apiTextOr(r.data.plan, t("pack.planFailed"))
-          : apiErrorMessage(r, t, "pack.planFailed")
-      );
+      setStudyPlan(plan || (r.ok ? t("pack.planFailed") : apiErrorMessage(r, t, "pack.planFailed")));
       // A plan cut by the ceiling ends on day 4 of 7 and reads like a plan that
       // meant to.
-      if (r.ok && r.data.truncated) setPlanTruncated(true);
+      const truncated = Boolean(r.ok && r.data.truncated);
+      if (truncated) setPlanTruncated(true);
+      if (plan) {
+        setPlanDay({ day: 1, total: studyPlanDays(daysLeft) });
+        // Written down, because this cost a model call and a slice of the
+        // month the student is allowed. Without it, coming back to the pack
+        // tomorrow — which is what a day-by-day plan is for — showed the
+        // Generate button again and charged for the answer a second time.
+        saveStudyPlan(userId, packId, { plan, truncated, examDate, daysLeft });
+      }
     } catch (err) {
       setStudyPlan(userMessage(err, t("pack.planFailed")));
     } finally {
@@ -1918,6 +1961,11 @@ function PackScreen({ id }: { id: string }) {
                     {/* Plan */}
                     {studyPlan && showPlan && !generatingPlan && (
                       <section ref={planRef} tabIndex={-1} aria-labelledby="pack-study-plan-title" className="mt-2">
+                        {planDay && (
+                          <p className="text-xs mb-3" style={{ color: S.muted }}>
+                            {t("pack.planDay", { day: planDay.day, total: planDay.total })}
+                          </p>
+                        )}
                         <StudyPlanText plan={studyPlan} />
                         {planTruncated && <PartialAnswer />}
                         <button onClick={generateStudyPlan}

@@ -1200,6 +1200,7 @@ const ko: Dictionary = {
     setExamPrompt: "시험 날짜를 설정하면 학습 계획을 받습니다",
     hidePlan: "숨기기",
     showPlan: "계획 보기",
+    planDay: "{total}일 중 {day}일째입니다",
     unseen: "안 본 카드",
     almostThere: "거의 다 왔어요",
     notQuite: "아직이에요",

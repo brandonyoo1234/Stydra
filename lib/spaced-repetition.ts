@@ -150,6 +150,34 @@ export function getDaysUntilExam(examDate: string, now: Date = new Date()): numb
   return Math.round((exam.getTime() - today.getTime()) / 86_400_000);
 }
 
+/**
+ * The longest study plan the app asks for, in days.
+ *
+ * A ceiling rather than a target: past a week a day-by-day schedule written
+ * from today's ratings is describing a student who no longer exists, and the
+ * model is being paid to write days nobody will read.
+ */
+export const MAX_PLAN_DAYS = 7;
+
+/**
+ * How many days a study plan covers, from the days left on the exam.
+ *
+ * Shared because two places have to give the same answer to it, and they are on
+ * opposite sides of a request. app/api/study-plan/route.ts puts this number in
+ * the prompt — "Write a 5-day study plan" — and the browser prints which day of
+ * it the student is on when it restores one (lib/study-plan-store.ts). A copy
+ * of the formula in either place is a copy that can say "day 6 of 7" over a
+ * plan that was written in three days.
+ *
+ * Floored at one because a plan of no days is not a plan, and a negative
+ * `daysLeft` is routine rather than exotic: an exam date stays set after the
+ * day goes by, so `getDaysUntilExam` answers -3 for a student who still has the
+ * pack open. One day is what is actually left to plan.
+ */
+export function studyPlanDays(daysLeft: number): number {
+  return Math.min(Math.max(Math.floor(daysLeft) || 0, 1), MAX_PLAN_DAYS);
+}
+
 export type ExamUrgency = "over" | "soon" | "scheduled";
 
 /**

@@ -1075,6 +1075,7 @@ const zh: Dictionary = {
     setExamPrompt: "设置考试日期以获取学习计划",
     hidePlan: "隐藏",
     showPlan: "查看计划",
+    planDay: "共 {total} 天，你在第 {day} 天",
     unseen: "未看过",
     almostThere: "差一点",
     notQuite: "不太对",

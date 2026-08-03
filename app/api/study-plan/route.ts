@@ -16,6 +16,7 @@ import {
 import { readProse } from "@/lib/model-json";
 import { coerceCards, coerceTitle } from "@/lib/pack-shape";
 import { dayKey } from "@/lib/dates";
+import { studyPlanDays } from "@/lib/spaced-repetition";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -72,7 +73,11 @@ export async function POST(req: Request) {
   // `daysLeft` arrived negative and the prompt asked for a "-3-day study plan".
   // Zero days away and a one-day plan is what is actually left to plan.
   const daysLeft = requestCount(body.daysLeft);
-  const planDays = Math.min(Math.max(daysLeft, 1), 7);
+  // Through the shared clamp rather than an inline one, because the browser
+  // has to reach the same number: it labels a restored plan "day 3 of 7", and
+  // the 7 in that sentence is this line's answer, worked out a day earlier and
+  // on the other side of the wire. See studyPlanDays.
+  const planDays = studyPlanDays(daysLeft);
 
   const langNote = languageInstruction(language);
 

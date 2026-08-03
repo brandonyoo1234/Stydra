@@ -1098,6 +1098,7 @@ const pt: Dictionary = {
     setExamPrompt: "Define a data da prova para receber o teu plano de estudo",
     hidePlan: "Ocultar",
     showPlan: "Ver plano",
+    planDay: "Estás no dia {day} de {total}",
     unseen: "Por ver",
     almostThere: "Quase lá",
     notQuite: "Não é bem isso",

@@ -1095,6 +1095,7 @@ const hi: Dictionary = {
     setExamPrompt: "अपनी अध्ययन योजना पाने के लिए परीक्षा की तारीख डालें",
     hidePlan: "छिपाएँ",
     showPlan: "योजना देखें",
+    planDay: "आप {total} में से दिन {day} पर हैं",
     unseen: "अनदेखे",
     almostThere: "लगभग सही",
     notQuite: "बिलकुल नहीं",

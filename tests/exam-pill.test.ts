@@ -18,6 +18,14 @@
  * does not check that the two agree — it checks there is only one of them, and
  * that both screens go through it. The dictionary keys moved under `exam` for
  * the same reason.
+ *
+ * Counting the days and drawing them are two different jobs, and only the
+ * second one is the pill's. A `.ts` module cannot render — JSX is a `.tsx`
+ * grammar, so the split below is the compiler's rather than a list of names —
+ * and asking one for `<ExamPill>` would be asking it for something it has no
+ * way to produce. What it can still do is decide for itself what "soon" means,
+ * so the half of the rule that is about arithmetic applies to everything that
+ * counts, and the half that is about pixels applies to what can draw.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -29,13 +37,18 @@ import { examUrgency, getDaysUntilExam } from "../lib/spaced-repetition";
 const PILL = "components/ExamPill.tsx";
 
 /** Every file that works out how many days are left on an exam date. */
-function screensCountingDown(): string[] {
+function countingDown(): string[] {
   const found: string[] = [];
   for (const [file, source] of sources()) {
     if (file === "lib/spaced-repetition.ts") continue;
     if (withoutComments(source).includes("getDaysUntilExam(")) found.push(file);
   }
   return found.sort();
+}
+
+/** Of those, the ones that can put the number in front of a reader. */
+function screensCountingDown(): string[] {
+  return countingDown().filter((file) => file.endsWith(".tsx"));
 }
 
 test("the screens that count down to an exam all draw the same pill", () => {
@@ -65,10 +78,22 @@ test("the urgency rule has one home, and nothing repeats it", () => {
   // the pill could have disagreed next — and the pill is as able to inline it
   // as the two screens are, so it is held to the same rule.
   for (const file of [...screensCountingDown(), PILL]) {
-    const code = withoutComments(src(file));
-    assert.match(code, /examUrgency\(daysLeft\)/, `${file}: asks for the rule`);
-    assert.doesNotMatch(code, /daysLeft\s*[<>]=?\s*\d/, `${file}: and does not re-derive it`);
+    assert.match(withoutComments(src(file)), /examUrgency\(daysLeft\)/, `${file}: asks for the rule`);
   }
+  // Wider than the drawing half: a module that never renders can still decide
+  // three days is close, and a second opinion about that is the drift whether
+  // it ends up in a border colour or in a branch nobody can see.
+  let checked = 0;
+  for (const file of [...countingDown(), PILL]) {
+    const code = withoutComments(src(file));
+    assert.doesNotMatch(code, /daysLeft\s*[<>]=?\s*\d/, `${file}: and does not re-derive it`);
+    checked++;
+  }
+  // Counted, because the loop above cannot fail over a file it never opened.
+  // Narrow the set it runs on to the two that draw and every assertion in it
+  // still passes — which is what a rule that quietly stopped covering the
+  // modules looks like from the outside.
+  assert.equal(checked, countingDown().length + 1, "the rule skipped a file that counts down");
   // Both screens tint the card around the pill on the same answer the pill
   // draws itself with, which is the whole reason the rule left the component.
   for (const file of screensCountingDown()) {
