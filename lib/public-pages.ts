@@ -29,7 +29,27 @@
  * first place.
  */
 
-/** No trailing slash: this is the origin, and paths below carry their own. */
+/**
+ * Where this app lives, written down once.
+ *
+ * No trailing slash: this is the origin, and paths below carry their own.
+ *
+ * It used to be written down fifteen times — `metadataBase` in the root layout,
+ * an `openGraph.url`, six `url`/`item` fields across four blocks of JSON-LD, a
+ * link in the unsubscribe page, a fallback in the reminder emails. All of them
+ * agreed, and nothing held them together: a domain change would come here,
+ * because this is the file the sitemap and robots tests point at, and leave
+ * `metadataBase` on the old host — which makes *every* `alternates.canonical`
+ * in the app wrong at once, and leaves every structured-data `url` disagreeing
+ * with the canonical of the page it describes. Google's answer to the first is
+ * "Submitted URL not selected as canonical" across the whole property, and to
+ * the second is to drop the rich result.
+ *
+ * So the machine-readable ones all come through here or through `canonicalUrl`
+ * below, and tests/site-origin.test.ts holds the rest of the tree to it — with
+ * an exemption, and a reason, for each of the three places the address is still
+ * spelled out.
+ */
 export const SITE_ORIGIN = "https://stydra.xyz";
 
 export type PublicPage = {

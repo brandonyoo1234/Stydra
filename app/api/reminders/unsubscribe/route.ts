@@ -1,6 +1,7 @@
 import { adminClient } from "@/lib/supabase-admin";
 import { saveProfile } from "@/lib/profile";
 import { makeUnsubToken, verifyUnsubToken } from "@/lib/reminders";
+import { SITE_ORIGIN } from "@/lib/public-pages";
 
 /**
  * Unsubscribe from reminder emails (link in every email footer).
@@ -37,7 +38,7 @@ function page(title: string, body: string, confirmToken?: string): Response {
         <div style="font-size:20px;font-weight:700;margin-bottom:8px">${title}</div>
         <div style="color:#a1a1aa;font-size:15px;line-height:1.5">${body}</div>
         ${form}
-        <a href="https://stydra.xyz" style="display:inline-block;margin-top:20px;color:#10B981;text-decoration:none;font-weight:600">Back to Stydra →</a>
+        <a href="${SITE_ORIGIN}" style="display:inline-block;margin-top:20px;color:#10B981;text-decoration:none;font-weight:600">Back to Stydra →</a>
       </div>
     </body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } }

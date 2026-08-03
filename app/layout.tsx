@@ -9,6 +9,7 @@ import { LanguageProvider } from "./language-provider";
 import { preHydrationLanguageScript } from "@/lib/i18n/pre-hydration";
 import { preHydrationThemeScript } from "@/lib/theme-boot";
 import { preHydrationInstallScript } from "@/lib/install-boot";
+import { SITE_ORIGIN } from "@/lib/public-pages";
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -76,7 +77,11 @@ const SITE_CARD = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://stydra.xyz"),
+  // The origin the sitemap submits and every canonical resolves against,
+  // from the one place it is written down. A domain change that missed this
+  // line would leave every `alternates.canonical` in the app pointing at the
+  // old host at once.
+  metadataBase: new URL(SITE_ORIGIN),
   title: {
     default: "Stydra — Stop re-reading. Start remembering.",
     template: "%s · Stydra",
@@ -85,7 +90,7 @@ export const metadata: Metadata = {
     "Paste your notes, a PDF or a YouTube lecture and get flashcards, quizzes, a study guide and an audio recap in seconds — with spaced repetition that makes it stick.",
   openGraph: {
     type: "website",
-    url: "https://stydra.xyz",
+    url: SITE_ORIGIN,
     siteName: "Stydra",
     title: "Stydra — Stop re-reading. Start remembering.",
     description:

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SITE_ORIGIN, canonicalUrl } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
 import { MarketingNav, SiblingLinks } from "@/components/UseCasePage";
 import { TURBO_PARITY } from "@/lib/comparison";
@@ -106,10 +107,10 @@ const jsonLd = {
     {
       "@type": "WebPage",
       name: "Stydra vs TurboLearn AI",
-      url: "https://stydra.xyz/vs/turbolearn",
+      url: canonicalUrl("/vs/turbolearn"),
       description: metadata.description,
       datePublished: "2026-07-01",
-      isPartOf: { "@type": "WebSite", name: "Stydra", url: "https://stydra.xyz" },
+      isPartOf: { "@type": "WebSite", name: "Stydra", url: SITE_ORIGIN },
       about: [
         { "@type": "SoftwareApplication", name: "Stydra", applicationCategory: "EducationalApplication" },
         { "@type": "SoftwareApplication", name: "TurboLearn AI", applicationCategory: "EducationalApplication" },

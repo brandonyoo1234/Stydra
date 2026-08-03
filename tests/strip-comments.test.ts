@@ -125,11 +125,16 @@ test("the naive form still eats real code out of this tree, both halves of it", 
   // And the line half, on every file that writes down a URL: `//` inside a
   // string is not a comment, and treating it as one deletes the rest of the
   // line. This is the quieter of the two and by far the more widespread — the
-  // canonical origin, the schema.org context, and the nine dictionaries' example
+  // canonical origin, the schema.org context, and the ten dictionaries' example
   // YouTube link are all mid-line.
-  const layout = readFileSync(join(ROOT, "app/layout.tsx"), "utf8");
-  assert.match(withoutComments(layout), /new URL\("https:\/\/stydra\.xyz"\)/);
-  assert.doesNotMatch(naive(layout), /stydra\.xyz"\)/);
+  //
+  // The anchor is the origin's own declaration, which is the one line in the
+  // tree that tests/site-origin.test.ts guarantees stays where it is. It used to
+  // be `metadataBase` in app/layout.tsx, and moved when that stopped spelling
+  // the origin out and started reading it from here.
+  const origin = readFileSync(join(ROOT, "lib/public-pages.ts"), "utf8");
+  assert.match(withoutComments(origin), /SITE_ORIGIN = "https:\/\/stydra\.xyz"/);
+  assert.doesNotMatch(naive(origin), /stydra\.xyz/);
 });
 
 /**

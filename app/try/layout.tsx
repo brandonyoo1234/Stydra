@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import en from "@/lib/i18n/dictionaries/en";
+import { SITE_ORIGIN, canonicalUrl } from "@/lib/public-pages";
 
 /**
  * `/try` is a client component, so it can't export `metadata` itself. This
@@ -57,21 +58,21 @@ const jsonLd = {
     {
       "@type": "WebPage",
       name: "Try Stydra free — flashcards from your notes, no signup",
-      url: "https://stydra.xyz/try",
+      url: canonicalUrl("/try"),
       description: en.growth.try.sub,
-      isPartOf: { "@type": "WebSite", name: "Stydra", url: "https://stydra.xyz" },
+      isPartOf: { "@type": "WebSite", name: "Stydra", url: SITE_ORIGIN },
     },
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Stydra", item: "https://stydra.xyz" },
-        { "@type": "ListItem", position: 2, name: "Try it free", item: "https://stydra.xyz/try" },
+        { "@type": "ListItem", position: 1, name: "Stydra", item: SITE_ORIGIN },
+        { "@type": "ListItem", position: 2, name: "Try it free", item: canonicalUrl("/try") },
       ],
     },
     {
       "@type": "SoftwareApplication",
       name: "Stydra",
-      url: "https://stydra.xyz",
+      url: SITE_ORIGIN,
       applicationCategory: "EducationalApplication",
       operatingSystem: "Web",
       offers: {

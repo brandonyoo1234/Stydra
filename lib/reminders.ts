@@ -6,6 +6,7 @@ import { loadDictionary, translate } from "./i18n";
 import { DEFAULT_LOCALE, LOCALE_ENGLISH_NAMES, type Locale } from "./i18n/config";
 import { outputTokens } from "./i18n/content-language";
 import { readProse } from "./model-json";
+import { SITE_ORIGIN } from "./public-pages";
 
 /**
  * Retention re-engagement helpers.
@@ -28,7 +29,11 @@ import { readProse } from "./model-json";
  * job is to bring them back.
  */
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://stydra.xyz";
+// REMINDERS-SETUP.md documents the override; the fallback is the site's own
+// address, not a second copy of it. FROM is a mail domain rather than the
+// site — a different DNS record, verified separately in Resend — so it is
+// spelled out here on purpose. See tests/site-origin.test.ts.
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || SITE_ORIGIN;
 const FROM = process.env.REMINDERS_FROM || "Stydra <reminders@stydra.xyz>";
 
 export type ReminderCtx = {

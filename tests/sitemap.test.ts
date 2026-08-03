@@ -140,7 +140,6 @@ test("robots.txt points at the sitemap through the same origin", () => {
   // host, which is worse than advertising none.
   const code = withoutComments(read("app/robots.ts"));
   assert.match(code, /sitemap: canonicalUrl\("\/sitemap\.xml"\)/);
-  assert.doesNotMatch(code, /sitemap: "http/, "the origin is written down twice again");
   assert.equal(canonicalUrl("/sitemap.xml"), `${SITE_ORIGIN}/sitemap.xml`);
 });
 
@@ -155,5 +154,9 @@ test("robots.txt points at the sitemap through the same origin", () => {
 test("the sitemap builds its URLs through the canonical helper", () => {
   const code = withoutComments(read("app/sitemap.ts"));
   assert.match(code, /url: canonicalUrl\(page\.path\)/);
-  assert.doesNotMatch(code, /stydra\.xyz/, "the origin is written down twice again");
 });
+
+// Whether either file spells the origin out instead of reading it is asked in
+// tests/site-origin.test.ts, over the whole tree rather than these two — which
+// is where it belonged, because `metadataBase` in app/layout.tsx was the copy
+// that mattered and this check was never pointed at it.

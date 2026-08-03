@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
+import { SITE_ORIGIN, canonicalUrl } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
 import { uploadHref, type UploadMode } from "@/lib/upload-mode";
 
@@ -194,17 +195,28 @@ export type UseCaseContent = {
   cta: { heading: string; body: string };
 };
 
-/** FAQPage structured data built from the same array the page renders. */
-export function useCaseJsonLd(c: UseCaseContent) {
+/**
+ * FAQPage structured data built from the same array the page renders.
+ *
+ * Not `useCaseJsonLd`, which is what this was called: `use`-prefixed reads as a
+ * React hook to eslint and to anyone skimming, and this is a pure function that
+ * takes an argument and returns an object. The rules-of-hooks rule enforces the
+ * reading — a call inside a loop or a branch is an error — so the name would
+ * have cost someone a false positive on their first conditional call.
+ */
+export function jsonLdForUseCase(c: UseCaseContent) {
   return {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "WebPage",
         name: c.h1,
-        url: `https://stydra.xyz${c.path}`,
+        // Built by the call each page's own `alternates.canonical` resolves
+        // through, off the same `path`. Structured data whose url disagrees
+        // with the canonical Google picked is structured data Google drops.
+        url: canonicalUrl(c.path),
         description: c.intro,
-        isPartOf: { "@type": "WebSite", name: "Stydra", url: "https://stydra.xyz" },
+        isPartOf: { "@type": "WebSite", name: "Stydra", url: SITE_ORIGIN },
       },
       {
         "@type": "HowTo",
@@ -238,7 +250,7 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(useCaseJsonLd(c)).replace(/</g, "\\u003c"),
+          __html: JSON.stringify(jsonLdForUseCase(c)).replace(/</g, "\\u003c"),
         }}
       />
 

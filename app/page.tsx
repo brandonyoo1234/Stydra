@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import LandingPage from "./landing-page";
 import en from "@/lib/i18n/dictionaries/en";
+import { canonicalUrl } from "@/lib/public-pages";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -26,7 +27,8 @@ const jsonLd = {
     {
       "@type": "SoftwareApplication",
       name: "Stydra",
-      url: "https://stydra.xyz",
+      // The same call `alternates.canonical: "/"` above resolves to.
+      url: canonicalUrl("/"),
       applicationCategory: "EducationalApplication",
       operatingSystem: "Web",
       description: en.landing.hero.subtitle,
