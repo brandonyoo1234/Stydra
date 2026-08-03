@@ -55,6 +55,12 @@ function fakeReadClient(byTable: Record<string, Answer[]>) {
             eq(col: string, val: unknown) { record.filters.push([col, val]); return chain; },
             in(col: string, val: unknown) { record.filters.push([col, val]); return chain; },
             limit() { return chain; },
+            // The roster read is paged, so it arrives as `.order(…).range(…)`
+            // rather than as an awaited builder. One answer per `select()` and
+            // a short page ends the paging, so a stubbed table still answers
+            // once however the caller chose to ask.
+            order() { return chain; },
+            range: () => Promise.resolve(settled),
             then: (res: (v: unknown) => unknown) => Promise.resolve(settled).then(res),
           };
           return chain;
@@ -245,7 +251,11 @@ test("a failed member read is a failure, not an empty pack", async () => {
 
 test("a member read that never reached the database is not an empty pack", async () => {
   const thrower = {
-    from: () => ({ select: () => ({ eq: () => Promise.reject(new Error("offline")) }) }),
+    from: () => ({
+      select: () => ({
+        eq: () => ({ order: () => ({ range: () => Promise.reject(new Error("offline")) }) }),
+      }),
+    }),
   } as never;
   assert.deepEqual(await readMembers(thrower, 42), { ok: false, members: [] });
 });

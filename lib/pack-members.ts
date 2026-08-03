@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readProfiles } from "@/lib/profile";
+import { fetchAllRows } from "@/lib/paged";
 
 /**
  * Who is in a pack, and how anyone gets back out of one.
@@ -163,13 +164,18 @@ export async function readMembers(
   packId: number,
 ): Promise<{ ok: boolean; members: PackMember[] }> {
   try {
-    const { data, error } = await db
-      .from("pack_members")
-      .select("user_id, created_at")
-      .eq("pack_id", packId);
-    if (error) return { ok: false, members: [] };
+    // Paged: a shared pack's roster is a list that only grows, and PostgREST
+    // stops a select at 1000 rows without saying so. A truncated roster is the
+    // one failure this function exists to avoid — an owner looking at a panel
+    // of members and unable to find the one they came to remove — so a read
+    // that didn't finish is answered the same way a failed one is.
+    const { rows: data, complete, error } = await fetchAllRows<MemberRow>(
+      () => db.from("pack_members").select("user_id, created_at").eq("pack_id", packId),
+      "id",
+    );
+    if (error || !complete) return { ok: false, members: [] };
 
-    const rows = (data ?? []) as MemberRow[];
+    const rows = data;
     const ids = rows.map((r) => r.user_id).filter((v): v is string => typeof v === "string");
     const { rows: profiles, error: profilesError } = await readProfiles<{ user_id: string; username?: unknown }>(
       db, ids, "user_id, username, plan",

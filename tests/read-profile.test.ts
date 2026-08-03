@@ -42,6 +42,10 @@ function fakeClient(result: { data: Row[] | null; error: PostgrestError | null }
               seen.filters.push([`in:${col}`, vals]);
               return chain;
             },
+            limit(n: number) {
+              seen.filters.push(["limit", n]);
+              return chain;
+            },
             then: (res: (v: typeof result) => unknown) => Promise.resolve(result).then(res),
           };
           return chain;
@@ -159,7 +163,10 @@ test("a username held by somebody else is taken", async () => {
 
   assert.equal(taken, true);
   assert.equal(error, null);
-  assert.deepEqual(seen.filters, [["username", "brandon"]]);
+  // The bound belongs on the read, not on the count afterwards: the question is
+  // whether anyone holds the name, and `profiles.username` has no unique index
+  // to keep the answer to one row on its own.
+  assert.deepEqual(seen.filters, [["username", "brandon"], ["limit", 1]]);
 });
 
 test("a username nobody holds is free", async () => {
@@ -179,7 +186,9 @@ test("a name held twice reads as taken, not as available", async () => {
 test("keeping your own username isn't a collision with yourself", async () => {
   const { client, seen } = ok([]);
   await isUsernameTaken(client, "brandon", "me");
-  assert.deepEqual(seen.filters, [["username", "brandon"], ["not:user_id", "me"]]);
+  assert.deepEqual(seen.filters,
+    [["username", "brandon"], ["not:user_id", "me"], ["limit", 1]],
+    "and the bound stays last, because `.limit()` hands back a builder with no `.neq()` on it");
 });
 
 test("a failed check is reported rather than read as available", async () => {

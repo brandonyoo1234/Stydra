@@ -173,8 +173,18 @@ export async function isUsernameTaken(
   username: string,
   exceptUserId?: string
 ): Promise<{ taken: boolean; error: PostgrestError | null }> {
-  const base = client.from("profiles").select("user_id").eq("username", username);
-  const { data, error } = await (exceptUserId ? base.neq("user_id", exceptUserId) : base);
+  // One row is the whole answer, and `.limit(1)` is what says so. The caller
+  // asks whether the name is free, not how many people have it, and there is no
+  // unique index on `profiles.username` to make the answer one row anyway — so
+  // without the bound this is a read of every profile sharing a name, fetched
+  // in full to be counted and thrown away. Written as two chains rather than one
+  // with a branch in the middle because `.limit()` hands back a builder that has
+  // no `.neq()` on it, and the bound has to be last.
+  const rows = exceptUserId
+    ? client.from("profiles").select("user_id").eq("username", username)
+        .neq("user_id", exceptUserId).limit(1)
+    : client.from("profiles").select("user_id").eq("username", username).limit(1);
+  const { data, error } = await rows;
   if (error) return { taken: false, error };
   return { taken: (data ?? []).length > 0, error: null };
 }

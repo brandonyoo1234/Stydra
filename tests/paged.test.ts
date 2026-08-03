@@ -578,6 +578,11 @@ test("every paged read in the app pages on a primary key", () => {
     // whose whole-library reads went out unpaged. Eleven of them, on every
     // screen that asks what a student owns.
     "app/dashboard/page.tsx: fetchAllRows",
+    // The exam dates beside them, and the deep dive shelf on its own screen —
+    // the last two lists that grow with an account and used to arrive whole
+    // only while the account was small.
+    "app/dashboard/page.tsx: fetchAllRows",
+    "app/deepdive/page.tsx: fetchAllRows",
     "app/deepdive/page.tsx: fetchAllRows",
     "app/knowledge/page.tsx: fetchAllRows",
     "app/loading-wrapper.tsx: fetchAllRows",
@@ -598,6 +603,7 @@ test("every paged read in the app pages on a primary key", () => {
     "lib/account-export.ts: fetchAllRows",
     "lib/friendship.ts: fetchAllRows",
     "lib/pack-delete.ts: fetchAllRows",
+    "lib/pack-members.ts: fetchAllRows",
     // `fetchAllIn` paging each chunk with the key its caller named.
     "lib/paged.ts: fetchAllRows",
     "lib/streak.ts: fetchAllRows",

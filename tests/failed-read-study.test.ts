@@ -363,8 +363,9 @@ test("every paged read on a screen is traced to the name holding its result", ()
   const byScreen: Record<string, string[]> = {};
   for (const r of PAGED_READS) (byScreen[r.rel] ??= []).push(r.result);
   assert.deepEqual(byScreen, {
-    "app/dashboard/page.tsx": ["packsRes", "progressRes", "membersRes", "sessionsRes", "sharedRes"],
-    "app/deepdive/page.tsx": ["packsComplete"],
+    "app/dashboard/page.tsx":
+      ["packsRes", "examRes", "progressRes", "membersRes", "sessionsRes", "sharedRes"],
+    "app/deepdive/page.tsx": ["packsComplete", "divesComplete"],
     "app/knowledge/page.tsx": ["complete"],
     "app/loading-wrapper.tsx": ["complete"],
     "app/podcast/page.tsx": ["complete"],

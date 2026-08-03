@@ -128,14 +128,19 @@ export default function DeepDivePage() {
       // The four fields the mapping below reads. The list this builds is held
       // in memory for the whole visit, so `*` kept every column the table has
       // or later grows there too.
-      const { data: divesData, error: divesError } = await supabase.from("deepdives")
-        .select("id, title, content, pack_id")
-        .eq("user_id", userData.user.id).order("created_at", { ascending: false });
+      // Paged like the library above it: a student's dives are a list that
+      // only grows, and PostgREST stops at 1000 rows without saying so — which
+      // here reads as a shelf that quietly stops listing the older articles.
+      const { rows: divesData, complete: divesComplete, error: divesError } =
+        await fetchAllRows<{ id: number; title: string; content: string; pack_id: number }>(() =>
+          supabase.from("deepdives").select("id, title, content, pack_id")
+            .eq("user_id", userData.user.id).order("created_at", { ascending: false }), "id",
+        );
       if (!alive) return;
 
       // supabase-js reports failure in `error` rather than by throwing, so both
       // of these read as an empty result when they had in fact failed.
-      if (packsError || !packsComplete || divesError) {
+      if (packsError || !packsComplete || divesError || !divesComplete) {
         console.error("[deepdive] couldn't load the library:", packsError ?? divesError ?? "incomplete");
         setLoadFailed(true);
         setLoadingPacks(false);
@@ -153,7 +158,7 @@ export default function DeepDivePage() {
       // error, so reaching this line means `packsData` is the real list of
       // packs and not the empty array a failed query would have handed over.
       const livePackIds = new Set(packsData.map((p: Pack) => p.id));
-      setSavedDives((divesData ?? [])
+      setSavedDives(divesData
         .filter((d) => livePackIds.has(d.pack_id))
         .map((d) => ({
           id: d.id, title: d.title, content: d.content,

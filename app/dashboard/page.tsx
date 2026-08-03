@@ -215,8 +215,12 @@ export default function Dashboard() {
             .eq("user_id", uid).order("created_at", { ascending: false }), "id",
         ),
         // Same reason as the packs read above: the countdown needs the date
-        // and the pack it belongs to, which is the whole ExamDate type.
-        supabase.from("exam_dates").select("pack_id, exam_date").eq("user_id", uid),
+        // and the pack it belongs to, which is the whole ExamDate type. Paged
+        // for the same reason too — one exam date per pack, and the library
+        // above it is already a list this screen expects to run past a thousand.
+        fetchAllRows<ExamDate>(() =>
+          supabase.from("exam_dates").select("pack_id, exam_date").eq("user_id", uid), "id",
+        ),
         // Paged: PostgREST caps a select at 1000 rows silently, and a student
         // with about seventeen full packs is already past that. The cut-off
         // rows read as "never studied", so every readiness bar under them was
@@ -248,7 +252,7 @@ export default function Dashboard() {
       ]);
 
       setPacks(coerceStoredPacks(packsRes.rows));
-      setExamDates(examRes.data ?? []);
+      setExamDates(examRes.rows);
       setCardProgress(progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })));
       // From the rows already in hand. `getStreak` used to run here as a
       // seventh promise, reading `study_sessions` a second time — the same table
@@ -271,7 +275,8 @@ export default function Dashboard() {
       // A truncated pack read belongs here rather than below: the library did
       // arrive, just not all of it, and every number on the screen is then
       // counted over a slice.
-      if (!packsRes.complete || !progressRes.complete || !sessionsRes.complete || examRes.error || !membersRes.complete) {
+      if (!packsRes.complete || !progressRes.complete || !sessionsRes.complete
+          || examRes.error || !examRes.complete || !membersRes.complete) {
         console.error("[dashboard] part of the dashboard didn't load:",
           packsRes.error ?? progressRes.error ?? sessionsRes.error ?? examRes.error ?? membersRes.error);
         setLoadError("loadIncomplete");
