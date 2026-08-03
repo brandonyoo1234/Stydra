@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
+import { coerceTitle } from "@/lib/pack-shape";
 import {
   aiUpstreamFailure,
   aiEmptyResponse,
@@ -27,11 +28,15 @@ export async function POST(req: Request) {
   } catch {
     return unreadableBody("quiz");
   }
-  const { flashcards, title, language } = body;
+  const { flashcards, language } = body;
 
   // `flashcards` arrives as one pre-joined block of text, not an array.
   const oversize = checkText(flashcards, MAX_PACK_TEXT_CHARS, "flashcards");
   if (oversize) return oversize;
+  // Read rather than taken: the deck below it is capped and this was not. See
+  // coerceTitle in lib/pack-shape.ts.
+  const title = coerceTitle(body.title, "");
+  const langNote = languageInstruction(language);
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("quiz");
@@ -53,7 +58,7 @@ RULES YOU MUST FOLLOW:
 OUTPUT FORMAT:
 {"questions":[{"question":"Question text?","options":["Option A","Option B","Option C","Option D"],"correct":2}]}
 
-The "correct" field is the 0-based index of the correct option in the options array.${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`;
+The "correct" field is the 0-based index of the correct option in the options array.${langNote ? `\n\n${langNote}` : ""}`;
 
   // `flashcards` is already a string — `checkText` above returns 400 for
   // anything else — so `JSON.stringify` here was encoding it a second time.

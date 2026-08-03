@@ -188,13 +188,23 @@ function firstArg(code: string, open: number): string {
  * An argument that arrives as a plain name — `dayKey(stored)`,
  * `getDaysUntilExam(examDate)` — is a parameter, and the column it came from
  * was named at whichever call site filled it.
+ *
+ * And a snake_case one, which is the part that isn't cosmetic. This file is
+ * about values Postgres sent, whose type the repo cannot see; a camelCase name
+ * handed to `dayKey` is a field of something the app built — `body.examDate`,
+ * off a request in /api/study-plan — and it is already being read correctly,
+ * which is why it is there to be seen at all. Taking the name anyway put
+ * `examDate` on the column list, and from there the scan below found `.examDate`
+ * inside `t("common.examDate")` and called two `<input type="date">` labels a
+ * raw read of a stored day. Every column in this app is snake_case; a name with
+ * no underscore in it never came out of the database.
  */
 export function dayColumnsIn(code: string): string[] {
   const c = withoutComments(code);
   const out: string[] = [];
   const re = new RegExp(`\\b(?:${READERS.join("|")})\\s*\\(`, "g");
   for (let m = re.exec(c); m; m = re.exec(c)) {
-    const prop = /\.([A-Za-z_$][\w$]*)\s*$/.exec(firstArg(c, m.index + m[0].length - 1));
+    const prop = /\.([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\s*$/.exec(firstArg(c, m.index + m[0].length - 1));
     if (prop) out.push(prop[1]);
   }
   return out;
@@ -303,6 +313,7 @@ test("the scanner reads the columns the app reads, not a list kept beside them",
     // dayKey(row.commented_out) is not a call.
     const e = dayKey(stored);            // a parameter names no column
     const f = getDaysUntilExam(examDate); // nor does this
+    const g = dayKey(body.examDate);     // nor a field of something we built
   `;
   assert.deepEqual(dayColumnsIn(fixture).sort(), [
     "exam_date", "last_reminder_sent", "next_review", "studied_at",

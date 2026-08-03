@@ -9,6 +9,7 @@ import {
   refundRateLimit,
 } from "@/lib/rate-limit";
 import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
+import { coerceTitle } from "@/lib/pack-shape";
 import {
   aiUpstreamFailure,
   aiEmptyResponse,
@@ -39,10 +40,14 @@ export async function POST(req: Request) {
   } catch {
     return unreadableBody("podcast");
   }
-  const { notes, title, language } = body;
+  const { notes, language } = body;
 
   const oversize = checkText(notes, MAX_PACK_TEXT_CHARS, "notes");
   if (oversize) return oversize;
+  // Read rather than taken: the notes beside it are capped and this was not.
+  // See coerceTitle in lib/pack-shape.ts.
+  const title = coerceTitle(body.title, "");
+  const langNote = languageInstruction(language);
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("podcast");
@@ -87,7 +92,7 @@ Rules:
 - Keep it under 400 words
 
 Notes:
-${notes}${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
+${notes}${langNote ? `\n\n${langNote}` : ""}`,
             },
           ],
         }),

@@ -33,6 +33,15 @@ export async function POST(req: Request) {
 
   const badQuestion = checkText(question, MAX_CARD_TEXT_CHARS, "question");
   if (badQuestion) return badQuestion;
+  // Both answers are options off a quiz question, so they are the same size of
+  // thing as the question and get the same cap. They were the two fields on
+  // this route with no ceiling at all — and unlike a title they are not
+  // decoration: they are quoted into the prompt AND they are two thirds of the
+  // query the ranking below runs, so an unbounded one costs tokens twice.
+  const badChosen = checkText(chosenAnswer, MAX_CARD_TEXT_CHARS, "chosen answer");
+  if (badChosen) return badChosen;
+  const badCorrect = checkText(correctAnswer, MAX_CARD_TEXT_CHARS, "correct answer");
+  if (badCorrect) return badCorrect;
   // Deliberately far above what the quiz screen sends, which is EXPLAIN_CARDS
   // exactly. Unlike the tutor's pack count — where the client's number and the
   // route's cap were one concept written down twice — these are two: how many
@@ -51,6 +60,8 @@ export async function POST(req: Request) {
   // still gets the first ten, which is what this line used to always do.
   const context = cardsFor(`${question} ${correctAnswer} ${chosenAnswer}`, cards, EXPLAIN_CARDS);
 
+  const langNote = languageInstruction(language);
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("quiz-explain");
 
@@ -68,7 +79,7 @@ export async function POST(req: Request) {
     body: JSON.stringify({
       model: AI_MODEL,
       max_tokens: outputTokens(200, language),
-      system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Reference the actual content from their notes. Don't start with "I" or repeat the question back. Just explain clearly and move on.${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
+      system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Reference the actual content from their notes. Don't start with "I" or repeat the question back. Just explain clearly and move on.${langNote ? `\n\n${langNote}` : ""}`,
       messages: [
         {
           role: "user",

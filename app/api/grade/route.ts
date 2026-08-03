@@ -36,6 +36,8 @@ export async function POST(req: Request) {
   const badCorrect = checkText(correctAnswer, MAX_CARD_TEXT_CHARS, "correct answer");
   if (badCorrect) return badCorrect;
 
+  const langNote = languageInstruction(language);
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("grade");
 
@@ -49,7 +51,7 @@ Return ONLY JSON, nothing else: {"verdict":"correct"|"partial"|"incorrect","feed
 - "correct": they got the core concept right (wording may differ).
 - "partial": right idea but missing a key piece, or one notable error.
 - "incorrect": wrong, off-topic, or they said they don't know.
-"feedback": ONE warm, specific sentence addressed to the student as "you". If wrong/partial, name exactly what was missing or off. If correct, affirm the key point they nailed. No preamble, no repeating the question. Keep the "verdict" value in English (correct/partial/incorrect); it is a machine key.${languageInstruction(language) ? `\n\n${languageInstruction(language)} This applies to the "feedback" text.` : ""}`;
+"feedback": ONE warm, specific sentence addressed to the student as "you". If wrong/partial, name exactly what was missing or off. If correct, affirm the key point they nailed. No preamble, no repeating the question. Keep the "verdict" value in English (correct/partial/incorrect); it is a machine key.${langNote ? `\n\n${langNote} This applies to the "feedback" text.` : ""}`;
 
   const userMessage = `Flashcard question: ${question}
 Correct answer: ${correctAnswer}

@@ -194,3 +194,32 @@ export function checkCards(
   }
   return null;
 }
+
+/**
+ * A number a request states, read as a count or not at all.
+ *
+ * The two checks above refuse; this one reads. That is the right shape for the
+ * fields it exists for: `/api/study-plan` is handed eight numbers describing a
+ * deck it already has — how many cards, how many hard, how many days until the
+ * exam — and every one of them is decoration around the material rather than
+ * the material. A plan built from the right cards with one count wrong is worth
+ * more to the student than a 400, so these are read into range instead.
+ *
+ * `Number(value)` is the wrong reader for the same reason it was wrong for a
+ * quiz's correct index: `null`, `""`, `[]` and `false` all come out as 0, and
+ * everything else comes out as NaN — which is not a number a prompt refuses, it
+ * is the word "NaN" printed into a paid generation. A field that simply isn't
+ * sent did exactly that: "Total flashcards: undefined", and on the line that
+ * decides what gets written, "Write a NaN-day study plan".
+ *
+ * Floored at zero and truncated because these count flashcards and calendar
+ * days. There is no such thing as minus four cards or four and a half, and a
+ * negative arrives for a real reason: an exam date stays set after the day goes
+ * by, so the browser's own `getDaysUntilExam` returns -3 and the prompt asked
+ * for a "-3-day study plan".
+ */
+export function requestCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(Math.trunc(value), 0)
+    : 0;
+}

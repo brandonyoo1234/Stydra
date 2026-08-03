@@ -65,11 +65,18 @@ export async function POST(req: Request) {
   // format. See lib/image-mime.ts.
   const mediaType = normalizeImageMime(mimeType);
   if (!mediaType) {
+    // Given a length before it is quoted back. A MIME type is a short token by
+    // definition, so anything longer than one is not a format name — it is
+    // whatever the request put in that field, and this refusal prints it twice:
+    // once into the log sentence and once into `vars`, which is what the
+    // student's own language renders. Both were unbounded, on a route whose
+    // other two fields are capped to the byte.
+    const shown = String(mimeType ?? "").trim().slice(0, 60) || "unknown";
     return NextResponse.json(
       {
-        error: `Unsupported image format: ${mimeType}. Please use JPG, PNG, GIF or WebP.`,
+        error: `Unsupported image format: ${shown}. Please use JPG, PNG, GIF or WebP.`,
         code: "unsupported_image",
-        vars: { format: String(mimeType || "unknown") },
+        vars: { format: shown },
       },
       { status: 400 },
     );

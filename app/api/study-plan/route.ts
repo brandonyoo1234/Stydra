@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
-import { checkCards, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
+import { checkCards, requestCount, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
   aiUpstreamFailure,
@@ -13,7 +13,8 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { readProse } from "@/lib/model-json";
-import { coerceCards } from "@/lib/pack-shape";
+import { coerceCards, coerceTitle } from "@/lib/pack-shape";
+import { dayKey } from "@/lib/dates";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -27,14 +28,44 @@ export async function POST(req: Request) {
   } catch {
     return unreadableBody("study-plan");
   }
-  const { packTitle, examDate, daysLeft, totalCards, hardCount, mediumCount, easyCount, unstudied, flashcards, language } =
-    body;
+  const { flashcards, language } = body;
 
   const oversize = checkCards(flashcards, 200, MAX_PACK_TEXT_CHARS, "flashcards");
   if (oversize) return oversize;
   // checkCards allows the field to be absent; the prompt below reads the
   // question off every card and would throw on one that isn't a card.
   const cards = coerceCards(flashcards);
+
+  // The other eight fields, read rather than taken. Every one is a name or a
+  // `.length` our own screen worked out, which is exactly why they went into
+  // the prompt untouched: they look like they cannot be anything else. They
+  // can. This route is reachable with a valid JWT and curl, and a field that
+  // simply isn't sent arrives as `undefined` — which printed "Total flashcards:
+  // undefined" and, on the line that decides what gets written, "Write a
+  // NaN-day study plan". That is a generation the student has already been
+  // charged for, spent on an instruction the model cannot follow.
+  const packTitle = coerceTitle(body.packTitle, "");
+  // Through dayKey, the one reader in the app for a stored day, so what reaches
+  // the prompt is a date or nothing rather than whatever the body said.
+  const examDay = dayKey(body.examDate);
+  const totalCards = requestCount(body.totalCards);
+  const hardCount = requestCount(body.hardCount);
+  const mediumCount = requestCount(body.mediumCount);
+  const easyCount = requestCount(body.easyCount);
+  const unstudied = requestCount(body.unstudied);
+  // Deliberately not recomputed from `examDay`. Whole days until an exam is a
+  // question about the student's calendar and this process runs on UTC; the
+  // browser answered it at their local midnight, which is the fix in
+  // getDaysUntilExam. The number is theirs to send and ours to sanity-check.
+  //
+  // `count` floors it at zero, and that is the answer for a past exam too. The
+  // date stays set after the day goes by and the button stays with it, so
+  // `daysLeft` arrived negative and the prompt asked for a "-3-day study plan".
+  // Zero days away and a one-day plan is what is actually left to plan.
+  const daysLeft = requestCount(body.daysLeft);
+  const planDays = Math.min(Math.max(daysLeft, 1), 7);
+
+  const langNote = languageInstruction(language);
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("study-plan");
@@ -58,13 +89,13 @@ export async function POST(req: Request) {
         system: `You are a study coach. Create a practical, specific day-by-day study plan.
 Be direct and actionable. No filler. Each day should have clear tasks.
 Format each day as: "Day N — [Date label]: [2-3 concrete tasks]"
-End with a short motivational note (1 sentence).${languageInstruction(language) ? `\n\n${languageInstruction(language)}` : ""}`,
+End with a short motivational note (1 sentence).${langNote ? `\n\n${langNote}` : ""}`,
         messages: [
           {
             role: "user",
             content: `Create a study plan for: "${packTitle}"
 
-Exam date: ${examDate} (${daysLeft} days away)
+Exam date: ${examDay || "unspecified"} (${daysLeft} days away)
 Total flashcards: ${totalCards}
 Progress breakdown:
 - Hard (need work): ${hardCount} cards
@@ -78,7 +109,7 @@ ${cards
   .map((f, i) => `${i + 1}. ${f.question}`)
   .join("\n")}
 
-Write a ${Math.min(daysLeft, 7)}-day study plan. Prioritise the ${hardCount} hard cards and ${unstudied} unstudied cards.
+Write a ${planDays}-day study plan. Prioritise the ${hardCount} hard cards and ${unstudied} unstudied cards.
 Be specific about which types of cards to focus on each day and how long to study.`,
           },
         ],

@@ -79,6 +79,23 @@ export function coerceStep(value: unknown, index: number): StudyStep | null {
   };
 }
 
+/**
+ * A pack's name, from a model's output or from a request body.
+ *
+ * Both callers are the same problem: a string somebody else wrote, on its way
+ * somewhere with a size. The database column is one of those places; a model
+ * prompt is the other, and it is the one that was missed. `/api/quiz`,
+ * `/api/deepdive`, `/api/podcast` and `/api/study-plan` each interpolated the
+ * request's title straight into the prompt they pay for, beside a `checkText`
+ * capping the material at 40,000 characters — so the material was capped and
+ * the sentence around it was not, which is what makes the cap decorative. The
+ * title field could carry as many tokens as it liked, on four routes that are
+ * reachable with nothing but a valid JWT and curl.
+ *
+ * Truncated rather than refused, on both sides. A title is what a pack is
+ * called, not what it teaches: a study plan built from the right cards under a
+ * name one word short is worth more to the student than a 400.
+ */
 export function coerceTitle(value: unknown, fallback: string): string {
   return text(value)?.slice(0, MAX_TITLE_CHARS) ?? fallback;
 }

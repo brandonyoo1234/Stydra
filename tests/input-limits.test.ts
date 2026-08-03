@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import {
   checkText,
   checkCards,
+  requestCount,
   MAX_NOTES_CHARS,
   MAX_PACK_TEXT_CHARS,
 } from "../lib/input-limits";
@@ -118,4 +119,152 @@ test("a field a route has proved is a string is not encoded as if it weren't", (
 
   assert.ok(proven >= 8, `only ${proven} proven string fields found, so this proves nothing`);
   assert.ok(routes.size >= 5, `only ${routes.size} routes checked`);
+});
+
+/**
+ * What a route sends the model is built from names the route worked out, not
+ * from fields it was handed.
+ *
+ * The test above says a field a guard has proved is a string must not be
+ * re-encoded. This is the other half: a field no guard has looked at must not
+ * reach the prompt at all. Task #27 capped the fields that look big — notes,
+ * flashcards, topics, message — and left the ones that look small, and "looks
+ * small" is a property of our client rather than of a request. Every one of
+ * these routes takes a valid JWT and curl.
+ *
+ * What that bought:
+ *
+ *  - `/api/quiz` capped the deck at 40,000 characters and interpolated `title`
+ *    on the line above it, unbounded. Same on `/api/deepdive`, `/api/podcast`
+ *    and `/api/study-plan`. A cap with an uncapped field beside it is a cap
+ *    only against the client that was already obeying it.
+ *  - `/api/quiz-explain` quoted both answers into the prompt AND ranked the
+ *    student's deck against them, so an unbounded one was paid for twice.
+ *  - `/api/study-plan` guarded one field of ten. The other nine were numbers
+ *    our own screen had counted with `.length`, which is exactly why nobody
+ *    looked: they cannot be anything else, until the request simply doesn't
+ *    send them. Then the prompt read "Total flashcards: undefined" and, on the
+ *    line that decides what gets written, "Write a NaN-day study plan" — a
+ *    generation the student had already been charged for.
+ *
+ * So the rule is about where a value came from rather than about how big it
+ * looks. A name bound straight off the request body either passed `checkText`
+ * or `checkCards`, or it does not appear in a template literal. Reading it
+ * through something first — `coerceTitle`, `dayKey`, `coerceLocale`, a local
+ * that clamps a count — satisfies this by construction, because what gets
+ * interpolated is then the name of the reading and not the name of the field.
+ */
+test("a request field reaches a prompt only through a guard or a reading", () => {
+  let fields = 0;
+  const routes = new Set<string>();
+
+  for (const [path, code] of apiRoutes()) {
+    const src = withoutComments(code);
+
+    // Derived, not assumed to be "body": /api/solve calls its `parsed`, and a
+    // guard that only knows one spelling passes that route without looking.
+    const parsedAs = /\b(\w+)\s*=\s*await\s+(?:req|request)\.json\(\)/.exec(src)?.[1];
+    if (!parsedAs) continue;
+    routes.add(path);
+
+    const guarded = new Set(
+      [...src.matchAll(/\bcheck(?:Text|Cards)\(\s*(\w+)\s*,/g)].map((m) => m[1]),
+    );
+
+    const taken = new Set<string>();
+    // `const { a, b } = body`, which wraps across lines on the longer routes.
+    for (const at of src.matchAll(new RegExp(`\\b(?:const|let)\\s*\\{([^}]*)\\}\\s*=\\s*${parsedAs}\\b`, "g"))) {
+      for (const part of at[1].split(",")) {
+        // `{ a: b }` binds b; `{ a = 1 }` binds a.
+        const name = part.split(":").pop()!.split("=")[0].trim();
+        if (/^\w+$/.test(name)) taken.add(name);
+      }
+    }
+    // The same thing one field at a time. Ending at the semicolon is what tells
+    // a pass-through from a reading: `body?.stream === true` is a boolean this
+    // route worked out, and `coerceTitle(body.title, "")` is a bounded string.
+    for (const at of src.matchAll(new RegExp(`\\b(?:const|let)\\s+(\\w+)\\s*=\\s*${parsedAs}\\s*\\??\\.\\s*\\w+\\s*;`, "g"))) {
+      taken.add(at[1]);
+    }
+
+    // Followed through a rename, to a fixed point. `const { title: raw } =
+    // body` and then `const title = raw` is the same field twice, and a guard
+    // that only reads the destructure sees a name nothing interpolates and a
+    // name nothing took. Whatever proved the first name proves the second.
+    for (let again = true; again; ) {
+      again = false;
+      for (const at of src.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*(\w+)\s*;/g)) {
+        if (!taken.has(at[2]) || taken.has(at[1])) continue;
+        taken.add(at[1]);
+        if (guarded.has(at[2])) guarded.add(at[1]);
+        again = true;
+      }
+    }
+
+    const unproven = [...taken].filter((name) => !guarded.has(name));
+    fields += taken.size;
+
+    // Innermost first, so `${langNote ? `\n\n${langNote}` : ""}` is read as the
+    // one value it prints rather than as the condition around it.
+    for (const slot of src.matchAll(/\$\{[^{}]*\}/g)) {
+      // The body itself, interpolated without ever being given a name.
+      assert.doesNotMatch(
+        slot[0], new RegExp(`\\b${parsedAs}\\b`),
+        `${path} puts the request body straight into ${slot[0].slice(0, 60)}`,
+      );
+      for (const name of unproven) {
+        assert.doesNotMatch(
+          slot[0], new RegExp(`\\b${name}\\b`),
+          `${path} puts "${name}" into ${slot[0].slice(0, 60)} with nothing having bounded it — guard it with checkText, or read it through something that returns a size you chose`,
+        );
+      }
+    }
+  }
+
+  assert.ok(routes.size >= 10, `only ${routes.size} routes read a request body, so this proves nothing`);
+  assert.ok(fields >= 25, `only ${fields} body fields found across them`);
+});
+
+/**
+ * The eight numbers `/api/study-plan` prints into a prompt it pays for.
+ *
+ * Every one is a `.length` our own screen counted, which is exactly why they
+ * went in untouched. The two shapes that matter are the ones a client cannot
+ * produce and a request can: a field that isn't sent, and a number below zero.
+ */
+const notACount: [string, unknown][] = [
+  ["an absent field", undefined],
+  ["null", null],
+  ["an empty string", ""],
+  ["a string of spaces", "  "],
+  ["an empty array", []],
+  ["false", false],
+  ["true", true],
+  ["an object", {}],
+  ["a word", "twelve"],
+  ["a number written as text", "12"],
+  ["NaN", NaN],
+  ["Infinity", Infinity],
+];
+for (const [name, value] of notACount) {
+  test(`${name} is not a count`, () => {
+    assert.equal(requestCount(value), 0);
+  });
+}
+
+test("a count is floored at zero, because an exam date outlives its exam", () => {
+  // getDaysUntilExam returns -3 three days after the exam, and the date stays
+  // set on the screen with the button beside it. The prompt asked the model for
+  // a "-3-day study plan".
+  assert.equal(requestCount(-3), 0);
+  assert.equal(requestCount(-0.5), 0);
+});
+
+test("a count keeps the number it was given", () => {
+  assert.equal(requestCount(0), 0);
+  assert.equal(requestCount(1), 1);
+  assert.equal(requestCount(42), 42);
+  // Whole cards and whole days. A fraction is neither, and truncating is the
+  // reading that can't invent a card that isn't there.
+  assert.equal(requestCount(4.9), 4);
 });

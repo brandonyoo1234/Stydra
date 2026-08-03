@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, enforcePlanFeature, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, MAX_TOPICS_CHARS } from "@/lib/input-limits";
+import { coerceTitle } from "@/lib/pack-shape";
 import {
   aiUpstreamFailure,
   aiEmptyResponse,
@@ -29,10 +30,13 @@ export async function POST(req: Request) {
   } catch {
     return unreadableBody("deepdive");
   }
-  const { title, topics, language } = body;
+  const { topics, language } = body;
 
   const oversize = checkText(topics, MAX_TOPICS_CHARS, "topics");
   if (oversize) return oversize;
+  // Read rather than taken: the topics beside it are capped and this was not.
+  // See coerceTitle in lib/pack-shape.ts.
+  const title = coerceTitle(body.title, "");
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("deepdive");
