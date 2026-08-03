@@ -13,6 +13,7 @@ import { freshRecognition, retireRecognition, type SpeechRecognitionLike } from 
 import { pageLanguage, speechLang } from "@/lib/i18n";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -303,6 +304,7 @@ function trimPacksForTutor(packs: Pack[], asked: string) {
  * One implementation, and the gating rule lives in exactly one place.
  */
 function useAITutor() {
+  const leaveSignal = useLeaveSignal();
   // The greeting is rendered, not stored: dictionaries load asynchronously, so a
   // translated string captured in a useState initializer would freeze in English.
   const [messages, setMessages] = useState<SidebarMessage[]>([]);
@@ -462,6 +464,7 @@ function useAITutor() {
       const library = (await packsRef.current?.catch(() => [] as Pack[])) ?? [];
       const res = await fetchWithDeadline("/api/chat", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await loadAuthHeaders()) },
         // Only send what the route actually puts in the prompt: it uses 15
         // cards per pack. Shipping the user's entire library on every single

@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage } from "@/lib/user-error";
 import { isReadFailure } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
@@ -39,6 +40,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
 }
 
 function QuizScreen({ id }: { id: string }) {
+  const leaveSignal = useLeaveSignal();
   // Same parse as the pack screen, from the same place — see lib/pack-id.ts.
   const packId = packIdFrom(id);
   const { locale, t } = useI18n();
@@ -174,6 +176,7 @@ function QuizScreen({ id }: { id: string }) {
     try {
       const response = await fetchWithDeadline("/api/quiz", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ flashcards: flashcardText, title: pack.title, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
@@ -237,6 +240,7 @@ function QuizScreen({ id }: { id: string }) {
       try {
         const res = await fetchWithDeadline("/api/quiz-explain", {
           method: "POST",
+          signal: leaveSignal(),
           headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
           body: JSON.stringify({
             question: q.question,

@@ -23,6 +23,7 @@ import { useI18n } from "@/app/language-provider";
 import { localeFromSearch, DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage } from "@/lib/user-error";
 import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
@@ -370,6 +371,7 @@ function RecallMode({
   const { locale, t } = useI18n();
   const dialogRef = useFullscreenDialog<HTMLDivElement>(onExit);
   // Snapshot the deck at mount so index ↔ card_index stays stable for onRate.
+  const leaveSignal = useLeaveSignal();
   const [flashcards] = useState<Flashcard[]>(initialFlashcards);
   const [current, setCurrent] = useState(0);
   const [answer, setAnswer] = useState("");
@@ -425,6 +427,7 @@ function RecallMode({
       try {
         const res = await fetchWithDeadline("/api/grade", {
           method: "POST",
+          signal: leaveSignal(),
           headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
           body: JSON.stringify({ question: card.question, correctAnswer: card.answer, userAnswer: answer, language: locale }),
         }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
@@ -677,10 +680,10 @@ function StudyPlanText({ plan }: { plan: string }) {
  * than redrawing as though the pack were empty, which for this screen would
  * read as "everyone left".
  */
-async function fetchMembers(packId: number): Promise<PackMember[] | null> {
+async function fetchMembers(packId: number, signal: AbortSignal): Promise<PackMember[] | null> {
   try {
     const result = await readApi<{ members: unknown }>(
-      await fetchWithDeadline(`/api/pack/${packId}/members`, { headers: await getAuthHeaders() }),
+      await fetchWithDeadline(`/api/pack/${packId}/members`, { headers: await getAuthHeaders(), signal }),
     );
     return result.ok ? parseMembers(result.data) : null;
   } catch {
@@ -722,6 +725,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
 }
 
 function PackScreen({ id }: { id: string }) {
+  const leaveSignal = useLeaveSignal();
   // The path segment is a string; a pack id is an integer. One parse, here, and
   // every read below asks the same question of it — see lib/pack-id.ts. The
   // writes don't even ask: they go through the primary key of the row that was
@@ -992,7 +996,7 @@ function PackScreen({ id }: { id: string }) {
       // After the screen is up, not before it: the member list is what the
       // invite panel is built on, and nothing above the fold waits on it.
       if (mine) {
-        const list = await fetchMembers(packId);
+        const list = await fetchMembers(packId, leaveSignal());
         if (!alive) return;
         if (list) setMembers(list);
       }
@@ -1007,7 +1011,7 @@ function PackScreen({ id }: { id: string }) {
       setLoading(false);
     });
     return () => { alive = false; };
-  }, [packId, reloadKey]);
+  }, [packId, reloadKey, leaveSignal]);
 
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: Ease) {
@@ -1095,6 +1099,7 @@ function PackScreen({ id }: { id: string }) {
     try {
       const res = await fetchWithDeadline("/api/study-plan", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({
           packTitle: title, examDate, daysLeft, totalCards: flashcards.length,

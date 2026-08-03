@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
@@ -38,6 +39,7 @@ const STALL_MS = 15_000;
 
 
 export default function LiveNotesPage() {
+  const leaveSignal = useLeaveSignal();
   const { locale, t } = useI18n();
   const [recording, setRecording] = useState(false);
   const [transcript, setTranscript] = useState("");
@@ -371,6 +373,7 @@ export default function LiveNotesPage() {
       // here came back 401 and the whole feature looked broken.
       const res = await fetchWithDeadline("/api/generate", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes: transcript, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });

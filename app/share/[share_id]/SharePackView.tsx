@@ -11,6 +11,7 @@ import { useI18n } from "@/app/language-provider";
 import { copyText, type CopyState } from "@/lib/clipboard";
 import { readApi } from "@/lib/api-response";
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 
 import { coerceCards, type Flashcard } from "@/lib/pack-shape";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
@@ -63,6 +64,7 @@ function FlashcardItem({ question, answer }: Flashcard) {
  * acquisition loop that costs nothing to run, and it terminated in a dead end.
  */
 export default function SharePackView({ share_id }: { share_id: string }) {
+  const leaveSignal = useLeaveSignal();
   const { t } = useI18n();
   const router = useRouter();
   const [pack, setPack] = useState<Pack | null>(null);
@@ -103,7 +105,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         // answered — a token can be present and expired, and the route is the
         // only thing that knows.
         setSignedIn(Boolean(headers.Authorization));
-        const res = await fetchWithDeadline(`/api/share/${share_id}`, { headers });
+        const res = await fetchWithDeadline(`/api/share/${share_id}`, { headers, signal: leaveSignal() });
         const r = await readApi<{ pack?: Pack; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
         if (!alive) return;
         if (r.ok && r.data.pack) {
@@ -143,7 +145,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       setLoading(false);
     });
     return () => { alive = false; };
-  }, [share_id]);
+  }, [share_id, leaveSignal]);
 
   /**
    * Take a copy. This is the whole point of the page.

@@ -12,6 +12,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
@@ -49,6 +50,7 @@ const RECAP_QUOTA = PLAN_PODCAST_QUOTA.max;
 type Pack = { id: number; title: string } & CountedPack;
 
 export default function PodcastPage() {
+  const leaveSignal = useLeaveSignal();
   const { locale, t } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [plan, setPlan] = useState<string | null>(null);
@@ -258,6 +260,7 @@ export default function PodcastPage() {
 
       const res = await fetchWithDeadline("/api/podcast", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes, title: pack.title, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });

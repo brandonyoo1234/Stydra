@@ -25,6 +25,7 @@ import {
   readWithStallDeadline,
   AI_REQUEST_DEADLINE_MS,
 } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { demoNotesHint, TRY_MIN_CHARS } from "@/lib/demo-limits";
@@ -81,6 +82,7 @@ function DemoCard({ card, index }: { card: Flashcard; index: number }) {
 }
 
 export default function TryPage() {
+  const leaveSignal = useLeaveSignal();
   const { locale, t } = useI18n();
   const [notes, setNotes] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -186,6 +188,7 @@ export default function TryPage() {
     try {
       const res = await fetchWithDeadline("/api/try", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notes, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });

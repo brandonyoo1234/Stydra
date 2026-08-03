@@ -10,6 +10,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
@@ -39,6 +40,7 @@ type Article = {
 };
 
 export default function DeepDivePage() {
+  const leaveSignal = useLeaveSignal();
   const { locale, t } = useI18n();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [savedDives, setSavedDives] = useState<Article[]>([]);
@@ -210,6 +212,7 @@ export default function DeepDivePage() {
       const topics = cards.map((f) => f.question).slice(0, 8).join(", ");
       const response = await fetchWithDeadline("/api/deepdive", {
         method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        signal: leaveSignal(),
         body: JSON.stringify({ title: pack.title, topics, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ title?: string; content?: string }>(response);

@@ -11,6 +11,7 @@ import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { fetchWithDeadline, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, imageFormats, readImagePayload } from "@/lib/image-mime";
 import { parseSolveHint } from "@/lib/solve-hint";
@@ -126,6 +127,7 @@ function renderText(content: string) {
 }
 
 export default function SolvePage() {
+  const leaveSignal = useLeaveSignal();
   const { locale, t } = useI18n();
   const [image, setImage] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>("image/jpeg");
@@ -282,6 +284,7 @@ export default function SolvePage() {
       // upstream on a phone, not the vision call at the other end.
       const res = await fetchWithDeadline("/api/solve", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ imageBase64: image, mimeType, language: locale }),
       }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });

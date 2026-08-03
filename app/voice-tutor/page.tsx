@@ -22,6 +22,7 @@ import {
 } from "@/lib/speech-recognition";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage, UserFacingError } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -222,6 +223,7 @@ function AuroraBackground() {
 // Main page
 // ---------------------------------------------------------------------------
 function VoiceTutorInner() {
+  const leaveSignal = useLeaveSignal();
   const router = useRouter();
   const searchParams = useSearchParams();
   // A pack id, by the one definition the routes and the other screens use.
@@ -507,6 +509,7 @@ function VoiceTutorInner() {
       const headers = await getAuthHeaders();
       const res = await fetchWithDeadline("/api/chat", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({
           message: userText,
@@ -555,7 +558,7 @@ function VoiceTutorInner() {
       setStatusText(failed);
       speak(failed);
     }
-  }, [speak, packCards]);
+  }, [speak, packCards, leaveSignal]);
 
   // Auto-start lecture when the pack arrives. Lives below `sendToAI` rather
   // than up with the other mount effects because it calls it — reading a

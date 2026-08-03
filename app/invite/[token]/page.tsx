@@ -9,6 +9,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi } from "@/lib/api-response";
 import { fetchWithDeadline, RequestTimeoutError, thrownMessageKey } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { backToAppHref } from "@/lib/protected-routes";
 
 /**
@@ -56,6 +57,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 }
 
 function InviteScreen({ token }: { token: string }) {
+  const leaveSignal = useLeaveSignal();
   const router = useRouter();
   const { t } = useI18n();
 
@@ -87,7 +89,10 @@ function InviteScreen({ token }: { token: string }) {
         const headers = await authHeaders();
         // The token is a path segment, so it gets encoded rather than trusted
         // to be URL-safe — it's whatever was in the address bar.
-        const res = await fetchWithDeadline(`/api/invite/${encodeURIComponent(token)}`, { headers });
+        const res = await fetchWithDeadline(`/api/invite/${encodeURIComponent(token)}`, {
+          headers,
+          signal: leaveSignal(),
+        });
         const result = await readApi<InviteInfo>(res);
         if (cancelled) return;
 
@@ -112,7 +117,7 @@ function InviteScreen({ token }: { token: string }) {
     return () => {
       cancelled = true;
     };
-  }, [token, authHeaders]);
+  }, [token, authHeaders, leaveSignal]);
 
   async function joinPack() {
     if (!signedIn) {

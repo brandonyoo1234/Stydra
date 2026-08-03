@@ -21,6 +21,7 @@ import {
   AI_REQUEST_DEADLINE_MS,
   UPLOAD_DEADLINE_MS,
 } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
@@ -156,6 +157,7 @@ export default function UploadPage() {
 }
 
 function UploadForm() {
+  const leaveSignal = useLeaveSignal();
   const { locale, t } = useI18n();
   const searchParams = useSearchParams();
   /**
@@ -339,6 +341,7 @@ function UploadForm() {
       const authHdrs = await getAuthHeaders();
       const res = await fetchWithDeadline(routeFor(docFiles[0]), {
         method: "POST",
+        signal: leaveSignal(),
         headers: authHdrs,
         body: formData,
         // The slow half of this request is the student's own upstream — a
@@ -377,6 +380,7 @@ function UploadForm() {
     try {
       const res = await fetchWithDeadline("/api/extract-youtube", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ url: youtubeUrl }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
@@ -501,6 +505,7 @@ function UploadForm() {
     try {
       const res = await fetchWithDeadline("/api/generate", {
         method: "POST",
+        signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ notes, stream: true, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });

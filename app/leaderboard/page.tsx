@@ -10,6 +10,7 @@ import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n";
 import { readApi } from "@/lib/api-response";
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
 import { readProfiles } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
@@ -25,6 +26,7 @@ type LeaderboardEntry = {
 };
 
 export default function LeaderboardPage() {
+  const leaveSignal = useLeaveSignal();
   const { t, locale } = useI18n();
   // The ladder used to be redeclared here, one entry short of the shared
   // list's emoji and free to drift from the dashboard's and the profile's.
@@ -65,7 +67,7 @@ export default function LeaderboardPage() {
       // because `profiles` is readable and the route has no business handing
       // out more of them than the board shows.
       const board = await readApi<{ standings?: Standing[] }>(
-        await fetchWithDeadline("/api/leaderboard", { headers: await getAuthHeaders() })
+        await fetchWithDeadline("/api/leaderboard", { headers: await getAuthHeaders(), signal: leaveSignal() })
       );
       if (!alive) return;
 
@@ -131,7 +133,7 @@ export default function LeaderboardPage() {
       setLoading(false);
     });
     return () => { alive = false; };
-  }, [reloadKey]);
+  }, [reloadKey, leaveSignal]);
 
   const getRankEmoji = (rank: number) => {
     if (rank === 1) return "🥇";
