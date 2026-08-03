@@ -13,13 +13,9 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  savePendingPack,
-  readPendingPack,
-  clearPendingPack,
-  hasPendingPack,
-} from "../lib/pending-pack";
+import { savePendingPack, readPendingPack, clearPendingPack } from "../lib/pending-pack";
 import { signupDestination } from "../lib/safe-path";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const KEY = "stydra-pending-pack";
@@ -59,21 +55,33 @@ function put(value: unknown) {
   store.set(KEY, typeof value === "string" ? value : JSON.stringify(value));
 }
 
+/** An account the auth server dates `ms` from now. Negative is an older one. */
+function accountMade(ms: number): string {
+  return new Date(Date.now() + ms).toISOString();
+}
+
+/**
+ * The read as the ordinary trip makes it: a visitor pastes notes, watches a
+ * pack appear, and then signs up.
+ *
+ * Everything above the ownership section is about the value surviving rather
+ * than about whose it is, so it reads as that person.
+ */
+const read = () => readPendingPack(accountMade(30_000));
+
 // ── the ordinary trip ─────────────────────────────────────────────────────
 test("a pack written on /try is the pack /claim reads", () => {
   savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
-  const read = readPendingPack();
+  const got = read();
 
-  assert.equal(read?.title, "Photosynthesis");
-  assert.deepEqual(read?.flashcards, CARDS);
-  assert.equal(hasPendingPack(), true);
+  assert.equal(got?.title, "Photosynthesis");
+  assert.deepEqual(got?.flashcards, CARDS);
 });
 
 test("clearing it means the next signup starts clean", () => {
   savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
   clearPendingPack();
-  assert.equal(readPendingPack(), null);
-  assert.equal(hasPendingPack(), false);
+  assert.equal(read(), null);
 });
 
 test("a pack with no cards is never written", () => {
@@ -88,14 +96,14 @@ test("a pack with no cards is never written", () => {
 // ── age ───────────────────────────────────────────────────────────────────
 test("a pack from six days ago still comes through", () => {
   put({ title: "Photosynthesis", flashcards: CARDS, savedAt: Date.now() - 6 * DAY });
-  assert.equal(readPendingPack()?.title, "Photosynthesis");
+  assert.equal(read()?.title, "Photosynthesis");
 });
 
 test("a pack from eight days ago is dropped, and dropped for good", () => {
   // Someone who tried the demo last week and signs up today came for whatever
   // brought them back, not to be handed notes they've forgotten pasting.
   put({ title: "Photosynthesis", flashcards: CARDS, savedAt: Date.now() - 8 * DAY });
-  assert.equal(readPendingPack(), null);
+  assert.equal(read(), null);
   assert.equal(store.has(KEY), false, "left behind, it would be re-judged on every read");
 });
 
@@ -103,7 +111,7 @@ test("a pack with no timestamp is treated as stale, not as brand new", () => {
   // It wasn't written by this code, so its age is unknown — and "unknown"
   // must not win a seven-day argument by default.
   put({ title: "Photosynthesis", flashcards: CARDS });
-  assert.equal(readPendingPack(), null);
+  assert.equal(read(), null);
 });
 
 // ── what a week in a browser can do to it ─────────────────────────────────
@@ -117,7 +125,7 @@ test("half a card is dropped and the rest of the pack survives", () => {
     flashcards: [CARDS[0], { question: "Where does the Calvin cycle run?" }, CARDS[1]],
     savedAt: Date.now(),
   });
-  assert.deepEqual(readPendingPack()?.flashcards, CARDS);
+  assert.deepEqual(read()?.flashcards, CARDS);
 });
 
 test("a card whose halves aren't text is dropped, not rendered", () => {
@@ -128,22 +136,22 @@ test("a card whose halves aren't text is dropped, not rendered", () => {
     flashcards: [{ question: {}, answer: [] }, CARDS[0]],
     savedAt: Date.now(),
   });
-  assert.deepEqual(readPendingPack()?.flashcards, [CARDS[0]]);
+  assert.deepEqual(read()?.flashcards, [CARDS[0]]);
 });
 
 test("a pack whose every card is unusable is no pack at all", () => {
   put({ title: "Photosynthesis", flashcards: [null, { question: "" }], savedAt: Date.now() });
-  assert.equal(readPendingPack(), null);
+  assert.equal(read(), null);
 });
 
 test("nothing in storage, and nothing that parses, both read as no pack", () => {
-  assert.equal(readPendingPack(), null);
+  assert.equal(read(), null);
   put("{not json");
-  assert.equal(readPendingPack(), null);
+  assert.equal(read(), null);
   put([1, 2, 3]);
-  assert.equal(readPendingPack(), null);
+  assert.equal(read(), null);
   put("null");
-  assert.equal(readPendingPack(), null);
+  assert.equal(read(), null);
 });
 
 // ── storage refusing to work at all ───────────────────────────────────────
@@ -163,9 +171,109 @@ test("private mode is a funnel that doesn't carry over, not one that breaks", ()
   };
 
   assert.doesNotThrow(() => savePendingPack({ title: "Photosynthesis", flashcards: CARDS }));
-  assert.equal(readPendingPack(), null);
-  assert.equal(hasPendingPack(), false);
+  assert.equal(read(), null);
   assert.doesNotThrow(() => clearPendingPack());
+});
+
+// ── whose pack it is ──────────────────────────────────────────────────────
+//
+// The one key in this app with no account in it, because at the moment /try
+// writes it there is no account to name. So the question lib/user-scope.ts
+// answers out of the key has to be answered from the clock instead: a pending
+// pack is made by somebody who has no account, and the account that may claim
+// it is therefore one that did not exist yet.
+
+test("the account made after the pack is the account that gets it", () => {
+  savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
+  assert.equal(readPendingPack(accountMade(30_000))?.title, "Photosynthesis");
+});
+
+test("an account that already existed was never the visitor who made this pack", () => {
+  // The shared school computer. A stranger pastes their revision into the
+  // demo, watches the cards appear, doesn't sign up, and walks away. The key
+  // holding those notes has nobody's name on it, so for a week it answered to
+  // whoever asked next — and the student who sits down and signs in is handed
+  // a banner saying the pack is theirs and a button that copies it into their
+  // account. They have had that account for a month. They were not here.
+  savePendingPack({ title: "Someone else's revision", flashcards: CARDS });
+  assert.equal(readPendingPack(accountMade(-30 * DAY)), null);
+});
+
+test("a browser clock a few minutes fast doesn't cost the visitor their pack", () => {
+  // `savedAt` is this device's clock and `created_at` is the auth server's, so
+  // this is the one comparison in the module that crosses two of them. A device
+  // running three minutes ahead stamps the pack into the future, and the signup
+  // ninety seconds later then looks like it came first.
+  put({ title: "Photosynthesis", flashcards: CARDS, savedAt: Date.now() + 3 * 60_000 });
+  assert.equal(readPendingPack(accountMade(0))?.title, "Photosynthesis");
+});
+
+test("the room left for a wrong clock is minutes, not hours", () => {
+  // Nothing is destroyed by refusing: the notes are still in whatever the
+  // visitor pasted them from, one paste from being a pack again. That is the
+  // cheaper of the two mistakes on offer, so the window in which a stranger's
+  // pack can still reach an account that already existed is kept narrow — and
+  // a device ten minutes out is not a synced device drifting, it is a clock
+  // somebody set.
+  for (const fast of [10 * 60_000, 60 * 60_000, 6 * 60 * 60_000]) {
+    put({ title: "Photosynthesis", flashcards: CARDS, savedAt: Date.now() + fast });
+    assert.equal(
+      readPendingPack(accountMade(0)),
+      null,
+      `a clock ${fast / 60_000} minutes fast was taken at its word`,
+    );
+  }
+});
+
+test("an account this can't date is not an account it hands a pack to", () => {
+  savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
+  for (const nobody of [null, undefined, "", "yesterday"]) {
+    assert.equal(
+      readPendingPack(nobody),
+      null,
+      `dated an account from ${JSON.stringify(nobody)}`,
+    );
+  }
+});
+
+test("somebody else's pack is refused, not thrown away", () => {
+  // The visitor who made it may still come back and create the account it was
+  // being kept for. Deleting it on the way past would be one person's sign-in
+  // destroying another person's work — the same bug this section is about,
+  // pointed the other way.
+  savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
+
+  assert.equal(readPendingPack(accountMade(-30 * DAY)), null);
+  assert.equal(store.has(KEY), true, "a stranger signing in deleted the visitor's pack");
+  assert.equal(readPendingPack(accountMade(30_000))?.title, "Photosynthesis");
+});
+
+test("the date reaches the banner from the auth server, three files away", () => {
+  // The banner's entire judgement is this one value, and it is read three files
+  // from where it is used: getUser() in the landing page, a prop through
+  // signed-in-home.tsx, then lib/pending-pack.ts. Every break in that chain is
+  // silent — the banner either stops appearing for the person it was built for,
+  // or starts appearing for everyone.
+  const landing = withoutComments(src("app/landing-page.tsx"));
+  assert.match(landing, /createdAt: data\.user\.created_at/,
+    "the landing page stopped asking the auth server when this account was made");
+  assert.match(landing, /<SignedInHome[^>]*accountCreated=\{user\.createdAt\}/,
+    "the date stops at the landing page");
+  assert.match(withoutComments(src("app/signed-in-home.tsx")),
+    /<PendingPackBanner accountCreated=\{accountCreated\}/,
+    "the date stops at the home screen");
+});
+
+test("/claim asks whose the pack is, and asks it again for the retry", () => {
+  // The retry button re-runs the same claim minutes later, off a ref. Holding
+  // only the id there would make the second attempt ask the question with no
+  // answer — and refuse a pack it had already agreed was this account's.
+  const claim = withoutComments(src("app/claim/page.tsx"));
+  assert.match(claim, /readPendingPack\(accountCreated\)/,
+    "/claim inserts the pack in this browser without asking whose it is");
+  assert.match(claim, /claim\(data\.session\.user\.id, data\.session\.user\.created_at\)/);
+  assert.match(claim, /claim\(session\.user\.id, session\.user\.created_at\)/);
+  assert.match(claim, /claim\(who\.id, who\.created\)/, "the retry lost the date it judged on");
 });
 
 // ── the route back to the pack ────────────────────────────────────────────
@@ -213,11 +321,11 @@ test("a pack stranded in the browser is still offered somewhere", () => {
   // all three the pack is still here and still valid, so /claim must not be
   // the only door to it.
   const banner = src("components/PendingPackBanner.tsx");
-  assert.match(banner, /readPendingPack\(\)/);
+  assert.match(banner, /readPendingPack\(accountCreated\)/);
   assert.match(banner, /href="\/claim"/);
   assert.match(
     src("app/signed-in-home.tsx"),
-    /<PendingPackBanner\s*\/>/,
+    /<PendingPackBanner accountCreated=/,
     "the recovery banner isn't mounted on the screen a confirmed signup lands on",
   );
 });

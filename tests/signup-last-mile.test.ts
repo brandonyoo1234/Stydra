@@ -101,12 +101,15 @@ test("the retry saves the pack rather than throwing it away", () => {
   // nothing ever called it — the only way off the error screen was "build a
   // new pack", which abandons the one they came here with.
   assert.match(claim, /claimedBy\.current/, "the retry has no user to save into");
-  assert.match(
-    claim,
-    /onClick=\{\(\) => \{ if \(claimedBy\.current\) void claim\(claimedBy\.current\); \}\}/,
-    "the retry button does not re-run the claim",
-  );
   assert.match(claim, /\{t\("common\.retry"\)\}/);
+  // The handler rather than its exact spelling: what has to hold is that the
+  // button re-runs the claim from what the ref kept, not from a fresh session
+  // read the error screen has no reason to expect will go better. Its handler
+  // sits above its label, so take the block between them.
+  const label = claim.indexOf('{t("common.retry")}');
+  const retry = claim.slice(claim.lastIndexOf("onClick={", label), label);
+  assert.match(retry, /claimedBy\.current/, "the retry button ignores the user it kept");
+  assert.match(retry, /void claim\(/, "the retry button does not re-run the claim");
 });
 
 test("a failed username lookup does not strand a saved pack", () => {

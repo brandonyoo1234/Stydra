@@ -359,7 +359,7 @@ export default function Home() {
   const faqs = buildFaqs(t);
   const subjects = buildSubjects(t);
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
-  const [user, setUser] = useState<{ id: string; email: string | null } | null>(null);
+  const [user, setUser] = useState<{ id: string; email: string | null; createdAt: string | null } | null>(null);
   const isMobile = useIsMobile();
   const scrolled = useScrolled();
 
@@ -378,7 +378,7 @@ export default function Home() {
     if (process.env.NODE_ENV === "development" &&
         typeof window !== "undefined" && new URLSearchParams(window.location.search).has("mockhome")) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- dev-only preview seed, stripped from prod builds
-      setUser({ id: "mock", email: null }); setLoggedIn(true);
+      setUser({ id: "mock", email: null, createdAt: null }); setLoggedIn(true);
       return;
     }
 
@@ -393,7 +393,7 @@ export default function Home() {
     void loadSupabase().then(async (supabase) => {
       const { data } = await supabase.auth.getUser();
       if (!data.user) { setLoggedIn(false); return; }
-      setUser({ id: data.user.id, email: data.user.email ?? null });
+      setUser({ id: data.user.id, email: data.user.email ?? null, createdAt: data.user.created_at });
       setLoggedIn(true);
     })
       // Without this, a rejected promise leaves `loggedIn` null forever. That
@@ -427,7 +427,7 @@ export default function Home() {
   // it hidden until this component knows which page it's showing.
 
   if (loggedIn && user) {
-    return <SignedInHome userId={user.id} userEmail={user.email} onSignOut={() => setLoggedIn(false)} />;
+    return <SignedInHome userId={user.id} userEmail={user.email} accountCreated={user.createdAt} onSignOut={() => setLoggedIn(false)} />;
   }
 
   // ── Marketing page ───────────────────────────────────────────────

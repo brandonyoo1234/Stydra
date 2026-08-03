@@ -68,10 +68,13 @@ type Plan = "free" | "pro" | "max";
 export default function SignedInHome({
   userId,
   userEmail,
+  accountCreated,
   onSignOut,
 }: {
   userId: string;
   userEmail: string | null;
+  /** When the auth server dates this account. See components/PendingPackBanner.tsx. */
+  accountCreated: string | null;
   onSignOut: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -300,7 +303,7 @@ export default function SignedInHome({
         </div>
 
         {/* A pack from the /try demo that never made it into the account */}
-        <PendingPackBanner />
+        <PendingPackBanner accountCreated={accountCreated} />
 
         {/* Action zone (left) + momentum rail (right) */}
         <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start mb-10">

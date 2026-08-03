@@ -5,6 +5,12 @@
  *
  * localStorage (not sessionStorage) on purpose: the Google OAuth round-trip and
  * the email-confirmation link can both land in a new tab.
+ *
+ * The one key in this app with no account in it, and not by oversight: /try
+ * asks for no account, so at the moment this is written there is no name to
+ * scope it with. Everything lib/user-scope.ts does rests on the key knowing
+ * whose it is, and this is the one thing in the browser that cannot. `savedAt`
+ * is what stands in for that — see `readPendingPack`.
  */
 import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
 
@@ -18,6 +24,24 @@ const KEY = "stydra-pending-pack";
 // A stale pack shouldn't ambush someone who signs up a week later.
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * How far ahead of an account's creation a pack may be stamped and still be
+ * that account's.
+ *
+ * The two numbers compared below are on different clocks: `savedAt` is
+ * `Date.now()` in this browser, `created_at` is the auth server's. A device
+ * running a few minutes fast stamps a pack into the future, and the signup two
+ * minutes later then looks like it came first.
+ *
+ * Small on purpose, because the two ways to be wrong are not the same size.
+ * Too small and a student with a bad clock pastes their notes a second time —
+ * the notes are still theirs, still in their hands. Too large and a stranger's
+ * notes are offered to whoever sits down next. Five minutes covers the drift a
+ * synced device actually has; a clock wrong by an hour loses the carry-over,
+ * which is the side to be wrong on.
+ */
+const CLOCK_GRACE_MS = 5 * 60 * 1000;
+
 export function savePendingPack(pack: Omit<PendingPack, "savedAt">): void {
   try {
     if (!pack.title || pack.flashcards.length === 0) return;
@@ -28,7 +52,8 @@ export function savePendingPack(pack: Omit<PendingPack, "savedAt">): void {
 }
 
 /**
- * The pack /claim is about to insert, or null if there isn't a usable one.
+ * The pack /claim is about to insert, or null if there isn't one this account
+ * may have.
  *
  * Coerced through the same functions the streaming parser uses, not merely
  * shape-checked. What comes back is a JSON string a browser has been holding
@@ -38,8 +63,28 @@ export function savePendingPack(pack: Omit<PendingPack, "savedAt">): void {
  * straight into `packs` and it becomes the first thing a new account ever
  * shows — so a half-card is dropped here rather than rendered as a blank one
  * forever, and a pack with nothing left in it is no pack at all.
+ *
+ * `accountCreated` is who is asking, as the auth server dates them, and it is
+ * required because the answer is different for different people. A pending
+ * pack is written by somebody with no account — that is the entire feature —
+ * so the account allowed to claim one is an account that did not exist when it
+ * was made. Every case components/PendingPackBanner.tsx lists is that account:
+ * the confirmation link opened in a new tab, the redirect that fell back to the
+ * site root, the signup finished a day later. An account older than the pack
+ * was never the visitor who made it.
+ *
+ * Which is not a detail on a school computer. This key has no name on it, so
+ * for seven days it answered to whoever asked. A stranger who tried the demo
+ * and walked away left their own study notes on the machine, and the next
+ * person to sign in was shown them under a banner saying the pack was theirs
+ * and a button that copied it into their account.
+ *
+ * Refused, not removed. It is still the visitor's pack and they may still come
+ * back to make the account it was kept for; deleting it here would be one
+ * person's browsing throwing away another's, which is the same bug pointed the
+ * other way.
  */
-export function readPendingPack(): PendingPack | null {
+export function readPendingPack(accountCreated: string | null | undefined): PendingPack | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
@@ -58,6 +103,14 @@ export function readPendingPack(): PendingPack | null {
       clearPendingPack();
       return null;
     }
+
+    // An account this can't date is not an account it can rule in. Same
+    // direction as everything above: the cost of refusing is a visitor pasting
+    // their notes again, and the cost of allowing is handing them to someone
+    // else.
+    const created = Date.parse(accountCreated ?? "");
+    if (!Number.isFinite(created) || parsed.savedAt > created + CLOCK_GRACE_MS) return null;
+
     return { title, flashcards, savedAt: parsed.savedAt };
   } catch {
     return null;
@@ -68,8 +121,4 @@ export function clearPendingPack(): void {
   try {
     localStorage.removeItem(KEY);
   } catch {}
-}
-
-export function hasPendingPack(): boolean {
-  return readPendingPack() !== null;
 }

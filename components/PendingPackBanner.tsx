@@ -29,20 +29,25 @@ import { readPendingPack } from "@/lib/pending-pack";
  * lib/pending-pack.ts bounds how long it can nag. A dismissal would need its
  * own per-account key (see lib/user-scope.ts) to throw away the one thing the
  * visitor asked us to keep.
+ *
+ * Every one of the three cases above is a brand-new account, which is what
+ * `accountCreated` is for: the key holding the pack has nobody's name on it,
+ * and this banner is the sentence that turns it into somebody's. Handed the
+ * wrong person, it says a stranger's notes are theirs.
  */
-export default function PendingPackBanner() {
+export default function PendingPackBanner({ accountCreated }: { accountCreated: string | null }) {
   const { t } = useI18n();
   const [pack, setPack] = useState<{ title: string; count: number } | null>(null);
 
   // In an effect, not during render: localStorage doesn't exist on the server,
   // and this component is inside a tree that hydrates.
   useEffect(() => {
-    const pending = readPendingPack();
+    const pending = readPendingPack(accountCreated);
     if (pending) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reads localStorage once on mount; nothing renders until then
       setPack({ title: pending.title, count: pending.flashcards.length });
     }
-  }, []);
+  }, [accountCreated]);
 
   if (!pack) return null;
 

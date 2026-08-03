@@ -51,16 +51,20 @@ export default function ClaimPage() {
   const claiming = useRef(false);
   // Kept so the retry button knows whose account to save into without waiting
   // on another session read.
-  const claimedBy = useRef<string | null>(null);
+  const claimedBy = useRef<{ id: string; created: string } | null>(null);
 
   const claim = useCallback(
-    async (userId: string) => {
+    // `accountCreated` decides whether the pack in this browser is this
+    // account's at all — see lib/pending-pack.ts. It travels with the id
+    // rather than being looked up, because the retry button below has to ask
+    // the same question about the same person.
+    async (userId: string, accountCreated: string) => {
       if (claiming.current) return;
       claiming.current = true;
-      claimedBy.current = userId;
+      claimedBy.current = { id: userId, created: accountCreated };
       setFailed(false);
 
-      const pending = readPendingPack();
+      const pending = readPendingPack(accountCreated);
       if (!pending) {
         router.replace("/upload");
         return;
@@ -137,7 +141,7 @@ export default function ClaimPage() {
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (data.session?.user) void claim(data.session.user.id);
+        if (data.session?.user) void claim(data.session.user.id, data.session.user.created_at);
       })
       .catch((e) => {
         // The timeout below is the backstop: no session read, no claim, and
@@ -146,7 +150,7 @@ export default function ClaimPage() {
       });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) void claim(session.user.id);
+      if (session?.user) void claim(session.user.id, session.user.created_at);
     });
 
     // If no session materialises, the visitor needs to sign in first.
@@ -182,7 +186,7 @@ export default function ClaimPage() {
                 saves it. "Build a new pack" throws away the one they came
                 here with, and for a long time it was the only way out. */}
             <button
-              onClick={() => { if (claimedBy.current) void claim(claimedBy.current); }}
+              onClick={() => { const who = claimedBy.current; if (who) void claim(who.id, who.created); }}
               className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"
               style={{ background: S.primary, color: S.primaryDark }}
             >
