@@ -13,7 +13,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { LOCALES, bcp47, speechLang, type Locale } from "../lib/i18n/config";
@@ -26,17 +26,6 @@ import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-
-/** Every screen in the app, so a new one can't quietly opt out of these rules. */
-function screenSources(): [string, string][] {
-  const out: [string, string][] = [];
-  for (const dir of ["app", "components"]) {
-    for (const rel of readdirSync(join(ROOT, dir), { recursive: true }) as string[]) {
-      if (rel.endsWith(".tsx")) out.push([`${dir}/${rel}`, src(`${dir}/${rel}`)]);
-    }
-  }
-  return out;
-}
 
 /**
  * The argument list of every `t(...)` call in `code`, parentheses balanced.
@@ -411,7 +400,10 @@ test("no screen formats a number before handing it to a translation", () => {
   // Now that the resolver does it, a `formatNumber` inside a `t()` call is a
   // call site carrying a rule that moved. Leaving them would say the rule is
   // still the caller's, which is exactly how forty of them came to be missing.
-  for (const [rel, code] of screenSources()) {
+  // `sources()` and not a walk of `app` + `components`: the rule is about the
+  // resolver's side of a `t()` call, and a `t()` call in lib/ has the same
+  // resolver on the other end of it.
+  for (const [rel, code] of sources()) {
     for (const args of tCallArgs(withoutComments(code))) {
       assert.ok(
         !args.includes("formatNumber("),

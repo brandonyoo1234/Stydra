@@ -275,6 +275,151 @@ test("no route trusts the model's reply to be text", () => {
   assert.deepEqual(wrong, [], "these hand the model's reply straight to the client");
 });
 
+/**
+ * Brace depth at every character of a route.
+ *
+ * Naive counting, and sound here for a reason the test below checks rather than
+ * assumes: comments are already gone, and no route carries an unbalanced brace
+ * inside a string. The prompts are where that could break — several of them ask
+ * the model for JSON and show it the shape — and every one of those braces comes
+ * in a pair. A file whose depth doesn't return to zero is a file this can't read,
+ * and the check says so instead of quietly answering wrong.
+ *
+ * A pair's `{` and its `}` both read as the depth *outside* the block, so two
+ * statements written side by side in one block have the same depth and nothing
+ * between them dips below it.
+ */
+function braceDepths(src: string): number[] {
+  const depths: number[] = [];
+  let depth = 0;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === "{") { depths[i] = depth; depth++; continue; }
+    if (c === "}") { depth--; depths[i] = depth; continue; }
+    depths[i] = depth;
+  }
+  return depths;
+}
+
+/**
+ * Is a refund guaranteed to have run by the time control reaches `at`?
+ *
+ * Not "is there a refund earlier in the file" — that is the question the older
+ * test asks, and a route can answer yes to it with a single refund in its
+ * `catch` while an `if` twenty lines up returns 400 having charged for nothing.
+ * The question is whether some refund *dominates* this return: written earlier,
+ * and in a block that is still open at the return. If the depth never drops
+ * below the refund's own between the two, its block never closed, so the only
+ * way to be standing here is to have gone through it.
+ */
+function refundDominates(src: string, depths: number[], at: number): boolean {
+  for (const m of src.matchAll(/refundRateLimit\(/g)) {
+    const from = m.index;
+    if (from >= at) continue;
+    let lowest = depths[from];
+    for (let i = from; i <= at; i++) if (depths[i] < lowest) lowest = depths[i];
+    if (lowest >= depths[from]) return true;
+  }
+  return false;
+}
+
+/**
+ * Every way a route hands back a failure, as its position and the name a reader
+ * would know it by — the `code` the screen translates, or the helper's name for
+ * the three that get their code from lib/api-response.ts.
+ *
+ * A `NextResponse.json` is only one of these if the call itself carries a 4xx or
+ * 5xx. Reading for `status:` anywhere after the `return` matches the success
+ * response of every route that has a `catch` below it, which is every route: the
+ * whole population becomes "all of them" and the rule stops meaning anything.
+ */
+function failureExits(src: string): { at: number; label: string }[] {
+  const exits: { at: number; label: string }[] = [];
+  for (const m of src.matchAll(/return\s+(aiEmptyResponse|aiUpstreamFailure|aiNotConfigured)\s*\(/g)) {
+    exits.push({ at: m.index, label: m[1] });
+  }
+  for (const m of src.matchAll(/return\s+NextResponse\.json\s*\(/g)) {
+    const open = src.indexOf("(", m.index + "return".length);
+    const call = src.slice(open, closeParen(src, open));
+    if (!/\bstatus:\s*[45]\d\d/.test(call)) continue;
+    const code = /\bcode:\s*"([^"]+)"/.exec(call);
+    exits.push({ at: m.index, label: code ? code[1] : "(uncoded)" });
+  }
+  return exits.sort((a, b) => a.at - b.at);
+}
+
+test("every route this reads is one it can read", () => {
+  // See braceDepths. The algorithm is only sound while this holds.
+  for (const r of routes()) {
+    const depths = braceDepths(r.src);
+    assert.equal(depths[depths.length - 1], 0, `${r.name}: braces don't balance, so depth means nothing`);
+    assert.equal(depths.reduce((a, b) => Math.min(a, b), 0), 0, `${r.name}: a closing brace with nothing open`);
+  }
+});
+
+test("the dominance check knows a shared block from a sibling one", () => {
+  // The rule below is one regex and one loop away from being a rule about
+  // nothing, and neither would show: every route in the tree passes either way,
+  // because they all happen to hold. So the check is asked the questions whose
+  // answers differ — with a `d` in place of `depths` nothing here changes.
+  const ask = (src: string) => {
+    const at = src.indexOf("RETURN");
+    return refundDominates(src, braceDepths(src), at);
+  };
+  assert.equal(ask("if (bad) { refundRateLimit(); RETURN }"), true, "same block");
+  assert.equal(ask("if (bad) { refundRateLimit(); if (x) { y() } RETURN }"), true, "nested block between");
+  assert.equal(ask("if (a) { refundRateLimit(); } RETURN"), false, "the refund's block closed first");
+  assert.equal(ask("RETURN refundRateLimit();"), false, "the refund comes after");
+  assert.equal(ask("try { x() } catch { refundRateLimit(); } RETURN"), false, "only the catch refunds");
+  assert.equal(ask("f() { RETURN }"), false, "no refund at all");
+});
+
+test("every failure after the charge hands the attempt back, or says why not", () => {
+  // The older rule above asks whether the file contains the word. A route can
+  // satisfy that with one refund in its `catch` and still have four `return`s
+  // above it that charged a student for a request that produced nothing — which
+  // is the shape of the bug in the first place, not a hypothetical one. This
+  // asks the question per exit instead.
+  //
+  // The exemptions are the exits where the charge is honest: the work the
+  // counter counts had already happened by the time the answer turned out to be
+  // a refusal. Each one is a sentence rather than a name, because "the tokens
+  // were spent reading it" and "we haven't spent anything yet" look identical in
+  // a list of route names.
+  const CHARGED_ANYWAY = new Map<string, string>([
+    ["extract-doc:doc_too_complex", "the zip was already being unpacked — function time is what this cap guards"],
+    ["extract-doc:doc_unreadable", "same: the parse ran, and running it is the cost"],
+    ["extract-doc:doc_no_text", "the file was unpacked and read; it just had nothing in it"],
+    ["extract-doc:server_error", "past the parse, so the time was spent whatever went wrong"],
+    ["extract-image:photo_unreadable", "the model read the photo — that is the tokens — and couldn't make it out"],
+    ["extract-pdf:pdf_no_text", "the vision call ran over the scan; the pages were transcribed to nothing"],
+  ]);
+
+  const uncovered: string[] = [];
+  for (const r of metered()) {
+    const charge = at(r.src, "enforceRateLimit(");
+    const depths = braceDepths(r.src);
+    for (const exit of failureExits(r.src)) {
+      // Before the counter moves there is nothing to hand back, and Unit
+      // "charge after you parse" is the rule that keeps those there.
+      if (exit.at < charge) continue;
+      if (refundDominates(r.src, depths, exit.at)) continue;
+      uncovered.push(`${r.name}:${exit.label}`);
+    }
+  }
+
+  assert.deepEqual(
+    uncovered.filter((key) => !CHARGED_ANYWAY.has(key)),
+    [],
+    "these refuse the request after counting it, and never hand the count back",
+  );
+  assert.deepEqual(
+    [...CHARGED_ANYWAY.keys()].filter((key) => !uncovered.includes(key)),
+    [],
+    "an exemption names an exit that no longer exists or now refunds — delete it",
+  );
+});
+
 test("a refund never runs before the charge it undoes", () => {
   const wrong = metered()
     .filter((r) => r.src.includes("refundRateLimit("))
