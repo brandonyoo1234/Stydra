@@ -14,7 +14,7 @@ import {
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { arrayItems, displayText, objectFields, readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
-import { cardsFor, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
+import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
 
 /**
  * The answer is going to a speech synthesiser, not a screen.
@@ -80,17 +80,21 @@ export async function POST(req: Request) {
   // card array — the same malformed row the screens were crashing on — threw
   // here instead: an uncaught 500, after the turn had already been counted
   // against the student and with no refund on the way out.
+  // What this turn is about — the message, plus the exchange it answers, since
+  // "explain that more simply" names nothing on its own. Built once here rather
+  // than per pack. See lib/card-context.ts.
+  const asked = turnQuery(message, history);
+
   const packSummaries = arrayItems(packs)
     .map((entry) => {
       const p = objectFields(entry);
       if (!p) return null;
-      // Fifteen cards per pack, chosen against the turn the student just
-      // typed. Taking the first fifteen meant a question about anything
-      // taught later in a deck was answered with the opening of it — see
-      // lib/card-context.ts. The client narrows to the same fifteen so the
-      // rest is never uploaded; this runs again because the route is
-      // reachable without that client.
-      const cards = cardsFor(message, coerceCards(p.flashcards), TUTOR_CARDS_PER_PACK);
+      // Fifteen cards per pack, chosen against what was asked. Taking the
+      // first fifteen meant a question about anything taught later in a deck
+      // was answered with the opening of it. The text client narrows to the
+      // same fifteen so the rest is never uploaded; this runs again because
+      // the route is reachable without it — /voice-tutor sends whole packs.
+      const cards = cardsFor(asked, coerceCards(p.flashcards), TUTOR_CARDS_PER_PACK);
       const title = displayText(p.title) ?? "Untitled pack";
       return `Pack: "${title}"\n${cards
         .map((f) => `  Q: ${f.question}\n  A: ${f.answer}`)

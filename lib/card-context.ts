@@ -35,6 +35,7 @@
  * cards it has no opinion about.
  */
 import type { Flashcard } from "@/lib/pack-shape";
+import { arrayItems, displayText, objectFields } from "@/lib/model-json";
 
 /**
  * How many cards of each pack the AI tutor is given.
@@ -120,4 +121,43 @@ export function cardsFor<T extends Flashcard>(
     .slice(0, limit)
     .sort((a, b) => a.at - b.at)
     .map((r) => cards[r.at]);
+}
+
+/**
+ * How many turns before this one are ranked along with it.
+ *
+ * Two is the exchange the student is in the middle of: their last question and
+ * the answer to it. Not the whole thread — a conversation that has moved on
+ * shouldn't keep being ranked against where it started — and not one, because
+ * one is whichever of the pair happens to be last.
+ */
+export const TURNS_AS_CONTEXT = 2;
+
+/**
+ * What a turn of a conversation is about, which is rarely only its own words.
+ *
+ * `cardsFor(message)` is right for the first thing a student types and wrong
+ * for the second. The tutor's system prompt is the Feynman loop: every answer
+ * ends by asking them to explain the idea back. So the turns are "explain that
+ * more simply", "why?", "so it's like a battery?", "yeah but what about the
+ * light bit" — and not one of them names the thing it is about. Ranked on
+ * their own words they share no term with any card, which is the no-signal
+ * case, which is the first fifteen. That is the behaviour this module exists
+ * to remove, and it would have survived on the majority of turns.
+ *
+ * The exchange before it is simply where the topic is still written down. The
+ * assistant's own answer is in there deliberately: it was written with the
+ * cards in front of it, so it names them, which is exactly what a follow-up
+ * needs to be matched against. Terms are a set, so the topic being said three
+ * times doesn't weigh three times.
+ *
+ * @param history untrusted: on the server this is a request body, and both
+ *   tutors are reachable without our client.
+ */
+export function turnQuery(message: string, history: unknown): string {
+  const before = arrayItems(history)
+    .slice(-TURNS_AS_CONTEXT)
+    .map((turn) => displayText(objectFields(turn)?.content))
+    .filter((content): content is string => content !== null);
+  return [...before, message].join(" ");
 }

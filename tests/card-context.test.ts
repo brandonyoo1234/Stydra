@@ -14,12 +14,20 @@
  * topics" and a sample is what it wants — so the derivation excludes it, and
  * would stop excluding it the day someone adds a free-text field to it.
  *
+ * The second rule is narrower and sits inside the first: a route that also
+ * replays a `history` is holding a conversation, and a turn of a conversation
+ * is not a question. Ranked on its own words, "explain that more simply" shares
+ * no term with any card, which is the no-signal case, which is the first N —
+ * so a fix that stopped at the message would have been undone on most turns of
+ * the feature it was for. `/api/quiz-explain` has no history and is excluded by
+ * the same line.
+ *
  * `app/voice-tutor` still takes the first eight card questions, deliberately:
  * "Cover these, in order" is a lecture plan, and deck order is the order.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardsFor, TUTOR_CARDS_PER_PACK } from "../lib/card-context";
+import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK } from "../lib/card-context";
 import { apiRoutes, block, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -158,6 +166,70 @@ test("a two-character word is a whole word, not half of one", () => {
   assert.ok(cardsFor("세포", krDeck, 5).includes(kr), "a two-character Korean word matched nothing");
 });
 
+test("a follow-up is about what was just being discussed", () => {
+  // The turn that decides whether any of this works. The tutor's system prompt
+  // ends every answer by asking the student to explain the idea back, so the
+  // student's next message is an answer, not a question — it names nothing.
+  const needle = {
+    question: "What does the enzyme rubisco catalyse?",
+    answer: "Rubisco fixes carbon dioxide during the Calvin cycle.",
+  };
+  const cards = deck(60, 45, needle);
+  const history = [
+    { role: "user", content: "why is rubisco important?" },
+    { role: "assistant", content: "It fixes carbon dioxide. Now you explain it back to me." },
+  ];
+  // Ranked on its own words this shares nothing with any card, and the first
+  // ten come back — the behaviour the whole module exists to remove.
+  assert.ok(!cardsFor("can you explain that more simply?", cards, 10).includes(needle));
+  assert.ok(
+    cardsFor(turnQuery("can you explain that more simply?", history), cards, 10).includes(needle),
+    "a follow-up lost the card the exchange before it was about",
+  );
+});
+
+test("a turn that changes the subject is about the new subject", () => {
+  // The other direction, and why the window is two turns rather than the whole
+  // thread: a student who moves on has to be followed.
+  const krebs = { question: "What is the Krebs cycle?", answer: "The citric acid cycle." };
+  const cards = deck(60, 45, krebs);
+  const history = [
+    { role: "user", content: "what is prophase?" },
+    { role: "assistant", content: "Prophase is when the chromosomes condense." },
+  ];
+  assert.ok(
+    cardsFor(turnQuery("ok now tell me about the Krebs cycle", history), cards, 5).includes(krebs),
+    "the new subject lost to the old one",
+  );
+});
+
+test("a turn with nothing behind it is just its own words", () => {
+  // The first message of a conversation, and every shape a request body can
+  // put where a history should be. This runs on untrusted input: both tutors
+  // are reachable without our client.
+  assert.equal(turnQuery("what is mitosis?", []), "what is mitosis?");
+  for (const junk of [undefined, null, "history", 7, {}, [null], [{}], [{ role: "user" }],
+    [{ content: "" }], [{ content: "   " }], [{ content: {} }], [{ content: ["x"] }],
+    [{ content: true }], [{ content: Number.NaN }], [{ content: null }]]) {
+    assert.equal(
+      turnQuery("what is mitosis?", junk), "what is mitosis?",
+      `${JSON.stringify(junk)} put something other than the message in the query`,
+    );
+  }
+  // A number is a thing a model or a client can legitimately send.
+  assert.equal(turnQuery("go on", [{ content: 1859 }]), "1859 go on");
+});
+
+test("only the last exchange comes with the turn", () => {
+  const history = [
+    { role: "user", content: "alpha" },
+    { role: "assistant", content: "beta" },
+    { role: "user", content: "gamma" },
+    { role: "assistant", content: "delta" },
+  ];
+  assert.equal(turnQuery("epsilon", history), "gamma delta epsilon");
+});
+
 /** Routes holding both a question and a deck, found by how they guard them. */
 function routesWithQuestionAndCards(): string[] {
   return apiRoutes()
@@ -174,6 +246,7 @@ test("a route given both a question and a deck picks the deck by the question", 
   // a fourth route brings it under this rule instead of past it.
   assert.ok(found.length >= 2, `only ${found.length} routes matched, so this proves nothing`);
 
+  let conversations = 0;
   for (const path of found) {
     const code = withoutComments(apiRoutes().find(([p]) => p === path)![1]);
     assert.match(code, /\bcardsFor\(/, `${path} chooses its cards without cardsFor`);
@@ -183,7 +256,26 @@ test("a route given both a question and a deck picks the deck by the question", 
       code, /(?:[Cc]ards|coerceCards\([^;]*?\))\s*\.slice\(/,
       `${path} still truncates a card list by position`,
     );
+
+    // And the second rule, for the routes that hold a conversation rather than
+    // a single question: rank on the turn, not on the message. A route that
+    // caps a list against MAX_HISTORY_TURNS is a route that replays one, which
+    // is what tells `/api/chat` apart from `/api/quiz-explain` — one wrong
+    // answer, no history — without either being named.
+    const said = code.match(/checkText\(\s*(\w+)/)![1];
+    const replayed = code.match(/checkCards\(\s*(\w+)\s*,\s*MAX_HISTORY_TURNS/);
+    if (!replayed) continue;
+    conversations++;
+    assert.match(
+      code, new RegExp(`turnQuery\\(\\s*${said}\\s*,\\s*${replayed[1]}\\s*\\)`),
+      `${path} replays "${replayed[1]}" and ranks cards on one turn of it`,
+    );
+    assert.doesNotMatch(
+      code, new RegExp(`cardsFor\\(\\s*${said}\\s*,`),
+      `${path} ranks on "${said}" alone, so a follow-up naming nothing gets the first N`,
+    );
   }
+  assert.ok(conversations >= 1, "no route replays a conversation any more");
 });
 
 test("the tutor is given the cards for the message it is sending", () => {
@@ -207,6 +299,13 @@ test("the tutor is given the cards for the message it is sending", () => {
     assert.ok(
       sent[1].includes(said),
       `${path} sends "${said}" as the message and picks its cards with ${sent[1]}`,
+    );
+    // The message itself is not the query — a follow-up names nothing — and
+    // neither is the message with an empty conversation behind it. This is the
+    // side where the narrowing can't be undone: what isn't picked isn't sent.
+    assert.match(
+      sent[1], new RegExp(`\\bturnQuery\\(\\s*${said}\\s*,\\s*\\w+\\s*\\)`),
+      `${path} ranks on the message alone, so "explain that again" gets the first N`,
     );
 
     // …and that the function it hands the message to actually spends it. An
