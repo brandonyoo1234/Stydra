@@ -233,13 +233,15 @@ function countedReads(): string[] {
     .sort();
 }
 
-test("the four reads that want a number and nothing else all go through the wrapper", () => {
+test("the reads that want a number and nothing else all go through the wrapper", () => {
   assert.deepEqual(countedReads(), [
     "app/api/leaderboard/route.ts",
     "app/dashboard/page.tsx",
+    "app/deepdive/page.tsx",
     "app/knowledge/page.tsx",
+    "app/podcast/page.tsx",
     "app/quiz/page.tsx",
-  ], "a fifth count-only read is a fifth place to forget, and a missing one is a screen back on the cards");
+  ], "one more is one more place to forget, and one missing is a screen back on the cards");
 });
 
 test("every one of them puts the column it was handed into the request", () => {
@@ -261,13 +263,21 @@ test("every one of them puts the column it was handed into the request", () => {
 });
 
 test("the screens that count cards don't also ask for them", () => {
-  // /knowledge and /quiz read a pack for a title, a date and a number, and
-  // nothing on either screen opens one. The dashboard and the leaderboard both
-  // have a second, legitimate read of the cards themselves — the review queue
-  // is built from card text — so they are not held to this.
-  for (const rel of ["app/knowledge/page.tsx", "app/quiz/page.tsx"]) {
+  // Four screens draw a list of packs from a title and a number. The dashboard
+  // and the leaderboard have a second, legitimate read of the cards themselves
+  // — the review queue is built from card text — so they are not held to this.
+  //
+  // The check is on the select and not on the word, because two of these do
+  // read cards: /podcast and /deepdive generate from the one pack a student
+  // picked, and fetch that pack's text through lib/pack-content.ts when they
+  // do. What none of them may do is name the column in a read of their own,
+  // which on all four of these screens is a read of the whole library.
+  for (const rel of [
+    "app/deepdive/page.tsx", "app/knowledge/page.tsx",
+    "app/podcast/page.tsx", "app/quiz/page.tsx",
+  ]) {
     assert.doesNotMatch(
-      withoutComments(src(rel)), new RegExp(`\\b${CARDS_COLUMN}\\b`),
+      withoutComments(src(rel)), new RegExp(`\\.select\\([^)]*\\b${CARDS_COLUMN}\\b`),
       `${rel} shows a card count and is downloading the cards to get it`,
     );
   }

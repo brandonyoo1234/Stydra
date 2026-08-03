@@ -14,17 +14,20 @@ import { userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
-import { coerceStoredPacks } from "@/lib/pack-shape";
+import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
+import { readPackCards } from "@/lib/pack-content";
 import { useSingleFlight } from "@/lib/single-flight";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 
 
 
-type Pack = {
-  id: number;
-  title: string;
-  flashcards: { question: string; answer: string }[];
-};
+/**
+ * A pack as the picker draws it: a name and a size. Not the cards — a dive is
+ * written from eight of one pack's questions, and this screen was downloading
+ * every card of every pack the account owns to reach them. They arrive for the
+ * pack that gets picked; see lib/pack-content.ts.
+ */
+type Pack = { id: number; title: string } & CountedPack;
 
 type Article = {
   id?: number;
@@ -108,10 +111,14 @@ export default function DeepDivePage() {
       setPlan(userPlan);
 
       setLoadFailed(false);
-      // Not select("*"): the pack picker needs a title and a card count, not
-      // the study guide and key concepts for every pack the user owns.
-      const { data: packsData, error: packsError } = await supabase.from("packs").select("id, title, flashcards")
-        .eq("user_id", userData.user.id).order("created_at", { ascending: false });
+      // Not select("*"), and not the cards either: the pack picker needs a
+      // title and a card count, and `readCounted` asks for the count as a
+      // column. See lib/pack-counts.ts.
+      const userId = userData.user.id;
+      const { data: packsData, error: packsError } = await readCounted((column) =>
+        supabase.from("packs").select(`id, title, ${column}`)
+          .eq("user_id", userId).order("created_at", { ascending: false })
+      );
       // The four fields the mapping below reads. The list this builds is held
       // in memory for the whole visit, so `*` kept every column the table has
       // or later grows there too.
@@ -129,7 +136,7 @@ export default function DeepDivePage() {
         return;
       }
 
-      setPacks(coerceStoredPacks(packsData));
+      setPacks(packsData ?? []);
       // Dives whose pack no longer exists are dropped rather than listed. One
       // used to render as an untitled card that opened onto a "pack not found"
       // — the title comes from the pack, so a missing pack means a blank
@@ -176,8 +183,20 @@ export default function DeepDivePage() {
    */
   async function runDeepDive(pack: Pack): Promise<boolean> {
     setError(null); setArticle(null); setLoading(true);
-    const topics = pack.flashcards.map((f) => f.question).slice(0, 8).join(", ");
     try {
+      // The eight questions this dive is built around, read for the pack that
+      // was picked — see lib/pack-content.ts. Inside the try, because it is a
+      // request: outside it, a throw here left "Writing your deep dive…" on
+      // screen with nothing to press, which is what the finally below exists
+      // to prevent. A pack deleted in another tab comes back null with no
+      // error, and says the same thing to the student as a read that failed.
+      const { content: cards, error: cardsError } = await readPackCards(supabase, pack.id);
+      if (cardsError || !cards) {
+        console.error("[deepdive] couldn't load the pack to write about:", cardsError);
+        setError(t("common.loadFailed"));
+        return false;
+      }
+      const topics = cards.map((f) => f.question).slice(0, 8).join(", ");
       const response = await fetchWithDeadline("/api/deepdive", {
         method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({ title: pack.title, topics, language: locale }),
@@ -361,7 +380,7 @@ export default function DeepDivePage() {
                             onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                             onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
                             <h3 className="font-semibold truncate" style={{ color: S.text }}>{pack.title}</h3>
-                            <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("deepdive.conceptsCount", { count: pack.flashcards.length })}</p>
+                            <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("deepdive.conceptsCount", { count: cardCount(pack) })}</p>
                             <p className="mt-3 text-xs font-medium" style={{ color: S.primary }}>
                               {alreadySaved ? t("deepdive.readSaved") : t("deepdive.deepDiveArrow")}
                             </p>

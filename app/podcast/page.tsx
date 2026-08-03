@@ -19,7 +19,8 @@ import { speechLang } from "@/lib/i18n";
 import { readProfile } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
-import { coerceConcepts, coerceSteps, coerceStoredCards } from "@/lib/pack-shape";
+import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
+import { readPackNotes } from "@/lib/pack-content";
 import { PLAN_PODCAST_QUOTA } from "@/lib/plan";
 import { countThisMonth } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
@@ -38,13 +39,13 @@ import UsageMeter from "@/components/UsageMeter";
  */
 const RECAP_QUOTA = PLAN_PODCAST_QUOTA.max;
 
-type Pack = {
-  id: number;
-  title: string;
-  study_guide: { step: number; heading: string; content: string }[];
-  key_concepts: { term: string; definition: string }[];
-  flashcards: { question: string; answer: string }[];
-};
+/**
+ * A pack as the picker draws it: a name and a size. The three lists a recap is
+ * written from are not here on purpose — they are the whole row, and this
+ * screen was reading them for every pack in the account to render a list of
+ * titles. They arrive for the one pack that gets picked; see lib/pack-content.ts.
+ */
+type Pack = { id: number; title: string } & CountedPack;
 
 export default function PodcastPage() {
   const { locale, t } = useI18n();
@@ -170,13 +171,17 @@ export default function PodcastPage() {
       }
       setPodcastsUsed(used);
 
-      const { data, error: packsError } = await supabase
-        .from("packs")
-        // Exactly the Pack type above: the recap is built from these three
-        // lists and nothing else on the row is read.
-        .select("id, title, study_guide, key_concepts, flashcards")
-        .eq("user_id", userData.user.id)
-        .order("created_at", { ascending: false });
+      // Exactly the Pack type above: a title and a number. The number is a
+      // column where the database has one — see lib/pack-counts.ts — so the
+      // widest read in the app is now one of the narrowest.
+      const userId = userData.user.id;
+      const { data, error: packsError } = await readCounted((column) =>
+        supabase
+          .from("packs")
+          .select(`id, title, ${column}`)
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+      );
       if (!alive) return;
       if (packsError) {
         console.error("[podcast] couldn't load the packs:", packsError);
@@ -184,17 +189,7 @@ export default function PodcastPage() {
         return;
       }
       setLoadFailed(false);
-      // All three of these are jsonb holding model output, and all three are
-      // flattened into the recap script below. Checked on the way in for the
-      // same reason the study screen checks them.
-      setPacks(
-        (data ?? []).map((p) => ({
-          ...p,
-          study_guide: coerceSteps(p.study_guide),
-          key_concepts: coerceConcepts(p.key_concepts),
-          flashcards: coerceStoredCards(p.flashcards),
-        })),
-      );
+      setPacks(data ?? []);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
     // anywhere inside left the screen on its spinner with no message and
@@ -236,13 +231,23 @@ export default function PodcastPage() {
     // could get out of without `generating` ever coming back down.
     try {
       stopSpeaking();
-      // Three array fields off a row that arrived over the network: a pack
-      // saved by an older version of the generator is one `.map` of undefined
-      // away from wedging the screen.
+      // The text this recap is read from, fetched for the pack that was picked
+      // rather than for every pack in the account — see lib/pack-content.ts.
+      // A pack deleted in another tab since this list was drawn comes back
+      // null with no error, which is the same sentence to the student and a
+      // different line in the log.
+      const { content, error: notesError } = await readPackNotes(supabase, pack.id);
+      if (notesError || !content) {
+        console.error("[podcast] couldn't load the pack to recap:", notesError);
+        throw new UserFacingError(t("common.loadFailed"));
+      }
+      // Three array fields off a row that arrived over the network, already
+      // checked on the way in: a pack saved by an older version of the
+      // generator is one `.map` of undefined away from wedging the screen.
       const notes = [
-        ...pack.study_guide.map((s) => `${s.heading}: ${s.content}`),
-        ...pack.key_concepts.map((c) => `${c.term}: ${c.definition}`),
-        ...pack.flashcards.map((f) => `${f.question} - ${f.answer}`),
+        ...content.study_guide.map((s) => `${s.heading}: ${s.content}`),
+        ...content.key_concepts.map((c) => `${c.term}: ${c.definition}`),
+        ...content.flashcards.map((f) => `${f.question} - ${f.answer}`),
       ].join("\n");
 
       const res = await fetchWithDeadline("/api/podcast", {
@@ -379,7 +384,7 @@ export default function PodcastPage() {
                     <div className="text-2xl mb-2" aria-hidden>🎧</div>
                     <p className="font-semibold" style={{ color: S.text }}>{pack.title}</p>
                     <p className="text-xs mt-1" style={{ color: S.muted }}>
-                      {t("podcast.packRecapMeta", { count: pack.flashcards.length })}
+                      {t("podcast.packRecapMeta", { count: cardCount(pack) })}
                     </p>
                   </button>
                 ))}
