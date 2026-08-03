@@ -60,13 +60,15 @@ const ANNOUNCERS: Record<string, Announcer[]> = {
   "app/solve/page.tsx": [
     {
       how: "focus",
-      arrival: /useFocusOnArrival<HTMLElement>\(hint !== null\)/,
+      arrival: /useFocusOnArrival<HTMLElement>\(hint !== null && arrivedThisVisit\)/,
       target: /<section ref=\{hintRef\} tabIndex=\{-1\} aria-labelledby="solve-hint-title"/,
-      why: "the hint replaces the upload panel the Analyze button lived in.",
+      why:
+        "the hint replaces the upload panel the Analyze button lived in — but only when " +
+        "the student asked for it, not when lib/solve-store.ts put back the last one.",
     },
     {
       how: "focus",
-      arrival: /useFocusOnArrival<HTMLElement>\(showSolution\)/,
+      arrival: /useFocusOnArrival<HTMLElement>\(showSolution && arrivedThisVisit\)/,
       target: /<section ref=\{solutionRef\} tabIndex=\{-1\} aria-labelledby="solve-solution-title"/,
       why: "and the solution replaces the button that revealed it.",
     },

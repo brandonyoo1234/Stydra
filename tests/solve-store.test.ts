@@ -305,6 +305,26 @@ test("every moment the answer stops being the answer takes the stored copy", () 
   assert.equal(cleared, ends.length, "checked every one of them");
 });
 
+test("a restored answer does not take the focus the page opened with", () => {
+  // The restore lands after this screen has mounted, so every condition that
+  // moves focus on a false-to-true change sees it as an arrival — and a student
+  // opening /solve is thrown down to last night's hint, past the page heading
+  // and the skip link. Derived from the call sites rather than named, because a
+  // third one added later has the same problem and would not be on a list.
+  const moves = [...SOLVE_PAGE.matchAll(/useFocusOnArrival<[^>]*>\(([^)]*)\)/g)];
+  assert.ok(moves.length >= 2, "found what focus follows");
+  let gated = 0;
+  for (const move of moves) {
+    assert.match(move[1], /arrivedThisVisit/, `${move[1]}: only when the student caused it`);
+    gated++;
+  }
+  assert.equal(gated, moves.length, "checked every one of them");
+
+  // And the flag is set by both things that count as the student causing it:
+  // asking for an answer, and asking to see the solution of one already there.
+  assert.equal([...SOLVE_PAGE.matchAll(/setArrivedThisVisit\(true\)/g)].length, 2);
+});
+
 test("the photo is only ever drawn when there is one", () => {
   // A restored answer has no thumbnail, and an <img> whose src interpolates a
   // null photo is a broken-image icon with the alt text beside it — which is a

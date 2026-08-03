@@ -156,13 +156,24 @@ export default function SolvePage() {
   // at each save, so opening the page and revealing the solution does not push
   // the week out again on a problem from six days ago.
   const [solvedAt, setSolvedAt] = useState<number | null>(null);
+  // Whether the answer on screen last moved because the student moved it,
+  // rather than because lib/solve-store.ts put back the one they left. It is
+  // what separates the two below: focus follows an arrival, and a restored
+  // answer is not one — it is already there when the page opens.
+  const [arrivedThisVisit, setArrivedThisVisit] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   // The hint replaces the upload panel outright, and the solution replaces the
   // button that revealed it, so in both cases the control the student just
   // pressed is gone and focus is on <body>. See lib/focus-on-arrival.ts.
-  const hintRef = useFocusOnArrival<HTMLElement>(hint !== null);
-  const solutionRef = useFocusOnArrival<HTMLElement>(showSolution);
+  //
+  // Both gated, because the restore below lands after this screen has mounted
+  // and would otherwise read as an arrival: a student opening /solve would be
+  // thrown down to last night's hint, past the page's own heading and its skip
+  // link. That is the "focus moves unexpectedly" failure of WCAG 3.2.1, which
+  // is the one that hook exists to avoid rather than to cause.
+  const hintRef = useFocusOnArrival<HTMLElement>(hint !== null && arrivedThisVisit);
+  const solutionRef = useFocusOnArrival<HTMLElement>(showSolution && arrivedThisVisit);
 
   // What the student has left, before they photograph a problem rather than
   // after. The quota used to arrive only as a 403, which is to say only once
@@ -259,6 +270,7 @@ export default function SolvePage() {
     setHintTruncated(false);
     setSolutionTruncated(false);
     setShowSolution(false);
+    setArrivedThisVisit(true);
 
     try {
       // Inside the try, not above it with the rest of the reset: everything
@@ -499,7 +511,7 @@ export default function SolvePage() {
             {/* See solution */}
             {!showSolution ? (
               <button
-                onClick={() => setShowSolution(true)}
+                onClick={() => { setShowSolution(true); setArrivedThisVisit(true); }}
                 className="w-full rounded-2xl py-4 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.muted }}
                 onMouseEnter={(e) => { e.currentTarget.style.borderColor = S.primary; e.currentTarget.style.color = S.accent; }}
