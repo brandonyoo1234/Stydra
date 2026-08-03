@@ -142,20 +142,35 @@ test("the podcast screen tells a failed profile read from an account with no pro
   assert.notEqual(failed.error, null);
 });
 
-test("the upload cap doesn't fire on a plan it couldn't read", async () => {
-  const s = src("app/upload/page.tsx");
-  // enforcePlanQuota on the server is what actually refuses, with the service
-  // role. An unknown plan goes there rather than being told, by a client that
-  // doesn't know, that it has used up free packs it may not have.
-  assert.match(s, /const userPlan = await readPlan\(supabase, uid\);/);
-  // `!usageError` is the other half of the same rule: a count that failed came
-  // back as no number at all, and refusing on it would be the same guess from
-  // the other direction. See lib/usage-month.ts.
-  assert.match(
-    s,
-    /if \(userPlan === "free" && !usageError && used >= PLAN_PACK_QUOTA\.free\)/,
-    "the cap stopped naming the plan it applies to",
-  );
+test("the pack cap doesn't fire on a plan it couldn't read", async () => {
+  // Both screens that spend a pack, held to the same line. enforcePlanQuota on
+  // the server is what actually refuses, with the service role. An unknown plan
+  // goes there rather than being told, by a client that doesn't know, that it
+  // has used up free packs it may not have.
+  //
+  // readAllowance is where "unknown plan" and "count that failed" both become a
+  // null allowance — the two halves of the same rule, since refusing on a
+  // number that never arrived is the same guess from the other direction. So
+  // what has to hold on each screen is that the refusal is inside the branch
+  // that has one, and still names the plan it applies to. See lib/usage-month.
+  for (const file of ["app/upload/page.tsx", "app/notes/page.tsx"]) {
+    const s = withoutComments(src(file));
+    assert.match(
+      s,
+      /const \{ allowance, plan: userPlan, error: usageError \} =\s*\n?\s*await readAllowance\(supabase, uid, "generate", PLAN_PACK_QUOTA\);/,
+      `${file} no longer reads the allowance the way the refusal below it assumes`,
+    );
+    assert.match(
+      s,
+      /\} else if \(allowance\) \{/,
+      `${file} acts on an allowance that may not be there`,
+    );
+    assert.match(
+      s,
+      /if \(userPlan === "free" && allowance\.used >= allowance\.quota\)/,
+      `${file}'s cap stopped naming the plan it applies to`,
+    );
+  }
   assert.equal(await readPlan(fakeClient({ data: null, error: BOOM }), "u"), null);
 });
 

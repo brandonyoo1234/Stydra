@@ -25,11 +25,14 @@
  * has always promised: "Resets on the 1st" is only one moment if everybody
  * agrees which 1st.
  *
- * This file is a leaf on purpose — a type-only supabase import and nothing
- * else — because a screen has to be able to show a student the same number the
- * route will enforce, and lib/rate-limit.ts pulls in the service-role client.
+ * Nothing here reaches for lib/rate-limit.ts, and it must not start: a screen
+ * has to be able to show a student the same number the route will enforce, and
+ * that file pulls in the service-role client. Everything below it imports —
+ * lib/plan.ts and lib/profile.ts — is safe in a browser bundle.
  */
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { quotaFor, type Plan } from "@/lib/plan";
+import { readPlan } from "@/lib/profile";
 
 /**
  * Midnight UTC on the 1st of `now`'s month, as the ISO string PostgREST
@@ -65,4 +68,52 @@ export async function countThisMonth(
     .gte("created_at", monthStartIso(now));
   if (error) return { used: null, error };
   return { used: count ?? 0, error: null };
+}
+
+/** This month's spend against this plan's ceiling, for a meter to draw. */
+export type Allowance = { used: number; quota: number };
+
+/**
+ * What a student has left of a monthly allowance — or nothing honest to say.
+ *
+ * `allowance` is null in three different situations, and they collapse here on
+ * purpose, because every caller does the same thing with all three: draw
+ * nothing and let the server have the last word.
+ *
+ *   - The plan couldn't be read. Guessing "free" would tell a subscriber they
+ *     had run out of free packs they don't have and hand them an upgrade button
+ *     for their own plan.
+ *   - The plan's quota is infinite. "1 of ∞" is noise, and a bar that never
+ *     fills invents a ceiling the plan doesn't have. Returning before the count
+ *     also saves a query nobody would read.
+ *   - The count failed. A count that didn't come back is not a month with
+ *     nothing used, and the reassuring reading of it — "0 of 3 used" — is the
+ *     one that costs the student the work they were about to do.
+ *
+ * Only the third is worth a line in the log, so it comes back in `error` and
+ * the caller names its own screen in the message.
+ *
+ * `plan` comes back too, and is what a local refusal should branch on rather
+ * than the finiteness of the quota. They agree today — free is the only plan
+ * with a finite pack quota — but the sentence a refusal shows says "free packs"
+ * and offers the free plan's upgrade, so the day a paid tier gets a finite
+ * ceiling the copy has to be able to tell the difference.
+ *
+ * The three steps were written out on /upload and /solve and missing entirely
+ * on /notes, which is the other screen that spends a pack: a free student
+ * recorded a lecture that happens once and met the cap as a 403 afterwards.
+ */
+export async function readAllowance(
+  client: SupabaseClient,
+  userId: string,
+  route: string,
+  quotas: Record<string, number>,
+): Promise<{ allowance: Allowance | null; plan: Plan | null; error: PostgrestError | null }> {
+  const plan = await readPlan(client, userId);
+  if (plan === null) return { allowance: null, plan: null, error: null };
+  const quota = quotaFor(quotas, plan);
+  if (!isFinite(quota)) return { allowance: null, plan, error: null };
+  const { used, error } = await countThisMonth(client, userId, route);
+  if (error) return { allowance: null, plan, error };
+  return { allowance: { used, quota }, plan, error: null };
 }

@@ -22,9 +22,8 @@ import {
 } from "@/lib/fetch-deadline";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
-import { readPlan } from "@/lib/profile";
-import { PLAN_PACK_QUOTA, quotaFor } from "@/lib/plan";
-import { countThisMonth } from "@/lib/usage-month";
+import { PLAN_PACK_QUOTA } from "@/lib/plan";
+import { readAllowance } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
 import { wroteNothing } from "@/lib/wrote";
 import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
@@ -236,19 +235,16 @@ function UploadForm() {
       // What the student has left, before they paste a lecture in rather than
       // after. The cap used to be introduced by the refusal — three packs of
       // work done, and the app's first word about the limit is a price.
-      const plan = await readPlan(supabase, uid);
-      if (plan === null) return; // unknown plan — see the gate below
-      const quota = quotaFor(PLAN_PACK_QUOTA, plan);
-      if (!isFinite(quota)) return; // unlimited: a bar that never fills is a ceiling they don't have
-      const { used, error } = await countThisMonth(supabase, uid, "generate");
-      // No meter rather than a wrong one. A failed count is `null`, and the
-      // reassuring reading of it — "0 of 3 used" — is the one that costs the
-      // student the work they were about to do.
+      //
+      // No meter rather than a wrong one: an unknown plan, an unlimited one and
+      // a count that didn't come back all arrive as a null allowance, and all
+      // three mean draw nothing. See lib/usage-month.ts.
+      const { allowance, error } = await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
       if (error) {
         console.error("[upload] couldn't read this month's usage:", error);
         return;
       }
-      setUsage({ used, quota });
+      setUsage(allowance);
     }).catch((e) => {
       // Only a cache: the generate path re-resolves the session for itself
       // before it writes anything (see the note further down about getSession
@@ -400,38 +396,41 @@ function UploadForm() {
     // app most likely to be a purchase was the one least able to be credited.
     if (uid && uid !== userId) setUserId(uid);
     if (uid) {
-      const userPlan = await readPlan(supabase, uid);
-
-      // Counted from api_usage (generations), not from current packs, so the
-      // quota can't be reset by deleting packs — and over the server's own UTC
-      // month, see lib/usage-month.ts.
-      const { used, error: usageError } = await countThisMonth(supabase, uid, "generate");
+      // Read again rather than trusting the meter drawn on mount: a pack
+      // generated in another tab, or half an hour of pasting, and the number
+      // on screen is last's. Counted from api_usage (generations), not from
+      // current packs, so the quota can't be reset by deleting packs — and
+      // over the server's own UTC month, see lib/usage-month.ts.
+      const { allowance, plan: userPlan, error: usageError } =
+        await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
       // A count that failed is not a month with nothing used. This branch is a
       // courtesy that saves a round trip; when it can't be answered the request
       // goes to the server, which has the service role and the last word.
       if (usageError) {
         console.error("[upload] couldn't count this month's packs:", usageError);
-      } else if (userPlan === "free") {
-        setUsage({ used, quota: quotaFor(PLAN_PACK_QUOTA, userPlan) });
-      }
+      } else if (allowance) {
+        setUsage(allowance);
 
-      // Only the free plan has a visible pack cap now — Pro and Max are
-      // unlimited, guarded server-side by the fair-use caps in lib/rate-limit.
-      //
-      // `=== "free"` and not `!== "pro" && !== "max"`, because readPlan answers
-      // null when the read failed. This check is a courtesy that saves a
-      // round trip; enforcePlanQuota in lib/rate-limit.ts is what actually
-      // refuses, with the service role and no client to lie to it. So an
-      // unknown plan goes to the server and the server decides — guessing
-      // "free" here would tell a subscriber they had run out of free packs
-      // they don't have, and hand them an upgrade button for their own plan.
-      if (userPlan === "free" && !usageError && used >= PLAN_PACK_QUOTA.free) {
-        // The same number the sentence quotes, from the same place the server
-        // counts against — a literal here would be a third copy, and the one
-        // nothing checks.
-        setError(t("upload.errQuotaFree", { quota: PLAN_PACK_QUOTA.free }));
-        setQuota("free");
-        return;
+        // Only the free plan has a visible pack cap now — Pro and Max are
+        // unlimited, guarded server-side by the fair-use caps in lib/rate-limit.
+        //
+        // `=== "free"` and not `!== "pro" && !== "max"`, because readPlan
+        // answers null when the read failed — which arrives here as a null
+        // allowance and no refusal. enforcePlanQuota in lib/rate-limit.ts is
+        // what actually refuses, with the service role and no client to lie to
+        // it. So an unknown plan goes to the server and the server decides —
+        // guessing "free" here would tell a subscriber they had run out of free
+        // packs they don't have, and hand them an upgrade button for their own
+        // plan. And the plan rather than the ceiling being finite, because the
+        // sentence below says "free packs" and sells the free plan's upgrade.
+        if (userPlan === "free" && allowance.used >= allowance.quota) {
+          // The same number the sentence quotes, from the same place the server
+          // counts against — a literal here would be a third copy, and the one
+          // nothing checks.
+          setError(t("upload.errQuotaFree", { quota: allowance.quota }));
+          setQuota("free");
+          return;
+        }
       }
     }
 

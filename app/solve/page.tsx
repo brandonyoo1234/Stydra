@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import { getAuthHeaders, supabase } from "@/lib/supabase";
-import { readProfile, readPlan } from "@/lib/profile";
+import { readProfile } from "@/lib/profile";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -15,8 +15,8 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, readImagePayload } from "@/lib/image-mime";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
-import { countThisMonth } from "@/lib/usage-month";
-import { quotaFor, PLAN_SOLVE_QUOTA } from "@/lib/plan";
+import { readAllowance } from "@/lib/usage-month";
+import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 
@@ -170,16 +170,16 @@ export default function SolvePage() {
       // Not setUserId: the id above is the checkout's buyer and is read in the
       // one branch that spends it. This one is for a count and nothing else.
       if (!uid) return;
-      const plan = await readPlan(supabase, uid);
-      if (plan === null) return;
-      const quota = quotaFor(PLAN_SOLVE_QUOTA, plan);
-      if (!isFinite(quota)) return; // unlimited — a bar with no end is noise
-      const { used, error } = await countThisMonth(supabase, uid, "solve");
+      // An unknown plan, an unlimited one and a count that didn't come back
+      // all arrive as a null allowance, and all three draw nothing — a bar
+      // with no end is noise, and a reassuring wrong number is worse than
+      // none. See lib/usage-month.ts.
+      const { allowance, error } = await readAllowance(supabase, uid, "solve", PLAN_SOLVE_QUOTA);
       if (error) {
         console.error("[solve] couldn't read this month's usage:", error);
         return;
       }
-      if (alive) setUsage({ used, quota });
+      if (alive) setUsage(allowance);
     })().catch((e) => {
       console.error("[solve] session lookup failed:", e);
     });

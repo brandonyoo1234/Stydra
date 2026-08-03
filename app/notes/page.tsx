@@ -13,6 +13,10 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
 import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
+import { readAllowance, type Allowance } from "@/lib/usage-month";
+import { PLAN_PACK_QUOTA } from "@/lib/plan";
+import UsageMeter from "@/components/UsageMeter";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 import {
   freshRecognition,
   retireRecognition,
@@ -51,6 +55,21 @@ export default function LiveNotesPage() {
   const [supported, setSupported] = useState(true);
   const [reconnecting, setReconnecting] = useState(false);
   const [restored, setRestored] = useState(false);
+  /**
+   * This month's packs against the allowance, or null when there is nothing
+   * honest to draw: signed out, unlimited, or a count that didn't come back.
+   *
+   * /upload has had this since #214 and this screen had nothing, which is the
+   * worse of the two places to leave it out: a pasted lecture is still in the
+   * clipboard when the refusal lands, and a spoken one happened once.
+   */
+  const [usage, setUsage] = useState<Allowance | null>(null);
+  /**
+   * Which quota the last error was about — only ever "free", because Pro and
+   * Max have no finite pack quota for the server to refuse. Kept apart from
+   * `error` so the upgrade buttons never depend on matching message text.
+   */
+  const [quota, setQuota] = useState<"free" | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const transcriptRef = useRef("");
@@ -87,11 +106,26 @@ export default function LiveNotesPage() {
         setTranscript(saved);
         setRestored(true);
       }
+      // What the student has left, before they record a lecture rather than
+      // after. On the same session read the draft came off, because a second
+      // getSession here would be a round trip for a number, and this one has
+      // already answered. See lib/usage-month.ts for the three ways this comes
+      // back null and why all three draw nothing.
+      return readAllowance(supabase, id, "generate", PLAN_PACK_QUOTA).then(({ allowance, error }) => {
+        if (cancelled) return;
+        if (error) {
+          console.error("[notes] couldn't read this month's usage:", error);
+          return;
+        }
+        setUsage(allowance);
+      });
     }).catch((e) => {
       // A draft that can't be restored is bad enough without an unhandled
       // rejection hiding why: this is the read that decides whether 50 minutes
-      // of lecture comes back after a refresh.
-      console.error("[notes] session lookup failed:", e);
+      // of lecture comes back after a refresh. The allowance read is chained
+      // onto it and lands here too, which costs it nothing — its own failure
+      // mode is an `error` field, and there is no meter either way.
+      console.error("[notes] session or usage lookup failed:", e);
     });
     return () => {
       cancelled = true;
@@ -300,8 +334,39 @@ export default function LiveNotesPage() {
     if (!transcript.trim()) { setError(t("notes.noTranscript")); return; }
     setGenerating(true);
     setError(null);
+    setQuota(null);
 
     try {
+      // Read again rather than trusting the meter drawn on mount: a lecture is
+      // fifty minutes long, and a pack generated in another tab — or on the
+      // upload screen — happened inside it.
+      //
+      // A courtesy that saves a round trip, not the enforcement:
+      // enforceGenerateQuota in lib/rate-limit.ts has the service role and the
+      // last word, so a count that can't be answered goes to the server rather
+      // than guessing. Guessing "free" would tell a subscriber they had run out
+      // of packs they don't have.
+      const uid = userIdRef.current;
+      if (uid) {
+        const { allowance, plan: userPlan, error: usageError } =
+          await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
+        if (usageError) {
+          console.error("[notes] couldn't count this month's packs:", usageError);
+        } else if (allowance) {
+          setUsage(allowance);
+          // The plan rather than the ceiling being finite: the sentence below
+          // says "free packs" and sells the free plan's upgrade.
+          if (userPlan === "free" && allowance.used >= allowance.quota) {
+            // The transcript stays exactly where it is. This branch spends
+            // nothing, so there is nothing to clear — and the draft is the
+            // only copy of a lecture that happened once.
+            setError(t("upload.errQuotaFree", { quota: allowance.quota }));
+            setQuota("free");
+            return;
+          }
+        }
+      }
+
       // /api/generate verifies the JWT — without these headers every request
       // here came back 401 and the whole feature looked broken.
       const res = await fetchWithDeadline("/api/generate", {
@@ -399,6 +464,14 @@ export default function LiveNotesPage() {
           <p className="mt-2" style={{ color: S.muted }}>
             {t("notes.subtitle")}
           </p>
+          {/* The pack quota's own words, which have lived under `upload.` since
+              it was the only screen that spent one — and are what CODE_KEYS
+              maps quota_packs_free to for every screen, this one included. */}
+          {usage && (
+            <div className="mt-3">
+              <UsageMeter used={usage.used} quota={usage.quota} label={t("upload.packsMeter")} />
+            </div>
+          )}
         </div>
 
         {!supported && (
@@ -535,6 +608,10 @@ export default function LiveNotesPage() {
               <div className="rounded-2xl px-4 py-3 mb-4"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
+                {/* Only when a quota is what refused. A sentence that ends in
+                    "upgrade to Pro" and has nothing to press is the refusal
+                    twice. See components/UpgradePrompt.tsx. */}
+                {quota && <UpgradePrompt kind={quota} userId={userIdRef.current} />}
               </div>
             )}
 
