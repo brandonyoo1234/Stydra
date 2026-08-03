@@ -21,7 +21,10 @@
  * screen looks like it is still working.
  *
  * Scope is the statement form — `name();` — for an async function the effect
- * itself declares. `await name()` stops at the await and belongs to whoever is
+ * itself declares, and the form that keeps the promise as well as starting it,
+ * `const load = name();`. Both float: the second one is a screen that needs the
+ * promise for something else as well, not a screen that is waiting on it.
+ * `await name()` stops at the await and belongs to whoever is
  * awaiting; `return name()` hands it to the caller. `void name()` is *not*
  * exempt: elsewhere it marks a click handler this codebase floats on purpose,
  * but it handles nothing, and inside an effect it is the same abandoned promise
@@ -52,6 +55,20 @@ function catchArg(after: string): string | null {
     if (m[1] === "catch") return rest.slice(m.index + m[0].length, end - 1);
     rest = rest.slice(end);
   }
+}
+
+/**
+ * The same, for a call whose promise was given a name first.
+ *
+ * `const load = loadPacks(); packsRef.current = load; load.catch(…)` is one
+ * loader with one handler, written in three lines because something else in
+ * the effect needs the promise too. Reading only what follows the call would
+ * report it as unguarded, and the fix for that would be attaching a second
+ * handler to satisfy a scanner.
+ */
+function chainedTo(after: string, bound: string): string | null {
+  const at = new RegExp(`\\b${bound}\\s*\\.`).exec(after);
+  return at ? catchArg(after.slice(at.index + bound.length)) : null;
 }
 
 type Loader = {
@@ -101,10 +118,14 @@ function loaders(): Loader[] {
         for (const call of body.matchAll(new RegExp(`\\b${name}\\s*\\(\\s*\\)`, "g"))) {
           const before = body.slice(0, call.index).trimEnd();
           if (/\b(await|return|new)$/.test(before)) continue;
-          if (!";{}".includes(before.at(-1) ?? "") && !/\bvoid$/.test(before)) continue;
+          // The promise kept as well as started. Still nothing waiting on it,
+          // so still this rule's business; the handler is just one name away.
+          const bound = /\bconst (\w+)\s*=$/.exec(before);
+          if (!bound && !";{}".includes(before.at(-1) ?? "") && !/\bvoid$/.test(before)) continue;
+          const after = body.slice(call.index + call[0].length);
           out.push({
             rel, name, body: declared, scope: body,
-            handler: catchArg(body.slice(call.index + call[0].length)),
+            handler: bound ? chainedTo(after, bound[1]) : catchArg(after),
           });
         }
       }

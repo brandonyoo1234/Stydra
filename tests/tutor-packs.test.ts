@@ -62,13 +62,49 @@ test("a failed read is recorded rather than treated as an empty library", () => 
   assert.match(guard, /setPacksFailed\(true\)/);
   // And it must stop there — falling through would overwrite whatever packs a
   // previous successful read had loaded with an empty list.
-  assert.match(guard.slice(0, guard.indexOf("}")), /return;/);
+  assert.match(guard.slice(0, guard.indexOf("}")), /return \[\];/,
+    "and hand back the empty library, since a turn now waits for this read");
 });
 
 test("a later success clears the warning", () => {
   // Otherwise one flaky read leaves the header saying the material is
   // unreachable for as long as the tab stays open.
   assert.match(loadPacks, /setPacksFailed\(false\);\s*\n\s*setPacks\(/);
+  // And what it stored is what it hands back, because a turn is now built from
+  // the return value rather than from the state it sets. Two sources for one
+  // library is one of them being wrong.
+  assert.match(loadPacks, /setPacks\(loaded\);\s*\n\s*return loaded;/);
+});
+
+test("a turn is built from the read, not from the state it will land in", () => {
+  // The third way this tutor answers without the student's material, and the
+  // only one with no failure anywhere in it: the read simply hasn't finished.
+  // It is four steps deep — a dynamic import of the client, `getUser`, the plan
+  // check, then the packs — and the panel is typeable the moment the splash
+  // clears. A question asked in that window was built from `packs` at its
+  // initial `[]`, so the tutor answered from general knowledge with the header
+  // still showing the grey "Ask me anything" line. Identical, from the
+  // student's chair, to the failure the rest of this file is about.
+  assert.match(
+    code, /const load = loadPacks\(\);\s*\n\s*packsRef\.current = load;/,
+    "the load has to be kept, not just started",
+  );
+
+  const send = code.indexOf("async function runSendMessageText(");
+  assert.ok(send > 0, "runSendMessageText was renamed");
+  const upTo = code.indexOf('fetchWithDeadline("/api/chat"', send);
+  assert.ok(upTo > send, "the turn no longer goes to /api/chat");
+  assert.match(
+    code.slice(send, upTo), /await packsRef\.current/,
+    "the turn is sent without waiting for the library it claims to be answering from",
+  );
+
+  // And it has to send what it waited for. Awaiting the read and then reading
+  // state anyway is the same bug with a delay in front of it.
+  const body = code.slice(code.indexOf("body: JSON.stringify", upTo));
+  const line = body.slice(0, body.indexOf("\n"));
+  assert.match(line, /trimPacksForTutor\(library,/);
+  assert.doesNotMatch(line, /trimPacksForTutor\(packs,/);
 });
 
 // ── the student can see it, and can do something about it ─────────────────

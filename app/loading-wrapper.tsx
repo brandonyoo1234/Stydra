@@ -316,6 +316,24 @@ function useAITutor() {
   // Bumped by the retry in the header. The loader stays inside the effect so
   // this can be a plain dependency.
   const [packsKey, setPacksKey] = useState(0);
+  /**
+   * The read itself, not the state it lands in.
+   *
+   * `packs` above is for the header — a count, and only once it has arrived.
+   * A turn cannot be built from it, because the tutor is typeable from the
+   * moment the splash clears and this read is three round trips deep: a
+   * dynamic import, `getUser`, the plan, then the packs. On mobile data that
+   * is seconds, and a question asked inside them went out with `packs` still
+   * at its initial `[]`.
+   *
+   * Which is #101 reached from the third side. Not "the read failed" and not
+   * "the wrong cards", but "the read hasn't finished" — and all three sound
+   * the same from the student's chair, because the tutor answers fluently
+   * from general knowledge either way and the header stays on its grey line.
+   * A ref rather than state because nothing renders it and awaiting a promise
+   * that has already settled costs nothing.
+   */
+  const packsRef = useRef<Promise<Pack[]> | null>(null);
   const { locale, t } = useI18n();
 
   /**
@@ -343,10 +361,10 @@ function useAITutor() {
     // a screen that has already loaded. Nothing this run read reaches the
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
-    async function loadPacks() {
+    async function loadPacks(): Promise<Pack[]> {
       const supabase = await loadSupabase();
       const { data: userData, error: userError } = await supabase.auth.getUser();
-      if (!alive) return;
+      if (!alive) return [];
       // Signed out means no tutor at all, and the gate has already sent them
       // to /auth. A session read that *failed* is the failure #101 was about:
       // the tutor came up with an empty pack list and answered anyway, knowing
@@ -356,7 +374,7 @@ function useAITutor() {
           console.error("[tutor] couldn't read the session:", userError);
           setPacksFailed(true);
         }
-        return;
+        return [];
       }
       // Belt and braces with LoadingWrapper's mount gate: a tutor that has read
       // your packs is the Pro pitch, and this is the request that would put a
@@ -370,7 +388,7 @@ function useAITutor() {
       // tutor that knows none of their material. Letting it through costs
       // nothing, because a failed read also leaves the shell's own plan below
       // at "free" — so the tutor these packs feed isn't reachable anyway.
-      if ((await readPlan(supabase, userData.user.id)) === "free") return;
+      if ((await readPlan(supabase, userData.user.id)) === "free") return [];
       // Ordered because the order is now load-bearing. Every pack used to be
       // sent, so which one came back first decided nothing; `trimPacksForTutor`
       // keeps twelve, and on a turn with no term in common with any pack it
@@ -378,21 +396,25 @@ function useAITutor() {
       // database felt like. Newest first, the same order /voice-tutor lists
       // them in, so "the packs I'm working on" is what an unrankable turn gets.
       const { data, error } = await supabase.from("packs").select("id, title, flashcards").eq("user_id", userData.user.id).order("created_at", { ascending: false });
-      if (!alive) return;
+      if (!alive) return [];
       // supabase-js reports a failed read in `error` rather than by throwing,
       // so this used to leave `packs` empty and say nothing at all.
       if (error) {
         console.error("[tutor] couldn't load the packs:", error);
         setPacksFailed(true);
-        return;
+        return [];
       }
+      const loaded = coerceStoredPacks(data);
       setPacksFailed(false);
-      setPacks(coerceStoredPacks(data));
+      setPacks(loaded);
+      return loaded;
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
     // anywhere inside left the screen on its spinner with no message and
     // nothing to press. See tests/loader-crash.test.ts.
-    loadPacks().catch((e) => {
+    const load = loadPacks();
+    packsRef.current = load;
+    load.catch((e) => {
       console.error("[tutor] couldn't load the packs:", e);
       if (!alive) return;
       setPacksFailed(true);
@@ -416,6 +438,14 @@ function useAITutor() {
     let reply = "";
     let truncated = false;
     try {
+      // The library as the read left it. See `packsRef`: reading `packs` here
+      // sends whatever had arrived by the time the student pressed send,
+      // which for the first question of a session is nothing at all.
+      //
+      // A rejection is the effect's to report — it has its own handler and has
+      // already put the retry link in the header — so here it is one more
+      // library that isn't there, which is the case below this one.
+      const library = (await packsRef.current?.catch(() => [] as Pack[])) ?? [];
       const res = await fetchWithDeadline("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await loadAuthHeaders()) },
@@ -423,7 +453,7 @@ function useAITutor() {
         // cards per pack. Shipping the user's entire library on every single
         // turn was hundreds of KB of upload and input tokens per message, all
         // of which the server then threw away.
-        body: JSON.stringify({ message: text, packs: trimPacksForTutor(packs, turnQuery(text, history)), history, language: locale }),
+        body: JSON.stringify({ message: text, packs: trimPacksForTutor(library, turnQuery(text, history)), history, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
       reply = r.ok
