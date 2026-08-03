@@ -19,6 +19,7 @@ import { readAllowance, type Allowance } from "@/lib/usage-month";
 import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
+import { clearSolve, readSolve, saveSolve } from "@/lib/solve-store";
 
 
 const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
@@ -151,6 +152,10 @@ export default function SolvePage() {
    * honest to draw: signed out, unlimited, or a count that didn't come back.
    */
   const [usage, setUsage] = useState<Allowance | null>(null);
+  // When the answer on screen came back. State rather than a fresh timestamp
+  // at each save, so opening the page and revealing the solution does not push
+  // the week out again on a problem from six days ago.
+  const [solvedAt, setSolvedAt] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   // The hint replaces the upload panel outright, and the solution replaces the
@@ -167,9 +172,28 @@ export default function SolvePage() {
     (async () => {
       const { data } = await supabase.auth.getSession();
       const uid = data.session?.user?.id;
-      // Not setUserId: the id above is the checkout's buyer and is read in the
-      // one branch that spends it. This one is for a count and nothing else.
-      if (!uid) return;
+      if (!uid || !alive) return;
+      // The id is needed before the click now, not only at it: it is half the
+      // key the last answer is stored under (lib/solve-store.ts), and the
+      // checkout branch below reads the same value from the same place.
+      setUserId(uid);
+
+      // Restored before the count, and without an await between the two calls,
+      // so this lands in the same render as the id it was keyed on. The panel
+      // it fills is drawn below the camera zone rather than in place of it —
+      // see the thumbnail below — so the student arrives at the page they came
+      // for, with last night's hint still under it instead of gone.
+      const last = readSolve(uid);
+      if (last) {
+        setSubject(last.subject);
+        setProblem(last.problem);
+        setHint(last.hint);
+        setSolution(last.solution);
+        setHintTruncated(last.hintTruncated);
+        setSolutionTruncated(last.solutionTruncated);
+        setShowSolution(last.showSolution);
+        setSolvedAt(last.at);
+      }
       // An unknown plan, an unlimited one and a count that didn't come back
       // all arrive as a null allowance, and all three draw nothing — a bar
       // with no end is noise, and a reassuring wrong number is worse than
@@ -188,6 +212,22 @@ export default function SolvePage() {
     };
   }, []);
 
+  // What is in storage has to be what is on screen, and that is one rule, so
+  // it is written in one place rather than at each of the points the answer
+  // moves — the analysis that produces it and the button that reveals the
+  // solution. It cannot miss one, because it is the state itself that fires it.
+  //
+  // Only ever writes. The three moments an answer stops being the answer each
+  // clear it where they happen, because an effect that also deleted would run
+  // once on mount, before the restore above, and take the answer with it.
+  useEffect(() => {
+    if (!userId || hint === null || solvedAt === null) return;
+    saveSolve(userId, {
+      subject, problem, hint, solution, hintTruncated, solutionTruncated, showSolution,
+      at: solvedAt,
+    });
+  }, [userId, subject, problem, hint, solution, hintTruncated, solutionTruncated, showSolution, solvedAt]);
+
   async function handleFile(file: File) {
     setError(null);
     try {
@@ -195,6 +235,7 @@ export default function SolvePage() {
       setImage(base64);
       setMimeType(mt);
       setHint(null);
+      clearSolve(userId);
       setSolution(null);
       setShowSolution(false);
       setSubject(null);
@@ -220,6 +261,10 @@ export default function SolvePage() {
     setShowSolution(false);
 
     try {
+      // Inside the try, not above it with the rest of the reset: everything
+      // between `setLoading(true)` and this brace runs with the button already
+      // disabled and nothing to re-enable it. See tests/stuck-button.test.ts.
+      clearSolve(userId);
       // The upload budget, not the model's: the body is a photo of a problem
       // carried as base64, so the slow half of this request is the student's
       // upstream on a phone, not the vision call at the other end.
@@ -271,6 +316,7 @@ export default function SolvePage() {
       setProblem(parsed.problem);
       setHint(parsed.hint);
       setSolution(data.solution);
+      setSolvedAt(Date.now());
       if (data.hintTruncated) setHintTruncated(true);
       if (data.solutionTruncated) setSolutionTruncated(true);
     } catch (err) {
@@ -287,6 +333,7 @@ export default function SolvePage() {
   function reset() {
     setImage(null);
     setHint(null);
+    clearSolve(userId);
     setSolution(null);
     setShowSolution(false);
     setError(null);
@@ -411,11 +458,16 @@ export default function SolvePage() {
         {/* Results */}
         {hint && (
           <section ref={hintRef} tabIndex={-1} aria-labelledby="solve-hint-title" className="space-y-4">
-            {/* Image thumbnail */}
-            <div className="rounded-2xl overflow-hidden h-32" style={{ border: `1px solid ${S.border}` }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL; see above. */}
-              <img src={`data:${mimeType};base64,${image}`} alt={t("solve.problemImageAlt")} className="w-full h-full object-cover" />
-            </div>
+            {/* Image thumbnail. Conditional because a restored answer has no
+                photo — lib/solve-store.ts says why it doesn't keep one — and
+                an <img> with an empty data URL is a broken-image icon with the
+                alt text beside it, which is a worse answer than no thumbnail. */}
+            {image && (
+              <div className="rounded-2xl overflow-hidden h-32" style={{ border: `1px solid ${S.border}` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL; see above. */}
+                <img src={`data:${mimeType};base64,${image}`} alt={t("solve.problemImageAlt")} className="w-full h-full object-cover" />
+              </div>
+            )}
 
             {/* Subject + problem */}
             {subject && (
