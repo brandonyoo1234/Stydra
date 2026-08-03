@@ -39,6 +39,7 @@ import en from "../lib/i18n/dictionaries/en";
 import { USERNAME_ERRORS } from "../lib/username";
 import { LEVELS, levelKey } from "../lib/gamification";
 import { CAPABILITIES, capabilityKey } from "../lib/comparison";
+import { LANDING_FAQ } from "../lib/faq";
 import { ACHIEVEMENTS } from "../lib/achievements";
 import { bandKey, type Band } from "../lib/quiz-progress";
 import { THEMES } from "../lib/themes";
@@ -117,6 +118,10 @@ const COMPUTED: Record<string, readonly string[] | "*"> = {
   "email.${}": "*", // a whole namespace behind a prefix — lib/reminders.ts's copyFor
   "invite.${}": ["perkAccess", "perkProgress", "perkQuiz", "perkSync"],
   "landing.comparison.${}": CAPABILITIES.map(capabilityKey),
+  // Both surfaces of the landing FAQ build their keys off this one list —
+  // tests/faq.test.ts is what says the list is the dictionary's whole run.
+  "landing.faq.a${}": LANDING_FAQ.map((f) => String(f.n)),
+  "landing.faq.q${}": LANDING_FAQ.map((f) => String(f.n)),
   "landing.scrollStory.step${}Desc": ["1", "2", "3"],
   "landing.scrollStory.step${}Title": ["1", "2", "3"],
   "landing.subjects.s${}": "*", // tests/landing-i18n.test.ts pins the count both ways
@@ -176,7 +181,7 @@ test("every string in the dictionary is one the app asks for", () => {
   assert.deepEqual(
     orphans,
     [],
-    "nothing renders these — delete them from all nine, or find the screen that lost them",
+    "nothing renders these — delete them from all ten, or find the screen that lost them",
   );
 });
 

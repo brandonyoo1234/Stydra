@@ -14,6 +14,7 @@ import { ScrollStory } from "@/components/ScrollStory";
 import { useScrolled } from "@/lib/use-scrolled";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
+import { LANDING_FAQ } from "@/lib/faq";
 import {
   ArrowRight,
   Brain,
@@ -336,13 +337,16 @@ const buildPlans = (t: TFn) => [
   },
 ];
 
-const buildFaqs = (t: TFn) => [
-  { q: t("landing.faq.q1"), a: t("landing.faq.a1") },
-  { q: t("landing.faq.q2"), a: t("landing.faq.a2") },
-  { q: t("landing.faq.q3"), a: t("landing.faq.a3") },
-  { q: t("landing.faq.q4"), a: t("landing.faq.a4") },
-  { q: t("landing.faq.q5"), a: t("landing.faq.a5") },
-];
+/**
+ * The same list `app/page.tsx` hands to Google, in the reader's language.
+ *
+ * Those two were separate enumerations — five keys written here, `[1..5]`
+ * written there — so the FAQ a visitor read and the FAQ a crawler read were
+ * held together by nobody. `LANDING_FAQ` carries both the dotted key and the
+ * English words, and each surface takes the pair it needs.
+ */
+const buildFaqs = (t: TFn) =>
+  LANDING_FAQ.map((f) => ({ q: t(f.qKey), a: t(f.aKey) }));
 
 /**
  * The subject ticker, in the reader's language.
