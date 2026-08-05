@@ -140,7 +140,22 @@ test("every numbered step has the section that says how to do it", () => {
   const sections = [...handoff.matchAll(/^## (\d+(?: and \d+)*)\. /gm)]
     .flatMap((m) => m[1].split(" and ").map(Number));
 
-  assert.ok(rows.length >= 5, `only ${rows.length} steps — the table stopped matching`);
+  // What this used to assert was `rows.length >= 5`, as a canary: if the row
+  // regex ever stopped matching it would find nothing, and two empty lists are
+  // deepEqual to each other, so the join below would pass while checking air.
+  // But a floor on the number of open steps is a floor on how much of this list
+  // is allowed to be *finished* — it went red when the checklist got down to its
+  // last item, which is the one direction the list is supposed to move.
+  //
+  // So count the table instead of guessing at it: find the header, take every
+  // row under it, and require that as many of them carry a step number as there
+  // are rows. That is the same canary — bolding dropped, a row typed without its
+  // number, the regex outliving the format — and it holds at one step or twenty.
+  const table = handoff.match(/^\| # \| What \| Why now \|$\n(?:^\|.*$\n?)+/m)?.[0];
+  assert.ok(table, "the checklist table's header is gone — this test is checking nothing");
+  const dataRows = table.split("\n").filter((l) => l.startsWith("|")).slice(2);
+  assert.equal(rows.length, dataRows.length, "a table row that carries no step number");
+  assert.ok(rows.length >= 1, "no steps at all — say so in prose and delete the table");
   assert.deepEqual(rows, rows.map((_, i) => i + 1), "the steps are not numbered 1..N in order");
   assert.deepEqual(sections, rows, "a step with no section, or a section with no step");
 });

@@ -1,42 +1,51 @@
 # Handoff: what's waiting on you
 
-**Updated 2026-07-31.**
+**Updated 2026-08-06.**
 
-Everything is committed on `feat/conversion-funnel` and none of it is in
-production. `main` is still at `739c9c8 Add Hindi, Chinese and Japanese`, which
-is what stydra.xyz serves today. For the size of it, ask git rather than this
-file — `git log --oneline main..HEAD` is the branch and `git diff --stat
-main..HEAD` is what it touches. Those numbers used to be written out here and
-were wrong within the week, which is worse than not saying: a stale count reads
-as a measured one.
+This branch is live. It was [deployed with `npx vercel --prod`](#then-deploy) and
+aliased to `https://stydra.xyz`, and every migration in `db/` has been applied to the
+production database and verified against it. For what the branch contains, ask
+git rather than this file — `git log --oneline main..HEAD` is the branch and
+`git diff --stat main..HEAD` is what it touches. Those numbers used to be
+written out here and were wrong within the week, which is worse than not saying:
+a stale count reads as a measured one.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 `npx eslint app components lib tests` clean, `npm test` green, and `npm run
 build` compiling all 55 static pages.
 
-## Do these in this order
+## The one thing still waiting on you
 
 | # | What | Why now |
 | --- | --- | --- |
-| **1** | **Deploy** — see [Then deploy](#then-deploy) | Nothing below matters until the new bundle is live, and one item (2) must not run before it |
-| **2** | Run [`db/invite-tokens.sql`](db/invite-tokens.sql) | 🔒 Security. Every invite token in the project is readable by anyone holding the publishable key, which ships inside the JS bundle. **Run after the deploy, not before.** |
-| **3** | Run [`db/profiles-unique.sql`](db/profiles-unique.sql) | ❗ Money. A duplicate profile row silently voids a paid subscription — the webhook 500s, the retry 500s, and the customer paid for nothing |
-| **4** | Run [`db/plan-updated-at.sql`](db/plan-updated-at.sql) | ❗ Money. A Lemon Squeezy delivery that failed is retried with the *original* payload, so an expiry can land after the resubscription that replaced it and set a paying customer to free. This column is what lets the webhook refuse it |
-| **5** | Run [`db/plan-subscription.sql`](db/plan-subscription.sql) | ❗ Money. Buying Max from an upgrade wall while still on Pro creates a *second* subscription. Cancelling the Pro one then sends an expiry whose timestamp is genuinely the newest thing on the row — so it passes the watermark in (4) and sets a Max customer to free. This column is what tells the two subscriptions apart |
-| **6** | Click through Google sign-in once | The button goes live with this deploy (flag confirmed `true` in Production). Nobody has ever completed the flow end to end |
-| **7** | Delete the unused older Google OAuth client secret (`****WahB`) | Housekeeping. Two secrets exist for one client; the spare is just a second key that can leak |
-| **8** | Run [`db/feedback.sql`](db/feedback.sql) | ➕ Confirms the one channel students have when something breaks actually accepts a write. The table exists but its insert policy was never written down — if it's wrong, every bug report and refund request fails and you never hear about it |
-| **9** | Run [`db/one-row-per-key.sql`](db/one-row-per-key.sql) | ➕ Optional hardening, not a live bug. Now covers `card_progress` too — the table written on every rating |
-| **10** | Run [`db/pack-card-count.sql`](db/pack-card-count.sql) | ➕ Speed and bandwidth, not correctness. Four screens show a card *count*; until this runs they download every card of every pack to arrive at it — the leaderboard does it for every friend, on the service role |
-| **11** | Run [`db/api-usage-index.sql`](db/api-usage-index.sql) | ➕ Speed, and then correctness. Every request that spends money counts `api_usage` before it starts, and there is no index for that count — a sequential scan of a table that only ever grows. The limiter fails *open* by design, so when those counts eventually reach a statement timeout it doesn't begin refusing people, it stops limiting, and the Anthropic invoice is the first sign |
+| **1** | Delete the unused older Google OAuth client secret (`****WahB`) | 🔑 Two secrets are live for one client and only one is in use. The spare is a second key that can leak and buys nothing, and Google allows at most two — so until it goes, there is no room to mint a replacement if the working one ever has to be rotated |
 
-Already done and verified: `db/anon-try.sql`, the Lemon Squeezy 7-day trial,
-`ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`. `db/language.sql` and
-`db/reminders.sql` predate this branch — they are on `main` and their features
-are live, so there is nothing to run for those two. That accounts for every file
-in `db/`, which is the point: a migration nobody writes into this table is a
-migration nobody runs, and the feature it belongs to just quietly doesn't work.
-`tests/docs.test.ts` fails if a new one lands without being named here.
+Step 1's instructions are under [Google sign-in](#google-signin), in the place
+the sign-in work has always been written up. Everything else on this list is done,
+and the rest of the file is the record of it: what each migration was for, what
+it changed, and how it was checked. Kept rather than deleted, because "why is
+there a `plan_subscription_id` column" is a question somebody asks in six
+months, and because a migration that vanishes from this file is one nobody can
+tell a fresh database to run.
+
+**How the applied ones were verified.** `pack_invites` went from answering the
+publishable key with rows — tokens and creator ids included — to answering it
+with `[]`, which is the live leak closing. Each added column was checked with
+`GET /rest/v1/<table>?select=<column>&limit=1`: 200 if it exists, 400 with
+`42703` if it doesn't, paired both ways against a control column each time. The
+two files with no REST-visible effect — `db/profiles-unique.sql` and
+`db/one-row-per-key.sql` — are covered transitively: the SQL editor aborts a
+script at its first error, and files pasted after them landed. Between all
+eight, exactly one row was deleted: a duplicate `study_sessions` row.
+
+Already done and verified before this: `db/anon-try.sql`, the Lemon Squeezy
+7-day trial, `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
+`db/language.sql` and `db/reminders.sql` predate this branch — they are on
+`main` and their features are live, so there was nothing to run for those two.
+That accounts for every file in `db/`, which is the point: a migration nobody
+writes into this file is a migration nobody runs, and the feature it belongs to
+just quietly doesn't work. `tests/docs.test.ts` fails if a new one lands without
+being named here.
 
 ---
 
@@ -648,42 +657,50 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 <a id="then-deploy"></a>
 
-## 1. Deploy — 🚀 THE GATE
+## Done — the deploy (2026-08-06)
 
-This is the gate everything else is behind. The whole branch sits on
-`feat/conversion-funnel`; production is still on `main`.
-
-I have deliberately **not** run this — putting a new build in front of your
-users is your call, not mine.
+This was the gate everything else sat behind. The branch was deployed from the
+working directory and aliased to `https://stydra.xyz`:
 
 ```bash
 npx vercel --prod
 ```
 
-That deploys the working directory as it stands, so you don't have to merge
-first. If you'd rather go through GitHub, merge `feat/conversion-funnel` into
-`main` and push; Vercel builds `main` on its own.
+`main` was deliberately not merged first — that deploys the working directory as
+it stands. If you'd rather the two agree, merge `feat/conversion-funnel` into
+`main` and push; Vercel builds `main` on its own and the result is the same
+bundle.
 
-**What to check straight after, in a private window:**
+**Checked against the live site on 2026-08-06**, after all eight migrations had
+been applied — which is the point of re-checking, since two of them enable
+row-level security on tables the app reads:
 
-| Check | Expected |
+| Check | Result |
 | --- | --- |
-| `/try` → *Use sample notes* → *Build my flashcards* | Real flashcards, streaming in — not "the demo is temporarily unavailable" |
-| `/auth` | A *Continue with Google* button, and it completes |
-| `/vs/turbolearn` | Loads, with the FAQ and the comparison table |
-| The landing page on a phone | No horizontal scroll, and the nav doesn't crowd |
+| The landing page | Renders in full, no console errors |
+| `/try` | Renders, no console errors |
+| `/auth` | The *Continue with Google* button is there — so the `NEXT_PUBLIC_*` flag really did make it into this build |
+| `/invite/<a token that isn't one>` | "Invalid invite", from `/api/invite/…` answering 404 — the new server route, live and behaving |
+| `/vs/turbolearn` | Renders, comparison and FAQ present |
+| `/try` at 375px | No horizontal scroll (`scrollWidth === clientWidth`) |
 
-`/try` needs nothing further: `anon_try_usage` exists, and
+**Not checked, and why:** nobody has clicked *Build my flashcards* or completed
+a Google sign-in end to end. Both cost something real — the first spends
+Anthropic tokens against a demo whose daily budget is shared with every visitor,
+and the second needs your Google password, which is yours to type. They are the
+two worth doing yourself in a private window.
+
+`/try` needs nothing further in configuration: `anon_try_usage` exists, and
 `SUPABASE_SERVICE_ROLE_KEY` and `ANON_IP_SALT` are both set in Production.
 
-**Then, and only then**, run `db/invite-tokens.sql`. Running it before the deploy
-would break the old bundle's direct read of `pack_invites` — which only turns a
-broken invite page into a differently broken one, so nothing working regresses,
-but there's no reason to.
+`db/invite-tokens.sql` was run after this deploy rather than before, for the
+reason its own header gives: run early, it breaks the *old* bundle's direct read
+of `pack_invites` — which only turns a broken invite page into a differently
+broken one, so nothing working would have regressed, but there was no reason to.
 
 ---
 
-## 2. Run `db/invite-tokens.sql` — 🔒 RIGHT AFTER THE DEPLOY
+## Done — `db/invite-tokens.sql` (applied 2026-08-06) 🔒
 
 **Why:** I checked what the publishable key can read on the live project. That
 key ships inside the JavaScript bundle, so "what it can read" means "what any
@@ -745,7 +762,7 @@ delete from pack_invites where expires_at < now();
 
 ---
 
-## 3. Run `db/profiles-unique.sql` in Supabase — ❗ DO THIS ONE
+## Done — `db/profiles-unique.sql` (applied 2026-08-06) ❗
 
 **Why:** this is the only item here that can cost you money you've already been
 paid. `profiles` has no unique constraint on `user_id`, and four places create a
@@ -791,7 +808,7 @@ them together.
 
 ---
 
-## 4. Run `db/plan-updated-at.sql` in Supabase — ❗ MONEY
+## Done — `db/plan-updated-at.sql` (applied 2026-08-06) ❗
 
 **Why:** Lemon Squeezy retries a delivery that failed by re-sending the payload
 it already sent — not a fresh look at the subscription. The webhook applied
@@ -841,7 +858,7 @@ file — so deploying ahead of the SQL is safe, it just leaves the hole open.
 
 ---
 
-## 5. Run `db/plan-subscription.sql` in Supabase — ❗ MONEY
+## Done — `db/plan-subscription.sql` (applied 2026-08-06) ❗
 
 **Why:** the watermark in (4) orders events *within one subscription*. It is
 exactly the wrong rule across two — and a student ends up with two by doing
@@ -894,7 +911,9 @@ missing, falls back to the watermark alone, and logs a line naming this file.
 
 ---
 
-## 6 and 7. Google sign-in — ✅ CONFIGURED, ⏳ UNVERIFIED
+<a id="google-signin"></a>
+
+## 1. Google sign-in — ✅ LIVE, one secret left to delete
 
 You enabled 2-Step Verification, created the OAuth client, and put the real
 client ID and secret into the Supabase Google provider. The secret was moved by
@@ -905,17 +924,22 @@ clipboard so its value never passed through me as text.
 appears with the next deploy and not before —
 [app/auth/page.tsx:27](app/auth/page.tsx:27).
 
-**Two things left, both yours:**
+That deploy has happened, and the button is on the live `/auth`.
 
-1. **Click it once, in a private window.** Nobody has completed this flow end to
-   end. You should land back on the dashboard signed in, and the consent screen
-   should say *Stydra* — not *followupai*. If it says followupai, the OAuth
-   client ended up in the wrong GCP project; sign-in would still work, but every
-   student would see another product's name at the moment they're deciding
-   whether to trust yours.
-2. **Delete the older, unused client secret** (the one ending `WahB`) in Google
-   Cloud Console → Credentials → your Stydra OAuth client. Two secrets are live
-   for one client, and the spare is a second key that can leak.
+**The consent screen was checked and it is right** — it says *Stydra*, with
+`stydra.xyz` as the authorized domain. That was the worry worth having: had the
+OAuth client landed in the `followupai` GCP project instead, sign-in would still
+have worked, but every student would have seen another product's name at the
+moment they were deciding whether to trust yours.
+
+**One thing left, and it's yours:** delete the older, unused client secret — the
+one ending `WahB` — in Google Cloud Console → Credentials → the *Stydra Web*
+client. Two secrets are live for one client and only one of them is in use; the
+spare is a second key that can leak and buys you nothing. That page is a
+credentials page, so I'm not permitted to open it, which is the right call.
+
+Nobody has completed the sign-in flow end to end. Worth doing once in a private
+window — you should land back on the dashboard, signed in.
 
 **URL Configuration was already correct** — Site URL `https://stydra.xyz`,
 redirect URLs `https://stydra.xyz/**` and `http://localhost:3000/**`.
@@ -928,17 +952,18 @@ Site URL instead, and the pack they came for sits unclaimed until it expires.
 
 ---
 
-## 8. Run `db/feedback.sql` — ➕ WORTH IT
+## Done — `db/feedback.sql` (applied 2026-08-06)
 
-Same place, same method: paste [db/feedback.sql](db/feedback.sql) into the
-Supabase SQL editor and Run. Idempotent.
+[db/feedback.sql](db/feedback.sql) was pasted into the Supabase SQL editor and
+run. Idempotent, so running it again costs nothing.
 
-The `feedback` table exists — /feedback has been writing to it — but there is
-no record anywhere in the repo of its columns or its row-level security, so
-there is no way to tell from here whether an insert from a signed-out visitor
-is actually allowed. If it isn't, the student sees "Couldn't send that" and you
-never learn that the report existed. This file states the insert policy
-explicitly and leaves an existing table's columns alone.
+The `feedback` table already existed — /feedback had been writing to it — but
+nothing in the repo recorded its columns or its row-level security, so there was
+no way to tell whether an insert from a signed-out visitor was actually allowed.
+If it hadn't been, the student would see "Couldn't send that" and you'd never
+learn the report existed. This file states the insert policy explicitly and
+leaves an existing table's columns alone, so that question is now answered in
+writing rather than by hoping.
 
 One thing it can't do for you: if the table already exists, `create table if
 not exists` skips it, so a missing `on delete set null` on `user_id` stays
@@ -948,7 +973,7 @@ a user who is gone.
 
 ---
 
-## 9. Run `db/one-row-per-key.sql` — ➕ OPTIONAL
+## Done — `db/one-row-per-key.sql` (applied 2026-08-06)
 
 Same idea as step 3, for the three other tables that store one row per key with
 nothing in the schema saying so: `exam_dates` (one date per user per pack),
@@ -988,7 +1013,7 @@ guesses about what you meant rather than records of it.
 
 ---
 
-## 10. Run `db/pack-card-count.sql` — ➕ NICE TO HAVE
+## Done — `db/pack-card-count.sql` (applied 2026-08-06)
 
 Four places in the app show a number of cards and nothing else: the dashboard's
 shared-pack list, `/knowledge`, the `/quiz` picker, and the leaderboard. Until
@@ -1036,7 +1061,7 @@ rather than `jsonb`, use `json_array_length` in that query instead.
 
 ---
 
-## 11. Run `db/api-usage-index.sql` — ➕ NICE TO HAVE
+## Done — `db/api-usage-index.sql` (applied 2026-08-06)
 
 Every request that spends money asks the same question before it starts: how
 many times has this account called this route, in the last minute and so far
@@ -1239,16 +1264,43 @@ call to Anthropic. Both names now live in one place,
   of a student's own material. This is the most expensive call the app makes and
   the only one that has to be.
 
-**`claude-sonnet-4-6` is a previous generation.** `claude-sonnet-5` is the current
-one, and pack quality is the thing students judge the product on — it is the
-first thing they see and the whole basis of "better than TurboLearn". Moving to it
-is now a one-word edit on line 60 of `lib/ai-error.ts`, and nothing else changes.
+**`claude-sonnet-4-6` is a previous generation.** `claude-sonnet-5` is the
+current one, and pack quality is what students judge the product on — it is the
+first thing they see and the whole basis of "better than TurboLearn". So the
+obvious move is to switch. I looked at what that actually takes, and it is worth
+writing down, because an earlier version of this section called it a one-word
+edit on line 60 and that was wrong.
 
-I left it alone because changing which model spends your money isn't a call I
-should make quietly. Two things worth knowing before you decide: it will cost more
-per pack, and it's the one route with a 120-second deadline already, so a slower
-model is the one place a timeout could start to matter. If you switch it, generate
-one pack from a long PDF and watch it finish.
+**It is not a one-word edit.** The generate route never passes a `thinking`
+setting. On 4.6 that means thinking is off. On Sonnet 5 an omitted `thinking`
+runs *adaptive* — the model decides — and `max_tokens` caps thinking and answer
+text **together**. That route streams flashcards under a fixed `max_tokens`
+budget, so on a long pack the thinking could eat the budget and the pack would
+stop mid-card. Keeping today's behaviour means sending
+`thinking: {type: "disabled"}` alongside the new model ID, not just the ID.
+
+**And it is not free, despite the price list.** Both models list at the same
+$3/$15 per million tokens, and Sonnet 5 is discounted to $2/$10 through
+**2026-08-31**. But Sonnet 5 counts tokens differently: the same text comes to
+roughly **30% more tokens**. So from 1 September, the same pack costs about 30%
+more to build. This whole branch was built under "don't spend anything extra",
+which is why I'm not making that change on your behalf.
+
+There's a smaller third thing: the per-language cost multipliers in
+[lib/i18n/content-language.ts](lib/i18n/content-language.ts) were measured
+against the old tokenizer, so they'd be right for the twelve Haiku routes and
+slightly low for this one.
+
+**My recommendation: stay on `claude-sonnet-4-6` for now.** It is a good model,
+packs built with it are what your landing page already claims, and the upgrade's
+bill lands right when you're trying to prove the product converts. Revisit it
+when you have paying students, where a 30% better pack is worth 30% more cost.
+
+If you'd rather switch, say so and it's about twenty minutes: the model ID, the
+`thinking: {type: "disabled"}` line, more `max_tokens` headroom, the four gates,
+and an update to `tests/ai-model.test.ts`. It's also the one route with a
+120-second deadline, so generate one pack from a long PDF afterwards and watch
+it finish.
 
 `tests/ai-model.test.ts` names `/api/generate` as the only route allowed on the
 strong model, so a future feature can't reach for it by being copied from the pack
