@@ -13,6 +13,7 @@ import {
   localeFromSearch,
   pageLanguage,
   translate,
+  urlWithoutLangParam,
   type Locale,
 } from "@/lib/i18n";
 
@@ -114,6 +115,21 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     // navigates away before the dictionary chunk finishes downloading.
     try {
       localStorage.setItem(STORAGE_KEY, l);
+    } catch {}
+
+    // And the link that brought them here has now been answered, so it has to
+    // stop asking. `?lang=` beats storage on every load, including the reload
+    // after this one — and the head script rewrites the stored value on its way
+    // past, so leaving the parameter in place doesn't just ignore this pick, it
+    // deletes it. Straight away, for the same reason as the line above: the
+    // choice has to survive a navigation that happens before the chunk lands.
+    //
+    // The existing history entry is replaced rather than added to, and its
+    // state is carried across rather than nulled — this is the same page, and
+    // the router keeps its own bookkeeping in there.
+    try {
+      const answered = urlWithoutLangParam(window.location.href);
+      if (answered) window.history.replaceState(window.history.state, "", answered);
     } catch {}
 
     (async () => {

@@ -124,6 +124,39 @@ export function localeFromParam(value: string | null | undefined): Locale | null
   return isLocale(base) ? base : null;
 }
 
+/**
+ * `href` with the `?lang=` dropped, or null if there wasn't one.
+ *
+ * The parameter wins over everything on every load — that is the point of it,
+ * and it is right for the first load. It is wrong for the second. A reader who
+ * arrives on `?lang=si` and then picks English from the selector has answered
+ * the link; leaving the parameter in the address bar means the next reload asks
+ * again and overrules them. Worse than ignored: the script above writes the
+ * link's answer back over their stored one on the way past, so the choice they
+ * made isn't merely lost, it's erased, and nothing on the screen says a choice
+ * was ever made. A phone set to English is the norm among people who read
+ * Sinhala — the audience these links are posted to is the audience most likely
+ * to want the other language.
+ *
+ * Null rather than the unchanged string when there is nothing to drop, so the
+ * caller can skip the history write entirely: replacing a URL with itself is a
+ * no-op worth not doing on a route a router is managing.
+ *
+ * Relative, because that is what `history.replaceState` should be given — the
+ * origin is not this function's to restate. Everything else survives: the path,
+ * the hash, and every other parameter, `?redirect=` on /auth included.
+ */
+export function urlWithoutLangParam(href: string): string | null {
+  try {
+    const url = new URL(href);
+    if (!url.searchParams.has(LANG_PARAM)) return null;
+    url.searchParams.delete(LANG_PARAM);
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
+}
+
 /** The locale a URL's query string asks for, or null. */
 export function localeFromSearch(search: string | null | undefined): Locale | null {
   if (!search) return null;

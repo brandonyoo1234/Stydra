@@ -36,10 +36,11 @@ import {
   localeFromParam,
   localeFromSearch,
   pageLanguage,
+  urlWithoutLangParam,
   type Locale,
 } from "../lib/i18n/config";
 import { preHydrationLanguageScript } from "../lib/i18n/pre-hydration";
-import { routesOnDisk, src, tag } from "./source-scan";
+import { block, routesOnDisk, src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -77,6 +78,78 @@ test("the parameter is read out of a real query string", () => {
   assert.equal(localeFromSearch("?lang="), null);
   assert.equal(localeFromSearch(""), null);
   assert.equal(localeFromSearch(null), null);
+});
+
+// ── Answering the link ─────────────────────────────────────────────────────
+
+test("a language that has been chosen removes the question from the URL", () => {
+  assert.equal(urlWithoutLangParam("https://stydra.xyz/?lang=si"), "/");
+  assert.equal(urlWithoutLangParam("https://stydra.xyz/try?lang=si"), "/try");
+  // Whatever the link happened to spell it as. localeFromParam takes all three.
+  assert.equal(urlWithoutLangParam("https://stydra.xyz/?lang=si-LK"), "/");
+  assert.equal(urlWithoutLangParam("https://stydra.xyz/?lang=SI"), "/");
+  // Including a value that names no language: it still overrules storage on
+  // the next load — with DEFAULT_LOCALE — so it still has to go.
+  assert.equal(urlWithoutLangParam("https://stydra.xyz/?lang=xx"), "/");
+  assert.equal(urlWithoutLangParam("https://stydra.xyz/?lang="), "/");
+});
+
+test("nothing else in the URL is thrown away with it", () => {
+  // The parameter arrives next to the ones that say where the visit came from,
+  // and /auth carries the trip back in `?redirect=`. Losing either of those to
+  // a language pick would be a worse bug than the one this fixes.
+  assert.equal(
+    urlWithoutLangParam("https://stydra.xyz/?utm_source=tiktok&lang=si&ref=bio"),
+    "/?utm_source=tiktok&ref=bio",
+  );
+  assert.equal(
+    urlWithoutLangParam("https://stydra.xyz/auth?redirect=%2Fupload&lang=si"),
+    "/auth?redirect=%2Fupload",
+  );
+  assert.equal(urlWithoutLangParam("https://stydra.xyz/pack/abc?lang=hi#cards"), "/pack/abc#cards");
+});
+
+test("a URL with no language in it is left alone entirely", () => {
+  // Null, not the same string back: the caller skips the history write on it,
+  // and every visit that didn't come through a link is this case.
+  for (const href of [
+    "https://stydra.xyz/",
+    "https://stydra.xyz/?utm_source=tiktok",
+    "https://stydra.xyz/quiz#3",
+    "not a url at all",
+    "",
+  ]) {
+    assert.equal(urlWithoutLangParam(href), null, href);
+  }
+});
+
+test("the picker answers the link instead of being overruled by it next reload", () => {
+  // The failure without this, in full: a reader follows `?lang=si`, decides
+  // they'd rather read English, picks it, and the page changes. Then they
+  // refresh — or the phone restores the tab, or they come back through their
+  // own history — and the parameter is still in the address bar, so it wins
+  // again, and the head script writes "si" over the "en" they chose. Their
+  // pick is gone, and it was gone the same way every time they tried.
+  const source = withoutComments(src("app/language-provider.tsx"));
+  const at = source.indexOf("const setLocale = useCallback(");
+  assert.ok(at > 0, "setLocale moved or was renamed; this guard now checks nothing");
+  const body = block(source, source.indexOf("{", at));
+
+  const bound = /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*urlWithoutLangParam\(/.exec(body);
+  assert.ok(bound, "choosing a language leaves ?lang= in the URL to overrule it on the next load");
+  const cleaned = bound[1];
+
+  const wrote = body.indexOf("replaceState(");
+  assert.ok(wrote > 0, "the cleaned URL is worked out and then never put in the address bar");
+  assert.match(
+    body.slice(wrote, body.indexOf(")", wrote) + 1),
+    new RegExp(`\\b${cleaned}\\b`),
+    "the address bar is rewritten with something other than the URL the parameter was taken out of",
+  );
+  assert.ok(
+    !/pushState\(/.test(body),
+    "a new history entry, so the reader's own Back button takes them to the language they just left",
+  );
 });
 
 // ── What language the page itself is in ────────────────────────────────────
