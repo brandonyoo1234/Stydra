@@ -1,59 +1,70 @@
--- One membership row per person per pack, enforced by the database.
--- Safe to run more than once (idempotent). Reversible: drop the index.
+-- One membership row per person per pack.
+-- Safe to run more than once (idempotent). Reversible: drop the constraint.
 --
--- The fourth table in the family db/one-row-per-key.sql covers, and the one it
--- missed. That file collapsed duplicates on exam_dates, study_sessions and
--- card_progress and called them "the three other tables that store one row per
--- key with nothing in the schema saying so". pack_members is a fourth, and
--- nothing in db/ has ever declared its key.
+-- READ THIS BEFORE ASSUMING IT ADDS ANYTHING
 --
--- WHAT DEPENDS ON THIS ALREADY
+-- On the live database it doesn't. pack_members was created in the Supabase
+-- dashboard with `unique (pack_id, user_id)` already on it, and that constraint
+-- — pack_members_pack_id_user_id_key — has been enforcing this the whole time.
 --
--- app/api/invite/[token]/route.ts joins a pack by inserting here, and treats
--- Postgres error 23505 — the unique violation — as "they were already in, which
--- is a success from here". That is the right way to write it. It just never
--- fires: with no unique index, the second insert succeeds and adds a row. The
--- route has been carrying a recovery path for a constraint that did not exist.
+-- The first version of this file did not know that, and created a *second*
+-- unique index on the same two columns. It enforced nothing the first one
+-- didn't and cost a B-tree write on every join. The `drop index` at the bottom
+-- removes it; that is the only statement here that changes this database.
 --
--- Four read sites compensate by hand, each de-duplicating on the way out:
--- toMemberList in lib/pack-members.ts, the `alreadyMember` list-read in the
--- invite route, and the `[...new Set(...)]` in app/dashboard/page.tsx and
--- app/profile/page.tsx. That is why nothing is visibly broken today, and also
--- why this is worth doing: four places each remembering to work around a rule
--- the schema could state once is the shape of a bug waiting for a fifth reader.
+-- WHY THE FILE STAYS, GIVEN THAT
 --
--- The nearest thing to live harm is the roster. toMemberList keeps whichever
--- duplicate PostgREST returned first and there is no ORDER BY on that read, so
--- an owner looking at a shared pack sees a join date picked at random from the
--- duplicates. After this file there is only one row to pick.
+-- Because nothing in db/ said the key existed, and db/ is where this repo
+-- writes down the schema it depends on. Absence read as absence: the 23505
+-- branch in app/api/invite/[token]/route.ts looked exactly like a recovery path
+-- for a constraint nobody had declared. It isn't. It fires, and it always has.
+-- Reading a table's DDL out of a dashboard is not something a test can do, so
+-- an undeclared key is a rule the app obeys and the repo can't check.
+--
+-- tests/db-unique-indexes.test.ts reads this file back against the app: right
+-- table, columns the app actually filters and writes. That is the part that was
+-- worth keeping.
+--
+-- WHAT DEPENDS ON IT
+--
+-- The join handler treats Postgres error 23505 as "they were already in the
+-- pack, which is a success from here", which is the right way to write it.
+--
+-- Four read sites also de-duplicate on the way out: toMemberList in
+-- lib/pack-members.ts, the `alreadyMember` list-read in the invite route, and
+-- the `[...new Set(...)]` in app/dashboard/page.tsx and app/profile/page.tsx.
+-- Those are belt-and-braces rather than the workarounds they looked like — the
+-- constraint means they can never have anything to do.
 
 begin;
 
--- 1. Collapse existing duplicates, keeping ONE row per (pack, member).
+-- 1. Declare the key, if this database is one that somehow lacks it — a fresh
+--    project stood up from db/ alone rather than from the dashboard. On the
+--    live database the constraint is already there and this does nothing.
 --
---    Keep the earliest join. created_at is what the owner's roster shows as
---    "joined", and the first row is the one that records when they actually
---    arrived; a later duplicate is a second click or a second tab, not a second
---    joining. A row with no date at all survives only if it is the only one —
---    `nulls last` puts it behind any row that can answer the question.
-with ranked as (
-  select ctid, row_number() over (
-      partition by pack_id, user_id
-      order by created_at asc nulls last, ctid
-    ) as rn
-  from pack_members
-)
-delete from pack_members m using ranked r where m.ctid = r.ctid and r.rn > 1;
+--    By name rather than by column list: the name is what the error message
+--    and every later `drop constraint` refer to, so two databases disagreeing
+--    about it is its own kind of drift.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.pack_members'::regclass
+      and conname = 'pack_members_pack_id_user_id_key'
+  ) then
+    alter table pack_members
+      add constraint pack_members_pack_id_user_id_key unique (pack_id, user_id);
+  end if;
+end $$;
 
--- 2. Make it impossible to get back into that state.
---    An index rather than a table constraint so the "if not exists" is honest
---    on a re-run; the 23505 the invite route catches is raised either way.
-create unique index if not exists pack_members_pack_user_key
-  on pack_members (pack_id, user_id);
+-- 2. Remove the duplicate index the first version of this file created.
+--    `if exists` so this is a no-op on a database that never ran that version.
+drop index if exists pack_members_pack_user_key;
 
 commit;
 
--- Check afterwards — this should return no rows:
+-- Check afterwards — this should return exactly one row, the constraint-backed
+-- index, and not a second one beside it:
 --
---   select pack_id, user_id, count(*) from pack_members
---     group by pack_id, user_id having count(*) > 1;
+--   select indexname from pg_indexes
+--     where tablename = 'pack_members' and indexdef like '%pack_id, user_id%';

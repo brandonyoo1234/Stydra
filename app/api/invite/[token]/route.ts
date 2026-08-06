@@ -198,11 +198,12 @@ export async function POST(
   // relying on wording Postgres is free to change, and every other kind of
   // failure that happened to mention it was swallowed as success.
   //
-  // The index that raises it is db/pack-members-unique.sql, and this branch
-  // predates it: for as long as pack_members had no key, a second join simply
-  // inserted a second row and this line never ran. Nothing looked wrong,
-  // because every read of that table de-duplicates by hand. Deleting the
-  // index puts the code back to relying on those four workarounds.
+  // What raises it is pack_members_pack_id_user_id_key — `unique (pack_id,
+  // user_id)`, put on the table when it was created and never written down
+  // anywhere in this repo, which is why db/pack-members-unique.sql now records
+  // it. Dropping that constraint doesn't break this line, it makes it dead:
+  // the second join succeeds, a duplicate row lands, and the only sign is the
+  // four read sites that de-duplicate by hand covering for it.
   if (error && error.code !== "23505") {
     console.error(`[invite] join failed for pack ${invite.packId}: ${error.message}`);
     return NextResponse.json({ error: "join_failed" }, { status: 500 });

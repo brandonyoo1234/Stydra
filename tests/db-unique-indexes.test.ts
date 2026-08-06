@@ -7,23 +7,27 @@
  * created fails by *not happening*: the duplicate row it was meant to prevent
  * gets written, and every read carries on returning something.
  *
- * `pack_members` is the case this file was written for. The join handler in
+ * `pack_members` is the case this file was written for, and it is worth being
+ * exact about which way it went. The join handler in
  * app/api/invite/[token]/route.ts has always caught Postgres error 23505 — the
  * unique violation — and treated it as "they were already in the pack, which is
- * a success from here". Correct code, and it never ran once: nothing in `db/`
- * declared a key on that table, so the second join inserted a second row and
- * returned no error at all. Four separate read sites were quietly compensating
- * for it by de-duplicating on the way out, which is why nothing looked wrong.
+ * a success from here". Nothing in `db/` declared a key on that table, which
+ * read as a recovery path for a constraint that could not fire. It wasn't: the
+ * table was created in the Supabase dashboard with `unique (pack_id, user_id)`
+ * on it and has had the key all along. The defect was that the repo had no
+ * record of it, and the first fix written from that reading added a *second*
+ * unique index on the same two columns — a write on every join, enforcing
+ * nothing the first one didn't.
  *
- * What can be checked from here has limits worth stating. This repo is not the
- * whole schema — most of these tables were created in the Supabase dashboard
- * long before `db/` existed, so "no unique index in `db/`" does not mean "no
- * unique index". A test asserting every table declares its key here would be
- * asserting against a partial view and failing on tables that are fine. So the
- * direction is the other one: for the indexes this repo *does* declare, check
- * they describe the app that exists — right table, columns the app actually
- * uses. An index on a table nobody reads, or on a column named slightly wrong,
- * is a migration that runs clean and enforces nothing.
+ * So the limit is the lesson, not a footnote to it. This repo is not the whole
+ * schema, and "no unique index in `db/`" does not mean "no unique index" — it
+ * means nobody can check. A test asserting every table declares its key here
+ * would be asserting against a partial view and failing on tables that are
+ * fine. The direction that works is the other one: for the rules this repo
+ * *does* declare, check they describe the app that exists — right table,
+ * columns the app actually uses. An index on a table nobody reads, or on a
+ * column named slightly wrong, is a migration that runs clean and enforces
+ * nothing.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -36,23 +40,44 @@ const DB = join(ROOT, "db");
 
 type Index = { file: string; name: string; table: string; columns: string[] };
 
-/** Every `create unique index` in `db/`, as the thing it actually constrains. */
+/**
+ * Every uniqueness rule `db/` declares, as the thing it actually constrains.
+ *
+ * Two spellings, because SQL has two and they are not interchangeable. A
+ * standalone `create unique index` enforces the rule; `alter table … add
+ * constraint … unique` enforces the same rule *and* gives it a name the
+ * database will hand back in an error and accept in a later `drop constraint`.
+ * Where a table was created outside this repo with its key already on it, the
+ * constraint form is the only one that can be written down here without adding
+ * a second, redundant index beside the first — which is a mistake this file's
+ * own history contains.
+ */
 function uniqueIndexes(): Index[] {
   const out: Index[] = [];
+  // `\s+` rather than a space throughout: these are written across two lines as
+  // often as one, and a pattern that only matches the one-line form would find
+  // nothing in exactly the file that most needs reading.
+  const FORMS = [
+    // create unique index [if not exists] <name> on <table> (<columns>)
+    { re: /create\s+unique\s+index\s+(?:if\s+not\s+exists\s+)?(\w+)\s+on\s+(\w+)\s*\(([^)]*)\)/gi,
+      at: { name: 1, table: 2, columns: 3 } },
+    // alter table <table> add constraint <name> unique (<columns>)
+    { re: /alter\s+table\s+(?:only\s+)?(\w+)\s+add\s+constraint\s+(\w+)\s+unique\s*\(([^)]*)\)/gi,
+      at: { table: 1, name: 2, columns: 3 } },
+  ];
+
   for (const file of readdirSync(DB).filter((f) => f.endsWith(".sql"))) {
     const sql = readFileSync(join(DB, file), "utf8");
-    // `\s+` rather than a space: these are written across two lines as often as
-    // one, and a pattern that only matches the one-line form would find nothing
-    // in exactly the file that most needs reading.
-    const re = /create\s+unique\s+index\s+(?:if\s+not\s+exists\s+)?(\w+)\s+on\s+(\w+)\s*\(([^)]*)\)/gi;
-    for (const m of sql.matchAll(re)) {
-      const columns = m[3]
-        .split(",")
-        // `order by`-style modifiers are legal inside an index and carry no
-        // column name: `(next_review asc nulls last)` is one column, not four.
-        .map((c) => c.trim().split(/\s+/)[0])
-        .filter(Boolean);
-      out.push({ file, name: m[1], table: m[2], columns });
+    for (const { re, at } of FORMS) {
+      for (const m of sql.matchAll(re)) {
+        const columns = m[at.columns]
+          .split(",")
+          // `order by`-style modifiers are legal inside an index and carry no
+          // column name: `(next_review asc nulls last)` is one column, not four.
+          .map((c) => c.trim().split(/\s+/)[0])
+          .filter(Boolean);
+        out.push({ file, name: m[at.name], table: m[at.table], columns });
+      }
     }
   }
   return out;
@@ -128,11 +153,16 @@ test("the index scan is still finding the indexes", () => {
 test("the tables the app de-duplicates by hand are the ones with a key", () => {
   // The narrow version of the thing this file exists for, aimed at the one
   // table it caught. `pack_members` is keyed by the pair the invite route
-  // inserts and the roster reads; if that index is dropped or renamed away, the
-  // 23505 branch in the join handler goes back to being unreachable and the
-  // only sign is a membership list that de-duplicates rows nobody expected.
+  // inserts and the roster reads; if that key is dropped or renamed away, the
+  // 23505 branch in the join handler goes dead and the only sign is a
+  // membership list that de-duplicates rows nobody expected.
+  //
+  // Exactly one, not at least one, and that is the half this test learned the
+  // hard way: `db/` briefly declared the same pair twice, once as a constraint
+  // and once as an index beside it. Two rules that agree are not twice the
+  // safety, they are one rule and one write on every join.
   const members = uniqueIndexes().filter((i) => i.table === "pack_members");
-  assert.equal(members.length, 1, "pack_members should have exactly one unique index in db/");
+  assert.equal(members.length, 1, "pack_members should be keyed once in db/, not zero or twice");
   assert.deepEqual(
     [...members[0].columns].sort(),
     ["pack_id", "user_id"],

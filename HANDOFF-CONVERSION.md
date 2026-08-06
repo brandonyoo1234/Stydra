@@ -18,7 +18,7 @@ build` compiling all 55 static pages.
 
 | # | What | Why now |
 | --- | --- | --- |
-| **1** | Run [db/pack-members-unique.sql](db/pack-members-unique.sql) in the Supabase SQL editor | 🔒 Nothing stops the same person being added to a pack twice. Nothing is broken today because four separate reads each throw duplicates away by hand — but the join handler carries a recovery path for a constraint that doesn't exist, so the workarounds are load-bearing and none of them says so |
+| **1** | Re-run [db/pack-members-unique.sql](db/pack-members-unique.sql) in the Supabase SQL editor | 🧹 Cleanup, not a fix. An earlier version of that file added a unique index on `pack_members (pack_id, user_id)` — which the table already had, from a constraint put on it when it was created. The rewritten file drops the duplicate. Nothing is at risk either way; a second identical index just costs a write on every join |
 
 Step 1's instructions are under [one row per member](#pack-members-unique) —
 open the Supabase SQL editor, paste the file, press Run. Everything else on this list is done,
@@ -661,39 +661,47 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 Open the Supabase SQL editor, paste
 [db/pack-members-unique.sql](db/pack-members-unique.sql), press Run. Same as the
-eight before it: idempotent, wrapped in a transaction, reversible by dropping
-the index. It should report success and change nothing you can see.
+eight before it: idempotent and wrapped in a transaction. It should report
+success and change nothing you can see.
 
-**What it fixes.** Nothing in the database says a person can only be in a pack
-once. `pack_members` is the fourth table in the family
-[db/one-row-per-key.sql](db/one-row-per-key.sql) already sorted out — exam
-dates, study days, card progress — and it was the one that file missed.
+**Read the correction first, because the file changed under you.** The version
+you already ran was written from a wrong reading, and this one undoes part of it.
 
-**Why nothing looks broken.** Because four different places are each working
-around it. The roster builder, the invite page's "you're already in this pack"
-check, the dashboard and the profile page all throw duplicate rows away as they
-read. That is four separate people-proof workarounds for a rule the schema could
-state once, and the fifth person to read that table is the one who doesn't know
-to add a fifth.
+The claim was that nothing in the database stopped a person being added to a
+pack twice. That was false. `pack_members` was created in the Supabase dashboard
+with `unique (pack_id, user_id)` on it, and that constraint —
+`pack_members_pack_id_user_id_key` — has been enforcing one row per member the
+whole time. The reason it looked missing is that `db/` had no record of it: the
+table's original definition lives in the dashboard, not in this repo, and a key
+that isn't written down anywhere is one nothing can check.
 
-**The part that is actually wrong today.** The join handler
+So the first version of this file added a *second* unique index on the same two
+columns. It enforces nothing the first one didn't, and every join now writes two
+identical B-trees instead of one. Small, but pure waste. **The rewritten file
+drops it** — that `drop index` is the only statement in it that changes this
+database.
+
+**What was right about the original reading, and stays.** The join handler
 ([app/api/invite/[token]/route.ts](app/api/invite/[token]/route.ts)) catches the
-database's "that already exists" error and correctly treats it as *they were
-already in the pack, fine*. That error can never happen, because the rule it
-refers to was never created. So the code has a recovery path that has never once
-run, and a second join just adds a second row instead.
+database's "that already exists" error and treats it as *they were already in
+the pack, fine*. That branch is correct and it does fire — it always has. And
+four places still de-duplicate `pack_members` rows as they read them: the roster
+builder, the invite page's already-a-member check, the dashboard and the profile
+page. Given the constraint, none of them can ever have anything to do. They are
+belt-and-braces, not the load-bearing workarounds they were described as.
 
-The nearest thing to a visible symptom: the roster shows a *joined* date picked
-at random from the duplicate rows, so a shared pack can show the wrong day
-against a classmate's name.
+**What the file is for now.** Writing the key down where the repo can see it. It
+declares the constraint only if a database somehow lacks it — a fresh project
+stood up from `db/` alone — and does nothing on this one.
+`tests/db-unique-indexes.test.ts` reads it back against the app, so a key on the
+wrong table or the wrong column fails in the suite rather than in six months.
 
-**Data it touches:** duplicates are collapsed to one row, keeping the earliest
-join — the date the roster is trying to show. If there are none, it deletes
-nothing. The check to run afterwards is at the bottom of the file.
+**How to confirm afterwards.** This should come back with one row, not two:
 
-`tests/db-unique-indexes.test.ts` now reads every unique index in `db/` back
-against the app, so an index on the wrong table or the wrong column fails in the
-suite rather than in six months.
+```
+select indexname from pg_indexes
+  where tablename = 'pack_members' and indexdef like '%pack_id, user_id%';
+```
 
 ---
 
