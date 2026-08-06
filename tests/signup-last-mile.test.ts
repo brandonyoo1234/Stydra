@@ -29,6 +29,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { withoutComments } from "./strip-comments";
+import { closeParen } from "./source-scan";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -128,6 +129,79 @@ test("the claim still cannot run twice", () => {
   // inserts a row.
   const body = claimBody();
   assert.match(body, /if \(claiming\.current\) return;\s*claiming\.current = true;/);
+});
+
+// ── The fallback that must not take the retry away ─────────────────────────
+
+/** The `if (…)` the four-second fallback navigates behind, and what it reads. */
+function fallbackGuard(): string {
+  const code = withoutComments(claim);
+  const at = code.indexOf("setTimeout(");
+  assert.ok(at > 0, "the fallback for a visitor with no session is gone");
+  const body = code.slice(at, closeParen(code, code.indexOf("(", at)));
+  const guard = /if\s*\(\s*!\s*([A-Za-z_$][\w$]*)\.current\s*\)/.exec(body);
+  assert.ok(
+    guard,
+    "the fallback sends the visitor to sign in without asking whether one turned " +
+    `up:\n${body.slice(0, 200)}`,
+  );
+  return guard[1];
+}
+
+test("a claim that failed is not sent off to sign in four seconds later", () => {
+  // The fallback exists for a visitor with no session, and it has to keep
+  // meaning that. Guarded on `claiming` it meant something else: that ref comes
+  // back down on a failed insert, deliberately, so the retry button can run —
+  // so a failure inside four seconds read as "nobody is here" and replaced the
+  // retry with /auth, which sees the session it was told didn't exist and
+  // replaces straight back. Four seconds a lap, on the first screen of a new
+  // account, for as long as the insert kept failing.
+  const code = withoutComments(claim);
+  const latch = fallbackGuard();
+  assert.doesNotMatch(
+    code, new RegExp(`\\b${latch}\\.current\\s*=\\s*false`),
+    `the fallback reads ${latch}, which something lowers again — so a visitor ` +
+    `who did turn up can still be sent away as one who didn't`,
+  );
+  assert.match(
+    code, new RegExp(`\\b${latch}\\.current\\s*=\\s*true`),
+    `nothing ever raises ${latch}, so every visitor is sent to sign in`,
+  );
+});
+
+test("every way of putting the error screen up leaves the retry able to run", () => {
+  // The other side of the rule above, and what stops it being satisfied by a
+  // screen with no retry left to protect. Derived from the failures rather than
+  // counted: an exit added later is covered by being an exit. There are two —
+  // PostgREST answering with an error, and the connection dropping mid-insert —
+  // and the second was once the only one that couldn't be retried.
+  const body = withoutComments(claimBody());
+  const exits = [...body.matchAll(/setFailed\(true\);/g)];
+  assert.ok(exits.length >= 2, `expected the failure exits, found ${exits.length}`);
+  for (const exit of exits) {
+    const until = body.indexOf("return", exit.index);
+    assert.ok(until > 0, "a failure exit that doesn't return carries on to the navigation");
+    assert.match(
+      body.slice(exit.index, until),
+      /claiming\.current = false;/,
+      "this failure puts the error screen up with the claim still latched shut, so " +
+      "its retry button does nothing and the only way on abandons the pack",
+    );
+  }
+});
+
+test("turning up is recorded before anything can decide nobody did", () => {
+  const body = withoutComments(claimBody());
+  const latch = fallbackGuard();
+  const raised = body.indexOf(`${latch}.current = true`);
+  assert.ok(raised > 0, `nothing raises ${latch} where the session actually arrives`);
+  // Ahead of the early return, because a second auth event during the OAuth
+  // exchange turns back there and it is still someone turning up.
+  assert.ok(
+    raised < body.indexOf("return"),
+    `${latch} is raised after a path that can return first, so an OAuth exchange ` +
+    `that fires twice can still be read as nobody arriving`,
+  );
 });
 
 // ── What the screen says while it works ────────────────────────────────────

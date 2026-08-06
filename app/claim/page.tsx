@@ -49,6 +49,19 @@ export default function ClaimPage() {
   // Claiming inserts a row, so it must never run twice (auth events can fire
   // more than once during the OAuth exchange).
   const claiming = useRef(false);
+  // Whether anyone turned up at all, which is the only question the four-second
+  // fallback below is entitled to ask. It used to ask `claiming`, and those are
+  // not the same question: `claiming` comes back down on a failed insert, on
+  // purpose, so the retry button can work. So a failure inside four seconds —
+  // an offline phone, a policy refusal, anything fast — read as "nobody is
+  // here", and a student who was signed in got sent to sign in: the retry
+  // wiped off the screen, and /auth seeing their session and replacing straight
+  // back to here. Round and round, four seconds a lap, for as long as the
+  // insert kept failing, on the first screen of a brand-new account.
+  //
+  // It only ever goes up. That is what makes it answerable later, which is when
+  // the fallback asks.
+  const arrived = useRef(false);
   // Kept so the retry button knows whose account to save into without waiting
   // on another session read.
   const claimedBy = useRef<{ id: string; created: string } | null>(null);
@@ -59,6 +72,9 @@ export default function ClaimPage() {
     // rather than being looked up, because the retry button below has to ask
     // the same question about the same person.
     async (userId: string, accountCreated: string) => {
+      // Before the guard below, not after: a second auth event during the OAuth
+      // exchange turns back here, and it is still someone turning up.
+      arrived.current = true;
       if (claiming.current) return;
       claiming.current = true;
       claimedBy.current = { id: userId, created: accountCreated };
@@ -153,9 +169,11 @@ export default function ClaimPage() {
       if (session?.user) void claim(session.user.id, session.user.created_at);
     });
 
-    // If no session materialises, the visitor needs to sign in first.
+    // If no session materialises, the visitor needs to sign in first. Only
+    // that: a session that turned up and then couldn't save is a different
+    // screen, with a retry on it, and this must not take it away.
     const timeout = setTimeout(() => {
-      if (!claiming.current) router.replace("/auth?redirect=/claim");
+      if (!arrived.current) router.replace("/auth?redirect=/claim");
     }, 4000);
 
     return () => {
