@@ -15,7 +15,7 @@ import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline"
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
-import { speak as speakText, stopSpeaking, loadVoices } from "@/lib/speech";
+import { speak as speakText, stopSpeaking, loadVoices, canResume } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
 import { readProfile } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
@@ -294,9 +294,16 @@ export default function PodcastPage() {
     }
   }
 
+  // ▶ means one of two things and has to tell them apart: pick the narration
+  // back up, or start it. `paused` alone can't — see canResume. Read alone it
+  // stayed true after ⏸ then ⏹, so every ▶ for the rest of the visit resumed an
+  // empty queue and the recap could not be played again — on the one screen
+  // where getting it back costs the student a podcast off their monthly
+  // allowance, and where ↩ Restart, being a stop followed by a play, was dead
+  // for the same reason.
   function playScript() {
     if (typeof window === "undefined" || !window.speechSynthesis) return;
-    if (window.speechSynthesis.paused) {
+    if (canResume(window.speechSynthesis)) {
       window.speechSynthesis.resume();
       setPlaying(true);
     } else if (script) {

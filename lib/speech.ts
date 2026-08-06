@@ -307,3 +307,36 @@ export function stopSpeaking(): void {
   generation++;
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 }
+
+/**
+ * Whether there is a paused narration to pick back up.
+ *
+ * A ▶ button has to tell "carry on" from "start", and `paused` on its own
+ * cannot: it is a property of the document's single synthesiser rather than of
+ * anything being said, and emptying the queue does not clear it. Measured in
+ * Chrome, one utterance, one tab:
+ *
+ *     speaking  paused
+ *      true     false    speaking
+ *      true     true     after pause()
+ *      false    true     after cancel()   ← nothing left, still "paused"
+ *      false    true     after resume()   ← and resume() will not clear it
+ *
+ * So pause-then-stop latches the flag for the life of the document, and a ▶
+ * that reads it alone calls `resume()` on an empty queue for every press after
+ * that — resuming silence, and never reaching the `speak()` that would have
+ * worked. Only a fresh `speak()` clears the flag, and that is the branch the
+ * flag was keeping it out of.
+ *
+ * `speaking` is the difference: it is true for a paused utterance that is still
+ * there, false once the queue has been emptied. Both, therefore, and in that
+ * order — row 2 is the only row this returns true for.
+ *
+ * Takes the synthesiser rather than reading `window`, so the decision can be
+ * checked without a browser, and returns false for the engines that have none.
+ */
+export function canResume(
+  synth: Pick<SpeechSynthesis, "paused" | "speaking"> | null | undefined,
+): boolean {
+  return !!synth && synth.paused && synth.speaking;
+}
