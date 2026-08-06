@@ -21,13 +21,16 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import {
   apiRoutes, block, blockEnd, closeParen, pastString, routesOnDisk,
   skipString, sources, src, tablesNamed, tag, tagEnd, typeArgsEnd,
 } from "./source-scan";
+// The module as a whole, for the one test that asks what is in it rather than
+// using a named part of it.
+import * as scan from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -149,6 +152,145 @@ test("the walkers are given source with the comments already gone", () => {
   assert.equal(block(withoutComments(s), s.indexOf("{")).at(-1), "}");
   assert.equal(block(s, s.indexOf("{")).at(-1), ";",
     "an unbalanced apostrophe stopped mattering; the note above can go");
+});
+
+/** The walkers whose first argument is source they will read as code. */
+const WALKERS = /\b(block|blockEnd|tag|tagEnd|closeParen|typeArgsEnd)\(\s*([A-Za-z_$][\w$]*)\s*,/g;
+/**
+ * The two walkers a comment can't mislead, and why they are the exception.
+ *
+ * Both are handed a position the caller has already decided holds a quote, and
+ * read from there — so a caller that finds its own quotes is a caller that has
+ * already dealt with comments its own way. tests/api-error-codes and
+ * tests/server-number-vars both do exactly that: they walk raw source, take
+ * `//` and comment blocks out as they go, and reach for `pastString` only once
+ * they are standing on a literal. Asking those two to strip first would be
+ * asking them to skip the thing they exist to find.
+ */
+const ON_A_QUOTE = new Set(["skipString", "pastString"]);
+/** Reads that hand back a file exactly as it sits on disk, comments and all. */
+const RAW = /\bsrc\s*\(|\breadFileSync\s*\(|\bsources\s*\(\)|\bapiRoutes\s*\(\)/;
+/** The two spellings of taking them out — one for this language, one for CSS. */
+const STRIPPED = /withoutComments\s*\(|withoutCssComments\s*\(/;
+
+/**
+ * Where a name in a test file got its text, as the expressions it was bound from.
+ *
+ * Both spellings that matter here: `const code = …`, and the destructuring
+ * `for (const [rel, raw] of sources())` that half the guards in this suite
+ * start with. A name bound twice keeps both, because which one reaches a given
+ * call is exactly the question.
+ */
+function bindings(code: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const add = (name: string, from: string) => out.set(name, [...(out.get(name) ?? []), from]);
+  for (const m of code.matchAll(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([^\n;]*)/g)) add(m[1], m[2]);
+  for (const m of code.matchAll(/\bfor\s*\(\s*const\s*\[[^\]]*?,\s*([A-Za-z_$][\w$]*)\s*\]\s*of\s*([^\n)]*)/g)) {
+    add(m[1], m[2]);
+  }
+  return out;
+}
+
+/**
+ * Every walker call in `code` whose source argument still has its comments,
+ * as `line: walker(name, …)`.
+ *
+ * Read per enclosing `test(` rather than per file, because `const route =
+ * src(ROUTE)` in one test and a stripped `route` in another are two different
+ * names as far as this question goes, and treating them as one lets either hide
+ * the other. A name this can't resolve — a parameter, a slice of an earlier
+ * walker's result, a fixture written out inline — is left alone: the claim is
+ * "this one is definitely raw", not "this one is definitely fine".
+ *
+ * Takes source rather than a path so the fixtures below can hold the shapes it
+ * has to tell apart. A resolver that answered "nothing is raw" to everything
+ * would satisfy the sweep over a clean tree in silence, which is the failure
+ * this whole file is about.
+ */
+function rawWalkerCalls(code: string): string[] {
+  const fileScope = bindings(code);
+  const out: string[] = [];
+
+  for (const m of code.matchAll(WALKERS)) {
+    const openedAt = code.lastIndexOf("test(", m.index);
+    const enclosing = openedAt < 0 ? fileScope : bindings(block(code, code.indexOf("{", openedAt)));
+    const seen = new Set<string>();
+
+    const isRaw = (name: string): boolean => {
+      if (seen.has(name)) return false;
+      seen.add(name);
+      const from = enclosing.get(name) ?? fileScope.get(name);
+      if (!from) return false;
+      // Stripped anywhere in the chain wins: the question is whether the text
+      // reaching the walker still has comments, and one pass is enough.
+      if (from.some((f) => STRIPPED.test(f))) return false;
+      if (from.some((f) => RAW.test(f))) return true;
+      return from.some((f) => [...f.matchAll(/\b([A-Za-z_$][\w$]*)\b/g)].some((n) => isRaw(n[1])));
+    };
+
+    if (isRaw(m[2])) out.push(`${code.slice(0, m.index).split("\n").length}: ${m[1]}(${m[2]}, …)`);
+  }
+  return out;
+}
+
+test("the list of walkers is every walker there is", () => {
+  // Otherwise the sweep below narrows by omission: a walker left out of that
+  // pattern is a walker nothing checks the callers of, and the sweep goes on
+  // reporting an empty list either way. Read off the module rather than written
+  // down twice — a walker takes `source` first, and that is what makes it one.
+  const walking = Object.entries(scan)
+    .filter(([, v]) => typeof v === "function" && /^\(?source\s*[,)]/.test(v.toString().split("(")[1] ?? ""))
+    .map(([name]) => name)
+    .sort();
+  assert.ok(walking.length >= 8, `only ${walking.length} walkers found — the signature read stopped reading`);
+
+  const probe = new RegExp(WALKERS.source); // the pattern itself, asked about one name at a time
+  const missing = walking.filter((name) => !ON_A_QUOTE.has(name) && !probe.test(`${name}(source, 0)`));
+  assert.deepEqual(missing, [], "these read source as code and nothing checks what they are handed");
+  const spurious = [...ON_A_QUOTE].filter((name) => !walking.includes(name));
+  assert.deepEqual(spurious, [], "the exception names a walker that no longer exists");
+});
+
+test("a raw read reaching a walker is recognised, and a stripped one isn't", () => {
+  // The positive half, on fixtures, because the sweep below is a "nothing is
+  // wrong" assertion and an empty answer satisfies it whether the resolver read
+  // the suite or nothing at all.
+  const call = (bind: string) => `test("x", () => {\n  ${bind}\n  block(s, 0);\n});`;
+  assert.deepEqual(rawWalkerCalls(call('const s = src("app/page.tsx");')).length, 1);
+  assert.deepEqual(rawWalkerCalls(call('const s = withoutComments(src("app/page.tsx"));')), []);
+  // Through a name, which is how most of the suite reaches a walker: the read
+  // and the call are rarely the same line.
+  assert.deepEqual(
+    rawWalkerCalls(`test("x", () => {\n  const raw = src("app/page.tsx");\n  const s = raw;\n  block(s, 0);\n});`).length,
+    1,
+  );
+  // And the scoping, which is the part a file-wide read gets wrong: one test
+  // stripping is not the other test stripping.
+  assert.deepEqual(
+    rawWalkerCalls(
+      `test("a", () => {\n  const s = withoutComments(src("app/page.tsx"));\n});\n` +
+      `test("b", () => {\n  const s = src("app/page.tsx");\n  block(s, 0);\n});`,
+    ).length,
+    1,
+  );
+});
+
+test("no guard hands the walkers a file with its comments still in it", () => {
+  // The rule the test above only describes, over the suite that has to follow
+  // it. The walkers say comments are the caller's problem; this is the caller,
+  // 57 files of it, and two of them had quietly stopped stripping. Neither
+  // failed. Both read the region they were pointed at by luck — nothing above
+  // the anchor happened to hold a lone apostrophe that day — and the day one
+  // does, the guard reads somewhere else and goes on passing. One of the two
+  // was the account-deletion guard, where reading somewhere else means nothing
+  // notices a deletion that stopped logging its failures.
+  const offenders: string[] = [];
+  for (const name of readdirSync(join(ROOT, "tests")).filter((f) => f.endsWith(".ts"))) {
+    if (name === "source-scan.test.ts") continue; // the fixtures here are raw on purpose
+    const found = rawWalkerCalls(withoutComments(src(`tests/${name}`)));
+    offenders.push(...found.map((f) => `tests/${name}:${f}`));
+  }
+  assert.deepEqual(offenders, [], "these read a region the walker measured through a comment");
 });
 
 // ── tagEnd / tag: where a JSX tag actually ends ────────────────────────────

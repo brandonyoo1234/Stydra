@@ -394,7 +394,10 @@ test("the chrome inherits the reader's language and the page overrides it", () =
     "nothing carries the reader's language for the chrome to inherit",
   );
 
-  const wrapper = src("app/loading-wrapper.tsx");
+  // Comments out before `tag` reads it: an apostrophe in prose opens a string
+  // literal as far as that walker is concerned, and `lastIndexOf("<", …)` can
+  // land on a `<` in a comment just as easily as on the element.
+  const wrapper = withoutComments(src("app/loading-wrapper.tsx"));
   const mainAt = wrapper.indexOf("className={`main-content");
   assert.ok(mainAt > 0, "the element holding the page moved; this guard now checks nothing");
   assert.match(

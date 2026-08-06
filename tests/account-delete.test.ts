@@ -34,6 +34,7 @@ import {
 import { eitherSide } from "../lib/friendship";
 import { PACK_CHILD_TABLES } from "../lib/pack-delete";
 import { block, src, tablesNamed } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const ROUTE = "app/api/delete-account/route.ts";
 const UID = "11111111-2222-3333-4444-555555555555";
@@ -316,7 +317,11 @@ test("no uid means no sweep at all", async () => {
 });
 
 test("the route logs both halves of the sweep and keeps going", async () => {
-  const route = src(ROUTE);
+  // Comments out, because the next few lines hand this to `block`. An
+  // apostrophe in English prose is a quote to that walker — one `// the user's
+  // row` above the sweep and the region it hands back starts somewhere else,
+  // while this test goes on passing against whatever happens to be there.
+  const route = withoutComments(src(ROUTE));
   assert.match(route, /sweepAvatars\(admin\.storage\.from\("avatars"\), uid\)/, "the route sweeps its own way again");
   // Each half has to be tested and logged. Matching the name alone is not enough:
   // `if (false && sweep.listError)` contains it, and so does a line that only
