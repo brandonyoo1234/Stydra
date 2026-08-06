@@ -197,6 +197,12 @@ export async function POST(
   // success from here. Matching the word "duplicate" in the message meant
   // relying on wording Postgres is free to change, and every other kind of
   // failure that happened to mention it was swallowed as success.
+  //
+  // The index that raises it is db/pack-members-unique.sql, and this branch
+  // predates it: for as long as pack_members had no key, a second join simply
+  // inserted a second row and this line never ran. Nothing looked wrong,
+  // because every read of that table de-duplicates by hand. Deleting the
+  // index puts the code back to relying on those four workarounds.
   if (error && error.code !== "23505") {
     console.error(`[invite] join failed for pack ${invite.packId}: ${error.message}`);
     return NextResponse.json({ error: "join_failed" }, { status: 500 });

@@ -18,10 +18,10 @@ build` compiling all 55 static pages.
 
 | # | What | Why now |
 | --- | --- | --- |
-| **1** | Delete the unused older Google OAuth client secret (`****WahB`) | 🔑 Two secrets are live for one client and only one is in use. The spare is a second key that can leak and buys nothing, and Google allows at most two — so until it goes, there is no room to mint a replacement if the working one ever has to be rotated |
+| **1** | Run [db/pack-members-unique.sql](db/pack-members-unique.sql) in the Supabase SQL editor | 🔒 Nothing stops the same person being added to a pack twice. Nothing is broken today because four separate reads each throw duplicates away by hand — but the join handler carries a recovery path for a constraint that doesn't exist, so the workarounds are load-bearing and none of them says so |
 
-Step 1's instructions are under [Google sign-in](#google-signin), in the place
-the sign-in work has always been written up. Everything else on this list is done,
+Step 1's instructions are under [one row per member](#pack-members-unique) —
+open the Supabase SQL editor, paste the file, press Run. Everything else on this list is done,
 and the rest of the file is the record of it: what each migration was for, what
 it changed, and how it was checked. Kept rather than deleted, because "why is
 there a `plan_subscription_id` column" is a question somebody asks in six
@@ -655,6 +655,48 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 ---
 
+<a id="pack-members-unique"></a>
+
+## 1. `db/pack-members-unique.sql` — one row per member
+
+Open the Supabase SQL editor, paste
+[db/pack-members-unique.sql](db/pack-members-unique.sql), press Run. Same as the
+eight before it: idempotent, wrapped in a transaction, reversible by dropping
+the index. It should report success and change nothing you can see.
+
+**What it fixes.** Nothing in the database says a person can only be in a pack
+once. `pack_members` is the fourth table in the family
+[db/one-row-per-key.sql](db/one-row-per-key.sql) already sorted out — exam
+dates, study days, card progress — and it was the one that file missed.
+
+**Why nothing looks broken.** Because four different places are each working
+around it. The roster builder, the invite page's "you're already in this pack"
+check, the dashboard and the profile page all throw duplicate rows away as they
+read. That is four separate people-proof workarounds for a rule the schema could
+state once, and the fifth person to read that table is the one who doesn't know
+to add a fifth.
+
+**The part that is actually wrong today.** The join handler
+([app/api/invite/[token]/route.ts](app/api/invite/[token]/route.ts)) catches the
+database's "that already exists" error and correctly treats it as *they were
+already in the pack, fine*. That error can never happen, because the rule it
+refers to was never created. So the code has a recovery path that has never once
+run, and a second join just adds a second row instead.
+
+The nearest thing to a visible symptom: the roster shows a *joined* date picked
+at random from the duplicate rows, so a shared pack can show the wrong day
+against a classmate's name.
+
+**Data it touches:** duplicates are collapsed to one row, keeping the earliest
+join — the date the roster is trying to show. If there are none, it deletes
+nothing. The check to run afterwards is at the bottom of the file.
+
+`tests/db-unique-indexes.test.ts` now reads every unique index in `db/` back
+against the app, so an index on the wrong table or the wrong column fails in the
+suite rather than in six months.
+
+---
+
 <a id="then-deploy"></a>
 
 ## Done — the deploy (2026-08-06)
@@ -913,7 +955,7 @@ missing, falls back to the watermark alone, and logs a line naming this file.
 
 <a id="google-signin"></a>
 
-## 1. Google sign-in — ✅ LIVE, one secret left to delete
+## Done — Google sign-in (✅ LIVE, spare secret deleted 2026-08-06)
 
 You enabled 2-Step Verification, created the OAuth client, and put the real
 client ID and secret into the Supabase Google provider. The secret was moved by
@@ -932,11 +974,12 @@ OAuth client landed in the `followupai` GCP project instead, sign-in would still
 have worked, but every student would have seen another product's name at the
 moment they were deciding whether to trust yours.
 
-**One thing left, and it's yours:** delete the older, unused client secret — the
-one ending `WahB` — in Google Cloud Console → Credentials → the *Stydra Web*
-client. Two secrets are live for one client and only one of them is in use; the
-spare is a second key that can leak and buys you nothing. That page is a
-credentials page, so I'm not permitted to open it, which is the right call.
+**The spare client secret is gone.** The one ending `WahB` was deleted on
+2026-08-06, leaving one live secret for the *Stydra Web* client — the one
+actually in use. Two secrets for one client meant a second key that could leak
+and bought nothing, and Google allows at most two, so the spare was also
+occupying the slot a rotation would need. If sign-in ever has to be rotated,
+there is now room to mint the replacement before revoking the old one.
 
 Nobody has completed the sign-in flow end to end. Worth doing once in a private
 window — you should land back on the dashboard, signed in.
