@@ -77,6 +77,7 @@ const ja: Dictionary = {
     askAnything: "何でも聞いてください...",
     stopListening: "聞き取りを停止",
     speakQuestion: "質問を話す",
+    micNotSupported: "音声入力には Chrome または Edge が必要です",
     collapse: "チューターを折りたたむ",
     expand: "チューターを開く",
     failed: "チューターに接続できませんでした。通信状況を確認してもう一度質問してください。",

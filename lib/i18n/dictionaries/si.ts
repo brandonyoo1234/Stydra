@@ -83,6 +83,7 @@ const si: Dictionary = {
     askAnything: "ඕනෑම දෙයක් අහන්න...",
     stopListening: "සවන් දීම නවත්වන්න",
     speakQuestion: "ඔබේ ප්‍රශ්නය කථා කරන්න",
+    micNotSupported: "හඬ ආදානයට Chrome හෝ Edge අවශ්‍යයි",
     collapse: "උපදේශකයා හකුළන්න",
     expand: "උපදේශකයා දිග හරින්න",
     failed: "උපදේශකයා වෙත සම්බන්ධ වීමේදී දෝෂයක් ඇති විය. ඔබේ සම්බන්ධතාව පරීක්ෂා කර නැවත අසන්න.",

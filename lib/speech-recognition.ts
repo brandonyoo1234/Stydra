@@ -1,3 +1,7 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
 /**
  * Minimal typings for the recognition half of the Web Speech API.
  *
@@ -149,4 +153,29 @@ export function freshRecognition(ref: RecognitionRef): SpeechRecognitionLike | n
 /** Whether this browser can transcribe speech at all. Client-side only. */
 export function speechRecognitionSupported(): boolean {
   return ctor() !== undefined;
+}
+
+// Nothing to subscribe to: a browser does not grow a `SpeechRecognition`
+// halfway through a session. The subscribe argument is required, so this is the
+// honest version of "never changes" — `useSyncExternalStore` calls it once and
+// then only re-reads when told to, which is never.
+const never = () => () => {};
+const noneOnServer = () => false;
+
+/**
+ * `speechRecognitionSupported()`, safe to read during render.
+ *
+ * The server has no `window`, so it always answers false and the client
+ * corrects on hydration — the same swap `useIsMobile` makes, for the same
+ * reason and by the same means. The `useState` + mount-effect version costs
+ * every caller a second render and trips the compiler's set-state-in-effect
+ * rule; reading `ctor()` during render directly would render one thing on the
+ * server and another on the client, which is a hydration mismatch.
+ *
+ * For a control that is *shown* differently where there is no recogniser. Code
+ * deciding what to *do* should keep calling `speechRecognitionSupported()` —
+ * inside a callback there is no server and no render to be safe for.
+ */
+export function useSpeechRecognitionSupported(): boolean {
+  return useSyncExternalStore(never, speechRecognitionSupported, noneOnServer);
 }

@@ -83,6 +83,7 @@ const es: Dictionary = {
     askAnything: "Pregunta lo que quieras...",
     stopListening: "Dejar de escuchar",
     speakQuestion: "Di tu pregunta",
+    micNotSupported: "La entrada de voz requiere Chrome o Edge",
     collapse: "Contraer el tutor",
     expand: "Expandir el tutor",
     failed: "Algo falló al contactar con el tutor. Comprueba tu conexión y pregunta otra vez.",

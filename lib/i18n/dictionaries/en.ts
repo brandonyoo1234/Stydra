@@ -117,6 +117,7 @@ const en = {
     askAnything: "Ask anything…",
     stopListening: "Stop listening",
     speakQuestion: "Speak your question",
+    micNotSupported: "Voice input needs Chrome or Edge",
     collapse: "Collapse tutor",
     expand: "Expand tutor",
     failed: "Something went wrong reaching the tutor. Check your connection and ask again.",

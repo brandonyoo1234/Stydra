@@ -57,7 +57,7 @@ import {
   type RecognitionRef,
   type SpeechRecognitionLike,
 } from "../lib/speech-recognition";
-import { sources, src, blockEnd } from "./source-scan";
+import { sources, src, blockEnd, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 /**
@@ -305,4 +305,56 @@ test("a screen that stops listening on purpose keeps what it already heard", () 
     body.indexOf("wantRecordingRef.current = false") < body.indexOf(".stop?.()"),
     "the restart flag has to be cleared before the stop",
   );
+});
+
+test("no screen offers a microphone to a browser that hasn't got one", () => {
+  // `freshRecognition`'s own docblock says callers must handle the null, and
+  // names the reason: "silently ignoring it looks like a broken feature". Two
+  // of the three did. The shell tutor didn't — its `if (!rec) return` left the
+  // mic button beside the text box doing nothing at all on Firefox and on every
+  // non-Safari browser on iOS. Not even a colour change: `setListening(true)` is
+  // below that return, so a tap, and then the second tap a student gives a
+  // button that seems not to have worked, both came back with nothing to read.
+  //
+  // The rule is asked of the set rather than of the three, so a fourth screen
+  // arrives already covered.
+  for (const [file, code] of micScreens()) {
+    assert.match(
+      withoutComments(code),
+      /\b(?:use)?[sS]peechRecognitionSupported\(\)/,
+      `${file}: opens a mic without ever asking whether this browser has one`,
+    );
+  }
+});
+
+test("the shell tutor's mic button is disabled where there is no mic", () => {
+  // Asking the question is not answering it, and the button is where the answer
+  // has to land — it is the only control the shell tutor has for the mic, it is
+  // drawn twice (the phone sheet and the desktop panel), and the second copy is
+  // exactly the kind that gets fixed once. So this reads every button in the
+  // file and looks at the ones that start listening, rather than at two known
+  // line numbers.
+  const shell = withoutComments(src("app/loading-wrapper.tsx"));
+
+  // Follow the value: whatever the hook was bound to is what the buttons have
+  // to be gated on, so a second call nothing reads doesn't satisfy this.
+  const bound = /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*useSpeechRecognitionSupported\(\)/.exec(shell);
+  assert.ok(bound, "the shell tutor never asks whether this browser can transcribe");
+  const canHear = bound[1];
+
+  let checked = 0;
+  for (const m of shell.matchAll(/<button\b/g)) {
+    const el = shell.slice(m.index, tagEnd(shell, m.index));
+    if (!/\bstartListening\b/.test(el)) continue;
+    checked++;
+    assert.match(
+      el,
+      new RegExp(`disabled=\\{!\\s*${canHear}\\b`),
+      "a button that starts listening isn't disabled when nothing can listen",
+    );
+    // And it has to say why. A greyed-out control with no name is a student
+    // wondering what they did wrong, which is the bug with a different look.
+    assert.match(el, new RegExp(`aria-label=\\{[^}]*${canHear}`), "the disabled mic button doesn't say why");
+  }
+  assert.equal(checked, 2, "the shell tutor draws its mic button twice — phone sheet and desktop panel");
 });

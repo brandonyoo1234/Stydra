@@ -80,6 +80,7 @@ const hi: Dictionary = {
     askAnything: "कुछ भी पूछें...",
     stopListening: "सुनना बंद करें",
     speakQuestion: "अपना प्रश्न बोलें",
+    micNotSupported: "वॉइस इनपुट के लिए Chrome या Edge चाहिए",
     collapse: "ट्यूटर छोटा करें",
     expand: "ट्यूटर बड़ा करें",
     failed: "ट्यूटर तक पहुँचने में कुछ गड़बड़ हो गई। अपना कनेक्शन जाँचें और फिर से पूछें।",

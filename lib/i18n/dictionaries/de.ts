@@ -83,6 +83,7 @@ const de: Dictionary = {
     askAnything: "Frag irgendetwas...",
     stopListening: "Zuhören beenden",
     speakQuestion: "Sprich deine Frage",
+    micNotSupported: "Spracheingabe erfordert Chrome oder Edge",
     collapse: "Tutor einklappen",
     expand: "Tutor ausklappen",
     failed: "Der Tutor war nicht erreichbar. Prüfe deine Verbindung und frag noch einmal.",

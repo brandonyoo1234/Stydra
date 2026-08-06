@@ -87,6 +87,7 @@ const ko: Dictionary = {
     askAnything: "무엇이든 물어보세요…",
     stopListening: "듣기 중지",
     speakQuestion: "질문을 말하기",
+    micNotSupported: "음성 입력에는 Chrome 또는 Edge가 필요합니다",
     collapse: "튜터 접기",
     expand: "튜터 펼치기",
     failed: "튜터에 연결하는 중 문제가 발생했습니다. 연결 상태를 확인한 뒤 다시 물어보세요.",

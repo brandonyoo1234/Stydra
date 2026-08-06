@@ -9,7 +9,7 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
-import { freshRecognition, retireRecognition, type SpeechRecognitionLike } from "@/lib/speech-recognition";
+import { freshRecognition, retireRecognition, useSpeechRecognitionSupported, type SpeechRecognitionLike } from "@/lib/speech-recognition";
 import { pageLanguage, speechLang } from "@/lib/i18n";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
@@ -40,6 +40,16 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
   const leaveSignal = useLeaveSignal();
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  // Whether this browser can transcribe at all. Firefox can't, nor can any
+  // non-Safari browser on iOS, and the mic button beside the text box gave them
+  // no sign of it: `startListening` found no recogniser and returned, so the
+  // button didn't even change colour. Tapping it did nothing, twice did nothing,
+  // and there was nothing on the screen to read.
+  //
+  // Through the hook rather than the plain check, because this component is in
+  // the root layout and renders on the server too, where the answer is always
+  // false. That is the hydration swap `useSyncExternalStore` exists for.
+  const canHear = useSpeechRecognitionSupported();
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const langRef = useRef(lang);
   useEffect(() => {
@@ -139,7 +149,7 @@ function useSpeechTutor(onTranscript: (text: string) => void, lang: string) {
     setSpeaking(false);
   }, []);
 
-  return { listening, speaking, startListening, stopListening, speak, stopSpeaking };
+  return { canHear, listening, speaking, startListening, stopListening, speak, stopSpeaking };
 }
 
 type Pack = { id: number; title: string; flashcards: { question: string; answer: string }[] };
@@ -568,7 +578,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
 }) {
   const {
     messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, t,
-    listening, speaking, startListening, stopListening, stopSpeaking,
+    canHear, listening, speaking, startListening, stopListening, stopSpeaking,
   } = tutor;
   // Collapsed, the list isn't rendered at all, so there is nothing to follow.
   const bottomRef = useScrollAnchor(messages, !collapsed);
@@ -712,9 +722,10 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                 style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
               <button
                 onClick={listening ? stopListening : startListening}
-                aria-label={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
-                title={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
-                className="rounded-xl px-2.5 py-2 text-sm transition"
+                disabled={!canHear}
+                aria-label={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
+                title={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
+                className="rounded-xl px-2.5 py-2 text-sm transition disabled:opacity-50"
                 style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
                 <span aria-hidden>🎤</span>
               </button>
@@ -741,7 +752,7 @@ function MobileAISheet({ tutor, open, onClose }: {
 }) {
   const {
     messages, input, setInput, loading, packsFailed, retryPacks, sendMessage, t,
-    listening, speaking, startListening, stopListening, stopSpeaking,
+    canHear, listening, speaking, startListening, stopListening, stopSpeaking,
   } = tutor;
   // Closed, the sheet is still mounted and merely translated off-screen, so it
   // would otherwise chase a conversation nobody is looking at.
@@ -894,9 +905,10 @@ function MobileAISheet({ tutor, open, onClose }: {
               style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
             <button
               onClick={listening ? stopListening : startListening}
-              aria-label={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
-              title={listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
-              className="rounded-xl px-3 py-3 text-base transition"
+              disabled={!canHear}
+              aria-label={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
+              title={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
+              className="rounded-xl px-3 py-3 text-base transition disabled:opacity-50"
               style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
               <span aria-hidden>🎤</span>
             </button>

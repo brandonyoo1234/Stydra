@@ -77,6 +77,7 @@ const zh: Dictionary = {
     askAnything: "随便问点什么...",
     stopListening: "停止聆听",
     speakQuestion: "说出你的问题",
+    micNotSupported: "语音输入需要 Chrome 或 Edge",
     collapse: "收起导师",
     expand: "展开导师",
     failed: "连接辅导助手时出错。请检查网络后重新提问。",
