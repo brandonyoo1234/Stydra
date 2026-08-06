@@ -8,6 +8,7 @@ import { S } from "@/lib/theme-tokens";
 import { packIdFrom } from "@/lib/pack-id";
 import { NavLogo } from "@/components/NavLogo";
 import { speak as speakText, stopSpeaking } from "@/lib/speech";
+import { classifyBargeIn } from "@/lib/barge-in";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
@@ -292,6 +293,33 @@ function VoiceTutorInner() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const activeRef = useRef(false);
   const phaseRef = useRef<Phase>("idle");
+  /**
+   * Whether a microphone is open right now.
+   *
+   * `recognitionRef.current` being non-null doesn't answer this: a recogniser
+   * exists from the moment it's constructed and stays in the ref after it has
+   * ended. What the resume path needs to know is whether the student may be
+   * mid-sentence into a live one, because starting a fresh recogniser over the
+   * top of that discards what they have said so far — the same lost first word
+   * this whole change is about.
+   */
+  const micLiveRef = useRef(false);
+  /**
+   * What the tutor is currently saying, for telling the student apart from the
+   * speaker. Empty whenever nothing is being spoken. See lib/barge-in.ts.
+   */
+  const spokenTextRef = useRef("");
+  /**
+   * The microphone refused to open during this reply, so stop asking.
+   *
+   * Without this the two halves of the fix make a spin loop out of each other:
+   * `onend` reopens the mic while the tutor is speaking, and a mic that fails
+   * on `start` — permission denied is the ordinary way — raises `onerror` and
+   * then `onend`, which reopens it, which fails. That is a tight loop running
+   * for the length of every reply on exactly the devices where the student
+   * already can't talk to us. One failure per reply is enough to learn from.
+   */
+  const bargeInBrokenRef = useRef(false);
   // `speak`/`sendToAI` are intentionally stable ([] deps) because the speech
   // callbacks capture them for the lifetime of an utterance — but that also
   // froze `t` at first render, so switching language mid-session left every
@@ -453,10 +481,29 @@ function VoiceTutorInner() {
   // in call order.
   const startListeningRef = useRef<() => void>(() => {});
 
+  /**
+   * Hand the microphone back to the student after a reply.
+   *
+   * Not simply `startListening()`, which is what this used to be. The mic is
+   * now open *during* the reply, so by the time the last word is said the
+   * student may already be a sentence into their next question. Building a
+   * fresh recogniser at that moment throws it away and they have to start
+   * again — and they can't tell that it happened, because the orb looked like
+   * it was listening the whole time.
+   */
+  const resumeListening = useCallback(() => {
+    if (!micLiveRef.current) { startListeningRef.current(); return; }
+    setPhase("listening");
+    setStatusText(tRef.current("voiceTutor.listening"));
+  }, []);
+
   // Speak AI reply with the best available free neural voice, in the language
   // the reply is actually written in.
   const speak = useCallback((text: string) => {
     setPhase("speaking");
+    // Read back by the barge-in check for as long as this reply is in the air:
+    // a phrase that appears in here arrived through the speaker, not the room.
+    spokenTextRef.current = text;
     speakText(text, {
       lang: speechLang(localeRef.current),
       // The reply is spoken from after an await, so this screen can be gone by
@@ -465,11 +512,30 @@ function VoiceTutorInner() {
       // this the student who tapped away from the orb heard "something went
       // wrong" read out to them on the dashboard.
       signal: leaveSignal(),
-      onStart: () => { setPhase("speaking"); setStatusText(lectureModeRef.current ? tRef.current("voiceTutor.speakAnytime") : tRef.current("voiceTutor.tapToInterrupt")); },
-      onEnd: () => { if (activeRef.current) startListeningRef.current(); },
-      onError: () => { if (activeRef.current) startListeningRef.current(); },
+      onStart: () => {
+        setPhase("speaking");
+        setStatusText(lectureModeRef.current ? tRef.current("voiceTutor.speakAnytime") : tRef.current("voiceTutor.tapToInterrupt"));
+        // The microphone comes up with the voice, and this line is the fix.
+        // Both status strings above have always told the student they can talk
+        // over the reply — and until now the recogniser was only ever started
+        // again from `onEnd`, so for the entire time the tutor was speaking
+        // there was no mic open to talk into. The screen's own handler for
+        // "interrupted while speaking" could not run, because nothing could
+        // deliver a result to it.
+        bargeInBrokenRef.current = false;
+        if (activeRef.current) startListeningRef.current();
+      },
+      onEnd: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },
+      onError: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },
     }).then((outcome) => {
+      // Below the early return, never above it. `speak` resolves as soon as the
+      // utterances are queued, not when they finish — an "ok" here means the
+      // reply is *about to be spoken*, so clearing the echo reference at this
+      // point would blank it for the whole time it is needed and every syllable
+      // coming back through the speaker would read as the student talking.
+      // "superseded" is another call's turn now, and that call set this ref.
       if (outcome === "ok" || outcome === "superseded") return;
+      spokenTextRef.current = "";
       // Nothing will be spoken and no callback will fire, so the orb would sit
       // in "speaking" forever — the whole conversation dead-ends on a device
       // that simply has no voice for this language. The reply is on screen;
@@ -478,7 +544,10 @@ function VoiceTutorInner() {
       if (activeRef.current) startListeningRef.current();
       else setPhase("idle");
     });
-  }, [leaveSignal]);
+    // `resumeListening` is `useCallback([])`, so naming it here keeps `speak`
+    // as stable as it was — which it has to be, since the speech callbacks hold
+    // this closure for the length of an utterance.
+  }, [leaveSignal, resumeListening]);
 
   // Send message to AI
   const sendToAI = useCallback(async (userText: string, { hidden }: { hidden?: true } = {}) => {
@@ -642,20 +711,46 @@ Cover these, in order: ${topics}`;
     rec.maxAlternatives = 1;
 
     rec.onstart = () => {
+      micLiveRef.current = true;
+      // Not while the tutor is talking. This is now started during a reply so
+      // the student can interrupt it, and a mic coming up is no longer the same
+      // event as the screen switching to "listening" — relabelling the orb here
+      // would tell the student the tutor had stopped while it was still going.
+      if (phaseRef.current === "speaking" || phaseRef.current === "thinking") return;
       setPhase("listening");
       setStatusText(tRef.current("voiceTutor.listening"));
       setTranscript("");
     };
 
     rec.onresult = (e: SpeechRecognitionEvent) => {
-      const isFinal = e.results[e.results.length - 1].isFinal;
-      const text = e.results[e.results.length - 1][0].transcript;
-      setTranscript(text);
+      const result = e.results[e.results.length - 1];
+      const isFinal = result.isFinal;
+      const text = result[0].transcript;
 
-      // Interrupt AI if it's speaking
+      // The question is already on its way; a second one would race it and both
+      // would be answered out of order. The mic is normally closed by then —
+      // this is the window between the final result and `sendToAI` setting the
+      // phase, which the restart below can land inside.
+      if (phaseRef.current === "thinking") return;
+
       if (phaseRef.current === "speaking") {
+        const verdict = classifyBargeIn({
+          heard: text,
+          spoken: spokenTextRef.current,
+          confidence: result[0].confidence,
+        });
+        // Room noise, or the tutor's own voice off the speaker. Both leave the
+        // reply playing, and neither goes in the transcript box — that box says
+        // what the student said, and putting the tutor's own sentence in it is
+        // how a student learns not to trust the thing.
+        if (verdict !== "speech") return;
         stopSpeaking();
+        spokenTextRef.current = "";
+        setPhase("listening");
+        setStatusText(tRef.current("voiceTutor.listening"));
       }
+
+      setTranscript(text);
 
       if (isFinal && text.trim()) {
         rec.stop();
@@ -665,19 +760,36 @@ Cover these, in order: ${topics}`;
     };
 
     rec.onend = () => {
-      if (activeRef.current && phaseRef.current === "listening") {
-        // Restart if no result came in
+      micLiveRef.current = false;
+      // "speaking" as well as "listening", which is the other half of the fix.
+      // A recogniser gets one utterance and ends, so keeping a mic open across
+      // a reply means restarting it here — the old condition let it lapse the
+      // moment the tutor started talking, which is precisely when the student
+      // needs it. Not "thinking": there is nothing to interrupt while the
+      // answer is being fetched, and a result arriving then would double-send.
+      if (!activeRef.current) return;
+      if (phaseRef.current === "listening") { startListeningRef.current(); return; }
+      if (phaseRef.current === "speaking" && !bargeInBrokenRef.current) {
         startListeningRef.current();
       }
     };
 
     rec.onerror = (e: SpeechRecognitionErrorEvent) => {
+      micLiveRef.current = false;
       if (e.error === "no-speech" && activeRef.current) {
         startListeningRef.current();
-      } else {
-        setStatusText(tRef.current("voiceTutor.micError"));
-        setPhase("idle");
+        return;
       }
+      // A mic that fails while the tutor is mid-reply is a new possibility —
+      // before this change there was no mic open then for anything to go wrong
+      // with. Dropping to idle here would cut a lecture off in the middle of a
+      // sentence because of a microphone the student hadn't asked to use yet.
+      // The reply plays on and the orb still interrupts; only talking over it
+      // is lost, and the next turn's `startListening` reports the failure
+      // properly if the mic is still broken by then.
+      if (phaseRef.current === "speaking") { bargeInBrokenRef.current = true; return; }
+      setStatusText(tRef.current("voiceTutor.micError"));
+      setPhase("idle");
     };
 
     try { rec.start(); } catch { /* already started */ }
@@ -691,6 +803,9 @@ Cover these, in order: ${topics}`;
       // Stop everything
       recognitionRef.current?.stop();
       stopSpeaking();
+      micLiveRef.current = false;
+      spokenTextRef.current = "";
+      bargeInBrokenRef.current = false;
       setActive(false);
       setPhase("idle");
       setStatusText(tRef.current("voiceTutor.tapToStart"));
@@ -706,6 +821,11 @@ Cover these, in order: ${topics}`;
     if (!active) { toggleSession(); return; }
     if (phase === "speaking") {
       stopSpeaking();
+      // Nothing is in the air any more, so nothing coming back through the
+      // microphone can be the tutor's own voice. Leaving the old reply here
+      // would make the student's next sentence read as echo if it happened to
+      // repeat a phrase from it, and the tap would be followed by silence.
+      spokenTextRef.current = "";
       startListening();
     } else if (phase === "listening" || phase === "idle") {
       toggleSession();
