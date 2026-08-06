@@ -707,6 +707,7 @@ const ja: Dictionary = {
     tapToStart: "オーブをタップして開始",
     speakAnytime: "いつでも話しかけて質問するか、「次へ」と言ってください",
     tapToInterrupt: "オーブをタップするか話しかけて中断",
+    tapToStopSpeaking: "オーブをタップして回答を停止",
     noVoice: "この言語で使える音声がありません — 上の返答をお読みください。",
     noResponse: "すみません、応答を取得できませんでした。",
     wentWrong: "問題が発生しました。タップして再試行。",

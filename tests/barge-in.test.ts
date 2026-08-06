@@ -13,7 +13,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { classifyBargeIn, FILLERS, type BargeIn } from "../lib/barge-in";
-import { block, src } from "./source-scan";
+import { block, closeParen, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 /**
@@ -186,4 +186,53 @@ test("what the screen hears during a reply is judged before it acts on it", () =
   assert.ok(asked > speaking, "the reply-in-progress branch never asks what it heard");
   assert.ok(acted > asked, "nothing acts on the verdict");
   assert.ok(stopped > acted, "the reply is stopped before the verdict can stop it");
+});
+
+test("a reply doesn't promise the student a microphone this browser can't build", () => {
+  // The other side of opening the mic during the reply, and a regression that
+  // arrived with it. `startListening` announces the failure it can't recover
+  // from — "speech recognition not supported in this browser" — which is the
+  // right thing to say to a student who has just been handed the mic and is
+  // waiting to be heard. It became the wrong thing the moment a reply started
+  // calling it: on Firefox, and on every non-Safari browser on iOS, that line
+  // landed one statement after the reply set its own status and replaced it for
+  // as long as the tutor talked. A lecture reaches `speak` without a mic ever
+  // being needed, so this was not a corner — it was every reply of it.
+  //
+  // Both facts below are the fix, and neither is sufficient alone. Skipping the
+  // call keeps the reply's status on screen; without choosing that status by
+  // what the browser can do, what stays on screen is "speak anytime", to a
+  // student whose browser cannot hear a word of it.
+  const page = screen();
+
+  assert.match(
+    handler(page, "const startListening = useCallback("),
+    /if \(!rec\)[\s\S]{0,200}?setStatusText/,
+    "startListening no longer relabels the screen when there's no recogniser, so the reply has nothing to guard against",
+  );
+
+  const onStart = handler(page, "onStart: () => {");
+  // Follow the value, not the name: whatever the reply binds the support check
+  // to has to reach both decisions, and a test that spelled the identifier
+  // would pass for a second `speechRecognitionSupported()` call that nothing
+  // reads.
+  const bound = /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*speechRecognitionSupported\(\)/.exec(onStart);
+  assert.ok(bound, "the reply never asks whether this browser can transcribe");
+  const canHear = bound[1];
+
+  const saidAt = onStart.indexOf("setStatusText(");
+  assert.ok(saidAt > 0, "the reply sets no status at all");
+  const said = closeParen(onStart, onStart.indexOf("(", saidAt));
+  assert.ok(
+    new RegExp(`\\b${canHear}\\b`).test(onStart.slice(saidAt, said)),
+    "the reply's status doesn't depend on whether the browser can hear, so it promises a mic that isn't there",
+  );
+
+  const opened = onStart.search(/\bstartListening/);
+  assert.ok(opened > 0, "the reply opens no microphone, so nothing can interrupt it");
+  const guard = onStart.slice(onStart.lastIndexOf(";", opened) + 1, opened);
+  assert.ok(
+    new RegExp(`\\b${canHear}\\b`).test(guard),
+    "the reply opens a microphone unconditionally, and the failure to build one overwrites the line above",
+  );
 });

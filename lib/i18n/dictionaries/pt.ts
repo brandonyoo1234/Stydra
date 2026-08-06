@@ -726,6 +726,7 @@ const pt: Dictionary = {
     tapToStart: "Toque na esfera para começar",
     speakAnytime: "Fale a qualquer momento para perguntar ou diga 'próximo'",
     tapToInterrupt: "Toque na esfera ou fale para interromper",
+    tapToStopSpeaking: "Toque na esfera para parar a resposta",
     noVoice: "Nenhuma voz disponível para este idioma — leia a resposta acima.",
     noResponse: "Desculpe, não consegui obter uma resposta.",
     wentWrong: "Algo deu errado. Toque para tentar de novo.",

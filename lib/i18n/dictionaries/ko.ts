@@ -826,6 +826,7 @@ const ko: Dictionary = {
     tapToStart: "구슬을 눌러 시작하세요",
     speakAnytime: "언제든 말해서 질문하거나 “다음”이라고 하세요",
     tapToInterrupt: "구슬을 누르거나 말하면 끼어들 수 있습니다",
+    tapToStopSpeaking: "구슬을 누르면 답변이 멈춥니다",
     noVoice: "이 언어로 쓸 수 있는 음성이 없습니다 — 위의 답변을 읽어 주세요.",
     noResponse: "죄송합니다, 답변을 받지 못했습니다.",
     wentWrong: "문제가 발생했습니다. 눌러서 다시 시도하세요.",

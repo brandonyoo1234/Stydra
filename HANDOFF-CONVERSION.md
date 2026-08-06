@@ -14,19 +14,19 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 `npx eslint app components lib tests` clean, `npm test` green, and `npm run
 build` compiling all 55 static pages.
 
-## The one thing still waiting on you
+## Nothing is waiting on you
 
-| # | What | Why now |
-| --- | --- | --- |
-| **1** | Re-run [db/pack-members-unique.sql](db/pack-members-unique.sql) in the Supabase SQL editor | 🧹 Cleanup, not a fix. An earlier version of that file added a unique index on `pack_members (pack_id, user_id)` — which the table already had, from a constraint put on it when it was created. The rewritten file drops the duplicate. Nothing is at risk either way; a second identical index just costs a write on every join |
+Every migration in `db/` has been run against production and checked there,
+including the last one — the duplicate index on `pack_members` was dropped and
+the table confirmed to be keyed exactly once, by
+`pack_members_pack_id_user_id_key`. See [one row per member](#pack-members-unique)
+for what that was and why the file that created it was wrong.
 
-Step 1's instructions are under [one row per member](#pack-members-unique) —
-open the Supabase SQL editor, paste the file, press Run. Everything else on this list is done,
-and the rest of the file is the record of it: what each migration was for, what
-it changed, and how it was checked. Kept rather than deleted, because "why is
-there a `plan_subscription_id` column" is a question somebody asks in six
-months, and because a migration that vanishes from this file is one nobody can
-tell a fresh database to run.
+The rest of this document is the record rather than a to-do list: what each
+migration was for, what it changed, and how it was checked. Kept rather than
+deleted, because "why is there a `plan_subscription_id` column" is a question
+somebody asks in six months, and because a migration that vanishes from this
+file is one nobody can tell a fresh database to run.
 
 **How the applied ones were verified.** `pack_invites` went from answering the
 publishable key with rows — tokens and creator ids included — to answering it
@@ -657,15 +657,15 @@ nothing, and the language a visitor picks themselves still wins afterwards.
 
 <a id="pack-members-unique"></a>
 
-## 1. `db/pack-members-unique.sql` — one row per member
+## Done — `db/pack-members-unique.sql` (applied 2026-08-06, corrected and re-run) 🧹
 
-Open the Supabase SQL editor, paste
-[db/pack-members-unique.sql](db/pack-members-unique.sql), press Run. Same as the
-eight before it: idempotent and wrapped in a transaction. It should report
-success and change nothing you can see.
+Run, and confirmed: `select indexname from pg_indexes where tablename =
+'pack_members'` now returns one row, `pack_members_pack_id_user_id_key`. This
+section is kept because the file was wrong once and a fresh database still has
+to be told what happened.
 
-**Read the correction first, because the file changed under you.** The version
-you already ran was written from a wrong reading, and this one undoes part of it.
+**The file changed under you.** The version run first was written from a wrong
+reading, and the version in the repo undoes part of it.
 
 The claim was that nothing in the database stopped a person being added to a
 pack twice. That was false. `pack_members` was created in the Supabase dashboard
@@ -696,7 +696,7 @@ stood up from `db/` alone — and does nothing on this one.
 `tests/db-unique-indexes.test.ts` reads it back against the app, so a key on the
 wrong table or the wrong column fails in the suite rather than in six months.
 
-**How to confirm afterwards.** This should come back with one row, not two:
+**How it was confirmed.** This came back with one row, not two:
 
 ```
 select indexname from pg_indexes
@@ -1377,7 +1377,7 @@ asked:
 
 Every string in the app is translated in every locale (si, es, fr, pt, de, hi, zh,
 ja, ko), not just falling back to English. Korean was added last and is the tenth.
-A parity check confirms 1,300/1,300 keys present in each, with `{n}`/`{count}`
+A parity check confirms 1,301/1,301 keys present in each, with `{n}`/`{count}`
 placeholders intact — and it runs in `npm test`, so a key added to English in one
 locale and forgotten in the other nine fails the build rather than shipping.
 

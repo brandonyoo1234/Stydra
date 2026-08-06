@@ -726,6 +726,7 @@ const de: Dictionary = {
     tapToStart: "Tippe die Kugel an, um zu starten",
     speakAnytime: "Sprich jederzeit, um eine Frage zu stellen, oder sag „weiter“",
     tapToInterrupt: "Tippe die Kugel an oder sprich, um zu unterbrechen",
+    tapToStopSpeaking: "Tippe die Kugel an, um die Antwort zu stoppen",
     noVoice: "Für diese Sprache ist keine Stimme verfügbar — lies die Antwort oben.",
     noResponse: "Entschuldigung, ich konnte keine Antwort erhalten.",
     wentWrong: "Etwas ist schiefgelaufen. Zum erneuten Versuch antippen.",

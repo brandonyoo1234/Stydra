@@ -874,6 +874,7 @@ const en = {
     tapToStart: "Tap the orb to start",
     speakAnytime: "Speak anytime to ask a question or say 'next'",
     tapToInterrupt: "Tap orb or speak to interrupt",
+    tapToStopSpeaking: "Tap the orb to stop the reply",
     noVoice: "No voice available for this language — read the reply above.",
     noResponse: "Sorry, I couldn't get a response.",
     wentWrong: "Something went wrong. Tap to try again.",

@@ -17,6 +17,7 @@ import { PartialAnswer } from "@/components/PartialAnswer";
 import {
   freshRecognition,
   retireRecognition,
+  speechRecognitionSupported,
   type SpeechRecognitionLike,
   type SpeechRecognitionEvent,
   type SpeechRecognitionErrorEvent,
@@ -514,7 +515,18 @@ function VoiceTutorInner() {
       signal: leaveSignal(),
       onStart: () => {
         setPhase("speaking");
-        setStatusText(lectureModeRef.current ? tRef.current("voiceTutor.speakAnytime") : tRef.current("voiceTutor.tapToInterrupt"));
+        // Firefox, and every non-Safari browser on iOS, cannot transcribe at
+        // all. Both of the strings below promise a microphone — "speak anytime",
+        // "or speak to interrupt" — and on those browsers there isn't one, while
+        // this is the only instruction on the screen. A lecture reaches here
+        // without ever needing a mic, so this is not a corner: it is what that
+        // student is told for the whole reply. Tapping the orb still stops it.
+        const canHear = speechRecognitionSupported();
+        setStatusText(tRef.current(
+          !canHear ? "voiceTutor.tapToStopSpeaking"
+            : lectureModeRef.current ? "voiceTutor.speakAnytime"
+            : "voiceTutor.tapToInterrupt",
+        ));
         // The microphone comes up with the voice, and this line is the fix.
         // Both status strings above have always told the student they can talk
         // over the reply — and until now the recogniser was only ever started
@@ -522,8 +534,13 @@ function VoiceTutorInner() {
         // there was no mic open to talk into. The screen's own handler for
         // "interrupted while speaking" could not run, because nothing could
         // deliver a result to it.
+        //
+        // `canHear` guards it because `startListening` announces a mic it could
+        // not build — the right thing to say to a student who is waiting to be
+        // heard, and the wrong thing to say over a reply that is playing, where
+        // it replaced the line above one statement after it was set.
         bargeInBrokenRef.current = false;
-        if (activeRef.current) startListeningRef.current();
+        if (canHear && activeRef.current) startListeningRef.current();
       },
       onEnd: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },
       onError: () => { spokenTextRef.current = ""; if (activeRef.current) resumeListening(); },

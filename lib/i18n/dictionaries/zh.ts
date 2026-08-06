@@ -706,6 +706,7 @@ const zh: Dictionary = {
     tapToStart: "点击光球开始",
     speakAnytime: "随时开口提问，或说“下一个”",
     tapToInterrupt: "点击光球或开口以打断",
+    tapToStopSpeaking: "点击光球以停止回答",
     noVoice: "没有可用于这门语言的语音 — 请阅读上面的回复。",
     noResponse: "抱歉，我没能获取到回复。",
     wentWrong: "出了点问题。点击重试。",

@@ -151,8 +151,21 @@ test("every numbered step has the section that says how to do it", () => {
   // row under it, and require that as many of them carry a step number as there
   // are rows. That is the same canary — bolding dropped, a row typed without its
   // number, the regex outliving the format — and it holds at one step or twenty.
+  //
+  // And then the list reached zero, which is the one thing "find the header"
+  // can't survive: the table goes when the last step is done, so its absence is
+  // either the finished state or the regex having rotted, and this has to tell
+  // them apart. What separates them is that nothing else is left behind. A step
+  // row outside the table, or a section still numbered as an instruction for a
+  // step nobody is being asked to take, is the rot; an empty document that says
+  // in prose that it is empty is the finish.
   const table = handoff.match(/^\| # \| What \| Why now \|$\n(?:^\|.*$\n?)+/m)?.[0];
-  assert.ok(table, "the checklist table's header is gone — this test is checking nothing");
+  if (!table) {
+    assert.deepEqual(rows, [], "a numbered step row with no checklist table above it");
+    assert.deepEqual(sections, [], "a numbered section for a step that is no longer on any list");
+    assert.match(handoff, /^## Nothing is waiting on you$/m, "the checklist emptied without the document saying so");
+    return;
+  }
   const dataRows = table.split("\n").filter((l) => l.startsWith("|")).slice(2);
   assert.equal(rows.length, dataRows.length, "a table row that carries no step number");
   assert.ok(rows.length >= 1, "no steps at all — say so in prose and delete the table");
