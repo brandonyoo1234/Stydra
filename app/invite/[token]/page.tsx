@@ -11,6 +11,7 @@ import { readApi } from "@/lib/api-response";
 import { fetchWithDeadline, RequestTimeoutError, thrownMessageKey } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { backToAppHref } from "@/lib/protected-routes";
+import { loadFailure, routeJoinFailure } from "@/lib/invite-join";
 
 /**
  * What /api/invite/[token] answers with.
@@ -29,16 +30,6 @@ type InviteInfo = {
   isOwner: boolean;
   alreadyMember: boolean;
 };
-
-/**
- * 410 is an expired link, 404 is a bad one — and a 5xx is neither. Telling
- * someone their link is invalid when the truth is our service key is missing
- * sends them back to whoever invited them to argue about a link that's fine.
- */
-const failureKey = (status: number) =>
-  status === 410 ? "invite.expiredLink"
-    : status >= 500 ? "common.error"
-      : "invite.invalidLink";
 
 /**
  * Keyed on the token, so a second link is a second screen.
@@ -67,7 +58,13 @@ function InviteScreen({ token }: { token: string }) {
   // The key, not the sentence. Holding the translated string meant `t` had to
   // be a dependency of the load effect, so changing language mid-invite
   // refetched the invite and re-read the session to say the same thing again.
+  //
+  // Two of them, because there are two failures and only one of them is the
+  // end of the invitation — see lib/invite-join.ts. The load's error *is* the
+  // screen; the press's is a line under the button that failed, and the
+  // invitation it was for stays where it is.
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [joinErrorKey, setJoinErrorKey] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
 
   const authHeaders = useCallback(async () => {
@@ -96,7 +93,7 @@ function InviteScreen({ token }: { token: string }) {
         const result = await readApi<InviteInfo>(res);
         if (cancelled) return;
 
-        if (!result.ok) setErrorKey(failureKey(result.status));
+        if (!result.ok) setErrorKey(loadFailure(result.status));
         else setInvite(result.data);
       } catch (err) {
         if (cancelled) return;
@@ -127,6 +124,8 @@ function InviteScreen({ token }: { token: string }) {
       return;
     }
     if (!invite) return;
+    // Whatever the last press said is about the last press.
+    setJoinErrorKey(null);
     setJoining(true);
 
     // Expiry is re-checked by the route on the way in, not here: a page left
@@ -145,18 +144,22 @@ function InviteScreen({ token }: { token: string }) {
           router.push(`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`);
           return;
         }
-        // A 404 here is treated like a server error rather than a bad link: the
-        // link resolved a moment ago on the load, so "invalid link" would be
-        // blaming the visitor for something that changed underneath them.
-        setErrorKey(result.status === 410 ? "invite.expiredLink" : "common.error");
+        // Which of the two states this failure belongs in is not decided here:
+        // fatal means the invitation is over — the link expired or stopped
+        // existing while this page was open — and only then does the screen
+        // become the message. Anything else leaves the invitation and the
+        // button, because pressing it again is the retry.
+        routeJoinFailure(result.status, setErrorKey, setJoinErrorKey);
         return;
       }
       router.push(`/pack/${result.data.packId}`);
     } catch (err) {
       // Without this the Join button stayed disabled and said nothing, on the
-      // one screen whose entire job is one press.
+      // one screen whose entire job is one press. A thrown request is always
+      // the retryable kind: nothing about the invitation changed, the phone's
+      // connection did.
       console.error("[invite] the join request never got an answer:", err);
-      setErrorKey(thrownMessageKey(err));
+      setJoinErrorKey(thrownMessageKey(err));
     } finally {
       setJoining(false);
     }
@@ -255,6 +258,16 @@ function InviteScreen({ token }: { token: string }) {
                   style={{ background: S.primary, color: S.primaryDark }}>
                   {joining ? t("invite.joining") : signedIn ? t("invite.joinPack") : t("invite.signInToJoin")}
                 </button>
+                {joinErrorKey && (
+                  // role="alert" — nothing here moves focus and the button
+                  // doesn't move, so without it a screen reader gets no word
+                  // that the press did anything at all. common.error already
+                  // ends "Please try again", which is exactly what the button
+                  // above it is still there for.
+                  <p role="alert" className="text-sm text-center" style={{ color: "#F87171" }}>
+                    {t(joinErrorKey)}
+                  </p>
+                )}
                 {!signedIn && (
                   <p className="text-xs text-center" style={{ color: S.muted }}>
                     {t("invite.redirectNote")}
