@@ -54,6 +54,24 @@ export default function LiveNotesPage() {
   const [keyConcepts, setKeyConcepts] = useState<{ term: string; definition: string }[]>([]);
   const [flashcards, setFlashcards] = useState<{ question: string; answer: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * The pack generated but the insert didn't land.
+   *
+   * Its own state rather than a sentence in `error`, for the reason
+   * /upload's `editFailed` is its own state: `error` has no surface on the
+   * screen this failure happens on. The only `{error && …}` on this page is
+   * inside `{!hasResults && (`, and every save failure happens after the
+   * study guide, concepts and cards are in state — which is what `hasResults`
+   * reads. So `setError(t("notes.notSaved"))` set a string nothing rendered,
+   * on all three paths that set it, and the student was left looking at a
+   * finished pack with a Save to library button and no reason given for it.
+   * The sentence itself ends "try saving again", pointing at a button on a
+   * screen it could not appear on.
+   *
+   * A boolean rather than the text, so the words come from `t()` at render
+   * and follow a language change.
+   */
+  const [saveFailed, setSaveFailed] = useState(false);
   const [timer, setTimer] = useState(0);
   const [supported, setSupported] = useState(true);
   const [reconnecting, setReconnecting] = useState(false);
@@ -231,6 +249,7 @@ export default function LiveNotesPage() {
   async function runRetrySave() {
     setSavingPack(true);
     setError(null);
+    setSaveFailed(false);
     try {
       const stored = await savePack({
         title,
@@ -239,13 +258,13 @@ export default function LiveNotesPage() {
         flashcards,
       });
       if (stored) keepDraft("");
-      else setError(t("notes.notSaved"));
+      else setSaveFailed(true);
     } catch (e) {
       // This button is the second chance at saving a lecture that only
       // happened once, and the draft in storage is the only other copy. A
       // throw used to leave it disabled — no save, no retry, nothing said.
       console.error("[notes] retry save failed:", e);
-      setError(t("notes.notSaved"));
+      setSaveFailed(true);
     } finally {
       setSavingPack(false);
     }
@@ -383,6 +402,7 @@ export default function LiveNotesPage() {
     if (!transcript.trim()) { setError(t("notes.noTranscript")); return; }
     setGenerating(true);
     setError(null);
+    setSaveFailed(false);
     setQuota(null);
 
     try {
@@ -440,14 +460,24 @@ export default function LiveNotesPage() {
       setKeyConcepts(data.key_concepts ?? []);
       setFlashcards(data.flashcards ?? []);
 
-      if (await savePack(data)) {
+      // `savePack` answers false rather than throwing, but its own auth read
+      // is a network call and can. By here the pack is on screen, so a throw
+      // would land in the catch below and set `error` — which this screen no
+      // longer has anywhere to draw. Same failure, same sentence, said here.
+      let stored = false;
+      try {
+        stored = await savePack(data);
+      } catch (e) {
+        console.error("[notes] save after generation failed:", e);
+      }
+      if (stored) {
         // The pack is in the library now — the draft has served its purpose.
         keepDraft("");
       } else {
         // A lecture can't be recorded twice. Until the pack is actually in the
         // database the draft is the only copy of it, so it stays, and the
         // student is told rather than left looking at a pack that isn't saved.
-        setError(t("notes.notSaved"));
+        setSaveFailed(true);
       }
     } catch (err) {
       console.error("[notes] generation failed:", err);
@@ -480,6 +510,7 @@ export default function LiveNotesPage() {
     setKeyConcepts([]);
     setFlashcards([]);
     setSaved(false);
+    setSaveFailed(false);
     setPackId(null);
     setTimer(0);
     setRestored(false);
@@ -738,6 +769,19 @@ export default function LiveNotesPage() {
         {/* Results */}
         {hasResults && (
           <div>
+            {/* Above the title and the Save to library button, not below the
+                pack: this is the sentence that explains why that button is
+                there, and a student who has started reading the study guide
+                has stopped looking at the top of the screen. */}
+            {saveFailed && (
+              <div className="mb-6 rounded-2xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
+                <p role="alert" className="text-sm" style={{ color: "#F87171" }}>
+                  {t("notes.notSaved")}
+                </p>
+              </div>
+            )}
+
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
