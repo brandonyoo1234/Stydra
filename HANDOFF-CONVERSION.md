@@ -713,8 +713,16 @@ This was the gate everything else sat behind. The branch was deployed from the
 working directory and aliased to `https://stydra.xyz`:
 
 ```bash
-npx vercel --prod
+npx vercel --prod --scope brandonyoo123
 ```
+
+`--scope` is not optional, though it used to be. The `orgId` in
+`.vercel/project.json` is `team_w24OdZBvKqyk40kmbxsFLvzp`, and the account this
+machine is logged in as belongs to `brandonyoo123` — so a bare `npx vercel
+--prod` answers with `"reason": "deploy_failed", "message": "Not authorized"`,
+which reads like a login problem and isn't one. `npx vercel whoami` and `npx
+vercel project ls` both work; only the deploy fails. Naming the scope
+explicitly skips the stale id.
 
 `main` was deliberately not merged first — that deploys the working directory as
 it stands. If you'd rather the two agree, merge `feat/conversion-funnel` into
