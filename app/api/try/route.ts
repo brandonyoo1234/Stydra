@@ -29,7 +29,7 @@ import {
   PER_IP_PER_DAY,
 } from "@/lib/anon-quota";
 import { TRY_MAX_CHARS, TRY_MIN_CHARS } from "@/lib/demo-limits";
-import { readWithStallDeadline } from "@/lib/fetch-deadline";
+import { relayTextDeltas } from "@/lib/sse-relay";
 
 const DEMO_SYSTEM = `You are an elite study coach. From the student's source material, produce a SHORT demo study pack: a title and exactly 6 flashcards.
 
@@ -182,45 +182,18 @@ export async function POST(request: Request) {
     // Re-emit the model's JSONL text deltas as a plain stream, mirroring
     // /api/generate's streaming contract so the client parser is identical.
     const upstream = anthropicRes.body.getReader();
-    const decoder = new TextDecoder();
     const encoder = new TextEncoder();
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
-        let sseBuf = "";
-        try {
-          for (;;) {
-            // A provider that goes quiet after handing over its headers is the
-            // one hang `until: "headers"` above deliberately doesn't cover.
-            const { done, value } = await readWithStallDeadline(upstream);
-            if (done) break;
-            sseBuf += decoder.decode(value, { stream: true });
-            const lines = sseBuf.split("\n");
-            sseBuf = lines.pop() ?? "";
-            for (const line of lines) {
-              const trimmed = line.trim();
-              if (!trimmed.startsWith("data:")) continue;
-              const payload = trimmed.slice(5).trim();
-              if (!payload || payload === "[DONE]") continue;
-              try {
-                const evt = JSON.parse(payload);
-                if (
-                  evt.type === "content_block_delta" &&
-                  evt.delta?.type === "text_delta" &&
-                  typeof evt.delta.text === "string"
-                ) {
-                  controller.enqueue(encoder.encode(evt.delta.text));
-                }
-              } catch {
-                // ignore keepalives / non-JSON lines
-              }
-            }
-          }
-        } catch {
-          // close gracefully — the client treats empty output as a failure
-        } finally {
-          controller.close();
-        }
+        // No `keeps`, deliberately, and no refund after it: the line above says
+        // a demo that starts and then dies stays counted. The quota here is an
+        // abuse ceiling on an unauthenticated route paid for out of the API
+        // budget, and "refund me when the output was empty" is the lever an
+        // abuser pulls. /api/generate is the opposite case — a signed-in
+        // student's monthly pack — and passes its rule in.
+        await relayTextDeltas(upstream, (text) => controller.enqueue(encoder.encode(text)));
+        controller.close();
       },
     });
 

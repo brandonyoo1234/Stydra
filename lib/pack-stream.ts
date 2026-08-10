@@ -18,6 +18,8 @@
  * route that writes it, the screen that reads it, and the test that checks the
  * client's parser can still find it behind a half-written card.
  */
+import { coerceCard, coerceStep } from "@/lib/pack-shape";
+
 export const TRUNCATED_T = "truncated";
 
 /**
@@ -36,3 +38,34 @@ export const TRUNCATED_T = "truncated";
  * bug it exists to report.
  */
 export const TRUNCATED_LINE = `\n{"t":"${TRUNCATED_T}"}\n`;
+
+/**
+ * Whether this item is one the student ends up with a pack because of.
+ *
+ * The billing rule and the keeping rule, written once. /api/generate spends one
+ * of a free account's three monthly packs the moment it accepts the request and
+ * refunds it if the generation came to nothing — and "came to nothing" was
+ * measured, until now, as "not one byte reached the browser". The screen reading
+ * that stream measures something else entirely: it throws away the whole attempt
+ * unless a step or a card arrived, because a title and a list of terms is what a
+ * badly truncated response looks like, not a pack (see `isEmptyPack`).
+ *
+ * Between those two definitions sat a real and ordinary outcome — the model
+ * names the pack, then hits its ceiling, or the provider drops the connection
+ * partway through the first card. Bytes arrived, so the route kept the charge.
+ * No step and no card arrived, so the screen said generation failed. The
+ * student is told it didn't work and is down to two packs for the month.
+ *
+ * Concepts deliberately don't count, on the same reasoning `isEmptyPack` gives:
+ * terms with no cards and no guide is the shape of a truncation. Neither does
+ * the title, and neither does the truncation announcement above — a pack cut
+ * short is still a pack the student keeps, and stays billed, but the
+ * announcement is the route talking, not the model.
+ */
+export function isKeptItem(parsed: unknown): boolean {
+  const o = parsed as { t?: unknown } | null;
+  if (!o || typeof o !== "object") return false;
+  if (o.t === "step") return coerceStep(o, 0) !== null;
+  if (o.t === "card") return coerceCard(o) !== null;
+  return false;
+}

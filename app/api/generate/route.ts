@@ -18,9 +18,9 @@ import {
   AI_GENERATE_MODEL,
 } from "@/lib/ai-error";
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
-import { readWithStallDeadline } from "@/lib/fetch-deadline";
 import { hitCeiling, proseText } from "@/lib/model-json";
-import { TRUNCATED_LINE, TRUNCATED_T } from "@/lib/pack-stream";
+import { TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from "@/lib/pack-stream";
+import { relayTextDeltas } from "@/lib/sse-relay";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
 const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
@@ -190,77 +190,43 @@ export async function POST(request: Request) {
     // ── Streaming path: re-emit the model's JSONL text deltas as a plain stream ──
     if (wantsStream && anthropicRes.body) {
       const upstream = anthropicRes.body.getReader();
-      const decoder = new TextDecoder();
       const encoder = new TextEncoder();
 
       const stream = new ReadableStream<Uint8Array>({
         async start(controller) {
-          let sseBuf = "";
           // The status line went out at 200 before a single token arrived, so
           // this is the only place left that knows whether the student got
-          // anything. An empty stream is a failure they can see, and one we
-          // shouldn't have billed.
-          let emitted = false;
-          // Whether the pack is short because the model ran out of room. The
-          // stream says so here and nowhere else: the request succeeds, the
-          // last line simply never finishes. The client's
-          // brace scanner drops that unterminated line on flush and saves what
-          // arrived as a finished pack — short, silent, and one monthly
-          // generation spent.
-          let ceiling = false;
-          try {
-            for (;;) {
-              // A provider that goes quiet after handing over its headers is the
-              // one hang `until: "headers"` above deliberately doesn't cover.
-              const { done, value } = await readWithStallDeadline(upstream);
-              if (done) break;
-              sseBuf += decoder.decode(value, { stream: true });
-              // Anthropic SSE: each event is "event: ...\ndata: {...}\n\n".
-              // Process complete lines; keep the trailing partial in the buffer.
-              const lines = sseBuf.split("\n");
-              sseBuf = lines.pop() ?? "";
-              for (const line of lines) {
-                const trimmed = line.trim();
-                if (!trimmed.startsWith("data:")) continue;
-                const payload = trimmed.slice(5).trim();
-                if (!payload || payload === "[DONE]") continue;
-                try {
-                  const evt = JSON.parse(payload);
-                  if (
-                    evt.type === "content_block_delta" &&
-                    evt.delta?.type === "text_delta" &&
-                    typeof evt.delta.text === "string"
-                  ) {
-                    controller.enqueue(encoder.encode(evt.delta.text));
-                    emitted = true;
-                  } else if (evt.type === "message_delta" && hitCeiling(evt.delta)) {
-                    ceiling = true;
-                  }
-                } catch {
-                  // ignore non-JSON keepalive lines
-                }
-              }
-            }
-          } catch {
-            // upstream error — close gracefully; client treats empty output as failure
-          } finally {
-            // Appended straight onto whatever the ceiling cut in half, which is
-            // safe because the client scans for balanced braces and salvages:
-            // the half-written object never closes, so it is stepped over and
-            // the buffer rescanned, and the announcement is found on that pass.
-            // tests/pack-truncated.test.ts holds that against the shapes a real
-            // cut-off pack ends in.
-            if (ceiling) {
-              controller.enqueue(encoder.encode(TRUNCATED_LINE));
-            }
-            controller.close();
-            // The announcement deliberately doesn't count as output. A pack
-            // that arrived and was cut short is a real pack the student keeps,
-            // so it stays billed and the line above says it is short — but a
-            // ceiling hit before a single object closed leaves them nothing,
-            // and that is still ours to refund.
-            if (!emitted) await refundRateLimit(user.id, "generate");
+          // anything. A stream that carried no pack is a failure they can see,
+          // and one we shouldn't have billed.
+          //
+          // "Carried a pack" is the screen's definition, not the socket's — see
+          // `isKeptItem`, which the relay is handed so it reads the stream the
+          // way the browser is about to. Counting bytes instead is the read the
+          // client refuses to make: a title followed by a ceiling hit is bytes,
+          // and it is also the student being told generation failed while one
+          // of three monthly packs stays spent.
+          const { kept, ceiling } = await relayTextDeltas(
+            upstream,
+            (text) => controller.enqueue(encoder.encode(text)),
+            isKeptItem,
+          );
+          // Appended straight onto whatever the ceiling cut in half, which is
+          // safe because the client scans for balanced braces and salvages:
+          // the half-written object never closes, so it is stepped over and
+          // the buffer rescanned, and the announcement is found on that pass.
+          // tests/pack-truncated.test.ts holds that against the shapes a real
+          // cut-off pack ends in.
+          if (ceiling) {
+            controller.enqueue(encoder.encode(TRUNCATED_LINE));
           }
+          controller.close();
+          // The announcement deliberately doesn't count — it is this route
+          // talking, not the model, and it is written after the relay has
+          // finished reading. A pack that arrived and was cut short is a real
+          // pack the student keeps, so it stays billed and the line above says
+          // it is short; a ceiling hit before a single step or card closed
+          // leaves them nothing, and that is still ours to refund.
+          if (!kept) await refundRateLimit(user.id, "generate");
         },
       });
 
