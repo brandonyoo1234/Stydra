@@ -32,6 +32,7 @@ const src = (rel: string) =>
 
 const NOTES = src("app/notes/page.tsx");
 const UPLOAD = src("app/upload/page.tsx");
+const TRY = src("app/try/page.tsx");
 
 const SCREENS = [
   {
@@ -48,6 +49,13 @@ const SCREENS = [
     src: UPLOAD,
     opens: "{(hasContent || streaming) && (",
     said: 't("upload.editSaveFailed")',
+  },
+  {
+    what: "a demo pack a signed-in visitor asked us to keep",
+    file: "app/try/page.tsx",
+    src: TRY,
+    opens: "{hasPack && (",
+    said: 't("growth.try.signedInFailed")',
   },
 ];
 
