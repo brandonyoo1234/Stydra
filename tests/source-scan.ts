@@ -16,8 +16,9 @@
  * in a comment is never a use of that table.
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
+import { needsSession } from "../lib/protected-routes";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -121,6 +122,102 @@ export function tablesNamed(files: [string, string][] = sources()): Map<string, 
       if (!seen.includes(rel)) seen.push(rel);
       out.set(m[1], seen);
     }
+  }
+  return out;
+}
+
+/**
+ * Files Next renders at whatever route went wrong, so they are public wherever
+ * a public route is (01-app/03-api-reference/03-file-conventions).
+ */
+const ANY_ROUTE = new Set(["not-found.tsx", "error.tsx", "global-error.tsx", "loading.tsx", "template.tsx"]);
+
+function walkTsx(dir: string, out: string[] = []): string[] {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, e.name);
+    if (e.isDirectory()) walkTsx(full, out);
+    else if (e.name.endsWith(".tsx")) out.push(full);
+  }
+  return out;
+}
+
+/**
+ * Which .tsx modules can render for a reader with no account, as
+ * `repo-relative path → source with comments stripped`.
+ *
+ * A grep for hrefs in `app/` alone would miss anything a page pulls in from
+ * `components/`, and treating every component as public would flag the whole
+ * signed-in shell. So the reachability is computed rather than assumed: route
+ * entry points get labelled with the routes they answer, and the labels are
+ * pushed down the import edges until nothing moves.
+ *
+ * Two deliberate imprecisions, both erring toward calling a module public,
+ * which is the direction that costs an argument in a comment rather than a
+ * missed exit:
+ *  - the root layout's route is "/" though it renders everywhere;
+ *  - a module reachable from both a public and a protected route counts as
+ *    public, even where the link sits in a branch only the app reaches.
+ *
+ * It lived in tests/public-exits.test.ts until a second guard needed the same
+ * question answered — tests/auth-return.test.ts, about which sign-in links
+ * carry the reader's destination with them. Two walks that have to agree about
+ * what "public" means is how one of them quietly stops finding anything.
+ */
+export function publicModules(): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const d of ["app", "components", "lib"]) {
+    for (const f of walkTsx(join(ROOT, d))) files.set(f, withoutComments(readFileSync(f, "utf8")));
+  }
+
+  const resolveSpec = (importer: string, spec: string): string | null => {
+    const base = spec.startsWith("@/") ? join(ROOT, spec.slice(2))
+      : spec.startsWith(".") ? resolve(dirname(importer), spec)
+        : null;
+    if (!base) return null;
+    for (const cand of [`${base}.tsx`, join(base, "index.tsx")]) if (files.has(cand)) return cand;
+    return null;
+  };
+
+  const routes = new Map<string, Set<string>>();
+  for (const f of files.keys()) routes.set(f, new Set());
+  for (const [f] of files) {
+    if (!f.startsWith(join(ROOT, "app"))) continue;
+    const rel = relative(join(ROOT, "app"), f);
+    const parts = rel.split("/");
+    const name = parts[parts.length - 1];
+    // A route group — (marketing) — is a folder that isn't a URL segment.
+    const route = "/" + parts.slice(0, -1).filter((p) => !p.startsWith("(")).join("/");
+    if (ANY_ROUTE.has(name)) routes.get(f)!.add("*");
+    else if (name === "page.tsx" || name === "layout.tsx") routes.get(f)!.add(route);
+  }
+
+  // Both static `from "…"` and the `import("…")` in a next/dynamic call, which
+  // is how the signed-in home and the tutor are loaded.
+  const edges = new Map<string, string[]>();
+  for (const [f, s] of files) {
+    const out = new Set<string>();
+    for (const m of s.matchAll(/(?:from\s+"([^"]+)"|import\(\s*"([^"]+)"\s*\))/g)) {
+      const r = resolveSpec(f, m[1] ?? m[2]);
+      if (r) out.add(r);
+    }
+    edges.set(f, [...out]);
+  }
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const [f, deps] of edges) {
+      const mine = routes.get(f)!;
+      if (mine.size === 0) continue;
+      for (const d of deps) {
+        const theirs = routes.get(d)!;
+        for (const r of mine) if (!theirs.has(r)) { theirs.add(r); moved = true; }
+      }
+    }
+  }
+
+  const out = new Map<string, string>();
+  for (const [f, s] of files) {
+    const rs = routes.get(f)!;
+    if ([...rs].some((r) => r === "*" || !needsSession(r))) out.set(relative(ROOT, f), s);
   }
   return out;
 }

@@ -14,6 +14,10 @@
  * anything into the reader's account: no quiz, no spaced repetition, an empty
  * dashboard, and the pack gone the moment the tab closed.
  *
+ * The four ways off this page now share one `signUpHref`. Three of them had
+ * carried `?redirect=` back to the pack for a while; the nav's did not, and
+ * the assertion below said so in as many words.
+ *
  * There is no DOM here, so the wiring is checked by reading it.
  */
 import { test } from "node:test";
@@ -79,7 +83,7 @@ test("the gate still sends a signed-out visitor to sign in", () => {
   for (const href of hrefs) {
     assert.match(
       href,
-      /href=\{`\/auth\?redirect=\$\{encodeURIComponent\(`\/share\/\$\{share_id\}`\)\}`\}/,
+      /href=\{signUpHref\}/,
       "a gate button leads somewhere other than sign-in-and-come-back",
     );
   }
@@ -91,8 +95,24 @@ test("the nav waits until it knows who is reading", () => {
   const nav = code.slice(code.indexOf("<nav "), code.indexOf("</nav>"));
   assert.notEqual(nav.length, 0, "the nav moved");
   assert.match(nav, /signedIn !== null &&/, "the nav guesses before the load settles");
-  assert.match(nav, /href=\{signedIn \? "\/dashboard" : "\/auth"\}/);
+  // This assertion used to read `: "/auth"`, which is the bug written down as
+  // a requirement: the loudest control on a page showing a locked pack sent
+  // the visitor to a sign-in form that forgot the pack. Three exits carried
+  // the redirect, and the test froze the fourth in place.
+  assert.match(nav, /href=\{signedIn \? "\/dashboard" : signUpHref\}/);
   assert.match(nav, /signedIn \? t\("share\.myDashboard"\) : t\("share\.signUpFree"\)/);
+});
+
+test("the one destination the four exits share still carries the pack", () => {
+  // The indirection is only worth having if it points where the copies did.
+  // Named here rather than only in tests/auth-return.test.ts, because that
+  // guard checks the *shape* of every /auth link in the app; this one is the
+  // single place that says which pack this page's link comes back to.
+  assert.match(
+    code,
+    /const signUpHref = `\/auth\?redirect=\$\{encodeURIComponent\(`\/share\/\$\{share_id\}`\)\}`;/,
+    "the shared destination stopped naming the pack the reader is looking at",
+  );
 });
 
 test("who is reading is settled by the answer, not by the guess", () => {
@@ -140,7 +160,7 @@ test("a session that lapsed while they read comes back to this pack", () => {
   const body = saveBody();
   assert.match(
     body,
-    /router\.push\(`\/auth\?redirect=\$\{encodeURIComponent\(`\/share\/\$\{share_id\}`\)\}`\)/,
+    /router\.push\(signUpHref\)/,
     "an expired session drops them somewhere other than the pack they came for",
   );
 });

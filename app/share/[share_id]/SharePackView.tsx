@@ -85,6 +85,22 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   const [savingPack, setSavingPack] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  /**
+   * Every way off this page and into an account, carrying the pack with it.
+   *
+   * The nav's button didn't. It is the most prominent control on the screen —
+   * top right, filled, "Sign up free" — sitting above a locked pack somebody
+   * was sent here to read, and it pointed at a bare /auth. A bare /auth lands a
+   * new account on /onboarding and then the dashboard (lib/safe-path.ts), so
+   * the pack the visitor came for was simply gone, and getting back to it meant
+   * finding the link again in whatever chat it arrived in.
+   *
+   * The two buttons on the gate underneath had carried the redirect all along,
+   * which is exactly what made the nav's version look deliberate. One string
+   * now, so there is nothing left to disagree with.
+   */
+  const signUpHref = `/auth?redirect=${encodeURIComponent(`/share/${share_id}`)}`;
+
   useEffect(() => {
     // Belt to the `key={share_id}` on the page that renders this: with the key,
     // a second share link remounts and this effect never re-runs with a changed
@@ -173,7 +189,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       if (!userId) {
         // Read for long enough and the session can lapse underneath them.
         // Back here afterwards, not to the dashboard — they came for this pack.
-        router.push(`/auth?redirect=${encodeURIComponent(`/share/${share_id}`)}`);
+        router.push(signUpHref);
         return;
       }
 
@@ -230,7 +246,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         {signedIn !== null && (
-          <Link href={signedIn ? "/dashboard" : "/auth"} className="rounded-full px-4 py-2 text-sm font-medium transition"
+          <Link href={signedIn ? "/dashboard" : signUpHref} className="rounded-full px-4 py-2 text-sm font-medium transition"
             style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
             {signedIn ? t("share.myDashboard") : t("share.signUpFree")}
           </Link>
@@ -283,12 +299,12 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 {t("share.gateBlurb")}
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <Link href={`/auth?redirect=${encodeURIComponent(`/share/${share_id}`)}`}
+                <Link href={signUpHref}
                   className="btn-glow rounded-full px-7 py-3 text-sm"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   {t("share.createFreeAccount")}
                 </Link>
-                <Link href={`/auth?redirect=${encodeURIComponent(`/share/${share_id}`)}`}
+                <Link href={signUpHref}
                   className="btn-ghost rounded-full px-7 py-3 text-sm font-medium"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                   {t("share.logIn")}
