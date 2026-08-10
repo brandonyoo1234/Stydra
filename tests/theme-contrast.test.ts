@@ -122,7 +122,7 @@ test("every file allowed to paint by hand is checked for drift", () => {
   // lib/themes.ts is the palette rather than a copy of it, and the two email
   // documents paint the brand green on white rather than a theme, so neither
   // owes forest anything.
-  const exempt = new Set(["lib/themes.ts", "lib/reminders.ts", "app/api/reminders/unsubscribe/route.ts"]);
+  const exempt = new Set(["lib/themes.ts", "lib/reminders.ts", "lib/unsub.ts"]);
   const unchecked = [...UNTHEMED].filter((f) => !exempt.has(f) && !(f in HARDCODES_FOREST));
   assert.deepEqual(unchecked, [], "these hold a copy of forest that nothing compares against forest");
 });
@@ -670,9 +670,9 @@ const BACKGROUND_MAX = Math.max(
  * the OG runtime: no document, no custom properties, and no reader whose theme
  * could be consulted anyway.
  *
- * lib/reminders.ts and app/api/reminders/unsubscribe/route.ts write HTML for
- * mail clients and for a page served outside the app shell. Custom properties
- * are the first thing a mail client strips.
+ * lib/reminders.ts and lib/unsub.ts write HTML for mail clients and for a page
+ * served outside the app shell. Custom properties are the first thing a mail
+ * client strips.
  *
  * lib/themes.ts is the palette. It is supposed to be the only place these
  * values exist, which is the whole point of the rule.
@@ -680,9 +680,9 @@ const BACKGROUND_MAX = Math.max(
 const UNTHEMED = new Set([
   "app/global-error.tsx",
   "app/share/[share_id]/opengraph-image.tsx",
-  "app/api/reminders/unsubscribe/route.ts",
   "lib/og-card.tsx",
   "lib/reminders.ts",
+  "lib/unsub.ts",
   "lib/themes.ts",
 ]);
 
