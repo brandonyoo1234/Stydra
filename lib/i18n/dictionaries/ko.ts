@@ -1400,6 +1400,16 @@ const ko: Dictionary = {
       saveHeading: "이 팩을 그대로 보관하세요 — 무료입니다.",
       saveBody: "무료 계정을 만들면 이 팩이 내 라이브러리에 들어가고, 간격 반복과 퀴즈, AI 튜터까지 함께 붙습니다.",
       saveCta: "내 팩 저장하고 계속 공부하기",
+      signedInNav: "앱으로 가기",
+      signedInNotice:
+        "이미 로그인되어 있어요. 앱에서는 같은 필기로 더 알찬 팩이 만들어집니다 — 카드도 더 많고, 학습 가이드와 핵심 개념까지 붙고, 저장도 자동이에요.",
+      signedInNoticeCta: "앱 열기",
+      signedInHeading: "이 팩을 그대로 보관하세요.",
+      signedInBody:
+        "바로 내 라이브러리에 들어가고, 간격 반복과 퀴즈, AI 튜터까지 함께 붙습니다.",
+      signedInCta: "내 라이브러리에 저장",
+      signedInSaving: "저장 중…",
+      signedInFailed: "그 팩을 저장하지 못했습니다. 다시 시도해 주세요.",
       again: "다른 필기로 해 보기",
       footnote: "이 체험은 빠른 모델로 카드 6장을 씁니다. 앱 안에서는 더 강한 모델로 만들어 카드도 많고 학습 가이드와 핵심 개념까지 붙습니다.",
       login: "로그인",

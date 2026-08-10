@@ -8,10 +8,25 @@
  * Generation goes through /api/try (Haiku, 6 cards, IP + global daily caps).
  * The result is stashed via lib/pending-pack so /claim can save it to the
  * account the visitor creates on the way out.
+ *
+ * That stranger is the common case, not the only one. Four public pages link
+ * here — /free-flashcard-maker, /pdf-to-flashcards and /youtube-to-notes
+ * through components/UseCasePage.tsx, plus /vs/turbolearn — and a student who
+ * already has an account finds those in search like anyone else. So this page
+ * asks who is looking before it says anything about accounts. It used to ask
+ * nobody, and the sentence it offered them ("create a free account and this
+ * pack lands in your library") was one it could not keep: the stash has no
+ * name on it, so lib/pending-pack refuses to hand a pack to an account that
+ * existed before it was written, and /claim answers that refusal by replacing
+ * to /upload. A student who watched six cards appear and pressed the button
+ * that promised to save them landed on an empty upload form, with no message
+ * and the pack gone.
  */
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
@@ -83,7 +98,18 @@ function DemoCard({ card, index }: { card: Flashcard; index: number }) {
 
 export default function TryPage() {
   const leaveSignal = useLeaveSignal();
+  const router = useRouter();
   const { locale, t } = useI18n();
+  /**
+   * The id of the account looking at this page, `null` for a stranger.
+   *
+   * `getSession`, not `getUser`: this reads what the browser already holds
+   * rather than asking the network, and a public demo must not wait on a round
+   * trip to draw itself. A read that fails, or one still in flight, leaves this
+   * null — a stranger, which is what this page assumed before it asked at all,
+   * so the worst an unanswered question can do is give back today's behaviour.
+   */
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +122,27 @@ export default function TryPage() {
   const [offerAccount, setOfferAccount] = useState(false);
   const [title, setTitle] = useState("");
   const [cards, setCards] = useState<Flashcard[]>([]);
+  const [saving, setSaving] = useState(false);
+  // A flag, not a message: the string is looked up at render, so it follows the
+  // language selector in the nav the way every other sentence here does.
+  const [saveFailed, setSaveFailed] = useState(false);
   const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (alive) setAccountId(data.session?.user.id ?? null);
+      })
+      .catch((e) => {
+        // Left as a stranger on purpose — see the note on `accountId`.
+        console.error("[try] session lookup failed:", e);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /**
    * A pack worth keeping: cards on screen and nothing still arriving.
@@ -120,14 +166,82 @@ export default function TryPage() {
   // It only shows if the title line itself was malformed — the stream sends it
   // before any card — but a blank row in a brand-new account is a bad first
   // impression to leave to chance.
+  //
+  // Only for a stranger. The stash is the handoff across signup and nothing
+  // else, so writing one for somebody who is already signed in stores a pack
+  // its own author can never claim — and leaves it sitting in this browser for
+  // a week, where the next person to make an account on this machine is
+  // offered it as theirs. That is the exact hazard `accountCreated` exists to
+  // prevent, and it does prevent it, right up until we write a pack that
+  // predates nobody.
   useEffect(() => {
-    if (hasPack) savePendingPack({ title: title || t("upload.untitledPack"), flashcards: cards });
-  }, [hasPack, title, cards, t]);
+    if (hasPack && !accountId) {
+      savePendingPack({ title: title || t("upload.untitledPack"), flashcards: cards });
+    }
+  }, [hasPack, title, cards, t, accountId]);
 
   // One at a time — see lib/single-flight.ts. This one is uncapped per
   // visitor beyond the daily limit, so a double-tap spends two of the demo's
   // shared daily budget on one stranger.
   const generate = useSingleFlight(runGenerate);
+
+  /**
+   * The signed-in half of "keep this pack": save it here, now, to the account
+   * already in this browser.
+   *
+   * Not the signup route with the account step skipped — that route can't work
+   * for this person. It writes the pack to a key with nobody's name on it and
+   * asks /claim to hand it over, and /claim asks lib/pending-pack, which
+   * refuses any pack older than the account claiming it. This is the same
+   * insert /claim would do, minus the browser storage nobody can prove
+   * ownership of.
+   *
+   * Single-flight for the same reason generating is: a second tap on a phone
+   * would put the same six cards in the library twice.
+   */
+  const save = useSingleFlight(runSave);
+
+  async function runSave() {
+    if (!accountId) return;
+    setSaveFailed(false);
+    setSaving(true);
+    try {
+      const { data, error: insertError } = await supabase
+        .from("packs")
+        .insert({
+          user_id: accountId,
+          title: title || t("upload.untitledPack"),
+          // The demo writes flashcards and nothing else; the guide and the
+          // concepts fill in when they build a pack from the app. Same shape
+          // /claim inserts, so a claimed pack and a saved one are one thing.
+          study_guide: [],
+          key_concepts: [],
+          flashcards: cards,
+        })
+        // The id is all this page does with the row — asking for the rest
+        // sends the cards it just uploaded straight back down, usually to a
+        // phone.
+        .select("id")
+        .single();
+
+      if (insertError || !data) {
+        // Not insertError.message: PostgREST answers in English whatever the
+        // student's language, and names our columns and policies while it does
+        // it. The pack is still on screen and the button is still live.
+        console.error("[try] save failed:", insertError);
+        setSaveFailed(true);
+        return;
+      }
+      router.push(`/pack/${data.id}`);
+    } catch (e) {
+      // A dropped connection rejects rather than returning an error. Without
+      // this the button would stay disabled with nothing said.
+      console.error("[try] save threw:", e);
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function runGenerate() {
     if (notes.trim().length < TRY_MIN_CHARS) {
@@ -282,12 +396,13 @@ export default function TryPage() {
         </Link>
         <div className="flex items-center gap-3">
           <LanguageSelector />
+          {/* "Log in" is the wrong thing to offer somebody who already is. */}
           <Link
-            href="/auth"
+            href={accountId ? "/dashboard" : "/auth"}
             className="rounded-full px-4 py-2 text-sm font-medium transition"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}
           >
-            {t("growth.try.login")}
+            {accountId ? t("growth.try.signedInNav") : t("growth.try.login")}
           </Link>
         </div>
       </nav>
@@ -306,6 +421,29 @@ export default function TryPage() {
           <p className="mt-3 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
             {t("growth.try.sub")}
           </p>
+          {/* Said before the demo runs, not after. This one costs a slot of the
+              three a day that /api/try allows per IP — a shared school or halls
+              connection has three between everyone on it — and it builds six
+              cards with the fast model when this student's own account builds a
+              full pack with the better one. They can still run it; they should
+              just know there's a shorter way round. */}
+          {accountId && (
+            <div
+              className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl px-4 py-3"
+              style={{ background: S.surface, border: `1px solid ${S.border}` }}
+            >
+              <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
+                {t("growth.try.signedInNotice")}
+              </p>
+              <Link
+                href="/upload"
+                className="shrink-0 rounded-full px-5 py-2 text-sm font-semibold no-underline text-center"
+                style={{ background: S.primary, color: S.primaryDark }}
+              >
+                {t("growth.try.signedInNoticeCta")}
+              </Link>
+            </div>
+          )}
         </div>
 
         <div className="mt-8">
@@ -385,12 +523,16 @@ export default function TryPage() {
               pack, and a visitor takes the nearest button.
             */}
             {offerAccount && !hasPack && (
+              // Both daily caps say "create a free account to keep going", and
+              // to somebody who has one that reads as being told to make a
+              // second. Their account is the way past this — it just isn't the
+              // signup form.
               <Link
-                href="/auth"
+                href={accountId ? "/upload" : "/auth"}
                 className="mt-3 inline-flex rounded-full px-5 py-2 text-sm font-semibold"
                 style={{ background: S.primary, color: S.primaryDark }}
               >
-                {t("growth.try.createAccount")}
+                {accountId ? t("growth.try.signedInNoticeCta") : t("growth.try.createAccount")}
               </Link>
             )}
           </div>
@@ -430,22 +572,40 @@ export default function TryPage() {
                 }}
               >
                 <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight">
-                  {t("growth.try.saveHeading")}
+                  {accountId ? t("growth.try.signedInHeading") : t("growth.try.saveHeading")}
                 </h3>
                 <p
                   className="mt-2 text-sm leading-relaxed mx-auto max-w-md"
                   style={{ color: S.muted }}
                 >
-                  {t("growth.try.saveBody")}
+                  {accountId ? t("growth.try.signedInBody") : t("growth.try.saveBody")}
                 </p>
+                {saveFailed && (
+                  // role="alert" — nothing here moves focus, and the button
+                  // goes straight back to saying "save" once the attempt ends.
+                  <p role="alert" className="mt-3 text-sm" style={{ color: "#F87171" }}>
+                    {t("growth.try.signedInFailed")}
+                  </p>
+                )}
                 <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <Link
-                    href="/auth?redirect=/claim"
-                    className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
-                    style={{ background: S.primary, color: S.primaryDark }}
-                  >
-                    {t("growth.try.saveCta")}
-                  </Link>
+                  {accountId ? (
+                    <button
+                      onClick={() => void save()}
+                      disabled={saving}
+                      className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+                      style={{ background: S.primary, color: S.primaryDark }}
+                    >
+                      {saving ? t("growth.try.signedInSaving") : t("growth.try.signedInCta")}
+                    </button>
+                  ) : (
+                    <Link
+                      href="/auth?redirect=/claim"
+                      className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
+                      style={{ background: S.primary, color: S.primaryDark }}
+                    >
+                      {t("growth.try.saveCta")}
+                    </Link>
+                  )}
                   <button
                     onClick={() => {
                       setCards([]);

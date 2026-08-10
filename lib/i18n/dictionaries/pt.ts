@@ -1292,6 +1292,16 @@ const pt: Dictionary = {
       saveHeading: "Guarde este pacote — de graça.",
       saveBody: "Crie uma conta grátis e este pacote vai para a sua biblioteca, com repetição espaçada, quizzes e um tutor de IA em cima dele.",
       saveCta: "Salvar meu pacote e continuar estudando",
+      signedInNav: "Ir para o app",
+      signedInNotice:
+        "Você já está conectado. No app as mesmas anotações viram um pacote mais completo — mais cartões, um guia de estudo e conceitos-chave — e ele se salva sozinho.",
+      signedInNoticeCta: "Abrir o app",
+      signedInHeading: "Guarde este pacote.",
+      signedInBody:
+        "Ele vai direto para a sua biblioteca, com repetição espaçada, quizzes e um tutor de IA em cima dele.",
+      signedInCta: "Salvar na minha biblioteca",
+      signedInSaving: "Salvando…",
+      signedInFailed: "Não conseguimos salvar esse pacote. Tente novamente.",
       again: "Tentar outras anotações",
       footnote: "Esta demo escreve 6 cartões com um modelo rápido. Dentro do app, os pacotes são criados com um modelo mais forte — mais cartões, além de guia de estudo e conceitos-chave.",
       login: "Entrar",

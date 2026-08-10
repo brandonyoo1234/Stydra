@@ -1254,6 +1254,16 @@ const zh: Dictionary = {
       saveHeading: "留下这个学习包——免费。",
       saveBody: "创建一个免费账号，这个学习包就会进入你的库，还带上间隔重复、测验和 AI 导师。",
       saveCta: "保存我的学习包，继续学",
+      signedInNav: "去应用",
+      signedInNotice:
+        "你已经登录了。在应用里，同样的笔记会生成更完整的学习包——卡片更多，还有学习指南和关键概念，而且会自动保存。",
+      signedInNoticeCta: "打开应用",
+      signedInHeading: "留下这个学习包。",
+      signedInBody:
+        "它会直接进入你的库，还带上间隔重复、测验和 AI 导师。",
+      signedInCta: "保存到我的库",
+      signedInSaving: "保存中…",
+      signedInFailed: "没能保存这个学习包，请再试一次。",
       again: "换一份笔记试试",
       footnote: "这个演示用快速模型写 6 张卡。在应用里，学习包用更强的模型生成——卡片更多，还有学习指南和核心概念。",
       login: "登录",

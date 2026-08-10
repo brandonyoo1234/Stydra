@@ -1462,6 +1462,18 @@ const en = {
       saveHeading: "Keep this pack — free.",
       saveBody: "Create a free account and this pack lands in your library, with spaced repetition, quizzes and an AI tutor on top of it.",
       saveCta: "Save my pack & keep studying",
+      // Said to a student who is already signed in. The demo is a public page
+      // that four marketing pages link to, so this is not a rare visitor.
+      signedInNav: "Go to the app",
+      signedInNotice:
+        "You're already signed in. In the app the same notes make a fuller pack — more cards, a study guide and key concepts — and it saves itself.",
+      signedInNoticeCta: "Open the app",
+      signedInHeading: "Keep this pack.",
+      signedInBody:
+        "It goes straight into your library, with spaced repetition, quizzes and an AI tutor on top of it.",
+      signedInCta: "Save to my library",
+      signedInSaving: "Saving…",
+      signedInFailed: "We couldn't save that pack. Please try again.",
       again: "Try other notes",
       footnote: "This demo writes 6 cards with a fast model. Inside the app, packs are built with a stronger one — more cards, plus a study guide and key concepts.",
       login: "Log in",

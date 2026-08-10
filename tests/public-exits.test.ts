@@ -171,6 +171,10 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     hrefs: ["/upload"],
     why: "/api/share answers an anonymous request with a teaser, so the pack branch is signed-in only",
   },
+  "app/try/page.tsx": {
+    hrefs: ["/upload"],
+    why: "the 'you already have an account' strip above the demo, which renders only once getSession has handed back an id",
+  },
   "app/signed-in-home.tsx": {
     hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upload", "/upload"],
     why: "the signed-in home, which app/landing-page.tsx renders only when there is a session",

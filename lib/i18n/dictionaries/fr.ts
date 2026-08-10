@@ -1295,6 +1295,16 @@ const fr: Dictionary = {
       saveHeading: "Gardez ce pack — gratuitement.",
       saveBody: "Créez un compte gratuit et ce pack rejoint votre bibliothèque, avec la répétition espacée, les quiz et un tuteur IA par-dessus.",
       saveCta: "Enregistrer mon pack et continuer",
+      signedInNav: "Aller à l'app",
+      signedInNotice:
+        "Vous êtes déjà connecté. Dans l'app, les mêmes notes donnent un pack plus complet — plus de cartes, un guide de révision et les concepts clés — et il s'enregistre tout seul.",
+      signedInNoticeCta: "Ouvrir l'app",
+      signedInHeading: "Gardez ce pack.",
+      signedInBody:
+        "Il rejoint directement votre bibliothèque, avec la répétition espacée, les quiz et un tuteur IA par-dessus.",
+      signedInCta: "Enregistrer dans ma bibliothèque",
+      signedInSaving: "Enregistrement…",
+      signedInFailed: "Nous n'avons pas pu enregistrer ce pack. Veuillez réessayer.",
       again: "Essayer d'autres notes",
       footnote: "Cette démo écrit 6 cartes avec un modèle rapide. Dans l'application, les packs sont créés avec un modèle plus puissant — plus de cartes, ainsi qu'un guide de révision et les concepts clés.",
       login: "Se connecter",

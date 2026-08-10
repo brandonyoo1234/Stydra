@@ -1298,6 +1298,16 @@ const de: Dictionary = {
       saveHeading: "Behalte dieses Paket — kostenlos.",
       saveBody: "Erstelle ein kostenloses Konto, und dieses Paket landet in deiner Bibliothek — mit verteilter Wiederholung, Quizzen und einem KI-Tutor obendrauf.",
       saveCta: "Paket speichern und weiterlernen",
+      signedInNav: "Zur App",
+      signedInNotice:
+        "Du bist bereits angemeldet. In der App wird aus denselben Notizen ein volleres Paket — mehr Karten, ein Lernleitfaden und Kernbegriffe — und es speichert sich von selbst.",
+      signedInNoticeCta: "App öffnen",
+      signedInHeading: "Behalte dieses Paket.",
+      signedInBody:
+        "Es landet direkt in deiner Bibliothek — mit verteilter Wiederholung, Quizzen und einem KI-Tutor obendrauf.",
+      signedInCta: "In meiner Bibliothek speichern",
+      signedInSaving: "Wird gespeichert…",
+      signedInFailed: "Wir konnten dieses Paket nicht speichern. Bitte versuche es erneut.",
       again: "Andere Notizen ausprobieren",
       footnote: "Diese Demo schreibt 6 Karten mit einem schnellen Modell. In der App entstehen Pakete mit einem stärkeren — mehr Karten, dazu Lernleitfaden und Kernkonzepte.",
       login: "Anmelden",

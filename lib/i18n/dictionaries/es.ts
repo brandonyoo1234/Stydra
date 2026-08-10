@@ -1292,6 +1292,16 @@ const es: Dictionary = {
       saveHeading: "Guarda este pack — gratis.",
       saveBody: "Crea una cuenta gratis y este pack irá a tu biblioteca, con repetición espaciada, cuestionarios y un tutor de IA encima.",
       saveCta: "Guardar mi pack y seguir estudiando",
+      signedInNav: "Ir a la app",
+      signedInNotice:
+        "Ya has iniciado sesión. En la app los mismos apuntes dan un pack más completo —más tarjetas, una guía de estudio y conceptos clave— y se guarda solo.",
+      signedInNoticeCta: "Abrir la app",
+      signedInHeading: "Guarda este pack.",
+      signedInBody:
+        "Va directo a tu biblioteca, con repetición espaciada, cuestionarios y un tutor de IA encima.",
+      signedInCta: "Guardar en mi biblioteca",
+      signedInSaving: "Guardando…",
+      signedInFailed: "No pudimos guardar ese pack. Inténtalo de nuevo.",
       again: "Probar otros apuntes",
       footnote: "Esta demo escribe 6 tarjetas con un modelo rápido. Dentro de la app, los packs se crean con uno más potente — más tarjetas, además de guía de estudio y conceptos clave.",
       login: "Iniciar sesión",

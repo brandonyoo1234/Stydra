@@ -22,6 +22,16 @@
  * /claim's own four-second timeout — dead-ended a reader who already had an
  * account on "Welcome back" and an empty password field.
  *
+ * The step before /claim had the mirror of that problem. /try asked nobody
+ * anything, and four public pages link to it, so a student who already had an
+ * account reached it from search, watched six cards being built, and pressed a
+ * button promising the account would keep them. It could not: the stash has no
+ * name on it, so lib/pending-pack refuses a pack to an account that existed
+ * before the pack did, and /claim answers that refusal by replacing to
+ * /upload. An empty upload form, no message, pack gone. The tests below hold
+ * the demo to the same question /claim asks — and hold it to the *same value*,
+ * read out of the session, rather than to a name that could drift.
+ *
  * There is no DOM here, so the wiring is checked by reading it.
  */
 import { test } from "node:test";
@@ -37,9 +47,11 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 const CLAIM = "app/claim/page.tsx";
 const AUTH = "app/auth/page.tsx";
 const INVITE = "app/invite/[token]/page.tsx";
+const TRY = "app/try/page.tsx";
 
 const claim = read(CLAIM);
 const auth = read(AUTH);
+const demo = withoutComments(read(TRY));
 
 /** Every hook dependency array in a file, as lists of identifiers. */
 function depArrays(source: string): string[][] {
@@ -260,6 +272,108 @@ test("the sign-in form is not gated behind the session read", () => {
   // of it — there is no third render state to be stuck in.
   assert.doesNotMatch(auth, /if \(checkingSession\)/);
   assert.doesNotMatch(auth, /useState<"checking"/);
+});
+
+// ── The demo has to know who is looking at it ──────────────────────────────
+
+/**
+ * The identifier /try binds its session read to.
+ *
+ * Read out of the file rather than written down here, so every test below is
+ * about *that value* reaching the decisions rather than about a variable
+ * spelled `accountId`. A rename keeps passing; a page that reads the session
+ * and then decides on something else does not.
+ */
+function whoIsLooking(): string {
+  const setter = /set([A-Z]\w*)\(data\.session\?\.user\.id \?\? null\)/.exec(demo);
+  assert.ok(setter, "/try never asks who is looking at it");
+  const held = new RegExp(`const \\[(\\w+), set${setter[1]}\\] = useState`).exec(demo);
+  assert.ok(held, `set${setter[1]} writes somewhere this page never reads`);
+  return held[1];
+}
+
+test("the pack is only stashed for somebody who has no account", () => {
+  // The stash is the handoff across signup and nothing else. Written for a
+  // student who is already signed in it stores a pack its own author can never
+  // claim — lib/pending-pack refuses it — and leaves it in this browser for a
+  // week, where the next person to make an account here is offered it as
+  // theirs. `accountCreated` exists to stop exactly that, and it does, right up
+  // until the pack predates nobody.
+  const at = demo.indexOf("savePendingPack(");
+  assert.ok(at > 0, "the demo no longer keeps the pack for /claim");
+  const effect = demo.slice(demo.lastIndexOf("useEffect(", at), at);
+  const who = whoIsLooking();
+  assert.match(
+    effect, new RegExp(`\\b${who}\\b`),
+    "the demo stashes the pack without asking whether the person watching already has an account",
+  );
+  // Negated, and checked as such: asking the question and then stashing for
+  // exactly the people who can't claim it is the bug with a guard bolted on.
+  assert.match(
+    effect, new RegExp(`![\\s(]*${who}\\b`),
+    `the stash is guarded on ${who} being present, so it is written for the one ` +
+    "person lib/pending-pack will refuse and withheld from the stranger it exists for",
+  );
+});
+
+test("a student who already has an account is not sent to sign up for one", () => {
+  const at = demo.indexOf('href="/auth?redirect=/claim"');
+  assert.ok(at > 0, "the signup handoff moved");
+  const panel = demo.lastIndexOf("{hasPack && (", at);
+  assert.ok(panel > 0 && panel < at, "the save panel moved");
+  // The branch the link is actually in, not merely a mention of the answer
+  // somewhere above it: the heading and the body of this panel both read the
+  // session too, so "the word appears in the panel" is satisfied by a page that
+  // asks three times and then hands everyone the same button anyway.
+  const opens = [...demo.slice(panel, at).matchAll(/\{([^{}?]+?) \? \(/g)];
+  assert.ok(opens.length > 0, "the signup route is not behind a question at all");
+  const nearest = opens[opens.length - 1][1].trim();
+  assert.equal(
+    nearest, whoIsLooking(),
+    `the signup route sits behind \`${nearest} ? …\` rather than behind who is reading — ` +
+    "and it is the one route that provably cannot save this person's pack",
+  );
+});
+
+test("no exit from the demo names the sign-in form outright", () => {
+  // Both bare ones went: the nav said "Log in" to somebody logged in, and the
+  // error panel under a daily cap said "create a free account" to somebody who
+  // has one. Neither is a dead end on its own; both are the page talking past
+  // the person in front of it.
+  assert.doesNotMatch(
+    demo, /href="\/auth"/,
+    "an exit from the demo sends a signed-in student to sign in again",
+  );
+});
+
+test("the signed-in student's pack is saved to the account the page read", () => {
+  const who = whoIsLooking();
+  assert.match(demo, /\.from\("packs"\)\s*\.insert\(\{/, "the demo has no way to save a pack");
+  assert.match(
+    demo, new RegExp(`user_id: ${who},`),
+    "the demo saves the pack to something other than the account it read from the session",
+  );
+  // Same shape /claim inserts, so a claimed pack and a saved one are one thing.
+  for (const field of ["study_guide: \\[\\]", "key_concepts: \\[\\]", "flashcards: cards"]) {
+    assert.match(demo, new RegExp(field), `the saved pack is missing ${field}`);
+  }
+  assert.match(demo, /\.select\("id"\)/, "the whole row comes back, flashcards included");
+});
+
+test("saving is one pack per press, and says so in the student's own language", () => {
+  const start = demo.indexOf("async function runSave()");
+  assert.ok(start > 0, "the save moved");
+  const body = demo.slice(start, demo.indexOf("async function runGenerate()"));
+  assert.notEqual(body.length, 0, "the save no longer sits above the generate");
+  // An insert, so a double-tap on a phone would put the same six cards in the
+  // library twice — the same reason generating is guarded.
+  assert.match(demo, /const save = useSingleFlight\(runSave\)/, "the save button is not single-flighted");
+  assert.match(body, /\} catch \(e\) \{[\s\S]*?setSaveFailed\(true\)/, "a dropped connection leaves the button dead");
+  assert.match(body, /\} finally \{[\s\S]*?setSaving\(false\)/, "a throw can wedge the button shut for good");
+  // Not insertError.message: PostgREST answers in English whatever the
+  // student's language, and names our columns and policies while it does it.
+  assert.doesNotMatch(body, /insertError\.message/);
+  assert.match(demo, /\{t\("growth\.try\.signedInFailed"\)\}/, "the failure is not looked up at render");
 });
 
 test("signing in from an invite comes back to the invite", () => {
