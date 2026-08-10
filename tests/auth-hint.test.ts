@@ -11,7 +11,14 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isAuthTokenKey, authHintFromKeys } from "../lib/auth-hint";
+import {
+  isAuthTokenKey,
+  authHintFromKeys,
+  authHint,
+  subscribeAuthHint,
+  readerBeforeAsking,
+  readerNow,
+} from "../lib/auth-hint";
 
 test("the plain session key is a session", () => {
   assert.equal(isAuthTokenKey("sb-abcdefghijklm-auth-token"), true);
@@ -62,4 +69,51 @@ test("one session key among many guesses signed in", () => {
 
 test("a storage full of near-misses still guesses signed out", () => {
   assert.equal(authHintFromKeys(["stydra-theme", "sb-provider-token", "auth-token"]), "out");
+});
+
+// ── Asking the browser, after hydration ──
+
+test("the after-mount read gives the same answer as the predicate", () => {
+  // Same question, later in the page's life. If these two ever disagree, the
+  // inline script and the component that re-asks it draw different screens.
+  assert.equal(authHint(() => []), "out");
+  assert.equal(authHint(() => ["stydra-theme", "sb-abc-auth-token"]), "in");
+});
+
+test("a browser that refuses to be read reads as signed out", () => {
+  // A localStorage that throws on enumeration — a privacy mode, a policy — is
+  // an answer, not an exception. The one caller that needs this most is
+  // app/error.tsx, which is on screen precisely because something already
+  // threw and has nothing left to catch a second one. "out" is the safe
+  // answer: everything chosen on it has a signed-out form that works for
+  // anybody, and see tests/public-exits.test.ts for what that costs.
+  assert.equal(authHint(() => { throw new Error("access denied"); }), "out");
+});
+
+test("the subscription hears another tab, and lets go when it's told to", () => {
+  const target = new EventTarget();
+  let heard = 0;
+  const unsubscribe = subscribeAuthHint(() => { heard++; }, target);
+  target.dispatchEvent(new Event("storage"));
+  assert.equal(heard, 1, "a sign-in in another tab went unheard");
+  unsubscribe();
+  target.dispatchEvent(new Event("storage"));
+  assert.equal(heard, 1, "the listener outlived the screen that added it");
+});
+
+test("before anybody has been asked, the answer is nobody — not 'signed in'", () => {
+  // This is what the server renders with and what the first paint shows, and on
+  // app/error.tsx it picks between "My packs" and "Back to home". Guessing
+  // "signed in" here would put a sign-in wall in front of a stranger for the
+  // length of a hydration — a smaller version of the bug this whole pair of
+  // functions exists to close. See tests/public-exits.test.ts.
+  assert.equal(readerBeforeAsking(), null);
+});
+
+test("once asked, the reader is whoever the storage says", () => {
+  // The hint is a two-word answer and this turns it into the boolean the
+  // screens branch on. Written the other way round it still typechecks, still
+  // returns a boolean, and shows every signed-in student the stranger's screen.
+  assert.equal(readerNow(() => ["sb-abc-auth-token"]), true);
+  assert.equal(readerNow(() => ["stydra-theme"]), false);
 });

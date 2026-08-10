@@ -62,3 +62,34 @@ export function needsSession(pathname: string) {
 export function backToAppHref(signedIn: boolean): string {
   return signedIn ? "/dashboard" : "/";
 }
+
+/** A control that leaves a screen: where it goes, and what it may call itself. */
+export type Exit = { href: string; labelKey: string };
+
+/**
+ * The one control on the crash screen that is a way out.
+ *
+ * app/error.tsx renders wherever a render throws, which is every public page in
+ * the funnel — the landing page, /try, an invite, a shared pack, the three SEO
+ * pages — and it offered two controls: "Try again" and "My packs". Retry
+ * re-fetches and re-renders the segment that just threw, so for anything
+ * deterministic it produces this same screen again. That leaves one exit, and
+ * it named /dashboard, which the gate in app/loading-wrapper.tsx bounces to
+ * /auth. A stranger whose first look at Stydra crashed was offered a sign-in
+ * form as the only way off it.
+ *
+ * app/not-found.tsx keeps a bare "My packs" and is right to: it has "Back to
+ * home" beside it, so the reader with no account still has somewhere to go.
+ * That difference is the whole of this bug, and it was sitting in the two
+ * exemptions in tests/public-exits.test.ts, one sentence apart.
+ *
+ * `null` means nobody has looked yet — the server render, and the first paint
+ * before the hint lands — and it answers as signed out, because the signed-out
+ * answer is the one that is right for everybody.
+ */
+export function crashExit(signedIn: boolean | null): Exit {
+  // "My packs" is a promise, so it is only made to someone who has some.
+  return signedIn === true
+    ? { href: backToAppHref(true), labelKey: "errors.myPacks" }
+    : { href: backToAppHref(false), labelKey: "common.backHome" };
+}

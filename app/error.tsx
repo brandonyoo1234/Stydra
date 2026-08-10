@@ -12,8 +12,10 @@
  * `translate()` directly instead.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { readerBeforeAsking, readerNow, subscribeAuthHint } from "@/lib/auth-hint";
+import { crashExit } from "@/lib/protected-routes";
 import {
   DEFAULT_LOCALE,
   STORAGE_KEY,
@@ -34,6 +36,15 @@ export default function Error({
   // upgrade once mounted. Avoids a hydration mismatch on a page whose whole job
   // is to not explode.
   const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
+  // Who is reading this, as well as it can be known without a network. Not the
+  // auth server: that is a round trip, on the screen a broken network is one of
+  // the reasons for, to decide which of two links to draw.
+  //
+  // An external store rather than an effect, because that is what this is — the
+  // browser's storage, which the server cannot see. Server and first paint get
+  // `null`, which `crashExit` reads as the stranger, and the real answer swaps
+  // in after hydration with no cascading render.
+  const signedIn = useSyncExternalStore(subscribeAuthHint, readerNow, readerBeforeAsking);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,6 +77,9 @@ export default function Error({
   }, [error]);
 
   const t = (key: string) => translate(locale, key);
+  // The other button retries the render that failed, which is not the same
+  // thing as a way out. This is the way out.
+  const exit = crashExit(signedIn);
 
   return (
     <main
@@ -101,11 +115,11 @@ export default function Error({
           {t("errors.retry")}
         </button>
         <Link
-          href="/dashboard"
+          href={exit.href}
           className="btn-ghost rounded-full px-6 py-3 text-sm font-medium"
           style={{ border: "1px solid var(--border)", color: "var(--accent)" }}
         >
-          {t("errors.myPacks")}
+          {t(exit.labelKey)}
         </Link>
       </div>
 

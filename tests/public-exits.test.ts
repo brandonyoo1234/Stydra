@@ -26,7 +26,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { PROTECTED_ROUTES, needsSession, backToAppHref } from "../lib/protected-routes";
+import { PROTECTED_ROUTES, needsSession, backToAppHref, crashExit } from "../lib/protected-routes";
+import { LOCALES } from "../lib/i18n/config";
+import { loadDictionary, translate } from "../lib/i18n";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -151,13 +153,9 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     hrefs: ["/upload"],
     why: "the failure card, which only renders after a session claimed the pack",
   },
-  "app/error.tsx": {
-    hrefs: ["/dashboard"],
-    why: "'My packs' beside a Retry that works for anyone — a destination, and /auth?redirect= carries it",
-  },
   "app/not-found.tsx": {
     hrefs: ["/dashboard"],
-    why: "same as app/error.tsx: 'My packs' beside a 'Back to home' that works for anyone",
+    why: "'My packs' beside a 'Back to home' that works for anyone — a destination, and /auth?redirect= carries it",
   },
   "app/loading-wrapper.tsx": {
     hrefs: ["/voice-tutor"],
@@ -271,6 +269,50 @@ test("a dead invite link leaves the classmate somewhere they can go", () => {
   assert.match(s, /href=\{backToAppHref\(signedIn\)\}/, "the failure card still names /dashboard outright");
   assert.doesNotMatch(withoutComments(s), /href="\/dashboard"/);
   assert.match(s, /signedIn \? t\("invite\.goToDashboard"\) : t\("common\.backHome"\)/);
+});
+
+test("a crash on a public page leaves a stranger somewhere they can go", () => {
+  const s = src("app/error.tsx");
+  // This boundary renders at whatever route threw, so it is the landing page's
+  // error screen, and /try's, and an invite's. Its exemption used to read "'My
+  // packs' beside a Retry that works for anyone" — but retry re-renders the
+  // segment that just threw (03-file-conventions/error), so for anything
+  // deterministic it is this screen again. The 404's exemption, one entry
+  // below, says "beside a 'Back to home'". That was the difference.
+  assert.match(s, /crashExit\(signedIn\)/, "the crash screen decides its own exit again");
+  assert.doesNotMatch(withoutComments(s), /href="\/dashboard"/, "the exit is hardcoded again");
+  // The word has to travel with the destination. A link that goes home and
+  // still says "My packs" is the same broken promise pointed the other way.
+  assert.match(s, /\{t\(exit\.labelKey\)\}/, "the exit's label is written out by hand");
+  assert.doesNotMatch(withoutComments(s), /errors\.myPacks/, "one of the two labels is hardcoded");
+  // The reader comes from the store, not an effect: react-hooks/set-state-in-effect
+  // rejects the effect version, and null-before-hydration is the whole point.
+  assert.match(s, /useSyncExternalStore\(subscribeAuthHint, readerNow, readerBeforeAsking\)/);
+});
+
+test("the crash screen's exit works for a reader nobody has placed yet", () => {
+  // null is the server render and the first paint. It has to answer as the
+  // stranger, because the stranger's answer is the one that is right for both.
+  for (const hint of [null, false] as const) {
+    const exit = crashExit(hint);
+    assert.equal(exit.href, "/", `a reader read as ${hint} was sent to ${exit.href}`);
+    assert.ok(!needsSession(exit.href), "the crash screen's only exit is a route the gate bounces");
+    assert.equal(exit.labelKey, "common.backHome");
+  }
+  assert.deepEqual(crashExit(true), { href: "/dashboard", labelKey: "errors.myPacks" });
+});
+
+test("both words the crash screen can call its exit exist everywhere", async () => {
+  // The label is picked at runtime from a guess about the reader, so a key that
+  // resolves in English and nowhere else would show as the key itself on the
+  // screen that is already the worst one in the app.
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    for (const hint of [null, true, false] as const) {
+      const { labelKey } = crashExit(hint);
+      assert.notEqual(translate(locale, labelKey), labelKey, `${locale} has no ${labelKey}`);
+    }
+  }
 });
 
 test("the way home is one string, not one per page", () => {
