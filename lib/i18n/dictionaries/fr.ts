@@ -1233,6 +1233,8 @@ const fr: Dictionary = {
     restored: "Nous avons récupéré la transcription de votre dernière session — elle était enregistrée sur cet appareil.",
     discard: "Supprimer",
     autosaved: "Enregistré sur cet appareil pendant que vous parlez : un rafraîchissement ne perdra rien.",
+    notAutosaved: "Non enregistré sur cet appareil : si vous fermez cet onglet, la transcription est perdue. Copiez-la ailleurs.",
+    copyTranscript: "Copier la transcription",
     roomLeft: "Presque à la longueur maximale d'un pack. Arrêtez et générez maintenant : vous pourrez relancer un enregistrement juste après.",
     overLength: "Cet enregistrement dépasse la longueur maximale d'un pack. Raccourcissez la transcription après l'arrêt, puis générez.",
     tooShort: {

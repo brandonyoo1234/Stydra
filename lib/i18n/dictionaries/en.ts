@@ -1395,6 +1395,8 @@ const en = {
     restored: "We recovered the transcript from your last session — it was saved on this device.",
     discard: "Discard",
     autosaved: "Saved on this device as you speak, so a refresh won't lose it.",
+    notAutosaved: "Not saved on this device — if you close this tab, this transcript is gone. Copy it somewhere safe.",
+    copyTranscript: "Copy the transcript",
     roomLeft: "Nearly at the length limit for one pack. Stop and generate now — you can start a new recording straight after.",
     overLength: "This recording is past the length limit for one pack. Trim the transcript once you stop, then generate.",
     tooShort: {

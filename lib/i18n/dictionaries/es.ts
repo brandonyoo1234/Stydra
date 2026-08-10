@@ -1230,6 +1230,8 @@ const es: Dictionary = {
     restored: "Recuperamos la transcripción de tu última sesión — estaba guardada en este dispositivo.",
     discard: "Descartar",
     autosaved: "Se guarda en este dispositivo mientras hablas, así una recarga no lo pierde.",
+    notAutosaved: "No se está guardando en este dispositivo: si cierras esta pestaña, perderás la transcripción. Cópiala a un lugar seguro.",
+    copyTranscript: "Copiar la transcripción",
     roomLeft: "Casi en el límite de longitud de un pack. Detén la grabación y genera ahora: podrás empezar otra justo después.",
     overLength: "Esta grabación supera el límite de longitud de un pack. Recorta la transcripción al parar y luego genera.",
     tooShort: {

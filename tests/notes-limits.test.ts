@@ -353,7 +353,14 @@ test("an edit lands where the draft is read back from", () => {
   const body = page.slice(at, page.indexOf("\n  }", at));
   assert.match(body, /transcriptRef\.current = text;/, "the ref the appender reads is stale");
   assert.match(body, /setTranscript\(text\);/);
-  assert.match(body, /persistDraft\(userIdRef\.current, text\);/, "storage keeps the untrimmed transcript");
+  // Through whatever this page routes its draft writes through. That was
+  // `persistDraft` itself until the write started answering whether storage
+  // took it, and is now the one wrapper that reads the answer — found by what
+  // it does rather than by what it is called, so the invariant survives the
+  // next hop as long as the edited text is still what reaches storage.
+  const writer = /function (\w+)\(text: string\) \{\s*const \w+ = persistDraft\(userIdRef\.current, text\);/.exec(page);
+  assert.ok(writer, "nothing on this page writes the draft any more");
+  assert.match(body, new RegExp(`\\b${writer[1]}\\(text\\);`), "storage keeps the untrimmed transcript");
 });
 
 test("the recording-time warning is said out loud and carries no number", () => {

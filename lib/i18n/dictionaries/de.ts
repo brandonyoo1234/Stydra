@@ -1236,6 +1236,8 @@ const de: Dictionary = {
     restored: "Wir haben das Transkript deiner letzten Sitzung wiederhergestellt — es war auf diesem Gerät gespeichert.",
     discard: "Verwerfen",
     autosaved: "Wird beim Sprechen auf diesem Gerät gespeichert — ein Neuladen verliert nichts.",
+    notAutosaved: "Nicht auf diesem Gerät gespeichert — wenn du diesen Tab schließt, ist das Transkript weg. Kopiere es an einen sicheren Ort.",
+    copyTranscript: "Transkript kopieren",
     roomLeft: "Fast an der Längengrenze für ein Paket. Stoppe und generiere jetzt — direkt danach kannst du neu aufnehmen.",
     overLength: "Diese Aufnahme ist länger, als ein Paket sein darf. Kürze das Transkript nach dem Stoppen und generiere dann.",
     tooShort: {

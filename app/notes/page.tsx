@@ -13,6 +13,7 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
+import { copyText, type CopyState } from "@/lib/clipboard";
 import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
 import { readAllowance, type Allowance } from "@/lib/usage-month";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
@@ -72,6 +73,21 @@ export default function LiveNotesPage() {
    * `error` so the upgrade buttons never depend on matching message text.
    */
   const [quota, setQuota] = useState<"free" | null>(null);
+  /**
+   * The autosave is not keeping up, so this tab is the only copy.
+   *
+   * Its own state rather than a sentence in `error`: `error` is what stopped
+   * the recording — a denied microphone, a refused generation — and clearing it
+   * is part of starting again. This one is a condition of the browser, it is
+   * true for as long as it is true, and the screen it belongs on is the one
+   * with the transcript still being written into it.
+   *
+   * A boolean, so the words come from `t()` at render and follow a language
+   * change mid-lecture.
+   */
+  const [backupFailed, setBackupFailed] = useState(false);
+  /** The copy-out button beside that warning. See lib/clipboard.ts. */
+  const [copied, setCopied] = useState<CopyState>("idle");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const transcriptRef = useRef("");
@@ -146,6 +162,37 @@ export default function LiveNotesPage() {
   }, []);
 
   /**
+   * Save the transcript, and remember whether storage took it.
+   *
+   * Every write to the draft goes through here — including the ones from the
+   * recognition handler above, which reaches it by hoisting — because the
+   * warning and the write are one fact and two places to state it is one place
+   * too many. A screen that says the lecture is safe while the write is being
+   * refused is the bug; a screen still warning after the write started working
+   * again is the same bug wearing the other shoe.
+   *
+   * An empty transcript that fails to clear is not a failure worth a word:
+   * there is no lecture left to lose, and a warning over an empty screen is
+   * noise on the one screen where a warning has to mean something.
+   */
+  function keepDraft(text: string) {
+    const stored = persistDraft(userIdRef.current, text);
+    setBackupFailed(!stored && text.trim().length > 0);
+  }
+
+  /**
+   * Get the lecture out of this tab. The same three states every copy button
+   * in this app has — see lib/clipboard.ts for why "copied" alone is a lie.
+   *
+   * From the ref rather than from `transcript`, so a phrase the mic resolved
+   * between the render and the press is in what gets copied.
+   */
+  async function copyTranscript() {
+    setCopied((await copyText(transcriptRef.current)) ? "ok" : "failed");
+    setTimeout(() => setCopied("idle"), 2000);
+  }
+
+  /**
    * Put a generated pack in the library, and report whether it landed.
    *
    * Separate from generation so a failed save can be retried on its own. The
@@ -191,7 +238,7 @@ export default function LiveNotesPage() {
         key_concepts: keyConcepts,
         flashcards,
       });
-      if (stored) persistDraft(userIdRef.current, "");
+      if (stored) keepDraft("");
       else setError(t("notes.notSaved"));
     } catch (e) {
       // This button is the second chance at saving a lecture that only
@@ -237,7 +284,7 @@ export default function LiveNotesPage() {
       if (final) {
         transcriptRef.current += final;
         setTranscript(transcriptRef.current);
-        persistDraft(userIdRef.current, transcriptRef.current);
+        keepDraft(transcriptRef.current);
       }
       setInterimTranscript(interim);
     };
@@ -395,7 +442,7 @@ export default function LiveNotesPage() {
 
       if (await savePack(data)) {
         // The pack is in the library now — the draft has served its purpose.
-        persistDraft(userIdRef.current, "");
+        keepDraft("");
       } else {
         // A lecture can't be recorded twice. Until the pack is actually in the
         // database the draft is the only copy of it, so it stays, and the
@@ -422,7 +469,7 @@ export default function LiveNotesPage() {
   function editTranscript(text: string) {
     transcriptRef.current = text;
     setTranscript(text);
-    persistDraft(userIdRef.current, text);
+    keepDraft(text);
   }
 
   function reset() {
@@ -437,7 +484,8 @@ export default function LiveNotesPage() {
     setTimer(0);
     setRestored(false);
     transcriptRef.current = "";
-    persistDraft(userIdRef.current, "");
+    setCopied("idle");
+    keepDraft("");
   }
 
   function formatTime(seconds: number) {
@@ -599,16 +647,56 @@ export default function LiveNotesPage() {
                     <p className="mt-3 text-xs font-medium" style={{ color: "#F59E0B" }}>{t("live.roomLeft")}</p>
                   )}
                 </div>
+                {/* The line below promised, in every language, that this was
+                    saved on the device and a refresh wouldn't lose it — and
+                    printed that whether or not the write had gone anywhere. It
+                    doesn't always: private mode has no room, an in-app browser
+                    hands a link from TikTok a storage context of its own that
+                    can be empty, and the origin's one 5 MB allowance is shared
+                    with every base64 photo lib/solve-store.ts is keeping. The
+                    student then closes a tab they had been told was safe.
+
+                    Announced rather than left to be noticed, because during a
+                    lecture nobody is watching this panel — they are listening.
+                    And one button, because a warning about a lecture you are
+                    about to lose with nothing to press is just the loss said
+                    earlier. Copy rather than a download: this is a phone in a
+                    lecture hall, and a .txt in the downloads folder is harder
+                    to find again than the notes app they are about to paste
+                    into. */}
+                {backupFailed && (
+                  <div className="mt-4 rounded-xl px-3 py-2.5"
+                    style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 40%, var(--bg))" }}>
+                    <p role="alert" className="text-xs font-medium" style={{ color: "#F59E0B" }}>
+                      {t("live.notAutosaved")}
+                    </p>
+                    <button onClick={copyTranscript}
+                      className="mt-2 rounded-full px-4 py-2 text-xs font-semibold transition"
+                      style={{ background: S.primary, color: S.primaryDark }}>
+                      {copied === "ok"
+                        ? t("pack.copied")
+                        : copied === "failed"
+                          ? t("pack.copyFailed")
+                          : t("live.copyTranscript")}
+                    </button>
+                  </div>
+                )}
                 {/* Not a live region: it counts, and it changes on every
                     keystroke of a trim. It hangs off the box by
-                    aria-describedby, the same call /upload makes. */}
+                    aria-describedby, the same call /upload makes. The length
+                    branches stay ahead of the backup warning — they are what
+                    the Generate button is disabled for — and the promise at the
+                    end simply stops being made once the panel above has said
+                    the opposite. */}
                 <p id="notes-transcript-hint" className="mt-4 text-xs"
                   style={{ color: !recording && hint?.kind === "long" ? "#F87171" : S.muted }}>
                   {!recording && hint?.kind === "short"
                     ? t("live.tooShort", { count: hint.needed })
                     : !recording && hint?.kind === "long"
                       ? t("live.tooLong", { count: hint.over })
-                      : t("live.autosaved")}
+                      : backupFailed
+                        ? null
+                        : t("live.autosaved")}
                 </p>
               </div>
             )}

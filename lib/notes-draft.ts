@@ -62,15 +62,35 @@ export function readDraft(userId: string | null | undefined): string | null {
   }
 }
 
-/** Save the transcript so far. Empty clears the draft rather than storing "". */
-export function persistDraft(userId: string | null | undefined, text: string): void {
+/**
+ * Save the transcript so far. Empty clears the draft rather than storing "".
+ *
+ * Answers whether storage now holds what it was handed. False means the words
+ * on screen are the only copy left of a lecture that happened once: storage is
+ * off — private mode, or the partitioned context an in-app browser gives a link
+ * opened from TikTok, which is how most of this app's students arrive — or the
+ * origin's one 5 MB allowance is full, shared as it is with every base64 photo
+ * lib/solve-store.ts is holding, or the session hasn't resolved yet and there
+ * is no account to key the draft to.
+ *
+ * This returned nothing at all until now, on the reasoning that the autosave
+ * failing is not the recording failing and there is nothing the student could
+ * do about it. The first half is true. The second was never true: they can put
+ * the transcript somewhere that isn't this tab, and that is the whole distance
+ * between a refresh costing a click and costing the lecture. Meanwhile the
+ * screen went on printing "Saved on this device as you speak, so a refresh
+ * won't lose it" underneath — a promise nothing was checking.
+ */
+export function persistDraft(userId: string | null | undefined, text: string): boolean {
   const key = scopedKey(DRAFT_KEY, userId);
-  if (!key) return;
+  if (!key) return false;
   try {
     if (text.trim()) localStorage.setItem(key, text);
     else localStorage.removeItem(key);
+    return true;
   } catch {
-    // Nothing to tell the student here: the transcript on screen is unaffected,
-    // and it is the autosave — not the recording — that just failed.
+    // Still swallowed rather than thrown: this is called from inside a speech
+    // recognition event handler, and a throw there kills the transcription.
+    return false;
   }
 }
