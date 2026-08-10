@@ -90,6 +90,33 @@ test("every file input is somewhere a Tab key can land", () => {
   }
 });
 
+test("picking the same file twice still does something", () => {
+  // `change` fires on an <input type="file"> only when the committed selection
+  // differs from the value already on it. Nothing clears that value on its own,
+  // so re-picking the file you just picked queues no event, and every handler
+  // downstream — the success path and the "that didn't load" path alike — is
+  // never reached. The picker opens, closes, and the screen does not move.
+  //
+  // Which is a bug wherever a screen expects a second attempt, and /solve is
+  // built entirely out of them: Try another problem returns to this input, and
+  // the second page of a worksheet is the same file picked twice. /settings and
+  // /profile had already met it — "pick a smaller one" did nothing when the
+  // smaller one had the same name — and cleared theirs. /solve had not.
+  const inputs = FILES.flatMap(([path, source]) =>
+    [...source.matchAll(/<input[^>]*type="file"[\s\S]{0,900}?\/>/g)].map((m) => ({ path, tag: m[0] })),
+  );
+  assert.equal(inputs.length, 5, "a file input was added or removed — check it the same way");
+
+  for (const { path, tag } of inputs) {
+    const id = tag.match(/id="([^"]+)"/)?.[1] ?? tag.match(/ref=\{(\w+)\}/)?.[1] ?? "?";
+    assert.match(
+      tag,
+      /e\.target\.value = ""/,
+      `${path}: #${id} never clears its value, so choosing the same file again is silently ignored`,
+    );
+  }
+});
+
 test("the drop zones are labels, so a click anywhere in them still opens the picker", () => {
   // The behaviour used to live in an onClick. Moving it to the label is what
   // makes the keyboard path work without a second implementation, so the zones

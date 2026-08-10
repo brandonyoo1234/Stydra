@@ -392,7 +392,19 @@ export default function SolvePage() {
                 screen it was the only way in — photographing a problem is the
                 whole page — and it took a mouse. */}
             <input id="solve-photo" ref={fileRef} type="file" accept="image/*" className="peer sr-only"
-              onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleFile(file); }} />
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Cleared for the reason /settings and /profile clear theirs,
+                // which bites hardest here: `change` only fires when the
+                // selection differs from the value already on the input, and
+                // this screen's whole loop is Try another problem → pick again.
+                // The same photo — a second page of the same worksheet, or a
+                // retry after "Couldn't load that photo" — queued no event at
+                // all, so nothing ran: no preview, no error, no change on
+                // screen. The picker opened and closed and the page sat there.
+                e.target.value = "";
+                if (file) void handleFile(file);
+              }} />
             <label
               htmlFor="solve-photo"
               className="block rounded-2xl p-12 text-center cursor-pointer transition peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
@@ -412,7 +424,14 @@ export default function SolvePage() {
             </label>
 
             <input ref={cameraRef} id="solve-camera" type="file" accept="image/*" capture="environment" className="hidden"
-              onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleFile(file); }} />
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Same as above, and a camera makes it likelier rather than
+                // less: two shots of the same page can arrive with the same
+                // name from the same path.
+                e.target.value = "";
+                if (file) void handleFile(file);
+              }} />
 
             <button
                 onClick={() => cameraRef.current?.click()}

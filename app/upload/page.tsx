@@ -902,7 +902,19 @@ function UploadForm() {
                     from a click anywhere in the zone with no JS at all, and
                     carries the focus ring for whoever arrived by Tab. */}
                 <input id="upload-file" ref={fileRef} type="file" multiple accept={ACCEPT}
-                  className="peer sr-only" onChange={(e) => acceptFiles(e.target.files)} />
+                  className="peer sr-only" onChange={(e) => {
+                    acceptFiles(e.target.files);
+                    // After, because `acceptFiles` copies the list on its first
+                    // line and this empties it. Cleared for the reason
+                    // /settings clears its avatar picker: `change` fires only
+                    // when the selection differs from the value already here,
+                    // so every refusal above — too large, unsupported, too many
+                    // — was followed by a second attempt at the same file doing
+                    // nothing at all. Compressing a PDF and saving over it is
+                    // the obvious answer to "keep it under 20 MB", and it is
+                    // the one answer the picker had no way to hear.
+                    e.target.value = "";
+                  }} />
                 <label htmlFor="upload-file"
                   className="block rounded-2xl p-12 text-center cursor-pointer transition peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
                   style={{ background: S.surface, border: `2px dashed ${docFiles.length > 0 ? S.primary : S.border}` }}
