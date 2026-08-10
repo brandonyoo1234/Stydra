@@ -246,5 +246,73 @@ test("a pack that was never stashed is not sent to /claim to be collected", () =
   // this visitor there is the same walk to an empty form the warning exists to
   // prevent, with an account created on the way.
   assert.doesNotMatch(blockedBranches(), /\/claim/);
-  assert.match(blockedBranches(), /href="\/auth"/, "the account stopped being offered at all");
+  assert.match(blockedBranches(), /href=\{\w+\}/, "the account stopped being offered at all");
+});
+
+/**
+ * The one place /claim sends somebody who signed up for a pack and arrived
+ * without one, read off /claim rather than written down here.
+ *
+ * Two screens answer the same question — the pack didn't survive, now what —
+ * and only one of them had an answer. Deriving it is what makes them one
+ * answer instead of two strings that agree until somebody edits one.
+ */
+function emptyHandedDestination(): string {
+  const claim = withoutComments(src("app/claim/page.tsx"));
+  const sent = /if \(!pending\) \{[\s\S]*?\bland\(\s*\w+,\s*"([^"]+)"/.exec(claim);
+  assert.ok(sent, "/claim no longer sends the empty-handed visitor anywhere nameable");
+  return sent[1];
+}
+
+/**
+ * What the blocked panel's account button opens: the name it uses, and the
+ * destination that name carries.
+ *
+ * Both halves, because either one alone passes while the pair is broken — a
+ * const pointing at the right place that no button uses, or a button pointing
+ * at a const that was repointed.
+ */
+function blockedSignup(): { name: string; carries: string } {
+  const href = /href=\{(\w+)\}/.exec(blockedBranches());
+  assert.ok(href, "the account offer names its destination inline again");
+  const decl = new RegExp(
+    `const ${href[1]} = \`/auth\\?redirect=\\$\\{encodeURIComponent\\("([^"]+)"\\)\\}\``,
+  ).exec(DEMO);
+  // The encoding is half the assertion: `?carry=lost` is a query inside a
+  // query inside a query — /auth's `redirect`, then onboarding's `next` — and
+  // pasted in raw at any step it is read as the outer page's own parameter and
+  // dropped. The visitor lands on the bare form again with the sentence that
+  // explains it missing. tests/claim-empty-handed.test.ts holds the second hop.
+  assert.ok(decl, `${href[1]} is not a vetted, encoded /auth destination this page writes down`);
+  return { name: href[1], carries: decl[1] };
+}
+
+test("the demo, which knew first, sends them where /claim would have", () => {
+  // The sentence above this button is `growth.try.carryBlocked`: "Copy your
+  // cards first … create your free account, then paste them straight in."
+  // The button went to a bare /auth, which per lib/safe-path.ts opens
+  // /onboarding and then the dashboard — no paste box, and no word about the
+  // cards this page had told them to copy a moment earlier.
+  //
+  // /claim reaches the screen that finishes that sentence, and `upload.carryLost`
+  // names "the cards you copied" outright. It was written for this visitor and
+  // reachable by everyone except them: /claim discovers the carry failed after
+  // the account exists, and this page knows before it. Knowing earlier is not a
+  // reason to say less.
+  assert.equal(
+    blockedSignup().carries, emptyHandedDestination(),
+    "the demo and /claim disagree about where a lost pack is rebuilt",
+  );
+});
+
+test("only the visitor who lost the pack is sent to be told they lost it", () => {
+  // The rest of the page keeps its plain /auth links, and should: the nav's
+  // "Log in" is for an account that already exists, and the daily-cap CTA is
+  // shown when there is no pack at all. A destination that explains a loss is
+  // wrong for both — see the exemptions in tests/auth-return.test.ts.
+  const { name } = blockedSignup();
+  assert.equal(
+    DEMO.match(new RegExp(`\\b${name}\\b`, "g"))?.length, 2,
+    `${name} is offered somewhere other than the panel that knows the carry failed`,
+  );
 });

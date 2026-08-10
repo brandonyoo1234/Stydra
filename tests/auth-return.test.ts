@@ -63,8 +63,8 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     why: "the homepage: two nav links, three pricing cards, the hero and closing CTAs, two in the footer. Nobody arrives here for a particular thing, so a new account belongs in onboarding and then the dashboard",
   },
   "app/try/page.tsx": {
-    count: 3,
-    why: "the nav's 'Log in', and two CTAs that deliberately don't claim the demo pack — the panel under the cards makes that offer with /auth?redirect=/claim, and this page's own comments say which is which",
+    count: 2,
+    why: "the nav's 'Log in', which is for an account that already exists, and the daily-cap CTA, which is shown when there is no pack to carry. The two links that do have something to carry are elsewhere in the file: /auth?redirect=/claim under the cards, and CARRY_LOST_SIGNUP in the panel that knows the browser refused the stash",
   },
   "app/reset-password/page.tsx": {
     count: 1,
@@ -108,8 +108,11 @@ test("the scan for those links actually finds them", () => {
   // reaches nothing declares every page in the app clean.
   const { bare, carries } = authLinks();
   const total = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
-  assert.ok(total(bare) >= 15, `only ${total(bare)} bare links found — the scan stopped resolving`);
-  assert.ok(total(carries) >= 9, `only ${total(carries)} carrying links found — the scan stopped resolving`);
+  // The counts on the day this was written, minus nothing. A bare link turning
+  // into a carrying one moves both numbers by one and is meant to be edited
+  // here — what neither may do is fall away without anybody saying so.
+  assert.ok(total(bare) >= 14, `only ${total(bare)} bare links found — the scan stopped resolving`);
+  assert.ok(total(carries) >= 10, `only ${total(carries)} carrying links found — the scan stopped resolving`);
   // Named, not just counted: these are the three pages the redirect exists for,
   // and a scan that lost one of them would still pass on totals alone.
   for (const file of ["app/invite/[token]/page.tsx", "app/share/[share_id]/SharePackView.tsx", "app/claim/page.tsx"]) {

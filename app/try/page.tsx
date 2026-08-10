@@ -65,6 +65,32 @@ The Calvin cycle takes place in the stroma and does not need light directly. The
 
 Three factors can each become the limiting factor: light intensity, carbon dioxide concentration, and temperature. Whichever is in shortest supply caps the overall rate — increasing the others will not help until the limiting factor is addressed.`;
 
+/**
+ * Where the account offer goes when this page already knows the browser won't
+ * carry the pack.
+ *
+ * `growth.try.carryBlocked` says it in as many words — "copy your cards first
+ * … create your free account, then paste them straight in" — and the button
+ * under that sentence went to a bare /auth. A bare /auth lands a new account
+ * on /onboarding and then the dashboard (lib/safe-path.ts): no textarea, and
+ * nothing on screen about the cards now sitting on their clipboard, which the
+ * page told them to put there thirty seconds earlier.
+ *
+ * `/upload?carry=lost` is the screen that finishes the sentence. It is already
+ * written and already reached — /claim sends the visitor whose stash turned out
+ * to be empty there, and `upload.carryLost` reads "Paste your notes, or the
+ * cards you copied, and it rebuilds in a few seconds". That sentence was
+ * written for exactly this visitor. They were the only ones who couldn't get
+ * to it: /claim discovers the failure after the account, and this page knows
+ * before it.
+ *
+ * Encoded whole, so /upload's own `?carry=` survives being carried as one
+ * parameter of /auth's — through `safeInternalPath`, then `signupDestination`'s
+ * `?next=`, then onboarding's replace. tests/claim-empty-handed.test.ts holds
+ * that chain.
+ */
+const CARRY_LOST_SIGNUP = `/auth?redirect=${encodeURIComponent("/upload?carry=lost")}`;
+
 function DemoCard({ card, index }: { card: Flashcard; index: number }) {
   const { t } = useI18n();
   const [flipped, setFlipped] = useState(false);
@@ -664,6 +690,11 @@ export default function TryPage() {
                     // account is still worth making — it is where the pack they
                     // are copying is going — it just isn't the thing carrying
                     // the pack any more, so the button stops saying it is.
+                    //
+                    // Which left it going nowhere in particular. It said "then
+                    // paste them straight in" and opened a dashboard. It goes
+                    // to the paste box now, with the reason attached — see
+                    // CARRY_LOST_SIGNUP.
                     <>
                       <button
                         onClick={() => void copyCards()}
@@ -677,7 +708,7 @@ export default function TryPage() {
                             : t("growth.try.copyCards")}
                       </button>
                       <Link
-                        href="/auth"
+                        href={CARRY_LOST_SIGNUP}
                         className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}
                       >

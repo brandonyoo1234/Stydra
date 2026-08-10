@@ -185,7 +185,9 @@ function UploadForm() {
    *
    * /claim sends them with `?carry=lost` when the browser didn't hold the demo
    * pack through signup — lib/pending-pack.ts lists the ways that happens, and
-   * /try can only see some of them before they leave. Without this they arrive
+   * /try can only see some of them before they leave. The ones it can see it
+   * sends here itself, without the round trip through a claim with nothing in
+   * it: `CARRY_LOST_SIGNUP` in app/try/page.tsx. Without this they arrive
    * on the front door of the product looking at an empty box, having just been
    * promised the opposite, and nothing on the page acknowledges it.
    *
