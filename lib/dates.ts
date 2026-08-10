@@ -116,10 +116,17 @@ export function writtenWithin(stored: unknown, ms: number, now: number = Date.no
   return Number.isFinite(at) && now - at >= 0 && now - at < ms;
 }
 
-function daysBefore(from: Date, n: number): string {
+/** `from` moved `n` calendar days, forward for positive `n`. */
+function shiftDays(from: Date, n: number): Date {
   const d = new Date(from);
-  d.setDate(from.getDate() - n);
-  return localDateKey(d);
+  // setDate, not arithmetic on the timestamp: an hour is not always an hour and
+  // a day is not always 24 of them. Same reason getNextReviewDate walks this way.
+  d.setDate(from.getDate() + n);
+  return d;
+}
+
+function daysBefore(from: Date, n: number): string {
+  return localDateKey(shiftDays(from, -n));
 }
 
 /**
@@ -134,24 +141,46 @@ function daysBefore(from: Date, n: number): string {
  * to its real value the moment they opened a pack, which reads as the app
  * losing the streak and handing it back.
  *
+ * Tomorrow is allowed to anchor it for a different reason. These keys are
+ * written by a browser, in whatever calendar the student is standing in, and
+ * read by whatever clock happens to be asking — which is not always the same
+ * clock. The nightly reminder cron is the case that shipped: it runs at 16:00
+ * UTC on a UTC process, and at that hour every timezone east of us has already
+ * turned the page. A student in Tokyo who studies at half past midnight writes
+ * *tomorrow's* key, the walk below read that as a session in the future, fell
+ * through to `-1`, and answered 0 — so the one email in the product whose job
+ * is to protect a forty-day streak went out telling them they didn't have one.
+ * Someone who flies west meets the same thing on their own dashboard.
+ *
+ * One day ahead is the whole of the correction: no timezone is further from
+ * any other than that. A key beyond it is a device with the wrong date, and
+ * anchoring on one of those would pin the streak at 1 for as long as the row
+ * lives, so they are dropped instead.
+ *
  * Lives here rather than in lib/streak.ts because it's calendar arithmetic and
  * that is what this file is — and because the dashboard and the home page call
  * it directly, over rows they already hold, rather than reading
  * `study_sessions` a second time through `getStreak`.
  */
 export function streakFromDays(days: string[], today: Date = new Date()): number {
+  const tomorrow = localDateKey(shiftDays(today, 1));
   // One entry per day, newest first. The check-then-insert in logStudySession
   // can write a day twice, and a duplicate would end the walk a day early.
-  const unique = [...new Set(days)].sort().reverse();
+  const unique = [...new Set(days)].filter((d) => d <= tomorrow).sort().reverse();
   if (unique.length === 0) return 0;
 
+  // Their calendar, when it disagrees with ours. Only ever one of the two:
+  // anything above tomorrow is already gone, so this is the clock the student
+  // was actually looking at when the newest of these rows was written.
+  const anchor = unique[0] === tomorrow ? shiftDays(today, 1) : today;
+
   const offset =
-    unique[0] === localDateKey(today) ? 0 : unique[0] === daysBefore(today, 1) ? 1 : -1;
+    unique[0] === localDateKey(anchor) ? 0 : unique[0] === daysBefore(anchor, 1) ? 1 : -1;
   if (offset === -1) return 0; // last session is older than yesterday
 
   let streak = 0;
   for (const day of unique) {
-    if (day !== daysBefore(today, offset + streak)) break;
+    if (day !== daysBefore(anchor, offset + streak)) break;
     streak++;
   }
   return streak;

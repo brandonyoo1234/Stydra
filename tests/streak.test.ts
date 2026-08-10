@@ -89,6 +89,78 @@ test("rows in the wrong order still count", () => {
   assert.equal(streakFromDays([day(2), day(0), day(3), day(1)], TODAY), 4);
 });
 
+// ─────────────────────────────────────────── two clocks, one column of days
+
+/*
+ * The keys in `study_sessions` are written by a browser and this function is
+ * asked by whoever is reading. On the dashboard those are the same clock. In
+ * app/api/cron/reminders they are not: Vercel runs the process in UTC and
+ * vercel.json fires it at 16:00, which is 01:00 the next day in Tokyo and
+ * still yesterday nowhere. So the newest key can be one day *ahead* of the
+ * clock asking, and it means the student's calendar turned over — not that
+ * they studied in the future.
+ *
+ * The guard further down ("no day key in the app is cut out of a UTC
+ * timestamp") cannot see any of this. It greps for `toISOString().slice(0,10)`,
+ * and the cron never did that — it calls localDateKey() correctly, on a machine
+ * whose local time is UTC. Right call, wrong calendar. The only way to reach it
+ * is to drive the walk with a clock that disagrees with the days, which is what
+ * these do.
+ */
+
+const tomorrow = (n = 0) => {
+  const d = new Date(TODAY);
+  d.setDate(TODAY.getDate() + 1 - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+test("a session dated ahead of the reader's clock is today, not the future", () => {
+  // The shipped bug, at its smallest: one student, one session, half past
+  // midnight their time. It scored 0 — and 0 is not a small error here, it is
+  // the value that changes which email they get.
+  assert.equal(streakFromDays([tomorrow()], TODAY), 1);
+});
+
+test("a streak counted from east of the reader keeps its whole length", () => {
+  // Forty days is the number worth protecting, so check the walk continues off
+  // the moved anchor rather than just surviving its first step: today, and
+  // every day behind it, are all one further back than this clock thinks.
+  const forty = Array.from({ length: 40 }, (_, i) => tomorrow(i));
+  assert.equal(streakFromDays(forty, TODAY), 40);
+});
+
+test("the day ahead doesn't rescue a streak that really did break", () => {
+  // The correction moves the anchor; it must not widen the gap the walk will
+  // tolerate. Studied on their tomorrow and then nothing until three days
+  // back is one day, the same as it would be read from any other clock.
+  assert.equal(streakFromDays([tomorrow(), tomorrow(3), tomorrow(4)], TODAY), 1);
+});
+
+test("a student who hasn't opened it yet today still reads from yesterday", () => {
+  // The anchor only moves on evidence. Nothing here is ahead, so this is the
+  // ordinary case and it has to be untouched by any of the above.
+  assert.equal(streakFromDays([day(1), day(2)], TODAY), 2);
+});
+
+test("a device with the year wrong doesn't pin the streak at one", () => {
+  // A key further out than tomorrow is not a timezone — there isn't one — it
+  // is a clock that is simply wrong, and the row outlives the day it was
+  // written. Anchoring on it would answer 1 forever, because nothing else in
+  // the column is consecutive with it. Dropped, and the real days still count.
+  assert.equal(streakFromDays(["2031-01-01", day(0), day(1), day(2)], TODAY), 3);
+  // Two days out is the same answer for the same reason. It reads more like a
+  // near miss than the year being wrong, which is exactly why the bound is
+  // written down: 26 hours is the widest any two calendars are apart.
+  assert.equal(streakFromDays([tomorrow(-1), day(0), day(1), day(2)], TODAY), 3);
+});
+
+test("a garbled key doesn't count as a study day", () => {
+  // dayKey() answers "" for anything it can't read, and "" is below every real
+  // key — so it survives the filter above and has to fall out of the walk on
+  // its own. It sorts last, which is where a value meaning "no day" belongs.
+  assert.equal(streakFromDays(["", day(0)], TODAY), 1);
+});
+
 test("the streak counts calendar days, not 24-hour windows", () => {
   // A session at 23:50 and the next at 00:10 is a two-day streak, and one at
   // 09:00 today after 22:00 yesterday is too — what matters is the date key.

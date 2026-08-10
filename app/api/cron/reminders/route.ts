@@ -73,6 +73,14 @@ async function dueCounts(admin: SupabaseClient, today: string): Promise<Map<stri
  * email whose entire subject line was about not breaking a streak it had just
  * decided they didn't have. lib/dates.streakFromDays anchors on yesterday and
  * is covered by tests/streak.test.ts.
+ *
+ * No clock is passed, on purpose, and this is the one caller where that is a
+ * decision rather than a default. `new Date()` here is the server's, which is
+ * UTC on Vercel, while every key in `days` was written by a student's browser
+ * — and this job runs at 16:00 UTC, an hour at which half the world is already
+ * on tomorrow. `streakFromDays` takes the day ahead as the anchor for exactly
+ * that reason; without it this read, and only this read, scored a Tokyo
+ * student who had just finished studying at zero.
  */
 async function streaksFor(admin: SupabaseClient, userIds: string[]): Promise<Map<string, number>> {
   const days = new Map<string, string[]>();
