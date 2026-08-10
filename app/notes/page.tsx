@@ -15,7 +15,7 @@ import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
 import { copyText, type CopyState } from "@/lib/clipboard";
 import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
-import { readAllowance, type Allowance } from "@/lib/usage-month";
+import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
@@ -433,7 +433,7 @@ export default function LiveNotesPage() {
       // meter was drawn from is already one behind. Moving it here rather than
       // re-reading keeps the screen off a round trip it doesn't need — and the
       // press above re-reads anyway, so a drift can't outlive one attempt.
-      setUsage((u) => u && { ...u, used: u.used + 1 });
+      setUsage(spendOne);
 
       setTitle(data.title);
       setStudyGuide(data.study_guide ?? []);

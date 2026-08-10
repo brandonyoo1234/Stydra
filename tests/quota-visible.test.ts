@@ -228,11 +228,17 @@ test("a spend moves the meter it was drawn beside", () => {
   //
   // Functional updater, not `set({ used: usage.used + 1 })`: this fires after
   // an await, and the `usage` captured in that closure is the render's, not the
-  // one the press-time re-read just wrote.
+  // one the press-time re-read just wrote. Either shape of one counts —
+  // `spendOne` from lib/usage-month.ts handed straight to the setter, which is
+  // a functional updater by reference and is what the three Allowance screens
+  // do, or the inline arrow /podcast still needs because its meter is a bare
+  // number rather than an allowance. That `spendOne` moves the meter up by
+  // exactly one is held over the function itself in
+  // tests/meter-refunded.test.ts, rather than over three copies of its body.
   for (const [rel, quotas] of spendingScreens()) {
     const s = withoutComments(src(rel));
     for (const { state, setter } of meterState(rel)) {
-      const bump = new RegExp(`${setter}\\(\\s*\\(\\w+\\)\\s*=>[^;]*\\+ 1`);
+      const bump = new RegExp(`${setter}\\(\\s*(?:spendOne\\s*\\)|\\(\\w+\\)\\s*=>[^;]*\\+ 1)`);
       assert.match(s, bump, `${rel}: nothing moves ${state} when a ${quotas.map((q) => q.route).join("/")} is spent`);
       // And after the request, not at mount: a screen that incremented on load
       // would draw a number the server disagrees with from the first paint.

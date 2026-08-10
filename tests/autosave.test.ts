@@ -227,8 +227,20 @@ test("a generated pack is stamped as it is inserted", () => {
   // Otherwise the first render after a generation compares a full pack against
   // a stamp of null, and the screen's opening move is to write the pack it was
   // just given straight back over itself.
-  const stamped = PAGE.split("written.current = stamp(row)").length - 1;
-  assert.equal(stamped, 2, "both inserts — the generation and the retry — have to stamp what they wrote");
+  //
+  // Found by the local each insert spreads rather than by its name. The
+  // generation path's was `row` until the empty-pack check started being asked
+  // about the same four fields that get saved, and is that object now — what
+  // this holds is that the stamp is of whatever actually went to Postgres, not
+  // that it is called anything in particular.
+  const inserts = [...PAGE.matchAll(/\.insert\(\{ user_id: \w+, \.\.\.(\w+) \}\)/g)];
+  assert.equal(inserts.length, 2, "both inserts — the generation and the retry — have to be here to stamp");
+  for (const [, local] of inserts) {
+    assert.ok(
+      PAGE.includes(`written.current = stamp(${local});`),
+      `the insert of \`${local}\` doesn't stamp what it wrote`,
+    );
+  }
 });
 
 test("an edit nobody clicked Save on still gets written", () => {

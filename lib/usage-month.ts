@@ -74,6 +74,41 @@ export async function countThisMonth(
 export type Allowance = { used: number; quota: number };
 
 /**
+ * The meter after one more request went out — and after one that was refunded.
+ *
+ * Every metered screen draws its bar from a count taken before the request it
+ * is about to make, so the moment a route accepts one the number on screen is
+ * a behind. All three said so the same way, in the same expression written
+ * three times:
+ *
+ *     setUsage((u) => u && { ...u, used: u.used + 1 });
+ *
+ * `refundOne` is its other half and had no copies at all, because until now no
+ * screen took one back. /upload's streaming generation is where that stopped
+ * being true: the route bills when it accepts the request and refunds when
+ * nothing worth keeping reached the browser, and the screen that is about to
+ * say "we couldn't build a pack from that" was still holding the increment.
+ *
+ * Both take and return the nullable the state holds, so a caller passes the
+ * function itself to `setUsage` rather than restating the null check. A null
+ * allowance is a count that couldn't be taken (see `readAllowance`) and stays
+ * null: a screen with nothing honest to draw does not start guessing at 1.
+ *
+ * The floor is not decoration. A meter cannot go below nothing used, the
+ * sentence beside it would read "-1 of 3", and the bar's width is computed as
+ * `used / quota` — a negative there is a CSS length no browser accepts, so the
+ * bar would stop rendering rather than look wrong.
+ */
+export function spendOne(a: Allowance | null): Allowance | null {
+  return a && { ...a, used: a.used + 1 };
+}
+
+/** @see spendOne — this is the half that gives one back. */
+export function refundOne(a: Allowance | null): Allowance | null {
+  return a && { ...a, used: Math.max(0, a.used - 1) };
+}
+
+/**
  * What a student has left of a monthly allowance — or nothing honest to say.
  *
  * `allowance` is null in three different situations, and they collapse here on

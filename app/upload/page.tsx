@@ -25,7 +25,7 @@ import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
-import { readAllowance, type Allowance } from "@/lib/usage-month";
+import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
 import { wroteNothing } from "@/lib/wrote";
 import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
@@ -35,6 +35,7 @@ import {
   coerceConcept,
   coerceStep,
   coerceTitle,
+  isEmptyPack,
   type Flashcard,
   type KeyConcept,
   type StudyStep,
@@ -546,8 +547,10 @@ function UploadForm() {
         throw new UserFacingError(message);
       }
       // Metered by the route the moment it accepted this, so the count the
-      // meter was drawn from is already one behind.
-      setUsage((u) => u && { ...u, used: u.used + 1 });
+      // meter was drawn from is already one behind. Taken back below if the
+      // stream turns out to have carried no pack, which is the one case the
+      // route refunds after having answered 200.
+      setUsage(spendOne);
 
       if (!res.body) throw new Error("200 with no body to read");
 
@@ -569,21 +572,36 @@ function UploadForm() {
       items.push(decoder.decode());
       items.flush();
 
-      if (acc.cards.length === 0 && acc.steps.length === 0) {
+      // Built before the check rather than after it, so "is this a pack" is
+      // asked of the same four fields that would have been saved — and asked
+      // with `isEmptyPack`, which is the function /api/generate's non-streaming
+      // path refuses on and the one `isKeptItem` was written to mirror on the
+      // streaming path. This screen used to spell the rule out itself, which
+      // made three sentences that happened to agree; tests/billed-when-kept.ts
+      // pins the streaming pair together and there is now nothing left here to
+      // drift.
+      const pack = packUpdate(
+        acc.title || t("upload.untitledPack"), acc.steps, acc.concepts, acc.cards);
+
+      if (isEmptyPack(pack)) {
+        // The route refunded this before it closed the stream — same rule, one
+        // definition — so the pack added to the meter up there was never spent.
+        // Left standing it says two of three used on the same screen that is
+        // about to say the generation didn't work, and stays wrong until
+        // something reloads the page.
+        setUsage(refundOne);
         throw new UserFacingError(t("upload.errEmpty"));
       }
 
-      const finalTitle = acc.title || t("upload.untitledPack");
-      setTitle(finalTitle);
+      setTitle(pack.title);
 
       // Persist using the session-derived uid, so the save never silently skips
       // because auth state hadn't resolved yet.
       if (!uid) {
         setError(t("upload.errSignedOutSave"));
       } else {
-        const row = packUpdate(finalTitle, acc.steps, acc.concepts, acc.cards);
         const { data: savedData, error: saveError } = await supabase.from("packs")
-          .insert({ user_id: uid, ...row }).select().single();
+          .insert({ user_id: uid, ...pack }).select().single();
         if (saveError) {
           // PostgREST's own sentence used to be appended to this one. It names
           // the table and the policy that refused the write, it arrives in
@@ -598,7 +616,7 @@ function UploadForm() {
           // The row and the screen agree, so nothing is owed yet. Without this
           // the first render after a generation finds content that matches no
           // stamp at all and writes the pack straight back over itself.
-          written.current = stamp(row);
+          written.current = stamp(pack);
         }
       }
     } catch (err) {

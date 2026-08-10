@@ -27,6 +27,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { createJsonObjectStream } from "../lib/jsonl-stream";
+import { isEmptyPack, type StudyPack } from "../lib/pack-shape";
 import { TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from "../lib/pack-stream";
 import { relayTextDeltas } from "../lib/sse-relay";
 import { withoutComments } from "./strip-comments";
@@ -260,11 +261,62 @@ test("neither route kept a second copy of the loop", () => {
   }
 });
 
+/** Split an argument list on the commas that aren't inside a nested call. */
+function args(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let at = 0;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (c === "," && depth === 0) {
+      out.push(list.slice(at, i));
+      at = i + 1;
+    }
+  }
+  out.push(list.slice(at));
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+/**
+ * Which accumulator on /upload becomes which column of the pack it saves.
+ *
+ * `packUpdate` takes its four values positionally and names them on the way
+ * out, so this reads the call, the signature and the returned object literal
+ * and composes them: `acc.cards` → the fourth argument → `flashcards` → the
+ * `flashcards` column.
+ */
+function columnForAcc(page: string): Map<string, string> {
+  const sig = /function packUpdate\(([\s\S]*?)\): PackUpdate \{\s*return \{([\s\S]*?)\};/.exec(page);
+  assert.ok(sig, "/upload stopped building its pack in one place");
+  const params = args(sig[1]).map((p) => p.split(":")[0].trim());
+  // `{ title, study_guide: studyGuide, … }` — shorthand entries are both names.
+  const columnOf = new Map<string, string>();
+  for (const entry of args(sig[2])) {
+    const [key, value] = entry.split(":").map((x) => x.trim());
+    columnOf.set(value ?? key, key);
+  }
+
+  const call = /const pack = packUpdate\(([\s\S]*?)\);/.exec(page);
+  assert.ok(call, "the generation path stopped building the pack it checks and saves");
+  const out = new Map<string, string>();
+  args(call[1]).forEach((arg, i) => {
+    const field = /\bacc\.(\w+)\b/.exec(arg);
+    const column = columnOf.get(params[i]);
+    if (field && column) out.set(field[1], column);
+  });
+  return out;
+}
+
 test("the screen and the route agree on what an empty pack is", () => {
   // The drift this file exists for, held by reading the page rather than by
   // restating it. Which `t` values buy a pack is asked of `isKeptItem` by
-  // probing it, and which ones the screen keeps is read out of its own switch,
-  // so renaming either side fails here instead of quietly costing packs.
+  // probing it; which ones save the screen from throwing the attempt away is
+  // asked of `isEmptyPack` the same way, with the item switch and `packUpdate`
+  // supplying the two hops between them — `t` to accumulator to column. So
+  // renaming either side, or moving a field from one column to another, fails
+  // here instead of quietly costing packs.
   const page = src(PAGE);
 
   const fieldFor = new Map<string, string>();
@@ -274,12 +326,22 @@ test("the screen and the route agree on what an empty pack is", () => {
   }
   assert.ok(fieldFor.size >= 3, "the item switch on /upload no longer reads like one");
 
-  const empty = /if \(([^)]*\.length === 0[^)]*)\)\s*\{\s*throw new UserFacingError/.exec(page);
-  assert.ok(empty, "the screen stopped refusing an empty pack");
-  const refused = new Set([...empty[1].matchAll(/acc\.(\w+)\.length === 0/g)].map((m) => m[1]));
-  assert.ok(refused.size > 0, "the emptiness check names no accumulator");
-  // Every branch whose absence makes the screen throw is one the route bills
-  // for, and every branch it tolerates losing is one the route refunds.
+  assert.match(
+    page,
+    /if \(isEmptyPack\(pack\)\) \{[\s\S]*?throw new UserFacingError/,
+    "the screen stopped refusing an empty pack, or stopped asking the shared question",
+  );
+
+  const columns = columnForAcc(page);
+  assert.deepEqual(
+    [...fieldFor.values()].filter((f) => !columns.has(f)),
+    [],
+    "an accumulator the stream fills never reaches the pack that gets saved",
+  );
+
+  // Every branch whose arrival alone makes the screen keep the attempt is one
+  // the route bills for, and every branch it tolerates losing is one the route
+  // refunds.
   for (const [t, field] of fieldFor) {
     const buysAPack = isKeptItem({
       t,
@@ -292,9 +354,16 @@ test("the screen and the route agree on what an empty pack is", () => {
       question: "Q1",
       answer: "A1",
     });
+    // A pack carrying one of this item and nothing else, in the column the
+    // screen would have put it in. The item is a bare object because
+    // `isEmptyPack` counts columns rather than reading inside them — what is
+    // being asked here is which column carries the weight.
+    const bare = { title: "Photosynthesis", study_guide: [], key_concepts: [], flashcards: [] };
+    const pack = { ...bare, [columns.get(field)!]: [{}] } as unknown as StudyPack;
+    const screenKeeps = !isEmptyPack(pack);
     assert.equal(
       buysAPack,
-      refused.has(field),
+      screenKeeps,
       buysAPack
         ? `the route bills for a "${t}" the screen throws the whole pack away without`
         : `the screen keeps a pack made only of "${t}" and the route refunds it`,

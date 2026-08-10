@@ -16,7 +16,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, imageFormats, readImagePayload } from "@/lib/image-mime";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
-import { readAllowance, type Allowance } from "@/lib/usage-month";
+import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
@@ -324,7 +324,7 @@ export default function SolvePage() {
       // at all if the model bolded a label.
       // The row this request just wrote is one the mount-time count predates,
       // so the meter is a solve behind until the next load unless it's told.
-      setUsage((u) => u && { ...u, used: u.used + 1 });
+      setUsage(spendOne);
 
       const parsed = parseSolveHint(data.hint);
       setSubject(parsed.subject);
