@@ -21,6 +21,7 @@ import { coerceStoredPacks } from "@/lib/pack-shape";
 import { fetchAllRows } from "@/lib/paged";
 import { useSingleFlight } from "@/lib/single-flight";
 import { needsSession } from "@/lib/protected-routes";
+import { signInHref } from "@/lib/safe-path";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { PartialAnswer } from "@/components/PartialAnswer";
@@ -1167,22 +1168,19 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         new URLSearchParams(window.location.search).has("mock")) return;
     if (auth !== "out" || !pathname || !needsSession(pathname)) return;
     // Where they were going, so they land there instead of on a generic
-    // dashboard after signing in. /auth puts this through safeInternalPath
-    // before it navigates, so it can only ever be a same-origin path.
+    // dashboard after signing in. `signInHref` vets and encodes it, and its
+    // neighbour `hereNow` is where the argument for carrying the query lives —
+    // this gate was the place that got it right and the four screens that can
+    // lose a session mid-visit were the places that didn't.
     //
-    // The query string has to come off the location rather than out of
-    // `usePathname`, which drops it — the docs give `/dashboard?v=2` as
-    // `'/dashboard'` (01-app/03-api-reference/04-functions/use-pathname.md).
-    // Often the query is the point of the link: `/upload?mode=pdf` is which tab
-    // opens, `/pack/x?tab=quiz` is which screen. Sending them back the bare path
-    // returns them to the right page having quietly forgotten what they asked
-    // for, which reads as the app changing its mind rather than as a bug.
-    // `useSearchParams` would be the idiomatic read, but it suspends, and this
-    // wrapper is above every page — a boundary here would put one around the
-    // whole app. The mock check above already reads the location for the same
+    // Not `hereNow()` itself: the path comes from `usePathname`, which is what
+    // re-runs this effect, so reading it anywhere else would be reading a
+    // second source for the value this effect is about. Only the query is taken
+    // off the location, because `usePathname` drops it and `useSearchParams`
+    // suspends — and this wrapper is above every page, so a boundary here would
+    // put one around the whole app. The mock check above reads it for the same
     // reason.
-    const search = window.location.search;
-    router.replace(`/auth?redirect=${encodeURIComponent(`${pathname}${search}`)}`);
+    router.replace(signInHref(`${pathname}${window.location.search}`));
   }, [auth, pathname, router]);
 
   const showSidebar = loggedIn && plan !== "free";

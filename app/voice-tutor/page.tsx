@@ -6,6 +6,7 @@ import Link from "next/link";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { packIdFrom } from "@/lib/pack-id";
+import { hereNow, signInHref } from "@/lib/safe-path";
 import { NavLogo } from "@/components/NavLogo";
 import { speak as speakText, stopSpeaking } from "@/lib/speech";
 import { classifyBargeIn } from "@/lib/barge-in";
@@ -380,7 +381,10 @@ function VoiceTutorInner() {
     let alive = true;
     supabase.auth.getUser().then(async ({ data }) => {
       if (!alive) return;
-      if (!data.user) { router.replace("/auth"); return; }
+      // With the pack they were asking about — this screen reads `?pack=` for
+      // which subject the tutor is on, and a bare /auth drops it. See
+      // `signInHref`: the session lapsing mid-visit is what this branch is.
+      if (!data.user) { router.replace(signInHref(hereNow())); return; }
       setUserId(data.user.id);
       // Null is "the read failed", not "this account is free" — see the state
       // above. The pitch this screen shows a free account is the wrong answer

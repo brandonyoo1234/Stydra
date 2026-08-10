@@ -30,7 +30,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { routesOnDisk } from "./source-scan";
-import { safeInternalPath } from "../lib/safe-path";
+import { safeInternalPath, signInHref } from "../lib/safe-path";
 import { uploadModeFrom } from "../lib/upload-mode";
 import { PUBLIC_PAGES } from "../lib/public-pages";
 import { PROTECTED_ROUTES, needsSession } from "../lib/protected-routes";
@@ -234,8 +234,11 @@ function compileGate(): (pathname: string, search: string) => string {
   );
   assert.ok(found, "the signed-out gate no longer navigates — find where it went");
   const body = found[0].replace("router.replace(", "return (");
-  const fn = new Function("pathname", "location", `const window = { location };\n${body}`);
-  return (pathname, search) => fn(pathname, { search }) as string;
+  // `signInHref` is handed in rather than stubbed: the gate builds the string
+  // through it now, and a stub here would be this test agreeing with itself
+  // about the one function whose job is the encoding these assertions check.
+  const fn = new Function("pathname", "location", "signInHref", `const window = { location };\n${body}`);
+  return (pathname, search) => fn(pathname, { search }, signInHref) as string;
 }
 
 const ORIGIN = "https://stydra.app";

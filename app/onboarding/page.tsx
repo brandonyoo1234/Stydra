@@ -8,7 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { demoPack } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
 import { isUsernameTaken, readProfile, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
-import { safeInternalPath } from "@/lib/safe-path";
+import { hereNow, safeInternalPath, signInHref } from "@/lib/safe-path";
 import { useSingleFlight } from "@/lib/single-flight";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { type FieldMsg, soleFieldError } from "@/lib/field-error";
@@ -31,7 +31,13 @@ function Onboarding() {
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) { router.push("/auth"); return; }
+      // With `?next=` still attached. This screen's whole query string is the
+      // pack /claim just saved, and a bare /auth threw it away: the student
+      // signed back in, landed on the dashboard, and the pack they made the
+      // account to keep — saved, sitting in the list — was not what they were
+      // shown. `hereNow` is the reason the query travels; `signInHref` is the
+      // reason it is encoded rather than read as onboarding's own.
+      if (!data.user) { router.push(signInHref(hereNow())); return; }
       // Someone who already has a username has nothing to do here, and this
       // screen is reachable by people who do: /auth now routes new accounts
       // through it on the way to wherever they were going, and Google sign-in
@@ -90,7 +96,10 @@ function Onboarding() {
       // reasoning, for the same reason, as app/upload/page.tsx.
       const { data: { session } } = await supabase.auth.getSession();
       const uid = session?.user?.id ?? userId ?? null;
-      if (!uid) { router.push("/auth"); return; }
+      // Same reasoning as the effect above, and this one is worse to get wrong:
+      // they have typed a username and pressed the button. Coming back to a
+      // form with the box empty is bad enough without the pack going too.
+      if (!uid) { router.push(signInHref(hereNow())); return; }
       // Step 2's sample-pack button is disabled until this lands.
       if (uid !== userId) setUserId(uid);
 

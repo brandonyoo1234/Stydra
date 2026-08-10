@@ -78,7 +78,9 @@ test("a student whose session is really gone is sent to sign in, not shown an er
   const body = bodyOf(withoutComments(src(ONBOARDING)), "runSaveUsername");
   const m = /if\s*\(\s*!uid\s*\)\s*\{/.exec(body);
   assert.ok(m, "the one branch where there is genuinely nobody to save a username for");
-  assert.match(block(body, m.index + m[0].length - 1), /router\.push\("\/auth"\)/,
+  // With where they were. It used to be a bare "/auth", and this screen's query
+  // string is the pack /claim just saved — see tests/sign-in-return.test.ts.
+  assert.match(block(body, m.index + m[0].length - 1), /router\.push\(signInHref\(hereNow\(\)\)\)/,
     "a save error would be untrue and unfixable — there is no account to fix it in");
 });
 

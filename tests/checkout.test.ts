@@ -139,7 +139,10 @@ test("a buyer with no session is sent to sign in, not to checkout", () => {
   // There is nothing to attach the payment to yet. Taking the money first is
   // the exact failure this component exists to prevent.
   const code = src("components/CheckoutLink.tsx");
-  assert.match(code, /\/auth\?redirect=\$\{encodeURIComponent\(/);
+  // Through the shared builder, and with `hereNow()` rather than a bare /auth:
+  // the pricing card they clicked is on a page, and signing in has to come back
+  // to it or the purchase they started is one they have to find again.
+  assert.match(code, /window\.location\.href = signInHref\(hereNow\(\)\)/);
 });
 
 test("the click path doesn't try to open a tab after an await", () => {

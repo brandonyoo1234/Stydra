@@ -112,7 +112,13 @@ test("the scan for those links actually finds them", () => {
   // into a carrying one moves both numbers by one and is meant to be edited
   // here — what neither may do is fall away without anybody saying so.
   assert.ok(total(bare) >= 14, `only ${total(bare)} bare links found — the scan stopped resolving`);
-  assert.ok(total(carries) >= 10, `only ${total(carries)} carrying links found — the scan stopped resolving`);
+  // Was ten. Two of them — the gate in app/loading-wrapper.tsx and the
+  // signed-out branch of components/CheckoutLink.tsx — stopped being literals
+  // when `signInHref` took over building the string, so this scan can no longer
+  // see them. They are counted in tests/sign-in-return.test.ts instead, which
+  // reads every module rather than only the public ones and so can follow a
+  // navigation built out of a function call. Lowered deliberately, once.
+  assert.ok(total(carries) >= 8, `only ${total(carries)} carrying links found — the scan stopped resolving`);
   // Named, not just counted: these are the three pages the redirect exists for,
   // and a scan that lost one of them would still pass on totals alone.
   for (const file of ["app/invite/[token]/page.tsx", "app/share/[share_id]/SharePackView.tsx", "app/claim/page.tsx"]) {

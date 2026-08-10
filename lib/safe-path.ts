@@ -30,6 +30,50 @@ export function safeInternalPath(value: string | null | undefined): string | nul
 }
 
 /**
+ * Where the reader is right now — path *and* query, in that order.
+ *
+ * The query is half the destination and the easiest half to drop.
+ * `/upload?mode=pdf` is which tab opens, `/pack/x?tab=quiz` is which screen,
+ * `/onboarding?next=/pack/12` is the pack somebody just signed up to keep.
+ * Sending them back the bare path returns them to the right page having quietly
+ * forgotten what they asked for, which reads as the app changing its mind
+ * rather than as a bug. `usePathname` drops it (01-app/03-api-reference/
+ * 04-functions/use-pathname.md gives `/dashboard?v=2` as `'/dashboard'`), so
+ * the location is the only place to read it from.
+ *
+ * Browser-only, and every caller is inside an effect or a click handler.
+ */
+export function hereNow(): string {
+  return `${window.location.pathname}${window.location.search}`;
+}
+
+/**
+ * The sign-in URL that comes back to where the reader already was.
+ *
+ * The other half of `safeInternalPath`: that one reads a `?redirect=` and this
+ * one writes it. It was written out by hand in three places and forgotten in
+ * four, and the four are the ones this exists for — a screen that finds the
+ * session gone mid-visit did `router.replace("/auth")`, which drops where they
+ * were. Signing back in then lands on the dashboard, and /onboarding's copy
+ * dropped a `?next=` carrying the pack the account was created to keep.
+ *
+ * Those four never showed up in tests/auth-return.test.ts because that guard
+ * walks the modules a signed-out reader can reach, and all four are behind the
+ * gate. The screens where a session can lapse *while you are using it* are
+ * exactly the screens that guard cannot see, which is why the counterpart in
+ * tests/sign-in-return.test.ts reads every module instead.
+ *
+ * Vetted on the way out as well as the way in. Nothing hands this an attacker's
+ * string today — it comes from `window.location`, which the browser has already
+ * normalised — but a destination we would have had to repair is one not worth
+ * honouring, and a bare /auth is a working link.
+ */
+export function signInHref(here: string): string {
+  const dest = safeInternalPath(here);
+  return dest ? `/auth?redirect=${encodeURIComponent(dest)}` : "/auth";
+}
+
+/**
  * Where a brand-new account lands, given where the visitor was heading.
  *
  * The two are not the same question and this used to answer only one of them:

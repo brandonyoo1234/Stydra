@@ -11,6 +11,7 @@ import LanguageSelector from "@/components/LanguageSelector";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { managePlanUrl } from "@/lib/checkout";
+import { hereNow, signInHref } from "@/lib/safe-path";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -76,7 +77,12 @@ export default function SettingsPage() {
     async function load() {
       const { data: userData } = await supabase.auth.getUser();
       if (!alive) return;
-      if (!userData.user) { router.replace("/auth"); return; }
+      // With where they were, not just to the form. This fires when the gate's
+      // `getSession()` is happy and this `getUser()` is not — a refresh token
+      // that expired or was revoked while the student was on the page — so the
+      // reader is mid-visit rather than arriving, and a bare /auth would land
+      // them back on the dashboard with the settings they opened it for gone.
+      if (!userData.user) { router.replace(signInHref(hereNow())); return; }
       setUserId(userData.user.id);
       setEmail(userData.user.email ?? "");
       setNewEmail(userData.user.email ?? "");

@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { checkoutUrl, type PaidPlan } from "@/lib/checkout";
 import { useSingleFlight } from "@/lib/single-flight";
 import { markUpgradeStarted } from "@/lib/plan-refresh";
+import { hereNow, signInHref } from "@/lib/safe-path";
 
 /**
  * The only way to send someone to Lemon Squeezy.
@@ -69,8 +70,7 @@ export function CheckoutLink({
         window.location.href = checkoutUrl(plan, user.id, user.email);
         return;
       }
-      const here = `${window.location.pathname}${window.location.search}`;
-      window.location.href = `/auth?redirect=${encodeURIComponent(here)}`;
+      window.location.href = signInHref(hereNow());
     } finally {
       // The navigations above leave the page, so this only really runs when one
       // of them didn't happen. Resetting anyway keeps a blocked or cancelled
