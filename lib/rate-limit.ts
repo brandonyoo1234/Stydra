@@ -21,7 +21,16 @@ import { createClient } from "@supabase/supabase-js";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { NextResponse } from "next/server";
-import { planRank, quotaFor, PLAN_PACK_QUOTA, PLAN_PODCAST_QUOTA, PLAN_SOLVE_QUOTA } from "@/lib/plan";
+import {
+  planRank,
+  quotaFor,
+  PLANS,
+  FAIR_USE_HEADROOM,
+  PLAN_PACK_QUOTA,
+  PLAN_PODCAST_QUOTA,
+  PLAN_SOLVE_QUOTA,
+  type Plan,
+} from "@/lib/plan";
 import { countThisMonth, monthStartIso } from "@/lib/usage-month";
 
 export type RouteName =
@@ -38,10 +47,20 @@ export type RouteName =
   | "doc"
   | "youtube";
 
-type Limit = { perMinute: number; perMonth: number };
+type Limit = {
+  perMinute: number;
+  /**
+   * The free tier's monthly fair-use ceiling — and the base every paid tier
+   * scales from. See `fairUseCap`.
+   */
+  perMonth: number;
+  /** Routes whose paid ceilings aren't the default scaling. */
+  paidPerMonth?: Partial<Record<Plan, number>>;
+};
 
-// Per-route ceilings. perMonth is the hidden fair-use cap (applies to every
-// plan, including Max). perMinute stops burst/script abuse.
+// Per-route ceilings. perMonth is the hidden fair-use cap. perMinute stops
+// burst/script abuse and is the same for everyone — a burst is a script either
+// way, and no plan is sold on how fast you may click.
 // Numbers tuned conservatively for free-tier budgets — bump them up once
 // revenue justifies paid Anthropic/ElevenLabs plans.
 export const LIMITS: Record<RouteName, Limit> = {
@@ -69,10 +88,30 @@ export const LIMITS: Record<RouteName, Limit> = {
   grade: { perMinute: 30, perMonth: 2000 }, // recall-mode answer grading (Haiku, one call per card)
   // Transcript fetches. Costs no Anthropic tokens but burns the Supadata quota,
   // which is a third-party plan with its own hard ceiling — running it dry
-  // breaks YouTube import for everyone, not just the user who did it.
-  youtube: { perMinute: 4, perMonth: 60 },
+  // breaks YouTube import for everyone, not just the user who did it. So this
+  // is the one route whose paid ceilings are set rather than scaled: what
+  // bounds it isn't our margin, it's somebody else's plan, and 8× on a shared
+  // allowance is one Max subscriber taking the month from everybody.
+  youtube: { perMinute: 4, perMonth: 60, paidPerMonth: { pro: 120, max: 240 } },
 };
 
+/**
+ * The hidden monthly ceiling for a route, for the plan the caller is on.
+ *
+ * A plan name this file doesn't recognise, and a plan read that failed
+ * outright, both get the most generous cap. That is the same call `cardTarget`
+ * and `enforcePlanFeature` already make, for the same reason: a tier added to
+ * Lemon Squeezy before it is added here, or a Supabase hiccup, should cost us
+ * margin rather than cost a subscriber the thing they paid for. It reads the
+ * other way from `quotaFor`, deliberately — that one decides what to *advertise*
+ * and must not promise more than was sold, this one decides when to refuse.
+ */
+export function fairUseCap(route: RouteName, plan: string | null | undefined): number {
+  const limit = LIMITS[route];
+  const known = (PLANS as readonly string[]).includes(plan ?? "");
+  const tier = (known ? plan : "max") as Plan;
+  return limit.paidPerMonth?.[tier] ?? limit.perMonth * FAIR_USE_HEADROOM[tier];
+}
 
 /** Bearer token from the request, or null. Auth is enforced upstream. */
 function bearer(req: Request): string | null {
@@ -188,11 +227,20 @@ export type Metered = {
  * performance note and not a correctness one except for the paragraph above:
  * this limiter fails open, so the day those counts reach a statement timeout it
  * does not start refusing people, it stops limiting. db/api-usage-index.sql.
+ *
+ * `whoPays` is how the caller's plan gets in, and it is a function rather than
+ * a value on purpose. The cap only differs by plan at the ceiling, so the plan
+ * only has to be known at the ceiling — which is a place approximately nobody
+ * reaches. Reading it eagerly would put a third round trip in front of every
+ * metered request in the app to answer a question that changes nothing for all
+ * but the last one of them. Omitted entirely, the free ceiling applies, which
+ * is what this function did before there were any others.
  */
 export async function meterRequest(
   client: SupabaseClient,
   userId: string,
-  route: RouteName
+  route: RouteName,
+  whoPays?: () => Promise<string | null>
 ): Promise<Metered> {
   const limit = LIMITS[route];
   const note = (what: string, error: PostgrestError) =>
@@ -226,7 +274,14 @@ export async function meterRequest(
   // seconds" is the true thing to say to someone who is also out of monthly
   // quota, and "reach out if you genuinely need more" is not.
   if (recent !== null && recent >= limit.perMinute) return { verdict: "burst", logged: false };
-  if (month !== null && month >= limit.perMonth) return { verdict: "month", logged: false };
+  // The free ceiling is the cheap question and the one almost every request
+  // gets to ask alone: under it, no plan can raise it, so nobody is charged a
+  // profiles read to find that out. Over it is where a subscription starts
+  // meaning something, and only there is the plan worth going and getting.
+  if (month !== null && month >= limit.perMonth) {
+    const plan = whoPays ? await whoPays() : "free";
+    if (month >= fairUseCap(route, plan)) return { verdict: "month", logged: false };
+  }
 
   // Log the request so it counts toward future checks.
   const { error } = await client.from("api_usage").insert({ user_id: userId, route });
@@ -237,10 +292,16 @@ export async function meterRequest(
   return { verdict: "ok", logged: true };
 }
 
+/**
+ * `knownPlan` is the plan when the route has already read it — same contract as
+ * `enforcePlanQuota`: `undefined` means nobody has looked, `null` means somebody
+ * looked and the read failed, and looking again won't help.
+ */
 export async function enforceRateLimit(
   req: Request,
   userId: string,
-  route: RouteName
+  route: RouteName,
+  knownPlan?: string | null
 ): Promise<Response | null> {
   if (!LIMITS[route]) return null;
 
@@ -249,7 +310,9 @@ export async function enforceRateLimit(
 
   let metered: Metered;
   try {
-    metered = await meterRequest(callerClient(token), userId, route);
+    metered = await meterRequest(callerClient(token), userId, route, () =>
+      knownPlan === undefined ? planOf(token, userId) : Promise.resolve(knownPlan)
+    );
   } catch (error) {
     // Fail open — a limiter error must never block a paying user's request.
     console.error(`[rate-limit] metering ${route} for ${userId} threw`, error);

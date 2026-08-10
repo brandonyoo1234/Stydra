@@ -185,10 +185,18 @@ test("every table of what a plan gets lives in the one file a screen can read", 
   // plan clears a gate — which lived in two files with two different fallbacks
   // until it was moved here. All five have the same requirement for the same
   // reason, and until now only three of them had it checked.
+  //
+  // FAIR_USE_HEADROOM is the sixth, and it is the one that proves the point.
+  // It was written in lib/rate-limit.ts beside the per-route caps it multiplies,
+  // which is where it reads most naturally and is exactly where the bug it
+  // fixes came from: a per-plan number kept away from the other per-plan
+  // numbers, quietly overriding one of them. No screen can read it — that is
+  // the whole idea of a hidden cap — so it is here for the other half of this
+  // test's reason, which is that somebody adding a tier has one file to edit.
   const found = planTables(sources());
   assert.deepEqual(
     found.map((t) => t.name).sort(),
-    ["PLAN_CARDS", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_RANK", "PLAN_SOLVE_QUOTA"],
+    ["FAIR_USE_HEADROOM", "PLAN_CARDS", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_RANK", "PLAN_SOLVE_QUOTA"],
     "a table of per-plan numbers appeared or vanished — if it is a new one, it belongs in lib/plan.ts",
   );
   assert.deepEqual(

@@ -103,8 +103,9 @@ export function cardTarget(plan: unknown): number {
 
 /**
  * Packs a month. Counted from api_usage (generations), NOT from current pack
- * count — so deleting packs can't reset it. Pro and Max rely on the fair-use
- * caps in lib/rate-limit.ts.
+ * count — so deleting packs can't reset it. `Infinity` here does not mean no
+ * ceiling: Pro and Max are bounded by the fair-use caps instead, which are
+ * FAIR_USE_HEADROOM below applied to lib/rate-limit.ts's per-route base.
  */
 export const PLAN_PACK_QUOTA: Record<string, number> = {
   free: 3,
@@ -137,6 +138,37 @@ export const PLAN_PODCAST_QUOTA: Record<string, number> = {
   free: 0,
   pro: 0,
   max: 7,
+};
+
+/**
+ * How much fair-use headroom a plan buys, as a multiple of the free tier's.
+ *
+ * There has to be *some* number here, because the alternative is what was here
+ * before: one `perMonth` per route applied to every plan, "including Max". That
+ * reads like prudence and was a refund waiting to happen. PLAN_SOLVE_QUOTA gave
+ * Pro 40 photo solves and Max `Infinity`; LIMITS.solve.perMonth was 40; so the
+ * 41st solve was refused on both plans, and Max — at $24.99 against Pro's $7.99
+ * — bought exactly zero extra solves. The sentence a Pro subscriber was shown
+ * when they hit it read "Upgrade to Max for unlimited."
+ *
+ * Nothing related the two tables, which is why nobody noticed one of them
+ * silently repealing the other. tests/fair-use-vs-plan.test.ts is that
+ * relation: what a plan is *sold* is `PLAN_*_QUOTA`, what a plan is *allowed*
+ * is the lower of that and this, and the second must never quietly become the
+ * first.
+ *
+ * These multiples are a pricing judgement, not a fact about the code, and they
+ * are meant to be edited. What the test holds is the shape, not the values: a
+ * stronger plan is never allowed less than a weaker one, a plan sold as
+ * unlimited genuinely gets more than the tier below it, and the fair-use cap
+ * always sits above the plan quota on the same route — because a cap that
+ * undercuts the quota replaces "upgrade for more" with "reach out if you
+ * genuinely need more", which is the wrong sentence and the wrong outcome.
+ */
+export const FAIR_USE_HEADROOM: Record<Plan, number> = {
+  free: 1,
+  pro: 3,
+  max: 8,
 };
 
 /**

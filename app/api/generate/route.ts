@@ -131,11 +131,12 @@ export async function POST(request: Request) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("generate");
 
-  // Read once, used twice: the monthly pack quota and how many cards the pack
-  // is built with are both plan policy, and this is the only profiles read.
+  // Read once, used three times: the monthly pack quota, the fair-use ceiling
+  // above it, and how many cards the pack is built with are all plan policy,
+  // and this is the only profiles read.
   const plan = await callerPlan(request, user.id);
 
-  // Plan quota (free 3 / pro 10 / max unlimited) — counts generations, so
+  // Plan quota (free 3, Pro and Max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.
   const quotaExceeded = await enforceGenerateQuota(request, user.id, plan);
   if (quotaExceeded) return quotaExceeded;
@@ -143,7 +144,9 @@ export async function POST(request: Request) {
   // From here the attempt is spent, because the count has to move before the
   // model call — two requests in flight would otherwise both read a stale
   // count. Anything that fails past this point refunds it explicitly.
-  const limited = await enforceRateLimit(request, user.id, "generate");
+  // Third use of the same read: the fair-use ceiling is per-plan too, and this
+  // is the one route that already knows the plan without asking twice.
+  const limited = await enforceRateLimit(request, user.id, "generate", plan);
   if (limited) return limited;
 
   try {

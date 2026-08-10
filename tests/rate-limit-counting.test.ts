@@ -18,7 +18,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { meterRequest, LIMITS } from "../lib/rate-limit";
+import { meterRequest, fairUseCap, LIMITS } from "../lib/rate-limit";
 import { monthStartIso } from "../lib/usage-month";
 
 const ERR = { message: "permission denied for table api_usage", details: "", hint: "", code: "42501" } as PostgrestError;
@@ -242,4 +242,80 @@ test("nothing is logged when nothing failed", async () => {
   const { client } = fakeDb({ recent: 0, month: 0 });
   const { lines } = await logged(() => meterRequest(client, "user-1", ROUTE));
   assert.deepEqual(lines, []);
+});
+
+// ── the ceiling depends on who is paying ──────────────────────────────────
+/**
+ * The monthly cap used to be one number per route, applied to everybody. What
+ * a plan bought stopped at `PLAN_*_QUOTA`, and this limiter sat underneath it
+ * refusing Max at the same count as free — see tests/fair-use-vs-plan.test.ts
+ * for the arithmetic that made $24.99 worth nothing on photo solves.
+ *
+ * The cap is per-plan now, and the plan arrives as a function so that the
+ * profiles read only happens where it can change the answer. That laziness is
+ * behaviour, not an optimisation detail: it is one round trip added to every
+ * metered request in the app if it stops working.
+ */
+test("a subscriber is not refused at the free tier's ceiling", async () => {
+  const { client, seen } = fakeDb({ recent: 0, month: perMonth });
+  const paid = await meterRequest(client, "user-1", ROUTE, async () => "max");
+  assert.deepEqual(paid, { verdict: "ok", logged: true });
+  assert.equal(seen.inserted.length, 1, "and the request counts toward their own ceiling");
+});
+
+test("a free account is still refused there", async () => {
+  const { client } = fakeDb({ recent: 0, month: perMonth });
+  const free = await meterRequest(client, "user-1", ROUTE, async () => "free");
+  assert.deepEqual(free, { verdict: "month", logged: false });
+});
+
+test("a subscriber is refused at their own ceiling", async () => {
+  const { client } = fakeDb({ recent: 0, month: fairUseCap(ROUTE, "max") });
+  const over = await meterRequest(client, "user-1", ROUTE, async () => "max");
+  assert.deepEqual(over, { verdict: "month", logged: false });
+});
+
+test("the plan is only fetched when it could change the answer", async () => {
+  // Under the free ceiling no plan can raise it, so asking is a wasted round
+  // trip in front of every metered request in the app — which is the reason
+  // this is a function and not a value.
+  let asks = 0;
+  const who = async () => {
+    asks++;
+    return "max";
+  };
+
+  const { client } = fakeDb({ recent: 0, month: perMonth - 1 });
+  await meterRequest(client, "user-1", ROUTE, who);
+  assert.equal(asks, 0, "the ordinary request paid for a profiles read");
+
+  const { client: atCap } = fakeDb({ recent: 0, month: perMonth });
+  await meterRequest(atCap, "user-1", ROUTE, who);
+  assert.equal(asks, 1, "the request at the ceiling didn't ask who was paying");
+
+  const { client: bursting } = fakeDb({ recent: perMinute, month: perMonth });
+  await meterRequest(bursting, "user-1", ROUTE, who);
+  assert.equal(asks, 1, "a burst refusal is the same on every plan and asked anyway");
+});
+
+test("a plan read that failed is not read as the free tier", async () => {
+  // planOf answers null when the query itself failed, and every other plan
+  // decision in the app treats that as "give them the benefit" — locking a
+  // subscriber out of what they pay for over our own outage is the expensive
+  // mistake, not one uncounted call.
+  const { client } = fakeDb({ recent: 0, month: perMonth });
+  assert.deepEqual(await meterRequest(client, "user-1", ROUTE, async () => null), {
+    verdict: "ok",
+    logged: true,
+  });
+});
+
+test("with nobody to ask, the free ceiling is what applies", async () => {
+  // Every call site passes one. If one ever stops, the failure has to be a
+  // limiter that is too strict rather than one that isn't there.
+  const { client } = fakeDb({ recent: 0, month: perMonth });
+  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), {
+    verdict: "month",
+    logged: false,
+  });
 });
