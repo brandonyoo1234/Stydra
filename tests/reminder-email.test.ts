@@ -23,6 +23,8 @@ import {
   copyFor,
   emailHtml,
   emailText,
+  hasStreak,
+  subjectPrompt,
   type ReminderCtx,
 } from "../lib/reminders";
 import { LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from "../lib/i18n/config";
@@ -167,7 +169,7 @@ test("the streak subjects render both the streak and the one after it", async ()
   assert.ok(rendered.some((s) => s.includes("7")), "no subject mentions the next streak day");
 });
 
-test("a student with no streak is never offered one they don't have", async () => {
+test("a student with no streak is never offered one they don't have — templated", async () => {
   const t = await copyFor("en");
   const plain = new Set(
     ["subjectDue", "subjectForget", "subjectReady"].map((k) => t(k, { due: 4 })),
@@ -180,6 +182,93 @@ test("a student with no streak is never offered one they don't have", async () =
     seen.add(subject);
   }
   assert.equal(seen.size, 3, "the same nudge lands in the inbox every day");
+});
+
+// ── …and the same rule on the path that actually runs ──────────────────────
+
+/*
+ * The test above is real and it covers nothing that ships. `buildSubject`
+ * returns the template only when ANTHROPIC_API_KEY is unset, and in production
+ * it is set — so the subject a student receives is written by a model, from a
+ * prompt, and the prompt is where the rule was missing. It stated the streak
+ * and asked for urgency about losing it at any number, including zero.
+ *
+ * Which is most of the list. The reminder goes to people who have cards due
+ * and have not come back, and not having come back for two days is exactly
+ * what a zero streak is. So the largest group of recipients got a subject line
+ * about a streak they don't have, sitting directly above a body paragraph
+ * written for someone starting from nothing.
+ *
+ * Reaching it means reading the request, not the answer.
+ */
+
+/** The prompt buildSubject actually puts on the wire. */
+async function promptSentFor(over: Partial<ReminderCtx>): Promise<string> {
+  let sent = "";
+  const realFetch = globalThis.fetch;
+  const realAi = process.env.REMINDERS_AI;
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  delete process.env.REMINDERS_AI;
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    sent = JSON.parse(String(init?.body)).messages[0].content;
+    return new Response(
+      JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn" }),
+      { headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+  try {
+    await buildSubject(ctx(over));
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.ANTHROPIC_API_KEY;
+    if (realAi === undefined) delete process.env.REMINDERS_AI;
+    else process.env.REMINDERS_AI = realAi;
+  }
+  assert.ok(sent.length > 80, "no prompt reached the request — the stub missed it");
+  return sent;
+}
+
+test("the model is not asked to write about a streak that isn't there", async () => {
+  const prompt = await promptSentFor({ streak: 0, due: 4 });
+  assert.doesNotMatch(prompt, /\d+-day study streak/, "the prompt states a streak of zero");
+  assert.doesNotMatch(prompt, /losing the streak/, "the model is told to threaten a streak of zero");
+  // Not left to the absence of the word: urgency on a study app is a streak
+  // unless the model is told otherwise, and it has the due count to build one.
+  assert.match(prompt, /Do not mention a streak/);
+});
+
+test("the model is still asked to protect a streak there is one to protect", async () => {
+  const prompt = await promptSentFor({ streak: 6, due: 4 });
+  assert.match(prompt, /6-day study streak/);
+  assert.match(prompt, /losing the streak/);
+  assert.doesNotMatch(prompt, /Do not mention a streak/);
+});
+
+test("the subject and the paragraph under it can't disagree", () => {
+  // One day is not a streak, and the body has always said so — `freshLine` at
+  // 1, `streakLine` at 2. The prompt has to turn over on the same number or
+  // the email argues with itself in the two lines a student reads first.
+  assert.equal(hasStreak(0), false);
+  assert.equal(hasStreak(1), false);
+  assert.equal(hasStreak(2), true);
+  assert.doesNotMatch(subjectPrompt(ctx({ streak: 1 }), "English"), /1-day study streak/);
+  assert.match(subjectPrompt(ctx({ streak: 2 }), "English"), /2-day study streak/);
+});
+
+test("nothing in the email decides what a streak is on its own", () => {
+  // Four places render this fact and they drifted once. A bare comparison is
+  // how: it reads as obviously right in isolation, which is the problem.
+  const src = readFileSync(join(ROOT, "lib", "reminders.ts"), "utf8");
+  assert.doesNotMatch(
+    src.replace(/return streak >= 2;/, ""),
+    /streak\s*>=\s*2/,
+    "a second copy of the rule — call hasStreak()",
+  );
+  // Five: the four call sites and the declaration they all point at.
+  assert.ok(
+    (src.match(/hasStreak\(/g) ?? []).length >= 5,
+    "the subject, the prompt, the HTML body and the text body all ask this",
+  );
 });
 
 // ── The body ───────────────────────────────────────────────────────────────

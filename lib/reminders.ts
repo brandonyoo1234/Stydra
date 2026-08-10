@@ -103,6 +103,23 @@ export function cleanSubject(raw: string): string {
     .replace(/^["'\s]+|["'\s]+$/g, "");
 }
 
+/**
+ * Is there a streak here worth putting in front of the student?
+ *
+ * Two, because one is not a streak — it is having studied yesterday — and a
+ * sentence about protecting it reads as the app straining. Zero is worse than
+ * that: it is the state this entire email exists to end, and mentioning it is
+ * the app opening with the thing the student already feels bad about.
+ *
+ * Four places render this same fact — the templated subject, the prompt the
+ * model writes the real subject from, and both halves of the body — and they
+ * have to agree, or the subject line contradicts the sentence directly under
+ * it in the same message. They did not: the prompt was the one without a gate.
+ */
+export function hasStreak(streak: number): boolean {
+  return streak >= 2;
+}
+
 /** Three per case, picked at random so the same nudge isn't in the inbox daily. */
 const SUBJECT_KEYS = {
   streak: ["subjectStreak", "subjectStreakNext", "subjectStreakShort"],
@@ -110,9 +127,44 @@ const SUBJECT_KEYS = {
 } as const;
 
 function fallbackSubject(ctx: ReminderCtx, t: (key: string, vars?: Record<string, string | number>) => string): string {
-  const pool = ctx.streak >= 2 ? SUBJECT_KEYS.streak : SUBJECT_KEYS.plain;
+  const pool = hasStreak(ctx.streak) ? SUBJECT_KEYS.streak : SUBJECT_KEYS.plain;
   const key = pool[Math.floor(Math.random() * pool.length)];
   return t(key, { due: ctx.due, streak: ctx.streak, next: ctx.streak + 1 });
+}
+
+/**
+ * What the model is asked for, kept out here so it can be read.
+ *
+ * It was written inline, and inline is where it drifted from every other
+ * sentence in this file: it stated the streak and asked for urgency about
+ * losing it no matter what the number was. For a student on zero — which is
+ * most of the people this email goes to, since not having studied is what puts
+ * them on the list — that is an instruction to write "don't lose your 0-day
+ * streak", above a body whose first line is the one for someone starting over.
+ *
+ * The templated subject has had the gate since it was written. So has the
+ * body. But the template only runs with no ANTHROPIC_API_KEY set, which is to
+ * say never in production, and the test that covers this rule ran on that
+ * path — so the guarantee was real everywhere except where it mattered.
+ */
+export function subjectPrompt(ctx: ReminderCtx, language: string): string {
+  const streaked = hasStreak(ctx.streak);
+  return (
+    `Write ONE email subject line (max 55 characters) nudging a student to review their spaced-repetition flashcards on a study app called Stydra. ` +
+    (streaked
+      ? `They have ${ctx.due} cards due today and a ${ctx.streak}-day study streak. ` +
+        `Casual, a little funny, create urgency about forgetting or losing the streak. `
+      : `They have ${ctx.due} cards due today. ` +
+        `Casual, a little funny, create urgency about forgetting what they learned. ` +
+        // Spelled out rather than left to the absence of the word. The model is
+        // being asked for urgency on a study app, and a streak is the first
+        // thing it reaches for — the one this student does not have.
+        `Do not mention a streak. `) +
+    `At most one emoji. Return ONLY the subject line, on one line, no quotes. ` +
+    // The student picked this language in the app. A perfect English
+    // subject on a Sinhala account is worse than the template.
+    `Write it in ${language}.`
+  );
 }
 
 /**
@@ -145,19 +197,7 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
         // third of one in Sinhala — and a cut-off subject is *shorter*, so the
         // 80-character sanity check below waves it through and it ships.
         max_tokens: outputTokens(40, ctx.locale),
-        messages: [
-          {
-            role: "user",
-            content:
-              `Write ONE email subject line (max 55 characters) nudging a student to review their spaced-repetition flashcards on a study app called Stydra. ` +
-              `They have ${ctx.due} cards due today and a ${ctx.streak}-day study streak. ` +
-              `Casual, a little funny, create urgency about forgetting or losing the streak. ` +
-              `At most one emoji. Return ONLY the subject line, on one line, no quotes. ` +
-              // The student picked this language in the app. A perfect English
-              // subject on a Sinhala account is worse than the template.
-              `Write it in ${language}.`,
-          },
-        ],
+        messages: [{ role: "user", content: subjectPrompt(ctx, language) }],
       }),
     }, AI_DEADLINE_MS);
     if (!res.ok) return fallbackSubject(ctx, t);
@@ -191,7 +231,7 @@ export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): s
     ? `<p style="margin:0 0 4px;color:#a1a1aa;font-size:15px">${t("greeting", { name: escapeHtml(ctx.username) })}</p>`
     : "";
   const dueLabel = escapeHtml(ctx.due === 1 ? t("cardDue") : t("cardsDue"));
-  const line = ctx.streak >= 2
+  const line = hasStreak(ctx.streak)
     ? t("streakLine", { streak: `<b style="color:#10B981">${ctx.streak}</b>` })
     : t("freshLine");
   return `<!doctype html><html lang="${ctx.locale}"><body style="margin:0;background:#0a0a0a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
@@ -233,7 +273,7 @@ export function emailText(ctx: ReminderCtx, unsubToken: string, t: Translate): s
   const lines: string[] = [];
   if (ctx.username) lines.push(t("greeting", { name: ctx.username }), "");
   lines.push(`${ctx.due} ${ctx.due === 1 ? t("cardDue") : t("cardsDue")}`);
-  lines.push(ctx.streak >= 2 ? t("streakLine", { streak: ctx.streak }) : t("freshLine"));
+  lines.push(hasStreak(ctx.streak) ? t("streakLine", { streak: ctx.streak }) : t("freshLine"));
   // The arrow is a button affordance; in text it's just a stray character.
   lines.push("", `${t("cta").replace(/\s*→\s*$/, "")}: ${APP_URL}/dashboard`);
   lines.push("", "—", `${t("why")} ${t("unsubscribe")}: ${unsubUrl}`);
