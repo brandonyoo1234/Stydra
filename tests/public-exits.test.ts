@@ -55,10 +55,13 @@ function protectedExits(): Exit[] {
  * it stops being that.
  */
 const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
-  "app/claim/page.tsx": {
-    hrefs: ["/upload"],
-    why: "the failure card, which only renders after a session claimed the pack",
-  },
+  // app/claim/page.tsx used to sit here for the /upload on its failure card,
+  // excused as "only renders after a session claimed the pack". True, and
+  // beside the point: the question this guard asks is whether a signed-out
+  // reader gets bounced, and the one that mattered on that control was whether
+  // a signed-*in* one had a username yet. It hadn't. The link is a button
+  // through `land` now, so there is nothing here to excuse — which is why an
+  // exemption is a sentence about one branch and not a licence for the file.
   "app/not-found.tsx": {
     hrefs: ["/dashboard"],
     why: "'My packs' beside a 'Back to home' that works for anyone — a destination, and /auth?redirect= carries it",

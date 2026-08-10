@@ -33,14 +33,21 @@
  * replaced to /upload directly, skipping the username step every other exit
  * from this screen goes through. A brand-new account with no username is one
  * the friends list, the leaderboard and shared packs never work for, and
- * nothing anywhere asks again — see `landingFor` in lib/safe-path.ts, which
- * both exits now share. It also said nothing: they signed up to keep a pack and
- * were shown a blank form, which is why that exit carries a reason with it now.
+ * nothing anywhere asks again — see `landingFor` in lib/safe-path.ts.
+ * It also said nothing: they signed up to keep a pack and were shown a blank
+ * form, which is why that exit carries a reason with it now.
+ *
+ * There are three exits, not two, and the third was still doing it: "Build a
+ * new pack" on the failure card, a plain <Link href="/upload">. Same account,
+ * same missing username, and reached by the student whose first minute here
+ * had already gone wrong — the insert failed, and the one control that isn't
+ * "try again" walked them out of the flow that asks. All three go through
+ * `land` now, and tests/public-exits.test.ts no longer has to excuse a
+ * protected href on this page, because there isn't one.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -251,13 +258,30 @@ export default function ClaimPage() {
             >
               {t("common.retry")}
             </button>
-            <Link
-              href="/upload"
-              className="btn-ghost rounded-full px-6 py-3 text-sm font-medium no-underline"
+            {/* A button, not a link, because /upload is not where this ends:
+                the account that reached this screen came through
+                /auth?redirect=/claim, which `signupDestination` waves past
+                onboarding on the promise that /claim asks about the username
+                itself. Every other way off here keeps that promise through
+                `land`. This one named the destination outright and walked them
+                out of the flow that asks — an account with no username, on the
+                screen where something had already gone wrong.
+
+                `claimedBy` is set before anything can set `failed`, so the ref
+                is filled whenever this renders; the fallback is the same answer
+                one round trip slower, since onboarding re-reads the profile and
+                replaces straight on when a name is already there. */}
+            <button
+              onClick={() => {
+                const who = claimedBy.current;
+                if (who) void land(who.id, "/upload");
+                else router.replace(landingFor(null, "/upload"));
+              }}
+              className="btn-ghost rounded-full px-6 py-3 text-sm font-medium"
               style={{ color: S.accent }}
             >
               {t("growth.claim.buildInstead")}
-            </Link>
+            </button>
           </div>
         </div>
       ) : (

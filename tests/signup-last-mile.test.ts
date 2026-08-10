@@ -125,6 +125,61 @@ test("the retry saves the pack rather than throwing it away", () => {
   assert.match(retry, /void claim\(/, "the retry button does not re-run the claim");
 });
 
+/** The `failed ? (…)` branch: what a student sees when the insert didn't land. */
+function failureCard(): string {
+  const code = withoutComments(claim);
+  const at = code.indexOf("{failed ? (");
+  assert.ok(at > 0, "the failure card moved");
+  const end = code.indexOf(") : (", at);
+  assert.ok(end > at, "the failure card is no longer a branch");
+  return code.slice(at, end);
+}
+
+test("the other way off the failure card asks for a username too", () => {
+  // An account reaches this screen through /auth?redirect=/claim, and
+  // `signupDestination` waves that one destination past onboarding — on the
+  // stated promise that /claim asks about the username itself. "Build a new
+  // pack" was a plain <Link href="/upload">, so the student whose insert had
+  // just failed was the one walked out of the flow that asks: no username, and
+  // nothing anywhere asks again, which is the friends list, the leaderboard
+  // and shared packs silently never working.
+  const card = failureCard();
+  const label = card.indexOf('{t("growth.claim.buildInstead")}');
+  assert.ok(label > 0, "the 'build a new pack' control is gone");
+  const control = card.slice(card.lastIndexOf("onClick={", label), label);
+  assert.ok(control.includes("onClick={"), "the control names a destination instead of running one");
+  assert.match(control, /\bland\(/, "it leaves without asking whether the account has a name");
+  // Still /upload: the label says build a new pack, and that is where one is
+  // built. The username step is on the way there, not instead of it.
+  assert.match(control, /land\([^)]*"\/upload"\)/, "it no longer offers to build a pack");
+});
+
+test("no control on the failure card names where it goes", () => {
+  // Counted, because the point is not that today's two are right: it is that a
+  // third added later cannot inherit the answer. Every control here is a
+  // handler, and the test below says where handlers may go.
+  const card = failureCard();
+  assert.equal(card.match(/onClick=\{/g)?.length, 2, "the failure card grew a control nobody asked about");
+  assert.doesNotMatch(card, /href=/, "a control on the failure card names its own destination again");
+});
+
+test("nothing leaves /claim for the app without asking the username question", () => {
+  // The general form of the bug above, so the next exit added to this screen
+  // is held to it as well. Two kinds of navigation are allowed off /claim:
+  // one that goes through `landingFor` — which routes via onboarding when the
+  // account has no name yet — and the four-second fallback for a visitor who
+  // never turned up, which sends them to sign in and comes back here.
+  const code = withoutComments(claim);
+  const exits = [...code.matchAll(/router\.replace\(([^\n]*)/g)].map((m) => m[1].trim());
+  assert.ok(exits.length >= 3, `only ${exits.length} navigations found — the scan stopped resolving`);
+  for (const e of exits) {
+    assert.ok(
+      /landingFor\(/.test(e) || /"\/auth\?redirect=/.test(e),
+      `this leaves /claim naming its own destination: ${e}`,
+    );
+  }
+});
+
 test("a failed username lookup does not strand a saved pack", () => {
   // The username step is a callback of its own now, because the claim's other
   // exit — the visitor who arrived with nothing to claim — used to skip it
