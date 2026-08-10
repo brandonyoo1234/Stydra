@@ -129,6 +129,39 @@ export function ReviewSession({
 
   if (total === 0 && !finished) return <>{empty}</>;
 
+  /**
+   * The one sentence in this component that a student has to see, drawn once
+   * so that both screens can show it.
+   *
+   * It used to live in the mid-session return only, and `finished` returns
+   * before that — so the card whose rating failed was the last card, on the
+   * screen that replaces this one. The rating that got lost was the one nobody
+   * could be told about, at the moment the student closes the tab.
+   *
+   * The other way round is just as bad and is why this is not simply copied
+   * into the summary: `writeError` is deliberately sticky (see `failed`), so a
+   * failure from card three sat on screen for the rest of the session and then
+   * vanished when the summary took over. A warning that is withdrawn without
+   * being answered reads as the app having sorted it out.
+   *
+   * Red rather than the muted grey it was. The summary card's background is
+   * `S.surface`, which is what the old banner used for its own, and a warning
+   * the same colour as the panel it sits in is one more way of not saying it.
+   */
+  const notice = writeError && (
+    <p
+      role="status"
+      className="mb-4 rounded-2xl px-4 py-3 text-sm"
+      style={{
+        background: "color-mix(in srgb, #F87171 12%, var(--bg))",
+        border: "1px solid #F87171",
+        color: "#F87171",
+      }}
+    >
+      {writeError}
+    </p>
+  );
+
   if (finished) {
     return (
       <>
@@ -145,6 +178,11 @@ export function ReviewSession({
                 ? completionSubtitle(session.rated, session.easy)
                 : t("review.completeSub", { rated: session.rated, easy: session.easy })}
             </p>
+            {/* Above the two tiles, not below them. `session.rated` counts what
+                this screen advanced past, not what Postgres kept, so the tiles
+                are the numbers this sentence is contradicting — reading it
+                afterwards is reading it too late. */}
+            <div className="mt-6 text-left">{notice}</div>
             <div className="mt-6 grid grid-cols-2 gap-3 max-w-xs mx-auto">
               <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <p className="text-2xl font-bold" style={{ color: S.primary }}>{session.rated}</p>
@@ -193,12 +231,7 @@ export function ReviewSession({
         </div>
       </div>
 
-      {writeError && (
-        <p role="status" className="mb-4 rounded-2xl px-4 py-3 text-sm"
-          style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.muted }}>
-          {writeError}
-        </p>
-      )}
+      {notice}
 
       {/* Card */}
       {/* Both faces stay mounted for the 3D flip, so without aria-hidden a

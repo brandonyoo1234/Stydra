@@ -328,7 +328,7 @@ test("the press that lands inside the same batch is turned away too", () => {
   assert.match(REVIEW, /const ratedAt = useRef\(-1\);/);
 });
 
-test("a rating that never saved is still said so at the end of the session", () => {
+test("a rating that never saved is recorded rather than shrugged off", () => {
   // It used to be cleared by the next card that saved, which told a student
   // their schedule was fine about the one card it had lost.
   assert.match(RATE, /if \(error\) failed\(\);/);
@@ -336,6 +336,68 @@ test("a rating that never saved is still said so at the end of the session", () 
   // A write that rejects outright is the same failure as one that reports an
   // error, and used to be an unhandled rejection with nothing on screen.
   assert.match(RATE, /\}, failed\);/);
+});
+
+/**
+ * The summary screen, which `finished` returns from before reaching the rest.
+ *
+ * The test above used to be called "…is still said so at the end of the
+ * session", and every assertion in it is a regex over the text of `rate()` —
+ * which stops at the first `useEffect` and has never contained any JSX. It
+ * checked that the failure was *recorded*. Whether anything then said it, and
+ * on which screen, is what it was named for and the one thing it left alone.
+ *
+ * That gap is exactly where the bug was. `writeError` was rendered only in the
+ * mid-session return, so the last card's failed write set a state nothing was
+ * left to draw, and a failure from earlier in the session was unmounted by the
+ * summary. Both tests passed the whole time.
+ */
+const FINISHED = REVIEW.slice(REVIEW.indexOf("if (finished) {"), REVIEW.indexOf("return (\n    <div>"));
+
+test("the screen a session ends on can say a rating was lost", () => {
+  assert.ok(FINISHED.length > 200, "couldn't find the finished branch");
+  assert.match(FINISHED, /\{notice\}/, "the summary screen has nothing to show a failed write with");
+});
+
+/** Everything the summary branch returns before: the cards themselves. */
+const MIDSESSION = REVIEW.slice(REVIEW.indexOf("return (\n    <div>"));
+
+test("the screen the cards are on can say it too", () => {
+  // The way this fix could break on its way past the bug: lifting the banner
+  // out of this return is what makes it available to the summary, and leaving
+  // it lifted without putting it back here would move the bug, not fix it.
+  // This is also the screen the great majority of failures are seen on.
+  assert.ok(MIDSESSION.length > 200, "couldn't find the mid-session return");
+  assert.match(MIDSESSION, /\{notice\}/, "the screen the rating was made on has nothing to show a failed write with");
+});
+
+test("the warning is one element, so the two screens can't drift", () => {
+  // Copied into both, they diverge: the bug being fixed here is a screen that
+  // was missed once, and a second copy is a second chance to miss it.
+  assert.equal(
+    REVIEW.match(/\{writeError\}/g)?.length,
+    1,
+    "the message is written out more than once",
+  );
+  assert.match(REVIEW, /const notice = writeError && \(/);
+});
+
+test("the warning is not the colour of the panel it sits on", () => {
+  // The summary card's own background is S.surface, which is what this banner
+  // used for its background back when it only ever appeared elsewhere.
+  const banner = REVIEW.slice(REVIEW.indexOf("const notice = writeError"), REVIEW.indexOf("if (finished) {"));
+  assert.doesNotMatch(banner, /background: S\.surface/);
+  assert.match(banner, /#F87171/);
+  assert.match(banner, /role="status"/, "a message that appears without being asked for has to be announced");
+});
+
+test("the lost rating is read before the count that contradicts it", () => {
+  // session.rated counts cards this screen advanced past, not cards Postgres
+  // kept, so the tiles are what the sentence is arguing with.
+  assert.ok(
+    FINISHED.indexOf("{notice}") < FINISHED.indexOf('t("review.reviewed")'),
+    "the summary reports how much was reviewed before admitting some of it wasn't saved",
+  );
 });
 
 test("the session state has one home rather than five", () => {
