@@ -371,6 +371,8 @@ const fr: Dictionary = {
     errSaveFailed: "Ton pack a été généré mais n'a pas pu être enregistré.",
     noticeTruncated:
       "Il y avait plus de matière que ne peut contenir un seul pack, donc celui-ci s'arrête plus tôt. Ce qui est là est enregistré — envoie le reste séparément pour un deuxième pack.",
+    carryLost:
+      "Ton pack n'a pas survécu à l'inscription — ce navigateur ne l'a pas gardé. Colle tes notes, ou les cartes que tu as copiées, et il se recrée en quelques secondes.",
     untitledPack: "Pack de révision",
     myPacks: "Mes packs",
     heading: "Transformez vos notes en pack de révision",

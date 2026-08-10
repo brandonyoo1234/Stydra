@@ -53,5 +53,27 @@ export function safeInternalPath(value: string | null | undefined): string | nul
 export function signupDestination(redirect: string | null) {
   if (!redirect) return "/onboarding";
   if (redirect === "/claim") return redirect;
-  return `/onboarding?next=${encodeURIComponent(redirect)}`;
+  return landingFor(null, redirect);
+}
+
+/**
+ * Where an account goes next, given whether it has a username yet.
+ *
+ * The same question `signupDestination` answers on the way in, asked on the way
+ * out: there the account is brand new by definition, here the caller has just
+ * read the profile and knows. They build the onboarding URL in one place so the
+ * encoding argument above is made once — and because the exemption
+ * `signupDestination` grants `/claim` is granted on the promise that /claim
+ * asks this question itself, which is a promise it only kept on one of its two
+ * exits. The one it didn't keep belonged to the visitor whose demo pack didn't
+ * survive signup: sent to /upload, no username, and nothing anywhere asks
+ * again.
+ *
+ * `next` is vetted rather than trusted even though every caller builds it from
+ * a row id today, because the day one of them builds it from a query parameter
+ * is not a day anyone will remember this function didn't look.
+ */
+export function landingFor(username: string | null | undefined, next: string): string {
+  const dest = safeInternalPath(next) ?? "/dashboard";
+  return username?.trim() ? dest : `/onboarding?next=${encodeURIComponent(dest)}`;
 }

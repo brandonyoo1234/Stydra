@@ -371,6 +371,8 @@ const pt: Dictionary = {
     errSaveFailed: "O teu pacote foi gerado mas não pôde ser guardado.",
     noticeTruncated:
       "Havia mais material do que cabe num pacote, por isso este acaba mais cedo. O que está aqui foi guardado — envia o resto em separado para criar um segundo pacote.",
+    carryLost:
+      "O teu pacote não sobreviveu ao registo — este navegador não o guardou. Cola os teus apontamentos, ou os cartões que copiaste, e volta a criar-se em poucos segundos.",
     untitledPack: "Pacote de estudo",
     myPacks: "Meus pacotes",
     heading: "Transforme suas anotações em um pacote de estudo",

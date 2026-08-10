@@ -126,14 +126,24 @@ test("the retry saves the pack rather than throwing it away", () => {
 });
 
 test("a failed username lookup does not strand a saved pack", () => {
-  const body = claimBody();
-  const afterInsert = body.slice(body.indexOf("clearPendingPack();"));
-  assert.notEqual(afterInsert.length, 0, "the post-insert half moved");
-  assert.match(afterInsert, /try \{[\s\S]*?readProfile[\s\S]*?\} catch/, "readProfile can throw past the navigation");
-  // The navigation is outside that try, so it happens either way.
-  const nav = afterInsert.indexOf("router.replace(");
-  const catchEnd = afterInsert.indexOf("}\n\n");
-  assert.ok(nav > catchEnd && catchEnd > 0, "the navigation depends on the profile read succeeding");
+  // The username step is a callback of its own now, because the claim's other
+  // exit — the visitor who arrived with nothing to claim — used to skip it
+  // entirely. Found by the navigation rather than by name: what has to hold is
+  // that whatever this page leaves through reads the profile inside a try and
+  // navigates outside it.
+  const code = withoutComments(claim);
+  const nav = /\breplace\(landingFor\(/.exec(code);
+  assert.ok(nav, "/claim navigates without asking whether the account has a username");
+  const decl = [...code.slice(0, nav.index).matchAll(/const (\w+) = useCallback\(/g)].pop();
+  assert.ok(decl, "the navigation sits in nothing the claim's other exit can reuse");
+
+  const body = code.slice(code.indexOf(`const ${decl[1]} = useCallback(`), nav.index);
+  assert.match(body, /try \{[\s\S]*?readProfile[\s\S]*?\} catch/, "readProfile can throw past the navigation");
+  // Everything above the line the navigation is on: the catch has to have
+  // closed by then, or a lookup that throws takes the navigation with it and
+  // the screen never changes again.
+  const above = body.slice(0, body.lastIndexOf("\n"));
+  assert.match(above, /\} catch \(e\) \{[\s\S]*?\}\s*$/, "the navigation depends on the profile read succeeding");
 });
 
 test("the claim still cannot run twice", () => {

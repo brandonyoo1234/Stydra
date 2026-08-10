@@ -371,6 +371,8 @@ const es: Dictionary = {
     errSaveFailed: "Tu pack se generó pero no se pudo guardar.",
     noticeTruncated:
       "Había más material del que cabe en un pack, así que este se corta antes de tiempo. Lo que hay está guardado — sube el resto por separado para crear un segundo pack.",
+    carryLost:
+      "Tu pack no sobrevivió al registro — este navegador no lo guardó. Pega tus apuntes, o las tarjetas que copiaste, y se genera de nuevo en unos segundos.",
     untitledPack: "Pack de estudio",
     myPacks: "Mis packs",
     heading: "Convierte tus apuntes en un pack de estudio",

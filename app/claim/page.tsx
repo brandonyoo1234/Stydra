@@ -28,6 +28,14 @@
  *   3. There was no retry. `claiming.current = false` on the failure path was
  *      written for one and nothing ever called it — the only way out was
  *      "build a new pack", which throws away the one they came here with.
+ *
+ * And one way of ending somewhere worse than a dead stop: `if (!pending)`
+ * replaced to /upload directly, skipping the username step every other exit
+ * from this screen goes through. A brand-new account with no username is one
+ * the friends list, the leaderboard and shared packs never work for, and
+ * nothing anywhere asks again — see `landingFor` in lib/safe-path.ts, which
+ * both exits now share. It also said nothing: they signed up to keep a pack and
+ * were shown a blank form, which is why that exit carries a reason with it now.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -39,6 +47,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readPendingPack, clearPendingPack } from "@/lib/pending-pack";
 import { readProfile } from "@/lib/profile";
+import { landingFor } from "@/lib/safe-path";
 
 export default function ClaimPage() {
   const router = useRouter();
@@ -66,6 +75,50 @@ export default function ClaimPage() {
   // on another session read.
   const claimedBy = useRef<{ id: string; created: string } | null>(null);
 
+  /**
+   * Send an account on to `next` — through onboarding first if it hasn't a
+   * username yet.
+   *
+   * Its own callback because there are two ways off this screen and only one of
+   * them used to ask. The pack that saved went `username ? pack : onboarding`.
+   * The visitor who turned up with nothing to claim was replaced straight to
+   * /upload, and an account with no username is one for whom the friends list,
+   * the leaderboard and shared packs silently never work — nothing anywhere
+   * asks again. lib/safe-path.ts records that exact hole for `?redirect=`, and
+   * the exemption it grants `/claim` is granted on the promise that this screen
+   * routes through onboarding itself.
+   *
+   * Which was the wrong visitor to skip. That branch is where a carry-over the
+   * demo couldn't see fail surfaces: a store wiped on the walk to /auth, an
+   * OAuth tab with storage of its own, a signup a week later. They are the ones
+   * who came here for a pack, and they were the ones left without a name.
+   *
+   * A lookup that throws falls through to onboarding rather than stopping,
+   * because onboarding reads the profile again itself and replaces straight on
+   * when a username is already there. The cost of being wrong that way is one
+   * redirect; the cost of not navigating is a page that never changes again.
+   *
+   * Not .maybeSingle() — that fails with PGRST116 for two rows just as
+   * .single() does, which would march a user who already has a username back
+   * through onboarding.
+   */
+  const land = useCallback(
+    async (userId: string, next: string) => {
+      let username: string | null | undefined;
+      try {
+        const { row } = await readProfile<{ username?: string | null }>(
+          supabase, userId, "username"
+        );
+        username = row?.username;
+      } catch (e) {
+        console.error("[claim] username lookup failed:", e);
+      }
+      // Outside the try, so it happens either way.
+      router.replace(landingFor(username, next));
+    },
+    [router],
+  );
+
   const claim = useCallback(
     // `accountCreated` decides whether the pack in this browser is this
     // account's at all — see lib/pending-pack.ts. It travels with the id
@@ -82,7 +135,12 @@ export default function ClaimPage() {
 
       const pending = readPendingPack(accountCreated);
       if (!pending) {
-        router.replace("/upload");
+        // Nothing to save, so nothing failed — but they made this account to
+        // keep a pack, and an empty upload form with no explanation is the same
+        // dead stop as a spinner that never resolves. `?carry=lost` is what
+        // /upload reads to say what happened, and to tell them the cards they
+        // copied off the demo will do.
+        await land(userId, "/upload?carry=lost");
         return;
       }
 
@@ -129,28 +187,11 @@ export default function ClaimPage() {
 
       // New accounts still need a username before the social features work, so
       // route them through onboarding — but hand it the destination so they end
-      // up in their own pack rather than the generic demo.
-      // Not .maybeSingle() — that fails with PGRST116 for two rows just as
-      // .single() does, which would march a user who already has a username
-      // back through onboarding.
-      //
-      // The pack is saved by this point, so nothing below may leave them here.
-      // A username lookup that fails falls through to onboarding, which is
-      // where a brand-new account belongs anyway and which reads the profile
-      // again itself.
-      let username: string | null | undefined;
-      try {
-        const { row } = await readProfile<{ username?: string | null }>(
-          supabase, userId, "username"
-        );
-        username = row?.username;
-      } catch (e) {
-        console.error("[claim] username lookup failed:", e);
-      }
-
-      router.replace(username ? `/pack/${packId}` : `/onboarding?next=/pack/${packId}`);
+      // up in their own pack rather than the generic demo. The pack is saved by
+      // this point, so nothing below may leave them here.
+      await land(userId, `/pack/${packId}`);
     },
-    [router],
+    [land],
   );
 
   useEffect(() => {

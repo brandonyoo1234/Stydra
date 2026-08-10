@@ -431,6 +431,13 @@ const en = {
     // because the fix is theirs and it works: a second pack from the rest.
     noticeTruncated:
       "There was more material than fits in one pack, so this one stops early. What's here is saved — upload the rest separately for a second pack.",
+    // Says what happened and what to do about it in one breath, because this is
+    // the first screen of an account somebody made thirty seconds ago for one
+    // reason, and the reason isn't on it. "The cards you copied" is not a
+    // guess: /try hands them a copy button the moment it can tell the browser
+    // won't hold the pack.
+    carryLost:
+      "Your pack didn't make it through signup — this browser didn't keep it. Paste your notes, or the cards you copied, and it rebuilds in a few seconds.",
     untitledPack: "Study Pack",
     myPacks: "My packs",
     heading: "Turn your notes into a study pack",

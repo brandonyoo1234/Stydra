@@ -371,6 +371,8 @@ const de: Dictionary = {
     errSaveFailed: "Dein Paket wurde erstellt, konnte aber nicht gespeichert werden.",
     noticeTruncated:
       "Es war mehr Material, als in ein Paket passt, deshalb endet dieses früher. Was hier ist, wurde gespeichert — lade den Rest separat hoch, dann entsteht ein zweites Paket.",
+    carryLost:
+      "Dein Paket hat die Anmeldung nicht überstanden — dieser Browser hat es nicht behalten. Füge deine Notizen ein, oder die Karten, die du kopiert hast, und es entsteht in ein paar Sekunden neu.",
     untitledPack: "Lernpaket",
     myPacks: "Meine Pakete",
     heading: "Verwandle deine Notizen in ein Lernpaket",

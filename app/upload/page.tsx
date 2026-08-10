@@ -180,6 +180,20 @@ function UploadForm() {
   const [mode, setMode] = useState<InputMode>(
     () => uploadModeFrom(searchParams.get("mode")) ?? "text",
   );
+  /**
+   * They made an account to keep a pack, and it isn't here.
+   *
+   * /claim sends them with `?carry=lost` when the browser didn't hold the demo
+   * pack through signup — lib/pending-pack.ts lists the ways that happens, and
+   * /try can only see some of them before they leave. Without this they arrive
+   * on the front door of the product looking at an empty box, having just been
+   * promised the opposite, and nothing on the page acknowledges it.
+   *
+   * Read once as the initial value like `mode` above, not in an effect: an
+   * effect paints the bare form and explains it a frame later, which is the
+   * frame they decide this didn't work.
+   */
+  const [carryLost] = useState(() => searchParams.get("carry") === "lost");
   const [notes, setNotes] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
@@ -805,6 +819,19 @@ function UploadForm() {
                 </div>
               )}
             </div>
+
+            {/* Amber and `status`, not red and `alert`, for the same reason as
+                the notice further down: nothing failed and there is nothing to
+                retry — the pack simply isn't here, and what to do instead is
+                the second half of the sentence. Above the tabs because it is
+                the answer to "why am I looking at this", which is the question
+                they have before they have any other. */}
+            {carryLost && (
+              <div className="mb-6 rounded-2xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{t("upload.carryLost")}</p>
+              </div>
+            )}
 
             <div className="flex gap-2 mb-6">
               {([
