@@ -624,6 +624,76 @@ Roughly, and in the order they landed:
   treatment server-side, where three providers ran in sequence with no timeout
   between them: the first one to go quiet meant the other two never got a turn.
 
+- **The rewritten card that vanished without a word** — `/upload`'s autosave
+  exists because there is no second Save button behind the first: rewrite a
+  card, click the next one, and the change was on screen and nowhere else. Both
+  of its failure paths set a message saying the edit didn't save, and neither
+  sentence was ever drawn — `error` has two render sites on that screen, and an
+  autosave only runs once the pack is saved, which is the exact moment both of
+  them stop rendering. So a dropped write was pixel-for-pixel identical to a
+  successful one, on the screen whose whole job is that you don't have to think
+  about saving. It says so now, over the pack, and Save is still there to press.
+
+- **The lecture screen promising a backup it isn't making** — `/notes` prints
+  *"Saved on this device as you speak, so a refresh won't lose it"* under a live
+  transcript, in ten languages, and printed it whether or not the write had gone
+  anywhere. Three ways it fails and none are rare here: storage off in private
+  mode or in the partitioned context an in-app browser hands a link opened from
+  TikTok, which is how most of this app's students arrive; the origin's one 5 MB
+  allowance full, shared with every photo the solver is holding; or a session
+  that never resolves, which on this screen can run the length of a lecture. The
+  cost of being wrong is fifty minutes of unrepeatable audio under a sentence
+  saying it's safe. The write reports whether storage took it now, and a refusal
+  replaces the promise with an announced warning and a button that copies the
+  transcript out — copy, not download, because this is a phone in a lecture hall
+  and a .txt in the downloads folder is harder to find again than the notes app
+  it's headed for.
+
+- **A pack that failed to generate still cost one of the three** —
+  `/api/generate` spends a free account's monthly pack before it calls the
+  model, which it has to, and hands it back when the generation came to nothing.
+  It measured "nothing" as *not one byte reached the browser*; the screen
+  reading that stream measures something else and throws the attempt away unless
+  a step or a card arrived, because a title and a list of terms is the shape of
+  a truncated response rather than a pack. Between those two definitions sits an
+  ordinary outcome — the model names the pack, then hits its ceiling. Bytes
+  arrived, so the charge stood; nothing keepable arrived, so the student was
+  told it failed. Down to two packs for the month, for a failure notice. One
+  function decides now, and the route runs it over what it re-emits rather than
+  counting bytes on a socket.
+
+- **And the meter on the screen kept the charge anyway** — `/upload` draws
+  "1 of 3 packs used" from a count taken before the press and adds the spend
+  itself the moment the route answers 200, rather than paying for a round trip
+  to learn a number it already has. It never took one back. So even with the
+  refund above, the student read *"we couldn't build a pack from that"* and,
+  directly underneath, that they had two of three left — wrong until something
+  reloaded the page, and wrong in the direction that sells an upgrade.
+
+- **The demo promising to keep a pack the browser won't hold** — `/try` printed
+  "create a free account and this pack lands in your library" on the strength of
+  one `localStorage` write whose failure was swallowed. The visitor most likely
+  to be told the demo had saved their pack was the visitor it hadn't: the one
+  arriving through the link in a TikTok profile, into that app's own webview,
+  where storage is partitioned, ephemeral or refused. They watched six cards
+  appear, made an account, and landed on an empty upload form. The write is read
+  back now — a webview that accepts a write into a store that isn't there
+  doesn't throw, it just answers null next read — and when it comes back false
+  the panel withholds the promise, says why out loud, and hands them their cards
+  with a copy button that can't claim a copy the browser refused.
+
+- **And the last exit out of `/claim` left the account without a name** — the
+  screen that turns a demo pack into a new account's first pack has two ways off
+  it, and only one asked whether the account had a username yet. The other — *no
+  pack to claim* — replaced straight to `/upload`. That is the same hole
+  `?redirect=` had, landing on exactly the person the carry-over was built for:
+  the pack didn't survive the walk to sign-up, so they arrived empty-handed, and
+  left with no username — which is what the friends list, the leaderboard and
+  shared packs are keyed on, and nothing anywhere asks again. Both exits share
+  one function now, and the empty-handed one carries its reason with it, so the
+  form they land on says what happened and that the cards they copied off the
+  demo will do.
+
 There is a test suite now (`npm test`) where there wasn't one.
 
 ---
