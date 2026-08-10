@@ -1464,6 +1464,13 @@ const en = {
       saveHeading: "Keep this pack — free.",
       saveBody: "Create a free account and this pack lands in your library, with spaced repetition, quizzes and an AI tutor on top of it.",
       saveCta: "Save my pack & keep studying",
+      // Shown instead of `saveBody` when the browser wouldn't hold the pack —
+      // see savePendingPack in lib/pending-pack.ts. It says what to do before
+      // it says what went wrong, because the visitor is one tap from leaving
+      // this page and the cards go with them.
+      carryBlocked:
+        "Copy your cards first — this browser won't hold them through signup. Create your free account, then paste them straight in.",
+      copyCards: "Copy my cards",
       // Said to a student who is already signed in. The demo is a public page
       // that four marketing pages link to, so this is not a rare visitor.
       signedInNav: "Go to the app",

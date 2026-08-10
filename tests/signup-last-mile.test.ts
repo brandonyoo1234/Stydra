@@ -340,10 +340,41 @@ test("no exit from the demo names the sign-in form outright", () => {
   // error panel under a daily cap said "create a free account" to somebody who
   // has one. Neither is a dead end on its own; both are the page talking past
   // the person in front of it.
-  assert.doesNotMatch(
-    demo, /href="\/auth"/,
-    "an exit from the demo sends a signed-in student to sign in again",
-  );
+  //
+  // This was written as "the string `href="/auth"` appears nowhere", which held
+  // only for as long as the one remaining /auth link carried ?redirect=/claim
+  // and so never matched the literal. It was a spelling rule standing in for a
+  // question, and the panel now has a second exit — for the browser that
+  // refused to stash the pack, where /claim is exactly where the visitor must
+  // not be sent — that spells it the old way for a good reason. So ask the
+  // question instead: every /auth link on this page is inside the half of a
+  // branch that only somebody without an account ever reaches.
+  const who = whoIsLooking();
+  const links = [...demo.matchAll(/href="\/auth[^"]*"/g)];
+  assert.ok(links.length > 0, "the demo stopped offering an account at all");
+
+  for (const link of links) {
+    const before = demo.slice(0, link.index);
+    const opens = [...before.matchAll(/\{([^{}?]+?) \? \(/g)];
+    assert.ok(opens.length > 0, `\`${link[0]}\` sits behind no question at all`);
+    const opener = opens[opens.length - 1];
+    assert.equal(
+      opener[1].trim(), who,
+      `\`${link[0]}\` is guarded on \`${opener[1].trim()}\` rather than on who is reading`,
+    );
+    // Past the colon, not before it — the direction is the whole point. A link
+    // to the sign-in form in the branch taken *because* there is an account is
+    // the dead end this test is named after, and it would satisfy every line
+    // above. (A source scan, so a `) : ` written inside the true branch would
+    // fool it; there is no such thing on this page, and the assertion below is
+    // what fails if one appears without the link moving with it.)
+    assert.match(
+      before.slice(opener.index),
+      /\) : /,
+      `\`${link[0]}\` is in the branch taken when there IS an account, which is ` +
+      "the one person the sign-in form has nothing to offer",
+    );
+  }
 });
 
 test("the signed-in student's pack is saved to the account the page read", () => {

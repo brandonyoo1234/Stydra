@@ -391,5 +391,10 @@ test("the demo writes and clears through the same module", () => {
   // localStorage would be a second implementation of the same key.
   const page = src("app/try/page.tsx");
   assert.match(page, /import \{ savePendingPack, clearPendingPack \} from "@\/lib\/pending-pack";/);
-  assert.doesNotMatch(page, /localStorage/, "/try touches the key directly again");
+  // Comments stripped, for the same reason `tablesNamed` strips them: naming
+  // the thing you are deliberately not touching is how the reason survives.
+  // The page says the word once, in the sentence explaining why its stash
+  // effect is allowed to set state — which is a use of this module's answer,
+  // not of the key.
+  assert.doesNotMatch(withoutComments(page), /localStorage/, "/try touches the key directly again");
 });

@@ -42,12 +42,45 @@ const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
  */
 const CLOCK_GRACE_MS = 5 * 60 * 1000;
 
-export function savePendingPack(pack: Omit<PendingPack, "savedAt">): void {
+/**
+ * Stash the pack for /claim, and say whether it is actually stashed.
+ *
+ * This used to return nothing and swallow every failure, under a comment
+ * saying the funnel still works and just won't carry over. The funnel does
+ * still work. The sentence printed directly above the call does not: /try tells
+ * the visitor "create a free account and this pack lands in your library", and
+ * that is true only if this function wrote something. When it didn't, they
+ * watched six cards appear, pressed a button that promised to keep them, made
+ * an account, and landed on /claim with nothing to claim — which sends them to
+ * an empty /upload form.
+ *
+ * Not a rare browser. This app's students arrive through a link in a TikTok
+ * profile, which opens in the app's own webview, and that is exactly where
+ * storage is partitioned, ephemeral, or refused outright. The visitor most
+ * likely to be told the demo saved their pack is the visitor it didn't.
+ *
+ * Written and then read back, because there are two ways to fail and only one
+ * of them throws. A refusal — storage disabled by policy, a full quota, a
+ * private window that answers `localStorage` with a SecurityError — raises, and
+ * the catch has it. An in-app webview that accepts the write into a store that
+ * isn't there does not raise; it just hands back null on the next read. The
+ * read-back costs one synchronous string compare on a page that has just spent
+ * several seconds streaming from a model.
+ *
+ * What it still cannot see is a store that answers now and is wiped on the
+ * navigation to /auth. Nothing in this browser can see that from here, and
+ * /claim is where it surfaces — so this is "the write landed", not a promise
+ * that it survives, and the copy /try shows on the strength of it says keep
+ * rather than saved.
+ */
+export function savePendingPack(pack: Omit<PendingPack, "savedAt">): boolean {
   try {
-    if (!pack.title || pack.flashcards.length === 0) return;
-    localStorage.setItem(KEY, JSON.stringify({ ...pack, savedAt: Date.now() }));
+    if (!pack.title || pack.flashcards.length === 0) return false;
+    const raw = JSON.stringify({ ...pack, savedAt: Date.now() });
+    localStorage.setItem(KEY, raw);
+    return localStorage.getItem(KEY) === raw;
   } catch {
-    // storage disabled / full — the funnel still works, it just won't carry over
+    return false;
   }
 }
 

@@ -1294,6 +1294,9 @@ const pt: Dictionary = {
       saveHeading: "Guarde este pacote — de graça.",
       saveBody: "Crie uma conta grátis e este pacote vai para a sua biblioteca, com repetição espaçada, quizzes e um tutor de IA em cima dele.",
       saveCta: "Salvar meu pacote e continuar estudando",
+      carryBlocked:
+        "Copie seus cartões primeiro — este navegador não vai guardá-los durante o cadastro. Crie sua conta grátis e cole-os direto lá.",
+      copyCards: "Copiar meus cartões",
       signedInNav: "Ir para o app",
       signedInNotice:
         "Você já está conectado. No app as mesmas anotações viram um pacote mais completo — mais cartões, um guia de estudo e conceitos-chave — e ele se salva sozinho.",

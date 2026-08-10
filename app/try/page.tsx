@@ -21,6 +21,15 @@
  * to /upload. A student who watched six cards appear and pressed the button
  * that promised to save them landed on an empty upload form, with no message
  * and the pack gone.
+ *
+ * The same sentence had a second way to be false, and it did not need an
+ * account at all. The stash is one `localStorage.setItem`, and this page's
+ * visitors arrive through a link in a TikTok profile — an in-app webview,
+ * where storage is partitioned, ephemeral, or refused. `savePendingPack` used
+ * to swallow that and return nothing, so the promise was printed either way and
+ * the visitor walked the same road to the same empty form. It reports now, and
+ * when it reports false this page stops promising and hands them the cards
+ * instead.
  */
 
 import Link from "next/link";
@@ -33,7 +42,8 @@ import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { savePendingPack, clearPendingPack } from "@/lib/pending-pack";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
-import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
+import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
+import { copyText, type CopyState } from "@/lib/clipboard";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import {
   fetchWithDeadline,
@@ -126,6 +136,17 @@ export default function TryPage() {
   // A flag, not a message: the string is looked up at render, so it follows the
   // language selector in the nav the way every other sentence here does.
   const [saveFailed, setSaveFailed] = useState(false);
+  /**
+   * Whether this browser refused to hold the pack across signup.
+   *
+   * False until the stash has actually been attempted, which is the honest
+   * default and not an optimistic one: the panel this feeds only renders once
+   * `hasPack` is true, and the effect that writes the stash runs off the same
+   * condition, so there is no frame where the promise is shown before the write
+   * that backs it was tried.
+   */
+  const [carryBlocked, setCarryBlocked] = useState(false);
+  const [copied, setCopied] = useState<CopyState>("idle");
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -174,11 +195,34 @@ export default function TryPage() {
   // offered it as theirs. That is the exact hazard `accountCreated` exists to
   // prevent, and it does prevent it, right up until we write a pack that
   // predates nobody.
+  //
+  // And the answer is read rather than dropped. This is the only thing on the
+  // page that knows whether the sentence under the cards — "create a free
+  // account and this pack lands in your library" — is one we can keep.
   useEffect(() => {
     if (hasPack && !accountId) {
-      savePendingPack({ title: title || t("upload.untitledPack"), flashcards: cards });
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the write to localStorage is the external system, and its refusal is only knowable from here
+      setCarryBlocked(
+        !savePendingPack({ title: title || t("upload.untitledPack"), flashcards: cards }),
+      );
     }
   }, [hasPack, title, cards, t, accountId]);
+
+  /**
+   * The one way out when the browser won't carry the pack: put it where the
+   * visitor's own software can.
+   *
+   * Copy rather than download, for the same reason /notes copies a transcript:
+   * this is a phone, and a .txt in the downloads folder is harder to find again
+   * than the notes app they are about to paste into. `copyText` reports whether
+   * it worked — a demo that has already failed to keep their cards once does
+   * not get to say "Copied!" on faith.
+   */
+  async function copyCards() {
+    const text = flashcardsAsText(title || t("upload.untitledPack"), cards);
+    setCopied((await copyText(text)) ? "ok" : "failed");
+    setTimeout(() => setCopied("idle"), 2000);
+  }
 
   // One at a time — see lib/single-flight.ts. This one is uncapped per
   // visitor beyond the daily limit, so a double-tap spends two of the demo's
@@ -574,12 +618,28 @@ export default function TryPage() {
                 <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight">
                   {accountId ? t("growth.try.signedInHeading") : t("growth.try.saveHeading")}
                 </h3>
-                <p
-                  className="mt-2 text-sm leading-relaxed mx-auto max-w-md"
-                  style={{ color: S.muted }}
-                >
-                  {accountId ? t("growth.try.signedInBody") : t("growth.try.saveBody")}
-                </p>
+                {/* The promise, or the reason it isn't one. A visitor whose
+                    browser refused the stash gets told so here rather than on
+                    /claim, which is after the account, after the redirect, and
+                    too late to copy anything: the cards are gone by then.
+                    role="alert" because this replaces a line that was already
+                    on screen — the panel doesn't appear because of it. */}
+                {!accountId && carryBlocked ? (
+                  <p
+                    role="alert"
+                    className="mt-2 text-sm leading-relaxed mx-auto max-w-md font-medium"
+                    style={{ color: "#F59E0B" }}
+                  >
+                    {t("growth.try.carryBlocked")}
+                  </p>
+                ) : (
+                  <p
+                    className="mt-2 text-sm leading-relaxed mx-auto max-w-md"
+                    style={{ color: S.muted }}
+                  >
+                    {accountId ? t("growth.try.signedInBody") : t("growth.try.saveBody")}
+                  </p>
+                )}
                 {saveFailed && (
                   // role="alert" — nothing here moves focus, and the button
                   // goes straight back to saying "save" once the attempt ends.
@@ -597,6 +657,33 @@ export default function TryPage() {
                     >
                       {saving ? t("growth.try.signedInSaving") : t("growth.try.signedInCta")}
                     </button>
+                  ) : carryBlocked ? (
+                    // Not /claim, and not "save my pack": there is nothing for
+                    // /claim to find, so sending them there is the same walk to
+                    // an empty /upload this whole change exists to stop. The
+                    // account is still worth making — it is where the pack they
+                    // are copying is going — it just isn't the thing carrying
+                    // the pack any more, so the button stops saying it is.
+                    <>
+                      <button
+                        onClick={() => void copyCards()}
+                        className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
+                        style={{ background: S.primary, color: S.primaryDark }}
+                      >
+                        {copied === "ok"
+                          ? t("pack.copied")
+                          : copied === "failed"
+                            ? t("pack.copyFailed")
+                            : t("growth.try.copyCards")}
+                      </button>
+                      <Link
+                        href="/auth"
+                        className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"
+                        style={{ border: `1px solid ${S.border}`, color: S.accent }}
+                      >
+                        {t("growth.try.createAccount")}
+                      </Link>
+                    </>
                   ) : (
                     <Link
                       href="/auth?redirect=/claim"

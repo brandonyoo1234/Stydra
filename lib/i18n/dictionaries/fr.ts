@@ -1297,6 +1297,9 @@ const fr: Dictionary = {
       saveHeading: "Gardez ce pack — gratuitement.",
       saveBody: "Créez un compte gratuit et ce pack rejoint votre bibliothèque, avec la répétition espacée, les quiz et un tuteur IA par-dessus.",
       saveCta: "Enregistrer mon pack et continuer",
+      carryBlocked:
+        "Copie tes cartes d'abord : ce navigateur ne les gardera pas pendant l'inscription. Crée ton compte gratuit, puis colle-les directement.",
+      copyCards: "Copier mes cartes",
       signedInNav: "Aller à l'app",
       signedInNotice:
         "Vous êtes déjà connecté. Dans l'app, les mêmes notes donnent un pack plus complet — plus de cartes, un guide de révision et les concepts clés — et il s'enregistre tout seul.",

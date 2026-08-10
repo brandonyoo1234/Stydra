@@ -255,3 +255,22 @@ export function coercePack(value: unknown, fallbackTitle: string): StudyPack {
 export function isEmptyPack(pack: StudyPack): boolean {
   return pack.flashcards.length === 0 && pack.study_guide.length === 0;
 }
+
+/**
+ * A pack of cards as something a student can paste somewhere else.
+ *
+ * For the one case where the product cannot hold on to a pack for them: /try
+ * generated it, the browser refused to stash it, and the only place it can be
+ * put now is their own clipboard. So the shape is for a notes app, not for us —
+ * a title, then a blank line between cards, the question and its answer on
+ * consecutive lines. No numbering, no "Q:"/"A:" labels: paste it back into
+ * /upload later and every one of those is noise the generator has to read past.
+ *
+ * Questions and answers reach here already trimmed and non-empty, because
+ * `coerceCard` is the only way a card gets into a pack. Nothing is escaped
+ * either — this is text going to a clipboard, not to a parser.
+ */
+export function flashcardsAsText(title: string, cards: Flashcard[]): string {
+  const body = cards.map((c) => `${c.question}\n${c.answer}`).join("\n\n");
+  return title ? `${title}\n\n${body}` : body;
+}

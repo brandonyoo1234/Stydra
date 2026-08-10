@@ -1,0 +1,250 @@
+/**
+ * The demo only promises to carry a pack through signup when it can.
+ *
+ * /try is the one screen a stranger reaches before they trust this product, and
+ * the sentence under the cards — "create a free account and this pack lands in
+ * your library" — is the whole pitch. It rests on one `localStorage.setItem`,
+ * because the pack has no account to belong to yet, and that write is refused
+ * more often than the copy admits: this app's students arrive through a link in
+ * a TikTok profile, which opens in the app's own webview, and a webview is
+ * exactly where storage is partitioned, ephemeral, or off.
+ *
+ * Under a `savePendingPack` that returned nothing, every one of those visitors
+ * read the promise, made an account, and landed on /claim with nothing to
+ * claim — which sends them to an empty /upload form. The cards they watched
+ * being built are gone by then, and so is the reason they signed up.
+ *
+ * So this file holds two things: that the write reports honestly, and that the
+ * screen says something different when it comes back false.
+ */
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { savePendingPack, readPendingPack } from "../lib/pending-pack";
+import { flashcardsAsText, type Flashcard } from "../lib/pack-shape";
+import { src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+
+const CARDS: Flashcard[] = [
+  { question: "What splits water in photosynthesis?", answer: "Photolysis, in the thylakoid." },
+  { question: "Where does the Calvin cycle run?", answer: "The stroma." },
+];
+
+const PACK = { title: "Photosynthesis", flashcards: CARDS };
+
+/** The store as a browser that works: writes land, reads give them back. */
+function workingStorage(): Map<string, string> {
+  const store = new Map<string, string>();
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, String(v)),
+    removeItem: (k: string) => void store.delete(k),
+  };
+  return store;
+}
+
+beforeEach(workingStorage);
+
+// ── what the write reports ────────────────────────────────────────────────
+
+test("a pack that landed reports that it landed", () => {
+  assert.equal(savePendingPack(PACK), true);
+  // Not just the boolean: true has to mean the thing /claim reads is there.
+  assert.equal(readPendingPack(new Date(Date.now() + 30_000).toISOString())?.title, "Photosynthesis");
+});
+
+test("a browser that refuses the write says so instead of throwing", () => {
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: () => null,
+    setItem() {
+      throw new Error("QuotaExceededError");
+    },
+    removeItem() {},
+  };
+  // Both halves matter and they are not the same claim. Throwing would take
+  // the demo's result panel down with it, so the old catch has to stay; what
+  // is new is that the caller can tell the difference.
+  let answer: boolean | undefined;
+  assert.doesNotThrow(() => {
+    answer = savePendingPack(PACK);
+  });
+  assert.equal(answer, false);
+});
+
+test("a browser that refuses to be read at all says so", () => {
+  // The other shape of the same refusal: an iframe or a private window where
+  // touching `localStorage` raises before any method is called.
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem() {
+      throw new Error("SecurityError");
+    },
+    setItem() {},
+    removeItem() {},
+  };
+  assert.equal(savePendingPack(PACK), false);
+});
+
+test("a store that takes the write and forgets it is not a store", () => {
+  // The in-app webview. Nothing throws — `setItem` returns, the page carries
+  // on — and the value is not there on the next read. This is the case the
+  // read-back exists for, and the only one the old code could never have
+  // noticed: it is indistinguishable from success until /claim, at which point
+  // the visitor has already made the account and the cards are gone.
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: () => null,
+    setItem() {},
+    removeItem() {},
+  };
+  assert.equal(savePendingPack(PACK), false);
+});
+
+test("a store that truncates the write is not a store either", () => {
+  // A quota that accepts a short write and clips a long one, which is a real
+  // Safari behaviour on a full disk. What comes back parses as JSON right up
+  // until it doesn't, and a half-written pack is a pack.
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: () => "{\"title\":\"Photosynthesis\"",
+    setItem() {},
+    removeItem() {},
+  };
+  assert.equal(savePendingPack(PACK), false);
+});
+
+test("a pack with nothing in it was never carried, and says so", () => {
+  const store = workingStorage();
+  assert.equal(savePendingPack({ title: "Photosynthesis", flashcards: [] }), false);
+  assert.equal(savePendingPack({ title: "", flashcards: CARDS }), false);
+  assert.equal(store.size, 0, "an empty pack reached storage");
+});
+
+// ── what the visitor can take with them ───────────────────────────────────
+
+test("the copied text carries every card, question above answer", () => {
+  const text = flashcardsAsText("Photosynthesis", CARDS);
+  for (const card of CARDS) {
+    assert.ok(text.includes(`${card.question}\n${card.answer}`), `${card.question} lost its answer`);
+  }
+});
+
+test("the copy opens with the pack's name", () => {
+  assert.ok(flashcardsAsText("Photosynthesis", CARDS).startsWith("Photosynthesis\n"));
+});
+
+test("a pack with no name doesn't open on a blank line", () => {
+  // /try always has a title to pass — `upload.untitledPack` if the stream's
+  // title line was malformed — but a leading newline in somebody's notes app
+  // is the kind of thing that survives for years because nobody reports it.
+  const text = flashcardsAsText("", CARDS);
+  assert.ok(!text.startsWith("\n"));
+  assert.ok(text.startsWith(CARDS[0].question));
+});
+
+test("cards are separated, so a paste isn't one paragraph", () => {
+  const text = flashcardsAsText("Photosynthesis", CARDS);
+  assert.ok(
+    text.includes(`${CARDS[0].answer}\n\n${CARDS[1].question}`),
+    "one card runs straight into the next",
+  );
+});
+
+test("nothing is numbered or labelled", () => {
+  // This is what a student pastes back into /upload, where a "Q:" on every
+  // other line is material the generator has to read past. It is also the
+  // difference between text that looks like notes and text that looks like a
+  // export from something.
+  const text = flashcardsAsText("Photosynthesis", CARDS);
+  assert.doesNotMatch(text, /^\s*(\d+[.)]|Q:|A:)/m);
+});
+
+// ── what the screen says ──────────────────────────────────────────────────
+
+const DEMO = withoutComments(src("app/try/page.tsx"));
+
+/** The state the page keeps the stash's answer in, found by the write itself. */
+function blockedFlag(): string {
+  const set = /set(\w+)\(\s*!savePendingPack\(/.exec(DEMO);
+  assert.ok(set, "the demo stashes the pack without reading whether the stash worked");
+  const held = new RegExp(`const \\[(\\w+), set${set[1]}\\] = useState`).exec(DEMO);
+  assert.ok(held, `set${set[1]} writes to somewhere this page never reads`);
+  return held[1];
+}
+
+/**
+ * Everything the save panel renders when the browser wouldn't hold the pack.
+ *
+ * All of the flag's branches joined rather than one of them, because the panel
+ * changes in two places — the sentence and the buttons — and which of those a
+ * given assertion belongs to is not something a test should have to know. What
+ * matters is that the visitor who is told the carry failed can see the way out
+ * from where they are standing.
+ */
+function blockedBranches(): string {
+  const flag = blockedFlag();
+  const found = [...DEMO.matchAll(new RegExp(`\\b${flag} \\? \\(`, "g"))].map((m) => {
+    const end = DEMO.indexOf(") : (", m.index);
+    assert.ok(end > m.index, `a \`${flag}\` branch never closes`);
+    return DEMO.slice(m.index, end);
+  });
+  assert.ok(found.length > 0, "the save panel has no branch for a pack the browser refused");
+  return found.join("\n");
+}
+
+test("the promise is not made when the browser refused to keep it", () => {
+  const blocked = blockedFlag();
+  // The body of the panel is the sentence in question, and both readings have
+  // to be present: the promise for the ordinary visitor, and something else
+  // for the one it isn't true for. A page that simply deleted the promise
+  // would pass a test that only looked for the warning.
+  assert.match(DEMO, /t\("growth\.try\.saveBody"\)/, "the demo stopped making the offer at all");
+  assert.match(
+    DEMO,
+    new RegExp(`${blocked}[\\s\\S]{0,400}t\\("growth\\.try\\.carryBlocked"\\)`),
+    "the panel says the pack will be carried whether or not it was",
+  );
+  // Announced. It replaces a line already on screen rather than appearing as
+  // a new region, so nothing else would tell a screen-reader user that the
+  // sentence they just heard has been withdrawn.
+  const alert = DEMO.indexOf('t("growth.try.carryBlocked")');
+  assert.match(
+    DEMO.slice(Math.max(0, alert - 400), alert),
+    /role="alert"/,
+    "the warning that replaces the promise is never announced",
+  );
+});
+
+test("the visitor whose pack can't be carried is given a way to take it", () => {
+  const branch = blockedBranches();
+  const copy = /async function (\w+)\(\)[\s\S]{0,200}setCopied\(\(await copyText\(/.exec(DEMO);
+  assert.ok(copy, "the demo has no copy button that reports whether it worked");
+  assert.match(
+    branch, new RegExp(`\\b${copy[1]}\\(\\)`),
+    "the panel warns that the pack won't be carried and offers nothing to do about it",
+  );
+  // And of the cards on screen, found by the list the panel is rendering
+  // rather than by name. What the button hands over has to be the pack the
+  // visitor just watched appear — a copy built from an empty list, or from the
+  // notes they pasted, is a button that reports success and gives them
+  // nothing, which is this whole defect again one step further down.
+  const rendered = /\{(\w+)\.map\(\(card, \w+\) =>/.exec(DEMO);
+  assert.ok(rendered, "the demo stopped rendering its cards from a list");
+  assert.match(
+    DEMO,
+    new RegExp(`flashcardsAsText\\([\\s\\S]*?,\\s*${rendered[1]}\\)`),
+    `the copy is not built from \`${rendered[1]}\`, which is what is on screen`,
+  );
+});
+
+test("the copy button cannot say it worked when it didn't", () => {
+  // lib/clipboard.ts returns a boolean precisely so a button can't claim a
+  // copy that an insecure origin or an unfocused document refused — and this
+  // is the button where that matters most, because it is the visitor's only
+  // remaining copy of the pack.
+  assert.match(blockedBranches(), /t\("pack\.copyFailed"\)/);
+});
+
+test("a pack that was never stashed is not sent to /claim to be collected", () => {
+  // /claim reads the stash and, finding nothing, replaces to /upload. Sending
+  // this visitor there is the same walk to an empty form the warning exists to
+  // prevent, with an account created on the way.
+  assert.doesNotMatch(blockedBranches(), /\/claim/);
+  assert.match(blockedBranches(), /href="\/auth"/, "the account stopped being offered at all");
+});
