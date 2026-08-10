@@ -364,7 +364,7 @@ const fr: Dictionary = {
     errQuotaFree: "Tu as utilisé les {quota} packs gratuits de ce mois. Passe à Pro pour des packs illimités — tes packs actuels restent intacts.",
     errSignedOutSave: "Tu sembles déconnecté, le pack n'a donc pas pu être enregistré. Connecte-toi et réessaie.",
     errSignedOutRetry: "Tu es déconnecté — reconnecte-toi puis réessaie.",
-    editSaveFailed: "Cette modification n’a pas été enregistrée. Vérifie ta connexion et refais-la avant de quitter cette page.",
+    editSaveFailed: "Cette modification n’a pas été enregistrée. Appuie sur Réessayer — et vérifie ta connexion si ça échoue encore.",
     newPackConfirm: "Tout recommencer ? Ce pack n’est pas encore enregistré",
     errTranscript: "Impossible de récupérer la transcription de cette vidéo.",
     errEmpty: "La génération n'a rien renvoyé. Réessaie.",

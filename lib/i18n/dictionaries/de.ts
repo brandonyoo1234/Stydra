@@ -364,7 +364,7 @@ const de: Dictionary = {
     errQuotaFree: "Du hast alle {quota} kostenlosen Pakete dieses Monats genutzt. Mit Pro gibt es unbegrenzt viele — deine bestehenden Pakete bleiben erhalten.",
     errSignedOutSave: "Du scheinst abgemeldet zu sein, deshalb konnte das Paket nicht gespeichert werden. Melde dich an und versuche es erneut.",
     errSignedOutRetry: "Du bist abgemeldet — melde dich erneut an und versuche es noch einmal.",
-    editSaveFailed: "Diese Änderung wurde nicht gespeichert. Prüfe deine Verbindung und ändere sie erneut, bevor du die Seite verlässt.",
+    editSaveFailed: "Diese Änderung wurde nicht gespeichert. Tippe auf Wiederholen — und prüfe deine Verbindung, wenn es weiter fehlschlägt.",
     newPackConfirm: "Neu anfangen? Dieses Paket ist noch nicht gespeichert",
     errTranscript: "Das Transkript dieses Videos konnte nicht geladen werden.",
     errEmpty: "Die Erstellung hat nichts geliefert. Bitte versuche es erneut.",

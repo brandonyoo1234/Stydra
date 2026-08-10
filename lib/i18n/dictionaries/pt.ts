@@ -364,7 +364,7 @@ const pt: Dictionary = {
     errQuotaFree: "Já usaste os {quota} pacotes gratuitos deste mês. Muda para Pro e tem pacotes ilimitados — os teus pacotes atuais ficam intactos.",
     errSignedOutSave: "Parece que tens sessão terminada, por isso o pacote não foi guardado. Inicia sessão e tenta de novo.",
     errSignedOutRetry: "Tens sessão terminada — inicia sessão novamente e tenta de novo.",
-    editSaveFailed: "Essa edição não foi guardada. Verifica a ligação e altera outra vez antes de sair desta página.",
+    editSaveFailed: "Essa edição não foi guardada. Toca em tentar de novo — e verifica a ligação se continuar a falhar.",
     newPackConfirm: "Começar de novo? Este pacote ainda não foi guardado",
     errTranscript: "Não foi possível obter a transcrição desse vídeo.",
     errEmpty: "A geração não devolveu conteúdo. Tenta de novo.",

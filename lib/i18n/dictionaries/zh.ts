@@ -359,7 +359,7 @@ const zh: Dictionary = {
     errQuotaFree: "本月 {quota} 个免费学习包已用完。升级到 Pro 即可无限创建 — 现有的学习包不会受影响。",
     errSignedOutSave: "你似乎已退出登录，所以这个学习包没能保存。请登录后重试。",
     errSignedOutRetry: "你已退出登录 — 请重新登录后再试。",
-    editSaveFailed: "这次编辑没有保存。请检查网络，并在离开此页前重新修改。",
+    editSaveFailed: "这次编辑没有保存。请点重试 — 如果一直失败，请检查网络。",
     newPackConfirm: "重新开始？这个学习包还没保存",
     errTranscript: "无法获取该视频的字幕文本。",
     errEmpty: "生成没有返回任何内容，请重试。",

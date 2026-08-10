@@ -243,10 +243,17 @@ test("an edit nobody clicked Save on still gets written", () => {
   // it. A `clearTimeout` anywhere but in the returned cleanup disarms the
   // autosave the instant it is set, and the screen looks exactly the same.
   const from = PAGE.indexOf("const timer = setTimeout(");
-  const arming = PAGE.slice(from, PAGE.indexOf("t]);", from));
+  // To the effect's own dependency list, named by its last entry. The anchor
+  // used to be `t]);` — which stopped being the last entry the moment the
+  // failure path stopped building a sentence with `t()`, and an anchor that
+  // isn't found slices to the end of the file and counts every `clearTimeout`
+  // in it.
+  const end = PAGE.indexOf("flashcards]);", from);
+  assert.ok(end > from, "the autosave effect's dependency list moved");
+  const arming = PAGE.slice(from, end);
   const clears = arming.split("clearTimeout(").length - 1;
   assert.equal(clears, 1, `${clears} clearTimeout calls around the debounce, expected the cleanup's`);
-  assert.match(arming, /return \(\) => clearTimeout\(timer\);/, "the only one has to be the cleanup");
+  assert.match(arming, /return \(\) => \{[^}]*clearTimeout\(timer\);[^}]*\};/, "the only one has to be the cleanup");
 });
 
 test("leaving the page sends what the debounce was still holding", () => {
@@ -268,6 +275,88 @@ test("leaving the page sends what the debounce was still holding", () => {
     /removeEventListener\("visibilitychange", onHide\);\s*flush\(\);/,
     "the teardown that clears the debounce has to send what it was still holding",
   );
+});
+
+// ── When it doesn't land ──
+
+/**
+ * The state the failure is kept in, named by the line that sets it rather than
+ * by hand — a test that hard-codes the name passes against a page that renders
+ * a *different* flag, which is exactly the shape of the bug below.
+ */
+function failureFlag(): { read: string; write: string } {
+  // Through the debounce's own success line, so this finds the flag the
+  // autosave really answers with rather than any flag the page happens to hold.
+  // The `if (…)` in between is the stale-run guard — tests/stale-effect is what
+  // holds that in place, and this only has to survive it being there.
+  const setter = /written\.current = w\.stamp;\s*if \(\w+\) (set[A-Z]\w*)\(!saved\);/.exec(PAGE);
+  assert.ok(setter, "the autosave never records that a write was refused");
+  const write = setter[1];
+  const held = new RegExp(`const \\[(\\w+), ${write}\\] = useState`).exec(PAGE);
+  assert.ok(held, `${write} writes somewhere this page never reads`);
+  return { read: held[1], write };
+}
+
+test("a refused write is recorded somewhere the pack's own screen renders", () => {
+  // The bug: both failure paths set `error`, and `error` has exactly two render
+  // sites — one inside `!hasContent`, one inside `!saved`. An autosave only
+  // runs once `pendingWrite` has a target, which is the same moment `saved`
+  // turned true and the pack filled the screen. So the sentence was set on
+  // every dropped edit and drawn on none of them.
+  const { read } = failureFlag();
+  const rendered = PAGE.split(`{${read} && (`).length - 1;
+  assert.equal(rendered, 1, `${read} is set but rendered in ${rendered} places`);
+
+  // And it is rendered where the pack is, not where the form is. `hasContent`
+  // gates the form off; the pack's half of the screen is the other branch.
+  const panel = PAGE.indexOf(`{${read} && (`);
+  const results = PAGE.indexOf("{(hasContent || streaming) && (");
+  assert.ok(results !== -1 && panel > results, "the notice sits outside the screen it is about");
+});
+
+/** The panel itself, from its own condition to the end of its first element. */
+function panel(): string {
+  const from = PAGE.indexOf(`{${failureFlag().read} && (`);
+  return PAGE.slice(from, PAGE.indexOf("</div>", from));
+}
+
+test("the dropped edit says so out loud, in the reader's language", () => {
+  assert.match(panel(), /role="alert"/, "a silent notice is the bug, one step quieter");
+  assert.match(panel(), /t\("upload\.editSaveFailed"\)/, "and not an English literal");
+});
+
+test("there is a way to press Save again", () => {
+  // The whole premise of the autosave is that there is no second Save button
+  // behind the first. A notice with nothing to press leaves the student
+  // retyping a card they can already see on the screen.
+  assert.match(panel(), /onClick=\{saveEdits\}/, "the retry has to send what is on screen now");
+  assert.match(panel(), /t\("upload\.retrySave"\)/);
+});
+
+test("a write that lands takes the notice away with it", () => {
+  // Set on failure and left alone on success is a banner that stays up over a
+  // pack that saved on the very next keystroke — and then the student stops
+  // believing it. Both paths answer with the negation of the same answer they
+  // stamp on, so neither can drift.
+  const { write } = failureFlag();
+  const answers = PAGE.split(new RegExp(`${write}\\(!(?:ok|saved)\\)`)).length - 1;
+  assert.equal(answers, 2, "the click handler and the debounce both have to clear it");
+});
+
+test("a new pack does not inherit the last one's warning", () => {
+  const { write } = failureFlag();
+  const cleared = PAGE.match(new RegExp(`${write}\\(false\\)`, "g")) ?? [];
+  assert.equal(cleared.length, 2, "generating and 'New pack' both replace the pack the warning is about");
+});
+
+test("the flush on the way out still says nothing", () => {
+  // Deliberate: the screen is already gone. The stamp only moves on success, so
+  // the write is retried rather than forgotten, and a banner set on a tree that
+  // is unmounting is a React warning no student would ever see.
+  const from = PAGE.indexOf("const flush = () => {");
+  assert.ok(from !== -1, "the flush on the way out is gone");
+  const flush = PAGE.slice(from, PAGE.indexOf("};", from));
+  assert.doesNotMatch(flush, new RegExp(`${failureFlag().write}\\(`));
 });
 
 test("the button that erases an unsaved pack asks first", () => {

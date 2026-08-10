@@ -187,6 +187,22 @@ function UploadForm() {
   const [streaming, setStreaming] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * An edit to an already-saved pack didn't reach Postgres.
+   *
+   * Its own state rather than a sentence in `error`, because `error` has no
+   * surface on the screen this failure happens on. The banner reads it inside
+   * `!hasContent`, the "this pack isn't saved" panel reads it inside `!saved` —
+   * and an autosave only ever runs once there IS a row, which is the same
+   * moment `saved` turns true and `hasContent` turns false-proof. So every
+   * `setError` on an edit went to a string nothing rendered: the Save button
+   * inside the editor said Save, the write was dropped, and the screen was
+   * identical either way. The exact silence the autosave was added to end.
+   *
+   * A boolean, like `truncated` above, so the words come from `t()` at render
+   * and follow a language change.
+   */
+  const [editFailed, setEditFailed] = useState(false);
   // Not an error: the extraction worked, it just didn't reach the end of the
   // file. Separate from `error` because both can't be true at once and the
   // student needs to be able to see this one sitting above text they've been
@@ -461,6 +477,10 @@ function UploadForm() {
     // Reset and switch to the live streaming view — cards appear as the model writes them.
     setStudyGuide([]); setKeyConcepts([]); setFlashcards([]);
     setSaved(false); setPackId(null); setTitle(""); setTruncated(false);
+    // Whatever edit failed belonged to the pack being replaced. Left standing,
+    // it would sit over the new one warning about a card that is no longer on
+    // the screen.
+    setEditFailed(false);
     setStreaming(true);
 
     // Accumulate in locals (React state is async and would go stale across the read loop).
@@ -607,7 +627,7 @@ function UploadForm() {
     if (!w) return;
     const ok = await sendEdits(w);
     if (ok) written.current = w.stamp;
-    else setError(t("upload.editSaveFailed"));
+    setEditFailed(!ok);
   }
 
   /**
@@ -625,14 +645,26 @@ function UploadForm() {
     };
     const w = pendingWrite(draft.current, written.current);
     if (!w) return;
+    /**
+     * Only the newest run gets to speak. Two writes can be in the air at once —
+     * the debounce fires, and a keystroke during the round trip arms a second
+     * one — and whichever answers last would otherwise own the banner. A slow
+     * success landing after a fast failure would clear a warning about an edit
+     * that really is unsaved, which is the whole bug wearing a different hat.
+     *
+     * The stamp deliberately isn't guarded: a write that landed, landed, and
+     * recording a superseded one only costs one redundant rewrite that the next
+     * comparison settles. Forgetting it costs the same rewrite and a banner.
+     */
+    let alive = true;
     const timer = setTimeout(() => {
       void sendEdits(w).then((saved) => {
         if (saved) written.current = w.stamp;
-        else setError(t("upload.editSaveFailed"));
+        if (alive) setEditFailed(!saved);
       });
     }, AUTOSAVE_MS);
-    return () => clearTimeout(timer);
-  }, [packId, userId, title, studyGuide, keyConcepts, flashcards, t]);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [packId, userId, title, studyGuide, keyConcepts, flashcards]);
 
   /**
    * The debounce leaves a hole exactly where it matters: type, then leave
@@ -1027,6 +1059,38 @@ function UploadForm() {
               </div>
             )}
 
+            {/* The edit that didn't land. Red and `alert`, unlike the two amber
+                notices above, because something the student typed is on screen
+                and nowhere else — and unlike everything else on this page there
+                is no second Save button behind it to press again.
+
+                Its own panel rather than a line in the one above: that one is
+                about a pack with no row at all, and this only ever happens to a
+                pack that has one. They can't both be true, and the sentences
+                are opposites.
+
+                The retry sends whatever is on screen now, not what was on
+                screen when it failed — `saveEdits` reads the same ref the
+                autosave and the flush do, so a student who fixed the card
+                *and* the connection saves the fixed one. Not single-flighted:
+                two presses send the same payload to the same row, and dropping
+                the second press of a button somebody pressed twice because the
+                first looked like nothing happened is the bug this panel is
+                here to stop. */}
+            {editFailed && (
+              <div className="mb-8 rounded-2xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
+                <p role="alert" className="text-sm" style={{ color: "#F87171" }}>
+                  {t("upload.editSaveFailed")}
+                </p>
+                <button onClick={saveEdits}
+                  className="mt-3 rounded-full px-4 py-2 text-xs font-semibold transition"
+                  style={{ background: S.primary, color: S.primaryDark }}>
+                  {t("upload.retrySave")}
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center justify-between mb-8">
               <div>
                 <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveEdits} aria-label={t("common.packTitle")}
@@ -1043,7 +1107,7 @@ function UploadForm() {
                   // the app does. A saved pack has nothing to warn about.
                   if (asking && !confirmNew) { setConfirmNew(true); return; }
                   setConfirmNew(false);
-                  setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null);
+                  setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); setEditFailed(false);
                 }}
                 className="rounded-full px-4 py-2 text-sm transition shrink-0 ml-4"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>

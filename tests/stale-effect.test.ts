@@ -67,12 +67,6 @@ const EXEMPT = new Map<string, string>([
     // cannot be seen. `router` is stable and `next` is a query param on a screen
     // nothing navigates to from itself.
     "writes the session's own user id, which every run reads the same"],
-  ["app/upload/page.tsx [packId, userId, title, studyGuide, keyConcepts, flashcards, t]",
-    // The autosave. Its one write is `setError(t("upload.editSaveFailed"))`,
-    // about a save that really did fail; a later keystroke changing the deps
-    // does not make that untrue, and the banner should stay. The stamp it
-    // compares against is a ref on purpose — it has to survive the re-run.
-    "reports a save that really failed, which the next keystroke does not undo"],
 ]);
 
 type Effect = {

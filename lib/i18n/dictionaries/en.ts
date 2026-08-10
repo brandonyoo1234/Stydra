@@ -420,7 +420,7 @@ const en = {
     errQuotaFree: "You've used all {quota} free packs this month. Upgrade to Pro for unlimited packs — your existing packs are safe.",
     errSignedOutSave: "You appear to be signed out, so this pack couldn't be saved. Please sign in and try again.",
     errSignedOutRetry: "You're signed out — please sign in again, then retry.",
-    editSaveFailed: "That edit didn’t save. Check your connection and change it again before leaving this page.",
+    editSaveFailed: "That edit didn’t save. Tap retry — and check your connection if it keeps failing.",
     newPackConfirm: "Start over? This pack isn’t saved yet",
     errTranscript: "Couldn't get the transcript for that video.",
     errEmpty: "Generation didn't return any content. Please try again.",

@@ -364,7 +364,7 @@ const es: Dictionary = {
     errQuotaFree: "Has usado los {quota} packs gratis de este mes. Pasa a Pro para tener packs ilimitados: tus packs actuales no se pierden.",
     errSignedOutSave: "Parece que has cerrado sesión, así que no se pudo guardar el pack. Inicia sesión e inténtalo de nuevo.",
     errSignedOutRetry: "Has cerrado sesión: inicia sesión de nuevo y reinténtalo.",
-    editSaveFailed: "Esa edición no se guardó. Revisa tu conexión y vuelve a cambiarla antes de salir de esta página.",
+    editSaveFailed: "Esa edición no se guardó. Toca reintentar y revisa tu conexión si sigue fallando.",
     newPackConfirm: "¿Empezar de cero? Este pack aún no está guardado",
     errTranscript: "No se pudo obtener la transcripción de ese vídeo.",
     errEmpty: "La generación no devolvió contenido. Inténtalo de nuevo.",
