@@ -3,6 +3,7 @@ import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { displayText } from "@/lib/model-json";
 import { cardCount, readCounted, type CountColumn, type CountedPack } from "@/lib/pack-counts";
+import { inviteIsOwners } from "@/lib/pack-invite";
 import { deadlinePassed } from "@/lib/dates";
 
 /**
@@ -104,9 +105,9 @@ async function loadInvite<K extends keyof typeof PACK_COLUMNS>(
   // either way and there is no branch to keep in step.
   const { data, error } = await readCounted((column) => db
     .from("pack_invites")
-    .select(`pack_id, expires_at, packs(${PACK_COLUMNS[need](column)})`)
+    .select(`pack_id, expires_at, created_by, packs(${PACK_COLUMNS[need](column)})`)
     .eq("token", token)
-    .single<{ pack_id: number; expires_at: unknown; packs: unknown }>());
+    .single<{ pack_id: number; expires_at: unknown; created_by: unknown; packs: unknown }>());
   if (error || !data) return { failure: notFound() };
 
   // PostgREST returns an embedded row as an object or a one-element array
@@ -118,6 +119,32 @@ async function loadInvite<K extends keyof typeof PACK_COLUMNS>(
   // The invite outlived the pack it points at. From the visitor's side that is
   // a dead link, not an error.
   if (!pack) return { failure: notFound() };
+
+  // Whoever opened this door has to have been standing inside it.
+  //
+  // db/invite-tokens.sql took the join away from the browser because "anyone
+  // could join any pack by posting a row with the id they wanted". It left the
+  // same shape one table over: the insert policy on `pack_invites` is
+  // `with check (created_by = auth.uid())`, which constrains who is named as
+  // the creator and says nothing at all about which pack. The publishable key
+  // ships in the client bundle, and pack ids are small positive integers.
+  //
+  // So a signed-in student could post an invite for a pack id they picked,
+  // read their own token back through the creator-reads policy, and walk it
+  // through this route — which asked only that the invite existed, hadn't
+  // expired, and wasn't their own pack. Membership is what `packs` grants read
+  // on, so that is every card, the study guide and the quiz, in a stranger's
+  // pack. The owner couldn't even take it back: `revokeInvites` filters on
+  // `created_by`, so their Cancel button doesn't match somebody else's row.
+  //
+  // The panel that makes invites is behind `isOwner`, so a real invite always
+  // has these two equal. Answered as a dead link rather than a refusal: it is
+  // one to the only person who could ever see it legitimately, and a forgery
+  // learns nothing about whether the pack exists.
+  if (!inviteIsOwners(data.created_by, pack.user_id)) {
+    console.error(`[invite] token for pack ${data.pack_id} was not created by its owner`);
+    return { failure: notFound() };
+  }
 
   // An expiry this code can't read is an expiry, not a licence — see
   // deadlinePassed. The comparison here used to be the plain one, which turns

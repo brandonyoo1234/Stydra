@@ -1,12 +1,13 @@
 # Handoff: what's waiting on you
 
-**Updated 2026-08-06.**
+**Updated 2026-08-11.**
 
 This branch is live. It was [deployed with `npx vercel --prod`](#then-deploy) and
-aliased to `https://stydra.xyz`, and every migration in `db/` has been applied to the
-production database and verified against it. For what the branch contains, ask
-git rather than this file — `git log --oneline main..HEAD` is the branch and
-`git diff --stat main..HEAD` is what it touches. Those numbers used to be
+aliased to `https://stydra.xyz`, and every migration in `db/` has been applied to
+the production database and verified against it, apart from the one added since
+and listed below. For what the branch contains, ask git rather than this file —
+`git log --oneline main..HEAD` is the branch and `git diff --stat main..HEAD` is
+what it touches. Those numbers used to be
 written out here and were wrong within the week, which is worse than not saying:
 a stale count reads as a measured one.
 
@@ -14,13 +15,20 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 `npx eslint app components lib tests` clean, `npm test` green, and `npm run
 build` compiling all 55 static pages.
 
-## Nothing is waiting on you
+## One thing is waiting on you
 
-Every migration in `db/` has been run against production and checked there,
-including the last one — the duplicate index on `pack_members` was dropped and
-the table confirmed to be keyed exactly once, by
-`pack_members_pack_id_user_id_key`. See [one row per member](#pack-members-unique)
-for what that was and why the file that created it was wrong.
+| # | What | Why now |
+| --- | --- | --- |
+| **1** | [Run `db/invite-owner.sql`](#invite-owner) — one paste in the Supabase SQL editor | The database will currently accept an invite link to a pack you don't own. The code that answers those links now refuses them, and it is the only way into a shared pack, so nothing is exposed while you wait. This is the second lock on a door that is already shut. |
+
+Nothing is broken in the meantime and there is no rush on it. Do it next time
+you have the SQL editor open.
+
+Everything else has been run against production and checked there, including
+the duplicate index on `pack_members`, which was dropped and the table confirmed
+to be keyed exactly once, by `pack_members_pack_id_user_id_key`. See
+[one row per member](#pack-members-unique) for what that was and why the file
+that created it was wrong.
 
 The rest of this document is the record rather than a to-do list: what each
 migration was for, what it changed, and how it was checked. Kept rather than
@@ -695,6 +703,38 @@ Roughly, and in the order they landed:
   demo will do.
 
 There is a test suite now (`npm test`) where there wasn't one.
+
+---
+
+<a id="invite-owner"></a>
+
+## 1. Run `db/invite-owner.sql`
+
+**What it is for.** Sharing a pack works by an invite link. The owner opens the
+share panel, the app writes a row holding a random token, and whoever opens
+that link can join and read the pack.
+
+The rule the database was given for writing that row was "the row has to say
+*you* created it". That is not the same as "the pack has to be yours" — and the
+row names the pack. So somebody signed in could have written an invite to a
+pack that was never theirs, sent themselves the link, and joined. Pack ids are
+just numbers 1, 2, 3, so there was nothing to guess. The owner couldn't undo it
+either: **Cancel this link** only removes links that owner made.
+
+**Nothing is exposed right now.** Joining a pack only happens through one piece
+of server code, and that code now checks that the invite was made by the pack's
+owner and treats anything else as a dead link. This migration adds the same rule
+one layer down, in the database, so the bogus row can't be written in the first
+place. Two locks instead of one.
+
+**What to do.** Open the Supabase SQL editor, paste the whole contents of
+[db/invite-owner.sql](db/invite-owner.sql), and press Run. It should say
+`Success. No rows returned`. That's it — nothing to check afterwards, and it is
+safe to run twice.
+
+**Where else it lives.** `db/invite-tokens.sql` — the file a brand new database
+would be set up from — now carries the same rule, so this one is only for the
+project that already ran the old version. That is yours.
 
 ---
 

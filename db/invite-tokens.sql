@@ -59,9 +59,25 @@ end $$;
 create policy "invites: creator reads" on pack_invites
   for select using (created_by = auth.uid());
 
--- The pack page creates invites from the browser; created_by can only be you.
+-- The pack page creates invites from the browser; created_by can only be you,
+-- and the pack can only be one of yours.
+--
+-- That second half was missing, and `created_by = auth.uid()` alone reads as a
+-- tighter rule than it is: it pins who is named as the creator and says nothing
+-- about which pack is being opened up. See db/invite-owner.sql, which is this
+-- same policy as a standalone migration for projects that already ran this
+-- file. Both spellings have to stay in step — the loop above drops every policy
+-- on this table, so re-running this file with the weak version would quietly
+-- undo that one.
 create policy "invites: creator creates" on pack_invites
-  for insert with check (created_by = auth.uid());
+  for insert with check (
+    created_by = auth.uid()
+    and exists (
+      select 1 from packs
+      where packs.id = pack_invites.pack_id
+        and packs.user_id = auth.uid()
+    )
+  );
 
 -- Revoking a link you sent by mistake.
 create policy "invites: creator deletes" on pack_invites

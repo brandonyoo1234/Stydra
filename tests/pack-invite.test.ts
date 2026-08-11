@@ -18,12 +18,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PostgrestError } from "@supabase/supabase-js";
-import { replaceInvite, revokeInvites } from "../lib/pack-invite";
+import { inviteIsOwners, replaceInvite, revokeInvites } from "../lib/pack-invite";
 import { fakeWriteClient } from "./fake-write-client";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
+const ROUTE = readFileSync(join(import.meta.dirname, "../app/api/invite/[token]/route.ts"), "utf8");
 
 const denied = new PostgrestError({
   message: "permission denied for table pack_invites",
@@ -240,4 +241,128 @@ test("the ordinary paths stay quiet", async () => {
     console.error = real;
   }
   assert.deepEqual(seen, [], "a path where nothing was lost is logging as though something was");
+});
+
+/**
+ * An invite is a door into somebody's pack, and nothing checked whose door.
+ *
+ * db/invite-tokens.sql took joining out of the browser because "anyone could
+ * join any pack by posting a row with the id they wanted". It closed that on
+ * `pack_members` and left the identical shape one table over. The insert policy
+ * it wrote for `pack_invites` is `with check (created_by = auth.uid())` — who is
+ * named as the creator, and not one word about which pack. The publishable key
+ * ships inside the client bundle and pack ids are small positive integers, so a
+ * signed-in student could post an invite naming somebody else's pack, read the
+ * token back through the creator-reads policy, and walk it through this route,
+ * which asked only that the invite existed, hadn't expired, and wasn't their own
+ * pack. Membership is what `packs` grants read on: every card, the study guide,
+ * quiz mode. And the owner could not take it back, because `revokeInvites`
+ * filters on `created_by` and their Cancel button doesn't match a stranger's row.
+ *
+ * The route is the only thing that can write `pack_members`, so the check below
+ * is what actually shuts the door; the policy is the layer under it.
+ */
+
+test("an invite somebody else opened is not an invite", () => {
+  assert.equal(inviteIsOwners("user-1", "user-2"), false, "the whole exploit, in one call");
+  assert.equal(inviteIsOwners("user-1", "user-1"), true, "a real invite has to keep working");
+});
+
+test("two absent owners are not the same owner", () => {
+  // The reason this is a predicate and not a `!==` at the call site. `created_by`
+  // is nullable on rows written before it was required, and PostgREST hands the
+  // embedded pack back with `user_id` optional — and `null !== null` is false, so
+  // the plain spelling reads two missing values as a match and admits the row.
+  assert.equal(inviteIsOwners(null, null), false);
+  assert.equal(inviteIsOwners(undefined, undefined), false);
+  assert.equal(inviteIsOwners("", ""), false);
+  assert.equal(inviteIsOwners(null, undefined), false);
+  assert.equal(inviteIsOwners(undefined, "user-1"), false);
+  assert.equal(inviteIsOwners(null, "user-1"), false);
+  assert.equal(inviteIsOwners("user-1", null), false);
+  assert.equal(inviteIsOwners("user-1", undefined), false);
+  assert.equal(inviteIsOwners("user-1", ""), false);
+});
+
+test("a lookalike owner is not the owner", () => {
+  // No prefix or case games: these are uuids, and every one of these pairs is
+  // two different people.
+  assert.equal(inviteIsOwners("user-1", "user-10"), false);
+  assert.equal(inviteIsOwners("user-1", "User-1"), false);
+  assert.equal(inviteIsOwners("user-1", " user-1"), false);
+  assert.equal(inviteIsOwners("user-1", 1 as unknown), false, "a number is not a uuid");
+  assert.equal(inviteIsOwners(true, true), false, "two identical non-strings are not a person");
+  assert.equal(inviteIsOwners({ id: "user-1" }, { id: "user-1" }), false);
+});
+
+test("the route asks the database who created the invite", () => {
+  // A guard that compares a column nobody selected compares `undefined` — and
+  // this one is written to refuse that, so the symptom would be every invite
+  // link in the project going dead rather than the hole staying open. Either
+  // way the select is load-bearing.
+  const select = ROUTE.slice(ROUTE.indexOf('.from("pack_invites")'));
+  assert.match(
+    select.slice(0, 200), /select\(`pack_id, expires_at, created_by,/,
+    "created_by isn't in the column list, so the owner check has nothing to read",
+  );
+});
+
+test("the owner check runs before an invite is handed to either verb", () => {
+  // Inside loadInvite, which is the one thing GET and POST share. A check bolted
+  // onto POST alone would still leak a stranger's pack title and card count to
+  // anyone who forged a token, and this app has answered that with a 404 since
+  // the day the route was written.
+  const at = ROUTE.indexOf("async function loadInvite");
+  assert.ok(at > 0, "loadInvite is gone — the two verbs no longer share their checks");
+  const body = ROUTE.slice(at, ROUTE.indexOf("export async function GET"));
+  const checked = body.indexOf("inviteIsOwners(");
+  const handedOver = body.indexOf("return { failure: null");
+  assert.ok(checked > 0, "loadInvite hands back an invite without asking whose pack it opens");
+  // Both arguments named, because the two ways to get this wrong both typecheck
+  // and both read fine: comparing the column to itself, or to the pack id.
+  assert.match(
+    body, /if \(!inviteIsOwners\(data\.created_by, pack\.user_id\)\)/,
+    "the check compares something other than the invite's creator against the pack's owner",
+  );
+  assert.ok(
+    checked < handedOver,
+    "the owner check sits after the invite has already been returned",
+  );
+  assert.equal(
+    (ROUTE.match(/return \{ failure: null/g) ?? []).length, 1,
+    "there is a second way to hand back an invite, and it doesn't pass this check",
+  );
+});
+
+test("a forged invite is a dead link, not a refusal", () => {
+  // 404, the same answer as a token that never existed. A distinct status would
+  // confirm to whoever minted it that the pack id they guessed is real.
+  const at = ROUTE.indexOf("inviteIsOwners(");
+  const after = ROUTE.slice(at, at + 400);
+  assert.match(after, /return \{ failure: notFound\(\) \}/, "the refusal is distinguishable");
+  assert.match(after, /console\.error\(/, "nothing records that somebody tried");
+});
+
+test("the database won't accept an invite to a pack you don't own", () => {
+  // Both files, because db/invite-tokens.sql drops every policy on this table
+  // before recreating them: running it again after the fix would put the weak
+  // one back. Whichever order a project runs them in, it ends up with this.
+  for (const file of ["invite-tokens.sql", "invite-owner.sql"]) {
+    const sql = readFileSync(join(import.meta.dirname, "../db", file), "utf8")
+      .split("\n")
+      .filter((l) => !l.trimStart().startsWith("--"))
+      .join("\n");
+    const at = sql.indexOf('create policy "invites: creator creates"');
+    assert.ok(at > 0, `db/${file} no longer declares who may create an invite`);
+    const policy = sql.slice(at, sql.indexOf(";", at));
+    assert.match(policy, /created_by = auth\.uid\(\)/, `db/${file}: anyone can name any creator`);
+    assert.match(
+      policy, /packs\.id = pack_invites\.pack_id/,
+      `db/${file}: the policy says nothing about which pack the invite opens`,
+    );
+    assert.match(
+      policy, /packs\.user_id = auth\.uid\(\)/,
+      `db/${file}: the pack the invite opens doesn't have to be yours`,
+    );
+  }
 });

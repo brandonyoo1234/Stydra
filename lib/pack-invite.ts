@@ -18,6 +18,30 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  */
 
 /**
+ * Is this invite one the pack's own owner opened?
+ *
+ * The panel that creates invites is behind `isOwner`, so for a real one these
+ * two are the same person. Nothing enforced it. The insert policy in
+ * db/invite-tokens.sql is `with check (created_by = auth.uid())` — it pins who
+ * is named as the creator and says nothing about which pack — and the
+ * publishable key that ships in the client bundle is enough to post a row
+ * naming any pack id, read the token back, and redeem it. db/invite-owner.sql
+ * closes that; this is what app/api/invite/[token]/route.ts refuses on in the
+ * meantime, and it is the check that matters either way, because the route is
+ * the only thing that can write `pack_members`.
+ *
+ * Written as a predicate over two unknowns rather than a `!==` at the call
+ * site, because the shapes that reach it are not guaranteed to be strings.
+ * `created_by` may be null on a row written before it was required, and the
+ * embedded pack arrives from PostgREST with `user_id` optional — and
+ * `null !== null` is false, so the plain spelling would read two absent values
+ * as a match and admit exactly the row it exists to stop.
+ */
+export function inviteIsOwners(createdBy: unknown, packOwner: unknown): boolean {
+  return typeof createdBy === "string" && createdBy !== "" && createdBy === packOwner;
+}
+
+/**
  * Withdraw every invite this person has open on this pack.
  *
  * @returns `removed` is the number of links that stopped working. It is only
