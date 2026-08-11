@@ -420,7 +420,7 @@ test("the numbers a student accumulates are printed in their language", () => {
   // formatNumber" is satisfied by whichever call site is still correct.
   const raw: [string, RegExp[]][] = [
     ["app/knowledge/page.tsx", [/\{stat\.value\}/, /\{xp\} \//, /\?\? xp\} XP/]],
-    ["app/profile/page.tsx", [/<span>\{xp\} XP<\/span>/, /value: totalCards,/, /value: packs,/, /\$\{streak\}/]],
+    ["app/profile/page.tsx", [/<span>\{xp\} XP<\/span>/, /value: totalCards,/, /value: packs,/, /\$\{streak\}/, /\{l\.min\} XP/]],
     ["app/dashboard/page.tsx", [/\{streak\} <span/, /value: totalCards \}/, /value: masteredCount \}/, /\{sharedPacks\.length\}\n/]],
     ["app/signed-in-home.tsx", [/^\s*\{streak\}$/m]],
   ];

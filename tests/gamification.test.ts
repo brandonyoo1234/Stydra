@@ -14,7 +14,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { src } from "./source-scan";
+import { src, sources } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
 import es from "../lib/i18n/dictionaries/es";
@@ -33,6 +34,7 @@ import {
   levelProgress,
   xpToNext,
   levelKey,
+  levelName,
   levelStanding,
 } from "../lib/gamification";
 
@@ -215,4 +217,163 @@ test("the leaderboard quotes the rate the code charges, not one written into nin
     assert.doesNotMatch(footer, /\d/,
       `${code}'s footer spells a number out; the only number in it may be the one the page passes`);
   }
+});
+
+// ── where the student is standing, and what each screen says about it ──────
+/**
+ * Having one ladder was the first half. It guaranteed the five screens agreed
+ * about the rungs, and nothing more — what each of them said about where the
+ * student was standing on it stayed five separate arithmetic problems, worked
+ * out in five files, and three of them had a different answer:
+ *
+ *   /profile      "1000 XP to Expert" to a student twenty XP short of Expert,
+ *                 because the sentence means XP remaining and it was handed the
+ *                 rung's threshold.
+ *   /knowledge    "650 / 1000 XP" beside a bar filled to 13%, because the
+ *                 fraction measured from the bottom of the ladder and the bar
+ *                 measured from the bottom of the rung.
+ *   the home page "Scholar" and "Beginner", in English, in all ten languages.
+ *
+ * So `levelStanding` carries the numbers a screen renders and `levelName`
+ * carries the lookup, and the sweeps at the end of this file are what stop a
+ * sixth screen from working any of it out again.
+ */
+test("a standing carries what is left, what is earned, and how wide the rung is", () => {
+  for (const xp of [0, 10, 99, 100, 250, 300, 599, 600, 1000, 1499, 1500, 9999]) {
+    const s = levelStanding(xp);
+    const at = `at ${xp} XP`;
+    assert.equal(s.earned, xp - s.min, at);
+    assert.equal(s.remaining, xpToNext(xp), at);
+    if (!s.next) {
+      // Nothing above to be short of, and no rung to be partway through.
+      assert.equal(s.remaining, 0, at);
+      assert.equal(s.span, 0, at);
+      continue;
+    }
+    assert.equal(s.span, s.next.min - s.min, at);
+    // The three are one fact stated three ways; a screen may print any of them
+    // beside any other, so they have to add up.
+    assert.equal(s.earned + s.remaining, s.span, at);
+  }
+});
+
+test("the fraction a screen prints and the bar beside it are the same number", () => {
+  // /knowledge renders `earned / span` as text and `progress` as a width, on
+  // one line. Before, the text was `xp / next.min` — the same student's
+  // position measured from the foot of the ladder while the bar measured it
+  // from the foot of the rung, so at 650 XP the words said nearly two thirds
+  // and the picture said one eighth.
+  for (const xp of [0, 10, 99, 100, 250, 300, 599, 600, 1000, 1499]) {
+    const s = levelStanding(xp);
+    assert.ok(s.span > 0, `at ${xp} XP there is a rung to be inside`);
+    assert.equal(Math.round((s.earned / s.span) * 100), s.progress, `at ${xp} XP`);
+  }
+});
+
+test("what is left is what is left, not the threshold it is left to", () => {
+  // The /profile defect, at every rung rather than the one it was found on: ten
+  // XP short of anywhere is ten XP, and the only rung where that happens to
+  // equal the threshold is the one whose floor is zero.
+  for (const level of LEVELS.slice(1)) {
+    const s = levelStanding(level.min - 10);
+    assert.equal(s.remaining, 10, `ten short of ${level.name}`);
+    assert.equal(s.next, level, `ten short of ${level.name}`);
+  }
+  const nearExpert = levelStanding(LEVELS[4].min - 20);
+  assert.equal(nearExpert.remaining, 20);
+  assert.notEqual(nearExpert.remaining, nearExpert.next?.min,
+    "the two numbers the profile page confused are not the same number");
+});
+
+test("a rung's name comes back in the reader's language, whichever rung and whichever language", () => {
+  for (const [code, dict] of Object.entries(LOCALES)) {
+    const profile = dict.profile as Record<string, string>;
+    const t = (key: string) => {
+      const [ns, k] = key.split(".");
+      assert.equal(ns, "profile", `${code}: level names live in the profile namespace`);
+      return profile[k] ?? `MISSING:${key}`;
+    };
+    for (const level of LEVELS) {
+      assert.equal(levelName(t, level), profile[levelKey(level)], `${code}, ${level.name}`);
+      assert.doesNotMatch(levelName(t, level), /^MISSING:/, `${code}, ${level.name}`);
+    }
+  }
+  // The positive control, and the reason the raw field was a bug rather than a
+  // shortcut: in Sinhala not one rung is called what the array calls it, so a
+  // screen reading `level.name` was showing English to the audience this app
+  // was built for and no test could tell, because the string was still a string.
+  const si_ = (key: string) => (si.profile as Record<string, string>)[key.split(".")[1]];
+  for (const level of LEVELS) {
+    assert.notEqual(levelName(si_, level), level.name, `si still shows ${level.name} in English`);
+  }
+});
+
+// ── and that no screen works any of it out for itself again ───────────────
+const APP = sources().map(([rel, text]) => [rel, withoutComments(text)] as const);
+
+test("nothing outside lib/gamification.ts spells the dictionary key itself", () => {
+  // Five screens had this one-liner and no two took the same argument — a
+  // `Level`, an index into LEVELS with a `?? LEVELS[0]` on the end, an XP
+  // total — which is four spellings more than a lookup needs and, at the sixth
+  // screen, one spelling fewer than there were screens.
+  const spellers = APP.filter(([rel, text]) => rel !== "lib/gamification.ts" && text.includes("levelKey("));
+  assert.deepEqual(spellers.map(([rel]) => rel), [],
+    "call levelName(t, level) — the key is the ladder's business, not the screen's");
+  // That empty list is an answer and not an absence: the file that owns the job
+  // still says it, so the sweep is opening files it can read.
+  assert.ok(APP.some(([rel, text]) => rel === "lib/gamification.ts" && text.includes("levelKey(")));
+});
+
+test("no screen renders a level's English name", () => {
+  // `level.name` is the raw string out of the LEVELS array. It renders, in the
+  // right place, in the right size, in the wrong language — which is exactly
+  // the kind of wrong that survives review, and did, on the first screen a
+  // returning student sees.
+  //
+  // The rule is `.name` and not `level.name`, because the first two spellings
+  // this was written as both missed one: `level.next.name` has `next` in front
+  // of the field, and `levelStanding(xp).name` has a call. A guard that has to
+  // anticipate the shape of the mistake is a guard that catches the mistakes
+  // already made. So: a file that imports the ladder does not read a `name` off
+  // anything. If one ever legitimately needs to — a `file.name` on a screen
+  // that also shows a level — rename the local; the exemption is not worth the
+  // hole. lib/gamification.ts is the exception and the positive control, since
+  // `levelKey` derives the key from that field and that is all it is for.
+  const importers = APP.filter(([rel, text]) => rel !== "lib/gamification.ts"
+    && text.includes('from "@/lib/gamification"'));
+  assert.ok(importers.length >= 5, `only ${importers.length} screens import the ladder`);
+  assert.deepEqual(importers.filter(([, text]) => /\.name\b/.test(text)).map(([rel]) => rel), [],
+    "levelName(t, level) — the array's `name` is a dictionary key, not a label");
+  assert.ok(APP.some(([rel, text]) => rel === "lib/gamification.ts" && /\blevel\.name\b/.test(text)));
+});
+
+test("every screen that says what is left to the next rung passes what is left", () => {
+  // Found by reading the tree rather than by listing the screens, because the
+  // screen that gets this wrong next is the one that isn't on the list. The
+  // sentence is "{xp} XP to {level}" in all ten dictionaries; the only value
+  // that belongs in that hole is the standing's own `remaining`.
+  const found: [string, string][] = [];
+  for (const [rel, text] of APP) {
+    for (const m of text.matchAll(/t\("[a-z]+\.xpToNext",\s*\{\s*xp:\s*([A-Za-z0-9_.]+)/g)) {
+      found.push([rel, m[1]]);
+    }
+  }
+  assert.deepEqual(found.filter(([, expr]) => expr !== "level.remaining"), [],
+    "the sentence means XP still to earn; `next.min` is the threshold, which is what /profile passed");
+  // Three screens say it. Fewer means this stopped matching and started
+  // agreeing with everything.
+  assert.ok(found.length >= 3, `only ${found.length} xpToNext call sites matched`);
+});
+
+test("no screen reads the next rung's threshold", () => {
+  // Both wrong numbers were this one number, used for two different jobs it is
+  // not: as the XP a student still owes (/profile) and as the width of the rung
+  // they are inside (/knowledge). A threshold is measured from the foot of the
+  // ladder, and neither of those things is. Nothing on a screen needs it, so
+  // nothing on a screen may read it.
+  const readers = APP.filter(([rel, text]) => rel !== "lib/gamification.ts"
+    && /\bnext\??\.min\b/.test(text));
+  assert.deepEqual(readers.map(([rel]) => rel), [],
+    "use the standing's own `remaining` or `span` — the threshold is measured from a different place");
+  assert.ok(APP.some(([rel, text]) => rel === "lib/gamification.ts" && /\bnext\.min\b/.test(text)));
 });

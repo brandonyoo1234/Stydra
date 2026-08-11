@@ -11,7 +11,7 @@ import { formatDate, formatNumber } from "@/lib/i18n";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
-import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
+import { levelStanding, levelName, xpFromCards } from "@/lib/gamification";
 
 /**
  * A subject, as this screen draws it: a name, a date and a size. The cards are
@@ -49,7 +49,6 @@ const ACCENT_COLORS = [
 
 export default function KnowledgePage() {
   const { t, locale } = useI18n();
-  const lvlName = (i: number) => t(`profile.${levelKey(LEVELS[i] ?? LEVELS[0])}`);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCards, setTotalCards] = useState(0);
@@ -169,7 +168,7 @@ export default function KnowledgePage() {
                 { value: totalCards, label: t("profile.totalFlashcards") },
                 { value: packs.length, label: t("profile.packsCreated") },
                 { value: xp, label: t("profile.totalXp") },
-                { value: level.index + 1, label: t("knowledge.levelStat", { name: lvlName(level.index) }), highlight: true },
+                { value: level.index + 1, label: t("knowledge.levelStat", { name: levelName(t, level) }), highlight: true },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center"
                   style={{
@@ -189,10 +188,19 @@ export default function KnowledgePage() {
             <div className="mt-6 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm font-medium" style={{ color: S.text }}>
-                  {t("knowledge.progressTo", { name: level.next ? lvlName(level.index + 1) : t("knowledge.maxLevel") })}
+                  {t("knowledge.progressTo", { name: level.next ? levelName(t, level.next) : t("knowledge.maxLevel") })}
                 </span>
                 <span className="text-sm" style={{ color: S.muted }}>
-                  {formatNumber(locale, xp)} / {formatNumber(locale, level.next?.min ?? xp)} XP
+                  {/* The rung's own numbers, not the ladder's. This printed
+                      `xp / next.min` — 650 / 1000, which reads as nearly
+                      two-thirds — beside a bar drawn from `progress`, which is
+                      how far into the *current* rung 650 XP is: 13%. One fact,
+                      rendered twice on one line, disagreeing by a factor of
+                      five. At the top there is no rung to be inside, so the
+                      total stands alone rather than reading "0 / 0". */}
+                  {level.next
+                    ? `${formatNumber(locale, level.earned)} / ${formatNumber(locale, level.span)} XP`
+                    : `${formatNumber(locale, xp)} XP`}
                 </span>
               </div>
               <div className="h-3 w-full rounded-full" style={{ background: S.border }}>
@@ -222,7 +230,7 @@ export default function KnowledgePage() {
                         style={{ background: accent.bg, border: `1px solid ${accent.border}` }}>
                         <div className="flex items-start justify-between">
                           <h3 className="font-semibold truncate pr-2" style={{ color: S.text }}>{pack.title}</h3>
-                          <span className="text-xs font-medium shrink-0" style={{ color: accent.text }}>{lvlName(packLevel.index)}</span>
+                          <span className="text-xs font-medium shrink-0" style={{ color: accent.text }}>{levelName(t, packLevel)}</span>
                         </div>
                         <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("knowledge.conceptsCount", { count: cardCount(pack) })}</p>
                         <div className="mt-4 h-1.5 w-full rounded-full" style={{ background: S.border }}>

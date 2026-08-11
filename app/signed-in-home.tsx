@@ -16,7 +16,7 @@ import PendingPackBanner from "@/components/PendingPackBanner";
 import { useScrolled } from "@/lib/use-scrolled";
 import LoadFailed from "@/components/LoadFailed";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
-import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext } from "@/lib/gamification";
+import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
@@ -221,10 +221,7 @@ export default function SignedInHome({
 
   // Derived stats
   const xp = xpFromCards(totalCards);
-  const level = getLevel(xp);
-  const nextLevel = getNextLevel(xp);
-  const lvlProgress = levelProgress(xp);
-  const toNext = xpToNext(xp);
+  const level = levelStanding(xp);
   const { goal, progress: goalProgress } = dailyGoal(reviewedToday, dueCount);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
@@ -489,17 +486,22 @@ export default function SignedInHome({
 
           <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
             <div className="flex items-center justify-between mb-2.5">
-              <span className="text-sm font-semibold" style={{ color: S.text }}><span aria-hidden>{level.emoji}</span> {level.name}</span>
+              {/* `levelName`, not `level.name`. The raw field is the English
+                  string out of the LEVELS array, so the first thing a signed-in
+                  student saw on the home page said "Scholar" in all ten
+                  languages — the only screen showing a level that never asked
+                  the dictionary for it. */}
+              <span className="text-sm font-semibold" style={{ color: S.text }}><span aria-hidden>{level.emoji}</span> {levelName(t, level)}</span>
               <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{formatNumber(locale, xp)} XP</span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden" style={{ background: S.border }}>
-              <div className="h-full rounded-full" style={{ width: `${lvlProgress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
+              <div className="h-full rounded-full" style={{ width: `${level.progress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
             </div>
             <p className="mt-2 text-xs" style={{ color: S.muted }}>
               {/* No emoji in the interpolation — inside a translated sentence
                   there is no element to mark as decoration, and the same badge
                   is already on the line above. See app/dashboard/page.tsx. */}
-              {nextLevel ? t("home.xpToNext", { xp: toNext, level: nextLevel.name }) : t("home.maxLevel")}
+              {level.next ? t("home.xpToNext", { xp: level.remaining, level: levelName(t, level.next) }) : t("home.maxLevel")}
             </p>
           </div>
         </aside>

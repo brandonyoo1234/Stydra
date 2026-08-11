@@ -13,7 +13,7 @@ import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
 import { cardCount } from "@/lib/pack-counts";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack } from "@/lib/review-queue";
-import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
+import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
 import { S } from "@/lib/theme-tokens";
@@ -408,13 +408,11 @@ export default function Dashboard() {
   // Gamification — XP from total flashcards, level + progress
   const totalCards = packs.reduce((sum, p) => sum + p.flashcards.length, 0);
   const xp = xpFromCards(totalCards);
-  const level = getLevel(xp);
-  const nextLevel = getNextLevel(xp);
-  const lvlProgress = levelProgress(xp);
-  const xpLeft = xpToNext(xp);
-  // Level names live in the `profile` namespace — reuse them so the dashboard
-  // and the profile page don't disagree about what a level is called.
-  const lvlName = (l: Level) => t(`profile.${levelKey(l)}`);
+  // One call for the standing and one for the name, the same two every screen
+  // that draws a level now makes. This screen had the arithmetic right and its
+  // own spelling of the name; /profile had a different spelling and the
+  // arithmetic wrong, and the signed-in home had no spelling at all.
+  const level = levelStanding(xp);
 
   // Every card this account has rated, by rating and then by pack. Three passes
   // over the rows for the whole screen, and the one place that decides what a
@@ -634,21 +632,21 @@ export default function Dashboard() {
               <div className="lg:w-60 shrink-0 rounded-2xl p-4 self-center w-full" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
-                    <span aria-hidden>{level.emoji}</span> {lvlName(level)}
+                    <span aria-hidden>{level.emoji}</span> {levelName(t, level)}
                   </span>
                   <span className="text-xs font-medium" style={{ color: S.primary }}>{formatNumber(locale, xp)} XP</span>
                 </div>
                 <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: S.border }}>
                   <div className="h-full rounded-full transition-all duration-700"
-                    style={{ width: `${lvlProgress}%`, background: S.primary }} />
+                    style={{ width: `${level.progress}%`, background: S.primary }} />
                 </div>
                 <p className="mt-2 text-xs" style={{ color: S.muted }}>
-                  {nextLevel
+                  {level.next
                     ? // No emoji in the interpolation. Inside a translated
                       // sentence there is no element to mark as decoration, so
                       // it came out as "120 XP to graduation cap Scholar" — and
                       // the same badge is already on the line above this one.
-                      t("dashboard.xpToNext", { xp: xpLeft, level: lvlName(nextLevel) })
+                      t("dashboard.xpToNext", { xp: level.remaining, level: levelName(t, level.next) })
                     : t("dashboard.maxLevel")}
                 </p>
               </div>

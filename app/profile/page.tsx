@@ -18,7 +18,7 @@ import { formatNumber } from "@/lib/i18n";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { fetchAllIn, fetchAllRows } from "@/lib/paged";
 import { flattenCards, ratedCardsByPack } from "@/lib/review-queue";
-import { LEVELS, levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
+import { LEVELS, levelStanding, levelName, xpFromCards } from "@/lib/gamification";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { AVATAR_ACCEPT } from "@/lib/avatar-store";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
@@ -29,7 +29,6 @@ import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 export default function ProfilePage() {
   const { t, locale } = useI18n();
-  const lvlName = (i: number) => t(`profile.${levelKey(LEVELS[i] ?? LEVELS[0])}`);
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
   const [username, setUsername] = useState("");
@@ -451,7 +450,7 @@ export default function ProfilePage() {
               <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
                 <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                  {t("profile.levelBadge", { n: level.index + 1, name: lvlName(level.index) })}
+                  {t("profile.levelBadge", { n: level.index + 1, name: levelName(t, level) })}
                 </div>
                 <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                   style={{
@@ -473,7 +472,11 @@ export default function ProfilePage() {
               <div className="mt-6">
                 <div className="mb-1 flex justify-between text-xs" style={{ color: S.muted }}>
                   <span>{formatNumber(locale, xp)} XP</span>
-                  <span>{level.next ? t("profile.xpToNext", { xp: level.next.min, name: lvlName(level.index + 1) }) : t("profile.maxLevelShort")}</span>
+                  {/* `remaining`, not `next.min`: the string is "{xp} XP to
+                      {name}", and this passed the next rung's threshold — so a
+                      student twenty XP short of Expert read "1000 XP to Expert"
+                      beside a bar sitting at 95%. The dashboard said "20". */}
+                  <span>{level.next ? t("profile.xpToNext", { xp: level.remaining, name: levelName(t, level.next) }) : t("profile.maxLevelShort")}</span>
                 </div>
                 <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
                   <div className="h-2 rounded-full transition-all" style={{ width: `${level.progress}%`, background: S.primary }} />
@@ -505,12 +508,15 @@ export default function ProfilePage() {
               <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("profile.yourLevels")}</h2>
               <div className="space-y-3">
                 {LEVELS.map((l, i) => (
-                  <div key={l.name} className="flex items-center gap-3">
+                  <div key={l.min} className="flex items-center gap-3">
                     <div className="h-3 w-3 rounded-full" style={{ background: xp >= l.min ? S.primary : S.border }} />
                     <span className="text-sm font-medium" style={{ color: xp >= l.min ? S.text : S.muted }}>
-                      {t("profile.levelBadge", { n: i + 1, name: lvlName(i) })}
+                      {t("profile.levelBadge", { n: i + 1, name: levelName(t, l) })}
                     </span>
-                    <span className="ml-auto text-xs" style={{ color: S.muted }}>{l.min} XP</span>
+                    {/* Through formatNumber like every other number on this
+                        page — this one was bare, so the ladder read "1000 XP"
+                        under a header that said "١٬٠٠٠". */}
+                    <span className="ml-auto text-xs" style={{ color: S.muted }}>{formatNumber(locale, l.min)} XP</span>
                   </div>
                 ))}
               </div>

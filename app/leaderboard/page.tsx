@@ -13,7 +13,7 @@ import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { readProfiles } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
-import { levelStanding, levelKey, xpFromCards } from "@/lib/gamification";
+import { levelStanding, levelName, xpFromCards } from "@/lib/gamification";
 import type { Standing } from "@/lib/leaderboard";
 
 type LeaderboardEntry = {
@@ -30,7 +30,7 @@ export default function LeaderboardPage() {
   const { t, locale } = useI18n();
   // The ladder used to be redeclared here, one entry short of the shared
   // list's emoji and free to drift from the dashboard's and the profile's.
-  const lvlName = (xp: number) => t(`profile.${levelKey(levelStanding(xp))}`);
+  const lvlName = (xp: number) => levelName(t, levelStanding(xp));
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   // Both reads below fail to an empty result, and the board is built from them:
