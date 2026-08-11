@@ -29,6 +29,7 @@ import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
 import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export";
 import { readInvite, replaceInvite, revokeInvites } from "@/lib/pack-invite";
+import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
 import { membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
@@ -796,9 +797,13 @@ function PackScreen({ id }: { id: string }) {
   const [members, setMembers] = useState<PackMember[] | null>(null);
   const [membersFailed, setMembersFailed] = useState(false);
   const [membersLoading, setMembersLoading] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  // Armed, and when — see lib/confirm-press.ts. Both of these used to be a
+  // plain flag with nothing anywhere that could put it back: an owner who
+  // pressed Remove beside the wrong name had no way to un-press it, and the
+  // second press lands on the same pixels as the first.
+  const [confirmRemove, setConfirmRemove] = useState<Armed<string>>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState<Armed<"leave">>(null);
   const [leaving, setLeaving] = useState(false);
   const [confirmDeletePack, setConfirmDeletePack] = useState(false);
   const [deletingPack, setDeletingPack] = useState(false);
@@ -1625,7 +1630,13 @@ function PackScreen({ id }: { id: string }) {
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.edit")}</button>
                         {/* Once anyone joins, the label is a bare number beside a
                             silhouette — "3", with nothing saying three of what. */}
-                        <button onClick={() => setShowInvite((v) => !v)}
+                        <button onClick={() => {
+                          // An armed Remove that goes off screen is not an
+                          // intention any more, and it would be waiting, red,
+                          // the next time the panel is opened.
+                          setConfirmRemove(null);
+                          setShowInvite((v) => !v);
+                        }}
                           aria-label={joined > 0
                             ? t("pack.membersStudying", { count: joined })
                             : t("pack.inviteCollaborators")}
@@ -1653,16 +1664,30 @@ function PackScreen({ id }: { id: string }) {
                         their dashboard and their name stayed in the owner's
                         pack, whatever either of them wanted. */}
                     {!isOwner && userId && (
-                      <button
-                        onClick={() => {
-                          if (confirmLeave) void leavePack();
-                          else setConfirmLeave(true);
-                        }}
-                        disabled={leaving}
-                        className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
-                        style={{ border: `1px solid ${S.border}`, color: confirmLeave ? "#F87171" : S.muted }}>
-                        {leaving ? t("common.loading") : confirmLeave ? t("pack.leaveConfirm") : t("pack.leavePack")}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            const press = pressConfirm(confirmLeave, "leave");
+                            setConfirmLeave(press.armed);
+                            if (press.act) void leavePack();
+                          }}
+                          disabled={leaving}
+                          className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
+                          style={{ border: `1px solid ${S.border}`, color: isArmed(confirmLeave, "leave") ? "#F87171" : S.muted }}>
+                          {leaving ? t("common.loading") : isArmed(confirmLeave, "leave") ? t("pack.leaveConfirm") : t("pack.leavePack")}
+                        </button>
+                        {/* Leaving needs a fresh invite to undo, and the
+                            confirmation sits where the first press landed. So
+                            there is a way back out of the armed state, the way
+                            there is beside the delete-pack button. */}
+                        {isArmed(confirmLeave, "leave") && !leaving && (
+                          <button onClick={() => setConfirmLeave(null)}
+                            className="rounded-full px-3 py-2 text-sm font-medium transition"
+                            style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                            {t("common.cancel")}
+                          </button>
+                        )}
+                      </div>
                     )}
                 </div>
               )}
@@ -1774,20 +1799,34 @@ function PackScreen({ id }: { id: string }) {
                           <span className="text-sm truncate" style={{ color: m.username ? S.accent : S.muted }}>
                             {m.username ?? t("pack.memberUnnamed")}
                           </span>
-                          <button
-                            onClick={() => {
-                              if (confirmRemove === m.userId) void removeMember(m.userId);
-                              else setConfirmRemove(m.userId);
-                            }}
-                            disabled={removingId !== null}
-                            className="shrink-0 rounded-full px-3 py-1 text-xs transition disabled:opacity-50"
-                            style={{ border: `1px solid ${S.border}`, color: confirmRemove === m.userId ? "#F87171" : S.muted }}>
-                            {removingId === m.userId
-                              ? t("common.loading")
-                              : confirmRemove === m.userId
-                                ? t("common.confirm")
-                                : t("pack.remove")}
-                          </button>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              onClick={() => {
+                                const press = pressConfirm(confirmRemove, m.userId);
+                                setConfirmRemove(press.armed);
+                                if (press.act) void removeMember(m.userId);
+                              }}
+                              disabled={removingId !== null}
+                              className="rounded-full px-3 py-1 text-xs transition disabled:opacity-50"
+                              style={{ border: `1px solid ${S.border}`, color: isArmed(confirmRemove, m.userId) ? "#F87171" : S.muted }}>
+                              {removingId === m.userId
+                                ? t("common.loading")
+                                : isArmed(confirmRemove, m.userId)
+                                  ? t("common.confirm")
+                                  : t("pack.remove")}
+                            </button>
+                            {/* In a list of names, an armed press nobody can
+                                disarm is a mis-click waiting for its second
+                                half — and the name it belongs to may be off
+                                screen by the time it happens. */}
+                            {isArmed(confirmRemove, m.userId) && removingId === null && (
+                              <button onClick={() => setConfirmRemove(null)}
+                                className="rounded-full px-3 py-1 text-xs transition"
+                                style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                                {t("common.cancel")}
+                              </button>
+                            )}
+                          </div>
                         </li>
                       ))}
                     </ul>

@@ -373,9 +373,12 @@ test("the panel offers a way to remove a member", () => {
     "the member list is behind a condition that isn't 'there are members'",
   );
   assert.match(PAGE, /t\("pack\.remove"\)/, "the remove button has no label");
+  // Two presses, with a way back between them and a window that swallows the
+  // second half of a double tap — see tests/confirm-press.test.ts, which is
+  // where that rule and the Cancel beside it are pinned.
   assert.match(
     PAGE,
-    /if \(confirmRemove === m\.userId\) void removeMember\(m\.userId\);\s+else setConfirmRemove\(m\.userId\);/,
+    /const press = pressConfirm\(confirmRemove, m\.userId\);\s+setConfirmRemove\(press\.armed\);\s+if \(press\.act\) void removeMember\(m\.userId\);/,
     "one press removes a classmate — in a list of names that is a mis-click",
   );
 });
