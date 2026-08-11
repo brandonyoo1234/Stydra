@@ -268,12 +268,19 @@ test("the newest pack is first, and equal timestamps keep their places", () => {
 });
 
 test("the shared-pack list is the one that sorts in JS, and it says why", () => {
-  // The dashboard can't ask PostgREST for this order: the read is chunked by id
-  // so the request line stays under the proxy's limit, and rows arrive chunk by
-  // chunk. An `.order()` in that callback sorts within a chunk and leaves the
-  // seams — which looks sorted for anyone in under a hundred shared packs.
-  const code = withoutComments(src("app/dashboard/page.tsx"));
-  assert.match(code, /setSharedPacks\(\[\.\.\.sharedRes\.rows\]\.sort\(newestFirst\)\)/);
+  // The pack list can't be asked of PostgREST in this order: the joined half is
+  // chunked by id so the request line stays under the proxy's limit, and rows
+  // arrive chunk by chunk. An `.order()` in that callback sorts within a chunk
+  // and leaves the seams — which looks sorted for anyone in under a hundred
+  // shared packs.
+  //
+  // Two reads rather than one chunked read now, and the same argument covers
+  // both seams: owned packs and joined packs are separate requests, so nothing
+  // the database could be asked for would order one against the other. It is
+  // also not cosmetic on /review, which reads this list — newest first is what
+  // decides which never-seen cards today's session introduces.
+  const code = withoutComments(src("lib/study-packs.ts"));
+  assert.match(code, /\[\.\.\.ownedRes\.rows, \.\.\.sharedRes\.rows\]\.sort\(newestFirst\)/);
   assert.doesNotMatch(
     code, /\.in\("id", chunk\)[\s\S]{0,80}\.order\(/,
     "ordering inside the chunk callback sorts each chunk, not the list",

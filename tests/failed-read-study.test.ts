@@ -205,6 +205,16 @@ function clientScreens(): string[] {
 const PAGERS = [
   ...withoutComments(readFileSync(join(ROOT, "lib/paged.ts"), "utf8"))
     .matchAll(/export async function (\w+)/g),
+  // And lib/study-packs.ts, which is three of those reads behind one name and
+  // one `complete` — the packs a student owns, the packs they joined, and the
+  // memberships that name the second from the first. Four screens read their
+  // whole pack list through it now rather than each writing the join out, so a
+  // scan that only knew lib/paged.ts had just stopped watching the pack read on
+  // /review, /weak-spots, the home and the dashboard at once. Same reasoning as
+  // the cron's `fetchAll` wrapper in tests/paged.test.ts: a paged read under a
+  // different name is still the read whose truncation empties a screen.
+  ...withoutComments(readFileSync(join(ROOT, "lib/study-packs.ts"), "utf8"))
+    .matchAll(/export async function (\w+)/g),
 ].map((m) => m[1]);
 
 /** A call to one of them. Global, so it is only ever used with `matchAll`. */
@@ -363,8 +373,9 @@ test("every paged read on a screen is traced to the name holding its result", ()
   const byScreen: Record<string, string[]> = {};
   for (const r of PAGED_READS) (byScreen[r.rel] ??= []).push(r.result);
   assert.deepEqual(byScreen, {
-    "app/dashboard/page.tsx":
-      ["packsRes", "examRes", "progressRes", "membersRes", "sessionsRes", "sharedRes"],
+    // The dashboard's membership read and its joined-pack read are inside
+    // `readStudyPacks` now, and `packsRes` is the one flag covering all three.
+    "app/dashboard/page.tsx": ["packsRes", "examRes", "progressRes", "sessionsRes"],
     "app/deepdive/page.tsx": ["packsComplete", "divesComplete"],
     "app/knowledge/page.tsx": ["complete"],
     "app/loading-wrapper.tsx": ["complete"],

@@ -244,7 +244,10 @@ test("the reads that want a number and nothing else all go through the wrapper",
   assert.deepEqual(countedReads(), [
     "app/api/invite/[token]/route.ts",
     "app/api/leaderboard/route.ts",
-    "app/dashboard/page.tsx",
+    // The dashboard was here for its joined packs, which it read as a title and
+    // a count. That is the read that made a shared pack's due cards unreachable
+    // — a count cannot be joined to a progress row — so it reads the cards now,
+    // through lib/study-packs.ts, and pays what the owned read has always paid.
     "app/deepdive/page.tsx",
     "app/knowledge/page.tsx",
     "app/podcast/page.tsx",
@@ -368,11 +371,17 @@ function cardReads(): Record<string, number> {
  */
 const WANTS_THE_CARDS: Record<string, { reads: number; why: string }> = {
   "app/loading-wrapper.tsx": { reads: 1, why: "the tutor answers out of the student's own cards" },
-  "app/signed-in-home.tsx": { reads: 1, why: "the review queue is built from card text" },
-  "app/dashboard/page.tsx": { reads: 1, why: "readiness counts cards, and the queue needs them" },
   "app/profile/page.tsx": { reads: 1, why: "a rating is only real if the card it names exists" },
-  "app/review/page.tsx": { reads: 1, why: "this screen is the cards" },
-  "app/weak-spots/page.tsx": { reads: 1, why: "a weak spot is a card, shown with both its sides" },
+  // The four screens that used to have an entry each — the home, the dashboard,
+  // /review and /weak-spots — read their packs through this now, and it names
+  // its columns in a module constant the way the invite route does. One entry
+  // covering four screens is not four excuses collapsed into one: every one of
+  // them is a screen whose whole job is the cards, and the reason the constant
+  // carries `flashcards` at all is the shared-pack half of it. There is no
+  // counting a due card without the deck it is in, and the dashboard's joined
+  // packs used to arrive as a count alone — which is exactly why a member's
+  // ratings on them were never offered back.
+  "lib/study-packs.ts": { reads: 1, why: "the queue, the weak spots and the counts are all card-level" },
   "app/pack/[id]/page.tsx": { reads: 1, why: "the study screen renders every one of them" },
   "app/quiz/[id]/page.tsx": { reads: 1, why: "the questions are made from the cards" },
   "lib/account-export.ts": { reads: 2, why: "the export is the student's cards; the type and the value" },

@@ -213,17 +213,16 @@ test("every read whose length is an account's business is one this suite can fin
   // list, and an empty list satisfies every assertion about what is in it. Named
   // rather than counted, so the read that goes missing is the one printed.
   assert.deepEqual(READS.map(([where]) => where).sort(), [
-    // Eleven screens read the library, because a library is what this app is
-    // about. The rest are the lists that grow beside it: the cards a student has
-    // rated, the days they showed up, the people on a shared pack, the friends,
-    // the exam dates, the deep dives.
+    // Seven screens read the library directly and four more read it through
+    // lib/study-packs.ts, because a library is what this app is about. The rest
+    // are the lists that grow beside it: the cards a student has rated, the days
+    // they showed up, the people on a shared pack, the friends, the exam dates,
+    // the deep dives.
     "app/api/cron/reminders/route.ts card_progress",
     "app/api/cron/reminders/route.ts profiles",
     "app/api/leaderboard/route.ts friends",
     "app/dashboard/page.tsx card_progress",
     "app/dashboard/page.tsx exam_dates",
-    "app/dashboard/page.tsx pack_members",
-    "app/dashboard/page.tsx packs",
     "app/dashboard/page.tsx study_sessions",
     "app/deepdive/page.tsx deepdives",
     "app/deepdive/page.tsx packs",
@@ -235,18 +234,21 @@ test("every read whose length is an account's business is one this suite can fin
     "app/profile/page.tsx packs",
     "app/quiz/page.tsx packs",
     "app/review/page.tsx card_progress",
-    "app/review/page.tsx packs",
     "app/signed-in-home.tsx card_progress",
-    "app/signed-in-home.tsx packs",
     "app/signed-in-home.tsx study_sessions",
     "app/voice-tutor/page.tsx packs",
-    "app/weak-spots/page.tsx packs",
     // Not screens: the read that lists what a student owns on the way to
     // deleting one of them, the roster behind a shared pack's member panel, and
     // the sessions the streak is counted from.
     "lib/pack-delete.ts packs",
     "lib/pack-members.ts pack_members",
     "lib/streak.ts study_sessions",
+    // And the library itself, for the four screens that study across packs —
+    // the dashboard, the home, /review and /weak-spots each had its own copy of
+    // this pair until they were the same read. The joined-pack read beside these
+    // two is chunked, so it states its own length and isn't one of these.
+    "lib/study-packs.ts pack_members",
+    "lib/study-packs.ts packs",
   ].sort(), "an unbounded read appeared, moved, or stopped being recognised as one");
 });
 

@@ -6,10 +6,11 @@ import { readProfile, saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
-import { fetchAllIn, fetchAllRows } from "@/lib/paged";
+import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
-import { coerceStoredPacks, newestFirst } from "@/lib/pack-shape";
-import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
+import { coerceStoredPacks } from "@/lib/pack-shape";
+import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
+import { cardCount } from "@/lib/pack-counts";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack } from "@/lib/review-queue";
 import { xpFromCards, getLevel, getNextLevel, levelProgress, xpToNext, levelKey, type Level } from "@/lib/gamification";
@@ -90,7 +91,13 @@ type Pack = {
  * and a number. Not `Pack` — the cards are the difference, and the whole point
  * of this type is that they don't arrive. See lib/pack-counts.ts.
  */
-type SharedPack = { id: number; title: string; created_at: string } & CountedPack;
+// The cards come with it now. This row used to be title/date/count only, read
+// through `readCounted` so the cards themselves never crossed the wire — worth
+// it on a screen that only prints "12 flashcards" under a link. But the review
+// button above counts over these packs too, and there is no counting a due card
+// without the deck it is in. The owned read beside it has always shipped its
+// cards for the same reason; this is the joined half catching up.
+type SharedPack = StudyPack;
 
 type ExamDate = {
   pack_id: number;
@@ -204,16 +211,19 @@ export default function Dashboard() {
       setUserId(userData.user.id);
 
       const uid = userData.user.id;
-      const [packsRes, examRes, progressRes, membersRes, profileRes, sessionsRes] = await Promise.all([
-        // Only the columns this page reads. select("*") also ships
-        // study_guide and key_concepts — the two biggest fields on the row —
-        // for every pack, on a screen that never renders either.
-        // Paged as well: readiness, the card totals and the review button all
-        // count over this list, and PostgREST stops at 1000 rows in silence.
-        fetchAllRows<{ id: number; title: string; created_at: string; flashcards: unknown }>(() =>
-          supabase.from("packs").select("id, title, created_at, flashcards")
-            .eq("user_id", uid).order("created_at", { ascending: false }), "id",
-        ),
+      const [packsRes, examRes, progressRes, profileRes, sessionsRes] = await Promise.all([
+        // Everything this student can study — the packs they made and the ones
+        // they joined, in one read, tagged so the screen can still tell them
+        // apart. See lib/study-packs.ts for why they arrive together: every
+        // number on this page is a join between `card_progress` and a pack, and
+        // the progress read below has never been filtered to owned packs.
+        //
+        // Only the columns this page reads: select("*") also ships study_guide
+        // and key_concepts — the two biggest fields on the row — for every pack,
+        // on a screen that never renders either. Paged as well: readiness, the
+        // card totals and the review button all count over this list, and
+        // PostgREST stops at 1000 rows in silence.
+        readStudyPacks(supabase, uid),
         // Same reason as the packs read above: the countdown needs the date
         // and the pack it belongs to, which is the whole ExamDate type. Paged
         // for the same reason too — one exam date per pack, and the library
@@ -233,12 +243,6 @@ export default function Dashboard() {
             .select("pack_id, card_index, ease, next_review")
             .eq("user_id", uid), "id",
         ),
-        // Paged like the two reads above it, and for a reason the `in` list below
-        // makes sharper than the usual one: the cap here was also the ceiling that
-        // list's length was assumed to have.
-        fetchAllRows<{ pack_id: number }>(() =>
-          supabase.from("pack_members").select("pack_id").eq("user_id", uid), "id",
-        ),
         // Through readProfile: not .single(), which answers PGRST116 for "more
         // than one row" exactly as it does for "no rows" — a duplicate profile
         // made the greeting fall back to the email local-part — and not a bare
@@ -251,7 +255,13 @@ export default function Dashboard() {
         ),
       ]);
 
-      setPacks(coerceStoredPacks(packsRes.rows));
+      // Split here, once, rather than filtered again at each of the places that
+      // means one or the other. The library grid, the XP total and the
+      // achievement counts are claims about what this student has made — a pack
+      // somebody shared belongs in neither — and the two lists render as
+      // different things further down, one of them without a Delete button.
+      setPacks(coerceStoredPacks(packsRes.rows.filter((r) => !packsRes.sharedIds.has(r.id))));
+      setSharedPacks(packsRes.rows.filter((r) => packsRes.sharedIds.has(r.id)));
       setExamDates(examRes.rows);
       setCardProgress(progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })));
       // From the rows already in hand. `getStreak` used to run here as a
@@ -276,9 +286,9 @@ export default function Dashboard() {
       // arrive, just not all of it, and every number on the screen is then
       // counted over a slice.
       if (!packsRes.complete || !progressRes.complete || !sessionsRes.complete
-          || examRes.error || !examRes.complete || !membersRes.complete) {
+          || examRes.error || !examRes.complete) {
         console.error("[dashboard] part of the dashboard didn't load:",
-          packsRes.error ?? progressRes.error ?? sessionsRes.error ?? examRes.error ?? membersRes.error);
+          packsRes.error ?? progressRes.error ?? sessionsRes.error ?? examRes.error);
         setLoadError("loadIncomplete");
       }
       // Checked last because it outranks the above: an empty `packs` is the
@@ -306,47 +316,6 @@ export default function Dashboard() {
       if (streakVal && STREAK_MILESTONES.includes(streakVal) && claimMilestoneOnce(me, streakVal)) {
         setMilestone(streakVal);
         setConfetti(true);
-      }
-
-      // Load packs shared with this user. De-duplicated first, the way
-      // /profile's copy of this read is, so a repeated membership row can't
-      // widen the `in` list it is asked with — the list rides in the request
-      // URL, and a pack id naming itself twice buys nothing either way.
-      const sharedIds = [...new Set(membersRes.rows.map((m) => m.pack_id))];
-      if (sharedIds.length > 0) {
-        // Chunked, because this list is as long as the number of packs the
-        // student has joined and every id in it rides in the request line. A
-        // bigint pack id is a twentieth of a UUID, which is why the guard in
-        // tests/paged.test.ts used to let it past — but the ceiling that
-        // exemption rested on was PostgREST's 1000-row cap on the read above, and
-        // a thousand seven-digit ids is about 7 KB before the select list, the
-        // ordering and the host are counted. That is over the 8 KB Supabase's
-        // proxy accepts, so the bound was never the reassurance it read as, and
-        // paging that read has now removed it.
-        const sharedRes = await readCounted((column) =>
-          fetchAllIn<SharedPack, number>(
-            sharedIds,
-            // Narrower than the owned-packs read above, and it can be: these
-            // cards show a title, a date and a count, and nothing on this screen
-            // ever opens one. So the cards themselves are not asked for — the
-            // count is, through `readCounted`, which reads them the old way
-            // until db/pack-card-count.sql has been run.
-            (chunk) => supabase.from("packs").select(`id, title, created_at, ${column}`).in("id", chunk),
-            "id",
-          ),
-        );
-        // Newest first, sorted here rather than asked for. `fetchAllIn` pages each
-        // chunk by `id` — that is the key that makes a page boundary safe, not a
-        // display order — and rows arrive chunk by chunk, so an `.order()` inside
-        // the callback would sort within a chunk and leave the seams unsorted.
-        setSharedPacks([...sharedRes.rows].sort(newestFirst));
-        // A chunk that failed leaves out every pack named in it, which reads as
-        // packs nobody shared rather than as packs that didn't arrive.
-        if (!sharedRes.complete) {
-          console.error("[dashboard] couldn't load the shared packs:", sharedRes.error);
-          // Never downgrades a loadFailed that's already up.
-          setLoadError((prev) => prev ?? "loadIncomplete");
-        }
       }
 
       setLoading(false);
@@ -396,6 +365,17 @@ export default function Dashboard() {
 
   const today = localDateKey();
 
+  // Everything this student studies, which is not the same list as everything
+  // they own. Two of the numbers below are about a screen somewhere else —
+  // /review's session and /weak-spots' list — and both of those work across
+  // shared packs, so counting them here over the owned library alone put a
+  // smaller number on the button than the screen it opens holds. The rest of
+  // this page is about the library, and stays on `packs`.
+  const studyPacks = useMemo(
+    () => [...packs, ...coerceStoredPacks(sharedPacks)],
+    [packs, sharedPacks],
+  );
+
   // The badge on a pack card: cards of that pack the review would offer today.
   // It used to count `card_progress` rows instead, which is the same number
   // only while the table holds exactly one row per card and every card it
@@ -418,7 +398,12 @@ export default function Dashboard() {
   // offered "upload a new pack" instead of a link to the review at all.
   // Deliberately not the sum of the badges — new cards are capped per session,
   // and it's the number on the button that has to match what the button opens.
-  const totalDue = buildReviewQueue(packs, cardProgress, today).length;
+  //
+  // Over `studyPacks`, not `packs`: this is the number on the button that opens
+  // /review, and /review offers shared packs too. `packsDue` above is over the
+  // owned list on purpose — it heads that list — and these two being counted
+  // differently is the point rather than an oversight.
+  const totalDue = buildReviewQueue(studyPacks, cardProgress, today).length;
 
   // Gamification — XP from total flashcards, level + progress
   const totalCards = packs.reduce((sum, p) => sum + p.flashcards.length, 0);
@@ -436,7 +421,12 @@ export default function Dashboard() {
   // progress row is worth — see `ratedCardsByPack`.
   const easyByPack = ratedCardsByPack(packs, cardProgress, "easy");
   const mediumByPack = ratedCardsByPack(packs, cardProgress, "medium");
-  const hardByPack = ratedCardsByPack(packs, cardProgress, "hard");
+  // Over `studyPacks`, unlike the two above it. This one is only read as
+  // `weakCount`, which is the number on the "Practice N weak spots" button, and
+  // /weak-spots lists a student's hard-rated cards across everything they
+  // study. The easy and medium maps stay on the owned list because what they
+  // feed is per-pack readiness, drawn on the owned pack cards.
+  const hardByPack = ratedCardsByPack(studyPacks, cardProgress, "hard");
 
   // Cards mastered (rated easy) for a sense of accomplishment, and cards rated
   // hard — the Mistake Journal. Both were `cardProgress.filter(...).length`,
@@ -461,7 +451,9 @@ export default function Dashboard() {
       mediumByPack.get(pack.id)?.length ?? 0
     );
 
-  // First pack with cards due today (for the "Study now" CTA target)
+  // First pack with cards due today (for the "Study now" CTA target). Owned,
+  // matching the badges `getDueCount` draws — the CTA points at a pack card on
+  // this screen, and the shared ones are further down in a list of their own.
   const nextDuePack = packs.find((p) => getDueCount(p.id) > 0);
 
   // Daily goal — clearing today's due queue. Ring fills as you review.

@@ -3,6 +3,7 @@
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/paged";
 import { flattenCards, ratedCardsByPack } from "@/lib/review-queue";
+import { readStudyPacks } from "@/lib/study-packs";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import Link from "next/link";
 import { useState, useEffect } from "react";
@@ -58,13 +59,15 @@ export default function WeakSpotsPage() {
       setUserId(userData.user.id);
 
       const [packsRes, progressRes] = await Promise.all([
-        // Paged like the ratings beside it. A weak card is a rating joined to
-        // the pack that holds it, so a pack past the 1000-row cut-off takes
-        // its weak cards off this list without a word.
-        fetchAllRows<{ id: number; title: string; flashcards: unknown }>(() =>
-          supabase.from("packs").select("id, title, flashcards")
-            .eq("user_id", userData.user.id), "id",
-        ),
+        // Owned packs and joined ones — see lib/study-packs.ts. A weak card is
+        // a rating joined to the pack that holds it, and the ratings below are
+        // read for the whole account, so filtering this side to `user_id` meant
+        // every card a student had rated Hard in a pack somebody shared with
+        // them was missing from the one list they came here for.
+        //
+        // Paged like the ratings beside it, for the same reason: a pack past
+        // the 1000-row cut-off takes its weak cards off this list without a word.
+        readStudyPacks(supabase, userData.user.id),
         fetchAllRows<CardProgress>(() =>
           supabase.from("card_progress")
             .select("pack_id, card_index, review_count, ease")

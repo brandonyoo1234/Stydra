@@ -569,18 +569,11 @@ test("every paged read in the app pages on a primary key", () => {
     "app/api/cron/reminders/route.ts: fetchAll",
     "app/api/cron/reminders/route.ts: fetchAllRows",
     "app/api/leaderboard/route.ts: fetchAllIn",
-    // The two the nested generic hid, plus the membership read beside them.
-    "app/dashboard/page.tsx: fetchAllIn",
+    // One the nested generic hid — the card progress — and the exam dates and
+    // study sessions beside it. The other three the dashboard used to make
+    // itself are `lib/study-packs.ts`'s now, at the bottom of this list.
     "app/dashboard/page.tsx: fetchAllRows",
     "app/dashboard/page.tsx: fetchAllRows",
-    "app/dashboard/page.tsx: fetchAllRows",
-    // And one per screen for `packs`, which was the last table in the app
-    // whose whole-library reads went out unpaged. Eleven of them, on every
-    // screen that asks what a student owns.
-    "app/dashboard/page.tsx: fetchAllRows",
-    // The exam dates beside them, and the deep dive shelf on its own screen —
-    // the last two lists that grow with an account and used to arrive whole
-    // only while the account was small.
     "app/dashboard/page.tsx: fetchAllRows",
     "app/deepdive/page.tsx: fetchAllRows",
     "app/deepdive/page.tsx: fetchAllRows",
@@ -593,12 +586,9 @@ test("every paged read in the app pages on a primary key", () => {
     "app/profile/page.tsx: fetchAllRows",
     "app/quiz/page.tsx: fetchAllRows",
     "app/review/page.tsx: fetchAllRows",
-    "app/review/page.tsx: fetchAllRows",
-    "app/signed-in-home.tsx: fetchAllRows",
     "app/signed-in-home.tsx: fetchAllRows",
     "app/signed-in-home.tsx: fetchAllRows",
     "app/voice-tutor/page.tsx: fetchAllRows",
-    "app/weak-spots/page.tsx: fetchAllRows",
     "app/weak-spots/page.tsx: fetchAllRows",
     "lib/account-export.ts: fetchAllRows",
     "lib/friendship.ts: fetchAllRows",
@@ -607,6 +597,17 @@ test("every paged read in the app pages on a primary key", () => {
     // `fetchAllIn` paging each chunk with the key its caller named.
     "lib/paged.ts: fetchAllRows",
     "lib/streak.ts: fetchAllRows",
+    // The pack list four screens study from, which each of them used to build
+    // for itself: owned packs, the memberships, and the joined packs those name.
+    // /review, /weak-spots, the home screen and the dashboard each lost a `packs`
+    // read to this, and the dashboard its membership read and its `fetchAllIn`
+    // as well. Six call sites became three, and none of them is on a screen —
+    // which is the point, because the reason they were consolidated is that four
+    // hand-written copies of a join is four chances for one of them to be
+    // narrower than the progress rows it gets joined to. See lib/study-packs.ts.
+    "lib/study-packs.ts: fetchAllIn",
+    "lib/study-packs.ts: fetchAllRows",
+    "lib/study-packs.ts: fetchAllRows",
   ], "a paged read appeared, moved, or stopped being recognised as one");
 
   const offenders = reads.filter(([, key]) => key !== '"id"' && key !== "orderBy");
@@ -705,11 +706,14 @@ test("no read names an unbounded list of user ids in its URL", () => {
   assert.deepEqual([...new Set(found.map(([file]) => file))].sort(), [
     "app/api/cron/reminders/route.ts",
     "app/api/leaderboard/route.ts",
-    "app/dashboard/page.tsx",
     "app/friends/page.tsx",
     "app/profile/page.tsx",
     "lib/pack-delete.ts",
     "lib/profile.ts",
+    // The dashboard's, moved: the joined-pack read now lives in
+    // lib/study-packs.ts, where /review, /weak-spots and the home screen read it
+    // too. One id list instead of one per screen, chunked in the one place.
+    "lib/study-packs.ts",
   ]);
 
   // `chunk` is the loop variable `chunkIds` hands out; a `[a, b]` literal is a
@@ -775,11 +779,13 @@ test("a hand-rolled chunk is caught on every id column, not just the two", () =>
 });
 
 test("a membership list is de-duplicated before it becomes a URL", () => {
-  // Two screens ask `packs` which of the packs you joined are still there, and
+  // Two reads ask `packs` which of the packs you joined are still there, and
   // `pack_members` is free to name the same pack twice. The duplicate id buys
   // nothing either way — it just lengthens the request line — and the two copies
   // of this read had drifted: /profile de-duplicated, the dashboard didn't.
-  for (const rel of ["app/dashboard/page.tsx", "app/profile/page.tsx"]) {
+  // The dashboard's is lib/study-packs.ts now, and it is four screens' read
+  // rather than one, so this matters on four screens.
+  for (const rel of ["lib/study-packs.ts", "app/profile/page.tsx"]) {
     const code = withoutComments(src(rel));
     assert.match(code, /const sharedIds = \[\.\.\.new Set\(/, `${rel}: not de-duplicated`);
   }
@@ -807,7 +813,13 @@ test("neither shared-pack read hands its own ids to one request", () => {
   // id in it at once; the dashboard renders those packs and /profile counts them,
   // so a 414 was an empty shared-packs row on one screen and a locked
   // collaboration badge on the other, for the accounts furthest from either.
-  for (const rel of ["app/dashboard/page.tsx", "app/profile/page.tsx"]) {
+  //
+  // The dashboard's is `lib/study-packs.ts` now, which is also what /review,
+  // /weak-spots and the home screen study from — so this is four screens' worth
+  // of shared packs going missing rather than one, and the helper takes its
+  // client as a parameter, which is the only reason the spelling below allows
+  // a name other than `supabase`.
+  for (const rel of ["lib/study-packs.ts", "app/profile/page.tsx"]) {
     const code = withoutComments(src(rel));
     assert.match(code, /fetchAllIn</, `${rel}: the shared-pack read is one request again`);
     assert.match(code, /\.in\("id", chunk\)/, `${rel}: names its ids outside a chunk`);
@@ -815,7 +827,7 @@ test("neither shared-pack read hands its own ids to one request", () => {
     // row rather than the first thousand — so the chunking above is what bounds
     // the URL, and nothing else is pretending to.
     assert.match(
-      code, /fetchAllRows<\{ pack_id: number \}>\(\s*\(\)\s*=>\s*supabase\.from\("pack_members"\)/,
+      code, /fetchAllRows<\{ pack_id: number \}>\(\s*\(\)\s*=>\s*\w+\.from\("pack_members"\)/,
       `${rel}: the membership read is capped at 1000 again`,
     );
   }

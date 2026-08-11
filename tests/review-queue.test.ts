@@ -514,12 +514,26 @@ test("the dashboard's two rating counts are cards too", () => {
   // rating that stops going through `ratedCardsByPack` is then a missing entry
   // here, rather than a check nobody remembered to write.
   const declared = [
-    ...DASHBOARD.matchAll(/const (\w+)ByPack = ratedCardsByPack\(packs, cardProgress, "(\w+)"\);/g),
+    ...DASHBOARD.matchAll(/const (\w+)ByPack = ratedCardsByPack\((\w+), cardProgress, "(\w+)"\);/g),
   ];
-  assert.deepEqual(declared.map((m) => m[2]).sort(), [...EASES].sort());
+  assert.deepEqual(declared.map((m) => m[3]).sort(), [...EASES].sort());
   assert.deepEqual(
-    declared.map((m) => m[1]), declared.map((m) => m[2]),
+    declared.map((m) => m[1]), declared.map((m) => m[3]),
     "and each map is named after the rating it holds"
+  );
+  // Which pack list each one ranges over, pinned rather than left to whichever
+  // name is in scope. `hard` is the union of owned and joined packs because it
+  // is only ever read as the number on the "Practice N weak spots" button, and
+  // /weak-spots shows that union — a button that promises fewer cards than the
+  // screen behind it holds is the same broken promise as one that promises more.
+  // `easy` is the mastered stat and the value behind two achievements, and
+  // `medium` feeds the readiness bar on an owned pack's card, so both stay on
+  // the library the student actually owns: joining a pack somebody else made is
+  // not an achievement, and it must not move a leaderboard.
+  assert.deepEqual(
+    Object.fromEntries(declared.map((m) => [m[3], m[2]])),
+    { easy: "packs", medium: "packs", hard: "studyPacks" },
+    "a rating count changed which packs it ranges over",
   );
   assert.match(DASHBOARD, /masteredCount = flattenCards\(easyByPack\)\.length/);
   assert.match(DASHBOARD, /weakCount = flattenCards\(hardByPack\)\.length/);

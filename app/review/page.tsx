@@ -13,7 +13,8 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
 
-import { buildReviewQueue, type QueuePack, type QueueProgress } from "@/lib/review-queue";
+import { buildReviewQueue, type QueueProgress } from "@/lib/review-queue";
+import { readStudyPacks } from "@/lib/study-packs";
 
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
@@ -78,16 +79,18 @@ export default function ReviewPage() {
       setUserId(userData.user.id);
 
       const [packsRes, progressRes] = await Promise.all([
-        // Newest pack first. That ordering is what decides which never-seen
-        // cards today's session introduces, and the pack a student uploaded an
-        // hour ago is the one they came here to learn.
-        // And paged, for the same reason as the progress rows below: a pack
-        // past the cut-off contributes none of its cards to the session, and
-        // the shorter session is indistinguishable from being caught up.
-        fetchAllRows<QueuePack>(() =>
-          supabase.from("packs").select("id, title, flashcards")
-            .eq("user_id", userData.user.id).order("created_at", { ascending: false }), "id",
-        ),
+        // Owned packs and joined ones, newest first — see lib/study-packs.ts.
+        // The progress read below is the whole account's, so a `packs` read
+        // filtered to `user_id` was the narrower half of a join, and every card
+        // a student had rated in a pack somebody shared with them fell out of
+        // the session in silence.
+        //
+        // Newest first is what decides which never-seen cards today's session
+        // introduces, and the pack a student uploaded an hour ago is the one
+        // they came here to learn. Paged, for the same reason as the progress
+        // rows below: a pack past the cut-off contributes none of its cards,
+        // and the shorter session is indistinguishable from being caught up.
+        readStudyPacks(supabase, userData.user.id),
         // Paged. This is the review queue itself, and PostgREST caps a select
         // at 1000 rows without saying so — the cards past the cut-off simply
         // weren't offered, and nothing anywhere reported a shorter session.

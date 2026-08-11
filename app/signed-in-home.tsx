@@ -22,6 +22,7 @@ import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { readProfile } from "@/lib/profile";
 import { fetchAllRows } from "@/lib/paged";
+import { readStudyPacks } from "@/lib/study-packs";
 import { storedCardCount } from "@/lib/pack-shape";
 import { buildReviewQueue, type QueuePack, type QueueProgress } from "@/lib/review-queue";
 import {
@@ -129,13 +130,16 @@ export default function SignedInHome({
         const [profileRes, packsRes, progressRes, sessionsRes] = await Promise.all([
           readProfile<{ plan?: string; username?: string; customer_portal_url?: string }>(
             supabase, userId, "plan, username, customer_portal_url"),
-          // Paged for the same reason: packs owned, cards owned, the last
-          // pack and the number on the review button are all derived from
+          // Owned packs and joined ones — see lib/study-packs.ts. Which of the
+          // two a number below is counted over is not the same question for
+          // every number on this screen, and `sharedIds` is what tells them
+          // apart: the library total and the XP are the student's own work, and
+          // the review button is everything they study.
+          //
+          // Paged for the same reason as ever: packs owned, cards owned, the
+          // last pack and the number on the review button are all derived from
           // this one list, and past 1000 rows it arrives short in silence.
-          fetchAllRows<{ id: number; title: string; flashcards: unknown; created_at: string }>(() =>
-            supabase.from("packs").select("id, title, flashcards, created_at")
-              .eq("user_id", userId).order("created_at", { ascending: false }), "id",
-          ),
+          readStudyPacks(supabase, userId),
           // Paged: PostgREST caps a select at 1000 rows silently, and cards due
           // is the number on the button people come back for. Truncated, it reads
           // low for exactly the users with the most to review.
@@ -164,7 +168,12 @@ export default function SignedInHome({
         // cards due — which this screen states as fact. See the hero below.
         setLoadFailed(!!profileRes.error || !!packsRes.error || !packsRes.complete || !progressRes.complete || !sessionsRes.complete);
 
-        const packs = packsRes.rows;
+        // Owned only, for the three numbers that are a claim about what this
+        // student has made. XP is the sharp one: it is what the level, the
+        // progress ring and the leaderboard are computed from, so counting a
+        // pack somebody shared would let a student level up by accepting an
+        // invite — and rank above the person whose cards they were.
+        const packs = packsRes.rows.filter((p) => !packsRes.sharedIds.has(p.id));
         setPacksCount(packs.length);
         setTotalCards(packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0));
         if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });
@@ -173,7 +182,9 @@ export default function SignedInHome({
         // is the length of the session it opens. Counting only rows with a due
         // date was how the home came to say "all clear — you're ahead" to
         // someone whose every card was still unseen.
-        setDueCount(buildReviewQueue(packs as QueuePack[], progressRes.rows, localDateKey()).length);
+        // Everything they study, shared packs included, because that is what
+        // /review offers — the two have to be one number or the button lies.
+        setDueCount(buildReviewQueue(packsRes.rows as QueuePack[], progressRes.rows, localDateKey()).length);
         // The same reading of the same column as the streak below. These two
         // lines took it two different ways for months: the streak sliced and
         // the heatmap did not, so a timestamp column would have drawn a
