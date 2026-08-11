@@ -20,6 +20,7 @@ import assert from "node:assert/strict";
 
 import { signOutOfThisDevice, SIGN_OUT_DEADLINE_MS, type SignsOut } from "../lib/sign-out";
 import { forgetSupabaseSession } from "../lib/store-sweep";
+import { authHintFromKeys } from "../lib/auth-hint";
 import { sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -233,6 +234,26 @@ test("every name the SDK keeps a session under goes", () => {
   }
   forgetSupabaseSession();
   assert.deepEqual([...store.keys()], [], "a session left under any of these is a session left behind");
+});
+
+test("the homepage's own guess agrees that the sign-out happened", () => {
+  // app/layout.tsx runs `isAuthTokenKey` over localStorage before React
+  // hydrates, and CSS hides the marketing shell while it answers "in". So a key
+  // this sweep leaves behind that the hint still counts is a student who just
+  // signed out looking at a blank homepage until an effect catches up. The two
+  // are one question, and this is where that is enforced.
+  for (const k of [
+    "sb-abcdefghijklm-auth-token",
+    "sb-abcdefghijklm-auth-token.0",
+    "sb-abcdefghijklm-auth-token.1",
+    "sb-abcdefghijklm-auth-token-code-verifier",
+  ]) {
+    store.set(k, "session");
+  }
+  store.set("theme", "dark");
+  assert.equal(authHintFromKeys([...store.keys()]), "in", "the fixture has to start signed in");
+  forgetSupabaseSession();
+  assert.equal(authHintFromKeys([...store.keys()]), "out");
 });
 
 test("nothing else on the origin is touched", () => {

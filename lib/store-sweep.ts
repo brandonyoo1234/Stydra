@@ -28,6 +28,7 @@
  * behind.
  */
 import { SCOPE } from "@/lib/user-scope";
+import { isAuthTokenKey } from "@/lib/auth-hint";
 
 /**
  * Take every key `matches` says to take.
@@ -116,22 +117,6 @@ export function forgetAccount(userId: string | null | undefined): void {
 }
 
 /**
- * How `@supabase/supabase-js` names the session it keeps on the device.
- *
- * `createClient` derives the name from the project URL — `sb-<ref>-auth-token`,
- * built in its constructor from the first label of the hostname — and
- * `@supabase/auth-js` hangs two more off it: `-code-verifier` while a sign-in
- * is mid-flight, and `-user` when the user is stored apart from the session.
- * Hence the prefix match rather than one name: the suffixes are the SDK's
- * business and it has added to them before.
- *
- * Nothing this app writes itself starts with `sb-`; everything it writes is
- * named in lib/user-scope.ts and lib/notes-draft.ts, and none of them could
- * match this without also containing "-auth-token".
- */
-const SUPABASE_SESSION = /^sb-.+-auth-token/;
-
-/**
  * Take the Supabase session off this device.
  *
  * The last resort behind the Sign out button, for when the server never
@@ -151,7 +136,15 @@ const SUPABASE_SESSION = /^sb-.+-auth-token/;
  * The server-side token stays alive until it expires — nothing here can revoke
  * it — so this is the device, not every device. The device is the part the
  * student was standing in front of.
+ *
+ * `isAuthTokenKey` rather than a pattern of its own, and not only to avoid
+ * writing the rule twice. That predicate is what the inline script in
+ * app/layout.tsx runs before React hydrates, and its answer decides whether the
+ * homepage's marketing shell is hidden on the first paint. A key this sweep
+ * left behind that the hint still counts would mean a student who has just
+ * signed out getting a blank homepage until the effect catches up — so the two
+ * have to be the same question, not two spellings of it.
  */
 export function forgetSupabaseSession(): void {
-  take((key) => SUPABASE_SESSION.test(key));
+  take(isAuthTokenKey);
 }
