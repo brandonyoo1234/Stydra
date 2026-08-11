@@ -22,16 +22,70 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * dependency on the SDK.
  */
 
-/** Cached so N callers on one page share a single module fetch. */
-let pending: Promise<SupabaseClient> | null = null;
+/**
+ * A fetch shared by everyone who asks for it, until the day it fails.
+ *
+ * The caching is the point: eight call sites across the shell, the language
+ * provider, the landing page and the plan-refresh hook ask for this module, and
+ * they should share one network request rather than start eight.
+ *
+ * Keeping the *rejection* was not the point, and that is what a plain
+ * `pending ??= …` does. A dynamic import is a network request for a file, and it
+ * fails the way network requests fail: a phone that walked into a lift, a proxy
+ * that dropped it, and — the one that happens on a schedule — a tab left open
+ * across a deploy, where the chunk this page was built against is no longer on
+ * the CDN. One of those, once, and the rejected promise stayed in the variable:
+ * every later caller got the same rejection handed back without a request going
+ * out, for as long as the tab stayed open.
+ *
+ * Which is to say the recovery this app is careful about elsewhere could not
+ * work. The tutor's failure card has a Retry button; it calls this. The plan
+ * refresh re-reads on every tab switch after a purchase; it calls this. The
+ * sign-out button on the signed-in home calls this, and did nothing, silently,
+ * with no way for the student to tell it apart from a slow one. The shell's own
+ * session check calls this, and a shell that never learns whether anyone is
+ * signed in shows a signed-in student the signed-out chrome — no bottom nav, no
+ * tutor — and never sends a signed-out visitor to the sign-in page.
+ *
+ * So the promise is dropped when it rejects, and the next caller starts a real
+ * request again. Success is still kept forever, which is the half that was
+ * always right: a module that loaded does not need loading twice.
+ *
+ * Exported for tests. There is no way to exercise this through `loadSupabase`
+ * without pulling in the SDK it exists to keep out of the bundle, and a rule
+ * about what happens after a failure is not one to check by reading the source.
+ */
+export function cachedWhileItWorks<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | null = null;
+  return () => {
+    if (pending) return pending;
+    const started = load();
+    // Attached here rather than left to the callers, because there are eight of
+    // them and the rule belongs to the cache. It swallows nothing: `started` is
+    // what gets returned, and it still rejects for whoever is waiting on it.
+    // Only one request is ever in flight — a caller that finds `pending` set
+    // returns it rather than starting another — so this is the only thing that
+    // ever clears the variable, and there is no newer attempt to clear.
+    started.catch(() => { pending = null; });
+    pending = started;
+    return started;
+  };
+}
 
-export function loadSupabase(): Promise<SupabaseClient> {
-  pending ??= import("./supabase").then((m) => m.supabase);
-  return pending;
+/**
+ * One cache for the module rather than one per export.
+ *
+ * `loadAuthHeaders` used to write its own `import("./supabase")`, which is a
+ * second place for this rule to be got right and a second thing to remember
+ * when it changes.
+ */
+const loadModule = cachedWhileItWorks(() => import("./supabase"));
+
+export async function loadSupabase(): Promise<SupabaseClient> {
+  return (await loadModule()).supabase;
 }
 
 /** `getAuthHeaders` without the static import — same contract. */
 export async function loadAuthHeaders(): Promise<Record<string, string>> {
-  const { getAuthHeaders } = await import("./supabase");
-  return getAuthHeaders();
+  return (await loadModule()).getAuthHeaders();
 }

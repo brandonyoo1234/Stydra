@@ -1142,7 +1142,25 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       // Unmounted while the module was in flight: the cleanup below has already
       // run and would otherwise leave this listener attached for good.
       if (gone) unsubscribe();
-    });
+    })
+      // The chunk didn't arrive, or the session read threw. Nothing was waiting
+      // here, so `auth` stayed "unknown" — and "unknown" is not a third state
+      // this shell renders. It is read as "not signed in" by the chrome, so a
+      // subscriber lost the tutor, the sidebar and the bottom nav; and it is
+      // read as "don't decide yet" by the gate below, so a signed-out visitor
+      // sat on a protected route that was never going to load, with no redirect
+      // to the sign-in page they needed. Silently, and until they reloaded.
+      //
+      // Settled as "out", which is app/landing-page.tsx's answer to the same
+      // question and for the same reason: this flag says whether a session has
+      // been *verified*, and a check that failed has verified nothing. It is
+      // also the recoverable direction — /auth carries the student back to
+      // where they were going, and it sends anyone who does still hold a
+      // session straight on.
+      .catch((error) => {
+        console.error("[shell] couldn't check the session:", error);
+        if (!gone) setAuth("out");
+      });
     const handleOpen = () => {
       setCollapsed(false);
       setMobileSheetOpen(true);
