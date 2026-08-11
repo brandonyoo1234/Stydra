@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { prefersReducedMotion } from "@/lib/reduced-motion";
+
 /**
  * Dependency-free canvas confetti burst. Renders nothing until `fire` is true,
  * then plays a single burst and calls `onDone`. Respects reduced-motion.
@@ -25,8 +27,12 @@ export function Confetti({
     if (!ctx2d) return;
     const ctx = ctx2d; // non-null binding preserved inside the animation closure
 
-    // Respect reduced motion — just call onDone without animating.
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    // Respect reduced motion — just call onDone without animating. Through
+    // lib/reduced-motion.ts, which is where that question is spelled now; the
+    // copy that used to be here answered by throwing on a browser with no
+    // matchMedia, and being one of two spellings is how the landing page's reel
+    // came to be a third that never asked at all.
+    if (prefersReducedMotion()) {
       onDone?.();
       return;
     }

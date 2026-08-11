@@ -15,6 +15,7 @@ import { useScrolled } from "@/lib/use-scrolled";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
 import { LANDING_FAQ } from "@/lib/faq";
+import { playReel, REEL_BEATS, type ReelFrame } from "@/lib/preview-reel";
 import {
   ArrowRight,
   Brain,
@@ -90,33 +91,16 @@ function Reveal({
 // ── APP PREVIEW (live product demo, loops cleanly) ────────────────
 function AppPreview() {
   const { t } = useI18n();
-  const [phase, setPhase] = useState(0);
-  const [stepCount, setStepCount] = useState(0);
-  const [cardCount, setCardCount] = useState(0);
+  const [{ phase, stepCount, cardCount }, show] = useState<ReelFrame>(REEL_BEATS[0].frame);
 
-  useEffect(() => {
-    const timers: NodeJS.Timeout[] = [];
-    function loop() {
-      setPhase(0); setStepCount(0); setCardCount(0);
-      timers.push(setTimeout(() => setPhase(1), 900));
-      timers.push(setTimeout(() => {
-        setPhase(2);
-        let s = 0;
-        const iv = setInterval(() => { s++; setStepCount(s); if (s >= 3) clearInterval(iv); }, 400);
-        timers.push(iv as unknown as NodeJS.Timeout);
-      }, 2100));
-      timers.push(setTimeout(() => {
-        setPhase(3);
-        setStepCount(0);
-        let c = 0;
-        const iv = setInterval(() => { c++; setCardCount(c); if (c >= 4) clearInterval(iv); }, 350);
-        timers.push(iv as unknown as NodeJS.Timeout);
-      }, 4000));
-      timers.push(setTimeout(loop, 9000));
-    }
-    const t = setTimeout(loop, 300);
-    return () => { clearTimeout(t); timers.forEach(clearTimeout); };
-  }, []);
+  // The panel used to keep its own timers, which is how it came to be the one
+  // piece of motion on this page that never asked. `MotionConfig` below covers
+  // what Framer animates; a loop rewriting state every nine seconds isn't that,
+  // so a visitor with reduced motion turned on had no way to stop the hero
+  // restarting itself for as long as they stayed. The schedule and the question
+  // both live in lib/preview-reel.ts now, which is why there is nothing to pass
+  // here — see its header.
+  useEffect(() => playReel({ show }), []);
 
   const cards = [
     { q: t("landing.preview.c1q"), a: t("landing.preview.c1a") },
