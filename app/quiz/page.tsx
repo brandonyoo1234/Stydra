@@ -8,7 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
-import { fetchAllRows } from "@/lib/paged";
+import { readOwnedAndShared } from "@/lib/study-packs";
 import { isSessionOutage } from "@/lib/supabase-errors";
 
 /**
@@ -32,7 +32,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
  * /api/quiz: a request that spends the student's quota and can only come back
  * with nothing to answer.
  */
-type Pack = { id: number; title: string } & CountedPack;
+type Pack = { id: number; title: string; created_at: string } & CountedPack;
 
 export default function QuizPickerPage() {
   const { t } = useI18n();
@@ -66,14 +66,17 @@ export default function QuizPickerPage() {
       // Not select("*"): a picker needs a title and a card count, not the study
       // guide and key concepts of every pack the student owns — and not the
       // cards either, which is what `readCounted` is for. See lib/pack-counts.ts.
+      // `created_at` isn't drawn; it is the order the list is in.
       const userId = userData.user.id;
-      // Paged inside the count fallback: PostgREST caps a select at 1000 rows
-      // in silence, and the packs past the cut-off simply aren't offered.
+      // Owned and shared, because a pack a study group shared is a pack this
+      // tab offers to quiz you on — see lib/study-packs.ts. Paged inside the
+      // count fallback: PostgREST caps a select at 1000 rows in silence, and
+      // the packs past the cut-off simply aren't offered.
       const { rows, complete, error } = await readCounted((column) =>
-        fetchAllRows<Pack>(() =>
-          supabase.from("packs").select(`id, title, ${column}`)
-            .eq("user_id", userId).order("created_at", { ascending: false }), "id",
-        )
+        readOwnedAndShared<Pack>(supabase, userId, (scope) => {
+          const q = supabase.from("packs").select(`id, title, created_at, ${column}`);
+          return "ids" in scope ? q.in("id", scope.ids) : q.eq("user_id", scope.userId);
+        })
       );
       if (!alive) return;
 

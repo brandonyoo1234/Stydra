@@ -18,7 +18,7 @@ import { userMessage } from "@/lib/user-error";
 import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
-import { fetchAllRows } from "@/lib/paged";
+import { readOwnedAndShared } from "@/lib/study-packs";
 import { useSingleFlight } from "@/lib/single-flight";
 import { needsSession } from "@/lib/protected-routes";
 import { signInHref } from "@/lib/safe-path";
@@ -401,19 +401,27 @@ function useAITutor() {
       // nothing, because a failed read also leaves the shell's own plan below
       // at "free" — so the tutor these packs feed isn't reachable anyway.
       if ((await readPlan(supabase, userData.user.id)) === "free") return [];
+      // Owned and shared, and for the same reason /voice-tutor's menu is: the
+      // packs this student studies include the ones a study group shared, and
+      // a tutor that has never heard of the pack they are being asked about is
+      // the failure this whole read exists to prevent. See lib/study-packs.ts.
+      //
       // Ordered because the order is now load-bearing. Every pack used to be
       // sent, so which one came back first decided nothing; `trimPacksForTutor`
       // keeps twelve, and on a turn with no term in common with any pack it
       // keeps the first twelve — which without this is whatever order the
       // database felt like. Newest first, the same order /voice-tutor lists
-      // them in, so "the packs I'm working on" is what an unrankable turn gets.
+      // them in, so "the packs I'm working on" is what an unrankable turn gets;
+      // `created_at` is selected because that is what sorts them.
       // Paged, because `packsFor` chooses twelve out of this list and
       // PostgREST stops at 1000 rows without saying so: past that the tutor
       // would be picking from a library the student doesn't have.
-      const { rows, complete, error } = await fetchAllRows<{ id: number; title: string; flashcards: unknown }>(() =>
-        supabase.from("packs").select("id, title, flashcards")
-          .eq("user_id", userData.user.id).order("created_at", { ascending: false }), "id",
-      );
+      const { rows, complete, error } = await readOwnedAndShared<
+        { id: number; title: string; created_at: string; flashcards: unknown }
+      >(supabase, userData.user.id, (scope) => {
+        const q = supabase.from("packs").select("id, title, created_at, flashcards");
+        return "ids" in scope ? q.in("id", scope.ids) : q.eq("user_id", scope.userId);
+      });
       if (!alive) return [];
       // supabase-js reports a failed read in `error` rather than by throwing,
       // so this used to leave `packs` empty and say nothing at all. A partial

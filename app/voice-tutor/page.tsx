@@ -31,7 +31,7 @@ import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { type Flashcard } from "@/lib/pack-shape";
 import { readPackCards, type PackRead } from "@/lib/pack-content";
-import { fetchAllRows } from "@/lib/paged";
+import { readOwnedAndShared } from "@/lib/study-packs";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 import PlanUnknown from "@/components/PlanUnknown";
 
@@ -43,7 +43,7 @@ import PlanUnknown from "@/components/PlanUnknown";
  * of the pack they settle on arrive when they settle on it; see
  * lib/pack-content.ts.
  */
-type Pack = { id: number; title: string };
+type Pack = { id: number; title: string; created_at: string };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
 /**
  * A turn. `hidden` is the one thing a voice turn has that a text one doesn't:
@@ -395,13 +395,16 @@ function VoiceTutorInner() {
       if (p === null) return;
       setPlan(p);
       if (p === "free") return;
-      // Paged: this list is the subject menu, and a pack past PostgREST's
-      // silent 1000-row cut-off is a pack the student cannot ask about.
+      // Owned and shared: the subject menu is what the tutor can be asked
+      // about, and a pack a study group shared is exactly the material a
+      // student wants a tutor for — see lib/study-packs.ts. Paged: a pack past
+      // PostgREST's silent 1000-row cut-off is a pack they cannot ask about.
+      // `created_at` isn't drawn; it is the order the menu is in.
       const { rows: packsData, complete: packsComplete, error: packsError } =
-        await fetchAllRows<Pack>(() =>
-          supabase.from("packs").select("id, title")
-            .eq("user_id", data.user.id).order("created_at", { ascending: false }), "id",
-        );
+        await readOwnedAndShared<Pack>(supabase, data.user.id, (scope) => {
+          const q = supabase.from("packs").select("id, title, created_at");
+          return "ids" in scope ? q.in("id", scope.ids) : q.eq("user_id", scope.userId);
+        });
       if (!alive) return;
       // supabase-js reports failure in `error` rather than by throwing, so this
       // used to leave the subject menu showing "No packs yet" — and the tutor

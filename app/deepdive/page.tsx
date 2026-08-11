@@ -18,6 +18,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { readPackCards } from "@/lib/pack-content";
 import { fetchAllRows } from "@/lib/paged";
+import { readOwnedAndShared } from "@/lib/study-packs";
 import { useSingleFlight } from "@/lib/single-flight";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 
@@ -29,7 +30,7 @@ import { useFocusOnArrival } from "@/lib/focus-on-arrival";
  * every card of every pack the account owns to reach them. They arrive for the
  * pack that gets picked; see lib/pack-content.ts.
  */
-type Pack = { id: number; title: string } & CountedPack;
+type Pack = { id: number; title: string; created_at: string } & CountedPack;
 
 type Article = {
   id?: number;
@@ -118,14 +119,16 @@ export default function DeepDivePage() {
       // title and a card count, and `readCounted` asks for the count as a
       // column. See lib/pack-counts.ts.
       const userId = userData.user.id;
-      // Paged inside the count fallback, the way the leaderboard composes the
-      // same two helpers: a picker missing its newest packs is a picker the
-      // student can't find their subject in.
+      // Owned and shared: a pack a study group shared is a pack this screen
+      // offers to write an article about — see lib/study-packs.ts. Paged inside
+      // the count fallback, the way the leaderboard composes the same two
+      // helpers: a picker missing its newest packs is a picker the student
+      // can't find their subject in. `created_at` isn't drawn; it is the order.
       const { rows: packsData, complete: packsComplete, error: packsError } = await readCounted((column) =>
-        fetchAllRows<Pack>(() =>
-          supabase.from("packs").select(`id, title, ${column}`)
-            .eq("user_id", userId).order("created_at", { ascending: false }), "id",
-        )
+        readOwnedAndShared<Pack>(supabase, userId, (scope) => {
+          const q = supabase.from("packs").select(`id, title, created_at, ${column}`);
+          return "ids" in scope ? q.in("id", scope.ids) : q.eq("user_id", scope.userId);
+        })
       );
       // The four fields the mapping below reads. The list this builds is held
       // in memory for the whole visit, so `*` kept every column the table has

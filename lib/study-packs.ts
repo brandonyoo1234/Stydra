@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchAllIn, fetchAllRows } from "@/lib/paged";
+import { fetchAllIn, fetchAllRows, type PagedQuery } from "@/lib/paged";
 import { newestFirst } from "@/lib/pack-shape";
 
 /**
@@ -54,29 +54,87 @@ export type StudyPacks = {
 const COLUMNS = "id, title, created_at, flashcards";
 
 /**
- * @param userId The signed-in student. Both reads are filtered on it, so this
- *   is never the list for somebody else.
+ * The union at the shape `/review`, `/weak-spots`, the dashboard and home want:
+ * a title, a date and the cards themselves, because those screens open cards.
  *
- * Paged throughout, like every other read on those screens: PostgREST caps a
- * select at 1000 rows and says nothing, and a truncated pack list is a shorter
- * session that looks exactly like being caught up.
- *
- * Sorted newest-first here rather than asked for in the query. That order is
- * not cosmetic on `/review` — it decides which never-seen cards a session
- * introduces — and it cannot be asked for across two reads: `fetchAllIn` pages
- * each chunk by `id`, which is the key that makes a page boundary safe rather
- * than a display order, so rows arrive chunk by chunk and an `.order()` inside
- * the callback would sort within a chunk and leave the seams unsorted.
+ * @param userId The signed-in student. Every read is filtered on it, so this is
+ *   never the list for somebody else.
  */
 export async function readStudyPacks(
   db: SupabaseClient,
   userId: string,
 ): Promise<StudyPacks> {
+  return readOwnedAndShared<StudyPack>(db, userId, (scope) => {
+    const q = db.from("packs").select(COLUMNS);
+    return "ids" in scope ? q.in("id", scope.ids) : q.eq("user_id", scope.userId);
+  });
+}
+
+/**
+ * Which packs one read is for: this student's own, or a named set of shared ones.
+ *
+ * The caller builds the query because the columns are theirs. supabase-js types
+ * a read from the *text* of its select — a `string` passed in and interpolated
+ * would parse to a `ParserError` and untype the whole thing, which is the same
+ * reason `CountColumn` in lib/pack-counts.ts is a union of two literals and not
+ * a `string`. So the select stays written out at the call site, where it is a
+ * literal, and only the filter comes from here.
+ */
+export type PackScope = { userId: string } | { ids: number[] };
+
+/** What `readOwnedAndShared` answers with. `StudyPacks` is this at one row shape. */
+export type OwnedAndShared<T> = {
+  rows: T[];
+  sharedIds: Set<number>;
+  complete: boolean;
+  error: unknown;
+};
+
+/**
+ * The same union, for the screens that offer to *do* something with a pack.
+ *
+ * Six screens picked a pack out of `packs` filtered by `.eq("user_id", …)`, and
+ * a pack somebody shared with a student is not in that list: it could not be
+ * quizzed, dived into, turned into a podcast, or asked about — the tutor was
+ * given the student's own library and nothing else, so it answered questions
+ * about a study group's material as if it had never seen it. The invite screen
+ * sells exactly those four things (`growth.invite.perkQuiz` and its
+ * neighbours), so this was a promise made on the way in and refused afterwards.
+ *
+ * Not every list of packs belongs here, and `/knowledge` is the one that
+ * doesn't: its cards are the stat block a level is computed from, and XP in
+ * this app is the size of the library you *built* — the leaderboard computes it
+ * over `packs.user_id`, and the dashboard and home screen filter `sharedIds`
+ * back out before counting. Joining a big pack is not levelling up.
+ *
+ * `sharedIds` rides along for callers that draw the two differently. These
+ * pickers don't: nothing on them writes to a pack, so a shared pack behaves
+ * exactly like an owned one once it is on the list.
+ *
+ * Paged throughout, like every other read on these screens: PostgREST caps a
+ * select at 1000 rows and says nothing, and a pack past the cut-off is a pack
+ * the student cannot find their subject in.
+ *
+ * Sorted newest-first here rather than asked for in the query. Every one of
+ * these screens used to ask for `.order("created_at", …)` and get it, and the
+ * order cannot be asked for across two reads: `fetchAllIn` pages each chunk by
+ * `id`, which is the key that makes a page boundary safe rather than a display
+ * order, so rows arrive chunk by chunk and an `.order()` inside the callback
+ * would sort within a chunk and leave the seams unsorted. Which is why `T`
+ * carries `created_at`: a caller that doesn't select it has a list in whatever
+ * order the two reads happened to finish in.
+ *
+ * @param userId The signed-in student. The membership read is filtered on it,
+ *   and it is handed back in the scope so the owned read can't be built against
+ *   somebody else's id by accident.
+ */
+export async function readOwnedAndShared<T extends { id: number; created_at: string }>(
+  db: SupabaseClient,
+  userId: string,
+  build: (scope: PackScope) => PagedQuery<T>,
+): Promise<OwnedAndShared<T>> {
   const [ownedRes, membersRes] = await Promise.all([
-    fetchAllRows<StudyPack>(
-      () => db.from("packs").select(COLUMNS).eq("user_id", userId),
-      "id",
-    ),
+    fetchAllRows<T>(() => build({ userId }), "id"),
     fetchAllRows<{ pack_id: number }>(
       () => db.from("pack_members").select("pack_id").eq("user_id", userId),
       "id",
@@ -94,12 +152,8 @@ export async function readStudyPacks(
     .filter((id) => !owned.has(id));
 
   const sharedRes = sharedIds.length
-    ? await fetchAllIn<StudyPack, number>(
-        sharedIds,
-        (chunk) => db.from("packs").select(COLUMNS).in("id", chunk),
-        "id",
-      )
-    : { rows: [] as StudyPack[], complete: true, error: null };
+    ? await fetchAllIn<T, number>(sharedIds, (chunk) => build({ ids: chunk }), "id")
+    : { rows: [] as T[], complete: true, error: null };
 
   return {
     rows: [...ownedRes.rows, ...sharedRes.rows].sort(newestFirst),

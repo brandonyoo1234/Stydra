@@ -53,7 +53,11 @@ const loadPacks = (() => {
 test("the packs read looks at its error", () => {
   // The defect in one line. Destructuring only `data` is how it went unnoticed:
   // nothing throws, nothing logs, and the screen renders its empty state.
-  assert.match(loadPacks, /const \{ rows, complete, error \} = await fetchAllRows<[^\n]*\(\) =>\s*\n?\s*supabase\.from\("packs"\)/);
+  assert.match(
+    loadPacks,
+    /const \{ rows, complete, error \} = await readOwnedAndShared<[\s\S]*?supabase\.from\("packs"\)/,
+    "the read that feeds the tutor is back to a bare query it doesn't check",
+  );
   assert.match(loadPacks, /if \(error \|\| !complete\)/,
     "the error must change what happens next, and so must a page that never finished");
 });

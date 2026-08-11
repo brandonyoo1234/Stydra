@@ -575,20 +575,17 @@ test("every paged read in the app pages on a primary key", () => {
     "app/dashboard/page.tsx: fetchAllRows",
     "app/dashboard/page.tsx: fetchAllRows",
     "app/dashboard/page.tsx: fetchAllRows",
-    "app/deepdive/page.tsx: fetchAllRows",
+    // One, not two: the pack picker's read went to lib/study-packs.ts with the
+    // four others below, and this is the list of dives it already had.
     "app/deepdive/page.tsx: fetchAllRows",
     "app/knowledge/page.tsx: fetchAllRows",
-    "app/loading-wrapper.tsx: fetchAllRows",
-    "app/podcast/page.tsx: fetchAllRows",
     "app/profile/page.tsx: fetchAllIn",
     "app/profile/page.tsx: fetchAllRows",
     "app/profile/page.tsx: fetchAllRows",
     "app/profile/page.tsx: fetchAllRows",
-    "app/quiz/page.tsx: fetchAllRows",
     "app/review/page.tsx: fetchAllRows",
     "app/signed-in-home.tsx: fetchAllRows",
     "app/signed-in-home.tsx: fetchAllRows",
-    "app/voice-tutor/page.tsx: fetchAllRows",
     "app/weak-spots/page.tsx: fetchAllRows",
     "lib/account-export.ts: fetchAllRows",
     "lib/friendship.ts: fetchAllRows",
@@ -597,14 +594,17 @@ test("every paged read in the app pages on a primary key", () => {
     // `fetchAllIn` paging each chunk with the key its caller named.
     "lib/paged.ts: fetchAllRows",
     "lib/streak.ts: fetchAllRows",
-    // The pack list four screens study from, which each of them used to build
+    // The pack list every screen studies from, which each of them used to build
     // for itself: owned packs, the memberships, and the joined packs those name.
     // /review, /weak-spots, the home screen and the dashboard each lost a `packs`
     // read to this, and the dashboard its membership read and its `fetchAllIn`
-    // as well. Six call sites became three, and none of them is on a screen —
-    // which is the point, because the reason they were consolidated is that four
-    // hand-written copies of a join is four chances for one of them to be
-    // narrower than the progress rows it gets joined to. See lib/study-packs.ts.
+    // as well; then the five pickers — /quiz, /deepdive, /podcast, /voice-tutor
+    // and the tutor context in the shell — lost theirs, which is the read that
+    // used to be owner-only and is why a shared pack could not be quizzed.
+    // Eleven call sites became three, and none of them is on a screen — which is
+    // the point, because the reason they were consolidated is that a hand-written
+    // copy of a join is a chance for one of them to be narrower than the rows it
+    // gets joined to, and every one of them was. See lib/study-packs.ts.
     "lib/study-packs.ts: fetchAllIn",
     "lib/study-packs.ts: fetchAllRows",
     "lib/study-packs.ts: fetchAllRows",
@@ -687,11 +687,22 @@ function inFilters(files: Iterable<[string, string]>): [string, string, string][
   return found;
 }
 
-/** The id lists a request can't be shown to survive: not a chunk, not a literal. */
+/**
+ * The id lists a request can't be shown to survive: not a chunk, not a literal.
+ *
+ * `scope.ids` is the third spelling of a chunk and the only one that isn't
+ * obvious from the line it appears on. It is the `ids` branch of `PackScope`,
+ * and the one thing in the tree that builds that branch is `readOwnedAndShared`,
+ * from the chunk `fetchAllIn` hands it — the callers below receive it, they
+ * never assemble it. That producer is pinned in tests/shared-pickers.test.ts,
+ * which is what keeps this exemption honest: an exemption whose bound is
+ * argued for in a comment is how the last one got here, and its bound was over
+ * the limit.
+ */
 function unboundedIdFilters(files: Iterable<[string, string]>): string[] {
   return inFilters(files)
     .filter(([, column, list]) =>
-      ID_COLUMNS.includes(column) && list !== "chunk" && !list.startsWith("["))
+      ID_COLUMNS.includes(column) && list !== "chunk" && list !== "scope.ids" && !list.startsWith("["))
     .map(([file, column, list]) => `${file}: .in(${column}, ${list})`);
 }
 
@@ -706,8 +717,16 @@ test("no read names an unbounded list of user ids in its URL", () => {
   assert.deepEqual([...new Set(found.map(([file]) => file))].sort(), [
     "app/api/cron/reminders/route.ts",
     "app/api/leaderboard/route.ts",
+    // The five pickers, each naming the ids of the packs shared with the
+    // student — a list they are handed one chunk at a time and never build.
+    // See lib/study-packs.ts and the note above `unboundedIdFilters`.
+    "app/deepdive/page.tsx",
     "app/friends/page.tsx",
+    "app/loading-wrapper.tsx",
+    "app/podcast/page.tsx",
     "app/profile/page.tsx",
+    "app/quiz/page.tsx",
+    "app/voice-tutor/page.tsx",
     "lib/pack-delete.ts",
     "lib/profile.ts",
     // The dashboard's, moved: the joined-pack read now lives in
@@ -819,10 +838,19 @@ test("neither shared-pack read hands its own ids to one request", () => {
   // of shared packs going missing rather than one, and the helper takes its
   // client as a parameter, which is the only reason the spelling below allows
   // a name other than `supabase`.
-  for (const rel of ["lib/study-packs.ts", "app/profile/page.tsx"]) {
+  // `lib/study-packs.ts` names its ids one layer further out than /profile does:
+  // the select belongs to the caller — six screens want six different column
+  // lists off the same union — so what it hands the builder is the chunk, and
+  // the `.in("id", …)` is written on the other side of that callback. Which
+  // means the callers have to use the chunk they are given rather than close
+  // over the whole list, and that is what tests/shared-pickers.test.ts checks.
+  for (const [rel, chunked] of [
+    ["lib/study-packs.ts", /\(chunk\) => build\(\{ ids: chunk \}\)/],
+    ["app/profile/page.tsx", /\.in\("id", chunk\)/],
+  ] as const) {
     const code = withoutComments(src(rel));
     assert.match(code, /fetchAllIn</, `${rel}: the shared-pack read is one request again`);
-    assert.match(code, /\.in\("id", chunk\)/, `${rel}: names its ids outside a chunk`);
+    assert.match(code, chunked, `${rel}: names its ids outside a chunk`);
     // And the list is as long as the membership read allows, which is now every
     // row rather than the first thousand — so the chunking above is what bounds
     // the URL, and nothing else is pretending to.

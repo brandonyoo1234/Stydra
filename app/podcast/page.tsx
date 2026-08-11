@@ -22,7 +22,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { readPackNotes } from "@/lib/pack-content";
-import { fetchAllRows } from "@/lib/paged";
+import { readOwnedAndShared } from "@/lib/study-packs";
 import { PLAN_PODCAST_QUOTA } from "@/lib/plan";
 import { countThisMonth } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
@@ -47,7 +47,7 @@ const RECAP_QUOTA = PLAN_PODCAST_QUOTA.max;
  * screen was reading them for every pack in the account to render a list of
  * titles. They arrive for the one pack that gets picked; see lib/pack-content.ts.
  */
-type Pack = { id: number; title: string } & CountedPack;
+type Pack = { id: number; title: string; created_at: string } & CountedPack;
 
 export default function PodcastPage() {
   const leaveSignal = useLeaveSignal();
@@ -182,17 +182,17 @@ export default function PodcastPage() {
       // column where the database has one — see lib/pack-counts.ts — so the
       // widest read in the app is now one of the narrowest.
       const userId = userData.user.id;
+      // Owned and shared, because a pack a study group shared is one of the
+      // things a student would want on the walk home — see lib/study-packs.ts.
       // Paged inside the count fallback: PostgREST caps a select at 1000 rows
       // without saying so, and a pack that isn't on this list can't be turned
-      // into an episode.
+      // into an episode. `created_at` isn't drawn; it is the order the list
+      // arrives in.
       const { rows, complete, error: packsError } = await readCounted((column) =>
-        fetchAllRows<Pack>(() =>
-          supabase
-            .from("packs")
-            .select(`id, title, ${column}`)
-            .eq("user_id", userId)
-            .order("created_at", { ascending: false }), "id",
-        )
+        readOwnedAndShared<Pack>(supabase, userId, (scope) => {
+          const q = supabase.from("packs").select(`id, title, created_at, ${column}`);
+          return "ids" in scope ? q.in("id", scope.ids) : q.eq("user_id", scope.userId);
+        })
       );
       if (!alive) return;
       if (packsError || !complete) {
