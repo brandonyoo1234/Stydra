@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { signOutOfThisDevice } from "@/lib/sign-out";
 import { readProfile, saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
@@ -622,7 +623,7 @@ export default function ProfilePage() {
             )}
 
             <div className="mt-6 text-center">
-              <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }}
+              <button onClick={() => void signOutOfThisDevice(supabase)}
                 className="rounded-full px-6 py-2.5 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                 {t("profile.signOut")}

@@ -436,7 +436,7 @@ export default function Home() {
   // it hidden until this component knows which page it's showing.
 
   if (loggedIn && user) {
-    return <SignedInHome userId={user.id} userEmail={user.email} accountCreated={user.createdAt} onSignOut={() => setLoggedIn(false)} />;
+    return <SignedInHome userId={user.id} userEmail={user.email} accountCreated={user.createdAt} />;
   }
 
   // ── Marketing page ───────────────────────────────────────────────

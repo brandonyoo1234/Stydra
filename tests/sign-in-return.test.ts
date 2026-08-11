@@ -136,7 +136,12 @@ test("the sweep actually finds them", () => {
   // Without this the rule passes loudest when it is broken: a scan that matches
   // nothing declares every screen in the app clean.
   const navs = navigations();
-  assert.ok(navs.length >= 27, `only ${navs.length} navigations found — the scan stopped resolving`);
+  // 27 when this was written, 26 since /profile and /settings stopped writing
+  // their own post-sign-out redirect and lib/sign-out.ts started doing it for
+  // all three buttons. A floor is not a count: it is here so a scan that has
+  // stopped resolving can't pass by matching nothing, and moving it down for a
+  // consolidation is the one legitimate reason to touch it.
+  assert.ok(navs.length >= 26, `only ${navs.length} navigations found — the scan stopped resolving`);
   // Nine on the day this was written: the gate, CheckoutLink, /settings,
   // /voice-tutor, /onboarding twice, /claim's four-second fallback, and
   // /invite's two. A floor, so adding a screen only raises it.

@@ -1,6 +1,7 @@
 "use client";
 
 import { loadSupabase } from "@/lib/supabase-lazy";
+import { signOutOfThisDevice } from "@/lib/sign-out";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { S } from "@/lib/theme-tokens";
@@ -70,13 +71,11 @@ export default function SignedInHome({
   userId,
   userEmail,
   accountCreated,
-  onSignOut,
 }: {
   userId: string;
   userEmail: string | null;
   /** When the auth server dates this account. See components/PendingPackBanner.tsx. */
   accountCreated: string | null;
-  onSignOut: () => void;
 }) {
   const { t, locale } = useI18n();
   const [ready, setReady] = useState(false);
@@ -297,7 +296,10 @@ export default function SignedInHome({
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
             <GearSix aria-hidden size={16} />
           </Link>
-          <button onClick={async () => { await (await loadSupabase()).auth.signOut(); onSignOut(); }}
+          {/* Was `signOut()` then `setLoggedIn(false)` in the parent: a state
+              change, so a sign-out the server never confirmed left the session
+              in storage AND the client holding it in memory. See lib/sign-out.ts. */}
+          <button onClick={() => void signOutOfThisDevice(loadSupabase())}
             className="btn-ghost rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.signOut")}</button>
         </div>

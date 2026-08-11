@@ -114,3 +114,44 @@ export function forgetAccount(userId: string | null | undefined): void {
   const mine = SCOPE + userId;
   take((key) => key.endsWith(mine));
 }
+
+/**
+ * How `@supabase/supabase-js` names the session it keeps on the device.
+ *
+ * `createClient` derives the name from the project URL — `sb-<ref>-auth-token`,
+ * built in its constructor from the first label of the hostname — and
+ * `@supabase/auth-js` hangs two more off it: `-code-verifier` while a sign-in
+ * is mid-flight, and `-user` when the user is stored apart from the session.
+ * Hence the prefix match rather than one name: the suffixes are the SDK's
+ * business and it has added to them before.
+ *
+ * Nothing this app writes itself starts with `sb-`; everything it writes is
+ * named in lib/user-scope.ts and lib/notes-draft.ts, and none of them could
+ * match this without also containing "-auth-token".
+ */
+const SUPABASE_SESSION = /^sb-.+-auth-token/;
+
+/**
+ * Take the Supabase session off this device.
+ *
+ * The last resort behind the Sign out button, for when the server never
+ * confirms it. `supabase.auth.signOut()` asks the server to revoke the refresh
+ * token *first* and only clears local storage once that answers; on a network
+ * failure it returns the error and returns early, so the session it was asked
+ * to end is still on the disk. Every caller then navigated away as if it had
+ * worked. On the shared school computer this file keeps being written for, that
+ * is a student who pressed Sign out, watched the app agree, and walked away
+ * from a machine still holding their account.
+ *
+ * Only reached after that request has already failed, which is why it is safe
+ * to be this blunt: there is no signed-in state left worth protecting, and a
+ * key removed from a student who turns out to still be signed in costs them a
+ * sign-in, where the other mistake costs them the account.
+ *
+ * The server-side token stays alive until it expires — nothing here can revoke
+ * it — so this is the device, not every device. The device is the part the
+ * student was standing in front of.
+ */
+export function forgetSupabaseSession(): void {
+  take((key) => SUPABASE_SESSION.test(key));
+}

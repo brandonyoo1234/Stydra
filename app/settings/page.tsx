@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { signOutOfThisDevice } from "@/lib/sign-out";
 import { readProfile, saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
@@ -469,8 +470,12 @@ export default function SettingsPage() {
       // homework this account photographed — and with the account deleted,
       // nothing will ever read those keys again or take them back.
       forgetAccount(userId);
-      await supabase.auth.signOut();
-      window.location.href = "/";
+      // Leaves for "/" itself, and cannot throw — which matters more here than
+      // anywhere else this is called. The account is already gone by this line,
+      // so a throw from the old `supabase.auth.signOut()` would have landed in
+      // the catch below and told the student their deletion failed, next to a
+      // Delete button for an account that no longer exists.
+      await signOutOfThisDevice(supabase);
     } catch (err) {
       console.error("[settings] the deletion request never got an answer:", err);
       setDeletingAccount(false);
