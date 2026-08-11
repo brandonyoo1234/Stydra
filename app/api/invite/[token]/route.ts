@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
+import { authClient } from "@/lib/auth-api";
+import { isTokenRejected } from "@/lib/supabase-errors";
 import { displayText } from "@/lib/model-json";
 import { cardCount, readCounted, type CountColumn, type CountedPack } from "@/lib/pack-counts";
 import { inviteIsOwners } from "@/lib/pack-invite";
@@ -36,13 +38,39 @@ import { deadlinePassed } from "@/lib/dates";
 const notFound = () => NextResponse.json({ error: "not_found" }, { status: 404 });
 const expired = () => NextResponse.json({ error: "expired" }, { status: 410 });
 
-/** Who is asking, from the bearer token, or null for a signed-out visitor. */
-async function readViewer(req: Request, db: SupabaseClient): Promise<string | null> {
+/**
+ * Who is asking, and whether we actually found out.
+ *
+ * `id` is null for two unrelated reasons and the caller has to be able to tell
+ * them apart. A visitor with no token, or one whose token GoTrue read and
+ * refused, is signed out — that is an answer. A GoTrue we never reached is not:
+ * verifying a token is a network call, and this used to read only `{ data }`,
+ * so a dropped connection came back as "signed out" with nothing to say it was
+ * a guess. `outage` is that distinction, and the two verbs below want opposite
+ * things from it.
+ *
+ * Through `authClient()` rather than the service-role client this used to be
+ * handed. Checking a token needs no privilege beyond the publishable key, the
+ * cached client is one per warm function instead of one per request, and this
+ * is then the same `getUser` call the other thirty-eight routes make.
+ */
+type Viewer = { id: string | null; outage: boolean };
+
+async function readViewer(req: Request): Promise<Viewer> {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!token) return null;
-  const { data } = await db.auth.getUser(token);
-  return data?.user?.id ?? null;
+  if (!token) return { id: null, outage: false };
+
+  const { data, error } = await authClient().auth.getUser(token);
+  if (error && !isTokenRejected(error)) {
+    console.error("[invite] couldn't verify the token:", error.name, error.status, error.message);
+    return { id: null, outage: true };
+  }
+  return { id: data?.user?.id ?? null, outage: false };
 }
+
+/** "We couldn't find out", for the verb that can't proceed without knowing. */
+const unavailable = () =>
+  NextResponse.json({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
 
 /**
  * The pack columns each verb needs, and nothing past them.
@@ -165,19 +193,27 @@ export async function GET(
   const invite = await loadInvite(db, token, "render");
   if (invite.failure) return invite.failure;
 
-  const viewer = await readViewer(req, db);
-  const isOwner = viewer !== null && invite.pack.user_id === viewer;
+  // An outage is deliberately not fatal here, which is the opposite of what
+  // POST does with it. Both flags below only choose which button the invitation
+  // shows, and the invitation itself — a title and a card count — is the same
+  // for anyone holding the link. Answering 503 would blank the page instead:
+  // lib/invite-join.ts turns a 5xx load into the whole screen becoming an error
+  // message, on the one screen whose entire job is a single press, for a blip
+  // that costs the visitor nothing here. Pressing Join is where not knowing
+  // starts to matter, and that is the request that refuses to guess.
+  const viewer = await readViewer(req);
+  const isOwner = viewer.id !== null && invite.pack.user_id === viewer.id;
 
   // A list read, not .single(): PostgREST answers .single() with an error for
   // "no rows" AND for "more than one row", so a duplicated membership read as
   // "not a member" and put the Join button back in front of someone already in.
   let alreadyMember = false;
-  if (viewer && !isOwner) {
+  if (viewer.id && !isOwner) {
     const { data: existing } = await db
       .from("pack_members")
       .select("id")
       .eq("pack_id", invite.packId)
-      .eq("user_id", viewer);
+      .eq("user_id", viewer.id);
     alreadyMember = (existing?.length ?? 0) > 0;
   }
 
@@ -206,19 +242,27 @@ export async function POST(
   const invite = await loadInvite(db, token, "join");
   if (invite.failure) return invite.failure;
 
-  const viewer = await readViewer(req, db);
-  if (!viewer) {
+  const viewer = await readViewer(req);
+  // Not 401. The page reads 401 as "the session expired between load and click"
+  // and pushes straight to /auth — so an auth server having a bad minute took a
+  // signed-in student who had just pressed Join on a friend's invite, off the
+  // invitation, and put a sign-in form in front of them for the account they
+  // were already signed in to. 503 is the retryable one: lib/invite-join.ts
+  // keeps the invitation on screen and puts the message under the button, which
+  // is still there to press.
+  if (viewer.outage) return unavailable();
+  if (!viewer.id) {
     return NextResponse.json({ error: "auth_required" }, { status: 401 });
   }
 
   // Joining your own pack is a no-op, not a failure.
-  if (invite.pack.user_id === viewer) {
+  if (invite.pack.user_id === viewer.id) {
     return NextResponse.json({ packId: invite.packId });
   }
 
   const { error } = await db
     .from("pack_members")
-    .insert({ pack_id: invite.packId, user_id: viewer, invited_by: null });
+    .insert({ pack_id: invite.packId, user_id: viewer.id, invited_by: null });
 
   // 23505 is the unique violation — they're already a member, which is a
   // success from here. Matching the word "duplicate" in the message meant

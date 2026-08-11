@@ -191,5 +191,10 @@ test("every server-side Supabase client is told there is no session to keep", ()
 test("the browser client is still the only exemption, and still exists", () => {
   const files = new Set(clientCalls(sources()).map((c) => c.rel));
   assert.ok(files.has(BROWSER_CLIENT), "exempting a file with no createClient left in it");
-  assert.ok(files.size >= 5, `only ${files.size} files build a client — did the scan stop matching?`);
+  // 5 when this was written, 4 since app/api/share/[share_id]/route.ts stopped
+  // building an auth client of its own and started verifying through
+  // `authClient()` like everything else. A floor is not a count: it is here so
+  // a scan that has stopped resolving can't pass by matching nothing, and one
+  // fewer hand-rolled client is the one legitimate reason to move it down.
+  assert.ok(files.size >= 4, `only ${files.size} files build a client — did the scan stop matching?`);
 });
