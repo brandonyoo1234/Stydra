@@ -1204,6 +1204,7 @@ const es: Dictionary = {
     membersUnavailable: "No pudimos comprobar quién se ha unido. El acceso de nadie ha cambiado.",
     generating: "Generando...",
     generateInviteLink: "Generar enlace de invitación",
+    inviteUnavailable: "No pudimos comprobar si ya hay un enlace abierto. Generar uno lo reemplaza de todos modos.",
     copyLink: "Copiar enlace",
     newLink: "Nuevo enlace",
     revokeInvite: "Cancelar este enlace",

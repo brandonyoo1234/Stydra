@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { deadlinePassed } from "@/lib/dates";
 
 /**
  * One live invite link per pack, and a way to take it back.
@@ -70,6 +71,57 @@ export async function revokeInvites(
     return { ok: true, removed: data?.length ?? 0 };
   } catch {
     return { ok: false, removed: 0 };
+  }
+}
+
+/**
+ * The link this owner already has open on this pack.
+ *
+ * The panel never asked. `inviteUrl` started null and only ever got a value
+ * from the button that mints one, so an owner who generated a link on Monday
+ * came back on Tuesday to a panel offering to generate one — while the Monday
+ * link went on working for seven days. Both controls that close that door,
+ * **Cancel this link** and the line saying when it expires, are drawn beside
+ * the link and nowhere else, so the only route to revoking a link somebody
+ * regretted was to press **Generate** first and hand out a fresh working one on
+ * the way to cancelling it.
+ *
+ * @returns `ok` false when the read failed. `token` null then, and null also
+ *   when the read landed and there is genuinely nothing open — the panel has to
+ *   tell those apart, because only one of them means "no link exists".
+ *
+ * An expired row is not a link. It sits in the table until something revokes
+ * it, and `app/api/invite/[token]/route.ts` refuses it, so printing it would
+ * hand the owner a URL to copy and send that 404s for whoever clicks it.
+ * `deadlinePassed` treats an unreadable `expires_at` as passed, which is the
+ * safe direction here too: the worst case is a panel offering to generate a
+ * link that already exists, and generating replaces it.
+ *
+ * Newest expiry first, so that if the table ever does hold two live rows for
+ * one person — the shape `replaceInvite` exists to prevent — the one shown is
+ * the one that outlives the other. Revoking takes both either way.
+ */
+export async function readInvite(
+  db: SupabaseClient,
+  packId: number,
+  userId: string,
+  now: number = Date.now(),
+): Promise<{ ok: boolean; token: string | null }> {
+  try {
+    const { data, error } = await db
+      .from("pack_invites")
+      .select("token, expires_at")
+      .eq("pack_id", packId)
+      .eq("created_by", userId)
+      .order("expires_at", { ascending: false });
+    if (error) return { ok: false, token: null };
+    for (const row of (data ?? []) as { token?: unknown; expires_at?: unknown }[]) {
+      if (deadlinePassed(row.expires_at, now)) continue;
+      if (typeof row.token === "string" && row.token) return { ok: true, token: row.token };
+    }
+    return { ok: true, token: null };
+  } catch {
+    return { ok: false, token: null };
   }
 }
 

@@ -463,10 +463,10 @@ test("a member read that failed on the way in is recorded, not swallowed", () =>
   // first visit, when there is no earlier list to fall back on and nothing has
   // ever set the flag — miss it here and the panel spends the whole visit
   // saying the pack is empty, which is the bug.
-  const at = PAGE.indexOf("const list = await fetchMembers(packId,");
+  const at = PAGE.indexOf("fetchMembers(packId,");
   assert.ok(at > 0, "the screen no longer reads the member list when it loads");
   assert.match(
-    PAGE.slice(at, at + 500), /setMembersFailed\(list === null\)/,
+    PAGE.slice(at, at + 900), /setMembersFailed\(list === null\)/,
     "a dropped member list leaves no trace, so the panel can't say so or retry",
   );
 });

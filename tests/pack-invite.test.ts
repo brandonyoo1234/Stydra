@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PostgrestError } from "@supabase/supabase-js";
-import { inviteIsOwners, replaceInvite, revokeInvites } from "../lib/pack-invite";
+import { inviteIsOwners, readInvite, replaceInvite, revokeInvites } from "../lib/pack-invite";
 import { fakeWriteClient } from "./fake-write-client";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
@@ -363,6 +363,194 @@ test("the database won't accept an invite to a pack you don't own", () => {
     assert.match(
       policy, /packs\.user_id = auth\.uid\(\)/,
       `db/${file}: the pack the invite opens doesn't have to be yours`,
+    );
+  }
+});
+
+// ── the link the owner already has ────────────────────────────────────
+
+/**
+ * A read-only stand-in for the invites table, answering one `select()` with
+ * one canned result and recording what the statement was aimed at.
+ */
+function fakeInviteReader(answer: { data?: unknown; error?: PostgrestError | null }) {
+  const asked: { table: string; columns: string; filters: [string, unknown][]; order: unknown[] } = {
+    table: "", columns: "", filters: [], order: [],
+  };
+  const settled = { data: answer.data ?? null, error: answer.error ?? null };
+  const client = {
+    from(table: string) {
+      asked.table = table;
+      return {
+        select(columns: string) {
+          asked.columns = columns;
+          const chain = {
+            eq(col: string, val: unknown) { asked.filters.push([col, val]); return chain; },
+            order(...args: unknown[]) { asked.order = args; return chain; },
+            then: (res: (v: unknown) => unknown) => Promise.resolve(settled).then(res),
+          };
+          return chain;
+        },
+      };
+    },
+  } as never;
+  return { client, asked };
+}
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const NOW = Date.parse("2026-08-11T00:00:00Z");
+
+test("the link an owner opened yesterday is the link the panel shows", async () => {
+  // The whole bug: `inviteUrl` started null and only the Generate button ever
+  // filled it in, so a link that was still letting people into the pack was
+  // invisible from the one screen that could close it.
+  const { client } = fakeInviteReader({
+    data: [{ token: "tok-live", expires_at: new Date(NOW + WEEK).toISOString() }],
+  });
+  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: "tok-live" });
+});
+
+test("a link that has run out is not a link", async () => {
+  // The row sits in the table until something revokes it, and
+  // app/api/invite/[token]/route.ts refuses it. Printing it hands the owner a
+  // URL to send that 404s for whoever clicks it.
+  const { client } = fakeInviteReader({
+    data: [{ token: "tok-old", expires_at: new Date(NOW - 1000).toISOString() }],
+  });
+  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: null });
+});
+
+test("an expiry nobody can read is not a live link", async () => {
+  for (const expires of [null, undefined, "", "whenever", 17, {}]) {
+    const { client } = fakeInviteReader({ data: [{ token: "tok", expires_at: expires }] });
+    assert.deepEqual(
+      await readInvite(client, 42, "user-1", NOW), { ok: true, token: null },
+      `an unreadable expiry (${JSON.stringify(expires)}) was shown as a working link`,
+    );
+  }
+});
+
+test("a read that failed is not the same as no link open", async () => {
+  // These are the two situations the panel has to tell apart. Both draw no
+  // link, and only one of them means the owner has nothing outstanding — the
+  // other means we couldn't check, over a link that may well still resolve.
+  const failed = await readInvite(fakeInviteReader({ error: denied }).client, 42, "user-1", NOW);
+  const empty = await readInvite(fakeInviteReader({ data: [] }).client, 42, "user-1", NOW);
+  assert.deepEqual(failed, { ok: false, token: null });
+  assert.deepEqual(empty, { ok: true, token: null });
+  assert.notDeepEqual(failed, empty, "a failed read is being reported as an empty table");
+});
+
+test("a read that never reached the database is a failed read", async () => {
+  const thrower = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({ eq: () => ({ order: () => Promise.reject(new Error("offline")) }) }),
+      }),
+    }),
+  } as never;
+  assert.deepEqual(await readInvite(thrower, 42, "user-1", NOW), { ok: false, token: null });
+});
+
+test("the read says which rows it means", async () => {
+  const { client, asked } = fakeInviteReader({ data: [] });
+  await readInvite(client, 42, "user-1", NOW);
+  assert.equal(asked.table, "pack_invites");
+  assert.deepEqual(
+    asked.filters, [["pack_id", 42], ["created_by", "user-1"]],
+    "created_by is the condition the select policy enforces, and pack_id is which door this is",
+  );
+  assert.match(asked.columns, /expires_at/, "it reads the token without checking it still works");
+  assert.deepEqual(
+    asked.order, ["expires_at", { ascending: false }],
+    "two live rows would show whichever one PostgREST happened to return first",
+  );
+});
+
+test("a row with no usable token is skipped, not mistaken for an empty table", async () => {
+  const live = new Date(NOW + WEEK).toISOString();
+  const { client } = fakeInviteReader({
+    data: [{ token: null, expires_at: live }, { token: 7, expires_at: live }, { token: "tok", expires_at: live }],
+  });
+  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: "tok" });
+});
+
+test("an expired row does not hide a live one behind it", async () => {
+  // The rows arrive newest-expiry first, so a dead row can only be in front if
+  // the order was lost — and stopping at the first row would then report "no
+  // link" over a link that works.
+  const { client } = fakeInviteReader({
+    data: [
+      { token: "tok-dead", expires_at: new Date(NOW - 1).toISOString() },
+      { token: "tok-live", expires_at: new Date(NOW + WEEK).toISOString() },
+    ],
+  });
+  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: "tok-live" });
+});
+
+// ── what the panel does with it ───────────────────────────────────────
+
+test("the panel asks for the outstanding link when it opens", () => {
+  const at = PAGE.indexOf("readInvite(supabase");
+  assert.ok(at > 0, "the screen is back to never asking whether a link is already open");
+  const around = PAGE.slice(Math.max(0, at - 1200), at + 600);
+  assert.match(around, /if \(mine\)/, "the read runs for somebody who isn't the owner");
+  assert.match(
+    around, /setInviteUrl\(`\$\{window\.location\.origin\}\/invite\/\$\{invite\.token\}`\)/,
+    "the link it found never reaches the screen",
+  );
+  assert.match(
+    around, /if \(invite\.token\)/,
+    "an absent token is being written to the panel as a URL ending in null",
+  );
+  assert.match(around, /setInviteFailed\(!invite\.ok\)/, "a failed read is swallowed");
+});
+
+test("the panel says it couldn't check, rather than that there is nothing open", () => {
+  const at = PAGE.indexOf("{!inviteUrl ? (");
+  assert.ok(at > 0, "the invite panel no longer has a branch for having no link");
+  const branch = PAGE.slice(at, at + 1100);
+  assert.match(
+    branch, /\{inviteFailed && \([\s\S]{0,200}?t\("pack\.inviteUnavailable"\)/,
+    "no link on screen is presented as a fact, whether or not the read landed",
+  );
+  assert.match(
+    branch, /t\("pack\.generateInviteLink"\)/,
+    "the button went away with the message — generating replaces whatever is open, " +
+    "so it is still the right thing to press",
+  );
+});
+
+test("once the panel knows what is open it stops saying it couldn't check", () => {
+  // Three paths end with the panel certain again: a link it just minted, a
+  // replace whose revoke half went through, and a cancel. Leaving the warning
+  // up after any of them tells the owner we can't see a link they are looking
+  // at, or one they just closed.
+  for (const [name, needle] of [
+    ["generateInviteLink", "async function generateInviteLink"],
+    ["revokeInviteLink", "async function revokeInviteLink"],
+  ] as const) {
+    const at = PAGE.indexOf(needle);
+    assert.ok(at > 0, `${name} is gone`);
+    const fn = PAGE.slice(at, at + 1400);
+    assert.match(fn, /setInviteFailed\(false\)/, `${name} leaves the warning up over a known panel`);
+  }
+  const gen = PAGE.slice(PAGE.indexOf("async function generateInviteLink"), PAGE.indexOf("async function revokeInviteLink"));
+  assert.equal(
+    gen.split("setInviteFailed(false)").length - 1, 2,
+    'both settled outcomes of a replace clear it: the new link, and the "gone" branch where the ' +
+    "revoke succeeded and there is now genuinely nothing open",
+  );
+});
+
+test("every locale can say that it couldn't check", async () => {
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    const s = translate(locale, "pack.inviteUnavailable");
+    assert.notEqual(s, "pack.inviteUnavailable", `${locale} has no inviteUnavailable`);
+    assert.notEqual(
+      s, translate(locale, "pack.inviteFailed"),
+      `${locale} reuses the message for a link that failed to generate`,
     );
   }
 });

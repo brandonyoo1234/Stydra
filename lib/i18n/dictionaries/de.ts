@@ -1210,6 +1210,7 @@ const de: Dictionary = {
     membersUnavailable: "Konnten nicht prüfen, wer beigetreten ist. Am Zugriff hat sich nichts geändert.",
     generating: "Wird erstellt...",
     generateInviteLink: "Einladungslink erstellen",
+    inviteUnavailable: "Konnten nicht prüfen, ob schon ein Link offen ist. Ein neuer ersetzt ihn in jedem Fall.",
     copyLink: "Link kopieren",
     newLink: "Neuer Link",
     revokeInvite: "Diesen Link deaktivieren",

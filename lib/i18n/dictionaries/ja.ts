@@ -1176,6 +1176,7 @@ const ja: Dictionary = {
     membersUnavailable: "参加者を確認できませんでした。誰のアクセス権も変わっていません。",
     generating: "生成中...",
     generateInviteLink: "招待リンクを作成",
+    inviteUnavailable: "有効なリンクがすでにあるか確認できませんでした。新しく作れば、いずれにせよ置き換わります。",
     copyLink: "リンクをコピー",
     newLink: "新しいリンク",
     revokeInvite: "このリンクを無効にする",

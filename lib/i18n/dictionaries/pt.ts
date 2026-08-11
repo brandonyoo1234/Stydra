@@ -1204,6 +1204,7 @@ const pt: Dictionary = {
     membersUnavailable: "Não foi possível verificar quem entrou. O acesso de ninguém mudou.",
     generating: "Gerando...",
     generateInviteLink: "Gerar link de convite",
+    inviteUnavailable: "Não foi possível verificar se já existe um link aberto. Gerar um substitui o anterior de qualquer forma.",
     copyLink: "Copiar link",
     newLink: "Novo link",
     revokeInvite: "Cancelar este link",

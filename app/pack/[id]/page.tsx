@@ -28,7 +28,7 @@ import { userMessage } from "@/lib/user-error";
 import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
 import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export";
-import { replaceInvite, revokeInvites } from "@/lib/pack-invite";
+import { readInvite, replaceInvite, revokeInvites } from "@/lib/pack-invite";
 import { membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
@@ -803,6 +803,10 @@ function PackScreen({ id }: { id: string }) {
   const [confirmDeletePack, setConfirmDeletePack] = useState(false);
   const [deletingPack, setDeletingPack] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  // Whether we could even look. No link on screen means "there isn't one" only
+  // when the read landed; otherwise the panel says it couldn't check, rather
+  // than offering to generate a link over the top of one that still works.
+  const [inviteFailed, setInviteFailed] = useState(false);
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteCopied, setInviteCopied] = useState<CopyState>("idle");
   const [revoking, setRevoking] = useState(false);
@@ -848,6 +852,10 @@ function PackScreen({ id }: { id: string }) {
     let alive = true;
     async function loadPack() {
       let mine = false;
+      // The signed-in id, for the two reads the invite panel makes after the
+      // screen is up. `userId` state is set below and is still null in this
+      // closure — the render that would give it a value hasn't happened yet.
+      let me = "";
       // Dev-only design preview: /pack/1?mock renders the sample pack with no
       // session and no database, so the study and recall overlays — the screens
       // that need a signed-in account and a pack to reach at all — can be
@@ -994,15 +1002,23 @@ function PackScreen({ id }: { id: string }) {
           setPlanDay({ day: saved.day, total: saved.total });
         }
 
+        me = userData.user.id;
         mine = data?.user_id === userData.user.id;
         setIsOwner(mine);
       }
 
       setLoading(false);
-      // After the screen is up, not before it: the member list is what the
-      // invite panel is built on, and nothing above the fold waits on it.
+      // After the screen is up, not before it: the invite panel is built on
+      // these two, and nothing above the fold waits on either.
       if (mine) {
-        const list = await fetchMembers(packId, leaveSignal());
+        const [list, invite] = await Promise.all([
+          fetchMembers(packId, leaveSignal()),
+          // The link this owner already has open. Without it the panel offers
+          // to generate one over the top of a link that is still working, and
+          // the button that cancels a link is drawn beside a link — so the only
+          // way to close a door was to open a second one first. See readInvite.
+          readInvite(supabase, packId, me),
+        ]);
         if (!alive) return;
         if (list) setMembers(list);
         // Not a silent nothing: the panel has a retry button behind this flag,
@@ -1010,6 +1026,8 @@ function PackScreen({ id }: { id: string }) {
         // dropped, and without one the owner's only route to removing somebody
         // is gone until they think to press refresh.
         setMembersFailed(list === null);
+        if (invite.token) setInviteUrl(`${window.location.origin}/invite/${invite.token}`);
+        setInviteFailed(!invite.ok);
       }
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
@@ -1265,8 +1283,12 @@ function PackScreen({ id }: { id: string }) {
       const result = await replaceInvite(supabase, pack.id, userId);
       // No token means no invite. Without the else the button just stopped
       // spinning and produced nothing, which reads as a dead button.
+      // Either way the panel now knows what is open, so it stops saying it
+      // couldn't check: a link it just made, or none, because the revoke half
+      // of the replace went through.
       if (result.ok) {
         setInviteUrl(`${window.location.origin}/invite/${result.token}`);
+        setInviteFailed(false);
       } else if (result.previous === "gone") {
         // The old row was deleted and the new one never arrived. The token
         // still printed above this message stopped resolving a moment ago, so
@@ -1274,6 +1296,7 @@ function PackScreen({ id }: { id: string }) {
         // and hears about it from the classmate it 404s for.
         setInviteUrl(null);
         setInviteCopied("idle");
+        setInviteFailed(false);
         setWriteError(t("pack.inviteReplaceFailed"));
       } else {
         setWriteError(t("pack.inviteFailed"));
@@ -1304,6 +1327,7 @@ function PackScreen({ id }: { id: string }) {
       }
       setInviteUrl(null);
       setInviteCopied("idle");
+      setInviteFailed(false);
     } finally {
       setRevoking(false);
     }
@@ -1772,11 +1796,21 @@ function PackScreen({ id }: { id: string }) {
                 )}
 
                 {!inviteUrl ? (
-                  <button onClick={generateInviteLink} disabled={inviteLoading}
-                    className="w-full rounded-xl py-2.5 text-sm font-medium transition disabled:opacity-50"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {inviteLoading ? t("pack.generating") : t("pack.generateInviteLink")}
-                  </button>
+                  <>
+                    {/* No link on screen is a claim that there isn't one, and
+                        it is only true when the read landed. The button stays:
+                        generating replaces whatever is outstanding, so it is
+                        still the right thing to press — it just isn't the same
+                        sentence as "you have nothing shared". */}
+                    {inviteFailed && (
+                      <p className="text-xs" style={{ color: S.muted }}>{t("pack.inviteUnavailable")}</p>
+                    )}
+                    <button onClick={generateInviteLink} disabled={inviteLoading}
+                      className="w-full rounded-xl py-2.5 text-sm font-medium transition disabled:opacity-50"
+                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                      {inviteLoading ? t("pack.generating") : t("pack.generateInviteLink")}
+                    </button>
+                  </>
                 ) : (
                   <div className="space-y-2">
                     <div className="rounded-xl px-3 py-2.5 text-sm break-all" style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}>

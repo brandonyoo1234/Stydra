@@ -1374,6 +1374,7 @@ const en = {
     membersUnavailable: "Couldn’t check who has joined. Nobody’s access has changed.",
     generating: "Generating...",
     generateInviteLink: "Generate invite link",
+    inviteUnavailable: "Couldn’t check whether a link is already open. Generating one replaces it either way.",
     copyLink: "Copy link",
     newLink: "New link",
     revokeInvite: "Cancel this link",
