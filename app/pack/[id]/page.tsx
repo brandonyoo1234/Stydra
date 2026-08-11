@@ -32,6 +32,7 @@ import { readInvite, replaceInvite, revokeInvites } from "@/lib/pack-invite";
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
 import { membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
+import { NOTHING_RATED, deckProgress, deckTally, rateInDeck, type RatedCards } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { copyText, type CopyState } from "@/lib/clipboard";
@@ -164,8 +165,10 @@ function StudyMode({
 
   const [current, setCurrent] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [completed, setCompleted] = useState<Set<number>>(new Set());
-  const [tally, setTally] = useState({ easy: 0, medium: 0, hard: 0 });
+  // One record of what this session has rated. The bar, the count in the
+  // header, the three numbers on the summary and the end of the session are
+  // all counted off it — see lib/study-deck.ts for what they used to say.
+  const [rated, setRated] = useState<RatedCards>(NOTHING_RATED);
 
   const total = flashcards.length;
 
@@ -184,8 +187,7 @@ function StudyMode({
       const filtered = prev.filter((p) => p.card_index !== current);
       return [...filtered, { card_index: current, ease, review_count: 1 }];
     });
-    setTally((t) => ({ ...t, [ease]: t[ease] + 1 }));
-    setCompleted((prev) => new Set(prev).add(current));
+    setRated((prev) => rateInDeck(prev, current, ease));
     setFlipped(false);
     if (current < total - 1) setCurrent((c) => c + 1);
   }, [current, total, onRate]);
@@ -210,8 +212,7 @@ function StudyMode({
   function restart() {
     setCurrent(0);
     setFlipped(false);
-    setCompleted(new Set());
-    setTally({ easy: 0, medium: 0, hard: 0 });
+    setRated(NOTHING_RATED);
   }
 
   const card = flashcards[current];
@@ -219,7 +220,9 @@ function StudyMode({
   if (!card) return null;
   const progress = sessionProgress.find((p) => p.card_index === current);
   const lastRated = progress?.ease ? EASE_STYLE[progress.ease] : null;
-  const allDone = completed.size === total;
+  const deck = deckProgress(rated, total);
+  const tally = deckTally(rated);
+  const allDone = deck.left === 0;
 
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={modeLabel}
@@ -231,12 +234,12 @@ function StudyMode({
           <span className="text-xs font-medium" style={{ color: S.primary }}>{modeLabel}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{current + 1} / {total}</span>
         </div>
-        <span className="text-xs" style={{ color: S.muted }}>{t("pack.rated", { done: completed.size, total })}</span>
+        <span className="text-xs" style={{ color: S.muted }}>{t("pack.rated", { done: deck.done, total })}</span>
       </div>
 
       <div className="h-1 w-full" style={{ background: S.border }}>
         <div className="h-full transition-all duration-300"
-          style={{ width: `${((current + 1) / total) * 100}%`, background: S.primary }} />
+          style={{ width: `${deck.percent}%`, background: S.primary }} />
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 gap-5 sm:gap-6">
