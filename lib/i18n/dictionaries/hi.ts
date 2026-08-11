@@ -1198,6 +1198,7 @@ const hi: Dictionary = {
     inviteBlurb: "यह पैक दोस्तों या सहपाठियों के साथ साझा करें",
     membersStudying: { one: "{count} सदस्य यह पैक पढ़ रहा है", other: "{count} सदस्य यह पैक पढ़ रहे हैं" },
     joinedCount: "{count} जुड़े",
+    membersUnavailable: "कौन-कौन जुड़ा है, यह जाँचा नहीं जा सका। किसी की पहुँच नहीं बदली है।",
     generating: "बन रहा है...",
     generateInviteLink: "आमंत्रण लिंक बनाएँ",
     copyLink: "लिंक कॉपी करें",

@@ -1311,6 +1311,7 @@ const ko: Dictionary = {
     inviteBlurb: "이 팩을 친구나 같은 반 친구와 공유하세요",
     membersStudying: { other: "이 팩으로 공부하는 사람 {count}명" },
     joinedCount: "{count}명 참여",
+    membersUnavailable: "누가 참여했는지 확인하지 못했습니다. 접근 권한은 그대로입니다.",
     generating: "만드는 중...",
     generateInviteLink: "초대 링크 만들기",
     copyLink: "링크 복사",

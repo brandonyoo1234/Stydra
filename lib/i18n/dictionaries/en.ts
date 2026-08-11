@@ -1371,6 +1371,7 @@ const en = {
     inviteBlurb: "Share this pack with friends or classmates",
     membersStudying: { one: "{count} member studying this pack", other: "{count} members studying this pack" },
     joinedCount: "{count} joined",
+    membersUnavailable: "Couldn’t check who has joined. Nobody’s access has changed.",
     generating: "Generating...",
     generateInviteLink: "Generate invite link",
     copyLink: "Copy link",

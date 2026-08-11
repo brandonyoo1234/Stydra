@@ -1173,6 +1173,7 @@ const ja: Dictionary = {
     inviteBlurb: "このパックを友達やクラスメイトと共有しましょう",
     membersStudying: { other: "{count} 人がこのパックで学習中" },
     joinedCount: "{count} 人が参加",
+    membersUnavailable: "参加者を確認できませんでした。誰のアクセス権も変わっていません。",
     generating: "生成中...",
     generateInviteLink: "招待リンクを作成",
     copyLink: "リンクをコピー",

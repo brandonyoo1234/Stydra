@@ -1210,6 +1210,7 @@ const si: Dictionary = {
     inviteBlurb: "මෙම පැකේජය මිතුරන් හෝ පන්ති මිතුරන් සමඟ බෙදාගන්න",
     membersStudying: { one: "සාමාජිකයන් {count}ක් මෙම පැකේජය හදාරයි", other: "සාමාජිකයන් {count}ක් මෙම පැකේජය හදාරයි" },
     joinedCount: "{count}ක් එක්වී ඇත",
+    membersUnavailable: "එක්වී සිටින්නේ කවුරුන්ද යන්න පරීක්ෂා කිරීමට නොහැකි විය. කිසිවෙකුගේ ප්‍රවේශය වෙනස් වී නැත.",
     generating: "සාදමින්...",
     generateInviteLink: "ආරාධනා සබැඳියක් සාදන්න",
     copyLink: "සබැඳිය පිටපත් කරන්න",

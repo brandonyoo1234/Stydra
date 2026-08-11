@@ -22,6 +22,7 @@ import { PostgrestError } from "@supabase/supabase-js";
 import {
   deleteMember,
   mayRemoveMember,
+  membersPanel,
   parseMembers,
   readMembers,
   readPackOwner,
@@ -348,7 +349,10 @@ test("the panel keeps the name on the list when the removal fails", () => {
   assert.ok(at > 0, "there is no way to remove a member");
   const fn = PAGE.slice(at, at + 800);
   const checked = fn.indexOf("if (!result.ok)");
-  const dropped = fn.indexOf("prev.filter");
+  // Not `prev.filter`: `members` is nullable now — a list that never arrived is
+  // not an empty one — so the removal reads `prev?.filter`. What is being
+  // pinned is the order of these two lines, not the punctuation between them.
+  const dropped = fn.indexOf("m.userId !== memberId");
   assert.ok(checked > 0 && dropped > 0, "the button doesn't go through the route");
   assert.ok(
     checked < dropped,
@@ -361,8 +365,11 @@ test("the panel offers a way to remove a member", () => {
   assert.match(PAGE, /void removeMember\(m\.userId\)/, "nothing on the screen calls removeMember");
   // Present in the file is not the same as reachable on the screen: the list
   // has to be drawn when there are members, which is the whole of the fix.
+  // "There are members" is now the server's answer rather than the state's —
+  // `roster` is loading, stale or a list, and only the last two have names in
+  // them to draw. See `membersPanel` in lib/pack-members.ts.
   assert.match(
-    PAGE, /\{members\.length > 0 && \(\s*<>\s*<ul/,
+    PAGE, /\{roster\.state !== "loading" && roster\.members\.length > 0 && \(\s*<>\s*<ul/,
     "the member list is behind a condition that isn't 'there are members'",
   );
   assert.match(PAGE, /t\("pack\.remove"\)/, "the remove button has no label");
@@ -391,5 +398,108 @@ test("leaving waits for the server before sending the student away", () => {
     fn.indexOf("if (!result.ok)") < fn.indexOf("window.location.href"),
     "the page navigates away before knowing the membership went, so a refused " +
     "leave looks exactly like one that worked",
+  );
+});
+
+// ── what the panel may say about who has joined ───────────────────────
+//
+// The list arrives from the route after the screen is up, and it used to land
+// in a `PackMember[]` that started empty. A request that never came back
+// therefore drew the panel for a pack nobody has joined — the pitch to go and
+// share it — and took the list of names, and with it every Remove button, off
+// the screen. On a first load those two situations were indistinguishable, and
+// the one they were confused for is the only place an owner can withdraw a
+// named person's access.
+
+const mira = { userId: "a", username: "mira", joinedAt: "2026-01-01" };
+
+test("a list that hasn't arrived is not a pack nobody joined", () => {
+  const panel = membersPanel(null, false);
+  assert.equal(panel.state, "loading");
+  // Deliberately nothing to count: a zero here would be read as "nobody has
+  // joined" by the next person to touch this file, which is the whole bug.
+  assert.ok(!("members" in panel), "there is a count to misread while loading");
+});
+
+test("a request that didn't land says so rather than emptying the pack", () => {
+  assert.deepEqual(membersPanel(null, true), { state: "stale", members: [] });
+});
+
+test("a failed refresh keeps the names it already had", () => {
+  // A minute out of date beats a blank panel: the owner came here to remove
+  // somebody, and the removal is checked against the server anyway.
+  assert.deepEqual(membersPanel([mira], true), { state: "stale", members: [mira] });
+});
+
+test("a pack the server says is empty is an empty pack", () => {
+  assert.deepEqual(membersPanel([], false), { state: "list", members: [] });
+});
+
+test("a failure outranks the list it failed to replace", () => {
+  // Otherwise the retry button never appears for the one student who has a
+  // stale list and needs it refreshed before removing somebody.
+  assert.equal(membersPanel([mira], true).state, "stale");
+  assert.equal(membersPanel([mira], false).state, "list");
+});
+
+test("the screen's member state starts unknown, not empty", () => {
+  assert.match(
+    PAGE, /useState<PackMember\[\] \| null>\(null\)/,
+    "the list is back to starting empty, which reads as 'nobody has joined'",
+  );
+});
+
+test("nothing on the screen counts the raw state", () => {
+  // `members` is nullable and `roster` is the thing that knows what a zero
+  // means. A `members.length` anywhere is that distinction being skipped.
+  assert.doesNotMatch(
+    PAGE, /(?<!roster\.)members\??\.length/,
+    "a count is being taken from the state instead of from the panel",
+  );
+});
+
+test("a member read that failed on the way in is recorded, not swallowed", () => {
+  // Scoped to the load effect on purpose. This is the request that fails on a
+  // first visit, when there is no earlier list to fall back on and nothing has
+  // ever set the flag — miss it here and the panel spends the whole visit
+  // saying the pack is empty, which is the bug.
+  const at = PAGE.indexOf("const list = await fetchMembers(packId,");
+  assert.ok(at > 0, "the screen no longer reads the member list when it loads");
+  assert.match(
+    PAGE.slice(at, at + 500), /setMembersFailed\(list === null\)/,
+    "a dropped member list leaves no trace, so the panel can't say so or retry",
+  );
+});
+
+test("the pitch to go and share waits for the server to say the pack is empty", () => {
+  const at = PAGE.indexOf('t("pack.inviteBlurb")');
+  assert.ok(at > 0, "the invite panel lost its blurb");
+  assert.match(
+    PAGE.slice(at - 80, at),
+    /roster\.state === "list"\s*\?\s*$/,
+    "the 'share this pack' pitch is drawn from an absence of members again",
+  );
+});
+
+test("a panel that couldn't get the list offers to ask again", () => {
+  assert.match(PAGE, /void retryMembers\(\)/, "nothing on the screen retries the list");
+  const at = PAGE.indexOf("async function retryMembers(");
+  assert.ok(at > 0, "there is no retry");
+  const fn = PAGE.slice(at, at + 600);
+  assert.match(fn, /fetchMembers\(pack\.id/, "the retry doesn't ask for the members again");
+  assert.match(
+    fn, /setMembersFailed\(list === null\)/,
+    "a retry that fails leaves the panel claiming the pack is fine",
+  );
+  assert.match(
+    PAGE, /t\("pack\.membersUnavailable"\)/,
+    "the panel never says the list is the thing that's missing",
+  );
+  // Reachable, not merely present: the button belongs to the state that has
+  // something to retry. Behind `loading` it never appears at all, and behind
+  // `list` it appears when nothing went wrong.
+  assert.match(
+    PAGE, /\{roster\.state === "stale" && \(\s*<div[\s\S]{0,500}?void retryMembers\(\)/,
+    "the retry button isn't drawn in the state that needs it",
   );
 });

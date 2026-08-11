@@ -1201,6 +1201,7 @@ const es: Dictionary = {
     inviteBlurb: "Comparte este mazo con amigos o compañeros de clase",
     membersStudying: { one: "{count} miembro estudiando este mazo", other: "{count} miembros estudiando este mazo" },
     joinedCount: "{count} se han unido",
+    membersUnavailable: "No pudimos comprobar quién se ha unido. El acceso de nadie ha cambiado.",
     generating: "Generando...",
     generateInviteLink: "Generar enlace de invitación",
     copyLink: "Copiar enlace",

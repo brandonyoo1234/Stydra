@@ -1172,6 +1172,7 @@ const zh: Dictionary = {
     inviteBlurb: "把这个卡包分享给朋友或同学",
     membersStudying: { other: "{count} 位成员正在学习这个卡包" },
     joinedCount: "{count} 人已加入",
+    membersUnavailable: "没能查看谁已加入，任何人的访问权限都没有变化。",
     generating: "生成中...",
     generateInviteLink: "生成邀请链接",
     copyLink: "复制链接",

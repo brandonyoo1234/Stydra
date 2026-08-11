@@ -29,7 +29,7 @@ import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
 import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export";
 import { replaceInvite, revokeInvites } from "@/lib/pack-invite";
-import { parseMembers, type PackMember } from "@/lib/pack-members";
+import { membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
@@ -789,7 +789,13 @@ function PackScreen({ id }: { id: string }) {
   // itself, which answered a number and nothing else — the owner could see that
   // three people had accepted and never which three, nor remove one. See
   // lib/pack-members.ts.
-  const [members, setMembers] = useState<PackMember[]>([]);
+  //
+  // Null, not `[]`: "we haven't been told" and "nobody has joined" are different
+  // sentences, and only one of them belongs on a screen. `membersPanel` turns
+  // the pair into the three states the panel actually draws.
+  const [members, setMembers] = useState<PackMember[] | null>(null);
+  const [membersFailed, setMembersFailed] = useState(false);
+  const [membersLoading, setMembersLoading] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -999,6 +1005,11 @@ function PackScreen({ id }: { id: string }) {
         const list = await fetchMembers(packId, leaveSignal());
         if (!alive) return;
         if (list) setMembers(list);
+        // Not a silent nothing: the panel has a retry button behind this flag,
+        // because a reload of the whole pack is a heavy price for a list that
+        // dropped, and without one the owner's only route to removing somebody
+        // is gone until they think to press refresh.
+        setMembersFailed(list === null);
       }
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
@@ -1299,6 +1310,28 @@ function PackScreen({ id }: { id: string }) {
   }
 
   /**
+   * Ask again for the list the panel couldn't get.
+   *
+   * The list is where a removal starts, so a dropped request has to be
+   * recoverable from inside the panel. The alternative was reloading the pack —
+   * which re-fetches the cards, the progress, the plan and the guide to fix one
+   * failed request, and which nothing on the screen suggested to try.
+   */
+  async function retryMembers() {
+    if (!pack) return;
+    const signal = leaveSignal();
+    setMembersLoading(true);
+    try {
+      const list = await fetchMembers(pack.id, signal);
+      if (signal.aborted) return;
+      if (list) setMembers(list);
+      setMembersFailed(list === null);
+    } finally {
+      setMembersLoading(false);
+    }
+  }
+
+  /**
    * Take one person out of the pack.
    *
    * The name comes off the list only once the server says a row went. A delete
@@ -1316,7 +1349,7 @@ function PackScreen({ id }: { id: string }) {
         setWriteError(apiErrorMessage(result, t, "pack.removeMemberFailed"));
         return;
       }
-      setMembers((prev) => prev.filter((m) => m.userId !== memberId));
+      setMembers((prev) => prev?.filter((m) => m.userId !== memberId) ?? null);
       setConfirmRemove(null);
     } catch {
       setWriteError(t("pack.removeMemberFailed"));
@@ -1395,6 +1428,11 @@ function PackScreen({ id }: { id: string }) {
   }
 
   // ── Render ───────────────────────────────────────────────────────
+  // Three states, not one array: see lib/pack-members.ts. There is deliberately
+  // no `members` to read while the list is loading, so the compiler asks which
+  // of "nobody joined" and "we don't know yet" a zero here means.
+  const roster = membersPanel(members, membersFailed);
+  const joined = roster.state === "loading" ? 0 : roster.members.length;
   const daysLeft = examDate ? getDaysUntilExam(examDate) : null;
   const isUrgent = examUrgency(daysLeft) === "soon";
 
@@ -1564,12 +1602,12 @@ function PackScreen({ id }: { id: string }) {
                         {/* Once anyone joins, the label is a bare number beside a
                             silhouette — "3", with nothing saying three of what. */}
                         <button onClick={() => setShowInvite((v) => !v)}
-                          aria-label={members.length > 0
-                            ? t("pack.membersStudying", { count: members.length })
+                          aria-label={joined > 0
+                            ? t("pack.membersStudying", { count: joined })
                             : t("pack.inviteCollaborators")}
                           className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                          <span aria-hidden>👥</span> {members.length > 0 ? members.length : t("pack.invite")}
+                          <span aria-hidden>👥</span> {joined > 0 ? joined : t("pack.invite")}
                         </button>
                         {shareUrl ? (
                           <button onClick={() => void copyLink()}
@@ -1658,29 +1696,54 @@ function PackScreen({ id }: { id: string }) {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pack.inviteCollaborators")}</p>
+                    {/* The pitch for a pack nobody has joined is a claim about
+                        the pack, so it waits for an answer. Until one arrives
+                        this line says what it knows, which is nothing. */}
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-                      {members.length === 0
-                        ? t("pack.inviteBlurb")
-                        : t("pack.membersStudying", { count: members.length })}
+                      {roster.state === "loading"
+                        ? t("common.loading")
+                        : joined > 0
+                          ? t("pack.membersStudying", { count: joined })
+                          : roster.state === "list"
+                            ? t("pack.inviteBlurb")
+                            : t("pack.membersUnavailable")}
                     </p>
                   </div>
-                  {members.length > 0 && (
+                  {joined > 0 && (
                     <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      <span aria-hidden>👥</span> {t("pack.joinedCount", { count: members.length })}
+                      <span aria-hidden>👥</span> {t("pack.joinedCount", { count: joined })}
                     </div>
                   )}
                 </div>
+
+                {/* The way back to the list, without reloading the pack around
+                    it. The names below may be a minute old when this is up, so
+                    it says so — beside the button rather than above, where the
+                    line already carries the same sentence when there are no
+                    names to be out of date. */}
+                {roster.state === "stale" && (
+                  <div className="flex items-center justify-between gap-2">
+                    {joined > 0 && (
+                      <p className="text-xs" style={{ color: S.muted }}>{t("pack.membersUnavailable")}</p>
+                    )}
+                    <button onClick={() => void retryMembers()} disabled={membersLoading}
+                      className="ml-auto shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition disabled:opacity-50"
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      {membersLoading ? t("common.loading") : t("common.retry")}
+                    </button>
+                  </div>
+                )}
 
                 {/* Who they are, and the way back out. The panel counted them
                     and stopped there, which meant the one kind of access a
                     student granted to a named person was the one they could
                     never withdraw. Two presses: a mis-click in a list of names
                     removes the wrong classmate silently. */}
-                {members.length > 0 && (
+                {roster.state !== "loading" && roster.members.length > 0 && (
                   <>
                     <ul className="space-y-1.5">
-                      {members.map((m) => (
+                      {roster.members.map((m) => (
                         <li key={m.userId}
                           className="flex items-center justify-between gap-2 rounded-xl px-3 py-2"
                           style={{ background: S.bg, border: `1px solid ${S.border}` }}>

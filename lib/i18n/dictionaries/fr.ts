@@ -1204,6 +1204,7 @@ const fr: Dictionary = {
     inviteBlurb: "Partagez ce paquet avec des amis ou des camarades",
     membersStudying: { one: "{count} membre étudie ce paquet", other: "{count} membres étudient ce paquet" },
     joinedCount: "{count} inscrits",
+    membersUnavailable: "Impossible de vérifier qui a rejoint. L’accès de personne n’a changé.",
     generating: "Génération...",
     generateInviteLink: "Générer un lien d'invitation",
     copyLink: "Copier le lien",

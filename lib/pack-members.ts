@@ -119,6 +119,43 @@ export function parseMembers(body: unknown): PackMember[] {
 }
 
 /**
+ * What the invite panel is entitled to say about who has joined.
+ *
+ * The panel used to hold one piece of state, a `PackMember[]` starting empty,
+ * and read "empty" as "nobody has joined" — so a request that never landed drew
+ * the pitch for a pack with no members in it ("Share this pack with friends or
+ * classmates") and took the whole list of names away with it. On a first load
+ * those two situations are indistinguishable to the owner, and the second one
+ * is the only screen in the app that can withdraw a named person's access. A
+ * bad minute of network turned "three classmates can read your notes" into
+ * "nobody is here", and the way back out disappeared exactly when someone was
+ * trying to use it.
+ *
+ * So the absence of a list is its own answer, separate from a list that is
+ * empty:
+ *
+ * - `loading` — nothing has arrived. Claim nothing.
+ * - `stale` — a request didn't land. `members` is whatever last arrived, which
+ *   is often none; the panel says so and offers the request again rather than
+ *   redrawing as an empty pack.
+ * - `list` — the server's current answer, empty or not.
+ *
+ * A failed refresh keeps the names it already had. They may be a minute out of
+ * date, and a minute out of date is worth far more here than a blank panel: the
+ * owner came to this screen to remove somebody, and Remove is checked against
+ * the server anyway (see `deleteMember`, which counts the rows it deleted).
+ */
+export type MembersPanel =
+  | { state: "loading" }
+  | { state: "stale"; members: PackMember[] }
+  | { state: "list"; members: PackMember[] };
+
+export function membersPanel(members: PackMember[] | null, failed: boolean): MembersPanel {
+  if (failed) return { state: "stale", members: members ?? [] };
+  return members === null ? { state: "loading" } : { state: "list", members };
+}
+
+/**
  * Who owns this pack.
  *
  * @returns `ok` false when the read itself failed, which the route answers with
