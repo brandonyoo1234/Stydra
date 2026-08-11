@@ -236,7 +236,10 @@ export default function DeepDivePage() {
 
       const { data: saved, error } = await supabase.from("deepdives")
         .insert({ user_id: userId, pack_id: pack.id, title: data.title, content: data.content })
-        .select().single();
+        // `saved.id` is all Regenerate needs, and `content` is a whole article
+        // — the longest single value this app writes. A bare select fetched it
+        // back out to sit beside the copy already on screen.
+        .select("id").single();
       // The article stays on screen and stays readable — it just isn't in the
       // library, and saying so is the difference between "read it now" and
       // finding it gone after a reload with a Pro generation spent on it.

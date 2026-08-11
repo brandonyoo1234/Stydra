@@ -170,7 +170,11 @@ function Onboarding() {
           key_concepts: pack.key_concepts,
           flashcards: pack.flashcards,
         })
-        .select()
+        // The id, which is the whole of what the push below needs. A bare
+        // select asks for the row, so the demo pack this line just wrote was
+        // sent back down again — on the last screen of signup, where the
+        // student is waiting on a button that says "Opening…".
+        .select("id")
         .single();
       if (insErr || !data) {
         setError({ type: "error", text: t("onboarding.demoFailed") });

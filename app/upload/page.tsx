@@ -616,8 +616,13 @@ function UploadForm() {
       if (!uid) {
         setError(t("upload.errSignedOutSave"));
       } else {
+        // `.select("id")`, not `.select()`. The id is the only thing this
+        // screen wants back, and a bare select asks for the row — so the pack
+        // that has just gone up the wire came straight back down it, every
+        // card and the whole study guide, on a phone, before anything here
+        // would say "Saved". See tests/pack-counts.test.ts.
         const { data: savedData, error: saveError } = await supabase.from("packs")
-          .insert({ user_id: uid, ...pack }).select().single();
+          .insert({ user_id: uid, ...pack }).select("id").single();
         if (saveError) {
           // PostgREST's own sentence used to be appended to this one. It names
           // the table and the policy that refused the write, it arrives in
@@ -748,8 +753,12 @@ function UploadForm() {
         return;
       }
       const row = packUpdate(title, studyGuide, keyConcepts, flashcards);
+      // The id and nothing else, for the reason the first save says. This one
+      // is worse to get wrong: it is the second attempt at a pack the student
+      // has already paid a monthly generation for, pressed on a connection
+      // that has already dropped one save.
       const { data: savedData, error: saveError } = await supabase.from("packs")
-        .insert({ user_id: uid, ...row }).select().single();
+        .insert({ user_id: uid, ...row }).select("id").single();
       if (saveError) {
         console.error("[upload] retry save failed:", saveError);
         setError(t("upload.errSaveFailed"));

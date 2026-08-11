@@ -231,7 +231,11 @@ export default function LiveNotesPage() {
         key_concepts: pack.key_concepts,
         flashcards: pack.flashcards,
       })
-      .select()
+      // The id only. A bare select hands the row back, so the lecture that had
+      // just been written to the database was read out of it again before this
+      // function would return true — and true is what tells the student their
+      // notes are safe and clears the draft that was the only other copy.
+      .select("id")
       .single();
 
     // supabase-js returns { data: null, error } rather than throwing, so this

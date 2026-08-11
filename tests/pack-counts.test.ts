@@ -455,6 +455,91 @@ test("every read of the whole card array is a read that needs the whole card arr
   }
 });
 
+/**
+ * A select that names no columns, in a query chain — which is a select that
+ * asks for all of them.
+ *
+ * The audit above reads column lists out of string literals, so it can only see
+ * a read that says what it wants. Neither of the two ways of not saying leaves
+ * a list behind: `.select()` with an empty argument list, and `.select("*")`,
+ * which parses as a list of one part that isn't a column name. Five writes were
+ * spelled the first way, and every card, the whole study guide and every key
+ * concept of the pack they had just written came back out of the database
+ * behind them. Not one appeared in `cardReads()`. The hole was the shape of the
+ * scan, not an oversight in the list it checks.
+ *
+ * Both spellings, because they are one decision. Three separate comments in
+ * this tree already warn against `select("*")` — the dashboard's, the quiz
+ * picker's, /deepdive's — and nothing checked; a fix written as `.select("*")`
+ * is the same row over the same wire with a star in front of it.
+ *
+ * Anchored on the closing paren, because a PostgREST `.select()` always follows
+ * a call — `.from(…)`, `.insert(…)`, `.update(…)` — and `field.select()` in
+ * lib/clipboard.ts follows an identifier. That is a DOM method that highlights
+ * text in an input, and it is the reason this cannot simply grep for the word.
+ *
+ * The star has one honest use and the empty list has none, which is why they
+ * are two patterns rather than one. `head: true` asks PostgREST for the count
+ * and no rows at all, so the columns named are the columns of a row that never
+ * comes back — lib/upsert.ts asks whether a row exists that way, against
+ * `profiles`, which is the widest table in the app.
+ */
+const NAMES_NOTHING = /\)\s*\.select\(\s*\)/g;
+const NAMES_EVERYTHING = /\)\s*\.select\(\s*["'`]\s*\*\s*["'`]([^)]*)\)/g;
+
+function selectsEverything(): string[] {
+  const found: string[] = [];
+  const files = sources();
+  assert.ok(files.length > 100, `only ${files.length} source files — the walk is not walking`);
+  for (const [rel, raw] of files) {
+    if (!/^(app|lib)\//.test(rel)) continue;
+    const code = withoutComments(raw);
+    for (let n = code.match(NAMES_NOTHING)?.length ?? 0; n > 0; n--) found.push(rel);
+    for (const m of code.matchAll(NAMES_EVERYTHING)) {
+      if (!/head:\s*true/.test(m[1])) found.push(rel);
+    }
+  }
+  return found;
+}
+
+test("both ways of naming no columns are the same read", () => {
+  // The population this test works over, on a sample of each spelling. A regex
+  // that stopped matching would leave the assertion below passing over an empty
+  // tree, which is the one failure a scan like this can't feel.
+  assert.equal("q.insert(row).select()".match(NAMES_NOTHING)?.length, 1);
+  assert.equal('q.insert(row).select("*")'.match(NAMES_EVERYTHING)?.length, 1);
+  // And the DOM method that shares the name. lib/clipboard.ts calls it on an
+  // input to highlight what's in it before copying — no paren in front of it,
+  // and nothing to do with a database.
+  assert.equal("field.select()".match(NAMES_NOTHING), null);
+  // A named column is a read that says what it wants, whatever it asks for.
+  assert.equal('q.select("id")'.match(NAMES_NOTHING), null);
+  assert.equal('q.select("id")'.match(NAMES_EVERYTHING), null);
+  // The star that fetches nothing. It is the argument list that decides, not
+  // the star: the same call without `head` returns every column of every
+  // matching row and is exactly the read this test is about.
+  const counted = 'c.from(t).select("*", { count: "exact", head: true })';
+  assert.equal(/head:\s*true/.test([...counted.matchAll(NAMES_EVERYTHING)][0][1]), true);
+  const rows = 'c.from(t).select("*", { count: "exact" })';
+  assert.equal(/head:\s*true/.test([...rows.matchAll(NAMES_EVERYTHING)][0][1]), false);
+});
+
+test("no write asks for back what it just sent", () => {
+  // Every one of these was an insert whose caller reads `.id` and nothing else,
+  // on the slowest path in the app: the pack goes up, and the same pack comes
+  // straight back down before the screen will say it saved. On /notes that
+  // round trip stands between a lecture that happened once and the moment the
+  // draft holding the only other copy is allowed to clear.
+  //
+  // The count is not asserted, and there is no exemption table. A row that a
+  // caller genuinely needs whole can name its columns like every other read
+  // here does, and then the audit above can see it.
+  assert.deepEqual(
+    selectsEverything(), [],
+    "a select with no columns asks for all of them, and nothing upstream can tell",
+  );
+});
+
 test("the invite a stranger opens is a door, not a copy of what's behind it", () => {
   // The route's own docblock has said that since it was written, about what it
   // sends back, while what it fetched was the pack. On the service role: RLS is
