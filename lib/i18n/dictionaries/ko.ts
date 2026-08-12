@@ -1197,6 +1197,7 @@ const ko: Dictionary = {
   },
   pack: {
     loadFailed: "지금은 이 팩을 불러오지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.",
+    historyFailed: "이 팩의 학습 기록을 불러오지 못했습니다. 아래 숫자는 회원님의 기록이 아니며, 지금은 평가를 저장할 수 없습니다.",
     generatePlan: "계획 만들기",
     studyPlan: "학습 계획",
     studyPlanBlurb: "진행 상황을 바탕으로 AI가 짠 하루 단위 일정",

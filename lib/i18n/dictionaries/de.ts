@@ -1098,6 +1098,7 @@ const de: Dictionary = {
   },
   pack: {
     loadFailed: "Dieses Paket konnte gerade nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
+    historyFailed: "Wir konnten deinen Fortschritt für dieses Paket nicht laden – die Zahlen unten sind nicht dein Verlauf, und eine Bewertung wird noch nicht gespeichert.",
     generatePlan: "Plan erstellen",
     studyPlan: "Lernplan",
     studyPlanBlurb: "KI-generierter Tagesplan auf Basis deines Fortschritts",

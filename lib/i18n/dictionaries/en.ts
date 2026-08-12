@@ -1263,6 +1263,7 @@ const en = {
   },
   pack: {
     loadFailed: "We couldn’t load this pack just now. Check your connection and try again.",
+    historyFailed: "We couldn’t load your progress for this pack, so the counts below aren’t your history and a rating won’t save yet.",
     generatePlan: "Generate plan",
     studyPlan: "Study plan",
     studyPlanBlurb: "AI-generated day-by-day schedule based on your progress",

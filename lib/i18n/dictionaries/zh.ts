@@ -1072,6 +1072,7 @@ const zh: Dictionary = {
   },
   pack: {
     loadFailed: "暂时无法加载这个学习包。请检查网络连接后重试。",
+    historyFailed: "我们无法加载你在这个学习包中的进度，所以下面的数字不是你的记录，现在评分也不会保存。",
     generatePlan: "生成计划",
     studyPlan: "学习计划",
     studyPlanBlurb: "根据你的进度由 AI 生成的每日计划",

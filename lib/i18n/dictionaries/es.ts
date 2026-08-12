@@ -1095,6 +1095,7 @@ const es: Dictionary = {
   },
   pack: {
     loadFailed: "No pudimos cargar este pack ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
+    historyFailed: "No pudimos cargar tu progreso en este pack, así que los números de abajo no son tu historial y una valoración todavía no se guardará.",
     generatePlan: "Generar plan",
     studyPlan: "Plan de estudio",
     studyPlanBlurb: "Calendario diario generado por IA según tu progreso",

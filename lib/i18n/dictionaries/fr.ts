@@ -1095,6 +1095,7 @@ const fr: Dictionary = {
   },
   pack: {
     loadFailed: "Impossible de charger ce pack pour le moment. Vérifiez votre connexion et réessayez.",
+    historyFailed: "Nous n’avons pas pu charger votre progression sur ce pack : les chiffres ci-dessous ne sont pas votre historique et une note ne sera pas encore enregistrée.",
     generatePlan: "Générer le plan",
     studyPlan: "Plan de révision",
     studyPlanBlurb: "Planning quotidien généré par l'IA selon ta progression",

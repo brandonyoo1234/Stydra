@@ -762,6 +762,12 @@ function PackScreen({ id }: { id: string }) {
   // "We couldn't reach the database" is a different sentence from "this pack
   // is gone", and only one of them should look like the student lost work.
   const [loadFailed, setLoadFailed] = useState(false);
+  // The pack arrived but this student's history of it didn't — a separate
+  // sentence, because the pack is on screen and worth reading either way.
+  // Everything the screen says about ratings comes off an empty array when
+  // this is set, so it has to say so: without it a pack studied for weeks
+  // renders as one nobody has opened. See the load effect.
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [cardProgress, setCardProgress] = useState<CardProgress[]>([]);
   const [title, setTitle] = useState("");
@@ -980,16 +986,38 @@ function PackScreen({ id }: { id: string }) {
         ]);
         if (!alive) return;
 
-        // `card_progress.ease` is a text column with no constraint on it, so
-        // this read hands back a bare string no matter how carefully the write
-        // path is typed. Narrow it once, here, rather than at each of the nine
-        // places downstream that count or colour a rating.
-        setCardProgress((progressRes.data ?? []).map((row) => ({ ...row, ease: toEase(row.ease) })));
+        // Neither of these was checked, and `?? []` turned a dropped
+        // connection into a study history: a pack the student has worked
+        // through for weeks rendered as one they had never opened — 0 easy, 0
+        // medium, 0 hard, every card unseen, no "Due for review", no weak
+        // spots, no "Last rated" under any card, and nothing anywhere saying a
+        // read had failed. The two sibling screens check the same shape and
+        // say why (app/review/page.tsx and app/weak-spots/page.tsx).
+        //
+        // The false counts are the smaller half. `rateCard` grades against
+        // this array, so the next rating made over an empty one is graded as a
+        // first sighting and writes day-one spacing over a card the student
+        // has known for a month. That is the read destroying the data.
+        const progressFailed = !!progressRes.error;
+        const examFailed = !!examRes.error;
+        setHistoryFailed(progressFailed || examFailed);
+
+        if (progressFailed) {
+          console.error("[pack] couldn't read this pack's ratings:", progressRes.error);
+        } else {
+          // `card_progress.ease` is a text column with no constraint on it, so
+          // this read hands back a bare string no matter how carefully the write
+          // path is typed. Narrow it once, here, rather than at each of the nine
+          // places downstream that count or colour a rating.
+          setCardProgress((progressRes.data ?? []).map((row) => ({ ...row, ease: toEase(row.ease) })));
+        }
+
+        if (examFailed) console.error("[pack] couldn't read the exam date:", examRes.error);
         // Through dayKey: `examDate` is handed to <input type="date">, which
         // renders empty for anything that isn't a bare YYYY-MM-DD, so a
         // timestamp here shows a student with an exam set an empty field.
-        const exam = examRes.data?.[0] ? dayKey(examRes.data[0].exam_date) || null : null;
-        if (examRes.data?.[0]) setExamDate(exam);
+        const exam = examFailed ? null : examRes.data?.[0] ? dayKey(examRes.data[0].exam_date) || null : null;
+        if (!examFailed && examRes.data?.[0]) setExamDate(exam);
         // The plan this student last paid for, if it is still about today.
         //
         // Read here rather than from an effect of its own, because this is the
@@ -1053,6 +1081,16 @@ function PackScreen({ id }: { id: string }) {
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: Ease) {
     if (!userId || !pack) return;
+    // The interval below is computed from `existing`, and a failed history read
+    // leaves that undefined for every card in the deck — so a rating taken now
+    // would be graded as a first sighting and write day-one spacing over a card
+    // the student has known for a month. Losing one rating and saying so is the
+    // cheaper of the two: the banner above the deck offers the retry that gets
+    // the history back, and this is the same sentence a refused write gets.
+    if (historyFailed) {
+      setWriteError(t("pack.progressNotSaved"));
+      return;
+    }
     const existing = cardProgress.find((p) => p.card_index === cardIndex);
     const { reviewCount, nextReview } = gradeCard(ease, existing?.review_count ?? 0);
 
@@ -1106,10 +1144,16 @@ function PackScreen({ id }: { id: string }) {
     // storage as well as from state: the stored copy would be rejected on the
     // next visit anyway, and deleting it now is that same deletion done while
     // the student is watching rather than a day later.
+    //
+    // Unless we never read the old date. Then the panel invited a student who
+    // has an exam set to set one, and the date they type is quite likely the
+    // one already stored — so "it would be rejected anyway" is false, and this
+    // would delete a plan that cost a model call and a slice of their monthly
+    // quota. The store is keyed on the date, so leaving it is safe either way.
     setStudyPlan(null);
     setPlanTruncated(false);
     setPlanDay(null);
-    clearStudyPlan(userId, pack.id);
+    if (!historyFailed) clearStudyPlan(userId, pack.id);
   }
 
   // ── Study plan ──────────────────────────────────────────────────
@@ -1463,6 +1507,17 @@ function PackScreen({ id }: { id: string }) {
   // Three states, not one array: see lib/pack-members.ts. There is deliberately
   // no `members` to read while the list is loading, so the compiler asks which
   // of "nobody joined" and "we don't know yet" a zero here means.
+  // Same retry as every other screen that can fail to load: clear the banners,
+  // put the spinner back, and run the effect again. Shared, because a retry
+  // that cleared only the banner it was drawn under would leave the other one
+  // up over a load that had by then succeeded.
+  const retry = () => {
+    setLoadFailed(false);
+    setHistoryFailed(false);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
+
   const roster = membersPanel(members, membersFailed);
   const joined = roster.state === "loading" ? 0 : roster.members.length;
   const daysLeft = examDate ? getDaysUntilExam(examDate) : null;
@@ -1541,7 +1596,7 @@ function PackScreen({ id }: { id: string }) {
         {!loading && !pack && loadFailed && (
           <div className="text-center mt-16">
             <p className="text-sm" style={{ color: S.muted }}>{t("pack.loadFailed")}</p>
-            <button onClick={() => { setLoading(true); setReloadKey((k) => k + 1); }}
+            <button onClick={retry}
               className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {t("common.retry")}
@@ -1551,6 +1606,27 @@ function PackScreen({ id }: { id: string }) {
 
         {!loading && pack && (
           <>
+            {/* The pack is here and worth reading; this student's history of it
+                isn't. Above the content rather than in place of it, and said in
+                this screen's own words rather than with <LoadFailed>, because
+                what is wrong is specific: every rating count below came off an
+                empty array, and a rating made now is refused rather than
+                written as a first sighting. */}
+            {historyFailed && (
+              <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm"
+                style={{
+                  background: "color-mix(in srgb, #F87171 12%, var(--bg))",
+                  border: "1px solid color-mix(in srgb, #F87171 40%, var(--bg))",
+                  color: "#F87171",
+                }}>
+                <span className="flex-1 min-w-[12rem]">{t("pack.historyFailed")}</span>
+                <button onClick={retry} className="shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition"
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                  {t("common.retry")}
+                </button>
+              </div>
+            )}
+
             {/* ── Header: full-width title + stats, actions on their own row ── */}
             <div className="mb-6">
               <div className="flex items-start justify-between gap-3">

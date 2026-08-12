@@ -37,7 +37,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { dailyGoal } from "../lib/daily";
 import { withoutComments } from "./strip-comments";
-import { closeParen, skipString, typeArgsEnd } from "./source-scan";
+import { block, closeParen, skipString, typeArgsEnd } from "./source-scan";
 import { readCounted } from "../lib/pack-counts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -175,6 +175,85 @@ test("rating a card logs the day as well as the count", () => {
   // the student then sat and rated forty cards. Adjacent to the count, so a
   // future edit has to notice it.
   assert.match(PACK, /incrementReviewedToday\(userId\);\s*logStudySession\(supabase, userId\);/);
+});
+
+/*
+ * The other half of the pack screen's version: it checked the read that
+ * fetches the pack and not the two that fetch this student's history of it.
+ * `progressRes.data ?? []` turned a dropped connection into a study history —
+ * a deck worked through for weeks rendered as one nobody had opened, with no
+ * "Due for review", no weak spots and no "Last rated" under any card.
+ *
+ * The counts are the smaller half. `rateCard` grades the next rating against
+ * that array, so a rating made over an empty one is graded as a first sighting
+ * and writes day-one spacing over a card the student has known for a month.
+ * The read didn't only misreport the data, it destroyed it.
+ */
+
+test("every read in the pack's load is checked before its data becomes state", () => {
+  // Derived from the file rather than listed: a third read added to that
+  // `Promise.all` has to be checked too, and a rule that names the two reads
+  // it was written for stops applying the moment there is a third. `…Res` is
+  // this repo's name for a supabase response everywhere it destructures one.
+  const names = [...new Set([...PACK.matchAll(/\b([a-z][A-Za-z]*Res)\b/g)].map((m) => m[1]))];
+  assert.ok(names.length >= 2, `found ${names.length} reads on the pack screen`);
+  for (const name of names) {
+    // `!!name.error`, not merely a mention of it: logging `progressRes.error`
+    // inside a branch decided by `examRes.error` reads as a checked file and
+    // leaves the ratings read as unchecked as it ever was.
+    assert.match(PACK, new RegExp(`!!${name}\\.error`), `${name} becomes state without being checked`);
+  }
+});
+
+test("a history that never arrived is not rendered as a pack nobody has opened", () => {
+  assert.match(PACK, /setHistoryFailed\(progressFailed \|\| examFailed\);/);
+  // Said in this screen's own words: what is wrong is specific, and
+  // components/LoadFailed.tsx says so itself — the screens with something more
+  // precise to say say it themselves.
+  assert.match(PACK, /historyFailed && \(/);
+  const open = PACK.indexOf("{historyFailed && (");
+  const banner = PACK.slice(open, PACK.indexOf('t("common.retry")', open));
+  assert.ok(banner.length > 0 && banner.length < 2000, "couldn't find the history banner");
+  assert.match(banner, /t\("pack\.historyFailed"\)/);
+  // The sentence says a rating won't save yet, so the way out of it has to be
+  // wired: a Retry that does nothing is worse than no Retry at all.
+  assert.match(banner, /onClick=\{retry\}/, "the banner's Retry is a dead button");
+});
+
+test("the ratings are only written into state when the read that fetched them worked", () => {
+  const decl = PACK.indexOf("const progressFailed");
+  assert.ok(decl > 0, "the progress read is unchecked again");
+  const guard = PACK.indexOf("if (progressFailed) {", decl);
+  assert.ok(guard > 0, "nothing branches on the progress read having failed");
+  assert.ok(
+    guard < PACK.indexOf("setCardProgress((progressRes.data", decl),
+    "an empty history is written into state before anything asks whether it is one",
+  );
+});
+
+test("a rating is not graded against a history we don't have", () => {
+  const rate = block(PACK, PACK.indexOf("{", PACK.indexOf("async function rateCard(")));
+  assert.ok(rate.length > 200, "couldn't find rateCard");
+  const refused = rate.indexOf("if (historyFailed) {");
+  assert.ok(refused > 0, "a rating is written whether or not there is a history to grade it against");
+  // Before the grading, not merely somewhere in the function: `existing` is
+  // what decides the interval, and undefined is what makes it day one.
+  assert.ok(refused < rate.indexOf("const existing"), "the refusal comes after the grading it exists to prevent");
+  assert.ok(refused < rate.indexOf("saveCardRating"), "the rating is written before the refusal");
+});
+
+test("the study plan is not deleted over an exam date we never read", () => {
+  // The panel invites a student who has a date set to set one, so the date
+  // they type is quite likely the one already stored — and "the stored plan
+  // would be rejected anyway" is only true when we know the date changed.
+  assert.match(PACK, /if \(!historyFailed\) clearStudyPlan\(userId, pack\.id\);/);
+});
+
+test("the pack screen's retry clears both banners, not only the one it sits under", () => {
+  const retry = block(PACK, PACK.indexOf("{", PACK.indexOf("const retry = () =>")));
+  assert.match(retry, /setLoadFailed\(false\);/);
+  assert.match(retry, /setHistoryFailed\(false\);/);
+  assert.match(retry, /setReloadKey\(\(k\) => k \+ 1\);/);
 });
 
 test("each of these screens has something to say when the read fails", () => {

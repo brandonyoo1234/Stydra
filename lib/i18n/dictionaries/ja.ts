@@ -1073,6 +1073,7 @@ const ja: Dictionary = {
   },
   pack: {
     loadFailed: "このパックを読み込めませんでした。接続を確認してからもう一度お試しください。",
+    historyFailed: "このパックの学習履歴を読み込めませんでした。下の数字はあなたの記録ではなく、いま評価しても保存されません。",
     generatePlan: "プランを作成",
     studyPlan: "学習プラン",
     studyPlanBlurb: "進捗に合わせて AI が作る日ごとのスケジュール",
