@@ -242,6 +242,34 @@ test("a rating is not graded against a history we don't have", () => {
   assert.ok(refused < rate.indexOf("saveCardRating"), "the rating is written before the refusal");
 });
 
+test("a session we couldn't read raises the same banner a lost history does", () => {
+  // It is the same situation from the student's side — the counts below are
+  // not theirs and a rating won't save — so it gets the same sentence. Logging
+  // it and rendering the screen unchanged is the version that shipped.
+  const at = PACK.indexOf("isSessionOutage(");
+  assert.ok(at > 0, "the pack no longer tells an outage from a signed-out visitor");
+  const branch = block(PACK, PACK.indexOf("{", at));
+  assert.match(branch, /setHistoryFailed\(true\)/,
+    "the outage goes to the console and the screen says nothing about it");
+});
+
+test("a rating pressed without a session is refused out loud, not swallowed", () => {
+  // `rateCard` opened `if (!userId || !pack) return;`, and the session read
+  // above it threw its error away — so a phone that lost signal for a moment
+  // got the whole pack, the Study button, a filling progress bar and "Session
+  // complete — you reviewed all 40 cards", with forty silent returns behind it.
+  const rate = block(PACK, PACK.indexOf("{", PACK.indexOf("async function rateCard(")));
+  const bail = rate.indexOf("if (!userId)");
+  assert.ok(bail > 0, "the missing-session bail is gone or back inside another guard");
+  const open = rate.indexOf("{", bail);
+  // The brace has to be this guard's own. `if (!userId) return;` would send the
+  // slice below off into the next guard's block, and pass on its wording.
+  assert.match(rate.slice(bail + "if (!userId)".length, open + 1), /^\s*\{$/,
+    "the missing-session bail is a bare return again");
+  const branch = block(rate, open);
+  assert.match(branch, /setWriteError\(/, "the student presses a rating and hears nothing back");
+});
+
 test("the study plan is not deleted over an exam date we never read", () => {
   // The panel invites a student who has a date set to set one, so the date
   // they type is quite likely the one already stored — and "the stored plan

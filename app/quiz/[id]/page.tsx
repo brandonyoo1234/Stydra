@@ -11,7 +11,7 @@ import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage } from "@/lib/user-error";
-import { isReadFailure } from "@/lib/supabase-errors";
+import { isReadFailure, isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 import { logStudySession, getStreak } from "@/lib/streak";
@@ -88,7 +88,7 @@ function QuizScreen({ id }: { id: string }) {
         setLoading(false);
         return;
       }
-      const [{ data, error }, { data: userData }] = await Promise.all([
+      const [{ data, error }, { data: userData, error: userError }] = await Promise.all([
         // Exactly the Pack type above. "*" also pulled study_guide and
         // key_concepts — the two largest columns on the row — and the quiz is
         // built from the flashcards alone.
@@ -99,6 +99,20 @@ function QuizScreen({ id }: { id: string }) {
         supabase.auth.getUser(),
       ]);
       if (!alive) return;
+      // "No user" is two answers and one of them is ours. Everything this
+      // screen does with the id is a thing the student pays for or keeps: the
+      // quiz is a metered generation, the run is saved under that id and put
+      // back when they return, and the study day is logged from it. Starting
+      // one on a session we couldn't read spends a generation on a quiz that
+      // cannot be resumed and a day that will not count — so it doesn't start.
+      // Being signed out is the gate's job (app/loading-wrapper.tsx), which
+      // asks getSession() and cannot fail this way.
+      if (!userData.user && isSessionOutage(userError)) {
+        console.error("[quiz] couldn't read the session:", userError);
+        setLoadFailed(true);
+        setLoading(false);
+        return;
+      }
       setUserId(userData.user?.id ?? null);
       // PGRST116 is "no rows", which is a real answer. Anything else is us —
       // a dropped connection, a timeout — and this screen used to render

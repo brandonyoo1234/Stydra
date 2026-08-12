@@ -124,7 +124,21 @@ const NOT_A_LOAD: Record<string, string> = {
   "app/language-provider.tsx":
     "a cross-device language refinement, not a load: when it can't run, the " +
     "preference localStorage already applied stands, which is what the reader picked",
+  "app/upload/page.tsx":
+    "a cache for the usage meter, not a load: runGenerate re-resolves the " +
+    "session from getSession() before it writes anything, and an unread " +
+    "allowance draws no meter rather than a wrong one",
 };
+
+/**
+ * Files exempt from the call rule but not the guard rule.
+ *
+ * app/upload/page.tsx has no `!user` guard in an effect at all — its mount
+ * read is a `.then` that returns early — so listing it above would make the
+ * "exemptions are still exemptions" check below fail. It is a real exemption
+ * from the call rule and nothing to exempt from the other one.
+ */
+const NOT_A_LOAD_GUARD_EXEMPT = new Set(["app/upload/page.tsx"]);
 
 /** Guards that treat "couldn't ask" and "signed out" as the same answer. */
 function unhandled(files: [string, string][]): string[] {
@@ -212,6 +226,113 @@ test("no screen leaves its spinner running on the way out of that branch", () =>
     "the failure banner renders under a spinner that never stopped");
 });
 
+/**
+ * Every mount effect that asks the auth server who this is.
+ *
+ * The rule above starts from `if (!x.user)`, which is the spelling nine screens
+ * happened to use — and is exactly why it never saw the tenth. The pack screen
+ * wrote the guard the other way up, `if (userData.user) { …everything… }`, and
+ * a sweep keyed on the negative form read that as a file with no session guard
+ * in it rather than as one ignoring the outage. It went unseen long enough to
+ * ship: with the ratings, the exam date and the id `rateCard` writes with all
+ * inside that branch, a phone that lost signal for a moment still rendered the
+ * whole pack, still offered Study, still filled the progress bar and still said
+ * "Session complete — you reviewed all 40 cards", having written nothing.
+ *
+ * So this rule starts from the call instead, which no screen can spell around.
+ */
+function sessionReads(files: [string, string][]): { rel: string; effect: string }[] {
+  const out: { rel: string; effect: string }[] = [];
+  for (const [rel, code] of files) {
+    const bare = withoutComments(code);
+    for (const eff of bare.matchAll(/useEffect\(\s*\(\s*\)\s*=>\s*\{/g)) {
+      const effect = block(bare, eff.index + eff[0].length - 1);
+      if (/\bauth\.getUser\(\s*\)/.test(effect)) out.push({ rel, effect });
+    }
+  }
+  return out;
+}
+
+const READS = sessionReads(APP);
+
+/** Reads whose load has somewhere else to go, and reads we've excused. */
+const onLoad = (r: { rel: string; effect: string }) =>
+  !NOT_A_LOAD[r.rel] && !navigatesAway(r.effect);
+
+/** Effects that treat "we couldn't ask" as an answer about who this is. */
+function deafReads(files: [string, string][]): string[] {
+  return sessionReads(files).filter(onLoad)
+    .filter(({ effect }) => !effect.includes("isSessionOutage("))
+    .map(({ rel }) => rel);
+}
+
+/**
+ * Effects that spot the outage and then carry on loading anyway.
+ *
+ * Knowing is not stopping. The quiz reported the outage, set its banner and
+ * then ran the rest of the load — which set `pack`, and the banner only renders
+ * when `pack` is null, so the flag was raised behind the quiz it was about. The
+ * check: once the outage is named, a `return` has to be reached before the
+ * block holding that guard closes. Not a check on which setter runs — the nine
+ * screens spell the flag nine ways (`setLoadError("loadFailed")`,
+ * `setPlanFailed`, `setLoadingPacks(false)`) and a rule keyed on names would be
+ * a rule about naming. What they have in common is that the load ends there.
+ */
+function carriesOn(files: [string, string][]): string[] {
+  const out: string[] = [];
+  for (const { rel, effect } of sessionReads(files).filter(onLoad)) {
+    const at = effect.indexOf("isSessionOutage(");
+    if (at === -1) continue;
+    let depth = 0;
+    let stops = false;
+    for (let i = at; i < effect.length && depth >= 0; i++) {
+      if (effect[i] === "{") depth++;
+      else if (effect[i] === "}") depth--;
+      else if (effect.startsWith("return", i) && !/\w/.test(effect[i - 1] ?? "")) { stops = true; break; }
+    }
+    if (!stops) out.push(rel);
+  }
+  return out;
+}
+
+test("the scan finds a read whose guard is written the other way up", () => {
+  const inverted = `useEffect(() => {
+    async function load() {
+      const { data: userData } = await supabase.auth.getUser();
+      if (userData.user) {
+        setUserId(userData.user.id);
+      }
+      setLoading(false);
+    }
+  }, []);`;
+  assert.deepEqual(sessionGuards([["a.tsx", inverted]]), [], "the old rule cannot see this shape");
+  assert.equal(sessionReads([["a.tsx", inverted]]).length, 1, "and this one has to");
+  // And the rules built on it have to actually refuse it, which is the half a
+  // scan can pass while asking nothing.
+  assert.deepEqual(deafReads([["a.tsx", inverted]]), ["a.tsx"]);
+  const heard = inverted.replace("if (userData.user) {",
+    "if (!userData.user && isSessionOutage(userError)) { setLoadFailed(true); setLoading(false); return; }\n      if (userData.user) {");
+  assert.deepEqual(deafReads([["b.tsx", heard]]), []);
+  assert.deepEqual(carriesOn([["b.tsx", heard]]), []);
+  // Spotting it and loading on regardless is its own failure.
+  assert.deepEqual(carriesOn([["c.tsx", heard.replace(" return; }", " }")]]), ["c.tsx"]);
+});
+
+test("no screen asks who this is and then ignores being unable to find out", () => {
+  assert.deepEqual(deafReads(APP), [],
+    "this effect reads a dropped connection as an answer about who the visitor is");
+});
+
+test("no screen spots the outage and finishes the load anyway", () => {
+  assert.deepEqual(carriesOn(APP), [],
+    "the banner is raised behind the screen it is about");
+});
+
+test("the reads are still there to be checked", () => {
+  assert.ok(READS.length >= GUARDS.length,
+    `${READS.length} reads against ${GUARDS.length} guards — the call scan stopped matching`);
+});
+
 test("the guards are still there to be checked", () => {
   // Not a target to hit: the count when the rule was written, so a guard
   // deleted rather than fixed is noticed. Ten screens handle the outage
@@ -225,8 +346,15 @@ test("the guards are still there to be checked", () => {
 
 test("the exemptions are still exemptions from something", () => {
   const files = new Set(GUARDS.map((g) => g.rel));
-  const expired = Object.keys(NOT_A_LOAD).filter((rel) => !files.has(rel));
+  const expired = Object.keys(NOT_A_LOAD)
+    .filter((rel) => !NOT_A_LOAD_GUARD_EXEMPT.has(rel))
+    .filter((rel) => !files.has(rel));
   assert.deepEqual(expired, [], "no session guard left in these — take them off the list");
+  // And the ones exempt from the guard rule have to still be reading a session
+  // at all, or they are exempt from nothing.
+  const read = new Set(READS.map((r) => r.rel));
+  assert.deepEqual([...NOT_A_LOAD_GUARD_EXEMPT].filter((rel) => !read.has(rel)), [],
+    "no session read left in these — take them off the list");
 });
 
 test("a screen that couldn't read the session says so in the log", () => {

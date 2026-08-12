@@ -14,7 +14,7 @@ import { dueCards, ratedCards, unseenCards } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { clearStudyPlan, readStudyPlan, saveStudyPlan } from "@/lib/study-plan-store";
 import { dayKey, localDateKey } from "@/lib/dates";
-import { isReadFailure } from "@/lib/supabase-errors";
+import { isReadFailure, isSessionOutage } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { ExamPill } from "@/components/ExamPill";
@@ -956,8 +956,33 @@ function PackScreen({ id }: { id: string }) {
         if (data.share_id) setShareUrl(`${window.location.origin}/share/${data.share_id}`);
       }
 
-      const { data: userData } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await supabase.auth.getUser();
       if (!alive) return;
+      // The error was destructured away here, and everything a study session
+      // needs lives inside the branch below: the ratings, the exam date, and
+      // the id `rateCard` refuses to write without. The pack itself needs no
+      // session — it comes off a select any reader can make — so the screen
+      // rendered in full regardless. The student got the Study button, forty
+      // cards, a progress bar that filled and "Session complete — you reviewed
+      // all 40 cards", having written not one rating, scheduled not one review
+      // and logged no study day. Nothing on screen ever said so.
+      //
+      // Signed out is not this: that is the gate's job
+      // (app/loading-wrapper.tsx), and it asks getSession(), which reads
+      // storage and cannot fail this way. isSessionOutage tells the two apart.
+      if (!userData.user && isSessionOutage(userError)) {
+        console.error("[pack] couldn't read the session:", userError);
+        // The sentence a lost history gets, because this is that situation:
+        // the counts below are not this student's, and a rating made now will
+        // not save. The banner carries the Retry that gets the session back.
+        setHistoryFailed(true);
+        // And the load stops here, as it does on every sibling. Everything
+        // below this point needs the id we just failed to read, so falling
+        // through only walks past it — and walking past it is how the screen
+        // came to render a study session it could not save a word of.
+        setLoading(false);
+        return;
+      }
       if (userData.user) {
         setUserId(userData.user.id);
         // Only for a pack that is actually here. This fired on every mount,
@@ -1080,7 +1105,17 @@ function PackScreen({ id }: { id: string }) {
 
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: Ease) {
-    if (!userId || !pack) return;
+    if (!pack) return;
+    // Not a silent return. The caller is a student who has just pressed a
+    // rating button, and saying nothing is what let a whole session run to
+    // "Session complete" without a single write behind it. There is no signed
+    // -out path here — the gate would have redirected — so a missing id means
+    // we couldn't read the session, and this says so on the first card rather
+    // than at the end of forty.
+    if (!userId) {
+      setWriteError(t("pack.progressNotSaved"));
+      return;
+    }
     // The interval below is computed from `existing`, and a failed history read
     // leaves that undefined for every card in the deck — so a rating taken now
     // would be graded as a first sighting and write day-one spacing over a card
