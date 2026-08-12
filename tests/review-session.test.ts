@@ -95,6 +95,15 @@ test("only easy counts towards mastered", () => {
   assert.equal(rateCard(showing(0), "hard", 10)?.easy, 0);
 });
 
+test("only hard counts towards still-a-weak-spot", () => {
+  // The counter the mistake journal's summary is derived from — see
+  // tests/weak-spots-retired.test.ts. Medium is neither mastered nor still
+  // weak, and reporting it as one of the two is what that unit is about.
+  assert.equal(rateCard(showing(0), "hard", 10)?.hard, 1);
+  assert.equal(rateCard(showing(0), "medium", 10)?.hard, 0);
+  assert.equal(rateCard(showing(0), "easy", 10)?.hard, 0);
+});
+
 test("an empty queue has nothing to rate", () => {
   assert.equal(rateCard({ ...START, flipped: true }, "easy", 0), null);
 });
@@ -121,7 +130,7 @@ test("a finished session has no card left to turn over", () => {
 });
 
 test("a session opens on the first card, face down and nothing rated", () => {
-  assert.deepEqual(START, { current: 0, flipped: false, finished: false, rated: 0, easy: 0 });
+  assert.deepEqual(START, { current: 0, flipped: false, finished: false, rated: 0, easy: 0, hard: 0 });
 });
 
 // ── the two numbers under the card ────────────────────────────────────

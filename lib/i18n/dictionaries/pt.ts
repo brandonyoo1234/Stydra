@@ -1021,11 +1021,11 @@ const pt: Dictionary = {
     backToDashboard: "Voltar ao painel",
     mistakeJournal: "Diário de erros",
     journalSub: {
-      one: "{count} cartão que você marcou como Difícil, reunido de todos os pacotes. Avalie-o como Fácil para removê-lo daqui.",
-      other: "{count} cartões que você marcou como Difíceis, reunidos de todos os pacotes. Avalie um como Fácil para removê-lo daqui.",
+      one: "{count} cartão que você marcou como Difícil, reunido de todos os pacotes. Ele sai desta lista assim que você parar de avaliá-lo como Difícil.",
+      other: "{count} cartões que você marcou como Difíceis, reunidos de todos os pacotes. Cada um sai daqui assim que você parar de avaliá-lo como Difícil.",
     },
     crushed: "Pontos fracos vencidos",
-    crushedSub: "Você treinou {rated} cartões difíceis e removeu {easy} dos seus pontos fracos. É aí que o progresso real acontece.",
+    crushedSub: "Você treinou {rated} cartões difíceis e removeu {retired} dos seus pontos fracos. É aí que o progresso real acontece.",
   },
   review: {
     dashboardNav: "← Painel",

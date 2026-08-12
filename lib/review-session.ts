@@ -28,6 +28,8 @@ export type SessionState = {
   rated: number;
   /** How many of those were "easy" — the "mastered" number. */
   easy: number;
+  /** How many were "hard" again — the ones still in the mistake journal. */
+  hard: number;
 };
 
 export const START: SessionState = {
@@ -36,6 +38,7 @@ export const START: SessionState = {
   finished: false,
   rated: 0,
   easy: 0,
+  hard: 0,
 };
 
 /** Turn the card over. A finished session has no card to turn. */
@@ -61,7 +64,33 @@ export function rateCard(s: SessionState, ease: Ease, total: number): SessionSta
     finished: last,
     rated: s.rated + 1,
     easy: s.easy + (ease === "easy" ? 1 : 0),
+    hard: s.hard + (ease === "hard" ? 1 : 0),
   };
+}
+
+/**
+ * Cards this session took out of the mistake journal.
+ *
+ * The journal is every card whose *latest* rating is "hard" — the query is
+ * `.eq("ease", "hard")` on app/weak-spots/page.tsx, narrowed by
+ * `ratedCardsByPack(packs, progress, "hard")` — and `saveCardRating` overwrites
+ * `ease` with whatever was pressed. So a card leaves the list on any rating but
+ * Hard, Medium included.
+ *
+ * The summary said otherwise. It reported `easy`, the "mastered" counter, as
+ * the number retired, so a student who worked through eight weak cards and
+ * honestly rated them Medium read "retired 0 from your weak spots" — and then
+ * came back to an empty journal, having been told they had fixed nothing. The
+ * line above the session said the same thing the other way round ("Rate one
+ * Easy to retire it from here"), in all ten languages, which is why the number
+ * looked right: both halves of the screen were wrong in the same direction.
+ *
+ * Counted as "not Hard" rather than "Easy or Medium" on purpose — this has to
+ * stay true of the pool it is describing, and the pool is defined by the one
+ * rating that keeps a card in it.
+ */
+export function retired(s: SessionState): number {
+  return s.rated - s.hard;
 }
 
 /**

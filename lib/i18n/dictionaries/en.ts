@@ -1166,6 +1166,18 @@ const en = {
     saving: "Saving...",
     continue: "Continue →",
   },
+  /**
+   * The mistake journal, which is every card whose *latest* rating is Hard —
+   * `.eq("ease", "hard")` in app/weak-spots/page.tsx, and `saveCardRating`
+   * overwrites `ease` with whatever was pressed.
+   *
+   * So a card leaves this list on any rating but Hard. Both sentences below
+   * used to say Easy was the way out, and the summary counted the "mastered"
+   * number: a student who worked through eight weak cards and honestly rated
+   * them Medium read "retired 0 from your weak spots", then came back to an
+   * empty journal having been told they had fixed nothing. See `retired` in
+   * lib/review-session.ts.
+   */
   weakSpots: {
     noWeakSpots: "No weak spots right now",
     noWeakSpotsSub: "Every card you rate {hard} while studying lands here automatically, so you can drill exactly what you keep missing. Nothing's tripping you up yet — keep it that way.",
@@ -1174,11 +1186,11 @@ const en = {
     backToDashboard: "Back to dashboard",
     mistakeJournal: "Mistake Journal",
     journalSub: {
-      one: "{count} card you've marked Hard, pulled from every pack. Rate it Easy to retire it from here.",
-      other: "{count} cards you've marked Hard, pulled from every pack. Rate one Easy to retire it from here.",
+      one: "{count} card you've marked Hard, pulled from every pack. It leaves this list as soon as you stop rating it Hard.",
+      other: "{count} cards you've marked Hard, pulled from every pack. Each one leaves as soon as you stop rating it Hard.",
     },
     crushed: "Weak spots crushed",
-    crushedSub: "You drilled {rated} tough cards and retired {easy} from your weak spots. That's where real progress happens.",
+    crushedSub: "You drilled {rated} tough cards and retired {retired} from your weak spots. That's where real progress happens.",
   },
   review: {
     dashboardNav: "← Dashboard",

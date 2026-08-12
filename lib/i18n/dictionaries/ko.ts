@@ -1121,10 +1121,10 @@ const ko: Dictionary = {
     backToDashboard: "대시보드로 돌아가기",
     mistakeJournal: "오답 노트",
     journalSub: {
-      other: "모든 팩에서 모은, 어려움으로 표시한 카드 {count}장입니다. 쉬움으로 평가하면 이 목록에서 빠집니다.",
+      other: "모든 팩에서 모은, 어려움으로 표시한 카드 {count}장입니다. 어려움이 아닌 평가를 하는 순간 이 목록에서 빠집니다.",
     },
     crushed: "약점 정복",
-    crushedSub: "어려운 카드 {rated}장을 훈련하고 그중 {easy}장을 약점 목록에서 졸업시켰습니다. 진짜 실력은 이렇게 늘어요.",
+    crushedSub: "어려운 카드 {rated}장을 훈련하고 그중 {retired}장을 약점 목록에서 졸업시켰습니다. 진짜 실력은 이렇게 늘어요.",
   },
   review: {
     dashboardNav: "← 대시보드",

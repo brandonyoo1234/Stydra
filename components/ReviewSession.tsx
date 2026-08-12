@@ -11,7 +11,7 @@ import { S } from "@/lib/theme-tokens";
 import { Confetti } from "@/components/Confetti";
 import { useI18n } from "@/app/language-provider";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
-import { START, flipCard, rateCard, sessionProgress } from "@/lib/review-session";
+import { START, flipCard, rateCard, sessionProgress, type SessionState } from "@/lib/review-session";
 
 
 /** Named here because this is the component that consumes it. */
@@ -31,7 +31,14 @@ export function ReviewSession({
   title: string;
   completionTitle?: string;
   completionEmoji?: string;
-  completionSubtitle?: (rated: number, easy: number) => string;
+  /**
+   * The session's own counters, not a pair of numbers picked out here: the
+   * weak-spots screen needs how many cards *left* its list, which is every
+   * rating but Hard, and a `(rated, easy)` signature could only offer it the
+   * one counter that isn't that. It read `easy` and told a student who rated
+   * eight cards Medium that they had retired none of them.
+   */
+  completionSubtitle?: (session: SessionState) => string;
   empty: ReactNode;
 }) {
   const { t } = useI18n();
@@ -175,7 +182,7 @@ export function ReviewSession({
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>{completionTitle}</h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
               {completionSubtitle
-                ? completionSubtitle(session.rated, session.easy)
+                ? completionSubtitle(session)
                 : t("review.completeSub", { rated: session.rated, easy: session.easy })}
             </p>
             {/* Above the two tiles, not below them. `session.rated` counts what

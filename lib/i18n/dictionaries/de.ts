@@ -1024,11 +1024,11 @@ const de: Dictionary = {
     backToDashboard: "Zurück zum Dashboard",
     mistakeJournal: "Fehlertagebuch",
     journalSub: {
-      one: "{count} Karte, die du als Schwer markiert hast, aus allen Paketen zusammengetragen. Bewerte sie als Leicht, um sie hier zu entfernen.",
-      other: "{count} Karten, die du als Schwer markiert hast, aus allen Paketen zusammengetragen. Bewerte eine als Leicht, um sie hier zu entfernen.",
+      one: "{count} Karte, die du als Schwer markiert hast, aus allen Paketen zusammengetragen. Sie verschwindet von hier, sobald du sie nicht mehr als Schwer bewertest.",
+      other: "{count} Karten, die du als Schwer markiert hast, aus allen Paketen zusammengetragen. Jede verschwindet von hier, sobald du sie nicht mehr als Schwer bewertest.",
     },
     crushed: "Schwachstellen bezwungen",
-    crushedSub: "Du hast {rated} schwere Karten geübt und {easy} aus deinen Schwachstellen entfernt. Genau da passiert echter Fortschritt.",
+    crushedSub: "Du hast {rated} schwere Karten geübt und {retired} aus deinen Schwachstellen entfernt. Genau da passiert echter Fortschritt.",
   },
   review: {
     dashboardNav: "← Dashboard",

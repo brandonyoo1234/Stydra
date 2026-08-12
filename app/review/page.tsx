@@ -189,7 +189,7 @@ export default function ReviewPage() {
           title={t("review.dailyReview")}
           completionEmoji="✅"
           completionTitle={t("review.complete")}
-          completionSubtitle={(rated, easy) => t("review.completeSub", { rated, easy })}
+          completionSubtitle={(s) => t("review.completeSub", { rated: s.rated, easy: s.easy })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
         />
       </main>

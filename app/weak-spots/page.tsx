@@ -10,6 +10,7 @@ import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
+import { retired } from "@/lib/review-session";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
@@ -188,13 +189,18 @@ export default function WeakSpotsPage() {
           </div>
         )}
 
+        {/* `retired`, not `easy`: this list is every card whose last rating was
+            Hard, so Medium takes one off it exactly as Easy does. The summary
+            used to report `easy`, and told a student who rated eight cards
+            Medium that they had retired none of them — over a journal that
+            was, by then, empty. */}
         <ReviewSession
           userId={userId}
           cards={queue}
           title={t("weakSpots.mistakeJournal")}
           completionEmoji="💪"
           completionTitle={t("weakSpots.crushed")}
-          completionSubtitle={(rated, easy) => t("weakSpots.crushedSub", { rated, easy })}
+          completionSubtitle={(s) => t("weakSpots.crushedSub", { rated: s.rated, retired: retired(s) })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
         />
       </main>

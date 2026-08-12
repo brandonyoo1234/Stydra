@@ -1021,11 +1021,11 @@ const fr: Dictionary = {
     backToDashboard: "Retour au tableau de bord",
     mistakeJournal: "Journal d'erreurs",
     journalSub: {
-      one: "{count} carte que vous avez marquée Difficile, tirée de tous vos packs. Notez-la Facile pour la retirer d'ici.",
-      other: "{count} cartes que vous avez marquées Difficiles, tirées de tous vos packs. Notez-en une Facile pour la retirer d'ici.",
+      one: "{count} carte que vous avez marquée Difficile, tirée de tous vos packs. Elle quitte cette liste dès que vous cessez de la noter Difficile.",
+      other: "{count} cartes que vous avez marquées Difficiles, tirées de tous vos packs. Chacune quitte cette liste dès que vous cessez de la noter Difficile.",
     },
     crushed: "Points faibles maîtrisés",
-    crushedSub: "Vous avez travaillé {rated} cartes difficiles et retiré {easy} de vos points faibles. C'est là que le vrai progrès se produit.",
+    crushedSub: "Vous avez travaillé {rated} cartes difficiles et retiré {retired} de vos points faibles. C'est là que le vrai progrès se produit.",
   },
   review: {
     dashboardNav: "← Tableau de bord",

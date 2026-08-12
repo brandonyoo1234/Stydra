@@ -1000,9 +1000,9 @@ const zh: Dictionary = {
     goToReview: "前往每日复习",
     backToDashboard: "返回仪表盘",
     mistakeJournal: "错题本",
-    journalSub: { other: "{count} 张你标为困难的卡，来自你所有学习包。把其中一张评为简单即可从这里退出。" },
+    journalSub: { other: "{count} 张你标为困难的卡，来自你所有学习包。只要不再评为困难，就会从这里退出。" },
     crushed: "薄弱点已攻克",
-    crushedSub: "你练了 {rated} 张难卡，并从薄弱点中退出了 {easy} 张。真正的进步就发生在这里。",
+    crushedSub: "你练了 {rated} 张难卡，并从薄弱点中退出了 {retired} 张。真正的进步就发生在这里。",
   },
   review: {
     dashboardNav: "← 仪表盘",

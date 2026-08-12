@@ -1001,9 +1001,9 @@ const ja: Dictionary = {
     goToReview: "毎日の復習へ",
     backToDashboard: "ダッシュボードに戻る",
     mistakeJournal: "間違いノート",
-    journalSub: { other: "全パックから集めた、あなたが難しいと印を付けた{count}枚のカード。1枚を簡単と評価すればここから外れます。" },
+    journalSub: { other: "全パックから集めた、あなたが難しいと印を付けた{count}枚のカード。難しい以外で評価すれば、その時点でここから外れます。" },
     crushed: "弱点を克服",
-    crushedSub: "難しいカードを{rated}枚練習し、弱点から{easy}枚外しました。本当の進歩はここで起こります。",
+    crushedSub: "難しいカードを{rated}枚練習し、弱点から{retired}枚外しました。本当の進歩はここで起こります。",
   },
   review: {
     dashboardNav: "← ダッシュボード",
