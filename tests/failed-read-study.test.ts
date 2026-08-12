@@ -67,7 +67,19 @@ test("a weak-spots list that never loaded is not announced as a beaten one", () 
 
 test("the cards that did arrive are still offered, with the warning above them", () => {
   for (const [name, src] of SESSIONS) {
-    assert.match(src, /\{loadFailed && queue\.length > 0 && <LoadFailed onRetry=\{retry\} \/>\}/, name);
+    // Handed to the session rather than drawn around it — see
+    // tests/session-banner.test.ts. Drawn around it, the warning outlived the
+    // cards it was about: `loadFailed` and `queue` both stop changing once the
+    // load lands, so it stood over the summary saying "We couldn't load this",
+    // and the Retry beside it threw that summary away and started the session
+    // over. The `queue.length > 0` this used to check is the slot's own
+    // meaning now — the session draws a banner only while it has a card.
+    const decl = src.indexOf("const sessionBanner");
+    assert.ok(decl > 0, `${name} has no banner to hand the session`);
+    const banner = src.slice(decl, src.indexOf(";", decl));
+    assert.match(banner, /loadFailed/, `${name} warns whether or not the read failed`);
+    assert.match(banner, /<LoadFailed onRetry=\{retry\} \/>/, `${name} stopped warning at all`);
+    assert.match(src, /banner=\{sessionBanner\}/, `${name} keeps the warning to itself`);
   }
 });
 

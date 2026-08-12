@@ -167,6 +167,22 @@ export default function ReviewPage() {
     </div>
   );
 
+  /*
+   * A claim about the queue, so it belongs to the session and not to the page.
+   *
+   * `loadFailed` and `queue` both stop changing once the load lands, so drawn
+   * out here it stayed put for the whole session and ended up over the summary:
+   * "We couldn't load this" directly above "Session complete ✅". The retry
+   * beside it was worse than the sentence — pressing it there unmounts the
+   * session and replaces the panel the student is reading with a fresh queue,
+   * or with "All caught up!".
+   *
+   * The `queue.length > 0` this used to carry is gone because the slot already
+   * means it: the session draws nothing until it has a card, and an empty queue
+   * gets `empty` below instead.
+   */
+  const sessionBanner = loadFailed ? <LoadFailed onRetry={retry} /> : null;
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
@@ -179,10 +195,10 @@ export default function ReviewPage() {
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
-        {/* Above what did arrive when there's something to study, in place
-            of the celebration when there isn't — "all caught up" is a claim
-            about data we don't have. */}
-        {loadFailed && queue.length > 0 && <LoadFailed onRetry={retry} />}
+        {/* Nothing is drawn around the session: the session is the only thing
+            that knows when it ended, so anything out here outlives it. In place
+            of the celebration when nothing arrived, though — "all caught up" is
+            a claim about data we don't have. */}
         <ReviewSession
           userId={userId}
           cards={queue}
@@ -191,6 +207,7 @@ export default function ReviewPage() {
           completionTitle={t("review.complete")}
           completionSubtitle={(s) => t("review.completeSub", { rated: s.rated, easy: s.easy })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
+          banner={sessionBanner}
         />
       </main>
     </div>

@@ -25,7 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { src } from "./source-scan";
+import { src, sources, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const REVIEW = withoutComments(src("components/ReviewSession.tsx"));
@@ -71,7 +71,6 @@ test("the mistake journal hands its banner over instead of drawing it around the
     !main.includes("weakSpots.journalSub"),
     "the page is drawing the journal banner itself again, where the session can't take it down",
   );
-  assert.match(main, /banner=\{journalBanner\}/, "the session was handed no banner");
   assert.match(WEAK, /const journalBanner = \(/);
   // Written once and used once. Handing it over *and* drawing it is the same
   // screen contradicting itself again, and it wouldn't mention `journalSub` to
@@ -82,3 +81,58 @@ test("the mistake journal hands its banner over instead of drawing it around the
     "the journal banner is declared once and passed once, or it is on screen twice",
   );
 });
+
+// ── Nothing at all is drawn around the session ─────────────────────────────
+
+/**
+ * Every screen built on `<ReviewSession>`, found rather than listed — a rule
+ * that names its two files stops applying to the third.
+ */
+const HOSTS = sources().filter(([, text]) => text.includes("<ReviewSession"));
+
+test("there are screens to check", () => {
+  assert.ok(HOSTS.length >= 2, `found ${HOSTS.length} screens rendering a session`);
+});
+
+for (const [path, raw] of HOSTS) {
+  const text = withoutComments(raw);
+
+  test(`${path} draws nothing around the session`, () => {
+    // The general form of this whole file. The page cannot see the session
+    // end, so anything it draws beside the session outlives it — that is one
+    // bug, not two, and the journal banner was only the first one found. The
+    // load-failure banner was the second, and it was worse: it stood over the
+    // summary saying "We couldn't load this", and its Retry threw the summary
+    // away and started the session again.
+    //
+    // So the session is the only thing in the page body. Anything to say goes
+    // through `banner`, which is drawn only while there is a card.
+    // Past the `<main …>` tag itself, not from it: its own `<` would be the
+    // first thing this finds, and the check would fail on every screen for a
+    // reason that has nothing to do with what it is looking for.
+    const main = text.slice(tagEnd(text, text.indexOf("<main")), text.indexOf("</main>"));
+    assert.ok(main.length > 200, `couldn't find the page body of ${path}`);
+
+    const open = main.indexOf("<ReviewSession");
+    assert.ok(open > 0, `couldn't find the session in ${path}`);
+    const around = main.slice(0, open) + main.slice(tagEnd(main, open));
+
+    assert.ok(
+      !around.includes("<"),
+      `${path} draws something beside the session, where the session can't take it down:\n${around.trim()}`,
+    );
+  });
+
+  test(`${path} hands its banner to the session`, () => {
+    // And the banner wasn't simply deleted: a load failure the student never
+    // hears about is the outage this app keeps refusing to congratulate them
+    // for. It moved into the slot, so it comes down when the cards do.
+    assert.match(text, /banner=\{sessionBanner\}/, `${path} hands the session no banner`);
+    const decl = text.indexOf("const sessionBanner");
+    assert.ok(decl > 0, `${path} has no banner to hand over`);
+    assert.ok(
+      text.slice(decl, text.indexOf("\n\n", decl)).includes("LoadFailed"),
+      `${path} stopped telling the student the queue is short`,
+    );
+  });
+}

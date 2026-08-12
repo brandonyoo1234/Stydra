@@ -185,6 +185,26 @@ export default function WeakSpotsPage() {
     </div>
   );
 
+  /*
+   * Everything said above the card, in one slot.
+   *
+   * The load failure is the same kind of claim as the journal line under it —
+   * about the queue, true only while the queue is on screen — and it was drawn
+   * around the session for the same reason and with the same result: "We
+   * couldn't load this" standing over "Weak spots crushed 💪". Its retry was
+   * the worse half, because pressing it there throws the summary away and
+   * starts the session again.
+   *
+   * The `queue.length > 0` it used to carry is now the slot's own meaning: the
+   * session draws nothing until it has a card, and an empty queue gets `empty`.
+   */
+  const sessionBanner = (
+    <>
+      {loadFailed && <LoadFailed onRetry={retry} />}
+      {journalBanner}
+    </>
+  );
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
@@ -197,9 +217,10 @@ export default function WeakSpotsPage() {
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
-        {/* Above the cards that did arrive; in place of the trophy when none
-            did, because "no weak spots" is a claim about data we don't have. */}
-        {loadFailed && queue.length > 0 && <LoadFailed onRetry={retry} />}
+        {/* Nothing is drawn around the session: the session is the only thing
+            that knows when it ended, so anything out here outlives it. In place
+            of the trophy when nothing arrived, though — "no weak spots" is a
+            claim about data we don't have. */}
         {/* `retired`, not `easy`: this list is every card whose last rating was
             Hard, so Medium takes one off it exactly as Easy does. The summary
             used to report `easy`, and told a student who rated eight cards
@@ -213,7 +234,7 @@ export default function WeakSpotsPage() {
           completionTitle={t("weakSpots.crushed")}
           completionSubtitle={(s) => t("weakSpots.crushedSub", { rated: s.rated, retired: retired(s) })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
-          banner={journalBanner}
+          banner={sessionBanner}
         />
       </main>
     </div>
