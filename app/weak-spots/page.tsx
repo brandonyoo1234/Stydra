@@ -161,6 +161,30 @@ export default function WeakSpotsPage() {
     </div>
   );
 
+  /*
+   * What this list is, said above the card being asked.
+   *
+   * Handed to the session rather than drawn around it: it is a claim about a
+   * queue that is being emptied, and the page never learns that the session
+   * ended. Sitting out here, gated on the load-time `queue.length`, it stayed
+   * on screen over the summary — "12 cards you've marked Hard" directly above
+   * "you retired 12 from your weak spots", which reads as the work not having
+   * taken. `/review` makes no standing claim of this kind and had nothing to
+   * contradict.
+   */
+  const journalBanner = (
+    <div className="mb-5 rounded-2xl p-4 flex items-start gap-3"
+      style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
+      <span className="text-xl shrink-0" aria-hidden>🎯</span>
+      <div>
+        <p className="text-sm font-semibold" style={{ color: "#F87171" }}>{t("weakSpots.mistakeJournal")}</p>
+        <p className="text-xs mt-0.5" style={{ color: S.muted }}>
+          {t("weakSpots.journalSub", { count: queue.length })}
+        </p>
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
@@ -176,19 +200,6 @@ export default function WeakSpotsPage() {
         {/* Above the cards that did arrive; in place of the trophy when none
             did, because "no weak spots" is a claim about data we don't have. */}
         {loadFailed && queue.length > 0 && <LoadFailed onRetry={retry} />}
-        {queue.length > 0 && (
-          <div className="mb-5 rounded-2xl p-4 flex items-start gap-3"
-            style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
-            <span className="text-xl shrink-0" aria-hidden>🎯</span>
-            <div>
-              <p className="text-sm font-semibold" style={{ color: "#F87171" }}>{t("weakSpots.mistakeJournal")}</p>
-              <p className="text-xs mt-0.5" style={{ color: S.muted }}>
-                {t("weakSpots.journalSub", { count: queue.length })}
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* `retired`, not `easy`: this list is every card whose last rating was
             Hard, so Medium takes one off it exactly as Easy does. The summary
             used to report `easy`, and told a student who rated eight cards
@@ -202,6 +213,7 @@ export default function WeakSpotsPage() {
           completionTitle={t("weakSpots.crushed")}
           completionSubtitle={(s) => t("weakSpots.crushedSub", { rated: s.rated, retired: retired(s) })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
+          banner={journalBanner}
         />
       </main>
     </div>

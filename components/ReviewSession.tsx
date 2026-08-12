@@ -25,6 +25,7 @@ export function ReviewSession({
   completionEmoji = "✅",
   completionSubtitle,
   empty,
+  banner,
 }: {
   userId: string | null;
   cards: SessionCard[];
@@ -40,6 +41,20 @@ export function ReviewSession({
    */
   completionSubtitle?: (session: SessionState) => string;
   empty: ReactNode;
+  /**
+   * Something to say about the queue, drawn above the card and only while
+   * there is a card.
+   *
+   * A slot rather than something the page renders around this component,
+   * because the page cannot see the session end. `/weak-spots` put its
+   * "{count} cards you've marked Hard" banner above the whole thing, gated on
+   * the queue it loaded — and the queue is a prop that never changes — so the
+   * summary appeared *underneath* a standing claim that the journal was still
+   * full. One screen saying "12 cards are waiting here" and "you retired 12"
+   * at the same time, which is the screen telling a student their work didn't
+   * take.
+   */
+  banner?: ReactNode;
 }) {
   const { t } = useI18n();
   const [session, setSession] = useState(START);
@@ -212,6 +227,7 @@ export function ReviewSession({
 
   return (
     <div>
+      {banner}
       {/* Header + progress */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-2">
