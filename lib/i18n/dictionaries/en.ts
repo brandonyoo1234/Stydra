@@ -1554,6 +1554,31 @@ const en = {
     why: "You get these because you have reviews waiting on Stydra.",
     unsubscribe: "Turn off reminders",
   },
+  /**
+   * The unsubscribe page — the last screen the reminder email leads to.
+   *
+   * The email above is translated; the page its footer link opens was not, so
+   * a Sinhala reader tapped "සිහිකැඳවීම් අක්‍රිය කරන්න" and landed on English,
+   * pressed an English button, and got an English sentence back. It is the one
+   * screen where not understanding the answer means not knowing whether the
+   * emails have stopped.
+   *
+   * The button reuses `email.unsubscribe`, so the page says exactly what the
+   * link they came from said.
+   */
+  unsub: {
+    invalidTitle: "Invalid link",
+    invalidBody: "This unsubscribe link is invalid or expired.",
+    unavailableTitle: "Unavailable",
+    unavailableBody: "Reminders aren't configured right now. Try again in a few minutes.",
+    failedTitle: "Something went wrong",
+    failedBody: "Couldn't update your preferences. Try again later.",
+    offTitle: "Reminders off",
+    offBody: "You won't get study reminder emails anymore.",
+    confirmTitle: "Turn off study reminders?",
+    confirmBody: "You'll stop getting emails about cards that are due. You can turn them back on any time in Settings.",
+    back: "Back to Stydra →",
+  },
   // Badge names and goals for lib/achievements.ts, keyed by achievement id.
   // {n} is the badge's `goal`, formatted for the reader — never written out
   // here, or it becomes a second copy of the number that can drift from it.

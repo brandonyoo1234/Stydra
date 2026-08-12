@@ -7,6 +7,7 @@ import { DEFAULT_LOCALE, LOCALE_ENGLISH_NAMES, type Locale } from "./i18n/config
 import { outputTokens } from "./i18n/content-language";
 import { readProse } from "./model-json";
 import { SITE_ORIGIN } from "./public-pages";
+import { unsubPath } from "./unsub";
 
 /**
  * Retention re-engagement helpers.
@@ -223,7 +224,7 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
 export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): string {
-  const unsubUrl = `${APP_URL}/api/reminders/unsubscribe?token=${unsubToken}`;
+  const unsubUrl = `${APP_URL}${unsubPath(unsubToken, ctx.locale)}`;
   const studyUrl = `${APP_URL}/dashboard`;
   // The dictionary string is ours; the username is not. Escape the value going
   // in, not the sentence coming out, or the markup below gets escaped with it.
@@ -252,7 +253,7 @@ export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): s
         </td></tr>
         <tr><td style="padding:16px 32px 28px;border-top:1px solid #1e1e22">
           <p style="margin:0;color:#5b5b63;font-size:12px;line-height:1.5">${escapeHtml(t("why"))}
-            <a href="${unsubUrl}" style="color:#7a7a83;text-decoration:underline">${escapeHtml(t("unsubscribe"))}</a>.</p>
+            <a href="${escapeHtml(unsubUrl)}" style="color:#7a7a83;text-decoration:underline">${escapeHtml(t("unsubscribe"))}</a>.</p>
         </td></tr>
       </table>
     </td></tr>
@@ -269,7 +270,7 @@ export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): s
  * on a watch, a screen reader, or a client with images off actually gets.
  */
 export function emailText(ctx: ReminderCtx, unsubToken: string, t: Translate): string {
-  const unsubUrl = `${APP_URL}/api/reminders/unsubscribe?token=${unsubToken}`;
+  const unsubUrl = `${APP_URL}${unsubPath(unsubToken, ctx.locale)}`;
   const lines: string[] = [];
   if (ctx.username) lines.push(t("greeting", { name: ctx.username }), "");
   lines.push(`${ctx.due} ${ctx.due === 1 ? t("cardDue") : t("cardsDue")}`);
@@ -314,7 +315,7 @@ export async function sendReminderEmail(args: SendArgs): Promise<string> {
         // pair matters: List-Unsubscribe-Post is what tells the client it may
         // POST the URL itself instead of opening it (RFC 8058).
         headers: {
-          "List-Unsubscribe": `<${APP_URL}/api/reminders/unsubscribe?token=${token}>`,
+          "List-Unsubscribe": `<${APP_URL}${unsubPath(token, args.locale)}>`,
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         },
       }),

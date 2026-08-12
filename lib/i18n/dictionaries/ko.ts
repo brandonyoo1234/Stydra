@@ -1480,6 +1480,19 @@ const ko: Dictionary = {
     why: "Stydra에 복습할 것이 남아 있어 이 메일을 보냅니다.",
     unsubscribe: "알림 끄기",
   },
+  unsub: {
+    invalidTitle: "잘못된 링크",
+    invalidBody: "이 수신 거부 링크는 유효하지 않거나 만료되었습니다.",
+    unavailableTitle: "사용할 수 없음",
+    unavailableBody: "알림이 아직 설정되지 않았습니다. 몇 분 뒤에 다시 시도해 주세요.",
+    failedTitle: "문제가 생겼습니다",
+    failedBody: "설정을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    offTitle: "알림을 껐습니다",
+    offBody: "이제 학습 알림 메일이 오지 않습니다.",
+    confirmTitle: "학습 알림을 끌까요?",
+    confirmBody: "복습할 카드에 대한 메일이 오지 않게 됩니다. 설정에서 언제든 다시 켤 수 있습니다.",
+    back: "Stydra로 돌아가기 →",
+  },
   // Badge names and goals for lib/achievements.ts, keyed by achievement id.
   // {n} is the badge's `goal`, formatted for the reader — never written out
   // here, or it becomes a second copy of the number that can drift from it.

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { saveProfile } from "./profile";
 import { SITE_ORIGIN } from "./public-pages";
+import { LANG_PARAM, loadDictionary, translate, type Locale } from "./i18n";
 
 /**
  * What an unsubscribe request is answered with — and, more to the point, what
@@ -29,14 +30,24 @@ import { SITE_ORIGIN } from "./public-pages";
  * The human path is unaffected: a browser renders the body of a 4xx or a 5xx
  * exactly as it renders a 200, so the person who clicked the footer link still
  * reads a sentence rather than a status code.
+ *
+ * A page names its copy rather than holding it. Every sentence on this screen
+ * used to be an English literal, in the one flow the product was most careful
+ * to translate: lib/reminders.ts puts the whole email through the dictionaries
+ * because it "is the message whose entire job is to bring someone back", and
+ * then the link in its footer opened this. A Sinhala reader tapped
+ * "සිහිකැඳවීම් අක්‍රිය කරන්න", read "Turn off study reminders?", pressed a
+ * button they couldn't read, and got "Reminders off" back — which is the one
+ * screen in the app where not understanding the answer means not knowing
+ * whether the emails have stopped.
  */
-export type UnsubPage = { status: number; title: string; body: string };
+export type UnsubPage = { status: number; titleKey: string; bodyKey: string };
 
 /** The token didn't verify. Nothing was read and nothing was written. */
 export const INVALID_LINK: UnsubPage = {
   status: 400,
-  title: "Invalid link",
-  body: "This unsubscribe link is invalid or expired.",
+  titleKey: "unsub.invalidTitle",
+  bodyKey: "unsub.invalidBody",
 };
 
 /**
@@ -46,30 +57,61 @@ export const INVALID_LINK: UnsubPage = {
  */
 export const UNAVAILABLE: UnsubPage = {
   status: 503,
-  title: "Unavailable",
-  body: "Reminders aren't configured right now. Try again in a few minutes.",
+  titleKey: "unsub.unavailableTitle",
+  bodyKey: "unsub.unavailableBody",
 };
 
 /** The write was attempted and did not take. */
 export const SAVE_FAILED: UnsubPage = {
   status: 500,
-  title: "Something went wrong",
-  body: "Couldn't update your preferences. Try again later.",
+  titleKey: "unsub.failedTitle",
+  bodyKey: "unsub.failedBody",
 };
 
 /** The only page a POST may answer 2xx with. */
 export const TURNED_OFF: UnsubPage = {
   status: 200,
-  title: "Reminders off",
-  body: "You won't get study reminder emails anymore.",
+  titleKey: "unsub.offTitle",
+  bodyKey: "unsub.offBody",
 };
 
 /** GET asks; this is the asking. Nothing has changed by the time it renders. */
 export const CONFIRM: UnsubPage = {
   status: 200,
-  title: "Turn off study reminders?",
-  body: "You'll stop getting emails about cards that are due. You can turn them back on any time in Settings.",
+  titleKey: "unsub.confirmTitle",
+  bodyKey: "unsub.confirmBody",
 };
+
+/** Every page this endpoint can answer with, for a test that wants all of them. */
+export const UNSUB_PAGES: readonly UnsubPage[] = [
+  INVALID_LINK,
+  UNAVAILABLE,
+  SAVE_FAILED,
+  TURNED_OFF,
+  CONFIRM,
+];
+
+/**
+ * The unsubscribe link, as a path — the one place that knows it carries a
+ * language.
+ *
+ * The URL was written out by hand in three places in lib/reminders.ts (the HTML
+ * body, the plain-text body, and the `List-Unsubscribe` header) and a fourth
+ * here, in the confirm form. Adding `&lang=` to three of four is the shape of
+ * mistake this exists to make impossible: a student would then get a Sinhala
+ * page from the footer link and an English one from Gmail's own button.
+ *
+ * A path rather than an absolute URL because the origin isn't agreed: this file
+ * knows `SITE_ORIGIN` and lib/reminders.ts uses `NEXT_PUBLIC_APP_URL` when it's
+ * set. Each caller prefixes its own.
+ *
+ * The locale rides in the query string rather than in the signed token so that
+ * links already sitting in inboxes keep working — they simply arrive without a
+ * `lang` and render in English, which is what they do today.
+ */
+export function unsubPath(token: string, locale: Locale): string {
+  return `/api/reminders/unsubscribe?token=${encodeURIComponent(token)}&${LANG_PARAM}=${locale}`;
+}
 
 /** Just enough of `saveProfile` to be swapped for a failing one in a test. */
 type Save = (
@@ -121,25 +163,41 @@ function escape(s: string): string {
 /**
  * The one-page site this endpoint is.
  *
+ * `locale` is required and not defaulted, deliberately: a parameter with a
+ * default is a parameter a call site can leave off, and leaving it off here is
+ * exactly the bug — a page that renders in English for a reader who chose
+ * something else, with nothing in the type to say so. There is one caller and
+ * it has the locale in its hand.
+ *
+ * The dictionary is awaited before anything is translated. `translate` falls
+ * back to English per key rather than waiting, so skipping the load is silent:
+ * the page renders, in English, and nothing anywhere reports a failure.
+ *
  * `confirmToken` is only ever a token the caller just minted itself, never the
  * request's — nothing from the URL is reflected into the markup. It is escaped
  * anyway, along with the copy, because "the only caller passes something safe"
  * is a property of today's callers.
  */
-export function renderUnsubPage(page: UnsubPage, confirmToken?: string): Response {
+export async function renderUnsubPage(
+  page: UnsubPage,
+  locale: Locale,
+  confirmToken?: string
+): Promise<Response> {
+  await loadDictionary(locale);
+  const t = (key: string) => escape(translate(locale, key));
   const form = confirmToken
-    ? `<form method="post" action="/api/reminders/unsubscribe?token=${escape(confirmToken)}" style="margin-top:20px">
-         <button type="submit" style="background:#10B981;color:#04120c;border:0;font:inherit;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px;cursor:pointer">Turn off reminders</button>
+    ? `<form method="post" action="${escape(unsubPath(confirmToken, locale))}" style="margin-top:20px">
+         <button type="submit" style="background:#10B981;color:#04120c;border:0;font:inherit;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px;cursor:pointer">${t("email.unsubscribe")}</button>
        </form>`
     : "";
   return new Response(
-    `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escape(page.title)}</title></head>
+    `<!doctype html><html lang="${locale}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${t(page.titleKey)}</title></head>
     <body style="margin:0;background:#0a0a0a;color:#fff;font-family:-apple-system,Segoe UI,Roboto,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center">
       <div style="text-align:center;padding:24px;max-width:360px">
-        <div style="font-size:20px;font-weight:700;margin-bottom:8px">${escape(page.title)}</div>
-        <div style="color:#a1a1aa;font-size:15px;line-height:1.5">${escape(page.body)}</div>
+        <div style="font-size:20px;font-weight:700;margin-bottom:8px">${t(page.titleKey)}</div>
+        <div style="color:#a1a1aa;font-size:15px;line-height:1.5">${t(page.bodyKey)}</div>
         ${form}
-        <a href="${SITE_ORIGIN}" style="display:inline-block;margin-top:20px;color:#10B981;text-decoration:none;font-weight:600">Back to Stydra →</a>
+        <a href="${SITE_ORIGIN}" style="display:inline-block;margin-top:20px;color:#10B981;text-decoration:none;font-weight:600">${t("unsub.back")}</a>
       </div>
     </body></html>`,
     {

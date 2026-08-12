@@ -25,8 +25,13 @@ import {
   type UnsubPage,
 } from "../lib/unsub";
 import { makeUnsubToken, verifyUnsubToken } from "../lib/reminders";
+import { translate } from "../lib/i18n";
 
 process.env.CRON_SECRET = "test-signing-key";
+
+/** What a page says, for a test that needs to name the page it is asserting on. */
+const title = (page: UnsubPage) => translate("en", page.titleKey);
+const body = (page: UnsubPage) => translate("en", page.bodyKey);
 
 const USER = "11111111-2222-3333-4444-555555555555";
 const FAKE_ADMIN = {} as SupabaseClient;
@@ -61,7 +66,7 @@ test("a write that took is the only 2xx a POST can answer with", async () => {
   for (const page of [INVALID_LINK, UNAVAILABLE, SAVE_FAILED] as UnsubPage[]) {
     assert.ok(
       page.status < 200 || page.status >= 300,
-      `"${page.title}" answers ${page.status}, which a one-click client reads as done`,
+      `"${title(page)}" answers ${page.status}, which a one-click client reads as done`,
     );
   }
 });
@@ -111,15 +116,15 @@ test("the four outcomes a POST can reach are all different statuses", () => {
 
 test("a page renders at its own status", async () => {
   for (const page of [INVALID_LINK, UNAVAILABLE, SAVE_FAILED, TURNED_OFF, CONFIRM]) {
-    const res = renderUnsubPage(page);
-    assert.equal(res.status, page.status, `"${page.title}" rendered at ${res.status}`);
+    const res = await renderUnsubPage(page, "en");
+    assert.equal(res.status, page.status, `"${title(page)}" rendered at ${res.status}`);
     const html = await res.text();
-    assert.ok(html.includes(page.title), `"${page.title}" isn't on its own page`);
+    assert.ok(html.includes(title(page)), `"${title(page)}" isn't on its own page`);
   }
 });
 
 test("a rendered page is HTML a mail client's browser will draw, and not indexed", async () => {
-  const res = renderUnsubPage(SAVE_FAILED);
+  const res = await renderUnsubPage(SAVE_FAILED, "en");
   assert.match(res.headers.get("content-type") ?? "", /^text\/html/);
   assert.equal(res.headers.get("x-robots-tag"), "noindex");
   // A 5xx with no body is a browser error page; this one has to keep saying its
@@ -127,22 +132,23 @@ test("a rendered page is HTML a mail client's browser will draw, and not indexed
   // because the copy is escaped on the way out — the apostrophe in "Couldn't"
   // is `&#39;` in the markup and an apostrophe on the screen.
   const html = await res.text();
-  for (const word of SAVE_FAILED.body.split(" ").filter((w) => /^[\w.]+$/.test(w))) {
+  for (const word of body(SAVE_FAILED).split(" ").filter((w) => /^[\w.]+$/.test(w))) {
     assert.ok(html.includes(word), `"${word}" is missing from the page`);
   }
 });
 
 test("only the confirmation page carries the button that acts", async () => {
-  const asking = await renderUnsubPage(CONFIRM, makeUnsubToken(USER)).text();
+  const asking = await (await renderUnsubPage(CONFIRM, "en", makeUnsubToken(USER))).text();
   assert.match(asking, /<form method="post"/, "GET has to offer a POST, or nothing acts");
 
   for (const page of [INVALID_LINK, UNAVAILABLE, SAVE_FAILED, TURNED_OFF]) {
-    assert.doesNotMatch(await renderUnsubPage(page).text(), /<form/, `"${page.title}" has a form`);
+    const html = await (await renderUnsubPage(page, "en")).text();
+    assert.doesNotMatch(html, /<form/, `"${title(page)}" has a form`);
   }
 });
 
 test("the button posts a token this endpoint will accept", async () => {
-  const html = await renderUnsubPage(CONFIRM, makeUnsubToken(USER)).text();
+  const html = await (await renderUnsubPage(CONFIRM, "en", makeUnsubToken(USER))).text();
   const action = /action="([^"]+)"/.exec(html);
   assert.ok(action, "the form posts nowhere");
 
@@ -199,6 +205,6 @@ test("asking does not act", async () => {
     await GET(new Request(`https://stydra.xyz/api/reminders/unsubscribe?token=${makeUnsubToken(USER)}`))
   ).text();
 
-  assert.ok(html.includes(CONFIRM.title));
-  assert.ok(!html.includes(TURNED_OFF.title), "a scanner's fetch reads as unsubscribed");
+  assert.ok(html.includes(title(CONFIRM)));
+  assert.ok(!html.includes(title(TURNED_OFF)), "a scanner's fetch reads as unsubscribed");
 });
