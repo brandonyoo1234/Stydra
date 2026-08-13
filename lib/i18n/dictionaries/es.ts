@@ -286,6 +286,7 @@ const es: Dictionary = {
   },
   auth: {
     welcomeBack: "Bienvenido de nuevo",
+    createAccount: "Crea tu cuenta",
     email: "Correo",
     password: "Contraseña",
     emailPlaceholder: "tu@correo.com",

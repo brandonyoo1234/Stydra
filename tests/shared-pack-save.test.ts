@@ -28,6 +28,7 @@ import { join } from "node:path";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
 import { withoutComments } from "./strip-comments";
+import { signupPath } from "../lib/auth-intent";
 
 const ROOT = join(import.meta.dirname, "..");
 const VIEW = "app/share/[share_id]/SharePackView.tsx";
@@ -108,11 +109,16 @@ test("the one destination the four exits share still carries the pack", () => {
   // Named here rather than only in tests/auth-return.test.ts, because that
   // guard checks the *shape* of every /auth link in the app; this one is the
   // single place that says which pack this page's link comes back to.
-  assert.match(
-    code,
-    /const signUpHref = `\/auth\?redirect=\$\{encodeURIComponent\(`\/share\/\$\{share_id\}`\)\}`;/,
-    "the shared destination stopped naming the pack the reader is looking at",
-  );
+  //
+  // Built by `signupPath` now rather than spelled out, because the reader of a
+  // shared pack is a stranger and /auth used to open by telling them "Welcome
+  // back". So the check is in two halves: the source still names this pack,
+  // and the helper still hands back a link that comes to it.
+  const named = /const signUpHref = signupPath\(`(\/share\/\$\{share_id\})`\);/.exec(code);
+  assert.ok(named, "the shared destination stopped naming the pack the reader is looking at");
+  const url = new URL(signupPath(named[1].replace("${share_id}", "abc123")), "https://stydra.app");
+  assert.equal(url.pathname, "/auth");
+  assert.equal(url.searchParams.get("redirect"), "/share/abc123", "signing up no longer comes back to the pack");
 });
 
 test("who is reading is settled by the answer, not by the guess", () => {

@@ -21,6 +21,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { savePendingPack, readPendingPack } from "../lib/pending-pack";
 import { flashcardsAsText, type Flashcard } from "../lib/pack-shape";
+import { signupPath } from "../lib/auth-intent";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -275,16 +276,23 @@ function emptyHandedDestination(): string {
 function blockedSignup(): { name: string; carries: string } {
   const href = /href=\{(\w+)\}/.exec(blockedBranches());
   assert.ok(href, "the account offer names its destination inline again");
-  const decl = new RegExp(
-    `const ${href[1]} = \`/auth\\?redirect=\\$\\{encodeURIComponent\\("([^"]+)"\\)\\}\``,
-  ).exec(DEMO);
+  const decl = new RegExp(`const ${href[1]} = signupPath\\("([^"]+)"\\)`).exec(DEMO);
+  assert.ok(decl, `${href[1]} is not a vetted /auth destination this page writes down`);
   // The encoding is half the assertion: `?carry=lost` is a query inside a
   // query inside a query — /auth's `redirect`, then onboarding's `next` — and
   // pasted in raw at any step it is read as the outer page's own parameter and
   // dropped. The visitor lands on the bare form again with the sentence that
   // explains it missing. tests/claim-empty-handed.test.ts holds the second hop.
-  assert.ok(decl, `${href[1]} is not a vetted, encoded /auth destination this page writes down`);
-  return { name: href[1], carries: decl[1] };
+  //
+  // `signupPath` is what does that encoding now, so the honest check is to run
+  // the destination the page names back through it and read the link apart
+  // again — a page that stops encoding, or a `signupPath` that does, both come
+  // back as a `redirect` that has lost everything after the `?`.
+  const link = new URL(signupPath(decl[1]), "https://stydra.app");
+  const carries = link.searchParams.get("redirect");
+  assert.ok(carries, `${href[1]} is an /auth link with no destination left in it`);
+  assert.equal(carries, decl[1], `${href[1]} drops ${decl[1]} on the way into the link`);
+  return { name: href[1], carries };
 }
 
 test("the demo, which knew first, sends them where /claim would have", () => {

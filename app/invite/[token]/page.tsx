@@ -11,6 +11,7 @@ import { readApi } from "@/lib/api-response";
 import { fetchWithDeadline, RequestTimeoutError, thrownMessageKey } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { backToAppHref } from "@/lib/protected-routes";
+import { signInHref } from "@/lib/safe-path";
 import { loadFailure, routeJoinFailure } from "@/lib/invite-join";
 
 /**
@@ -118,9 +119,10 @@ function InviteScreen({ token }: { token: string }) {
 
   async function joinPack() {
     if (!signedIn) {
-      // Send them to auth, come back after. The token is a URL segment, so it
-      // gets encoded rather than pasted into the query string as-is.
-      router.push(`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`);
+      // Send them to auth, come back after. Through `signInHref`, which does
+      // the encoding — the token is a URL segment and pasting it into a query
+      // string as-is is how the way back gets truncated.
+      router.push(signInHref(`/invite/${token}`));
       return;
     }
     if (!invite) return;
@@ -141,7 +143,7 @@ function InviteScreen({ token }: { token: string }) {
       if (!result.ok) {
         if (result.status === 401) {
           // The session expired between load and click.
-          router.push(`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`);
+          router.push(signInHref(`/invite/${token}`));
           return;
         }
         // Which of the two states this failure belongs in is not decided here:
@@ -184,7 +186,7 @@ function InviteScreen({ token }: { token: string }) {
           // The redirect, like the two automatic pushes above: signing in from
           // here used to land on the homepage, with the invite they were
           // reading about nowhere in sight.
-          <Link href={`/auth?redirect=${encodeURIComponent(`/invite/${token}`)}`} className="relative tap text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
+          <Link href={signInHref(`/invite/${token}`)} className="relative tap text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
         )}
       </nav>
 

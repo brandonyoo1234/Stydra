@@ -3,6 +3,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { SITE_ORIGIN, canonicalUrl } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
 import { uploadHref, type UploadMode } from "@/lib/upload-mode";
+import { signupPath } from "@/lib/auth-intent";
 
 /**
  * Shared layout for the non-branded search landing pages (`/pdf-to-flashcards`,
@@ -134,12 +135,20 @@ type Cta = { href: string; label: string };
  * harder one to spot, because by then they have an account and it looks like
  * they simply changed their mind.
  *
- * Encoded, so the whole path including its own query survives being carried as
- * one parameter of another URL — through /auth's `safeInternalPath`, then
- * through `signupDestination`'s `?next=`, then onboarding's replace.
+ * Through `signupPath`, which encodes, so the whole path including its own
+ * query survives being carried as one parameter of another URL — through
+ * /auth's `safeInternalPath`, then through `signupDestination`'s `?next=`,
+ * then onboarding's replace. It also marks the link as the signup it is:
+ * these four pages spend eight hundred words on somebody who has never heard
+ * of us, and /auth used to open by telling them "Welcome back".
+ *
+ * Two different `mode` parameters end up in that URL and they are unrelated:
+ * /auth's says which of its two jobs this visit is, /upload's says what the
+ * visitor is bringing. The inner one is encoded inside `?redirect=`, so
+ * neither can be read for the other.
  */
 function signUpFor(mode: UploadMode): Cta["href"] {
-  return `/auth?redirect=${encodeURIComponent(uploadHref(mode))}`;
+  return signupPath(uploadHref(mode));
 }
 
 /**

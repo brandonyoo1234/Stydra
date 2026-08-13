@@ -54,7 +54,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readPendingPack, clearPendingPack } from "@/lib/pending-pack";
 import { readProfile } from "@/lib/profile";
-import { landingFor } from "@/lib/safe-path";
+import { landingFor, signInHref } from "@/lib/safe-path";
 
 export default function ClaimPage() {
   const router = useRouter();
@@ -221,7 +221,7 @@ export default function ClaimPage() {
     // that: a session that turned up and then couldn't save is a different
     // screen, with a retry on it, and this must not take it away.
     const timeout = setTimeout(() => {
-      if (!arrived.current) router.replace("/auth?redirect=/claim");
+      if (!arrived.current) router.replace(signInHref("/claim"));
     }, 4000);
 
     return () => {

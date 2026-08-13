@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState, useRef } from "react";
 import { AnimatePresence, MotionConfig, motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
+import { loginPath, signupPath } from "@/lib/auth-intent";
 import { ThemePicker } from "@/components/ThemePicker";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
@@ -303,19 +304,19 @@ type TFn = (key: string, vars?: Record<string, string | number>) => string;
 
 const buildPlans = (t: TFn) => [
   {
-    name: t("landing.pricing.freeName"), price: "$0", period: t("landing.pricing.forever"), desc: t("landing.pricing.freeDesc"), href: "/auth",
+    name: t("landing.pricing.freeName"), price: "$0", period: t("landing.pricing.forever"), desc: t("landing.pricing.freeDesc"), href: signupPath(),
     features: [t("landing.pricing.freeF1"), t("landing.pricing.freeF2"), t("landing.pricing.freeF3"), t("landing.pricing.freeF4"), t("landing.pricing.freeF5"), t("landing.pricing.freeF6")],
     cta: t("landing.pricing.freeCta"), highlight: false, trial: null as string | null,
   },
   {
     // Signup first — upgrades happen in-app so the purchase is tied to the
     // account and the webhook can set the plan automatically.
-    name: t("landing.pricing.proName"), price: "$7.99", period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"), href: "/auth",
+    name: t("landing.pricing.proName"), price: "$7.99", period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"), href: signupPath(),
     features: [t("landing.pricing.proF1"), t("landing.pricing.proF2"), t("landing.pricing.proF3"), t("landing.pricing.proF4"), t("landing.pricing.proF5"), t("landing.pricing.proF6")],
     cta: t("landing.pricing.proCta"), highlight: true, trial: t("landing.pricing.proTrial") as string | null,
   },
   {
-    name: t("landing.pricing.maxName"), price: "$24.99", period: t("landing.pricing.perMonth"), desc: t("landing.pricing.maxDesc"), href: "/auth",
+    name: t("landing.pricing.maxName"), price: "$24.99", period: t("landing.pricing.perMonth"), desc: t("landing.pricing.maxDesc"), href: signupPath(),
     features: [t("landing.pricing.maxF1"), t("landing.pricing.maxF2"), t("landing.pricing.maxF3"), t("landing.pricing.maxF4"), t("landing.pricing.maxF5"), t("landing.pricing.maxF6"), t("landing.pricing.maxF7")],
     cta: t("landing.pricing.maxCta"), highlight: false, trial: t("landing.pricing.maxTrial") as string | null,
   },
@@ -465,8 +466,11 @@ export default function Home() {
           <div className="flex items-center gap-2.5 sm:gap-3">
             <LanguageSelector />
             <ThemePicker />
-            <Link href="/auth" className="relative tap hidden sm:block text-sm font-medium transition whitespace-nowrap" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
-            <Link href="/auth" className="btn-glow rounded-full px-5 py-2.5 text-sm whitespace-nowrap"
+            {/* Only the signup links are marked: /auth reads the mark to pick
+                its heading and which of the two buttons Enter presses, and an
+                unmarked /auth already means the returning student this is. */}
+            <Link href={loginPath()} className="relative tap hidden sm:block text-sm font-medium transition whitespace-nowrap" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
+            <Link href={signupPath()} className="btn-glow rounded-full px-5 py-2.5 text-sm whitespace-nowrap"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {t("landing.nav.getStarted")}
             </Link>
@@ -535,7 +539,7 @@ export default function Home() {
 
               <Reveal delay={230}>
                 <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
-                  <Link href="/auth"
+                  <Link href={signupPath()}
                     className="btn-glow inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {t("landing.hero.ctaPrimary")} <ArrowRight aria-hidden size={17} weight="bold" />
@@ -1093,7 +1097,7 @@ export default function Home() {
                   {t("landing.finalCta.subtitle")}
                 </p>
                 <div className="mt-9 flex flex-col sm:flex-row sm:justify-center items-center gap-4">
-                  <Link href="/auth" className="btn-glow inline-flex items-center gap-2 rounded-full px-9 py-4 text-base"
+                  <Link href={signupPath()} className="btn-glow inline-flex items-center gap-2 rounded-full px-9 py-4 text-base"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {t("landing.finalCta.button")} <ArrowRight aria-hidden size={17} weight="bold" />
                   </Link>
@@ -1148,8 +1152,8 @@ export default function Home() {
             <div>
               <p className="text-xs font-medium uppercase tracking-wider mb-4" style={{ color: S.muted }}>{t("landing.footer.accountLegal")}</p>
               <div className="space-y-2.5 text-sm">
-                <Link href="/auth" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
-                <Link href="/auth" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.getStarted")}</Link>
+                <Link href={loginPath()} className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.login")}</Link>
+                <Link href={signupPath()} className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.getStarted")}</Link>
                 <Link href="/privacy" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.footer.privacy")}</Link>
                 <Link href="/terms" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.footer.terms")}</Link>
               </div>

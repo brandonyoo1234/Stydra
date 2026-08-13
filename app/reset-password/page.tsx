@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { useSingleFlight } from "@/lib/single-flight";
+import { loginPath } from "@/lib/auth-intent";
 import { authErrorMessage, rejects } from "@/lib/auth-errors";
 import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { MIN_PASSWORD } from "@/lib/password";
@@ -186,7 +187,7 @@ export default function ResetPasswordPage() {
             {/* /auth is where the "forgot password" control lives, so this is
                 one tap from a fresh link rather than a dead end. */}
             <Link
-              href="/auth"
+              href={loginPath()}
               className="mt-6 inline-block rounded-full px-6 py-3 text-sm font-semibold"
               style={{ background: S.primary, color: S.primaryDark }}
             >

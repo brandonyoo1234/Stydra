@@ -14,6 +14,7 @@ import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 
 import { coerceCards, type Flashcard } from "@/lib/pack-shape";
+import { signupPath } from "@/lib/auth-intent";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
 type Gate = { title: string; cardCount: number };
 
@@ -98,8 +99,11 @@ export default function SharePackView({ share_id }: { share_id: string }) {
    * The two buttons on the gate underneath had carried the redirect all along,
    * which is exactly what made the nav's version look deliberate. One string
    * now, so there is nothing left to disagree with.
+   *
+   * Through `signupPath`, because the reader of a shared pack is a stranger to
+   * this product and /auth used to open by telling them "Welcome back".
    */
-  const signUpHref = `/auth?redirect=${encodeURIComponent(`/share/${share_id}`)}`;
+  const signUpHref = signupPath(`/share/${share_id}`);
 
   useEffect(() => {
     // Belt to the `key={share_id}` on the page that renders this: with the key,

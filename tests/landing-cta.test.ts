@@ -28,6 +28,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { safeInternalPath, signupDestination } from "../lib/safe-path";
 import { UPLOAD_MODES, uploadHref, uploadModeFrom } from "../lib/upload-mode";
+import { signupPath } from "../lib/auth-intent";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -65,12 +66,14 @@ function compileHero(): Record<string, Hero> {
     "return HERO;",
   ].join("\n");
   // Type annotations are all that's stripped; `new Function` parses JS. The
-  // real `uploadHref` is handed in rather than reimplemented, so the ?mode= the
-  // buttons carry is the one /upload is actually read with.
+  // real `uploadHref` and `signupPath` are handed in rather than reimplemented,
+  // so the ?mode= the buttons carry is the one /upload is actually read with,
+  // and the mark on the front of the link is the one /auth is actually read
+  // with — these four pages are read by somebody who has never heard of us.
   const js = code
     .replace(/function signUpFor\(mode: UploadMode\): Cta\["href"\]/, "function signUpFor(mode)")
     .replace(/const HERO: Record<UseCaseInput, \{[^}]*\}> =/, "const HERO =");
-  return new Function("uploadHref", js)(uploadHref) as Record<string, Hero>;
+  return new Function("uploadHref", "signupPath", js)(uploadHref, signupPath) as Record<string, Hero>;
 }
 
 const HERO = compileHero();
@@ -164,15 +167,23 @@ test("the buttons say what they cost, on the pages where signing up is the cost"
 test("no sign-up link on these pages forgets where the visitor was going", () => {
   // A bare /auth drops someone who came to convert a PDF onto an empty
   // dashboard, one navigation short of the thing they came for.
-  // Every mention of the sign-in page in this file, in whatever form it takes —
-  // a JSX href, the shared constant — has to name the destination. Reading only
-  // `href="/auth"` would check nothing: all the buttons go through SIGN_UP.
-  const mentions = [...useCase.matchAll(/["`]\/auth([^"`]*)["`]/g)].map((m) => m[1]);
-  assert.ok(mentions.length > 0, "this file no longer links to sign-in at all");
-  for (const rest of mentions) {
-    assert.match(rest, /redirect=/, `a link to /auth here carries no ?redirect= — found "/auth${rest}"`);
+  //
+  // Read off the links the page actually builds, not off the text of the file.
+  // Every button goes through `signUpFor`, and since that went through
+  // `signupPath` there is no `/auth` left in this source to scan for — a walk
+  // that read only literals would have gone quiet here without failing.
+  const mentions = Object.keys(HERO)
+    .flatMap((input) => [HERO[input].primary.href, HERO[input].secondary.href])
+    .filter((href) => href.startsWith("/auth"));
+  assert.ok(mentions.length > 0, "these pages no longer link to sign-in at all");
+  for (const href of mentions) {
+    assert.match(href, /redirect=/, `a link to /auth here carries no ?redirect= — found "${href}"`);
+    // And says which of /auth's two jobs it is. The reader of one of these four
+    // pages has read eight hundred words from a product they had never heard
+    // of; "Welcome back" is the wrong first sentence to end that on.
+    assert.match(href, /mode=signup/, `a link to /auth here doesn't say it is a signup — found "${href}"`);
   }
-  assert.match(useCase, /return `\/auth\?redirect=\$\{encodeURIComponent\(uploadHref\(mode\)\)\}`;/);
+  assert.match(useCase, /return signupPath\(uploadHref\(mode\)\);/);
 });
 
 test("the redirect these links carry is one /auth will honour", () => {

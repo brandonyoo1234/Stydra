@@ -341,6 +341,7 @@ const en = {
   },
   auth: {
     welcomeBack: "Welcome back",
+    createAccount: "Create your account",
     email: "Email",
     password: "Password",
     emailPlaceholder: "you@email.com",

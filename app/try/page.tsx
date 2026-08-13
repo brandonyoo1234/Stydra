@@ -37,6 +37,7 @@ import { useRouter } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
+import { loginPath, signupPath } from "@/lib/auth-intent";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
@@ -84,12 +85,16 @@ Three factors can each become the limiting factor: light intensity, carbon dioxi
  * to it: /claim discovers the failure after the account, and this page knows
  * before it.
  *
- * Encoded whole, so /upload's own `?carry=` survives being carried as one
- * parameter of /auth's — through `safeInternalPath`, then `signupDestination`'s
- * `?next=`, then onboarding's replace. tests/claim-empty-handed.test.ts holds
- * that chain.
+ * `signupPath` encodes it whole, so /upload's own `?carry=` survives being
+ * carried as one parameter of /auth's — through `safeInternalPath`, then
+ * `signupDestination`'s `?next=`, then onboarding's replace.
+ * tests/claim-empty-handed.test.ts holds that chain.
+ *
+ * It also marks the link as signup, which is why the three buttons that make
+ * an account use it and the nav's "log in" doesn't: /auth reads the mark to
+ * pick its heading and which of its two buttons Enter presses.
  */
-const CARRY_LOST_SIGNUP = `/auth?redirect=${encodeURIComponent("/upload?carry=lost")}`;
+const CARRY_LOST_SIGNUP = signupPath("/upload?carry=lost");
 
 function DemoCard({ card, index }: { card: Flashcard; index: number }) {
   const { t } = useI18n();
@@ -468,7 +473,7 @@ export default function TryPage() {
           <LanguageSelector />
           {/* "Log in" is the wrong thing to offer somebody who already is. */}
           <Link
-            href={accountId ? "/dashboard" : "/auth"}
+            href={accountId ? "/dashboard" : loginPath()}
             className="rounded-full px-4 py-2 text-sm font-medium transition"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}
           >
@@ -598,7 +603,7 @@ export default function TryPage() {
               // second. Their account is the way past this — it just isn't the
               // signup form.
               <Link
-                href={accountId ? "/upload" : "/auth"}
+                href={accountId ? "/upload" : signupPath()}
                 className="mt-3 inline-flex rounded-full px-5 py-2 text-sm font-semibold"
                 style={{ background: S.primary, color: S.primaryDark }}
               >
@@ -717,7 +722,7 @@ export default function TryPage() {
                     </>
                   ) : (
                     <Link
-                      href="/auth?redirect=/claim"
+                      href={signupPath("/claim")}
                       className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
                       style={{ background: S.primary, color: S.primaryDark }}
                     >

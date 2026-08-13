@@ -311,6 +311,7 @@ const ko: Dictionary = {
   },
   auth: {
     welcomeBack: "다시 오셨네요",
+    createAccount: "계정 만들기",
     email: "이메일",
     password: "비밀번호",
     emailPlaceholder: "you@email.com",

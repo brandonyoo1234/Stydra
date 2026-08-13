@@ -105,7 +105,10 @@ test("the homepage offers the demo before it explains itself", () => {
   // Both roads out of the hero, and they go to different places. The bug was a
   // second button that led back into the same page.
   const hero = code.slice(0, explainer);
-  assert.ok(hero.includes('href="/auth"'), "the hero stopped asking for the signup");
+  // `signupPath()`, not a bare `/auth`. This read `href="/auth"` once, and the
+  // link that satisfied it was the nav's *Log in* — so the assertion held
+  // while saying nothing at all about the button it was named for.
+  assert.ok(hero.includes("href={signupPath()}"), "the hero stopped asking for the signup");
   assert.ok(DEMO.test(hero), "the hero stopped offering the demo");
 });
 

@@ -281,6 +281,7 @@ const zh: Dictionary = {
   },
   auth: {
     welcomeBack: "欢迎回来",
+    createAccount: "创建你的账户",
     email: "邮箱",
     password: "密码",
     emailPlaceholder: "you@email.com",

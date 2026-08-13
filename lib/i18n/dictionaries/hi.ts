@@ -283,6 +283,7 @@ const hi: Dictionary = {
   },
   auth: {
     welcomeBack: "वापसी पर स्वागत है",
+    createAccount: "अपना खाता बनाएँ",
     email: "ईमेल",
     password: "पासवर्ड",
     emailPlaceholder: "aap@email.com",

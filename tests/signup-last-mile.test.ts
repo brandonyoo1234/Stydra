@@ -39,7 +39,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { withoutComments } from "./strip-comments";
-import { closeParen } from "./source-scan";
+import { blockEnd, closeParen, pastString } from "./source-scan";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -60,6 +60,48 @@ function depArrays(source: string): string[][] {
   return [...withoutComments(source).matchAll(/\},\s*\[([^\]]*)\]\s*,?\s*\)/g)].map((m) =>
     m[1].split(",").map((s) => s.trim()).filter(Boolean),
   );
+}
+
+/**
+ * What a destination in this file's source looks like when it is /auth.
+ *
+ * These exits used to be hand-written query strings, so searching for the
+ * literal `/auth` was searching for all of them. They are built now —
+ * `signupPath()` for the links that make an account, `signInHref()` for the
+ * ones that put a reader back where they were — and a page may hold one in a
+ * constant of its own. A guard that still knows only the old spelling finds
+ * nothing and passes, which is the one failure these tests cannot afford: every
+ * one of them is about an exit carrying the visitor's pack with it, and an exit
+ * it cannot see is an exit it cannot hold to that.
+ *
+ * The constants are read out of the file rather than named here, so a second
+ * one doesn't quietly become invisible the day it is added.
+ */
+function authDestination(source: string): RegExp {
+  const held = [...source.matchAll(/const (\w+) = (?:signupPath|signInHref)\(/g)].map((m) => m[1]);
+  const forms = ['"/auth', "signupPath\\(", "signInHref\\(", ...held.map((n) => `\\b${n}\\b`)];
+  return new RegExp(forms.join("|"));
+}
+
+/**
+ * Every `href` on a page that lands on /auth, with where in the file it sits.
+ *
+ * The whole attribute, brace-matched rather than read to the end of the line,
+ * so a caller can ask what the link carries as well as where it goes — and so
+ * a `${…}` inside a template destination doesn't end the attribute early.
+ */
+function authHrefs(source: string): { text: string; index: number }[] {
+  const isAuth = authDestination(source);
+  const out: { text: string; index: number }[] = [];
+  for (const m of source.matchAll(/href=(?:"|\{)/g)) {
+    const open = m.index + "href=".length;
+    const text = source.slice(
+      m.index,
+      source[open] === '"' ? pastString(source, open) : blockEnd(source, open),
+    );
+    if (isAuth.test(text)) out.push({ text, index: m.index });
+  }
+  return out;
 }
 
 /** The body of /claim's `claim` callback. */
@@ -136,8 +178,9 @@ function failureCard(): string {
 }
 
 test("the other way off the failure card asks for a username too", () => {
-  // An account reaches this screen through /auth?redirect=/claim, and
-  // `signupDestination` waves that one destination past onboarding — on the
+  // An account reaches this screen through the demo's `signupPath("/claim")`,
+  // whose `?redirect=` is /claim — and `signupDestination` waves that one
+  // destination past onboarding — on the
   // stated promise that /claim asks about the username itself. "Build a new
   // pack" was a plain <Link href="/upload">, so the student whose insert had
   // just failed was the one walked out of the flow that asks: no username, and
@@ -169,12 +212,19 @@ test("nothing leaves /claim for the app without asking the username question", (
   // one that goes through `landingFor` — which routes via onboarding when the
   // account has no name yet — and the four-second fallback for a visitor who
   // never turned up, which sends them to sign in and comes back here.
+  //
+  // That second one used to be a query string written out here, `/auth?redirect=
+  // /claim`. It goes through `signInHref` now, which builds the same URL and
+  // vets the destination on the way out; what this still has to check is the
+  // destination, because a fallback that sends the visitor to sign in and then
+  // drops them on the dashboard leaves the pack sitting in this browser with
+  // nothing left to claim it.
   const code = withoutComments(claim);
   const exits = [...code.matchAll(/router\.replace\(([^\n]*)/g)].map((m) => m[1].trim());
   assert.ok(exits.length >= 3, `only ${exits.length} navigations found — the scan stopped resolving`);
   for (const e of exits) {
     assert.ok(
-      /landingFor\(/.test(e) || /"\/auth\?redirect=/.test(e),
+      /landingFor\(/.test(e) || /signInHref\(\s*"\/claim"\s*\)/.test(e),
       `this leaves /claim naming its own destination: ${e}`,
     );
   }
@@ -382,7 +432,10 @@ test("the pack is only stashed for somebody who has no account", () => {
 });
 
 test("a student who already has an account is not sent to sign up for one", () => {
-  const at = demo.indexOf('href="/auth?redirect=/claim"');
+  // The one route that ends at /claim. Spelled `signupPath("/claim")` now
+  // rather than written out as a query string, but it is the same handoff: the
+  // button that promises this pack will be waiting inside the new account.
+  const at = demo.indexOf('signupPath("/claim")');
   assert.ok(at > 0, "the signup handoff moved");
   const panel = demo.lastIndexOf("{hasPack && (", at);
   assert.ok(panel > 0 && panel < at, "the save panel moved");
@@ -411,21 +464,45 @@ test("no exit from the demo names the sign-in form outright", () => {
   // and so never matched the literal. It was a spelling rule standing in for a
   // question, and the panel now has a second exit — for the browser that
   // refused to stash the pack, where /claim is exactly where the visitor must
-  // not be sent — that spells it the old way for a good reason. So ask the
-  // question instead: every /auth link on this page is inside the half of a
-  // branch that only somebody without an account ever reaches.
+  // not be sent — that goes somewhere else for a good reason. So ask the
+  // question instead: every /auth link on this page is on the side of a branch
+  // that only somebody without an account ever reaches.
+  //
+  // `authHrefs` is what asks it, because none of these links spell /auth out
+  // any more — two are `signupPath(…)` and one is a constant built from it. A
+  // scan for the literal now finds no links at all and says so by passing,
+  // which is how this page would get back to telling a signed-in student to go
+  // and make an account.
   const who = whoIsLooking();
-  const links = [...demo.matchAll(/href="\/auth[^"]*"/g)];
+  const isAuth = authDestination(demo);
+  const links = authHrefs(demo);
   assert.ok(links.length > 0, "the demo stopped offering an account at all");
 
   for (const link of links) {
+    // Two shapes on this page, and both have to answer the same question. An
+    // href that answers it inside itself — `href={accountId ? "/dashboard" :
+    // "/auth"}` — is read in place, and the /auth half has to be the one past
+    // the colon: the same direction the branch check below is about.
+    if (new RegExp(`^href=\\{\\s*${who}\\s*\\?`).test(link.text)) {
+      const colon = link.text.indexOf(" : ");
+      assert.ok(colon > 0, `\`${link.text}\` asks who is reading and offers one answer to both`);
+      assert.ok(
+        !isAuth.test(link.text.slice(0, colon)),
+        `\`${link.text}\` sends the reader who HAS an account to the sign-in form`,
+      );
+      assert.ok(
+        isAuth.test(link.text.slice(colon)),
+        `\`${link.text}\` offers the sign-in form to neither half of its own question`,
+      );
+      continue;
+    }
     const before = demo.slice(0, link.index);
     const opens = [...before.matchAll(/\{([^{}?]+?) \? \(/g)];
-    assert.ok(opens.length > 0, `\`${link[0]}\` sits behind no question at all`);
+    assert.ok(opens.length > 0, `\`${link.text}\` sits behind no question at all`);
     const opener = opens[opens.length - 1];
     assert.equal(
       opener[1].trim(), who,
-      `\`${link[0]}\` is guarded on \`${opener[1].trim()}\` rather than on who is reading`,
+      `\`${link.text}\` is guarded on \`${opener[1].trim()}\` rather than on who is reading`,
     );
     // Past the colon, not before it — the direction is the whole point. A link
     // to the sign-in form in the branch taken *because* there is an account is
@@ -436,7 +513,7 @@ test("no exit from the demo names the sign-in form outright", () => {
     assert.match(
       before.slice(opener.index),
       /\) : /,
-      `\`${link[0]}\` is in the branch taken when there IS an account, which is ` +
+      `\`${link.text}\` is in the branch taken when there IS an account, which is ` +
       "the one person the sign-in form has nothing to offer",
     );
   }
@@ -473,13 +550,21 @@ test("saving is one pack per press, and says so in the student's own language", 
 });
 
 test("signing in from an invite comes back to the invite", () => {
-  // The two automatic pushes on that page carry ?redirect=; the nav link
+  // The two automatic pushes on that page carry the invite back; the nav link
   // didn't, so a signed-out visitor who used it signed in and landed on the
   // homepage with the invite they were reading nowhere in sight.
-  const invite = read(INVITE);
-  const hrefs = invite.match(/href=\{?["`]\/auth[^\n]*/g) ?? [];
-  assert.notEqual(hrefs.length, 0, "the sign-in link moved");
-  for (const href of hrefs) {
-    assert.match(href, /redirect=/, "a sign-in link from the invite page drops the invite");
+  //
+  // All three write it through `signInHref` now instead of spelling the query
+  // string out, so what has to hold is what the builder is handed: a bare
+  // `signInHref()` — or a `?redirect=` pointing anywhere but here — is the same
+  // dropped invite by a shorter route.
+  const invite = withoutComments(read(INVITE));
+  const links = authHrefs(invite);
+  assert.notEqual(links.length, 0, "the sign-in link moved");
+  for (const link of links) {
+    assert.match(
+      link.text, /(?:signInHref\(|redirect=)[^\n]*\/invite\//,
+      `a sign-in link from the invite page drops the invite: ${link.text}`,
+    );
   }
 });

@@ -282,6 +282,7 @@ const ja: Dictionary = {
   },
   auth: {
     welcomeBack: "おかえりなさい",
+    createAccount: "アカウントを作成",
     email: "メール",
     password: "パスワード",
     emailPlaceholder: "you@email.com",

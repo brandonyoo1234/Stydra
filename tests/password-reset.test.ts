@@ -86,12 +86,16 @@ test("an expired link says so instead of showing a form that will fail", () => {
   // still owns is that *no* session lands on the screen that says so.
   assert.match(code, /!data\.session\s*\n?\s*\? "expired"/, "no session is treated as a working link");
   assert.match(code, /t\("reset\.expired"\)/);
-  assert.match(code, /phase === "expired"[\s\S]{0,900}href="\/auth"/, "the dead end has no way out of it");
+  assert.match(code, /phase === "expired"[\s\S]{0,900}href=\{loginPath\(\)\}/, "the dead end has no way out of it");
 });
 
 // ── Enter works ────────────────────────────────────────────────────────────
 
-test("the sign-in form submits", () => {
+test("the form submits", () => {
+  // The form once had no submit path at all: a student who typed their
+  // password and pressed Enter watched nothing happen, with no error to
+  // explain it. Which of the two jobs Enter runs is `intent`'s business — that
+  // it runs one of them is this test's.
   const code = src(AUTH);
   const form = code.slice(code.indexOf("<form ref={formRef}"), code.indexOf("</form>"));
   assert.notEqual(form.length, 0, "the form lost its ref");
@@ -101,17 +105,17 @@ test("the sign-in form submits", () => {
 
   assert.match(
     code,
-    /function handleSubmit\(event: FormEvent<HTMLFormElement>\) \{\s*event\.preventDefault\(\);\s*void auth\("login"\);/,
+    /function handleSubmit\(event: FormEvent<HTMLFormElement>\) \{\s*event\.preventDefault\(\);\s*void auth\(intent\);/,
     "submitting the form doesn't sign anyone in",
   );
 });
 
-test("signing up runs the same checks the browser runs for signing in", () => {
+test("the button that isn't the form's default runs the same checks the browser runs", () => {
   // It isn't the form's default action, so it has to ask. Without this the
   // required/email checks apply to one button and not the other.
   const code = src(AUTH);
-  assert.match(code, /function handleSignUpClick\(\) \{[\s\S]*?reportValidity\(\)/);
-  assert.match(code, /onClick=\{handleSignUpClick\}/);
+  assert.match(code, /function handleOtherClick\(\) \{[\s\S]*?reportValidity\(\)/);
+  assert.match(code, /onClick=\{handleOtherClick\}/);
 });
 
 test("one click is one attempt on every button", () => {

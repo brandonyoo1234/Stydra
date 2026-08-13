@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { safeInternalPath, signupDestination } from "@/lib/safe-path";
+import { INTENT_PARAM, authIntent, otherIntent, type AuthIntent } from "@/lib/auth-intent";
 import { authErrorMessage, rejectedValues } from "@/lib/auth-errors";
 import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -38,6 +39,16 @@ function AuthForm() {
   // param — an absolute URL in ?redirect= makes our own sign-in page hand the
   // visitor to somebody else the instant their credentials go through.
   const redirect = safeInternalPath(searchParams.get("redirect"));
+  /**
+   * Which of this page's two jobs the visitor came for, and the other one.
+   *
+   * Every signup link in the funnel says so now — see lib/auth-intent.ts. What
+   * it moves is the heading, the labels on the pair of buttons and which of
+   * them Enter belongs to. Neither button goes away, so somebody who arrives
+   * under the wrong one is one press from the right one.
+   */
+  const intent = authIntent(searchParams.get(INTENT_PARAM));
+  const other = otherIntent(intent);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState<"login" | "signup" | "google" | "reset" | null>(null);
@@ -236,20 +247,29 @@ function AuthForm() {
    * the `required` and `type="email"` attributes below never ran: nothing
    * submitted, so nothing was ever validated.
    *
-   * Log in is the default action rather than sign up, because it's the one
-   * people arrive already meaning to do and the destructive-if-wrong direction
-   * is the other one.
+   * Enter runs whichever job the visitor came for. It used to always be log
+   * in, on the reasoning that it's the one people arrive already meaning to
+   * do — true of an unmarked /auth, and exactly wrong for the visitor who got
+   * here by pressing Get started, who then filled in an address that has no
+   * account yet and was told it doesn't match one.
    */
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void auth("login");
+    void auth(intent);
   }
 
-  /** Signing up isn't the form's default action, so it asks for the browser's
-   *  checks by hand — same messages, same language, same focus move. */
-  function handleSignUpClick() {
+  /** The other job isn't the form's default action, so it asks for the
+   *  browser's checks by hand — same messages, same language, same focus
+   *  move. */
+  function handleOtherClick() {
     if (formRef.current && !formRef.current.reportValidity()) return;
-    void auth("signup");
+    void auth(other);
+  }
+
+  /** What a button says while it is idle, and while it is running. */
+  function actionLabel(action: AuthIntent) {
+    if (loading === action) return t(action === "signup" ? "auth.signingUp" : "auth.loggingIn");
+    return t(action === "signup" ? "auth.signup" : "auth.login");
   }
 
   return (
@@ -267,7 +287,12 @@ function AuthForm() {
 
       <main id="main" tabIndex={-1} className="relative mx-auto max-w-md px-6 pb-24">
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
-          {t("auth.welcomeBack")}
+          {/* The first sentence this product ever says to a new student. It
+              said "Welcome back" to all of them: the nav's Get started, the
+              hero, the final call to action, the footer and all three pricing
+              cards land here, and every one of those is somebody who has never
+              been here before being told they have. */}
+          {t(intent === "signup" ? "auth.createAccount" : "auth.welcomeBack")}
         </h1>
         <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>
           {t("auth.subtitle")}
@@ -375,6 +400,11 @@ function AuthForm() {
           </button>
         </div>
 
+          {/* Filled button first, outlined one second, and which action sits
+              in which slot follows the visit. A heading that says Create your
+              account over a form whose one filled button says Login is the
+              same wrong claim written twice — the emphasis is a claim about
+              what the visitor is here to do, the same as the heading is. */}
           <div className="flex flex-col gap-3 pt-2 sm:flex-row">
             <button
               type="submit"
@@ -382,16 +412,16 @@ function AuthForm() {
               className="btn-glow flex-1 rounded-full px-6 py-3 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
             >
-              {loading === "login" ? t("auth.loggingIn") : t("auth.login")}
+              {actionLabel(intent)}
             </button>
             <button
               type="button"
               disabled={loading !== null}
-              onClick={handleSignUpClick}
+              onClick={handleOtherClick}
               className="flex-1 rounded-full px-6 py-3 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ border: "1px solid var(--primary)", color: "var(--primary)", background: "transparent" }}
             >
-              {loading === "signup" ? t("auth.signingUp") : t("auth.signup")}
+              {actionLabel(other)}
             </button>
           </div>
 

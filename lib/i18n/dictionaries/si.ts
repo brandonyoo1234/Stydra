@@ -286,6 +286,7 @@ const si: Dictionary = {
   },
   auth: {
     welcomeBack: "නැවත සාදරයෙන් පිළිගනිමු",
+    createAccount: "ඔබේ ගිණුම සාදන්න",
     email: "විද්‍යුත් තැපෑල",
     password: "මුරපදය",
     emailPlaceholder: "you@email.com",
