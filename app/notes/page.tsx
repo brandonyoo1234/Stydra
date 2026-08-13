@@ -893,9 +893,9 @@ export default function LiveNotesPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   {flashcards.map((card, i) => (
                     <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                      <p className="text-xs font-medium uppercase tracking-wide mb-1" style={{ color: S.primary }}>Q</p>
+                      <p className="text-xs font-medium uppercase tracking-wide mb-1" style={{ color: S.primary }}>{t("pack.question")}</p>
                       <p className="text-sm font-medium" style={{ color: S.text }}>{card.question}</p>
-                      <p className="text-xs font-medium uppercase tracking-wide mt-3 mb-1" style={{ color: S.primary }}>A</p>
+                      <p className="text-xs font-medium uppercase tracking-wide mt-3 mb-1" style={{ color: S.primary }}>{t("pack.answer")}</p>
                       <p className="text-sm" style={{ color: S.muted }}>{card.answer}</p>
                     </div>
                   ))}

@@ -609,51 +609,63 @@ export default function Home() {
         {/* How it works — editorial rows */}
         {/* Scroll-scrubbed product story (desktop). The static rows below are
             the mobile / reduced-motion fallback. */}
-        {!reduced && (
-          <div id="how" className="hidden lg:block relative z-10">
-            <ScrollStory />
-          </div>
-        )}
+        {/* `id="how"` lives on this wrapper because it is the only thing here
+            that is in the layout at every width. Both of the things inside it
+            are conditional: the scrubbed story is `display:none` below 1024px
+            and isn't rendered at all under reduced motion, and the rows are
+            `display:none` from 1024px up. The footer's "How it works" link is
+            shown at every width, so an anchor on either one is dead for the
+            half of the visitors reading at the other breakpoint — they tap it,
+            the URL gains `#how`, and the page does not move. Smooth scrolling
+            means there isn't even a jump to explain it. An element with no box
+            is not somewhere a browser can scroll to; a wrapper always has one. */}
+        <div id="how" className="scroll-mt-20">
+          {!reduced && (
+            <div id="how-desktop" className="hidden lg:block relative z-10">
+              <ScrollStory />
+            </div>
+          )}
 
-        <section id={reduced ? "how" : "how-mobile"}
-          className={`relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20 ${reduced ? "" : "lg:hidden"}`}>
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
-            <div className="lg:col-span-4">
-              <Reveal>
-                <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.how.eyebrow")}</p>
-                <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
-                  {t("landing.how.title")}
-                </h2>
-                <p className="mt-4 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
-                  {t("landing.how.desc")}
-                </p>
-              </Reveal>
-            </div>
-            <div className="lg:col-span-8">
-              {[
-                { n: "01", icon: ClipboardText, title: t("landing.how.step1Title"), desc: t("landing.how.step1Desc") },
-                { n: "02", icon: Lightning, title: t("landing.how.step2Title"), desc: t("landing.how.step2Desc") },
-                { n: "03", icon: CalendarCheck, title: t("landing.how.step3Title"), desc: t("landing.how.step3Desc") },
-              ].map((s, i) => {
-                const Icon = s.icon;
-                return (
-                  <Reveal key={s.n} delay={i * 100}>
-                    <div className="flex gap-6 sm:gap-10 py-8 items-start" style={{ borderTop: i === 0 ? "none" : `1px solid ${S.border}` }}>
-                      <span className="font-display text-4xl sm:text-5xl font-bold shrink-0 leading-none" style={{ color: S.border }}>{s.n}</span>
-                      <div className="flex-1 pt-1">
-                        <div className="flex items-center gap-2.5 mb-2">
-                          <Icon aria-hidden size={18} weight="duotone" color="var(--primary)" />
-                          <h3 className="text-lg sm:text-xl font-semibold" style={{ color: S.text }}>{s.title}</h3>
+          <section
+            className={`relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20 ${reduced ? "" : "lg:hidden"}`}>
+            <div className="grid lg:grid-cols-12 gap-10 lg:gap-16">
+              <div className="lg:col-span-4">
+                <Reveal>
+                  <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.primary }}>{t("landing.how.eyebrow")}</p>
+                  <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight" style={{ color: S.text }}>
+                    {t("landing.how.title")}
+                  </h2>
+                  <p className="mt-4 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
+                    {t("landing.how.desc")}
+                  </p>
+                </Reveal>
+              </div>
+              <div className="lg:col-span-8">
+                {[
+                  { n: "01", icon: ClipboardText, title: t("landing.how.step1Title"), desc: t("landing.how.step1Desc") },
+                  { n: "02", icon: Lightning, title: t("landing.how.step2Title"), desc: t("landing.how.step2Desc") },
+                  { n: "03", icon: CalendarCheck, title: t("landing.how.step3Title"), desc: t("landing.how.step3Desc") },
+                ].map((s, i) => {
+                  const Icon = s.icon;
+                  return (
+                    <Reveal key={s.n} delay={i * 100}>
+                      <div className="flex gap-6 sm:gap-10 py-8 items-start" style={{ borderTop: i === 0 ? "none" : `1px solid ${S.border}` }}>
+                        <span className="font-display text-4xl sm:text-5xl font-bold shrink-0 leading-none" style={{ color: S.border }}>{s.n}</span>
+                        <div className="flex-1 pt-1">
+                          <div className="flex items-center gap-2.5 mb-2">
+                            <Icon aria-hidden size={18} weight="duotone" color="var(--primary)" />
+                            <h3 className="text-lg sm:text-xl font-semibold" style={{ color: S.text }}>{s.title}</h3>
+                          </div>
+                          <p className="text-sm sm:text-base leading-relaxed max-w-lg" style={{ color: S.muted }}>{s.desc}</p>
                         </div>
-                        <p className="text-sm sm:text-base leading-relaxed max-w-lg" style={{ color: S.muted }}>{s.desc}</p>
                       </div>
-                    </div>
-                  </Reveal>
-                );
-              })}
+                    </Reveal>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
 
         {/* Toolkit — bento grid */}
         <section id="toolkit" className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:py-28 scroll-mt-20">
