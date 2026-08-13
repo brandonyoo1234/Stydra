@@ -5,7 +5,7 @@ import { chunkIds, fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } fro
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
-import { outOfTime, profilesByUser, sendOrder, type ReminderProfile } from "@/lib/reminder-queue";
+import { dueByUser, outOfTime, profilesByUser, sendOrder, type DueRow, type ReminderProfile } from "@/lib/reminder-queue";
 
 /**
  * Daily re-engagement cron.
@@ -55,14 +55,41 @@ async function fetchAll<T>(build: () => PagedQuery<T>, orderBy: string): Promise
  * has means reading the `flashcards` jsonb of every pack of every user inside
  * one invocation. So this email is about cards with a date on them — which is
  * what it says — and someone who has never rated a card doesn't get one.
+ *
+ * Three reads rather than one, because a `card_progress` row on its own doesn't
+ * say whether it points at a card this student can still open. `dueByUser` has
+ * the rules and why they are these ones; both extra reads are ids and owners
+ * only, no `flashcards`, on a job that already walks the whole progress table.
+ *
+ * `complete` is passed back rather than swallowed. A short read here doesn't
+ * make the count roughly right — it makes packs look like packs the student
+ * was removed from, which is the one direction that silently sends nobody an
+ * email at all.
  */
-async function dueCounts(admin: SupabaseClient, today: string): Promise<Map<string, number>> {
-  const rows = await fetchAll<{ user_id: string }>(
-    () => admin.from("card_progress").select("user_id").lte("next_review", today), "id",
-  );
-  const counts = new Map<string, number>();
-  for (const r of rows) counts.set(r.user_id, (counts.get(r.user_id) ?? 0) + 1);
-  return counts;
+async function dueCounts(
+  admin: SupabaseClient,
+  today: string,
+): Promise<{ counts: Map<string, number>; complete: boolean; rows: number }> {
+  const [progress, owned, joined] = await Promise.all([
+    fetchAllRows<DueRow>(
+      () => admin.from("card_progress").select("user_id, pack_id, card_index").lte("next_review", today),
+      "id",
+    ),
+    fetchAllRows<{ id: number; user_id: string }>(
+      () => admin.from("packs").select("id, user_id"), "id",
+    ),
+    fetchAllRows<{ pack_id: number; user_id: string }>(
+      () => admin.from("pack_members").select("pack_id, user_id"), "id",
+    ),
+  ]);
+  for (const [what, res] of [["progress", progress], ["packs", owned], ["members", joined]] as const) {
+    if (!res.complete) console.error(`[cron/reminders] ${what} read was truncated:`, res.error);
+  }
+  return {
+    counts: dueByUser(progress.rows, { owned: owned.rows, joined: joined.rows }),
+    complete: progress.complete && owned.complete && joined.complete,
+    rows: owned.rows.length + joined.rows.length,
+  };
 }
 
 /**
@@ -176,7 +203,16 @@ export async function GET(req: Request) {
   // per user in the system — including everyone with nothing due — which is
   // how one invocation turns into a run that stops partway through and emails
   // whichever prefix of users it got to.
-  const due = await dueCounts(admin, today);
+  const dueRead = await dueCounts(admin, today);
+  if (!dueRead.complete && dueRead.rows === 0) {
+    // Same call as the user list above, for the same reason. With no pack list
+    // at all every count is zero, every student is filed under "nothing due",
+    // and the run answers 200 with `sent: 0` — which is what a quiet Sunday
+    // looks like. A 500 shows up in the cron's history instead.
+    console.error("[cron/reminders] could not read which packs anyone can study");
+    return Response.json({ error: "could not read the pack list" }, { status: 500 });
+  }
+  const due = dueRead.counts;
   const streaks = await streaksFor(admin, [...due.keys()]);
 
   const stats = {
@@ -200,6 +236,11 @@ export async function GET(req: Request) {
     // apart from `truncated`, which is about the clock: these fail differently
     // and a run can do both.
     truncatedUsers: !userList.complete,
+    // Whether the due count is over everything. A short read of any of the
+    // three tables behind it makes cards look not-due rather than due, so this
+    // one shows up as students who quietly weren't emailed — the opposite of
+    // `truncatedUsers`, and worth telling apart in the log.
+    truncatedDue: !dueRead.complete,
     errors: [] as string[],
   };
   // In dry-run, list who would be contacted (no PII beyond first email char).

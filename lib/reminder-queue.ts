@@ -129,6 +129,81 @@ export function profilesByUser(rows: readonly ReminderProfile[]): Map<string, Re
   return merged;
 }
 
+/** A `card_progress` row, at the three columns "how many cards" is a question about. */
+export type DueRow = { user_id: string; pack_id: number; card_index: number };
+
+/**
+ * Which packs each student can still study — the ones they made and the ones
+ * they joined, for everybody at once.
+ *
+ * The per-student version of this is `readOwnedAndShared` in lib/study-packs.ts,
+ * and it is the same union for the same reason: a progress row in a shared pack
+ * is the member's own, and a screen that joins progress to owned packs only
+ * drops it.
+ */
+export type PackAccess = {
+  /** `packs`, at id and owner. */
+  owned: readonly { id: number; user_id: string }[];
+  /** `pack_members`, at pack and member. */
+  joined: readonly { pack_id: number; user_id: string }[];
+};
+
+/**
+ * Cards due per student, counted the way the app counts them.
+ *
+ * The cron used to count `card_progress` rows — `select("user_id")`, one bump
+ * per row — and a progress row is not a card. lib/review-queue.ts has said so
+ * at length since `oneRowPerCard` was written: the table has no unique index
+ * yet (db/one-row-per-key.sql covers it, and that migration is still to be
+ * run), so two tabs racing on one card leave two rows and the same card counts
+ * twice. Every screen de-duplicates. The email didn't, so it advertised a
+ * number the queue behind it disagreed with — and the student who clicked
+ * through found the shortfall themselves.
+ *
+ * The row that outlives its pack is the worse half. Nothing deletes a
+ * `card_progress` row when a student is removed from a shared pack, and
+ * lib/pack-delete.ts cleans the child tables best-effort "on the understanding
+ * that what is left is rows nothing reads". This read them. A student dropped
+ * from a study group kept every row they had rated in its pack, each with a
+ * `next_review` receding further into the past, and so was told "you have 30
+ * cards due" every morning for a queue that opens empty — with no way to clear
+ * it, because the cards are not theirs to clear. An unsubscribe link is the
+ * only thing in that email that works, which makes this a defect that spends
+ * the list.
+ *
+ * So: one entry per (student, pack, card), and only in packs that student can
+ * still open. Both rules are the ones the screens already apply.
+ *
+ * What is deliberately left out is the third rule `cardsForRows` applies — that
+ * the index still points at a card with both sides. Answering that means
+ * reading the `flashcards` jsonb of every pack in the system inside one cron
+ * invocation, which is the read this job has always refused. So the count can
+ * still run ahead of the queue by cards a student trimmed out of their own
+ * deck: a bounded overcount, in their own pack, from an edit they made.
+ */
+export function dueByUser(rows: readonly DueRow[], access: PackAccess): Map<string, number> {
+  // A pack with nobody on it opens for nobody. Checked here rather than on the
+  // rows, which is where it looks like it belongs: a progress row missing its
+  // user is already dropped by the lookup below, because no key it can build
+  // matches a pack. What isn't safe is writing a keyless pack into this set —
+  // then the blank row and the blank owner agree, and the two of them count
+  // each other.
+  const reachable = new Set<string>();
+  for (const p of access.owned) if (p.user_id) reachable.add(`${p.user_id}:${p.id}`);
+  for (const m of access.joined) if (m.user_id) reachable.add(`${m.user_id}:${m.pack_id}`);
+
+  const seen = new Set<string>();
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (!reachable.has(`${row.user_id}:${row.pack_id}`)) continue;
+    const card = `${row.user_id}:${row.pack_id}:${row.card_index}`;
+    if (seen.has(card)) continue;
+    seen.add(card);
+    counts.set(row.user_id, (counts.get(row.user_id) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /**
  * Whether there is still time to start another send.
  *

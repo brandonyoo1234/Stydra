@@ -219,6 +219,12 @@ test("every read whose length is an account's business is one this suite can fin
     // they showed up, the people on a shared pack, the friends, the exam dates,
     // the deep dives.
     "app/api/cron/reminders/route.ts card_progress",
+    // Ids and owners, no `flashcards`: which packs each student can still open,
+    // which is what stops the email counting rows in a pack they were removed
+    // from. Both are whole-table reads on a job that already walks the progress
+    // table, and both page for the same reason it does.
+    "app/api/cron/reminders/route.ts pack_members",
+    "app/api/cron/reminders/route.ts packs",
     "app/api/cron/reminders/route.ts profiles",
     "app/api/leaderboard/route.ts friends",
     "app/dashboard/page.tsx card_progress",

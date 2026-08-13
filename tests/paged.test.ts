@@ -563,10 +563,16 @@ test("every paged read in the app pages on a primary key", () => {
   // recognising a shape it stays green with a smaller list under it. Named, the
   // read that goes missing is the one printed.
   assert.deepEqual(reads.map(([where]) => where).sort(), [
-    // Three through the cron's own wrapper, and the wrapper's own call.
+    // Two through the cron's own wrapper — the profile prefs and the streak
+    // walk — and the wrapper's own call. The three the due count is built from
+    // go direct, because that count is the one read whose truncation the run
+    // has to answer for rather than log: a short pack list makes a pack look
+    // like one the student left, which is an email nobody gets.
     "app/api/cron/reminders/route.ts: fetchAll",
     "app/api/cron/reminders/route.ts: fetchAll",
-    "app/api/cron/reminders/route.ts: fetchAll",
+    "app/api/cron/reminders/route.ts: fetchAllRows",
+    "app/api/cron/reminders/route.ts: fetchAllRows",
+    "app/api/cron/reminders/route.ts: fetchAllRows",
     "app/api/cron/reminders/route.ts: fetchAllRows",
     "app/api/leaderboard/route.ts: fetchAllIn",
     // One the nested generic hid — the card progress — and the exam dates and
