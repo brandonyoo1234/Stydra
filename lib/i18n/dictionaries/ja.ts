@@ -1154,6 +1154,7 @@ const ja: Dictionary = {
     statsLine: "{cards}枚のフラッシュカード · {easy}簡単 · {medium}普通 · ",
     hardStat: "{count}難しい",
     edit: "編集",
+    cancelConfirm: "変更を取り消しますか？「編集」を押してから入力した内容はすべて失われます。",
     invite: "招待",
     copied: "コピーしました！",
     copyFailed: "コピーできません",

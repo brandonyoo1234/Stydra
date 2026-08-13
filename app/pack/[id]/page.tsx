@@ -750,6 +750,20 @@ function PackScreen({ id }: { id: string }) {
   const [pack, setPack] = useState<Pack | null>(null);
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
+  // What the pack looked like when Edit was pressed, and whether Cancel has
+  // been asked once. Cancel used to be `setEditMode(false)` and nothing else:
+  // the rewritten title, guide, concepts and cards stayed in state, so the
+  // screen behind the closed editor showed the discarded work as though it had
+  // been saved, "Export cards" wrote it to the CSV, and the next Save wrote it
+  // to the database. Restoring makes Cancel mean something, which is why it now
+  // asks first — see `cancelEdits`.
+  const [beforeEdits, setBeforeEdits] = useState<{
+    title: string;
+    studyGuide: StudyStep[];
+    keyConcepts: KeyConcept[];
+    flashcards: Flashcard[];
+  } | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [studyMode, setStudyMode] = useState(false);
   const [recallMode, setRecallMode] = useState(false);
   const [weakSpotsMode, setWeakSpotsMode] = useState(false);
@@ -1282,6 +1296,39 @@ function PackScreen({ id }: { id: string }) {
   }
 
   // ── Edit / share ────────────────────────────────────────────────
+
+  /** Open the editor over a copy of what is on screen, so Cancel can undo. */
+  function startEdits() {
+    setBeforeEdits({ title, studyGuide, keyConcepts, flashcards });
+    setConfirmCancel(false);
+    setWriteError(null);
+    setEditMode(true);
+  }
+
+  /**
+   * Put the pack back the way Edit found it.
+   *
+   * Asks once when anything actually changed. Before this, Cancel kept the
+   * rewrite and lied about it; now it destroys the rewrite, and a mis-tap on a
+   * button beside Save is exactly how a student loses twenty minutes of typing.
+   * `/notes` and `/upload` ask the same way, and the answer is the same shape:
+   * a second press, on a button whose label has changed to the question.
+   */
+  function cancelEdits() {
+    const kept = beforeEdits;
+    const changed = !kept || JSON.stringify(kept) !== JSON.stringify({ title, studyGuide, keyConcepts, flashcards });
+    if (changed && !confirmCancel) { setConfirmCancel(true); return; }
+    if (kept) {
+      setTitle(kept.title);
+      setStudyGuide(kept.studyGuide);
+      setKeyConcepts(kept.keyConcepts);
+      setFlashcards(kept.flashcards);
+    }
+    setConfirmCancel(false);
+    setWriteError(null);
+    setEditMode(false);
+  }
+
   async function saveEdits() {
     // Nothing to scope the write to. Only the owner can reach this button, and
     // the owner is signed in, so this is unreachable — but an unscoped save is
@@ -1313,6 +1360,7 @@ function PackScreen({ id }: { id: string }) {
         setWriteError(t("pack.saveFailed"));
         return;
       }
+      setConfirmCancel(false);
       setEditMode(false);
     } catch {
       setWriteError(t("pack.saveFailed"));
@@ -1703,9 +1751,11 @@ function PackScreen({ id }: { id: string }) {
                 </div>
                 {editMode && (
                   <div className="flex gap-2 shrink-0">
-                    <button onClick={() => setEditMode(false)}
+                    <button onClick={cancelEdits}
                       className="rounded-full px-3 py-2 text-sm font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("common.cancel")}</button>
+                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      {confirmCancel ? t("pack.cancelConfirm") : t("common.cancel")}
+                    </button>
                     <button onClick={saveEdits} disabled={saving}
                       className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -1756,7 +1806,7 @@ function PackScreen({ id }: { id: string }) {
                         above this line stays. */}
                     {isOwner && (
                       <>
-                        <button onClick={() => setEditMode(true)}
+                        <button onClick={startEdits}
                           className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.edit")}</button>
                         {/* Once anyone joins, the label is a bare number beside a

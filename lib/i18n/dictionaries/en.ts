@@ -1357,6 +1357,7 @@ const en = {
     statsLine: "{cards} flashcards · {easy} easy · {medium} medium · ",
     hardStat: "{count} hard",
     edit: "Edit",
+    cancelConfirm: "Undo your changes? Everything you have typed since you pressed Edit goes.",
     invite: "Invite",
     copied: "Copied!",
     // Shown when the clipboard write actually failed. The link itself is

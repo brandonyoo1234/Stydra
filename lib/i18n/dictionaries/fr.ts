@@ -1182,6 +1182,7 @@ const fr: Dictionary = {
     statsLine: "{cards} cartes · {easy} faciles · {medium} moyennes · ",
     hardStat: "{count} difficiles",
     edit: "Modifier",
+    cancelConfirm: "Annuler vos modifications ? Tout ce que vous avez tapé depuis « Modifier » sera perdu.",
     invite: "Inviter",
     copied: "Copié !",
     copyFailed: "Échec de la copie",
