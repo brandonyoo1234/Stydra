@@ -30,7 +30,12 @@ type Friend = {
 export default function FriendsPage() {
   const { t } = useI18n();
   const [userId, setUserId] = useState<string | null>(null);
-  const [friends, setFriends] = useState<Friend[]>([]);
+  // `null` until a read of the friends table has actually succeeded — not
+  // the same thing as an empty list, and the difference is the whole of the
+  // comment on `loadFailed` below. Set only on success, so a failed refresh
+  // leaves the last list that was true on screen and a failed first load
+  // leaves the page with nothing to claim.
+  const [friends, setFriends] = useState<Friend[] | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<{ user_id: string; username: string; avatar_url: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -325,9 +330,12 @@ export default function FriendsPage() {
   // switching language redraws it instead of leaving the old sentence in place.
   const displayName = (name: string) => name || t("friends.noUsername");
 
-  const acceptedFriends = friends.filter((f) => f.status === "accepted");
-  const pendingReceived = friends.filter((f) => f.status === "pending" && f.direction === "received");
-  const pendingSent = friends.filter((f) => f.status === "pending" && f.direction === "sent");
+  // Everything below counts over what was read, and `friends === null` is the
+  // one state where none of these three numbers is a fact about the student.
+  const known = friends ?? [];
+  const acceptedFriends = known.filter((f) => f.status === "accepted");
+  const pendingReceived = known.filter((f) => f.status === "pending" && f.direction === "received");
+  const pendingSent = known.filter((f) => f.status === "pending" && f.direction === "sent");
 
   // No name. Every one of the four places this renders puts the username in
   // the very next element, so the avatar is a second copy of it — and it read
@@ -394,7 +402,10 @@ export default function FriendsPage() {
 
         <div className="mt-8 flex gap-2">
           {([
-            { key: "friends", label: t("friends.tabFriends", { count: acceptedFriends.length }) },
+            // "Friends (0)" is a number, and a number is a claim. With nothing
+            // read there is no number to print, so the tab is just its name —
+            // the same shape the requests tab beside it has always had.
+            { key: "friends", label: friends === null ? t("friends.title") : t("friends.tabFriends", { count: acceptedFriends.length }) },
             { key: "requests", label: pendingReceived.length > 0 ? t("friends.tabRequestsCount", { count: pendingReceived.length }) : t("friends.tabRequests") },
             { key: "search", label: t("friends.findFriends") },
           ] as const).map((tabItem) => (
@@ -414,7 +425,12 @@ export default function FriendsPage() {
           <>
             {tab === "friends" && (
               <div className="mt-6">
-                {acceptedFriends.length === 0 ? (
+                {/* Nothing where the empty state would go when the list was
+                    never read. "No friends yet" plus a Find friends button is
+                    an answer, and the banner above is already saying we don't
+                    have one — a student with thirty friends should not have to
+                    work out which of the two the screen means. */}
+                {friends !== null && acceptedFriends.length === 0 ? (
                   <div className="text-center mt-12">
                     <p style={{ color: S.muted }}>{t("friends.noFriends")}</p>
                     <button onClick={() => setTab("search")}
@@ -460,7 +476,10 @@ export default function FriendsPage() {
 
             {tab === "requests" && (
               <div className="mt-6">
-                {pendingReceived.length === 0 ? (
+                {/* Same on this tab, where the claim is worse: "no pending
+                    requests" over a failed read hides an invitation somebody
+                    is waiting on an answer to. */}
+                {friends !== null && pendingReceived.length === 0 ? (
                   <p className="text-sm" style={{ color: S.muted }}>{t("friends.noRequests")}</p>
                 ) : (
                   <div className="space-y-3">
@@ -512,7 +531,7 @@ export default function FriendsPage() {
                 )}
                 <div className="mt-4 space-y-3">
                   {searchResults.map((user) => {
-                    const existingFriend = friends.find((f) => f.id === user.user_id);
+                    const existingFriend = known.find((f) => f.id === user.user_id);
                     return (
                       <div key={user.user_id} className="flex items-center justify-between rounded-2xl p-4"
                         style={{ background: S.surface, border: `1px solid ${S.border}` }}>
