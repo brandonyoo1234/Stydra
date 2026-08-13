@@ -192,7 +192,19 @@ function StudyMode({
     if (current < total - 1) setCurrent((c) => c + 1);
   }, [current, total, onRate]);
 
+  const deck = deckProgress(rated, total);
+  // Nothing left to rate, so the summary is what's on screen — there is no
+  // card under it and no question the student has just answered.
+  const allDone = deck.left === 0;
+
   useEffect(() => {
+    // The shortcuts belong to the card, and on the summary there isn't one.
+    // Left listening, Space turned an invisible card over and a digit then
+    // re-rated the last card of the session — a real write to card_progress,
+    // against a card the student never saw again, from a screen that says the
+    // session is over. components/ReviewSession.tsx guards its own listener
+    // the same way; this one was the copy that didn't.
+    if (allDone) return;
     function handleKey(e: KeyboardEvent) {
       // The AI tutor sits on top of this overlay on every route. Without this
       // guard, Space never reaches its chat box (we preventDefault it) and the
@@ -207,7 +219,7 @@ function StudyMode({
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [goNext, goPrev, handleRate, flipped]);
+  }, [goNext, goPrev, handleRate, flipped, allDone]);
 
   function restart() {
     setCurrent(0);
@@ -220,9 +232,7 @@ function StudyMode({
   if (!card) return null;
   const progress = sessionProgress.find((p) => p.card_index === current);
   const lastRated = progress?.ease ? EASE_STYLE[progress.ease] : null;
-  const deck = deckProgress(rated, total);
   const tally = deckTally(rated);
-  const allDone = deck.left === 0;
 
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={modeLabel}

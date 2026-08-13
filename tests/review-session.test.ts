@@ -26,7 +26,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { START, flipCard, rateCard, sessionProgress, type SessionState } from "../lib/review-session";
 import { ratingKey } from "../lib/keyboard";
-import { tag, tagEnd } from "./source-scan";
+import { blockEnd, tag, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -262,6 +262,104 @@ test("both study loops read the same keys", () => {
   for (const [name, src] of [["review", REVIEW], ["pack", PACK]] as const) {
     assert.match(src, /ratingKey\(e\)/, name);
     assert.doesNotMatch(src, /e\.key === "[123]"/, name);
+  }
+});
+
+/**
+ * The keydown effect of a study loop, found by the listener rather than by
+ * where it sits in the file.
+ */
+function keyEffect(source: string): { body: string; deps: string } {
+  const listen = source.indexOf('window.addEventListener("keydown"');
+  assert.ok(listen > 0, "this study loop no longer listens for the shortcuts");
+  const start = source.lastIndexOf("useEffect(", listen);
+  const open = source.indexOf("{", source.indexOf("=>", start));
+  const end = blockEnd(source, open);
+  return { body: source.slice(open, end), deps: source.slice(end, source.indexOf("]", end) + 1) };
+}
+
+/**
+ * The flag the session-complete screen is drawn behind, read off the screen.
+ *
+ * Named nowhere here on purpose: `finished` on one loop and `allDone` on the
+ * other, and a rule that spells either stops applying to the third one.
+ */
+function doneFlag(source: string, summary: string): string {
+  const at = source.indexOf(summary);
+  assert.ok(at > 0, `no session-complete screen around ${summary}`);
+  const gates = [...source.slice(0, at).matchAll(/(?:if \(|\{)\s*(\w+)\s*(?:\)\s*\{|\?\s*\()/g)];
+  const flag = gates[gates.length - 1]?.[1];
+  assert.ok(flag, `nothing decides whether ${summary} is on screen`);
+  return flag;
+}
+
+/** What's wrong with a study loop's shortcuts, or null if nothing is. */
+function shortcutFault(source: string, summary: string): string | null {
+  const done = doneFlag(source, summary);
+  const { body, deps } = keyEffect(source);
+  if (!new RegExp(`^\\{\\s*if \\(${done}[^)]*\\) return;`).test(body)) {
+    return "arms the rating keys before it checks whether there is a card to rate";
+  }
+  if (!new RegExp(`\\b${done}\\b`).test(deps)) {
+    return "never puts the keys back when the session restarts";
+  }
+  return null;
+}
+
+/** A study loop, written out so the rule above can be pointed at both answers. */
+function loop({ guard = "", deps = "flipped", before = "", inside = "" } = {}): string {
+  return `function Loop() {
+  ${before}
+  useEffect(() => {${guard}
+    function onKey(e) { ${inside} if (ratingKey(e)) rate(); }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [${deps}]);
+  if (over) {
+    return <p>{t("x.complete")}</p>;
+  }
+}`;
+}
+
+const SUMMARY = 't("x.complete")';
+
+test("the rule can tell a guarded study loop from one still listening", () => {
+  // The rule is the only thing standing between the third study loop and the
+  // write this unit is about, so it is checked against both answers rather
+  // than trusted to be looking.
+  assert.equal(shortcutFault(loop({ guard: "\n    if (over) return;", deps: "flipped, over" }), SUMMARY), null);
+  assert.match(shortcutFault(loop(), SUMMARY) ?? "", /arms the rating keys/);
+  assert.match(shortcutFault(loop({ guard: "\n    if (over) return;" }), SUMMARY) ?? "", /puts the keys back/);
+  // The near miss: the check moved inside the handler, below the branch that
+  // turns the card over. Space still flips a card nobody can see, and which
+  // of the three branches the check covers is now a question the source has
+  // to be re-read to answer. Not registering answers it once.
+  assert.match(
+    shortcutFault(loop({ inside: 'if (e.code === "Space") { flip(); return; } if (over) return;', deps: "flipped, over" }), SUMMARY) ?? "",
+    /arms the rating keys/,
+  );
+});
+
+test("the flag comes from the screen the summary is drawn on, not the first one in the file", () => {
+  // A loading gate above the session is the ordinary case, and reading that
+  // one instead would ask the listener to stop while the pack is loading —
+  // true of every loop already, and so a rule that passes without looking.
+  assert.equal(doneFlag(loop({ before: "if (loading) { return <Spinner />; }" }), SUMMARY), "over");
+});
+
+test("neither study loop is still listening on the screen that has no card", () => {
+  // The pack screen's summary replaced the card and left the listener up, so
+  // Space turned a card nobody could see over and a digit rated it — a real
+  // write to card_progress, from the screen that says the session is over,
+  // against the last card of a session the student has walked away from. The
+  // shortcuts are printed on the rating buttons, so the digits are the keys
+  // this screen taught them to press.
+  const LOOPS = [
+    ["review", REVIEW, 't("review.completeSub"'],
+    ["pack", PACK, 't("pack.sessionComplete")'],
+  ] as const;
+  for (const [name, source, summary] of LOOPS) {
+    assert.equal(shortcutFault(source, summary), null, name);
   }
 });
 
