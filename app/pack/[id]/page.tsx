@@ -10,7 +10,7 @@ import { gradeCard, getDaysUntilExam, examUrgency, studyPlanDays, toEase, type E
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
-import { dueCards, ratedCards, unseenCards } from "@/lib/review-queue";
+import { dueCards, ratedCards, studyableCards, unseenCards } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { clearStudyPlan, readStudyPlan, saveStudyPlan } from "@/lib/study-plan-store";
 import { dayKey, localDateKey } from "@/lib/dates";
@@ -846,6 +846,13 @@ function PackScreen({ id }: { id: string }) {
   const pairsOf = (cards: { question: string; answer: string; cardIndex: number }[]) =>
     cards.map((c) => ({ card: { question: c.question, answer: c.answer }, idx: c.cardIndex }));
 
+  // Every card there is something to ask. A card edited to nothing keeps its
+  // slot so the schedule's indexes stay aligned (see coerceStoredCards), and
+  // every other study surface in the app skips it; Study and Recall dealt the
+  // raw deck, so a blank card came up with three rating buttons under it and
+  // was counted in "you reviewed all N cards".
+  const studyPairs = pairsOf(studyableCards(packRow));
+
   // Cards rated Hard → weak spots. Through the same function /weak-spots and
   // the dashboard's button go through, so the count on the button here is the
   // set the session behind it opens over: it used to walk the deck and keep any
@@ -1589,19 +1596,19 @@ function PackScreen({ id }: { id: string }) {
       )}
 
       {/* Study modes */}
-      {studyMode && flashcards.length > 0 && (
+      {studyMode && studyPairs.length > 0 && (
         <StudyMode
-          flashcards={flashcards}
-          cardProgress={cardProgress}
-          onRate={rateCard}
+          flashcards={studyPairs.map((p) => p.card)}
+          cardProgress={remapProgress(studyPairs)}
+          onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setStudyMode(false)}
           modeLabel={t("pack.allCards")}
         />
       )}
-      {recallMode && flashcards.length > 0 && (
+      {recallMode && studyPairs.length > 0 && (
         <RecallMode
-          flashcards={flashcards}
-          onRate={rateCard}
+          flashcards={studyPairs.map((p) => p.card)}
+          onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setRecallMode(false)}
         />
       )}
@@ -1710,14 +1717,14 @@ function PackScreen({ id }: { id: string }) {
 
               {!editMode && (
                 <div className="flex gap-2 flex-wrap mt-4">
-                    {flashcards.length > 0 && (
+                    {studyPairs.length > 0 && (
                       <button onClick={() => setStudyMode(true)}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                         {t("pack.study")}
                       </button>
                     )}
-                    {flashcards.length > 0 && (
+                    {studyPairs.length > 0 && (
                       <button onClick={() => setRecallMode(true)}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                         style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
@@ -2089,16 +2096,25 @@ function PackScreen({ id }: { id: string }) {
                       style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                       {t("pack.exportCards")}
                     </button>
-                    <button onClick={() => setRecallMode(true)}
-                      className="rounded-full px-4 py-1.5 text-xs font-medium transition"
-                      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      <span aria-hidden>✍️</span> {t("pack.recall")}
-                    </button>
-                    <button onClick={() => setStudyMode(true)}
-                      className="rounded-full px-4 py-1.5 text-xs font-medium transition"
-                      style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
-                      {t("pack.studyMode")} <span aria-hidden>→</span>
-                    </button>
+                    {/* Hidden, not disabled, when every card in the deck has
+                        lost a side: the overlays behind them have nothing to
+                        deal, so the buttons would open on nothing. The list
+                        below still shows those cards, which is where they get
+                        fixed. */}
+                    {studyPairs.length > 0 && (
+                      <>
+                        <button onClick={() => setRecallMode(true)}
+                          className="rounded-full px-4 py-1.5 text-xs font-medium transition"
+                          style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+                          <span aria-hidden>✍️</span> {t("pack.recall")}
+                        </button>
+                        <button onClick={() => setStudyMode(true)}
+                          className="rounded-full px-4 py-1.5 text-xs font-medium transition"
+                          style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
+                          {t("pack.studyMode")} <span aria-hidden>→</span>
+                        </button>
+                      </>
+                    )}
                     </div>
                   )}
                 </div>

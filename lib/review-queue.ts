@@ -231,6 +231,30 @@ export function dueCards(
 }
 
 /**
+ * Every card of a pack there is something to ask about, in deck order.
+ *
+ * `coerceStoredCards` keeps a card that lost a side in its slot on purpose —
+ * `card_progress` rows address a card by index, and closing the gap would
+ * re-point a student's whole history by one. Nothing else in the app offers
+ * one of those to be studied: the daily review, the weak spots and the due
+ * list all skip a card missing a side. The pack screen's own Study and Recall
+ * dealt the raw array, so a card edited to nothing came up blank with three
+ * rating buttons under it, was written into the schedule as if it had been
+ * answered, and was counted in "you reviewed all N cards".
+ *
+ * Pairs rather than cards, because the session's own index is its position in
+ * this list and the schedule is written against `cardIndex`.
+ */
+export function studyableCards(pack: QueuePack): { question: string; answer: string; cardIndex: number }[] {
+  const out: { question: string; answer: string; cardIndex: number }[] = [];
+  coerceStoredCards(pack.flashcards).forEach((card, cardIndex) => {
+    if (!card.question || !card.answer) return;
+    out.push({ question: card.question, answer: card.answer, cardIndex });
+  });
+  return out;
+}
+
+/**
  * The cards of a pack that have never been studied.
  *
  * The counterpart of `ratedCards`, and the other half of what a study plan is
