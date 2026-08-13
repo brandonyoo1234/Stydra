@@ -42,8 +42,11 @@ function Onboarding() {
       // screen is reachable by people who do: /auth now routes new accounts
       // through it on the way to wherever they were going, and Google sign-in
       // cannot tell a new account from a returning one, so it sends everyone.
-      // Asking again would have them pick a name their own row already holds —
-      // which the availability check would then report as taken.
+      // Asking again is a wasted screen rather than a trap — the check below
+      // excludes their own row, so retyping the name they already hold goes
+      // through. What sending them past it saves is the other move: a student
+      // who thinks the name is gone picks a different one, and that write
+      // replaces the handle friend search and the leaderboard find them by.
       //
       // A failed read falls through to the form rather than blocking: showing
       // it to someone who didn't need it costs one skippable screen, and the
@@ -103,7 +106,14 @@ function Onboarding() {
       // Step 2's sample-pack button is disabled until this lands.
       if (uid !== userId) setUserId(uid);
 
-      const { taken, error: checkError } = await isUsernameTaken(supabase, name);
+      // Their own row is not a collision, and this is the screen where the row
+      // the check finds is most likely to be theirs: the redirect above is
+      // best-effort, so a student whose profile read failed — or whose save
+      // landed and whose response didn't — is sitting on this form with their
+      // name already in `profiles`. Without the id they are told "that username
+      // is taken" about themselves, every time they try, on the first screen of
+      // a brand-new account with nothing else on it.
+      const { taken, error: checkError } = await isUsernameTaken(supabase, name, uid);
       if (checkError || taken) {
         // A failed check isn't an available name. Saying so and letting them retry
         // beats sending them into the app with no username at all.
