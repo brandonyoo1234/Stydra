@@ -1201,6 +1201,10 @@ const es: Dictionary = {
       other: "{count} tarjetas para repasar — están marcadas para repetición espaciada.",
     },
     flawlessRecall: "Repaso perfecto: te sabías todas las tarjetas. 🔥",
+    recallUngraded: {
+      one: "{count} respuesta no se calificó, así que no cuenta aquí.",
+      other: "{count} respuestas no se calificaron, así que no cuentan aquí.",
+    },
     recallAgain: "Repasar otra vez",
     recallThis: "Repasar esto",
     shareLink: "Enlace para compartir",

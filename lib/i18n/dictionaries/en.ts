@@ -1387,6 +1387,14 @@ const en = {
       other: "{count} cards to revisit — they're marked for spaced repetition.",
     },
     flawlessRecall: "Flawless recall — you knew every card cold. 🔥",
+    // Answers that reached the end of the session with no verdict on them:
+    // nothing graded them and the student moved on rather than grading them
+    // themselves. They are in neither of the three tiles, so without this the
+    // summary is three numbers that quietly don't add up to the deck.
+    recallUngraded: {
+      one: "{count} answer wasn't graded, so it isn't counted here.",
+      other: "{count} answers weren't graded, so they aren't counted here.",
+    },
     recallAgain: "Recall again",
     recallThis: "Recall this",
     shareLink: "Share link",

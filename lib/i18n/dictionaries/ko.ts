@@ -1311,6 +1311,9 @@ const ko: Dictionary = {
       other: "다시 볼 카드 {count}장 — 간격 반복으로 표시해 뒀습니다.",
     },
     flawlessRecall: "완벽한 인출 — 모든 카드를 정확히 알고 있었습니다. 🔥",
+    recallUngraded: {
+      other: "채점되지 않은 답변 {count}개는 여기에 포함되지 않았습니다.",
+    },
     recallAgain: "다시 인출하기",
     recallThis: "이걸로 인출하기",
     shareLink: "공유 링크",

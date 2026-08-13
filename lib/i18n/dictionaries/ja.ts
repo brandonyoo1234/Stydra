@@ -1173,6 +1173,9 @@ const ja: Dictionary = {
     missed: "不正解",
     cardsToRevisit: { other: "{count} 枚を復習しましょう — 間隔反復に登録されました。" },
     flawlessRecall: "全問正解 — すべてのカードを完璧に覚えていました。🔥",
+    recallUngraded: {
+      other: "{count} 件の回答は採点されなかったため、ここには含まれていません。",
+    },
     recallAgain: "もう一度リコール",
     recallThis: "これをリコール",
     shareLink: "共有リンク",

@@ -1172,6 +1172,9 @@ const zh: Dictionary = {
     missed: "答错",
     cardsToRevisit: { other: "有 {count} 张卡片需要重温 — 已加入间隔重复计划。" },
     flawlessRecall: "全对 — 每张卡片你都记得牢牢的。🔥",
+    recallUngraded: {
+      other: "有 {count} 个回答没有被评分，因此没有计入这里。",
+    },
     recallAgain: "再回忆一次",
     recallThis: "回忆这张",
     shareLink: "分享链接",

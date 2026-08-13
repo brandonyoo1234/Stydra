@@ -1201,6 +1201,10 @@ const pt: Dictionary = {
       other: "{count} cartões para revisar — estão marcados para repetição espaçada.",
     },
     flawlessRecall: "Revisão perfeita — você sabia todos os cartões. 🔥",
+    recallUngraded: {
+      one: "{count} resposta não foi avaliada, então não entra nesta contagem.",
+      other: "{count} respostas não foram avaliadas, então não entram nesta contagem.",
+    },
     recallAgain: "Revisar de novo",
     recallThis: "Revisar isto",
     shareLink: "Link de compartilhamento",

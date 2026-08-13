@@ -398,6 +398,11 @@ function RecallMode({
 
   const total = flashcards.length;
   const card = flashcards[current];
+  // Answers with no verdict on them. `record` is the only thing that fills the
+  // three tiles and it is called once per card at most, so what the tiles don't
+  // account for is exactly what nothing graded — the deck minus the verdicts,
+  // rather than a fourth counter that could drift from the other three.
+  const ungraded = Math.max(0, total - tally.correct - tally.partial - tally.incorrect);
 
   const verdictStyle = (v: Verdict | null) =>
     v === "correct"
@@ -531,12 +536,26 @@ function RecallMode({
                 <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.missed")}</p>
               </div>
             </div>
+            {/* "Flawless" used to be everything that wasn't "cards to
+                revisit", and an answer nobody graded is neither. On a session
+                where the grader was down and the student pressed Next rather
+                than grading themselves, the three tiles read 0, 0, 0, the line
+                above read "0 of 10 recalled from memory", and this line said
+                they knew every card cold — the screen contradicting itself by
+                two lines' distance. So the claim now needs the whole deck
+                behind it, and the answers with no verdict on them are counted
+                and said out loud rather than falling through the gap. */}
             {tally.incorrect + tally.partial > 0 ? (
               <p className="mt-5 text-sm" style={{ color: S.muted }}>
                 {t("pack.cardsToRevisit", { count: tally.incorrect + tally.partial })}
               </p>
-            ) : (
+            ) : ungraded === 0 ? (
               <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>{t("pack.flawlessRecall")}</p>
+            ) : null}
+            {ungraded > 0 && (
+              <p className="mt-3 text-sm" style={{ color: "#F59E0B" }}>
+                {t("pack.recallUngraded", { count: ungraded })}
+              </p>
             )}
             <div className="mt-7 flex gap-3 justify-center">
               <button onClick={restart} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"

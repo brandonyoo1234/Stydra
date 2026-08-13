@@ -1204,6 +1204,10 @@ const fr: Dictionary = {
       other: "{count} cartes à revoir — elles sont marquées pour la répétition espacée.",
     },
     flawlessRecall: "Sans faute — vous connaissiez toutes les cartes. 🔥",
+    recallUngraded: {
+      one: "{count} réponse n’a pas été corrigée, elle n’est donc pas comptée ici.",
+      other: "{count} réponses n’ont pas été corrigées, elles ne sont donc pas comptées ici.",
+    },
     recallAgain: "Réviser à nouveau",
     recallThis: "Réviser ceci",
     shareLink: "Lien de partage",

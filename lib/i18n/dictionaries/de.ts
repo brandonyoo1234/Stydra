@@ -1204,6 +1204,10 @@ const de: Dictionary = {
       other: "{count} Karten zum Wiederholen — sie sind für verteiltes Lernen markiert.",
     },
     flawlessRecall: "Fehlerfrei — du konntest jede Karte im Schlaf. 🔥",
+    recallUngraded: {
+      one: "{count} Antwort wurde nicht bewertet und zählt hier nicht mit.",
+      other: "{count} Antworten wurden nicht bewertet und zählen hier nicht mit.",
+    },
     recallAgain: "Erneut abrufen",
     recallThis: "Das abrufen",
     shareLink: "Link teilen",
