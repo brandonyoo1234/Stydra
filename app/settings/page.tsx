@@ -54,6 +54,25 @@ export default function SettingsPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteInput, setDeleteInput] = useState("");
   const [deleteReason, setDeleteReason] = useState("");
+  /**
+   * The deletion's own message, because it is not a verdict on any input.
+   *
+   * It used to be written into `emailMsg`, which is rendered under the change-
+   * email box in a card several screens up from the Danger Zone. A student who
+   * typed DELETE and pressed the button watched it re-enable in silence, while
+   * the sentence saying we couldn't delete their account was painted where it
+   * reads as a complaint about their email address — and `soleFieldError`
+   * describes that input by whatever `emailMsg` holds, so tabbing into "New
+   * email address" read the deletion failure out as that box's description.
+   * One keystroke in the email field then cleared it, taking the only record of
+   * the failure with it.
+   *
+   * Kept as a `FieldMsg` for the colour and the `role`, but never with
+   * `invalid`: the value in the confirm box was right — that is why the request
+   * was sent — and marking it wrong would be a second false claim on top of the
+   * first.
+   */
+  const [deleteMsg, setDeleteMsg] = useState<FieldMsg | null>(null);
   const [emailMsg, setEmailMsg] = useState<FieldMsg | null>(null);
   const [passwordMsg, setPasswordMsg] = useState<FieldMsg | null>(null);
   const [usernameMsg, setUsernameMsg] = useState<FieldMsg | null>(null);
@@ -429,6 +448,11 @@ export default function SettingsPage() {
 
   async function runDeleteAccount() {
     if (deleteInput !== "DELETE") return;
+    // On the way in rather than on success, so the last attempt's failure is
+    // down while this one is still in flight. Deliberately not cleared when the
+    // confirm box is typed in: that message is not about what is in the box, and
+    // wiping it on a keystroke is how the previous version lost it entirely.
+    setDeleteMsg(null);
     setDeletingAccount(true);
     // Wrapped, because nothing caught a rejection in here: the button was
     // already disabled by `setDeletingAccount(true)`, so a dropped connection
@@ -462,7 +486,7 @@ export default function SettingsPage() {
       }, { message: t("common.timedOut") });
       if (!res.ok) {
         setDeletingAccount(false);
-        setEmailMsg({ type: "error", text: t("settings.deleteFailed") });
+        setDeleteMsg({ type: "error", text: t("settings.deleteFailed") });
         return;
       }
       // The rows and the avatar are gone; this is the copy the route has no
@@ -480,7 +504,7 @@ export default function SettingsPage() {
     } catch (err) {
       console.error("[settings] the deletion request never got an answer:", err);
       setDeletingAccount(false);
-      setEmailMsg({ type: "error", text: userMessage(err, t("settings.deleteFailed")) });
+      setDeleteMsg({ type: "error", text: userMessage(err, t("settings.deleteFailed")) });
     }
   }
 
@@ -883,12 +907,21 @@ export default function SettingsPage() {
                   style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
                   {deletingAccount ? t("settings.deleting") : t("settings.confirmDelete")}
                 </button>
-                <button onClick={() => { setShowDeleteConfirm(false); setDeleteInput(""); }}
+                <button onClick={() => { setShowDeleteConfirm(false); setDeleteInput(""); setDeleteMsg(null); }}
                   className="rounded-full px-5 py-2.5 text-sm font-medium transition"
                   style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                   {t("common.cancel")}
                 </button>
               </div>
+              {/* Under the buttons, not up in the Account card: this is the
+                  answer to the press the student just made, and it has to be
+                  where they are looking when they make it. No `id` paired with
+                  an input — nothing on this screen is described by it. */}
+              {deleteMsg && (
+                <p role="alert" className="text-xs" style={{ color: "#F87171" }}>
+                  {deleteMsg.text}
+                </p>
+              )}
             </div>
           )}
         </div>

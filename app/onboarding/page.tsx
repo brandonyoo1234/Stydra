@@ -28,6 +28,19 @@ function Onboarding() {
   const [error, setError] = useState<FieldMsg | null>(null);
   const [step, setStep] = useState(1);
   const [openingDemo, setOpeningDemo] = useState(false);
+  /**
+   * The demo pack's own failure, kept apart from `error`.
+   *
+   * `error` is attached to the username box with `soleFieldError`, which
+   * describes that input by whatever the state holds — so anything written into
+   * it is, to a screen reader, a statement about the name the student typed.
+   * "We couldn't open the sample pack" is not that. It does not reach the box
+   * today, because step 2 is only entered through a save that cleared `error`
+   * on its way in and nothing goes back to step 1; the same line on /settings
+   * did reach the box it did not belong to, and this is the shape that got it
+   * there. One slot, one thing it is about.
+   */
+  const [demoError, setDemoError] = useState<FieldMsg | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -165,7 +178,7 @@ function Onboarding() {
   async function runOpenDemoPack() {
     if (!userId) return;
     setOpeningDemo(true);
-    setError(null);
+    setDemoError(null);
     try {
       // In their language, and awaited before the insert rather than after it:
       // this row is the account's library from here on, and a pack written in
@@ -187,7 +200,7 @@ function Onboarding() {
         .select("id")
         .single();
       if (insErr || !data) {
-        setError({ type: "error", text: t("onboarding.demoFailed") });
+        setDemoError({ type: "error", text: t("onboarding.demoFailed") });
         return;
       }
       router.push(`/pack/${data.id}`);
@@ -196,7 +209,7 @@ function Onboarding() {
       // the only thing to press on the last screen of signup, so the account
       // was finished before it started.
       console.error("[onboarding] demo pack insert failed:", e);
-      setError({ type: "error", text: t("onboarding.demoFailed") });
+      setDemoError({ type: "error", text: t("onboarding.demoFailed") });
     } finally {
       // Cleared even on the path that navigates away: the push is a promise
       // this doesn't wait on, and the screen is still here until it lands.
@@ -213,9 +226,10 @@ function Onboarding() {
   // and then inserts what the update didn't match, so two callers that both
   // find no row both insert one — and a second profiles row is the thing that
   // silently voids a subscription on every screen at once (see lib/upsert.ts).
-  // db/profiles-unique.sql is the backstop and it isn't deployed yet, so today
-  // this ref is the only thing standing there. Two overlapping demo packs is
-  // milder and still wrong: a brand-new library opening with the same pack
+  // db/profiles-unique.sql is the backstop and it is deployed now — but it is
+  // a backstop on one database, and this screen ships to whichever one it is
+  // served from, so this ref is still what stands there. Two overlapping demo
+  // packs is milder and still wrong: a brand-new library opening with the same pack
   // twice, on the screen whose whole job is the first good impression.
   const saveUsername = useSingleFlight(runSaveUsername);
   const openDemoPack = useSingleFlight(runOpenDemoPack);
@@ -294,8 +308,8 @@ function Onboarding() {
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
             {openingDemo ? t("onboarding.openingSample") : t("onboarding.studyReadyMade")}
           </button>
-          {error && (
-            <p role="alert" className="mt-3 text-xs" style={{ color: "#F87171" }}>{error.text}</p>
+          {demoError && (
+            <p role="alert" className="mt-3 text-xs" style={{ color: "#F87171" }}>{demoError.text}</p>
           )}
           <p className="mt-3 text-xs" style={{ color: S.muted }}>
             {t("onboarding.noNotesHint")}

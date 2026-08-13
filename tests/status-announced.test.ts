@@ -97,8 +97,15 @@ test("the account settings say whether they saved", () => {
   // have. Named here because /settings is where this rule was broken worst,
   // and a regression there should say so rather than be one line in a list.
   const found = RENDERS.filter((r) => r.rel === "app/settings/page.tsx");
+  //
+  // `deleteMsg` is the newest and is here for a second reason: the account
+  // deletion used to report its failure through `emailMsg`, so this screen had
+  // one fewer message than it had things that could fail, and the missing one
+  // was the only one whose failure is unrecoverable if the student walks away.
+  // tests/message-belongs-to-field.test.ts is about which slot it belongs in;
+  // this line is about it having one at all.
   const names = [...new Set(found.map((r) => r.name))].sort();
-  assert.deepEqual(names, ["avatarMsg", "emailMsg", "passwordMsg", "remindersMsg", "usernameMsg"],
+  assert.deepEqual(names, ["avatarMsg", "deleteMsg", "emailMsg", "passwordMsg", "remindersMsg", "usernameMsg"],
     "a message on the settings screen stopped being scanned");
   assert.deepEqual(found.filter((r) => !r.announced), []);
 });
