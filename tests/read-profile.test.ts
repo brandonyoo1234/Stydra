@@ -379,8 +379,10 @@ test("collapsing the duplicates leaves the caller's list alone", () => {
  * Every read of `profiles` that doesn't go through this module, and the reason
  * it is allowed to.
  *
- * `profiles` has no unique index — db/profiles-unique.sql is still to be run,
- * and the write racing the Lemon Squeezy webhook is what makes the duplicates —
+ * `profiles` has its unique index now — db/profiles-unique.sql has been run,
+ * which stops a *new* duplicate on that one database and promises nothing about
+ * any other this ships against, and the write racing the Lemon Squeezy webhook
+ * is what makes them —
  * so a read that just takes what came back takes whichever row PostgREST
  * happened to return first. That is not a tie-break, it is a coin flip, and on
  * this table one side of it says `free`.

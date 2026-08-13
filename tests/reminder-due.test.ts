@@ -4,7 +4,8 @@
  * The daily reminder counted `card_progress` rows: one `select("user_id")` over
  * the whole table, one bump per row. A progress row is not a card, and
  * lib/review-queue.ts has said so at length ever since `oneRowPerCard` was
- * written — the table has no unique index yet, so two tabs racing on one card
+ * written — db/one-row-per-key.sql indexes the table now, and only on a
+ * database it has been run against, so two tabs racing on one card can still
  * leave two rows, and every screen in the app de-duplicates before counting.
  * The email didn't, so the number it advertised was one the queue behind it
  * disagreed with, and the student who clicked through found the gap themselves.
@@ -51,8 +52,9 @@ const row = (user: string, pack: number, card: number): DueRow => ({
 });
 
 test("two rows for one card are one card", () => {
-  // The race db/one-row-per-key.sql is still to be indexed against: two tabs
-  // rating the same card leave two rows that agree on everything but interval.
+  // The race db/one-row-per-key.sql indexes against where it has been run: two
+  // tabs rating the same card leave two rows that agree on everything but
+  // interval.
   const counts = dueByUser(
     [row(ANA, 1, 0), row(ANA, 1, 0), row(ANA, 1, 1)],
     { owned: [{ id: 1, user_id: ANA }], joined: [] },

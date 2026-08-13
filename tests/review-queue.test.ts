@@ -178,10 +178,11 @@ test("nothing to do is still nothing to do", () => {
 // ── one row per card ────────────────────────────────────────────────────────
 
 test("two rows for the same card are one card", () => {
-  // `card_progress` has no unique index on (user, pack, card) until
-  // db/one-row-per-key.sql is applied, so two tabs rating the same card at the
-  // same instant can leave two rows. Every reader that walked rows rather than
-  // cards turned that into a second copy of one card.
+  // `card_progress` gets its unique index on (user, pack, card) from
+  // db/one-row-per-key.sql, which has been applied — and only where it has, so
+  // two tabs rating the same card at the same instant can still leave two
+  // rows. Every reader that walked rows rather than cards turned that into a
+  // second copy of one card.
   const rows = [row(1, 0, TODAY), row(1, 0, TODAY, 4), row(1, 1, TODAY)];
   assert.deepEqual(oneRowPerCard(rows), [rows[0], rows[2]], "the first copy wins");
 });

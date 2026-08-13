@@ -60,9 +60,12 @@ type MemberRow = { user_id?: unknown; created_at?: unknown };
  * screen that could remove them, which is the failure this whole file exists to
  * fix, reintroduced by a missing row.
  *
- * Duplicates collapse. `pack_members` has no unique constraint this code can
- * count on, and two rows for one person would draw two identical entries with
- * two Remove buttons, of which the second appears to do nothing.
+ * Duplicates collapse. `pack_members` does carry a unique key on
+ * (pack_id, user_id) — `pack_members_pack_id_user_id_key`, created outside this
+ * repo, which is why nothing in db/ declares it — but a key on one database is
+ * not something a list renderer can count on, and two rows for one person would
+ * draw two identical entries with two Remove buttons, of which the second
+ * appears to do nothing.
  *
  * Oldest first, so the order is stable as people join. Rows with no usable
  * timestamp sort last rather than first: an unknown date is not the beginning

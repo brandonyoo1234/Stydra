@@ -95,10 +95,13 @@ export default function ProfilePage() {
       // about a *failed* read showing a subscriber the Free badge; ordering on
       // created_at and taking the first row showed them the same thing with
       // nothing failing at all. Duplicate profile rows are still possible —
-      // db/profiles-unique.sql has not been run, and the write that races the
-      // Lemon Squeezy webhook is what makes them — and the paid row is the one
-      // that arrives second. readProfile ranks them by `plan`, which is why
-      // that column stays in a list otherwise trimmed to what is rendered.
+      // db/profiles-unique.sql has been run, so a new one can no longer be made
+      // there, but an index on one database is not a property of this source,
+      // which serves whichever one it is deployed against, and the write that
+      // races the Lemon Squeezy webhook is what makes them — and the paid row
+      // is the one that arrives second. readProfile ranks them by `plan`, which
+      // is why that column stays in a list otherwise trimmed to what is
+      // rendered.
       const { row: profile, error: profileError } = await readProfile<{
         username?: string | null;
         avatar_url?: string | null;
@@ -161,12 +164,15 @@ export default function ProfilePage() {
       //
       // Both used to be `count: "exact", head: true` — the number of rows in a
       // table, which is not the number of the thing the badge is about. A
-      // mastered card is a card: `card_progress` has no unique index on (user,
-      // pack, card) yet, a deck regenerated shorter leaves rows pointing past
-      // its end, an edited-blank card keeps its rating, and a deleted pack
-      // leaves its ratings behind. A joined pack is a pack: `pack_members` has
-      // no unique constraint either — see lib/pack-members.ts, which de-dupes
-      // it for the same reason — and a membership outlives the pack it is in.
+      // mastered card is a card: db/one-row-per-key.sql has been applied and
+      // stops a new duplicate on (user, pack, card), but uniqueness was never
+      // the whole distance between a row and a card — a deck regenerated
+      // shorter leaves rows pointing past its end, an edited-blank card keeps
+      // its rating, and a deleted pack leaves its ratings behind. A joined pack
+      // is a pack: `pack_members` carries its own unique key on (pack_id,
+      // user_id) and a membership still outlives the pack it is in — see
+      // lib/pack-members.ts, which de-dupes the member list anyway, for the
+      // reason a screen cannot lean on a key it was not deployed with.
       //
       // The dashboard counts both as things, so before this the same account
       // read "9/14 badges" here and "8/14" there, with `master_25` unlocked on

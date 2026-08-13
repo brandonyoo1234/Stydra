@@ -344,8 +344,9 @@ test("the read is paged, and paged on the primary key", async () => {
   assert.equal(ops.length, 2, "a full page has to be followed by a request for the next one");
   for (const op of ops) {
     assert.deepEqual(op.eq, [["user_id", USER]], "every page has to be scoped to the user");
-    // Not `studied_at`: the unique index on (user_id, studied_at) has never
-    // been applied, so days can tie, and a tie can reshuffle across a page
+    // Not `studied_at`: the unique index on (user_id, studied_at) is a
+    // migration, applied since and only where it was run, so days can tie on
+    // any other database, and a tie can reshuffle across a page
     // boundary — dropping a day, which shortens a streak by more than a day.
     assert.equal(op.order, "id", "a page without a unique order isn't a page");
   }
@@ -466,7 +467,7 @@ test("a session of ratings checks the day once, not once a card", async () => {
 test("two cards rated inside one round trip write one row, not two", async () => {
   // The race the check couldn't win: both reads came back empty, both inserted,
   // and the day got two rows. The unique index that would have caught it is in
-  // db/one-row-per-key.sql and has never been applied.
+  // db/one-row-per-key.sql, applied since — where it was run, and nowhere else.
   const user = someone();
   const { db, ops } = fakeDb({ read: { data: [] } });
   await Promise.all([

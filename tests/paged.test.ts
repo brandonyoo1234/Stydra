@@ -623,7 +623,8 @@ test("every paged read in the app pages on a primary key", () => {
   // free to reshuffle across the boundary, which is the same bug in a smaller
   // window. `profiles` is the one worth naming — it is paged by `id` and not by
   // `user_id`, because the unique index on `user_id` lives in
-  // db/profiles-unique.sql and that migration has not been run.
+  // db/profiles-unique.sql, and that migration having been run is a fact about
+  // one database rather than about the reads this test walks.
   //
   // `orderBy` is the cron's wrapper handing its own parameter through, and its
   // three callers are in this same list under their own names.

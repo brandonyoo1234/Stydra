@@ -89,9 +89,10 @@ export type ReminderProfile = {
  * One entry per student, out of a read that can return more than one row each.
  *
  * `new Map(rows.map((p) => [p.user_id, p]))` is one row per user only if the
- * table has one row per user. `profiles` has no unique index yet —
- * db/profiles-unique.sql is still to be run, and the write that races the Lemon
- * Squeezy webhook is what makes the duplicates — so what that Map really kept
+ * table has one row per user. `profiles` has its unique index now —
+ * db/profiles-unique.sql has been run, and what that stops is a *new*
+ * duplicate, on the database it was run against; the write that races the Lemon
+ * Squeezy webhook is what makes them — so what that Map really kept
  * was whichever row PostgREST happened to return last, across pages this code
  * doesn't control the order of.
  *
@@ -184,12 +185,12 @@ export type PackAccess = {
  *
  * The cron used to count `card_progress` rows — `select("user_id")`, one bump
  * per row — and a progress row is not a card. lib/review-queue.ts has said so
- * at length since `oneRowPerCard` was written: the table has no unique index
- * yet (db/one-row-per-key.sql covers it, and that migration is still to be
- * run), so two tabs racing on one card leave two rows and the same card counts
- * twice. Every screen de-duplicates. The email didn't, so it advertised a
- * number the queue behind it disagreed with — and the student who clicked
- * through found the shortfall themselves.
+ * at length since `oneRowPerCard` was written: the table's unique index is a
+ * migration (db/one-row-per-key.sql covers it, and it has been run), so
+ * wherever that file has not been pasted in, two tabs racing on one card leave
+ * two rows and the same card counts twice. Every screen de-duplicates. The
+ * email didn't, so it advertised a number the queue behind it disagreed with —
+ * and the student who clicked through found the shortfall themselves.
  *
  * The row that outlives its pack is the worse half. Nothing deletes a
  * `card_progress` row when a student is removed from a shared pack, and

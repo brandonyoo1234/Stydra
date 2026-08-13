@@ -10,7 +10,8 @@
  * closing, the countdown pill appearing, "Generate plan" appearing, and a red
  * line above all three saying the exam date could not be saved. The countdown
  * reads as decoration and the date reads as lost, and the obvious answer —
- * press Save again — is a third insert into a table with no unique constraint,
+ * press Save again — is a third insert into a table whose unique key on
+ * (user_id, pack_id) is a migration rather than a property of this screen,
  * which is the failure the handler's own comment was written about.
  *
  * The second is "✓ Copied!" under the invite link. **New link** sits beside

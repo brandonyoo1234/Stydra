@@ -32,8 +32,10 @@ const DUPLICATE = "23505";
  * to write one row. The first two of them raced, as well: rate two cards inside
  * one round trip and both reads came back empty, both inserted, and the day got
  * two rows. The unique index that would have caught that is in
- * db/one-row-per-key.sql and has never been applied, so nothing downstream was
- * told — `streakFromDays` survives duplicate days by ignoring them.
+ * db/one-row-per-key.sql, which has since been applied — it stops the second
+ * row wherever it has been run and says nothing about a deploy where it hasn't,
+ * so nothing downstream leans on it: `streakFromDays` survives duplicate days
+ * by ignoring them.
  *
  * An entry is dropped when the attempt behind it failed, because a read we
  * didn't trust is not a day we recorded: the next card tries again.

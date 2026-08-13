@@ -1219,7 +1219,9 @@ function PackScreen({ id }: { id: string }) {
     // the way in rather than on success, so it is also down while the retry is
     // still in flight.
     setWriteError(null);
-    // Check-then-insert on a table with no unique constraint: two tabs, or a
+    // Check-then-insert, and the unique key on (user_id, pack_id) that would
+    // refuse the second row is db/one-row-per-key.sql's — applied since, and
+    // only where it has been applied: two tabs, or a
     // stale `examDate` in this one, and the user ends up with two rows. The
     // read above is .single(), which PostgREST fails the same way for two rows
     // as for none — so the date they just set reads back as never set, and the

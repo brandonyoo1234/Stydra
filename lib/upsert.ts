@@ -74,9 +74,11 @@ export async function updateOrInsert(
   // Nothing matched. Without a guard that means the row isn't there. With one it
   // can equally mean the row is there and the guard refused it, and those need
   // opposite answers — create it, or leave it alone. So ask, rather than let the
-  // insert below find out: without db/profiles-unique.sql installed, an insert
-  // aimed at a row that already exists succeeds, and the duplicate profile it
-  // leaves behind reads as an unsubscribed account on every screen at once.
+  // insert below find out: without db/profiles-unique.sql installed — it is
+  // installed on ours, but this helper is written for the table, not for one
+  // database — an insert aimed at a row that already exists succeeds, and the
+  // duplicate profile it leaves behind reads as an unsubscribed account on
+  // every screen at once.
   if (onlyIf.length > 0) {
     // `head` asks for the count without the rows: whether the row is there is
     // the entire question, and profiles is wide.

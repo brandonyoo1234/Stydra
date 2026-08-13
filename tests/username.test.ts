@@ -6,8 +6,10 @@
  * cosmetic: reads use `.single()`, and PostgREST answers PGRST116 for "more
  * than one row" exactly as it does for "no rows", so the second row makes the
  * plan read as free and nothing logs an error. `updateOrInsert` closes most of
- * the window and `db/profiles-unique.sql` closes the rest — but that index has
- * not been deployed, and /onboarding could still open the window by itself.
+ * the window and `db/profiles-unique.sql` closes the rest — that index has
+ * since been deployed, and it closes the window on the database it was run
+ * against rather than in this source, which /onboarding could still open by
+ * itself.
  *
  * Its guard was `saving`, which is React state and reads false for a frame
  * after the first call. Worse, the guard was on the button only: the Enter

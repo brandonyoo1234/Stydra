@@ -345,7 +345,9 @@ const NOT_A_DAY: Record<string, string> = {
   "app/api/cron/reminders/route.ts — users.map((u) => ({ ...u, lastSent: pmap.get(u.id)?.last_reminder_sent ?? null })),":
     "sendOrder ranks by the moment, not the day",
 
-  // `profiles` has no unique index yet, so a user can arrive as two rows, and
+  // db/profiles-unique.sql stops a new duplicate `profiles` row wherever it has
+  // been run, which is not a property of this code, so a user can still arrive
+  // as two rows, and
   // this keeps the later send off them. Two sends on one date is exactly the
   // case a day comparison cannot separate — it would call them equal and keep
   // whichever row PostgREST happened to return first.

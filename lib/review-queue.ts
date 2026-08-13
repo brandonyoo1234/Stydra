@@ -77,11 +77,12 @@ function shuffle<T>(items: T[], random: () => number): T[] {
 /**
  * `card_progress` rows with at most one per card.
  *
- * That table stores one row per (user, pack, card) by convention and nothing
- * else — `db/one-row-per-key.sql` gives exam dates and study-session days a
- * unique index, and this one, the table written on every single rating, is
- * covered by the same file only since this change. Until that migration is
- * applied to a database, two tabs racing on the same card can leave two rows,
+ * That table stores one row per (user, pack, card) by convention first and by
+ * index second — `db/one-row-per-key.sql` gives exam dates and study-session
+ * days a unique index, and this one, the table written on every single rating,
+ * has been covered by the same file since this change. The file has since been
+ * run, which stops a *new* duplicate being made where it was run. Anywhere that
+ * migration has not reached, two tabs racing on the same card can leave two rows,
  * and every reader that walks rows rather than cards turns that into a second
  * copy of one card: the same question twice in a session, a badge reading "4
  * due" over three cards.

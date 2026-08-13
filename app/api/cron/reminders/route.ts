@@ -202,7 +202,9 @@ export async function GET(req: Request) {
       .select("user_id, username, reminders_enabled, last_reminder_sent, language"),
     // `id`, not `user_id`: profiles.id is the auto-generated primary key and so
     // is unique by construction, where user_id's unique index is the one
-    // db/profiles-unique.sql adds and that migration has not been run.
+    // db/profiles-unique.sql adds. That migration has been run — but a page key
+    // that holds only on the databases somebody has pasted a file into is not a
+    // page key, and this run is the one that answers for a short read.
     "id",
   );
   if (!profileRead.complete && profileRead.rows.length === 0) {

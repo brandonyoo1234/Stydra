@@ -45,11 +45,14 @@ const NONE: AchievementStats = { packs: 0, totalCards: 0, mastered: 0, streak: 0
  * one screen and dark on the other, and the student had no way to tell which
  * number was the real one.
  *
- * Rows are not the thing in either table. `card_progress` has no unique index
- * on (user, pack, card) yet, and it keeps rows for cards a regenerated deck no
- * longer has, for cards edited down to nothing, and for packs since deleted.
- * `pack_members` has no unique constraint at all — lib/pack-members.ts de-dupes
- * it on the one screen that lists members — and a membership outlives its pack.
+ * Rows are not the thing in either table. `card_progress` has had its unique
+ * index on (user, pack, card) since db/one-row-per-key.sql was applied, and
+ * that was never the whole distance: it keeps rows for cards a regenerated deck
+ * no longer has, for cards edited down to nothing, and for packs since deleted.
+ * `pack_members` carries its own key on (pack_id, user_id) — lib/pack-members.ts
+ * de-dupes anyway on the one screen that lists members, since a key on one
+ * database is not one a renderer can assume — and a membership outlives its
+ * pack.
  *
  * Found rather than listed. A written-down pair is a pair that goes stale the
  * day a third screen shows a badge, and it goes stale by passing.

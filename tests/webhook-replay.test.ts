@@ -92,7 +92,9 @@ test("a retried expiry no longer takes back a plan somebody is paying for", asyn
 });
 
 test("a refused event never inserts a second profile row", async () => {
-  // Without db/profiles-unique.sql an insert aimed at an existing row succeeds,
+  // Without db/profiles-unique.sql — it has been run on ours, but this code is
+  // written for the table and not for one database — an insert aimed at an
+  // existing row succeeds,
   // and a duplicate profile reads as an unsubscribed account everywhere. So the
   // 0-row update asks whether the row is there rather than finding out by
   // inserting.

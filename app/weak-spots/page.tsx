@@ -94,10 +94,12 @@ export default function WeakSpotsPage() {
 
       // Through the same function the dashboard's "Practice N weak spots"
       // button counts, so this page cannot hold a different list from the one
-      // that was advertised to open it. One entry per card — `card_progress`
-      // has no unique index on (user, pack, card) yet, and a duplicate row is
-      // the same weak card asked twice in a row — and every card is one a pack
-      // still holds with both sides to ask with.
+      // that was advertised to open it. One entry per card —
+      // db/one-row-per-key.sql has been applied and stops a new duplicate on
+      // (user, pack, card), but this page runs against whatever database it is
+      // served from, and a duplicate row is the same weak card asked twice in a
+      // row — and every card is one a pack still holds with both sides to ask
+      // with.
       //
       // `isNew` comes back false for all of them: every card here came from a
       // progress row, so the rating updates that row and never inserts.
