@@ -443,6 +443,21 @@ export default function Dashboard() {
   const masteredCount = flattenCards(easyByPack).length;
   const weakCount = flattenCards(hardByPack).length;
 
+  // The three numbers the hero's strip prints, over everything this student
+  // studies rather than everything they made. The hero is about today's study
+  // and its ring, its goal line and its button are all counted that way; the
+  // strip underneath was the one part still counting the owned library, so a
+  // student working entirely out of packs somebody shared with them read
+  // "Packs 0 · Total cards 0 · Mastered 0" directly above a list of three
+  // packs and a review button offering forty cards.
+  //
+  // The achievement inputs above stay owned-only on purpose. A badge is for
+  // building a library, `sharedJoined` is the axis that credits joining one,
+  // and a badge already unlocked cannot be taken back — so nothing here moves
+  // XP, the level or the strip of badges.
+  const libraryCards = studyPacks.reduce((sum, p) => sum + p.flashcards.length, 0);
+  const libraryMastered = flattenCards(ratedCardsByPack(studyPacks, cardProgress, "easy")).length;
+
   // The readiness bar under a pack, beside its exam countdown — the number a
   // student reads to decide whether to keep studying. Easy and medium were
   // counted as rows and divided by a card count, so anything that makes a row
@@ -564,7 +579,15 @@ export default function Dashboard() {
         )}
 
         {/* ── Welcome-back hero ─────────────────────────────────── */}
-        {!loading && packs.length > 0 && (
+        {/* Over `studyPacks`, not `packs`. This panel is the day's study — the
+            ring, the goal line and the review button are all counted across
+            shared packs — and it was drawn only for a student who owned at
+            least one pack. A student whose whole library was shared with them
+            (a class group, a friend's deck) had a real queue and no ring, no
+            goal, no streak and no button to start it, on every visit forever.
+            The complement below draws the "build your first pack" panel, and
+            the two have to be asking the same question or they both appear. */}
+        {!loading && studyPacks.length > 0 && (
           <div className="mb-6 rounded-3xl p-5 sm:p-7 relative overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="absolute inset-0 pointer-events-none"
@@ -689,9 +712,9 @@ export default function Dashboard() {
             {/* Quick stats strip */}
             <div className="relative mt-5 pt-4 grid grid-cols-4 gap-3" style={{ borderTop: `1px solid ${S.border}` }}>
               {[
-                { label: t("dashboard.statPacks"), value: formatNumber(locale, packs.length) },
-                { label: t("dashboard.statMastered"), value: formatNumber(locale, masteredCount) },
-                { label: t("dashboard.statTotalCards"), value: formatNumber(locale, totalCards) },
+                { label: t("dashboard.statPacks"), value: formatNumber(locale, studyPacks.length) },
+                { label: t("dashboard.statMastered"), value: formatNumber(locale, libraryMastered) },
+                { label: t("dashboard.statTotalCards"), value: formatNumber(locale, libraryCards) },
                 { label: t("dashboard.statBadges"), value: `${achUnlocked}/${ACHIEVEMENTS.length}` },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
@@ -874,7 +897,10 @@ export default function Dashboard() {
           </div>
         )}
 
-        {!loading && packs.length === 0 && (
+        {/* The other half of the hero's gate: "Let's build your first pack"
+            over three packs somebody shared is the screen telling a student
+            their library is empty while listing it. */}
+        {!loading && studyPacks.length === 0 && (
           <div className="mt-8 rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="absolute inset-0 pointer-events-none"
