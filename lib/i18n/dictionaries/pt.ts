@@ -1043,6 +1043,7 @@ const pt: Dictionary = {
     completeSub: "Você revisou {rated} cartões e fixou {easy}.",
     streakSafe: "Sua sequência está a salvo. 🔥",
     dayNotSaved: "Não foi possível registrar a sessão de hoje, então ela pode não contar para a sua sequência. Verifique sua conexão.",
+    sessionIncomplete: "Não foi possível carregar algumas fichas, então esta sessão não incluiu todas. As demais continuam esperando por você.",
     from: "de",
     newCard: "Nova",
     question: "Pergunta",

@@ -1142,6 +1142,7 @@ const ko: Dictionary = {
     completeSub: "카드 {rated}장을 복습하고 {easy}장을 확실히 익혔습니다.",
     streakSafe: "연속 기록은 안전합니다. 🔥",
     dayNotSaved: "오늘 학습을 기록하지 못해 연속 기록에 반영되지 않을 수 있습니다. 연결 상태를 확인해 주세요.",
+    sessionIncomplete: "일부 카드를 불러오지 못해 이번 세션에 모두 포함되지 않았습니다. 나머지는 아직 기다리고 있습니다.",
     // ReviewSession internals
     from: "출처",
     newCard: "새 카드",

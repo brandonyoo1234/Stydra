@@ -225,7 +225,14 @@ export default function WeakSpotsPage() {
         {/* Nothing is drawn around the session: the session is the only thing
             that knows when it ended, so anything out here outlives it. In place
             of the trophy when nothing arrived, though — "no weak spots" is a
-            claim about data we don't have. */}
+            claim about data we don't have.
+
+            `queueIncomplete` carries the load failure past the point where the
+            banner comes down. A journal built from the pages that did arrive
+            is one a student can work to the end of, and working to the end of
+            it printed "Weak spots crushed 💪" over the entries that were never
+            fetched — the same screen, one summary later, telling them the list
+            is clear while the list still has things in it. */}
         {/* `retired`, not `easy`: this list is every card whose last rating was
             Hard, so Medium takes one off it exactly as Easy does. The summary
             used to report `easy`, and told a student who rated eight cards
@@ -240,6 +247,7 @@ export default function WeakSpotsPage() {
           completionSubtitle={(s) => t("weakSpots.crushedSub", { rated: s.rated, retired: retired(s) })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
           banner={sessionBanner}
+          queueIncomplete={loadFailed}
           warnings={warnings}
         />
       </main>

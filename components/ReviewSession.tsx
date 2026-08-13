@@ -57,6 +57,7 @@ export function ReviewSession({
   completionSubtitle,
   empty,
   banner,
+  queueIncomplete = false,
   warnings,
 }: {
   userId: string | null;
@@ -93,6 +94,22 @@ export function ReviewSession({
    * take.
    */
   banner?: ReactNode;
+  /**
+   * That the queue this session was given is knowingly short.
+   *
+   * A flag and not a second slot, which is the whole point. `banner` carries a
+   * Retry, and a Retry drawn over the summary throws the summary away and
+   * starts the session again — the reason the banner was moved in here in the
+   * first place (`app/review/page.tsx`). So the summary is told the fact and
+   * writes its own sentence, and there is no shape of this prop that can put a
+   * button on that panel.
+   *
+   * Both pages set it from the same thing: `fetchAllRows` answers with
+   * `complete: false` when it stopped paging early, and the page builds a queue
+   * out of what it did get. That queue is real and worth studying. What isn't
+   * true is the sentence at the end of it.
+   */
+  queueIncomplete?: boolean;
 }) {
   const { t } = useI18n();
   const [session, setSession] = useState(START);
@@ -249,6 +266,47 @@ export function ReviewSession({
     </p>
   );
 
+  /**
+   * "Daily review complete ✅", over a queue that was never all of it.
+   *
+   * Both pages build their queue from `fetchAllRows`, which gives up after a
+   * bounded number of pages and says so with `complete: false`. The page raises
+   * `loadFailed`, hands the session what it did get, and the banner says "We
+   * couldn't load this" above the cards — which is honest for as long as there
+   * are cards. Then the last one is rated, the summary replaces them, and the
+   * banner goes with them by design. What's left is a screen announcing that
+   * the day's review is finished and how many cards there were, when the app
+   * knows both are short.
+   *
+   * That is worse than an unqualified success, because the student acts on it.
+   * They close the tab believing they are done for the day; the cards that
+   * never arrived are still due, and the ones they were told they'd cleared
+   * come back tomorrow alongside them. The mistake journal's version says
+   * "Weak spots crushed 💪" over a list that still has entries in it.
+   *
+   * No Retry. Pressing one here would replace the panel the student is reading
+   * with a fresh session, and the point of the sentence is that there is
+   * nothing to do about it now — so it says what is true and where to find the
+   * rest, and leaves the panel intact.
+   *
+   * Drawn above the write-failure notice rather than below it, because the two
+   * qualify different things and they should each sit under what they are
+   * about: this one is about the title and the subtitle, and `notice` is about
+   * the tiles it stands directly on top of.
+   */
+  const shortQueue = queueIncomplete && (
+    <p
+      className="mb-4 rounded-2xl px-4 py-3 text-sm"
+      style={{
+        background: "color-mix(in srgb, #F59E0B 12%, var(--bg))",
+        border: "1px solid #F59E0B",
+        color: "#F59E0B",
+      }}
+    >
+      {t("review.sessionIncomplete")}
+    </p>
+  );
+
   if (finished) {
     return (
       <>
@@ -293,7 +351,7 @@ export function ReviewSession({
                 this screen advanced past, not what Postgres kept, so the tiles
                 are the numbers this sentence is contradicting — reading it
                 afterwards is reading it too late. */}
-            <div className="mt-6 text-left">{notice}</div>
+            <div className="mt-6 text-left">{shortQueue}{notice}</div>
             <div className="mt-6 grid grid-cols-2 gap-3 max-w-xs mx-auto">
               <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <p className="text-2xl font-bold" style={{ color: S.primary }}>{session.rated}</p>

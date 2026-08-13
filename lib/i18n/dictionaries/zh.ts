@@ -1020,6 +1020,7 @@ const zh: Dictionary = {
     completeSub: "你复习了 {rated} 张卡，牢记了 {easy} 张。",
     streakSafe: "你的连续记录安全了。🔥",
     dayNotSaved: "没能记录今天的学习，可能不会计入你的连续记录。请检查网络。",
+    sessionIncomplete: "有些卡片没能加载，所以这次学习并未涵盖全部。其余的仍在等着你。",
     from: "来自",
     newCard: "新卡",
     question: "问题",

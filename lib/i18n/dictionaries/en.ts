@@ -1212,6 +1212,7 @@ const en = {
     completeSub: "You reviewed {rated} cards and locked in {easy}.",
     streakSafe: "Your streak is safe. 🔥",
     dayNotSaved: "We couldn’t record today’s session, so it may not count towards your streak. Check your connection.",
+    sessionIncomplete: "Some cards couldn’t be loaded, so this session didn’t cover all of them. The rest are still waiting for you.",
     // ReviewSession internals
     from: "from",
     newCard: "New",

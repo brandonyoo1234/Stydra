@@ -1021,6 +1021,7 @@ const ja: Dictionary = {
     completeSub: "{rated}枚のカードを復習し、{easy}枚を定着させました。",
     streakSafe: "連続記録は安全です。🔥",
     dayNotSaved: "今日の学習を記録できませんでした。連続記録にカウントされない可能性があります。接続を確認してください。",
+    sessionIncomplete: "一部のカードを読み込めなかったため、今回の学習にはすべてが含まれていません。残りはまだ待っています。",
     from: "出典",
     newCard: "新規",
     question: "問題",

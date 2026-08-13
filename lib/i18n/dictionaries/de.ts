@@ -1046,6 +1046,7 @@ const de: Dictionary = {
     completeSub: "Du hast {rated} Karten wiederholt und {easy} gefestigt.",
     streakSafe: "Deine Serie ist sicher. 🔥",
     dayNotSaved: "Wir konnten die heutige Sitzung nicht speichern, deshalb zählt sie vielleicht nicht für deine Serie. Prüfe deine Verbindung.",
+    sessionIncomplete: "Einige Karten konnten nicht geladen werden, deshalb hat diese Sitzung nicht alle abgedeckt. Der Rest wartet weiter auf dich.",
     from: "aus",
     newCard: "Neu",
     question: "Frage",

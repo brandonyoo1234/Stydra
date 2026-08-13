@@ -201,7 +201,15 @@ export default function ReviewPage() {
         {/* Nothing is drawn around the session: the session is the only thing
             that knows when it ended, so anything out here outlives it. In place
             of the celebration when nothing arrived, though — "all caught up" is
-            a claim about data we don't have. */}
+            a claim about data we don't have.
+
+            `queueIncomplete` is the same fact as the banner, handed to the one
+            screen the banner deliberately cannot reach. `loadFailed` is raised
+            by `complete: false` as much as by an outright error, so a queue
+            built from the pages that did arrive is a queue the student can
+            finish — and finishing it printed "Daily review complete" over the
+            cards that never came. The session draws the qualification itself;
+            a slot would have let a Retry back onto the summary. */}
         <ReviewSession
           userId={userId}
           cards={queue}
@@ -211,6 +219,7 @@ export default function ReviewPage() {
           completionSubtitle={(s) => t("review.completeSub", { rated: s.rated, easy: s.easy })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
           banner={sessionBanner}
+          queueIncomplete={loadFailed}
           warnings={warnings}
         />
       </main>
