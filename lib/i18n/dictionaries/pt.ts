@@ -796,6 +796,7 @@ const pt: Dictionary = {
     saving: "Salvando…",
     openPack: "Abrir pacote",
     newRecording: "Nova gravação",
+    discardConfirm: "Descartar tudo? Nada disto está guardado noutro lugar",
     studyGuide: "📖 Guia de estudo",
     step: "Passo {n}",
     keyConcepts: "🔑 Conceitos-chave",

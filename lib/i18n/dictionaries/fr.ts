@@ -796,6 +796,7 @@ const fr: Dictionary = {
     saving: "Enregistrement…",
     openPack: "Ouvrir le pack",
     newRecording: "Nouvel enregistrement",
+    discardConfirm: "Tout supprimer ? Rien de tout cela n’est enregistré ailleurs",
     studyGuide: "📖 Guide de révision",
     step: "Étape {n}",
     keyConcepts: "🔑 Concepts clés",

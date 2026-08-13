@@ -777,6 +777,7 @@ const ja: Dictionary = {
     saving: "保存中…",
     openPack: "パックを開く",
     newRecording: "新しい録音",
+    discardConfirm: "すべて破棄しますか？どこにも保存されていません",
     studyGuide: "📖 学習ガイド",
     step: "ステップ {n}",
     keyConcepts: "🔑 重要概念",

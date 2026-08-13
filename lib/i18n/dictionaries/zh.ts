@@ -776,6 +776,7 @@ const zh: Dictionary = {
     saving: "保存中…",
     openPack: "打开学习包",
     newRecording: "新录制",
+    discardConfirm: "全部丢弃？这些内容没有保存在其他地方",
     studyGuide: "📖 学习指南",
     step: "第 {n} 步",
     keyConcepts: "🔑 关键概念",

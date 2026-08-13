@@ -793,6 +793,7 @@ const hi: Dictionary = {
     saving: "सहेजा जा रहा है…",
     openPack: "पैक खोलें",
     newRecording: "नई रिकॉर्डिंग",
+    discardConfirm: "सब हटा दें? इसमें से कुछ भी कहीं और सेव नहीं है",
     studyGuide: "📖 अध्ययन गाइड",
     step: "चरण {n}",
     keyConcepts: "🔑 प्रमुख अवधारणाएँ",

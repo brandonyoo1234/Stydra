@@ -106,6 +106,7 @@ export default function LiveNotesPage() {
   const [backupFailed, setBackupFailed] = useState(false);
   /** The copy-out button beside that warning. See lib/clipboard.ts. */
   const [copied, setCopied] = useState<CopyState>("idle");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const transcriptRef = useRef("");
@@ -506,7 +507,19 @@ export default function LiveNotesPage() {
     keepDraft(text);
   }
 
+  /**
+   * Everything on this screen, gone.
+   *
+   * Called from `discard` rather than from a button, because two of the three
+   * buttons that reach it are throwing away things that exist nowhere else.
+   */
   function reset() {
+    setConfirmDiscard(false);
+    // The refusal that stopped the last generation was about a transcript this
+    // is deleting. Left up, the red box and its Upgrade button pin themselves
+    // over an empty recorder — an error message about nothing on screen.
+    setError(null);
+    setQuota(null);
     setTranscript("");
     setInterimTranscript("");
     setTitle("");
@@ -530,6 +543,33 @@ export default function LiveNotesPage() {
   }
 
   const hasResults = studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0;
+
+  /**
+   * Whether a discard is about to destroy the only copy of something.
+   *
+   * Derived rather than stored, so a pack that finishes saving while the
+   * question is on screen takes the question away with it — the same reason
+   * /upload derives its own, and the retry button sits a few pixels away here
+   * too. This screen has one more thing to lose than that one: a lecture
+   * cannot be recorded again, and the draft in storage is the only copy of it
+   * until a pack is saved. So the transcript counts even with no pack yet.
+   */
+  const asking = !saved && (hasResults || transcript.trim().length > 0);
+
+  /**
+   * The two buttons that promise something other than deletion.
+   *
+   * "New recording" sits directly under a sentence that says the transcript is
+   * still here and to try saving again, and erased both it and the unsaved
+   * pack on one click, with nothing asked. "Clear" is milder but throws away
+   * the same recording. The banner's own "Discard" is not routed through this:
+   * discarding is that button's whole purpose and the sentence beside it says
+   * so, and asking twice is how a confirmation stops being read.
+   */
+  function discard() {
+    if (asking && !confirmDiscard) { setConfirmDiscard(true); return; }
+    reset();
+  }
   // The same two answers /upload draws its hint from. This screen posts the
   // same field to the same route, so it is governed by the same numbers; it
   // just never said so, and a transcript is the one input a student cannot
@@ -760,10 +800,12 @@ export default function LiveNotesPage() {
                     </span>
                   ) : t("notes.generatePack")}
                 </button>
-                <button onClick={reset}
+                <button onClick={discard}
                   className="rounded-full px-5 py-3.5 text-sm font-medium transition"
                   style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                  <span aria-hidden>✕</span> {t("notes.clear")}
+                  {asking && confirmDiscard
+                    ? t("notes.discardConfirm")
+                    : <><span aria-hidden>✕</span> {t("notes.clear")}</>}
                 </button>
               </div>
             )}
@@ -808,10 +850,10 @@ export default function LiveNotesPage() {
                     {t("notes.openPack")}
                   </Link>
                 )}
-                <button onClick={reset}
+                <button onClick={discard}
                   className="rounded-full px-4 py-2 text-sm font-medium transition"
                   style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                  {t("notes.newRecording")}
+                  {asking && confirmDiscard ? t("notes.discardConfirm") : t("notes.newRecording")}
                 </button>
               </div>
             </div>

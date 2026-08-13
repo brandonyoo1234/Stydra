@@ -896,6 +896,7 @@ const ko: Dictionary = {
     saving: "저장 중…",
     openPack: "팩 열기",
     newRecording: "새 녹음",
+    discardConfirm: "모두 지울까요? 다른 곳에 저장되어 있지 않습니다",
     studyGuide: "📖 학습 가이드",
     step: "{n}단계",
     keyConcepts: "🔑 핵심 개념",

@@ -805,6 +805,7 @@ const si: Dictionary = {
     saving: "සුරකිමින්…",
     openPack: "පැකේජය විවෘත කරන්න",
     newRecording: "නව පටිගත කිරීම",
+    discardConfirm: "සියල්ල ඉවත් කරන්නද? මෙයින් කිසිවක් වෙනත් තැනක සුරැකී නැත",
     studyGuide: "📖 අධ්‍යයන මාර්ගෝපදේශය",
     step: "පියවර {n}",
     keyConcepts: "🔑 ප්‍රධාන සංකල්ප",

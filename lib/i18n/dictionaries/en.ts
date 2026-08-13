@@ -949,6 +949,7 @@ const en = {
     saving: "Saving…",
     openPack: "Open pack",
     newRecording: "New recording",
+    discardConfirm: "Throw this away? None of it is saved anywhere else",
     studyGuide: "📖 Study guide",
     step: "Step {n}",
     keyConcepts: "🔑 Key concepts",
