@@ -383,7 +383,10 @@ test("the cron reads the student's language and passes it on", () => {
     selects.some((s) => s.includes("language")),
     `profiles.language is never read: ${selects.join(" ")}`,
   );
-  assert.match(src, /const locale = isLocale\(prof\.language\)/, "language is not read per student");
+  // `prof` is optional since a profile row that didn't arrive stopped counting
+  // as consent — see tests/reminder-prefs.test.ts — so the access may be
+  // chained. What matters is that the locale is this student's, not the run's.
+  assert.match(src, /const locale = isLocale\(prof\??\.language\)/, "language is not read per student");
   // Shorthand, so `locale: DEFAULT_LOCALE` — passing a locale while ignoring
   // the one the student picked — reads as the defect it is rather than a pass.
   for (const fn of ["buildSubject", "sendReminderEmail"]) {

@@ -5,7 +5,7 @@ import { chunkIds, fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } fro
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
-import { dueByUser, outOfTime, profilesByUser, sendOrder, type DueRow, type ReminderProfile } from "@/lib/reminder-queue";
+import { dueByUser, outOfTime, prefsVerdict, profilesByUser, sendOrder, type DueRow, type ReminderProfile } from "@/lib/reminder-queue";
 
 /**
  * Daily re-engagement cron.
@@ -33,13 +33,17 @@ export const maxDuration = 300;
  * Read every row of a query, not the first thousand.
  *
  * The silent cap is the dangerous part: `select("*")` on a table past 1000
- * rows returns a truncated list with no error, so the opt-out map below would
- * simply not contain the people who unsubscribed — and they'd be emailed
- * again, indefinitely, with nothing anywhere to say why.
+ * rows returns a truncated list with no error, so a caller can't tell a whole
+ * answer from the front of one.
  *
  * Thin wrapper over the shared helper: this job would rather send a partial
  * batch than none, so a failed page is logged and dropped here instead of
- * propagated.
+ * propagated. That trade is only sound where a missing row costs decoration.
+ * The streak walk is the last read in this file it holds for — a streak that
+ * reads low writes a duller subject line. The three reads it does not hold for
+ * go direct: the user list, the due count, and the profile prefs each decide
+ * whether an email is sent at all, and each answers for its own truncation
+ * above rather than logging it here.
  */
 async function fetchAll<T>(build: () => PagedQuery<T>, orderBy: string): Promise<T[]> {
   const { rows, complete, error } = await fetchAllRows<T>(build, orderBy);
@@ -185,7 +189,14 @@ export async function GET(req: Request) {
   // Keyed by user_id: that's the column linking a profile row to auth.users.id
   // (profiles.id is a separate auto-generated PK). Must match the auth uid we
   // compare against below, or opt-outs and the once-per-day guard silently break.
-  const profiles = await fetchAll<ReminderProfile>(
+  // Direct, not through `fetchAll`: this is the read whose truncation the run
+  // has to answer for. Every reason not to email somebody lives in it — the
+  // opt-out, the once-a-day mark — so a short read doesn't make the batch
+  // slightly wrong, it makes it a batch nobody consented to. Empty for any
+  // reason and `reminders_enabled === false` is never true, which means the
+  // one-click unsubscribe silently stops working for everybody at once, and
+  // the students it stops working for learn that from their inbox.
+  const profileRead = await fetchAllRows<ReminderProfile>(
     () => admin
       .from("profiles")
       .select("user_id, username, reminders_enabled, last_reminder_sent, language"),
@@ -194,10 +205,30 @@ export async function GET(req: Request) {
     // db/profiles-unique.sql adds and that migration has not been run.
     "id",
   );
+  if (!profileRead.complete && profileRead.rows.length === 0) {
+    // The third of the three, and the same call: nothing was read, so nothing
+    // here is a preference — it is an absence being read as consent.
+    console.error("[cron/reminders] could not read a single profile:", profileRead.error);
+    return Response.json({ error: "could not read the reminder settings" }, { status: 500 });
+  }
+  if (!profileRead.complete) {
+    console.error(
+      `[cron/reminders] profiles truncated at ${profileRead.rows.length}:`,
+      profileRead.error,
+    );
+  }
   // Not `new Map(profiles.map(...))`, which keeps whichever duplicate row came
   // back last — on this table that decided whether somebody who had opted out
   // got an email. See profilesByUser.
-  const pmap = profilesByUser(profiles);
+  const pmap = profilesByUser(profileRead.rows);
+  // On a complete read, a student with no row has no preferences to break: they
+  // never opened settings, and the default is on. On a short one the same
+  // absence means the opposite half the time — the row exists and is in the
+  // part that didn't arrive — and the two are indistinguishable from here. So
+  // when the read is short, only students it actually returned are emailed.
+  // The cost of guessing wrong in the other direction is a reminder to
+  // somebody who turned reminders off.
+  const prefsKnown = profileRead.complete;
 
   // Both read once, up front. Doing them inside the loop meant two round trips
   // per user in the system — including everyone with nothing due — which is
@@ -231,6 +262,11 @@ export async function GET(req: Request) {
     // truncates says so in its own response instead of vanishing into a
     // platform timeout with no output at all.
     skippedOutOfTime: 0,
+    // Students the profile read didn't reach. Zero on every ordinary run —
+    // `prefsKnown` is only false when a page failed — and on the run where it
+    // isn't, this is the number of people who were held back rather than
+    // emailed on an assumption.
+    skippedPrefsUnknown: 0,
     truncated: false,
     // Whether `users` above is everyone or just the front of the list. Kept
     // apart from `truncated`, which is about the clock: these fail differently
@@ -241,6 +277,10 @@ export async function GET(req: Request) {
     // one shows up as students who quietly weren't emailed — the opposite of
     // `truncatedUsers`, and worth telling apart in the log.
     truncatedDue: !dueRead.complete,
+    // Whether every preference was read. The one truncation that can't be made
+    // up on the next run: an email sent to somebody who opted out is not a
+    // reminder that arrives late, it's one that shouldn't have arrived.
+    truncatedProfiles: !profileRead.complete,
     errors: [] as string[],
   };
   // In dry-run, list who would be contacted (no PII beyond first email char).
@@ -256,21 +296,22 @@ export async function GET(req: Request) {
   );
 
   for (const u of queue) {
-    const prof = (pmap.get(u.id) || {}) as {
-      username?: string;
-      reminders_enabled?: boolean;
-      last_reminder_sent?: string;
-      language?: string;
-    };
-    if (prof.reminders_enabled === false) {
-      stats.skippedOptOut++;
+    const prof = pmap.get(u.id);
+    // One branch, not one per reason: an unhandled reason has to fall through
+    // to `continue`, because falling through to the send is how a reason that
+    // was added and not wired up here becomes an email. The counter is chosen
+    // inside it.
+    const skip = prefsVerdict(prof, prefsKnown);
+    if (skip) {
+      if (skip === "opted-out") stats.skippedOptOut++;
+      else stats.skippedPrefsUnknown++;
       continue;
     }
     // `last_reminder_sent` really is a timestamp — it marks a send, not a day —
     // so this asks which day it falls on. The cron runs in UTC, which is what
     // `today` is here too. The read above it is deliberately raw: sendOrder
     // ranks by it, and the time of day is the tie-break.
-    if (dayKey(prof.last_reminder_sent) === today) {
+    if (dayKey(prof?.last_reminder_sent) === today) {
       stats.skippedAlreadyToday++;
       continue;
     }
@@ -299,15 +340,15 @@ export async function GET(req: Request) {
     // The one message that leaves the product, in the language the student
     // chose inside it. profiles.language is free-form text, so anything we
     // don't have a dictionary for falls back to English rather than throwing.
-    const locale = isLocale(prof.language) ? prof.language : DEFAULT_LOCALE;
-    const subject = await buildSubject({ due: dueToday, streak, username: prof.username, locale });
+    const locale = isLocale(prof?.language) ? prof.language : DEFAULT_LOCALE;
+    const subject = await buildSubject({ due: dueToday, streak, username: prof?.username, locale });
 
     if (dryRun) {
       wouldEmail.push({ user: u.id.slice(0, 8), due: dueToday, streak, locale, subject });
       continue;
     }
 
-    const result = await sendReminderEmail({ to: u.email, userId: u.id, username: prof.username, due: dueToday, streak, locale, subject });
+    const result = await sendReminderEmail({ to: u.email, userId: u.id, username: prof?.username, due: dueToday, streak, locale, subject });
     if (result === "sent") {
       stats.sent++;
       // saveProfile, not a bare update: an UPDATE matching no rows is not an

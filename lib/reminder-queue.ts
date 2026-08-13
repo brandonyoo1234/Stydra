@@ -129,6 +129,37 @@ export function profilesByUser(rows: readonly ReminderProfile[]): Map<string, Re
   return merged;
 }
 
+/** Why a student is not being emailed, before anything about their cards. */
+export type PrefsSkip = "opted-out" | "prefs-unknown";
+
+/**
+ * What a missing profile row means, which depends on whether the read finished.
+ *
+ * Every reason not to email somebody lives in `profiles`: the opt-out the
+ * unsubscribe link writes, and the mark that says we already wrote today. The
+ * cron reads that table in pages, and a page that fails takes rows with it
+ * without saying which — so "no row for this student" arrives in two shapes
+ * that look identical from here.
+ *
+ * On a whole read it means what it has always meant: they never opened
+ * settings, and reminders are on by default. On a short one it means that *or*
+ * their row is in the part that didn't arrive, and there is nothing left to
+ * tell the two apart. The costs are not symmetric. Holding somebody back for a
+ * day costs one reminder, and tomorrow's run sends it. Emailing on the guess
+ * costs the unsubscribe: a student who turned reminders off and got one anyway
+ * has been shown that the switch does nothing, and that is the setting whose
+ * failure lands in an inbox rather than on a screen they can reload.
+ *
+ * So the absence is only read as consent when the read was complete.
+ */
+export function prefsVerdict(
+  prof: ReminderProfile | undefined,
+  prefsComplete: boolean,
+): PrefsSkip | null {
+  if (!prof) return prefsComplete ? null : "prefs-unknown";
+  return prof.reminders_enabled === false ? "opted-out" : null;
+}
+
 /** A `card_progress` row, at the three columns "how many cards" is a question about. */
 export type DueRow = { user_id: string; pack_id: number; card_index: number };
 

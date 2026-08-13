@@ -327,6 +327,10 @@ test("the students the run could not reach are counted, not cut off mid-list", (
 test("the cron resolves its duplicate profile rows instead of keeping the last one", () => {
   // `new Map(profiles.map((p) => [p.user_id, p]))` is one row per user only if
   // the table has one row per user, and this one has no unique index yet.
-  assert.match(CRON, /profilesByUser\(profiles\)/);
-  assert.doesNotMatch(CRON, /new Map\(profiles/);
+  // On the assignment rather than on one spelling of the argument: what the
+  // read is called changed the day it stopped swallowing its own truncation
+  // (tests/reminder-prefs.test.ts), and this guard is about what builds the
+  // map, not what the rows are named on the way in.
+  assert.match(CRON, /const pmap = profilesByUser\(/);
+  assert.doesNotMatch(CRON, /new Map\(\s*profile/i);
 });
