@@ -12,6 +12,7 @@ import LanguageSelector from "@/components/LanguageSelector";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { managePlanUrl } from "@/lib/checkout";
+import { isPlan } from "@/lib/plan";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -725,7 +726,11 @@ export default function SettingsPage() {
         <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
             <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.subscription")}</h2>
-            {!loadFailed && (
+            {/* `isPlan` as well as the read: the ternary ends in "Max plan",
+                so a tier this build hasn't heard of was labelled Max here and
+                billed under whatever it actually is. The Manage billing button
+                below still works — the portal knows. */}
+            {!loadFailed && isPlan(plan) && (
               <span className="rounded-full px-3 py-1 text-xs font-medium"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                 {plan === "free" ? t("settings.freePlan") : plan === "pro" ? t("settings.proPlan") : t("settings.maxPlan")}
@@ -758,9 +763,11 @@ export default function SettingsPage() {
             </>
           ) : (
             <>
-              <p className="text-sm mb-4" style={{ color: S.muted }}>
-                {plan === "pro" ? t("settings.onPro") : t("settings.onMax")}
-              </p>
+              {isPlan(plan) && (
+                <p className="text-sm mb-4" style={{ color: S.muted }}>
+                  {plan === "pro" ? t("settings.onPro") : t("settings.onMax")}
+                </p>
+              )}
               <div className="flex flex-wrap gap-3">
                 <a href={managePlanUrl(portalUrl)}
                   target="_blank" rel="noopener noreferrer"

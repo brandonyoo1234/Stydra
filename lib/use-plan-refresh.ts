@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { readPlan } from "@/lib/profile";
-import type { Plan } from "@/lib/plan";
 import {
   isBillingHref,
   isStale,
@@ -30,7 +29,7 @@ import {
 export function usePlanRefresh(
   userId: string | null | undefined,
   plan: string | null | undefined,
-  onPlan: (plan: Plan) => void
+  onPlan: (plan: string) => void
 ): void {
   // Refs, so a plan change doesn't tear down the listeners and restart a
   // half-finished retry schedule — which is exactly when the plan changes.

@@ -23,7 +23,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { readPackNotes } from "@/lib/pack-content";
 import { readOwnedAndShared } from "@/lib/study-packs";
-import { PLAN_PODCAST_QUOTA } from "@/lib/plan";
+import { PLAN_PODCAST_QUOTA, planRank } from "@/lib/plan";
 import { countThisMonth } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
 
@@ -345,11 +345,15 @@ export default function PodcastPage() {
         </Link>
       </nav>
 
-      {plan !== "max" ? (
+      {/* By rank. `plan !== "max"` walled every plan name this build hasn't
+          heard of — including one sold above Max — while the route behind the
+          wall would have let it straight through (see enforcePlanFeature). The
+          unread case is caught above, so this never sees null. */}
+      {planRank(plan) < planRank("max") ? (
         <UpgradeWall
           feature={t("podcast.wallFeature")}
           requiredPlan="max"
-          currentPlan={(plan as "free" | "pro" | "max") ?? "free"}
+          currentPlan={plan}
           portalUrl={portalUrl}
           description={t("podcast.wallDesc")}
         />

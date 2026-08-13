@@ -14,6 +14,25 @@ const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, max: 2 };
  */
 export const PLANS: readonly Plan[] = ["free", "pro", "max"];
 
+/** The strongest plan this build knows about. `PLANS` is ordered. */
+const STRONGEST: Plan = PLANS[PLANS.length - 1];
+
+/**
+ * Is this a plan name this build has heard of?
+ *
+ * For labels, and only for labels. Nothing that decides *access* should ask
+ * this — `planRank` is the question there, and it has an answer for a name this
+ * file has never seen. What a screen cannot do is print one: the plan on a
+ * profile row is whatever Lemon Squeezy wrote, so `plan === "pro" ? "Pro" :
+ * "Max"` labels a tier added tomorrow as Max, and the same shape spelled the
+ * other way round — `plan === "max" ? … : plan === "pro" ? … : t("free")` —
+ * told a subscriber on it that they are on the free plan. A badge that isn't
+ * sure which plan somebody is on has one honest move, which is not to draw one.
+ */
+export function isPlan(plan: unknown): plan is Plan {
+  return typeof plan === "string" && (PLANS as readonly string[]).includes(plan);
+}
+
 /**
  * How strong a plan name is.
  *
@@ -175,11 +194,25 @@ export const FAIR_USE_HEADROOM: Record<Plan, number> = {
  * What one of the tables above allows a plan, including a plan it has never
  * heard of.
  *
- * A tier added to Lemon Squeezy before it is added here reads as free, which is
- * the safe direction on a route that spends money. The rule lives here because
- * a screen drawing "2 of 5 used" and the route refusing the sixth have to make
- * the same guess — otherwise the meter is confident about a number the server
- * disagrees with, which is worse than no meter.
+ * The rule lives here because a screen drawing "2 of 5 used" and the route
+ * refusing the sixth have to make the same guess — otherwise the meter is
+ * confident about a number the server disagrees with, which is worse than no
+ * meter. What it had to guess, though, was written the wrong way round: a tier
+ * added to Lemon Squeezy before it is added here read as *free*, filed under
+ * "the safe direction on a route that spends money".
+ *
+ * It was not the safe direction. `PLAN_PODCAST_QUOTA.free` is 0, and
+ * `enforcePlanFeature` had already let that same caller through — it ranks an
+ * unrecognised name above max on purpose — so the pair of them answered a
+ * subscriber who had made no recaps at all, on a tier sold with seven, "You've
+ * used all 0 audio recaps this month." The meter beside it drew 0 of 0. Free is
+ * the one plan whose numbers are the numbers for somebody who has paid nothing,
+ * which makes it the worst available guess about somebody who has.
+ *
+ * So an unknown name gets the strongest listed plan's allowance, which is the
+ * call `fairUseCap`, `cardTarget` and `planRank` all already make, and the one
+ * that leaves the fair-use cap — not a table that hasn't caught up — deciding
+ * when a route says no.
  */
 export const quotaFor = (quotas: Record<string, number>, plan: string): number =>
-  quotas[plan] ?? quotas.free;
+  quotas[plan] ?? quotas[STRONGEST] ?? Infinity;

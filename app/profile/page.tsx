@@ -11,6 +11,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { managePlanUrl } from "@/lib/checkout";
+import { isPlan, planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useI18n } from "@/app/language-provider";
@@ -347,6 +348,11 @@ export default function ProfilePage() {
 
   const level = levelStanding(xp);
   const displayName = username && username.trim() !== "" ? username : email;
+  // Whether this is somebody we already charge, which is the question the
+  // upgrade card's copy is really asking. It asked `plan === "pro"` and got the
+  // answer "no" for every tier this build hasn't heard of, so a subscriber
+  // above Pro read a heading offering to sell them a plan.
+  const paying = planRank(plan) > planRank("free");
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -452,6 +458,11 @@ export default function ProfilePage() {
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                   {t("profile.levelBadge", { n: level.index + 1, name: levelName(t, level) })}
                 </div>
+                {/* Suppressed rather than guessed: this ternary ends in
+                    `t("profile.free")`, so a tier this build hasn't heard of
+                    wore the Free badge on the profile of somebody paying for
+                    it. See isPlan in lib/plan.ts. */}
+                {isPlan(plan) && (
                 <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                   style={{
                     background: plan === "max" ? "color-mix(in srgb, #6366F1 12%, var(--bg))" : plan === "pro" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.surface,
@@ -461,6 +472,7 @@ export default function ProfilePage() {
                   {plan === "pro" && <span aria-hidden>✓ </span>}
                   {plan === "max" ? t("profile.max") : plan === "pro" ? t("profile.pro") : t("profile.free")}
                 </div>
+                )}
                 {streak !== null && streak > 0 && (
                   <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
                     style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>
@@ -586,15 +598,17 @@ export default function ProfilePage() {
               );
             })()}
 
-            {plan !== "max" && (
+            {/* By rank: `plan !== "max"` offered a tier above Max a card
+                headed "Upgrade your plan" with a switch-to-Max button on it. */}
+            {planRank(plan) < planRank("max") && (
               <div className="mt-6 rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center justify-between flex-wrap gap-4">
                   <div>
                     <h2 className="font-semibold" style={{ color: S.text }}>
-                      {plan === "pro" ? t("profile.goMax") : t("profile.upgradePlan")}
+                      {paying ? t("profile.goMax") : t("profile.upgradePlan")}
                     </h2>
                     <p className="text-sm mt-1" style={{ color: S.muted }}>
-                      {plan === "pro" ? t("profile.goMaxSub") : t("profile.upgradePlanSub")}
+                      {paying ? t("profile.goMaxSub") : t("profile.upgradePlanSub")}
                     </p>
                   </div>
                   <div className="flex gap-3 flex-wrap">

@@ -22,6 +22,7 @@ import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { readProfile } from "@/lib/profile";
+import { isPlan, planRank } from "@/lib/plan";
 import { fetchAllRows } from "@/lib/paged";
 import { readStudyPacks } from "@/lib/study-packs";
 import { storedCardCount } from "@/lib/pack-shape";
@@ -48,8 +49,6 @@ import {
 // Tinted fills derived from the active theme — keeps every theme coherent
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
-
-type Plan = "free" | "pro" | "max";
 
 /**
  * The signed-in home: everything a student sees at `/` once they have an
@@ -87,7 +86,7 @@ export default function SignedInHome({
   // Free badge, a banner selling them Pro, and locks on the three features they
   // pay for — /settings and /podcast already draw this line, with comments
   // saying so, and this is the screen every signed-in visit starts on.
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [plan, setPlan] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
@@ -156,7 +155,7 @@ export default function SignedInHome({
         // rather than guessing. `usePlanRefresh` fills it in on the next tab
         // switch without this screen having to ask again.
         if (!profileRes.error) {
-          setPlan((profileRes.row?.plan as Plan) ?? "free");
+          setPlan(profileRes.row?.plan ?? "free");
           setPortalUrl(profileRes.row?.customer_portal_url ?? null);
           const uname: string = profileRes.row?.username || "";
           setUsername(uname ? uname.charAt(0).toUpperCase() + uname.slice(1) : "");
@@ -248,9 +247,11 @@ export default function SignedInHome({
     // student to a screen that turns them away, or padlocks three features in
     // front of the person paying for them. Only one of those is worth risking.
     if (!plan) return true;
-    if (access === "pro") return plan === "pro" || plan === "max";
-    if (access === "max") return plan === "max";
-    return false;
+    // By rank, not by name. `plan === "pro" || plan === "max"` reads as "any
+    // paid plan" and isn't — the plan is whatever the billing webhook wrote, so
+    // the day a tier ships above Max its subscribers see a padlock on every
+    // card here, which is the one direction the comment above rules out.
+    return planRank(plan) >= planRank(access);
   }
 
   // Rendering the shell with zeros first would tell a student with a 40-day
@@ -280,7 +281,11 @@ export default function SignedInHome({
           <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
         </div>
         <div className="flex items-center gap-3">
-          {plan && (
+          {/* `isPlan`, not `plan`: the ternary below ends in "Max", so a tier
+              this build hasn't heard of wore the Max badge. A badge naming the
+              wrong plan is worse than no badge — /settings and /profile draw
+              the same line. */}
+          {isPlan(plan) && (
             <div className="hidden sm:block rounded-full px-3 py-1 text-xs font-medium"
               style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
               {plan === "free" ? t("common.free") : plan === "pro" ? "Pro" : "Max"}
@@ -568,10 +573,14 @@ export default function SignedInHome({
                     one thing on this screen asking for money the hardest thing
                     on it to read. */}
                 {inner}
-                {/* A Pro subscriber reaching for Max goes through the portal, which
-                    prorates what they've already paid. A second checkout would
-                    charge them twice for overlapping months. */}
-                {badge === "Max" && plan === "pro" ? (
+                {/* Anybody already paying who reaches for Max goes through the
+                    portal, which prorates what they've already paid. A second
+                    checkout would charge them twice for overlapping months —
+                    and `plan === "pro"` was the wrong way to ask who is paying,
+                    because a tier this build doesn't recognise fell to the
+                    checkout branch and was sold a plan it may already outrank.
+                    `planRank` of an unread plan is -1, so null still buys. */}
+                {badge === "Max" && planRank(plan) > planRank("free") ? (
                   <a href={managePlanUrl(portalUrl)}
                     target="_blank" rel="noopener noreferrer"
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"

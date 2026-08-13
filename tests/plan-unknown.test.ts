@@ -48,7 +48,10 @@ const SOURCES = [...walk(join(ROOT, "app")), ...walk(join(ROOT, "lib")), ...walk
  */
 const WALLED = [
   { file: "app/deepdive/page.tsx", wall: 'plan === "free" ? (', key: "setReloadKey" },
-  { file: "app/podcast/page.tsx", wall: 'plan !== "max" ? (', key: "setReloadKey" },
+  // By rank rather than by name, since tests/plan-unrecognised.test.ts: the
+  // comparison is still the one that decides what this screen shows, and null
+  // still has to be caught before it — `planRank(null)` is -1, which walls.
+  { file: "app/podcast/page.tsx", wall: 'planRank(plan) < planRank("max") ? (', key: "setReloadKey" },
   { file: "app/voice-tutor/page.tsx", wall: 'if (plan === "free") {', key: "setPlanKey" },
 ];
 
@@ -198,7 +201,10 @@ test("the shell doesn't take the tutor away from a subscriber whose read failed"
 test("the home screen holds a plan it couldn't read as unknown, not as free", () => {
   const s = withoutComments(src("app/signed-in-home.tsx"));
   assert.match(
-    s, /const \[plan, setPlan\] = useState<Plan \| null>\(null\)/,
+    // `string`, not `Plan`: the value is whatever Lemon Squeezy wrote on the
+    // row, and the narrower type is what told six screens their comparisons
+    // against three names were exhaustive.
+    s, /const \[plan, setPlan\] = useState<string \| null>\(null\)/,
     "a plan that starts at a value shows that value's chrome before the read lands",
   );
   // `?? "free"` is the right reading of the row and the wrong reading of the
@@ -233,7 +239,10 @@ test("nothing on the home screen reads an unknown plan as a plan it isn't", () =
   // The two pieces of plan-shaped chrome that aren't a comparison stand down
   // rather than guess. The banner and the on-Pro line already do, by being
   // positive comparisons that a null fails.
-  assert.match(s, /\{plan && \(/, "the nav badge names a plan the screen may not know");
+  // `isPlan(plan)` is false for null as well as for a tier this build hasn't
+  // heard of, so it stands the badge down in both cases — the one it was
+  // written for here, and the one in tests/plan-unrecognised.test.ts.
+  assert.match(s, /\{isPlan\(plan\) && \(/, "the nav badge names a plan the screen may not know");
   assert.match(s, /\{plan && <UpgradeNudge/, "the upgrade nudge is offered before the plan is known");
 });
 

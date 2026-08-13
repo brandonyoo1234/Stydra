@@ -31,7 +31,7 @@
  * lib/plan.ts and lib/profile.ts — is safe in a browser bundle.
  */
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { quotaFor, type Plan } from "@/lib/plan";
+import { quotaFor } from "@/lib/plan";
 import { readPlan } from "@/lib/profile";
 
 /**
@@ -143,7 +143,7 @@ export async function readAllowance(
   userId: string,
   route: string,
   quotas: Record<string, number>,
-): Promise<{ allowance: Allowance | null; plan: Plan | null; error: PostgrestError | null }> {
+): Promise<{ allowance: Allowance | null; plan: string | null; error: PostgrestError | null }> {
   const plan = await readPlan(client, userId);
   if (plan === null) return { allowance: null, plan: null, error: null };
   const quota = quotaFor(quotas, plan);

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, X, Sparkle } from "@phosphor-icons/react";
 import { S } from "@/lib/theme-tokens";
-import type { Plan } from "@/lib/plan";
 import { useI18n } from "@/app/language-provider";
 import { scopedKey } from "@/lib/user-scope";
 import { writtenWithin } from "@/lib/dates";
@@ -14,7 +13,9 @@ const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 type Props = {
-  plan: Plan;
+  /** Whatever the profile row says, which is not necessarily a plan this build
+   *  knows — the `!== "free"` below is what makes that safe here. */
+  plan: string;
   packsCount: number;
   /**
    * Whose dismissal to remember. Per-account rather than per-browser: on a

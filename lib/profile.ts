@@ -1,6 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { updateOrInsert } from "@/lib/upsert";
-import { PLANS, planRank, type Plan } from "@/lib/plan";
+import { PLANS, planRank } from "@/lib/plan";
 import { chunkIds } from "@/lib/paged";
 
 /**
@@ -139,14 +139,23 @@ export function oneRowPerUser<T extends Record<string, unknown>>(rows: readonly 
  * The user's plan, defaulting to free. Null only when the read itself failed —
  * which callers should treat as "unknown", never as "free". Locking someone out
  * of what they pay for because a query timed out is the worse mistake.
+ *
+ * A string, not a `Plan`. What is in that column is whatever the Lemon Squeezy
+ * webhook wrote, and `as Plan` was a promise this function is in no position to
+ * make: it made every screen's `plan === "pro" || plan === "max"` look like it
+ * covered every case, so a tier sold before this repo heard of it was padlocked
+ * out of the features it was sold, offered a second checkout for the plan it
+ * already had, and labelled Free on its own profile. `isPlan` in lib/plan.ts is
+ * the narrowing, for the labels that genuinely need one; `planRank` is what
+ * decides access, and it has an answer for a name nobody here recognises.
  */
 export async function readPlan(
   client: SupabaseClient,
   userId: string
-): Promise<Plan | null> {
+): Promise<string | null> {
   const { row, error } = await readProfile<{ plan?: string }>(client, userId, "plan");
   if (error) return null;
-  return (row?.plan as Plan) || "free";
+  return row?.plan || "free";
 }
 
 /** Postgres unique violation. `profiles.username` has its own unique index, so

@@ -202,7 +202,10 @@ test("settings says nothing about a plan it couldn't read", () => {
   const code = withoutComments(src("app/settings/page.tsx"));
   // Both the badge and the two branches under it read `plan`. Under a failed
   // read that is still its default, so all three have to stand down together.
-  assert.match(code, /\{!loadFailed && \(/, "the plan badge");
+  // `isPlan` too, since tests/plan-unrecognised.test.ts: a read that succeeded
+  // and returned a tier this build hasn't heard of is the other way to end up
+  // drawing a badge for a plan nobody here established.
+  assert.match(code, /\{!loadFailed && isPlan\(plan\) && \(/, "the plan badge");
   assert.match(code, /loadFailed \? \(\s*<p[\s\S]{0,200}?common\.loadFailed[\s\S]{0,80}?\) : plan === "free" \?/,
     "the checkout buttons and the manage link both hang off `plan`");
   assert.match(code, /loadFailed \? null : \{ username, plan, language: locale \}/,
