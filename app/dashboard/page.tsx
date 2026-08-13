@@ -22,6 +22,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { Confetti } from "@/components/Confetti";
 import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
+import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { formatDate, formatNumber } from "@/lib/i18n";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
@@ -128,6 +129,11 @@ export default function Dashboard() {
   // would put `t` in its dependencies and reload the whole dashboard every time
   // the language changes.
   const [loadError, setLoadError] = useState<"loadIncomplete" | "loadFailed" | null>(null);
+  // Bumped by the Retry below, and read by the loader's dependency list, so a
+  // student whose library didn't arrive has something to press other than the
+  // browser's reload button. Same shape as app/pack/[id] and the three screens
+  // in tests/failed-read-study.test.ts.
+  const [reloadKey, setReloadKey] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
   const [hoveredExam, setHoveredExam] = useState<number | null>(null);
   const [sharedPacks, setSharedPacks] = useState<SharedPack[]>([]);
@@ -142,6 +148,14 @@ export default function Dashboard() {
   const [studiedDates, setStudiedDates] = useState<Set<string> | null>(null);
 
   useEffect(() => {
+    // This effect ran once per mount until the Retry below gave it a dep, and a
+    // dep is a second run that does not stop the first. The student pressing
+    // Retry is by definition the one whose first attempt is failing slowly, so
+    // the abandoned run is the one that lands last: its `catch` would put the
+    // banner back over a dashboard that had already loaded. The flag is cleared
+    // in the teardown React runs before the next run — see
+    // tests/stale-effect.test.ts, which is where the rest of this reasoning is.
+    let alive = true;
     // Dev-only design preview: /dashboard?mock renders this screen with sample
     // data and no account. It is the screen the app opens on and the one most
     // of the app's counting is printed on — the due badges, the two rating
@@ -197,6 +211,7 @@ export default function Dashboard() {
 
     async function loadAll() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (!alive) return;
       if (!userData.user) {
         // Used to return with `loading` still true, so a session read that
         // failed left the dashboard spinning forever with no way out. The
@@ -257,6 +272,7 @@ export default function Dashboard() {
           supabase.from("study_sessions").select("studied_at").eq("user_id", uid), "id",
         ),
       ]);
+      if (!alive) return;
 
       // Split here, once, rather than filtered again at each of the places that
       // means one or the other. The library grid, the XP total and the
@@ -333,10 +349,21 @@ export default function Dashboard() {
     // nothing to press. See tests/loader-crash.test.ts.
     loadAll().catch((e) => {
       console.error("[dashboard] couldn't load the dashboard:", e);
+      if (!alive) return;
       setLoadError("loadFailed");
       setLoading(false);
     });
-  }, []);
+    return () => { alive = false; };
+  }, [reloadKey]);
+
+  // The skeleton comes back with it: the second attempt is a load like the
+  // first one, and leaving the failed screen up underneath a spinner-less
+  // pause is how a Retry comes to look like a button that does nothing.
+  const retry = () => {
+    setLoadError(null);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
 
   // Derived, not stored. Mirroring this into state meant every keystroke
   // rendered the old list once before the effect corrected it.
@@ -909,43 +936,58 @@ export default function Dashboard() {
 
         {/* The other half of the hero's gate: "Let's build your first pack"
             over three packs somebody shared is the screen telling a student
-            their library is empty while listing it. */}
+            their library is empty while listing it.
+
+            An empty library and a library we couldn't read look identical from
+            here — `studyPacks` is `[]` on a session outage, on a failed pack
+            read and on anything thrown inside `loadAll` — so the branch inside
+            the gate is what tells them apart. The banner at the top of the
+            screen is not a substitute: it is a dismissible overlay with its own
+            ✕, and once it is gone the only thing left on the page invites a
+            student with a full library to start it over. The gate itself stays
+            exactly as it was, because the hero is drawn on its complement and
+            the two have to keep asking one question — see
+            tests/dashboard-shared-library.test.ts. */}
         {!loading && studyPacks.length === 0 && (
-          <div className="mt-8 rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <div className="absolute inset-0 pointer-events-none"
-              style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
-            <div className="relative">
-              <div className="text-5xl mb-4" aria-hidden>📚</div>
-              <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
-                {t("dashboard.emptyTitle")}
-              </h2>
-              <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
-                {t("dashboard.emptyBody")}
-              </p>
-              <div className="mt-6 grid sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left">
-                {/* `label` not `t` — the i18n `t` is in scope and must not be shadowed. */}
-                {[
-                  { icon: "📋", label: t("dashboard.step1") },
-                  { icon: "⚡", label: t("dashboard.step2") },
-                  { icon: "🎯", label: t("dashboard.step3") },
-                ].map((s, i) => (
-                  <div key={s.label} className="rounded-2xl p-3 flex items-center gap-2"
-                    style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                    <span className="text-lg" aria-hidden>{s.icon}</span>
-                    <span className="text-xs font-medium" style={{ color: S.accent }}>
-                      <span style={{ color: S.muted }}>{i + 1}. </span>{s.label}
-                    </span>
-                  </div>
-                ))}
+          loadError === "loadFailed" ? (
+            <LoadFailed onRetry={retry} />
+          ) : (
+            <div className="mt-8 rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden"
+              style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+              <div className="absolute inset-0 pointer-events-none"
+                style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
+              <div className="relative">
+                <div className="text-5xl mb-4" aria-hidden>📚</div>
+                <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
+                  {t("dashboard.emptyTitle")}
+                </h2>
+                <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
+                  {t("dashboard.emptyBody")}
+                </p>
+                <div className="mt-6 grid sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left">
+                  {/* `label` not `t` — the i18n `t` is in scope and must not be shadowed. */}
+                  {[
+                    { icon: "📋", label: t("dashboard.step1") },
+                    { icon: "⚡", label: t("dashboard.step2") },
+                    { icon: "🎯", label: t("dashboard.step3") },
+                  ].map((s, i) => (
+                    <div key={s.label} className="rounded-2xl p-3 flex items-center gap-2"
+                      style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                      <span className="text-lg" aria-hidden>{s.icon}</span>
+                      <span className="text-xs font-medium" style={{ color: S.accent }}>
+                        <span style={{ color: S.muted }}>{i + 1}. </span>{s.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <Link href="/upload" className="btn-glow mt-7 inline-flex rounded-full px-8 py-3.5 text-sm font-semibold"
+                  style={{ background: S.primary, color: S.primaryDark }}>
+                  {t("dashboard.emptyCta")}
+                </Link>
+                <p className="mt-3 text-xs" style={{ color: S.muted }}>{t("dashboard.emptyTime")}</p>
               </div>
-              <Link href="/upload" className="btn-glow mt-7 inline-flex rounded-full px-8 py-3.5 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}>
-                {t("dashboard.emptyCta")}
-              </Link>
-              <p className="mt-3 text-xs" style={{ color: S.muted }}>{t("dashboard.emptyTime")}</p>
             </div>
-          </div>
+          )
         )}
 
         {!loading && packs.length > 0 && sortedFiltered.length === 0 && (

@@ -23,9 +23,16 @@
  * for today — see tests/goal-reachable.test.ts — and a failed read zeroes that
  * one exactly the same way, which is why these tests still hold.)
  *
- * app/dashboard already told the truth (it has its own two-level banner). These
- * tests hold the other three to the same standard, and the last three hold every
- * paged read on every screen to checking whether it got all of it.
+ * app/dashboard was read as already telling the truth, on the strength of its
+ * own two-level banner, and it was the one screen here that said the invitation
+ * word for word. That banner is a dismissible overlay with its own ✕, and the
+ * panel it floats over is "Let's build your first pack" — so a student whose
+ * library failed to load closed the warning and was left with the app inviting
+ * them to start the library they already have. The rule is one rule, so it is
+ * asked as one: the scan below reads the keys that offer a first pack out of
+ * en.ts and holds every screen that knows a read can fail to them, whichever
+ * screens those turn out to be. The last three tests hold every paged read on
+ * every screen to checking whether it got all of it.
  *
  * The pack screen is here for the other half of the same mistake. It said the
  * right thing on a failed read and then logged a study day anyway, on every
@@ -40,8 +47,9 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { dailyGoal } from "../lib/daily";
 import { withoutComments } from "./strip-comments";
-import { block, closeParen, skipString, typeArgsEnd } from "./source-scan";
+import { block, closeParen, guardsAt, skipString, typeArgsEnd } from "./source-scan";
 import { readCounted } from "../lib/pack-counts";
+import en from "../lib/i18n/dictionaries/en";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -53,9 +61,12 @@ function read(rel: string): string {
   return withoutComments(readFileSync(join(ROOT, rel), "utf8"));
 }
 
+const DASH_PATH = "app/dashboard/page.tsx";
+
 const REVIEW = read(REVIEW_PATH);
 const WEAK = read(WEAK_PATH);
 const HOME = read(HOME_PATH);
+const DASH = read(DASH_PATH);
 
 /** The two study screens share a shape, so they share their guards. */
 const SESSIONS: [string, string][] = [["review", REVIEW], ["weak spots", WEAK]];
@@ -116,15 +127,21 @@ test("a read that threw is reported instead of leaving a screen of zeroes", () =
 });
 
 test("retrying re-runs the read rather than only hiding the banner", () => {
-  for (const [name, src] of [...SESSIONS, ["home", HOME] as [string, string]]) {
+  const screens: [string, string][] = [...SESSIONS, ["home", HOME], ["dashboard", DASH]];
+  for (const [name, src] of screens) {
     assert.match(src, /const retry = \(\) => \{[\s\S]{0,200}?setReloadKey\(\(k\) => k \+ 1\);/, name);
   }
+  // And the dashboard puts the skeleton back while the second attempt runs.
+  // Without it the failed screen stays up untouched for as long as the read
+  // takes, which is how a Retry comes to look like a button that does nothing.
+  assert.match(DASH, /const retry = \(\) => \{[\s\S]{0,200}?setLoading\(true\);/);
 });
 
 test("the effect is listening for that retry, so a second attempt happens", () => {
   assert.match(REVIEW, /\}, \[reloadKey\]\);/);
   assert.match(WEAK, /\}, \[reloadKey\]\);/);
   assert.match(HOME, /\}, \[userId, reloadKey\]\);/);
+  assert.match(DASH, /\}, \[reloadKey\]\);/);
 });
 
 test("the home hero says what happened instead of guessing from nothing", () => {
@@ -288,7 +305,8 @@ test("the pack screen's retry clears both banners, not only the one it sits unde
 });
 
 test("each of these screens has something to say when the read fails", () => {
-  for (const [name, src] of [...SESSIONS, ["home", HOME] as [string, string]]) {
+  const screens: [string, string][] = [...SESSIONS, ["home", HOME], ["dashboard", DASH]];
+  for (const [name, src] of screens) {
     assert.match(src, /import LoadFailed from "@\/components\/LoadFailed";/, name);
   }
 });
@@ -308,6 +326,75 @@ function clientScreens(): string[] {
   })("app");
   return found;
 }
+
+/**
+ * Every key whose English offers a student their first pack, read out of the
+ * dictionary rather than listed.
+ *
+ * Five sections write one today and no two of them agree on a name —
+ * `emptyTitle`, `emptyCta`, `createFirstPack`, `noSubjects` — so a list of
+ * names here would be a list that the sixth screen isn't on. What they have in
+ * common is the sentence, which is the thing a student reads.
+ *
+ * The two marketing copies of it come back too, and are filtered out below by
+ * the screens they live on rather than here: a page with no read to fail has no
+ * failure to keep quiet about, and the day app/landing-page.tsx grows one this
+ * question starts applying to it.
+ */
+function invitations(): string[] {
+  const out: string[] = [];
+  (function walk(node: unknown, path: string[]) {
+    if (typeof node === "string") {
+      if (/first pack/i.test(node)) out.push(path.join("."));
+    } else if (node && typeof node === "object") {
+      for (const [key, value] of Object.entries(node)) walk(value, [...path, key]);
+    }
+  })(en, []);
+  return out;
+}
+
+/** The names a screen keeps "we couldn't read it" under, all of them. */
+const FAILURE_STATE = /const \[(load(?:Failed|Error)\w*)\s*,/g;
+
+test("no screen invites a first pack while it knows it couldn't read the library", () => {
+  const keys = invitations();
+  assert.ok(keys.length >= 4, `only ${keys.length} invitations in en.ts — the sentence read stopped reading`);
+
+  const offered: string[] = [];
+  const blind: string[] = [];
+  for (const rel of clientScreens().sort()) {
+    const code = read(rel);
+    const failures = [...code.matchAll(FAILURE_STATE)].map((m) => m[1]);
+    // A screen with nothing to fail is a screen with nothing to hide: the two
+    // marketing pages that say this are inviting a visitor who has no library.
+    if (failures.length === 0) continue;
+    for (const key of keys) {
+      for (const m of code.matchAll(new RegExp(`t\\("${key.replace(/\./g, "\\.")}"`, "g"))) {
+        const where = `${rel}:${code.slice(0, m.index).split("\n").length}`;
+        offered.push(where);
+        // Any enclosing condition will do, and it has to be an enclosing one:
+        // the dashboard's warning was elsewhere on the page, above this panel
+        // and dismissible, which is how the panel came to be the last word.
+        if (!guardsAt(code, m.index).some((g) => failures.some((f) => g.includes(f)))) {
+          blind.push(`${where} offers ${key} without asking whether the library was read`);
+        }
+      }
+    }
+  }
+
+  // The control. This is a "nothing is wrong" assertion, and a key renamed or a
+  // `t(` spelled some new way would satisfy it by finding nothing at all.
+  const screens = [...new Set(offered.map((o) => o.split(":")[0]))].sort();
+  assert.deepEqual(screens, [
+    "app/dashboard/page.tsx",
+    "app/deepdive/page.tsx",
+    "app/knowledge/page.tsx",
+    "app/signed-in-home.tsx",
+  ], "the set of screens offering a first pack changed — if one dropped out, this scan is now looking at less than it thinks");
+
+  assert.deepEqual(blind, [],
+    "a student whose packs didn't arrive is being told they have none and invited to start over — the library is still there, and the screen is the only thing saying otherwise");
+});
 
 /**
  * The helpers in lib/paged.ts that read a table a page at a time, read out of
