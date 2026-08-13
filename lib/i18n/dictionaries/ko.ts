@@ -1136,7 +1136,9 @@ const ko: Dictionary = {
     newPack: "+ 새 팩",
     dailyReview: "매일 복습",
     complete: "매일 복습 완료",
-    completeSub: "카드 {rated}장을 복습하고 {easy}장을 확실히 익혔습니다. 연속 기록은 안전합니다. 🔥",
+    completeSub: "카드 {rated}장을 복습하고 {easy}장을 확실히 익혔습니다.",
+    streakSafe: "연속 기록은 안전합니다. 🔥",
+    dayNotSaved: "오늘 학습을 기록하지 못해 연속 기록에 반영되지 않을 수 있습니다. 연결 상태를 확인해 주세요.",
     // ReviewSession internals
     from: "출처",
     newCard: "새 카드",
@@ -1190,6 +1192,7 @@ const ko: Dictionary = {
     resultGood: "잘했어요! 놓친 부분만 더 봐 두세요.",
     resultKeep: "조금만 더 — 팩을 복습하고 다시 도전해 보세요!",
     streakSafe: "🔥 {count}일 연속 — 오늘은 확정됐습니다",
+    streakDayNotSaved: "🔥 {count}일 연속 — 하지만 오늘은 저장되지 않았습니다. 연결 상태를 확인해 주세요.",
     review: "다시 보기",
     yourAnswer: "내 답: {answer}",
     notAnswered: "답하지 않음",

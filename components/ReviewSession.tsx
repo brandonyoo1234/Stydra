@@ -60,6 +60,13 @@ export function ReviewSession({
   const [session, setSession] = useState(START);
   const [confetti, setConfetti] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
+  // Whether today is on record. Separate from `writeError` because they are
+  // separate writes with separate consequences: a rating that didn't save
+  // costs the schedule for one card, and a study day that didn't save costs
+  // the streak — the thing this app is mostly built on keeping. Set only to
+  // `false`, and only once the write has answered, for the same reason
+  // `writeError` is sticky.
+  const [dayRecorded, setDayRecorded] = useState(true);
 
   // The card whose rating is already on its way. Turning the card back over is
   // the real guard against a second press — `rateCard` won't rate a face-down
@@ -96,7 +103,12 @@ export function ReviewSession({
       // it needs an account for, which is the point of splitting the two.
       if (!userId) return;
       incrementReviewedToday(userId);
-      logStudySession(supabase, userId);
+      // Not fired and forgotten any more. The summary at the end of this
+      // session tells the student their streak is safe, and until this
+      // answered there was nothing that sentence could be checked against.
+      logStudySession(supabase, userId).then((recorded) => {
+        if (!recorded) setDayRecorded(false);
+      });
 
       const { reviewCount, nextReview } = gradeCard(ease, card.reviewCount);
 
@@ -200,6 +212,22 @@ export function ReviewSession({
                 ? completionSubtitle(session)
                 : t("review.completeSub", { rated: session.rated, easy: session.easy })}
             </p>
+            {/* The streak sentence, drawn here rather than left inside the
+                subtitle each page hands down. It used to be the tail of
+                `review.completeSub` — "Your streak is safe. 🔥" — printed
+                whatever the study-day write did, and a write that failed leaves
+                today's row missing while the streak the student is being
+                congratulated on is the one that breaks tomorrow.
+
+                Out here it can be answered. It is also the one claim on this
+                panel that belongs to the session rather than to the screen: the
+                weak-spots summary keeps the same day alive by the same write,
+                and had no way to say so at all. */}
+            {userId && (
+              <p className="mt-1 text-sm" style={{ color: dayRecorded ? S.primary : "#F59E0B" }}>
+                {dayRecorded ? t("review.streakSafe") : t("review.dayNotSaved")}
+              </p>
+            )}
             {/* Above the two tiles, not below them. `session.rated` counts what
                 this screen advanced past, not what Postgres kept, so the tiles
                 are the numbers this sentence is contradicting — reading it

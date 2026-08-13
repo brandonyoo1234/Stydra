@@ -1202,7 +1202,9 @@ const en = {
     newPack: "+ New pack",
     dailyReview: "Daily Review",
     complete: "Daily review complete",
-    completeSub: "You reviewed {rated} cards and locked in {easy}. Your streak is safe. 🔥",
+    completeSub: "You reviewed {rated} cards and locked in {easy}.",
+    streakSafe: "Your streak is safe. 🔥",
+    dayNotSaved: "We couldn’t record today’s session, so it may not count towards your streak. Check your connection.",
     // ReviewSession internals
     from: "from",
     newCard: "New",
@@ -1256,6 +1258,7 @@ const en = {
     resultGood: "Good job! Keep studying the ones you missed.",
     resultKeep: "Keep going — review the pack and try again!",
     streakSafe: "🔥 {count} day streak — today is locked in",
+    streakDayNotSaved: "🔥 {count} day streak — but today didn’t save. Check your connection.",
     review: "Review",
     yourAnswer: "Your answer: {answer}",
     notAnswered: "Not answered",

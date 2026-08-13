@@ -241,7 +241,11 @@ test("answering a question logs the study day the quiz used to lose", () => {
 
 test("the day is logged once per quiz, not once per question", () => {
   assert.match(QUIZ, /if \(userId && !studyLogged\.current\)/);
-  assert.match(QUIZ, /const studyLogged = useRef<Promise<void> \| null>\(null\);/);
+  // What the promise resolves to is not this test's business — it carries the
+  // day's write result now, and pinning `Promise<void>` here is what made
+  // reporting that result look like a test failure. What matters is that the
+  // ref holds the promise at all.
+  assert.match(QUIZ, /const studyLogged = useRef<Promise<\w+> \| null>\(null\);/);
   // The guard only holds if the promise is kept — dropping it leaves the ref
   // null forever and every answer writes again.
   assert.match(QUIZ, /studyLogged\.current = logStudySession\(supabase, userId\)/);
@@ -253,12 +257,12 @@ test("the results screen waits for that write before reading the streak back", (
     QUIZ.indexOf("const result = quizResult")
   );
   assert.ok(show.length > 60, "couldn't find showStreak()");
-  assert.match(show, /await studyLogged\.current;/);
+  assert.match(show, /await studyLogged\.current/);
   assert.match(show, /setStreak\(await getStreak\(supabase, uid\)\);/);
   // A four-question quiz outruns the write easily, and reading first shows the
   // streak the student had before today on the screen that says today counted.
   assert.ok(
-    show.indexOf("await studyLogged.current;") < show.indexOf("getStreak(supabase, uid)"),
+    show.indexOf("await studyLogged.current") < show.indexOf("getStreak(supabase, uid)"),
     "the read has to wait for the write"
   );
 });

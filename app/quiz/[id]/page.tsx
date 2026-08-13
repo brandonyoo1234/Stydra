@@ -71,8 +71,14 @@ function QuizScreen({ id }: { id: string }) {
   const [generatedAt, setGeneratedAt] = useState<number | null>(null);
   // Today's study day, in flight from the first answer. Held rather than fired
   // and forgotten so the results screen can wait on it before reading back the
-  // streak it just extended.
-  const studyLogged = useRef<Promise<void> | null>(null);
+  // streak it just extended — and, since `logStudySession` answers, so the
+  // results screen can find out whether the day was actually kept.
+  const studyLogged = useRef<Promise<boolean> | null>(null);
+  // Whether today is on record, as opposed to how long the run is. `false` only
+  // once the write has come back and failed: the streak below was read from the
+  // server and is true, but "today is locked in" is a claim about a row that
+  // isn't there, and the run it names breaks tomorrow.
+  const [dayRecorded, setDayRecorded] = useState(true);
 
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
@@ -238,7 +244,7 @@ function QuizScreen({ id }: { id: string }) {
     // quiz questions would fill the ring with work that left the queue exactly
     // as long as it was.
     if (userId && !studyLogged.current) {
-      studyLogged.current = logStudySession(supabase, userId).catch(() => {});
+      studyLogged.current = logStudySession(supabase, userId).catch(() => false);
     }
 
     const q = questions[current];
@@ -315,7 +321,11 @@ function QuizScreen({ id }: { id: string }) {
     // The write is still in flight from the first answer, and a four-question
     // quiz outruns it easily. Reading first would show the streak the student
     // had before today — on the screen that exists to tell them today counted.
-    await studyLogged.current;
+    //
+    // And now the same await says whether it counted. A dropped write leaves
+    // today's row missing while `streakFromDays` still scores yesterday's run,
+    // so the number underneath is real and the sentence around it was not.
+    setDayRecorded((await studyLogged.current) !== false);
     setStreak(await getStreak(supabase, uid));
   }
 
@@ -547,11 +557,25 @@ function QuizScreen({ id }: { id: string }) {
                 earned" and no account anywhere received it — every level in the
                 app is derived from the library by `xpFromCards`, so the number
                 was gone the moment it was rendered. The streak is the thing
-                sitting here that is true. */}
+                sitting here that is true.
+
+                Which is exactly why the second half of the sentence has to be
+                earned separately. The number comes from a read of
+                `study_sessions` and is right either way; "today is locked in"
+                is a claim about a row, and when the write that would have made
+                that row failed, the run this pill names is the one that breaks
+                tomorrow. Same number, different sentence, and the amber says
+                there is something to do about it. */}
             {streak !== null && streak > 0 && (
               <div className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5"
-                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                <span style={{ color: S.primary }}>{t("quiz.streakSafe", { count: streak })}</span>
+                style={dayRecorded
+                  ? { background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }
+                  : { background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <span style={{ color: dayRecorded ? S.primary : "#F59E0B" }}>
+                  {dayRecorded
+                    ? t("quiz.streakSafe", { count: streak })
+                    : t("quiz.streakDayNotSaved", { count: streak })}
+                </span>
               </div>
             )}
 

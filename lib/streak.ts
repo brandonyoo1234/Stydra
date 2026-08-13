@@ -38,7 +38,7 @@ const DUPLICATE = "23505";
  * An entry is dropped when the attempt behind it failed, because a read we
  * didn't trust is not a day we recorded: the next card tries again.
  */
-const onRecord = new Map<string, Promise<void>>();
+const onRecord = new Map<string, Promise<boolean>>();
 /**
  * The day every entry in `onRecord` is about.
  *
@@ -49,12 +49,21 @@ const onRecord = new Map<string, Promise<void>>();
 let recordedDay = "";
 
 /**
- * Records that the user studied today, once per day.
+ * Records that the user studied today, once per day. Resolves `true` when the
+ * day is on record and `false` when it isn't.
  *
- * Every call site fires this and forgets, so it reports rather than throws — an
+ * Most call sites fire this and forget, so it reports rather than throws — an
  * unhandled rejection mid-session would be worse than a missed streak day. It
  * used to discard both errors instead, which meant an outage lost the day with
  * nothing anywhere to say so.
+ *
+ * The answer used to stop here as well. `recordStudyDay` has known since it was
+ * written whether the day was kept, and this threw the boolean away to a
+ * `Promise<void>` — so the two screens that congratulate a student on their
+ * streak had nothing to check and congratulated them either way. "🔥 40 day
+ * streak — today is locked in", on the run where today was not written, and
+ * tomorrow the walk breaks and the forty is gone. Handing the answer back is
+ * what lets those screens say the true thing instead.
  *
  * `today` is a seam for the clock, the same one `streakFromDays` takes. Nothing
  * in the app passes it.
@@ -63,7 +72,7 @@ export function logStudySession(
   supabase: SupabaseClient,
   userId: string,
   today = localDateKey(),
-): Promise<void> {
+): Promise<boolean> {
   if (today !== recordedDay) {
     recordedDay = today;
     onRecord.clear();
@@ -83,6 +92,7 @@ export function logStudySession(
     })
     .then((recorded) => {
       if (!recorded) onRecord.delete(userId);
+      return recorded;
     });
   onRecord.set(userId, attempt);
   return attempt;

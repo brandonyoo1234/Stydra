@@ -282,6 +282,7 @@ const NOT_COUNTED = new Set([
   "profile.dayStreakBadge",
   "quiz.answered",
   "quiz.streakSafe",
+  "quiz.streakDayNotSaved",
   "pack.weakSpotsCount",
   "pack.hardStat",
   "pack.dueForReview",
