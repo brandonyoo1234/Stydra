@@ -159,14 +159,19 @@ test("the session summary asks the same question of the same write", () => {
   // summary that told the student their streak was safe.
   assert.match(
     SESSION,
-    /logStudySession\(supabase, userId\)\.then\(\(recorded\) => \{\s*if \(!recorded\) raise\("dayMissed"\);/,
+    /logStudySession\(supabase, userId\)\.then\(\(recorded\) => \{\s*raise\(recorded \? "dayRecorded" : "dayMissed"\);/,
     "the review session logs the day without waiting to hear whether it took",
   );
-  const writes = [...SESSION.matchAll(/raise\("dayMissed"\)/g)];
-  assert.equal(writes.length, 1, "the flag is set from somewhere other than the write");
-  // The flag itself is the page's now, because the Retry above the card
+  // Both arms, and each from one place. The success arm is what makes "we have
+  // not heard" distinguishable from "it saved", and the quiz's `useState(true)`
+  // is safe only because that screen awaits the write before drawing anything.
+  // This one draws the moment the last card is rated.
+  assert.equal([...SESSION.matchAll(/raise\("dayMissed"\)/g)].length, 0,
+    "the day flags are set from somewhere other than the one place that hears back");
+  assert.equal([...SESSION.matchAll(/raise\(recorded \?/g)].length, 1);
+  // The flags themselves are the page's now, because the Retry above the card
   // destroys this component — see tests/session-warnings.test.ts.
-  assert.match(SESSION, /const dayRecorded = !raised\.dayMissed;/);
+  assert.match(SESSION, /const dayRecorded = raised\.dayRecorded;/);
 });
 
 test("the summary's streak line is the one that branches", () => {
@@ -177,8 +182,9 @@ test("the summary's streak line is the one that branches", () => {
     "the summary claims a safe streak without asking whether today was written",
   );
   // And not for a session with nobody to record it for — the dev-only preview
-  // has no account, so it has no day to have lost.
-  assert.match(summary, /\{userId && \(/);
+  // has no account, so it has no day to have lost — nor for one that hasn't
+  // heard back yet, which is every one-card session at the instant it ends.
+  assert.match(summary, /\{userId && dayKnown && \(/);
 });
 
 test("no screen still prints the claim as part of the subtitle", () => {

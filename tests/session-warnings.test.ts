@@ -38,23 +38,42 @@ test("nothing lowers a warning", () => {
     ["NO_WARNINGS", "raiseWarning"],
     "lib/session-warnings.ts has grown a way to take a warning back",
   );
-  assert.deepEqual(NO_WARNINGS, { writeFailed: false, dayMissed: false });
+  // All three start down, `dayRecorded` included. It is the flag that says the
+  // study day is on record, and starting it up would be the defect it was added
+  // to fix written a second way: a claim the screen makes before it has heard.
+  assert.deepEqual(NO_WARNINGS, { writeFailed: false, dayMissed: false, dayRecorded: false });
 });
 
-test("raising one leaves the other alone", () => {
+test("raising one leaves the others alone", () => {
   // Separate writes, separate consequences: a lost rating costs one card's
   // schedule, a lost study day costs the streak. A single flag would have the
   // summary reporting the wrong one.
-  assert.deepEqual(raiseWarning(NO_WARNINGS, "writeFailed"), { writeFailed: true, dayMissed: false });
-  assert.deepEqual(raiseWarning(NO_WARNINGS, "dayMissed"), { writeFailed: false, dayMissed: true });
+  assert.deepEqual(raiseWarning(NO_WARNINGS, "writeFailed"),
+    { writeFailed: true, dayMissed: false, dayRecorded: false });
+  assert.deepEqual(raiseWarning(NO_WARNINGS, "dayMissed"),
+    { writeFailed: false, dayMissed: true, dayRecorded: false });
+  assert.deepEqual(raiseWarning(NO_WARNINGS, "dayRecorded"),
+    { writeFailed: false, dayMissed: false, dayRecorded: true });
   const both = raiseWarning(raiseWarning(NO_WARNINGS, "writeFailed"), "dayMissed");
-  assert.deepEqual(both, { writeFailed: true, dayMissed: true });
+  assert.deepEqual(both, { writeFailed: true, dayMissed: true, dayRecorded: false });
+});
+
+test("a day recorded after a failed attempt keeps both flags", () => {
+  // `logStudySession` drops its memo when an attempt failed, so the next card
+  // tries again — and the second card of a session routinely records the day
+  // the first one couldn't. Neither flag is a lie afterwards: an attempt did
+  // fail, and the row is there. Which one the summary reads is the component's
+  // decision, and it takes `dayRecorded`, because the row existing is a fact
+  // about the database and the failed attempt is only history.
+  const after = raiseWarning(raiseWarning(NO_WARNINGS, "dayMissed"), "dayRecorded");
+  assert.deepEqual(after, { writeFailed: false, dayMissed: true, dayRecorded: true });
 });
 
 test("raising doesn't disturb what it was given", () => {
-  const before = { writeFailed: false, dayMissed: false };
+  const before = { writeFailed: false, dayMissed: false, dayRecorded: false };
   raiseWarning(before, "writeFailed");
-  assert.deepEqual(before, { writeFailed: false, dayMissed: false }, "the caller's warnings were mutated");
+  assert.deepEqual(before, { writeFailed: false, dayMissed: false, dayRecorded: false },
+    "the caller's warnings were mutated");
 });
 
 test("the same warning twice doesn't move the screen", () => {
@@ -67,10 +86,12 @@ test("the same warning twice doesn't move the screen", () => {
 test("the session reads the flags rather than holding them", () => {
   assert.match(SESSION, /const \{ raised, raise \} = warnings;/,
     "ReviewSession no longer takes its warnings from the page");
-  assert.match(SESSION, /const dayRecorded = !raised\.dayMissed;/);
+  assert.match(SESSION, /const dayKnown = raised\.dayRecorded \|\| raised\.dayMissed;/,
+    "the summary is back to reading an unanswered write as an answer");
+  assert.match(SESSION, /const dayRecorded = raised\.dayRecorded;/);
   assert.match(SESSION, /const notice = raised\.writeFailed && \(/);
   assert.match(SESSION, /const failed = \(\) => raise\("writeFailed"\);/);
-  assert.match(SESSION, /if \(!recorded\) raise\("dayMissed"\);/);
+  assert.match(SESSION, /raise\(recorded \? "dayRecorded" : "dayMissed"\);/);
   // The one `useState` for them is inside the hook the page calls, and the
   // sweep below is what keeps that hook from being called in here instead.
   assert.equal([...SESSION.matchAll(/useState\(NO_WARNINGS\)/g)].length, 1);

@@ -102,7 +102,18 @@ export function ReviewSession({
   // destroys everything held in here, and neither of these is a claim that
   // stops being true because the queue was reloaded. See `useSessionWarnings`.
   const { raised, raise } = warnings;
-  const dayRecorded = !raised.dayMissed;
+  // Not `!raised.dayMissed`. That reads "we have not heard back yet" as "the
+  // day is safe", and those are the two things the summary's streak line is
+  // choosing between — so a one-card session, which reaches this panel in the
+  // same tick the write goes out, congratulated the student on a streak before
+  // anything had answered. "Back to dashboard" is a plain link, so a full
+  // navigation kills the request and the correction never arrives.
+  //
+  // `dayRecorded` first, because `logStudySession` retries after a failure: a
+  // day the first card couldn't record and the second one did is a day on
+  // record, and warning about it is the same false claim pointed the other way.
+  const dayKnown = raised.dayRecorded || raised.dayMissed;
+  const dayRecorded = raised.dayRecorded;
 
   // The card whose rating is already on its way. Turning the card back over is
   // the real guard against a second press — `rateCard` won't rate a face-down
@@ -142,8 +153,12 @@ export function ReviewSession({
       // Not fired and forgotten any more. The summary at the end of this
       // session tells the student their streak is safe, and until this
       // answered there was nothing that sentence could be checked against.
+      //
+      // Both arms raise. The success one is not decoration: without it the
+      // summary has no way to tell an answer of "recorded" apart from no answer
+      // at all, and it was reading the second as the first.
       logStudySession(supabase, userId).then((recorded) => {
-        if (!recorded) raise("dayMissed");
+        raise(recorded ? "dayRecorded" : "dayMissed");
       });
 
       const { reviewCount, nextReview } = gradeCard(ease, card.reviewCount);
@@ -260,8 +275,16 @@ export function ReviewSession({
                 Out here it can be answered. It is also the one claim on this
                 panel that belongs to the session rather than to the screen: the
                 weak-spots summary keeps the same day alive by the same write,
-                and had no way to say so at all. */}
-            {userId && (
+                and had no way to say so at all.
+
+                Gated on having heard back, and not only on having an account.
+                A session of one card reaches this panel in the same tick the
+                write leaves, so drawing the line here unconditionally is
+                drawing whichever sentence the flags happen to read as before
+                anything has answered — and it defaulted to the congratulation.
+                Nothing at all is the honest thing to show for the half-second
+                the answer is outstanding; the line appears when there is one. */}
+            {userId && dayKnown && (
               <p className="mt-1 text-sm" style={{ color: dayRecorded ? S.primary : "#F59E0B" }}>
                 {dayRecorded ? t("review.streakSafe") : t("review.dayNotSaved")}
               </p>
