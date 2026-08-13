@@ -12,7 +12,7 @@ import { coerceStoredPacks } from "@/lib/pack-shape";
 import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
 import { cardCount } from "@/lib/pack-counts";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
-import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack } from "@/lib/review-queue";
+import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack, scheduledToday } from "@/lib/review-queue";
 import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
 import { ACHIEVEMENTS, achievementDescKey, achievementTitleKey, isUnlocked, unlockedCount, type AchievementStats } from "@/lib/achievements";
@@ -478,7 +478,17 @@ export default function Dashboard() {
   const nextDuePack = packs.find((p) => getDueCount(p.id) > 0);
 
   // Daily goal — clearing today's due queue. Ring fills as you review.
-  const { goal, progress: goalProgress, met: goalMet } = dailyGoal(reviewedToday, totalDue);
+  //
+  // What is scheduled, not what the session offers. This read `totalDue`, which
+  // carries twenty never-seen cards that come back the moment they're cleared:
+  // a student who did the twenty they were shown watched the target go from 20
+  // to 40 and the ring stop at half, and because `dailyGoal` treats a queue with
+  // anything left in it as a day not finished, one unopened card anywhere in the
+  // library held the celebration shut. `dailyGoal`'s own note is about the last
+  // version of this — three cards due, all three reviewed, 3/10 and no tick —
+  // and the number handed to it is where it came back.
+  const { goal, progress: goalProgress, met: goalMet } =
+    dailyGoal(reviewedToday, scheduledToday(studyPacks, cardProgress, today));
   // Whether today is actually on record — which is a different question from
   // whether the ring is full, and the goal line has been answering it with the
   // ring. `reviewedToday` is a localStorage counter that has never heard from

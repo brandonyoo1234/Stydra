@@ -26,7 +26,7 @@ import { isPlan, planRank } from "@/lib/plan";
 import { fetchAllRows } from "@/lib/paged";
 import { readStudyPacks } from "@/lib/study-packs";
 import { storedCardCount } from "@/lib/pack-shape";
-import { buildReviewQueue, type QueuePack, type QueueProgress } from "@/lib/review-queue";
+import { buildReviewQueue, scheduledToday, type QueuePack, type QueueProgress } from "@/lib/review-queue";
 import {
   ArrowRight,
   Books,
@@ -93,6 +93,14 @@ export default function SignedInHome({
   const [username, setUsername] = useState("");
   const [streak, setStreak] = useState<number | null>(0);
   const [dueCount, setDueCount] = useState(0);
+  /**
+   * Two counts because they answer two questions. `dueCount` is the length of
+   * the session the button opens, never-seen cards included, so the button
+   * can't advertise a different deck from the one it deals. This one is what
+   * was actually scheduled for today, which is the only one of the two that
+   * shrinks to nothing when the student is finished.
+   */
+  const [scheduledCount, setScheduledCount] = useState(0);
   const [reviewedToday, setReviewedToday] = useState(0);
   const [packsCount, setPacksCount] = useState(0);
   const [totalCards, setTotalCards] = useState(0);
@@ -186,6 +194,12 @@ export default function SignedInHome({
         // Everything they study, shared packs included, because that is what
         // /review offers — the two have to be one number or the button lies.
         setDueCount(buildReviewQueue(packsRes.rows as QueuePack[], progressRes.rows, localDateKey()).length);
+        // What today asked for, which is the smaller of the two and the one the
+        // ring is about. The session's never-seen cards are capped per session,
+        // so counting them as work outstanding meant the goal grew by whatever
+        // the student had just finished and the day could not be closed while a
+        // single card in the library was still unopened. See `scheduledToday`.
+        setScheduledCount(scheduledToday(packsRes.rows as QueuePack[], progressRes.rows, localDateKey()));
         // The same reading of the same column as the streak below. These two
         // lines took it two different ways for months: the streak sliced and
         // the heatmap did not, so a timestamp column would have drawn a
@@ -226,7 +240,7 @@ export default function SignedInHome({
   // Derived stats
   const xp = xpFromCards(totalCards);
   const level = levelStanding(xp);
-  const { goal, progress: goalProgress } = dailyGoal(reviewedToday, dueCount);
+  const { goal, progress: goalProgress } = dailyGoal(reviewedToday, scheduledCount);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
   // Not `locale === "si" ? "si-LK" : "en-US"`, which is what this was: nine

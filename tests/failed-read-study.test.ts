@@ -16,9 +16,12 @@
  *                  "Create your first pack" — the app telling them we lost it.
  *
  * The home hero was the worst of the three, because it does not stop at words:
- * its progress ring is filled from `dailyGoal(reviewedToday, dueCount)`, and
- * with `dueCount` zeroed by the failure that ring reads 100% for anyone whose
- * browser remembers a single card reviewed today.
+ * its progress ring is filled from `dailyGoal(reviewedToday, scheduledCount)`,
+ * and with that count zeroed by the failure the ring reads 100% for anyone
+ * whose browser remembers a single card reviewed today. (It was `dueCount` when
+ * this was written; the ring moved to a count of what was actually scheduled
+ * for today — see tests/goal-reachable.test.ts — and a failed read zeroes that
+ * one exactly the same way, which is why these tests still hold.)
  *
  * app/dashboard already told the truth (it has its own two-level banner). These
  * tests hold the other three to the same standard, and the last three hold every

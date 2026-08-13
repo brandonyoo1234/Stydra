@@ -460,19 +460,25 @@ test("the pack screen's due button is the shared answer too", () => {
 });
 
 test("the pill over the pack list counts the pack list", () => {
-  // Two honest numbers, one word. `totalDue` is the daily review — due cards
+  // Three honest numbers, one word. `totalDue` is the daily review — due cards
   // plus a run of never-seen ones — and it belongs on the button that opens
-  // that session and on the goal it feeds. `packsDue` is what the list below
-  // is holding, which is the sum of the badges on it. The pill heading that
-  // list printed `totalDue`, so it read "29 cards due today" over badges of
-  // seven and two, and the twenty cards making up the difference were ones the
-  // student had never seen — the one thing "due" cannot mean.
+  // that session. `packsDue` is what the list below is holding, which is the
+  // sum of the badges on it. The pill heading that list printed `totalDue`, so
+  // it read "29 cards due today" over badges of seven and two, and the twenty
+  // cards making up the difference were ones the student had never seen — the
+  // one thing "due" cannot mean.
   assert.match(DASHBOARD, /const packsDue = flattenCards\(dueByPack\)\.length;/);
   // Hidden when the list below has nothing due, rather than when the session
   // has nothing to offer: a student whose cards are all unseen would otherwise
   // get a pill reading "0 cards due today" over three packs.
   assert.match(DASHBOARD, /\{packsDue > 0 && \(/);
-  assert.match(DASHBOARD, /dailyGoal\(reviewedToday, totalDue\)/);
+  // The third is the goal's, and it used to be `totalDue` as well. That is the
+  // one number of the three that can grow while the student is working — the
+  // never-seen cards are capped per session, so twenty cleared is twenty back —
+  // and a goal computed from it moved every time it was approached. What the
+  // ring measures is what today asked for; tests/goal-reachable.test.ts is
+  // about that, and this line is only here so the two can't drift apart again.
+  assert.match(DASHBOARD, /dailyGoal\(reviewedToday, scheduledToday\(studyPacks, cardProgress, today\)\)/);
 
   // Every counted sentence on the screen and the number it is about, read out
   // of the source rather than looked up two at a time — a new one that reaches

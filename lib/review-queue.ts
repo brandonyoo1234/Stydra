@@ -231,6 +231,35 @@ export function dueCards(
 }
 
 /**
+ * How much today actually asked of the student — which is what a daily goal is.
+ *
+ * `buildReviewQueue` answers a different question: what a session will offer,
+ * which is everything due plus a run of cards nobody has seen yet. That is the
+ * right number for the button, because the button has to match the session it
+ * opens. It is the wrong number for a goal, and wrong in a way that never comes
+ * out: the new cards are capped per session rather than per day, so clearing
+ * twenty of them leaves twenty more standing in the count, and the target grows
+ * by as much as the student got through. Sixty unseen cards read 0 of 20, then
+ * 20 of 40, then 40 of 60 — the same twenty offered each time, the ring stuck at
+ * half, and `dailyGoal` treating "nothing left" as the day being done meant a
+ * single unopened card anywhere in the library kept the day open. The
+ * celebration was unreachable for exactly as long as it takes to work through a
+ * big pack, which is the stretch it exists to get students through.
+ *
+ * What is *scheduled* is a fixed set that only gets smaller as it is answered.
+ * Clear it and the day is done. The unseen cards a session offers on top are
+ * more study than was asked for, so they raise what the student is credited
+ * with rather than the bar they are held to.
+ */
+export function scheduledToday(
+  packs: readonly QueuePack[],
+  progress: readonly QueueProgress[],
+  today: string
+): number {
+  return flattenCards(dueCardsByPack(packs, progress, today)).length;
+}
+
+/**
  * Every card of a pack there is something to ask about, in deck order.
  *
  * `coerceStoredCards` keeps a card that lost a side in its slot on purpose —

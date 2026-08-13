@@ -2,7 +2,7 @@
  * "Your streak is locked in for today", from a counter that has never seen the
  * database.
  *
- * The dashboard's goal line is drawn from `dailyGoal(reviewedToday, totalDue)`,
+ * The dashboard's goal line is drawn from `dailyGoal(reviewedToday, …)`,
  * and `reviewedToday` is localStorage — lib/daily.ts says so in its first line
  * and gives the reason: nothing in the schema counts cards rated today, and
  * adding a column means a migration the owner runs by hand. That is fine for a
