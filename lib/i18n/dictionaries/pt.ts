@@ -482,6 +482,8 @@ const pt: Dictionary = {
     todayLabel: "hoje",
     dayUnit: { one: "dia", other: "dias" },
     goalMet: "Meta diária batida. Sua sequência está garantida por hoje.",
+    goalMetOnly: "Meta diária batida.",
+    goalMetNotRecorded: "Meta diária batida — mas a sessão de hoje ainda não está registrada, então ela pode não contar para a sua sequência.",
     dueLine: {
       one: "{count} cartão pronto para revisar. Zere-o para bater a meta de hoje e proteger sua sequência.",
       other: "{count} cartões prontos para revisar. Zere-os para bater a meta de hoje e proteger sua sequência.",

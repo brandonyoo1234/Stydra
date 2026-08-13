@@ -511,6 +511,8 @@ const ko: Dictionary = {
     // Rendered next to a large streak number, so these are the bare unit word.
     dayUnit: { other: "일" },
     goalMet: "오늘 목표를 달성했습니다. 연속 기록이 확정됐어요.",
+    goalMetOnly: "오늘 목표를 달성했습니다.",
+    goalMetNotRecorded: "오늘 목표를 달성했습니다. 다만 오늘 학습이 아직 기록되지 않아 연속 기록에 반영되지 않을 수 있습니다.",
     // `home.dueHeading` plus what to do about it, and it has to stay that way:
     // both print the same number from `buildReviewQueue`, which is everything
     // scheduled for today AND up to twenty cards the student has never seen.

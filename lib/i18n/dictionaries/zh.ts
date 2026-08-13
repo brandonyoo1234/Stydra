@@ -471,6 +471,8 @@ const zh: Dictionary = {
     todayLabel: "今天",
     dayUnit: { other: "天" },
     goalMet: "今日目标达成。今天的连续记录已锁定。",
+    goalMetOnly: "今日目标达成。",
+    goalMetNotRecorded: "今日目标达成。但今天的学习还没有记录，可能不会计入你的连续记录。",
     dueLine: { other: "{count} 张卡待复习。清空它们即可达成今日目标并保住连续记录。" },
     caughtUp: "全部完成——明天再来，保持你的连续记录。",
     noStreak: "今天学任何一个学习包，开启你的连续记录。",

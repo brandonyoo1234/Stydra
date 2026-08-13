@@ -482,6 +482,8 @@ const es: Dictionary = {
     todayLabel: "hoy",
     dayUnit: { one: "día", other: "días" },
     goalMet: "Meta diaria conseguida. Tu racha está asegurada por hoy.",
+    goalMetOnly: "Meta diaria conseguida.",
+    goalMetNotRecorded: "Meta diaria conseguida — pero la sesión de hoy aún no está registrada, así que puede que no cuente para tu racha.",
     dueLine: {
       one: "{count} tarjeta lista para repasar. Repásala para alcanzar la meta de hoy y proteger tu racha.",
       other: "{count} tarjetas listas para repasar. Repásalas para alcanzar la meta de hoy y proteger tu racha.",

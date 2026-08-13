@@ -552,6 +552,12 @@ const en = {
     // Rendered next to a large streak number, so these are the bare unit word.
     dayUnit: { one: "day", other: "days" },
     goalMet: "Daily goal smashed. Your streak is locked in for today.",
+    // The same celebration with the second sentence taken off, for the two
+    // times the screen can't stand behind it: the day isn't on record, or the
+    // read that would say so didn't arrive. The work still happened either way
+    // — this counter is the browser's own — so the first sentence stands.
+    goalMetOnly: "Daily goal smashed.",
+    goalMetNotRecorded: "Daily goal smashed — but today isn't on record yet, so it may not count towards your streak.",
     // `home.dueHeading` plus what to do about it, and it has to stay that way:
     // both print the same number from `buildReviewQueue`, which is everything
     // scheduled for today AND up to twenty cards the student has never seen.

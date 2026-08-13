@@ -482,6 +482,8 @@ const de: Dictionary = {
     todayLabel: "heute",
     dayUnit: { one: "Tag", other: "Tage" },
     goalMet: "Tagesziel geknackt. Deine Serie ist für heute gesichert.",
+    goalMetOnly: "Tagesziel geknackt.",
+    goalMetNotRecorded: "Tagesziel geknackt — aber der heutige Tag ist noch nicht gespeichert, deshalb zählt er vielleicht nicht für deine Serie.",
     dueLine: {
       one: "{count} Karte zum Wiederholen bereit. Arbeite sie ab, um das Tagesziel zu erreichen und deine Serie zu schützen.",
       other: "{count} Karten zum Wiederholen bereit. Arbeite sie ab, um das Tagesziel zu erreichen und deine Serie zu schützen.",

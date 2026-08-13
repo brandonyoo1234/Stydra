@@ -482,6 +482,8 @@ const fr: Dictionary = {
     todayLabel: "aujourd'hui",
     dayUnit: { one: "jour", other: "jours" },
     goalMet: "Objectif du jour atteint. Votre série est assurée pour aujourd'hui.",
+    goalMetOnly: "Objectif du jour atteint.",
+    goalMetNotRecorded: "Objectif du jour atteint — mais la session d’aujourd’hui n’est pas encore enregistrée, elle risque donc de ne pas compter pour votre série.",
     dueLine: {
       one: "{count} carte à réviser. Videz-la pour atteindre l'objectif du jour et protéger votre série.",
       other: "{count} cartes à réviser. Videz-les pour atteindre l'objectif du jour et protéger votre série.",

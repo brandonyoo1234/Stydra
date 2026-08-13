@@ -464,6 +464,21 @@ export default function Dashboard() {
 
   // Daily goal — clearing today's due queue. Ring fills as you review.
   const { goal, progress: goalProgress, met: goalMet } = dailyGoal(reviewedToday, totalDue);
+  // Whether today is actually on record — which is a different question from
+  // whether the ring is full, and the goal line has been answering it with the
+  // ring. `reviewedToday` is a localStorage counter that has never heard from
+  // the database (lib/daily.ts says so in its first line), so "your streak is
+  // locked in for today" was a claim about a `study_sessions` row made by
+  // something that cannot see one. The row is written by `logStudySession`,
+  // which can fail — and on the run where it does, this screen tells the
+  // student the opposite of what tomorrow will.
+  //
+  // The rows are already here: `studiedDates` is the same read the calendar and
+  // the streak above are drawn from, keyed by `localDateKey` at both ends. So
+  // `true` is today in that set, `false` is a read that arrived without it, and
+  // `null` is nobody having read it — which is not the same as no, and doesn't
+  // get to warn.
+  const todayOnRecord = studiedDates === null ? null : studiedDates.has(localDateKey());
 
   // Achievement stats (durable, derived)
   const achStats: AchievementStats = {
@@ -590,10 +605,21 @@ export default function Dashboard() {
                     </>}
                   </p>
                 </div>
-                <p className="mt-3 text-sm max-w-md" style={{ color: goalMet ? S.primary : totalDue > 0 ? S.accent : S.muted }}>
-                  {goalMet && <span aria-hidden>✓ </span>}
+                <p className="mt-3 text-sm max-w-md" style={{
+                  color: goalMet
+                    ? todayOnRecord === false ? "#F59E0B" : S.primary
+                    : totalDue > 0 ? S.accent : S.muted,
+                }}>
+                  {/* The tick is the claim in punctuation, so it goes when the
+                      claim does. A ✓ over "today isn't on record yet" is the
+                      screen agreeing with itself and disagreeing at once. */}
+                  {goalMet && todayOnRecord !== false && <span aria-hidden>✓ </span>}
                   {goalMet
-                    ? t("dashboard.goalMet")
+                    ? todayOnRecord === true
+                      ? t("dashboard.goalMet")
+                      : todayOnRecord === false
+                        ? t("dashboard.goalMetNotRecorded")
+                        : t("dashboard.goalMetOnly")
                     : totalDue > 0
                       ? t("dashboard.dueLine", { count: totalDue })
                       : streak === null || streak > 0
