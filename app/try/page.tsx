@@ -332,6 +332,13 @@ export default function TryPage() {
     }
     setError(null);
     setOfferAccount(false);
+    // Clears too, for the same reason as the branch above: this one is about a
+    // save, and the save was of the pack now being replaced. `setCards([])`
+    // below takes the panel and this line off screen while the new pack
+    // streams, so it survives out of sight and is back the moment the panel is
+    // — a red alert telling a visitor we couldn't save a pack that has never
+    // been saved and was never asked to be.
+    setSaveFailed(false);
     setCards([]);
     setTitle("");
     // The pack that was on screen is being replaced, so it stops being what

@@ -44,7 +44,22 @@ export default function FriendsPage() {
   // nobody, a search that failed, and a search box nobody had used yet.
   const [searched, setSearched] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  /**
+   * Which of the two things went wrong, not the sentence about it. A flag, not
+   * a message: the string is looked up at render rather than at the failure, so
+   * switching language redraws it instead of leaving the old sentence in place.
+   *
+   * The locale settles in two stages — app/language-provider.tsx draws with
+   * whatever the browser had, then reads `profiles.language` and flips the whole
+   * app if they differ. So a student whose phone boots this page in English and
+   * whose profile says Sinhala could press Accept, have it fail, and watch every
+   * string on the screen redraw in Sinhala except the one red line telling them
+   * something went wrong: the one sentence they most needed to read, frozen in
+   * the language they were done with. `searchFailed` and `loadFailed` either
+   * side of this were already flags; this was the only one of the three that
+   * held a finished sentence.
+   */
+  const [actionError, setActionError] = useState<"request" | "action" | null>(null);
   // A failed read of the friends table is indistinguishable from having no
   // friends and no pending requests — so it reads as everyone having removed
   // you, and it hides invitations you're expected to answer.
@@ -263,7 +278,7 @@ export default function FriendsPage() {
     }
 
     const { error } = await supabase.from("friends").insert({ user_id: userId, friend_id: toUserId, status: "pending" });
-    if (error) setActionError(t("friends.requestFailed"));
+    if (error) setActionError("request");
     await loadFriends(userId);
   }
 
@@ -281,7 +296,7 @@ export default function FriendsPage() {
     // one two-party action a one-party one.
     const result = await supabase.from("friends")
       .update({ status: "accepted" }).eq("id", friendRowId).eq("friend_id", userId).select("id");
-    if (wroteNothing(result)) setActionError(t("friends.actionFailed"));
+    if (wroteNothing(result)) setActionError("action");
     await loadFriends(userId);
   }
 
@@ -295,7 +310,7 @@ export default function FriendsPage() {
     // about, in the one state where the id itself is the problem.
     if (!mine) {
       console.error("[friends] can't remove a friend without a usable user id");
-      setActionError(t("friends.actionFailed"));
+      setActionError("action");
       return;
     }
     setActionError(null);
@@ -311,7 +326,7 @@ export default function FriendsPage() {
       .eq("id", friendRowId)
       .or(mine)
       .select("id");
-    if (wroteNothing(result)) setActionError(t("friends.actionFailed"));
+    if (wroteNothing(result)) setActionError("action");
     await loadFriends(userId);
   }
 
@@ -397,7 +412,7 @@ export default function FriendsPage() {
             background: "color-mix(in srgb, #F87171 10%, var(--bg))",
             border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
             color: "#F87171",
-          }}>{actionError}</p>
+          }}>{t(actionError === "request" ? "friends.requestFailed" : "friends.actionFailed")}</p>
         )}
 
         <div className="mt-8 flex gap-2">
