@@ -695,30 +695,44 @@ export default function SettingsPage() {
                 <p role="alert" className="text-sm mt-1.5" style={{ color: "#F87171" }}>{remindersMsg}</p>
               )}
             </div>
-            <button
-              onClick={() => void toggleReminders()}
-              disabled={savingReminders}
-              role="switch"
-              aria-checked={remindersEnabled}
-              aria-label={t("settings.studyReminders")}
-              className="relative shrink-0 rounded-full disabled:opacity-60"
-              style={{
-                width: 46,
-                height: 28,
-                background: remindersEnabled ? S.primary : S.border,
-                transition: "background-color 250ms ease",
-              }}>
-              <span
-                className="absolute top-1 left-1 rounded-full"
+            {/* Same rule as the plan badge below, for the same reason. On a
+                failed read `remindersEnabled` is still its default `true`, and
+                a switch does not merely look unfilled the way an empty text box
+                does — it draws itself on and announces `aria-checked="true"`.
+                A student who opted out last month opens this page during an
+                outage and is told the emails are back on; the opposite reading
+                is worse, because pressing a switch that is showing the wrong
+                position writes the position they were shown away from. Nothing
+                here knows either way, so it says so and offers the Retry at the
+                top of the page. */}
+            {loadFailed ? (
+              <p className="text-sm shrink-0 text-right max-w-[12rem]" style={{ color: S.muted }}>{t("common.loadFailed")}</p>
+            ) : (
+              <button
+                onClick={() => void toggleReminders()}
+                disabled={savingReminders}
+                role="switch"
+                aria-checked={remindersEnabled}
+                aria-label={t("settings.studyReminders")}
+                className="relative shrink-0 rounded-full disabled:opacity-60"
                 style={{
-                  width: 20,
-                  height: 20,
-                  background: remindersEnabled ? S.primaryDark : S.bg,
-                  transform: remindersEnabled ? "translateX(18px)" : "translateX(0)",
-                  // Springy slide: slight overshoot on the knob, quick color fade.
-                  transition: "transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 200ms ease",
-                }} />
-            </button>
+                  width: 46,
+                  height: 28,
+                  background: remindersEnabled ? S.primary : S.border,
+                  transition: "background-color 250ms ease",
+                }}>
+                <span
+                  className="absolute top-1 left-1 rounded-full"
+                  style={{
+                    width: 20,
+                    height: 20,
+                    background: remindersEnabled ? S.primaryDark : S.bg,
+                    transform: remindersEnabled ? "translateX(18px)" : "translateX(0)",
+                    // Springy slide: slight overshoot on the knob, quick color fade.
+                    transition: "transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 200ms ease",
+                  }} />
+              </button>
+            )}
           </div>
         </div>
 
