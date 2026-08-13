@@ -201,23 +201,30 @@ test("a photo that ran out of room counts for the whole batch", () => {
 });
 
 test("the upload screen turns the flag into a sentence", () => {
+  // The sentence is drawn from the flag at render rather than stored when the
+  // flag arrives — see tests/partial-extraction.test.ts, which is where the
+  // rest of what the screen does with it lives.
   const code = withoutComments(src("app/upload/page.tsx"));
   assert.match(code, /readApi<\{[^}]*truncated\?: boolean[^}]*\}>/, "doesn't read the flag off the response");
-  assert.match(code, /if \(r\.data\.truncated\) setNotice\(t\("uploads\.partial"\)\)/);
+  assert.match(code, /if \(r\.data\.truncated\) setCutShortAt\(cutShortTail\(r\.data\.text\)\);/);
+  assert.match(code, /\{cutShort && \(/, "nothing on the screen reads the flag");
+  assert.match(code, /\{t\("uploads\.partial"\)\}/, "the sentence isn't drawn where it's read");
 });
 
 test("the notice is cleared before anything replaces the notes it is about", () => {
   // It outlives a render, unlike `error`, so the ways it can go stale are the
   // ways the notes box gets new content: another extraction, or another file.
+  // The third way — the student typing over it — is the derived `cutShort`,
+  // which tests/partial-extraction.test.ts holds.
   const code = withoutComments(src("app/upload/page.tsx"));
-  const clears = [...code.matchAll(/setNotice\(null\)/g)].length;
+  const clears = [...code.matchAll(/setCutShortAt\(null\)/g)].length;
   assert.ok(clears >= 3, `only ${clears} places clear the notice`);
   for (const fn of ["runExtractFromFiles", "runExtractFromYoutube"]) {
     const start = code.indexOf(`async function ${fn}(`);
     assert.notEqual(start, -1, `${fn} is gone`);
     assert.match(
       code.slice(start, start + 400),
-      /setNotice\(null\)/,
+      /setCutShortAt\(null\)/,
       `${fn} starts without clearing the last extraction's notice`,
     );
   }

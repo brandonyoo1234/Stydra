@@ -14,6 +14,7 @@ import { formatMb, overUploadLimit } from "@/lib/upload-limits";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { IMAGE_ACCEPT, imageFormats, normalizeImageMime } from "@/lib/image-mime";
 import { notesHint, canGenerate, NOTES_MIN_CHARS } from "@/lib/notes-limits";
+import { cutShortTail, isStillCutShort } from "@/lib/extraction-tail";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import {
   fetchWithDeadline,
@@ -220,11 +221,22 @@ function UploadForm() {
    * and follow a language change.
    */
   const [editFailed, setEditFailed] = useState(false);
-  // Not an error: the extraction worked, it just didn't reach the end of the
-  // file. Separate from `error` because both can't be true at once and the
-  // student needs to be able to see this one sitting above text they've been
-  // given rather than instead of it.
-  const [notice, setNotice] = useState<string | null>(null);
+  /**
+   * The ending of the last extraction that stopped early, or null.
+   *
+   * Not an error: the extraction worked, it just didn't reach the end of the
+   * file. Separate from `error` because both can't be true at once and the
+   * student needs to be able to see this one sitting above text they've been
+   * given rather than instead of it.
+   *
+   * The ending rather than a sentence, for two reasons. It was a sentence, and
+   * a sentence is frozen in the language it was raised in — the same fix
+   * `truncated` below carries. And it was a claim about the notes box that
+   * nothing tied to the notes box: select all, paste your own notes, and the
+   * warning stayed, now about text the extraction never saw. See
+   * lib/extraction-tail.ts for what the ending buys.
+   */
+  const [cutShortAt, setCutShortAt] = useState<string | null>(null);
   /**
    * The pack below is the start of one, not all of one.
    *
@@ -353,7 +365,7 @@ function UploadForm() {
     setError(null);
     // A different file is a different answer: whatever the last one was missing
     // has nothing to say about this one.
-    setNotice(null);
+    setCutShortAt(null);
     // Merging several documents would have to happen server-side; take the first.
     setDocFiles(chosen);
   }
@@ -367,7 +379,7 @@ function UploadForm() {
     if (docFiles.length === 0) return;
     setExtracting(true);
     setError(null);
-    setNotice(null);
+    setCutShortAt(null);
     try {
       const formData = new FormData();
       for (const f of docFiles) formData.append("file", f);
@@ -388,7 +400,7 @@ function UploadForm() {
       // The model stopped before the file did. Said here rather than swallowed:
       // the box below is about to fill with text that ends mid-sentence, and
       // nothing else on the screen would ever hint that pages are missing.
-      if (r.data.truncated) setNotice(t("uploads.partial"));
+      if (r.data.truncated) setCutShortAt(cutShortTail(r.data.text));
       setMode("text");
     } catch (err) {
       console.error("[upload] text extraction failed:", err);
@@ -409,7 +421,7 @@ function UploadForm() {
     setError(null);
     // About to overwrite the notes, so whatever the last extraction was missing
     // is about to stop being in the box this warns about.
-    setNotice(null);
+    setCutShortAt(null);
     try {
       const res = await fetchWithDeadline("/api/extract-youtube", {
         method: "POST",
@@ -792,6 +804,15 @@ function UploadForm() {
   const hint = notesHint(notes);
 
   /**
+   * Whether the warning about a half-read file is still about what's on screen.
+   *
+   * Derived rather than stored, for the same reason `asking` below is: the box
+   * it describes is a textarea, and a claim held in state outlives the thing it
+   * was a claim about. Paste over the extraction and the warning goes with it.
+   */
+  const cutShort = isStillCutShort(cutShortAt, notes);
+
+  /**
    * Whether "New pack" is about to destroy the only copy of something.
    *
    * Derived rather than stored, so a pack that finishes saving while the
@@ -989,10 +1010,10 @@ function UploadForm() {
                 stays there until something replaces them, because the student
                 will not notice the transcription stops mid-sentence until
                 they've already made a pack out of it. */}
-            {notice && (
+            {cutShort && (
               <div className="mt-4 rounded-2xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
-                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{notice}</p>
+                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{t("uploads.partial")}</p>
               </div>
             )}
 
