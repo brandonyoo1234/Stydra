@@ -1210,6 +1210,15 @@ function PackScreen({ id }: { id: string }) {
   // ── Exam date (set from pack page) ──────────────────────────────
   async function saveExamDateHere() {
     if (!examInputHere || !userId || !pack) return;
+    // The banner a refused write raises here comes down only when its ✕ is
+    // pressed, so without this a failed Save goes on saying the date wasn't
+    // stored over the retry that stored it: the panel closes, the countdown
+    // and "Generate plan" appear, and a red line above them tells the student
+    // none of it reached the server. Some answer that by pressing Save a third
+    // time, which is the duplicate row the comment below is about. Cleared on
+    // the way in rather than on success, so it is also down while the retry is
+    // still in flight.
+    setWriteError(null);
     // Check-then-insert on a table with no unique constraint: two tabs, or a
     // stale `examDate` in this one, and the user ends up with two rows. The
     // read above is .single(), which PostgREST fails the same way for two rows
@@ -1459,6 +1468,14 @@ function PackScreen({ id }: { id: string }) {
       // of the replace went through.
       if (result.ok) {
         setInviteUrl(`${window.location.origin}/invite/${result.token}`);
+        // `replaceInvite` deletes the old row before it inserts the new one, so
+        // whatever the owner copied a moment ago stopped resolving as this
+        // succeeded. Leaving "✓ Copied!" standing beside a URL that has just
+        // changed reads as "the link above is the one on your clipboard", and
+        // it isn't — they paste it, send it, and hear about the 404 from the
+        // classmate. The unconditional 2s timeout means the claim can't outlive
+        // two seconds; two seconds is long enough to press send.
+        setInviteCopied("idle");
         setInviteFailed(false);
       } else if (result.previous === "gone") {
         // The old row was deleted and the new one never arrived. The token
