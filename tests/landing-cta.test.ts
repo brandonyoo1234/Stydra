@@ -303,8 +303,10 @@ test("both signup paths and the Google button use it", () => {
   assert.match(auth, /redirectTo: `\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`/);
   assert.match(auth, /router\.push\(signupDestination\(redirect\)\);/);
   // Sign-IN is untouched: someone who already has a username has no business
-  // being sent through onboarding.
-  assert.match(auth, /router\.push\(redirect \?\? "\/"\);/, "the log-in path now detours through onboarding");
+  // being sent through onboarding. Which page it lands on instead is not this
+  // test's business — tests/auth-destination.test.ts owns that, and pinning the
+  // path here is what kept the login landing on the marketing page for a year.
+  assert.match(auth, /router\.push\(redirect \?\? "\/[^"]*"\);/, "the log-in path now detours through onboarding");
 });
 
 test("onboarding doesn't ask a returning account for a name it already has", () => {

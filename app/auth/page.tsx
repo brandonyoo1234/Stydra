@@ -174,7 +174,16 @@ function AuthForm() {
       if (action === "login") {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email: address, password });
         if (signInError) throw signInError;
-        router.push(redirect ?? "/");
+        // The same destination the mount check above uses, and for a reason
+        // this page can't see: `router.push` is a client-side navigation, so no
+        // new document loads and the `data-auth` hint app/layout.tsx wrote when
+        // /auth was served still says "out". The marketing DOM on `/` is
+        // therefore not hidden, and app/landing-page.tsx renders it until its
+        // own dynamic import and `getUser()` round trip come back. Landing a
+        // student on the page that sells them the product, seconds after they
+        // paid attention long enough to type their password, is the one moment
+        // in the funnel where the pitch reads as "it didn't work".
+        router.push(redirect ?? "/dashboard");
         return;
       }
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
