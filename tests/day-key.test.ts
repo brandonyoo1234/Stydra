@@ -152,7 +152,14 @@ test("a heatmap cell is looked up by the key StudyHeatmap draws", () => {
   const today = localDateKey();
   const studied = new Set([{ studied_at: `${today}T14:03:00.000Z` }].map((s) => dayKey(s.studied_at)));
   assert.equal(studied.has(today), true);
-  assert.match(src("components/StudyHeatmap.tsx"), /studiedDates\.has\(key\)/);
+  // Derived, because the name is not the point and pinning it cost a test.
+  // The component now reads the prop through a stand-in so the unknown case
+  // can be a render branch rather than an early return above a `useMemo` —
+  // see tests/study-activity.test.ts — and this guard is about which key the
+  // set is asked for, not what the set is called on the way in.
+  const heatmap = withoutComments(src("components/StudyHeatmap.tsx"));
+  const alias = /const (\w+) = studiedDates \?\? /.exec(heatmap)?.[1] ?? "studiedDates";
+  assert.match(heatmap, new RegExp(`\\b${alias}\\.has\\(key\\)`));
 });
 
 // ============================================================== one reading

@@ -23,6 +23,7 @@ const ja: Dictionary = {
     heatmapLabel: { other: "学習記録、直近{weeks}週間：{count}日学習しました。" },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date}— 学習済み",
+    heatmapUnknown: "学習の記録を読み込めませんでした。再読み込みしてもう一度お試しください。",
     usedThisMonth: "今月 {used}/{quota}",
     loading: "読み込み中…",
     save: "保存",

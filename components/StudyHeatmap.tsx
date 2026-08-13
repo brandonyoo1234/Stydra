@@ -5,10 +5,26 @@ import { localDateKey } from "@/lib/dates";
 import { formatDate, formatMonthShort } from "@/lib/i18n";
 import { useI18n } from "@/app/language-provider";
 
+/** Stable stand-in so the grid arithmetic below can run before the branch. */
+const NO_DAYS: ReadonlySet<string> = new Set<string>();
+
 /**
  * GitHub-style "don't break the chain" study calendar.
- * `studiedDates` is a set of YYYY-MM-DD strings the user studied on.
+ * `studiedDates` is a set of YYYY-MM-DD strings the user studied on, or `null`
+ * when the read that would have filled it came back short.
  * Renders the last `weeks` weeks as a grid (7 rows × N columns).
+ *
+ * `null` is not an empty set and the difference is the whole point of the
+ * component. Eighty-four grey squares is a sentence — "you have not studied on
+ * any of these days" — and it is the most discouraging sentence the app can
+ * say to the student it is least true of. `study_sessions` is read in pages,
+ * and a page that fails takes days with it without saying which; a read that
+ * fails on page one leaves nothing at all, and the caption underneath then
+ * invites a student with a two-hundred-day history to light up their first
+ * square. The streak beside it already answers `null` rather than counting a
+ * prefix. This is the same read, so it gets the same answer, and it is
+ * answered here rather than at each call site because a third screen that
+ * forgets would go on drawing the discouraging version.
  *
  * Two things this has to get right beyond the arithmetic:
  *
@@ -23,10 +39,14 @@ export function StudyHeatmap({
   studiedDates,
   weeks = 18,
 }: {
-  studiedDates: Set<string>;
+  studiedDates: Set<string> | null;
   weeks?: number;
 }) {
   const { locale, t } = useI18n();
+  // The hooks run either way — the unknown state is a render branch, not an
+  // early return, because an early return above a `useMemo` is the one thing
+  // React will not have.
+  const days = studiedDates ?? NO_DAYS;
 
   const { columns, monthLabels } = useMemo(() => {
     const today = new Date();
@@ -50,7 +70,7 @@ export function StudyHeatmap({
       for (let d = 0; d < 7; d++) {
         const key = localDateKey(cursor);
         const future = cursor > today;
-        const studied = studiedDates.has(key);
+        const studied = days.has(key);
         // The hover label is a real date in the reader's language, not the
         // ISO key: "27 July 2026", not "2026-07-27".
         const date = formatDate(locale, cursor, { year: "numeric", month: "long", day: "numeric" });
@@ -71,7 +91,7 @@ export function StudyHeatmap({
       cols.push(col);
     }
     return { columns: cols, monthLabels: labels };
-  }, [studiedDates, weeks, locale, t]);
+  }, [days, weeks, locale, t]);
 
   // Only the days actually drawn — `studiedDates` holds the user's whole
   // history, and counting all of it would describe a grid this isn't.
@@ -79,6 +99,19 @@ export function StudyHeatmap({
     () => columns.reduce((n, col) => n + col.filter((c) => c.studied).length, 0),
     [columns],
   );
+
+  // Said in words rather than drawn in a paler grey, because a grid of any
+  // shade is still a grid of days and the reader would count it.
+  if (studiedDates === null) {
+    return (
+      <p
+        className="rounded-lg px-3 py-5 text-center text-sm"
+        style={{ color: "var(--muted)", border: "1px dashed var(--border)" }}
+      >
+        {t("common.heatmapUnknown")}
+      </p>
+    );
+  }
 
   return (
     /* The box that scrolls is the box that is the image, and it is focusable:

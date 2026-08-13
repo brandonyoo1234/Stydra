@@ -97,7 +97,10 @@ export default function SignedInHome({
   const [packsCount, setPacksCount] = useState(0);
   const [totalCards, setTotalCards] = useState(0);
   const [lastPack, setLastPack] = useState<{ id: number; title: string; cards: number } | null>(null);
-  const [studiedDates, setStudiedDates] = useState<Set<string>>(new Set());
+  // See the dashboard's copy of this: `null` is "we could not read it", and
+  // an empty set is "you have not studied", and only one of them is a thing to
+  // tell a returning student.
+  const [studiedDates, setStudiedDates] = useState<Set<string> | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const scrolled = useScrolled();
@@ -187,7 +190,9 @@ export default function SignedInHome({
         // lines took it two different ways for months: the streak sliced and
         // the heatmap did not, so a timestamp column would have drawn a
         // blank calendar under a correct streak.
-        setStudiedDates(new Set(sessionsRes.rows.map((s) => dayKey(s.studied_at))));
+        setStudiedDates(sessionsRes.complete
+          ? new Set(sessionsRes.rows.map((s) => dayKey(s.studied_at)))
+          : null);
         // Counted from the rows above rather than read again. `getStreak` used
         // to be a fifth promise here, asking `study_sessions` for the same days
         // this line already has — and asking unpaged, so on a big account the

@@ -26,6 +26,7 @@ const fr: Dictionary = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} — révisé",
+    heatmapUnknown: "Échec du chargement de votre activité d’étude. Actualisez pour réessayer.",
     usedThisMonth: "{used}/{quota} ce mois-ci",
     loading: "Chargement…",
     save: "Enregistrer",

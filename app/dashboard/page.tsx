@@ -136,7 +136,10 @@ export default function Dashboard() {
   const [reviewedToday, setReviewedToday] = useState(0);
   const [confetti, setConfetti] = useState(false);
   const [milestone, setMilestone] = useState<number | null>(null);
-  const [studiedDates, setStudiedDates] = useState<Set<string>>(new Set());
+  // `null` until the read comes back, and again if it comes back short — the
+  // starting value is "nobody has looked", which is what the calendar has to
+  // draw before it can honestly draw anything else.
+  const [studiedDates, setStudiedDates] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     // Dev-only design preview: /dashboard?mock renders this screen with sample
@@ -305,7 +308,12 @@ export default function Dashboard() {
       // Read the way the streak above reads the same rows — StudyHeatmap
       // looks each cell up by a bare YYYY-MM-DD key, so anything longer is
       // a day the calendar can never find.
-      setStudiedDates(new Set(sessionsRes.rows.map((s) => dayKey(s.studied_at))));
+      // Answered exactly as the streak above answers, off the same `complete`:
+      // a prefix of the days is not a shorter history, and drawing it as one
+      // tells a student with months behind them that they have never started.
+      setStudiedDates(sessionsRes.complete
+        ? new Set(sessionsRes.rows.map((s) => dayKey(s.studied_at)))
+        : null);
 
       // Daily progress + milestone celebration
       // `userData.user.id` rather than the `userId` state: the state is set
@@ -750,6 +758,13 @@ export default function Dashboard() {
               </div>
             </div>
             <StudyHeatmap studiedDates={studiedDates} />
+            {/* Nothing under the calendar when the calendar is saying it
+                couldn't be read. "Study on a day to light up your first
+                square" is an invitation, and offering it to someone whose
+                history simply didn't arrive is the sentence this whole change
+                is about — the streak line beside it has held its tongue on the
+                same condition since it started answering null. */}
+            {studiedDates !== null && (
             <p className="mt-4 text-sm" style={{ color: S.muted }}>
               {studiedDates.size > 0
                 ? <>
@@ -775,6 +790,7 @@ export default function Dashboard() {
                   </>
                 : t("dashboard.firstSquare")}
             </p>
+            )}
           </div>
         )}
 

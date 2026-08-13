@@ -23,6 +23,7 @@ const zh: Dictionary = {
     heatmapLabel: { other: "学习记录，最近 {weeks} 周：学习了 {count} 天。" },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date}—已学习",
+    heatmapUnknown: "无法加载你的学习记录。请刷新后重试。",
     usedThisMonth: "本月 {used}/{quota}",
     loading: "加载中…",
     save: "保存",

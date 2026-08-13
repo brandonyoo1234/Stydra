@@ -68,6 +68,7 @@ const en = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} — studied",
+    heatmapUnknown: "We couldn’t load your study activity. Refresh to try again.",
     // components/UsageMeter, on /upload, /solve and /podcast.
     usedThisMonth: "{used}/{quota} this month",
   },

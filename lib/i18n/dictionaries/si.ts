@@ -26,6 +26,7 @@ const si: Dictionary = {
     },
     heatmapDay: "{date}",
     heatmapDayStudied: "{date} — ඉගෙන ගත්තා",
+    heatmapUnknown: "ඔබේ ඉගෙනුම් ක්‍රියාකාරකම් පූරණය කළ නොහැකි විය. නැවත උත්සාහ කරන්න.",
     usedThisMonth: "මෙම මාසයේ {used}/{quota}",
     loading: "පූරණය වෙමින්…",
     save: "සුරකින්න",
