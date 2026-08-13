@@ -482,17 +482,17 @@ test("the warning is one element, so the two screens can't drift", () => {
   // Copied into both, they diverge: the bug being fixed here is a screen that
   // was missed once, and a second copy is a second chance to miss it.
   assert.equal(
-    REVIEW.match(/\{writeError\}/g)?.length,
+    REVIEW.match(/\{t\("pack\.progressNotSaved"\)\}/g)?.length,
     1,
     "the message is written out more than once",
   );
-  assert.match(REVIEW, /const notice = writeError && \(/);
+  assert.match(REVIEW, /const notice = raised\.writeFailed && \(/);
 });
 
 test("the warning is not the colour of the panel it sits on", () => {
   // The summary card's own background is S.surface, which is what this banner
   // used for its background back when it only ever appeared elsewhere.
-  const banner = REVIEW.slice(REVIEW.indexOf("const notice = writeError"), REVIEW.indexOf("if (finished) {"));
+  const banner = REVIEW.slice(REVIEW.indexOf("const notice = raised.writeFailed"), REVIEW.indexOf("if (finished) {"));
   assert.doesNotMatch(banner, /background: S\.surface/);
   assert.match(banner, /#F87171/);
   assert.match(banner, /role="status"/, "a message that appears without being asked for has to be announced");

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
-import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
+import { ReviewSession, useSessionWarnings, type SessionCard } from "@/components/ReviewSession";
 import { retired } from "@/lib/review-session";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
@@ -36,6 +36,9 @@ export default function WeakSpotsPage() {
   const [queue, setQueue] = useState<SessionCard[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Held here rather than inside the session, because the Retry below is
+  // what destroys the session. See `useSessionWarnings`.
+  const warnings = useSessionWarnings();
 
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
@@ -235,6 +238,7 @@ export default function WeakSpotsPage() {
           completionSubtitle={(s) => t("weakSpots.crushedSub", { rated: s.rated, retired: retired(s) })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
           banner={sessionBanner}
+          warnings={warnings}
         />
       </main>
     </div>

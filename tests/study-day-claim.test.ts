@@ -159,12 +159,14 @@ test("the session summary asks the same question of the same write", () => {
   // summary that told the student their streak was safe.
   assert.match(
     SESSION,
-    /logStudySession\(supabase, userId\)\.then\(\(recorded\) => \{\s*if \(!recorded\) setDayRecorded\(false\);/,
+    /logStudySession\(supabase, userId\)\.then\(\(recorded\) => \{\s*if \(!recorded\) raise\("dayMissed"\);/,
     "the review session logs the day without waiting to hear whether it took",
   );
-  const writes = [...SESSION.matchAll(/setDayRecorded\(/g)];
+  const writes = [...SESSION.matchAll(/raise\("dayMissed"\)/g)];
   assert.equal(writes.length, 1, "the flag is set from somewhere other than the write");
-  assert.match(SESSION, /const \[dayRecorded, setDayRecorded\] = useState\(true\);/);
+  // The flag itself is the page's now, because the Retry above the card
+  // destroys this component — see tests/session-warnings.test.ts.
+  assert.match(SESSION, /const dayRecorded = !raised\.dayMissed;/);
 });
 
 test("the summary's streak line is the one that branches", () => {

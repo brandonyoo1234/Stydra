@@ -1,7 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
-import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { gradeCard, type Ease } from "@/lib/spaced-repetition";
 import { saveCardRating } from "@/lib/card-progress";
 import type { QueuedCard } from "@/lib/review-queue";
@@ -12,10 +12,41 @@ import { Confetti } from "@/components/Confetti";
 import { useI18n } from "@/app/language-provider";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { START, flipCard, rateCard, sessionProgress, type SessionState } from "@/lib/review-session";
+import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
 
 
 /** Named here because this is the component that consumes it. */
 export type SessionCard = QueuedCard;
+
+/** What a page hands down so the session can raise a warning it has raised. */
+export type SessionWarningsControl = {
+  raised: SessionWarnings;
+  raise: (which: keyof SessionWarnings) => void;
+};
+
+/**
+ * The warnings, held by the page rather than by the session.
+ *
+ * `/review` and `/weak-spots` both draw a Retry beside a queue that only partly
+ * loaded, and it sits above the card for the whole session. Pressing it is the
+ * ordinary thing to do — the banner asks for it — and it puts the page back on
+ * its spinner, which unmounts the session. Held inside the session, "one of
+ * your ratings didn't save" went with it: the student pressed a button about
+ * one problem and the app quietly stopped mentioning a different one.
+ *
+ * A page-level store survives that, and the session reads it as a prop. The
+ * warnings are booleans rather than the sentences themselves, so they are
+ * translated where they are drawn — a stored message stays in the language it
+ * was raised in after the student switches (`app/leaderboard/page.tsx:110`).
+ */
+export function useSessionWarnings(): SessionWarningsControl {
+  const [raised, setRaised] = useState(NO_WARNINGS);
+  const raise = useCallback(
+    (which: keyof SessionWarnings) => setRaised((w) => raiseWarning(w, which)),
+    [],
+  );
+  return useMemo(() => ({ raised, raise }), [raised, raise]);
+}
 
 export function ReviewSession({
   userId,
@@ -26,10 +57,17 @@ export function ReviewSession({
   completionSubtitle,
   empty,
   banner,
+  warnings,
 }: {
   userId: string | null;
   cards: SessionCard[];
   title: string;
+  /**
+   * Required rather than optional: a session with nowhere to put a failed
+   * write is a session that swallows it, and defaulting to state of its own
+   * would put that back one screen at a time. `useSessionWarnings` above.
+   */
+  warnings: SessionWarningsControl;
   completionTitle?: string;
   completionEmoji?: string;
   /**
@@ -59,14 +97,12 @@ export function ReviewSession({
   const { t } = useI18n();
   const [session, setSession] = useState(START);
   const [confetti, setConfetti] = useState(false);
-  const [writeError, setWriteError] = useState<string | null>(null);
-  // Whether today is on record. Separate from `writeError` because they are
-  // separate writes with separate consequences: a rating that didn't save
-  // costs the schedule for one card, and a study day that didn't save costs
-  // the streak — the thing this app is mostly built on keeping. Set only to
-  // `false`, and only once the write has answered, for the same reason
-  // `writeError` is sticky.
-  const [dayRecorded, setDayRecorded] = useState(true);
+  // Two separate writes with separate consequences, kept apart for that reason
+  // and kept outside this component for another: the Retry above the card
+  // destroys everything held in here, and neither of these is a claim that
+  // stops being true because the queue was reloaded. See `useSessionWarnings`.
+  const { raised, raise } = warnings;
+  const dayRecorded = !raised.dayMissed;
 
   // The card whose rating is already on its way. Turning the card back over is
   // the real guard against a second press — `rateCard` won't rate a face-down
@@ -107,7 +143,7 @@ export function ReviewSession({
       // session tells the student their streak is safe, and until this
       // answered there was nothing that sentence could be checked against.
       logStudySession(supabase, userId).then((recorded) => {
-        if (!recorded) setDayRecorded(false);
+        if (!recorded) raise("dayMissed");
       });
 
       const { reviewCount, nextReview } = gradeCard(ease, card.reviewCount);
@@ -123,7 +159,7 @@ export function ReviewSession({
       // The queue is built once when the page loads, and this screen draws from
       // every pack at once, so it is exactly the place where that flag goes
       // stale under an open pack page in another tab. See `saveCardRating`.
-      const failed = () => setWriteError(t("pack.progressNotSaved"));
+      const failed = () => raise("writeFailed");
       saveCardRating(supabase, {
         userId,
         packId: card.packId,
@@ -138,7 +174,7 @@ export function ReviewSession({
         if (error) failed();
       }, failed);
     },
-    [userId, card, session, current, total, t]
+    [userId, card, session, current, total, raise]
   );
 
   useEffect(() => {
@@ -173,16 +209,18 @@ export function ReviewSession({
    * could be told about, at the moment the student closes the tab.
    *
    * The other way round is just as bad and is why this is not simply copied
-   * into the summary: `writeError` is deliberately sticky (see `failed`), so a
-   * failure from card three sat on screen for the rest of the session and then
-   * vanished when the summary took over. A warning that is withdrawn without
-   * being answered reads as the app having sorted it out.
+   * into the summary: the warning is deliberately sticky (see
+   * `lib/session-warnings.ts`), so a failure from card three sat on screen for
+   * the rest of the session and then vanished when the summary took over. A
+   * warning that is withdrawn without being answered reads as the app having
+   * sorted it out. The same is true of the Retry above the card, which is why
+   * the flag itself is held by the page and not by this component.
    *
    * Red rather than the muted grey it was. The summary card's background is
    * `S.surface`, which is what the old banner used for its own, and a warning
    * the same colour as the panel it sits in is one more way of not saying it.
    */
-  const notice = writeError && (
+  const notice = raised.writeFailed && (
     <p
       role="status"
       className="mb-4 rounded-2xl px-4 py-3 text-sm"
@@ -192,7 +230,7 @@ export function ReviewSession({
         color: "#F87171",
       }}
     >
-      {writeError}
+      {t("pack.progressNotSaved")}
     </p>
   );
 

@@ -8,7 +8,7 @@ import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { localDateKey } from "@/lib/dates";
 import { NavLogo } from "@/components/NavLogo";
-import { ReviewSession, type SessionCard } from "@/components/ReviewSession";
+import { ReviewSession, useSessionWarnings, type SessionCard } from "@/components/ReviewSession";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
@@ -48,6 +48,9 @@ export default function ReviewPage() {
   const [queue, setQueue] = useState<SessionCard[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Held here rather than inside the session, because the Retry below is
+  // what destroys the session. See `useSessionWarnings`.
+  const warnings = useSessionWarnings();
 
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
@@ -208,6 +211,7 @@ export default function ReviewPage() {
           completionSubtitle={(s) => t("review.completeSub", { rated: s.rated, easy: s.easy })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
           banner={sessionBanner}
+          warnings={warnings}
         />
       </main>
     </div>
