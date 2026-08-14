@@ -9,7 +9,7 @@
  *
  * Which makes writing something else into that state a bigger mistake than it
  * looks. /settings reported a failed account deletion with
- * `setEmailMsg({ type: "error", text: t("settings.deleteFailed") })`. The
+ * `setEmailMsg({ type: "error", key: "settings.deleteFailed" })`. The
  * Danger Zone is at the bottom of a long page and has no message slot of its
  * own, so a student who typed DELETE, pressed the button and hit a 500 watched
  * it re-enable in silence while the sentence saying we could not delete their
@@ -117,7 +117,7 @@ test("the sweep would still catch the deletion failure in the email slot", () =>
     const [emailMsg, setEmailMsg] = useState<FieldMsg | null>(null);
     async function runDeleteAccount() {
       if (deleteInput !== "DELETE") return;
-      setEmailMsg({ type: "error", text: t("settings.deleteFailed") });
+      setEmailMsg({ type: "error", key: "settings.deleteFailed" });
     }
     <input id="settings-email" value={newEmail} {...soleFieldError(emailMsg, "settings-email", "m")} />
   `;

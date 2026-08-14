@@ -11,7 +11,7 @@ import { isUsernameTaken, readProfile, saveProfile, DUPLICATE_KEY } from "@/lib/
 import { hereNow, safeInternalPath, signInHref } from "@/lib/safe-path";
 import { useSingleFlight } from "@/lib/single-flight";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
-import { type FieldMsg, soleFieldError } from "@/lib/field-error";
+import { type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 
@@ -25,7 +25,7 @@ function Onboarding() {
   const [username, setUsername] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<FieldMsg | null>(null);
+  const [error, setError] = useState<KeyedFieldMsg | null>(null);
   const [step, setStep] = useState(1);
   const [openingDemo, setOpeningDemo] = useState(false);
   /**
@@ -40,7 +40,7 @@ function Onboarding() {
    * did reach the box it did not belong to, and this is the shape that got it
    * there. One slot, one thing it is about.
    */
-  const [demoError, setDemoError] = useState<FieldMsg | null>(null);
+  const [demoError, setDemoError] = useState<KeyedFieldMsg | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -93,7 +93,7 @@ function Onboarding() {
     // "brandon" would have failed and then collided on the unique index.
     // `checkUsername` hands back what it validated so the two can't drift again.
     const { name, error: rule } = checkUsername(username);
-    if (rule) { setError({ type: "error", text: t(`onboarding.${rule}`), invalid: "onboarding-username" }); return; }
+    if (rule) { setError({ type: "error", key: `onboarding.${rule}`, invalid: "onboarding-username" }); return; }
 
     setSaving(true);
     setError(null);
@@ -132,7 +132,7 @@ function Onboarding() {
         // beats sending them into the app with no username at all.
         setError({
           type: "error",
-          text: t(checkError ? "onboarding.saveFailed" : "onboarding.usernameTaken"),
+          key: checkError ? "onboarding.saveFailed" : "onboarding.usernameTaken",
           // Only "taken" is a verdict on the name. A check that couldn't
           // run says nothing about it, so it doesn't mark the box.
           invalid: checkError ? undefined : "onboarding-username",
@@ -150,7 +150,7 @@ function Onboarding() {
         // Someone claimed the name between the check and the write.
         setError({
           type: "error",
-          text: t(saveError.code === DUPLICATE_KEY ? "onboarding.usernameTaken" : "onboarding.saveFailed"),
+          key: saveError.code === DUPLICATE_KEY ? "onboarding.usernameTaken" : "onboarding.saveFailed",
           invalid: saveError.code === DUPLICATE_KEY ? "onboarding-username" : undefined,
         });
         return;
@@ -167,7 +167,7 @@ function Onboarding() {
       // them used to leave `saving` true, and the button is disabled while it
       // is: the screen stopped working and said nothing.
       console.error("[onboarding] username save failed:", e);
-      setError({ type: "error", text: t("onboarding.saveFailed") });
+      setError({ type: "error", key: "onboarding.saveFailed" });
     } finally {
       setSaving(false);
     }
@@ -200,7 +200,7 @@ function Onboarding() {
         .select("id")
         .single();
       if (insErr || !data) {
-        setDemoError({ type: "error", text: t("onboarding.demoFailed") });
+        setDemoError({ type: "error", key: "onboarding.demoFailed" });
         return;
       }
       router.push(`/pack/${data.id}`);
@@ -209,7 +209,7 @@ function Onboarding() {
       // the only thing to press on the last screen of signup, so the account
       // was finished before it started.
       console.error("[onboarding] demo pack insert failed:", e);
-      setDemoError({ type: "error", text: t("onboarding.demoFailed") });
+      setDemoError({ type: "error", key: "onboarding.demoFailed" });
     } finally {
       // Cleared even on the path that navigates away: the push is a promise
       // this doesn't wait on, and the screen is still here until it lands.
@@ -309,7 +309,7 @@ function Onboarding() {
             {openingDemo ? t("onboarding.openingSample") : t("onboarding.studyReadyMade")}
           </button>
           {demoError && (
-            <p role="alert" className="mt-3 text-xs" style={{ color: "#F87171" }}>{demoError.text}</p>
+            <p role="alert" className="mt-3 text-xs" style={{ color: "#F87171" }}>{t(demoError.key, demoError.vars)}</p>
           )}
           <p className="mt-3 text-xs" style={{ color: S.muted }}>
             {t("onboarding.noNotesHint")}
@@ -369,7 +369,7 @@ function Onboarding() {
           {error && (
             <p id="onboarding-username-msg" role="alert" className="mb-4 rounded-xl px-4 py-3 text-sm"
               style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
-              {error.text}
+              {t(error.key, error.vars)}
             </p>
           )}
 

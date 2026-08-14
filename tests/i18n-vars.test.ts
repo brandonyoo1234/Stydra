@@ -17,6 +17,13 @@
  * every place in app/, components/ and lib/ where a sentence is named, whether
  * the line naming it hands over everything that sentence is going to reach for.
  *
+ * "Named" and "printed" are not always the same line. A screen that puts a
+ * `{ key, vars }` away in state and renders it later is choosing the sentence
+ * in one place and translating it in another, and the translating end —
+ * `t(msg.key, msg.vars)` — names nothing this file can check. So the literal is
+ * read where it is written, which is the only place the key and its values
+ * appear together anyway.
+ *
  * English only, and that is not a gap: the parity test has already made every
  * locale's copy of a key carry exactly the holes en's does, so a call judged
  * against en is judged against all ten.
@@ -39,7 +46,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import en from "../lib/i18n/dictionaries/en";
-import { closeParen, skipString, sources, src } from "./source-scan";
+import { block, closeParen, skipString, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 type Nested = { [k: string]: string | Nested };
@@ -129,7 +136,85 @@ type Call = {
   vars: string[] | null;
   /** Holes the screen splits the sentence on instead of filling. */
   split: string[];
+  /** Named here, printed later — a `{ key, vars }` put away in state. */
+  held: boolean;
 };
+
+/**
+ * The source of one top-level field of an object literal, or undefined.
+ *
+ * `{ type: "error", key: "settings.usernameTaken", invalid: "settings-username" }`
+ * asked for `key` gives back `"settings.usernameTaken"`, quotes included, and
+ * asked for `vars` gives back nothing. Top-level only, for the same reason
+ * `fields` is: the `vars: { email }` of one message must not be read as the
+ * `email` of the message it is nested in.
+ */
+function topField(literal: string, name: string): string | undefined {
+  let depth = 0;
+  const at = new RegExp(`^${name}\\s*:\\s*`);
+  for (let i = 0; i < literal.length; i++) {
+    const c = literal[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(literal, i); continue; }
+    if ("([{".includes(c)) { depth++; continue; }
+    if (")]}".includes(c)) { depth--; continue; }
+    if (depth !== 1 || /[\w$]/.test(literal[i - 1] ?? "")) continue;
+    const m = at.exec(literal.slice(i));
+    if (!m) continue;
+    const rest = literal.slice(i + m[0].length);
+    const cut = topComma(rest);
+    return (cut < 0 ? rest.replace(/\}\s*$/, "") : rest.slice(0, cut)).trim();
+  }
+  return undefined;
+}
+
+/**
+ * Sentences named in one place and printed in another.
+ *
+ * A screen that stores `{ type: "error", key, vars }` and renders it later with
+ * `t(msg.key, msg.vars)` is filling the sentence at the line that chose it, not
+ * at the line that prints it — the print reads as a computed key, and the walk
+ * above would let the whole shape past without ever asking what fills it. The
+ * check belongs where the two are written together, which is here.
+ *
+ * Found by the field rather than by the type holding it, so a screen that
+ * invents its own `{ key, vars }` holder is read on the day it is written.
+ * `key:` in the app is always an i18n key or a React list identity, and the
+ * second sort has no dot in it — every key in the dictionary is namespaced.
+ *
+ * A key that isn't spelled out counts too, as long as it is stored with
+ * something to fill it: `{ key: avatarProblemKey(problem, ns), vars: { mb } }`
+ * is the stored form of a call this file has always had to take on trust, and
+ * the last test below is the one that reads them. Without that, putting those
+ * two refusals into state would have taken `{mb}` out of this file's sight
+ * entirely — and quietly, since every test here would still have passed.
+ */
+function held(file: string, code: string): Call[] {
+  const out: Call[] = [];
+  const opens: number[] = [];
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(code, i); continue; }
+    if (c === "{") { opens.push(i); continue; }
+    if (c === "}") { opens.pop(); continue; }
+    if (c !== "k" || /[\w$.]/.test(code[i - 1] ?? "")) continue;
+    if (!/^key\s*:/.test(code.slice(i))) continue;
+    const open = opens[opens.length - 1];
+    if (open === undefined) continue;
+    const literal = block(code, open);
+    const keyExpr = topField(literal, "key") ?? "";
+    const varsExpr = topField(literal, "vars");
+    const keys = [...keyExpr.matchAll(/(["'])((?:[^\\]|\\.)*?)\1/g)]
+      .map((lit) => lit[2])
+      .filter((k) => /^[a-z][\w.]*\.[\w.]+$/i.test(k));
+    if (keys.length) out.push({ file, keys, vars: fields(varsExpr ?? ""), split: [], held: true });
+    // A key this file cannot read, put away with what fills it. `key:` on its
+    // own is a React list identity as often as a sentence, so it takes the
+    // `vars` beside it to be worth reading — and with one there, this is the
+    // stored twin of `t(someKey(x), { … })` and is read the same way.
+    else if (varsExpr !== undefined) out.push({ file, keys: [], vars: fields(varsExpr), split: [], held: true });
+  }
+  return out;
+}
 
 /**
  * Every call that prints a sentence, in the app's two dialects.
@@ -176,8 +261,10 @@ function calls(): Call[] {
         keys,
         vars: fields(cut < 0 ? "" : inner.slice(cut + 1)),
         split: after ? [...after[1].matchAll(/\\\{(\w+)\\\}/g)].map((h) => h[1]) : [],
+        held: false,
       });
     }
+    out.push(...held(file, code));
   }
   return out;
 }
@@ -203,6 +290,11 @@ test("there are call sites to read, in every dialect", () => {
   assert.ok(NAMED.length > 1000, `only ${NAMED.length} sentences named`);
   assert.ok(CALLS.some((c) => c.file === "app/voice-tutor/page.tsx"), "tRef.current() unread");
   assert.ok(NAMED.some((c) => c.keys.some((k) => k.startsWith("email."))), "the email namespace unread");
+  // And the sentences named where they are chosen rather than where they are
+  // printed. These read as computed keys at the render — `t(msg.key, msg.vars)`
+  // says nothing about either — so if the walk over the literals stops finding
+  // them, they leave this file's sight without failing anything.
+  assert.ok(CALLS.filter((c) => c.held).length > 10, "sentences put away in state unread");
   // And the two halves of what a call is judged against. A walk over `en` that
   // stopped finding holes, or stopped recognising a plural node, would leave
   // the tests below asserting nothing about anything.

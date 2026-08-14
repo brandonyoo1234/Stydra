@@ -25,7 +25,7 @@ import { AVATAR_ACCEPT } from "@/lib/avatar-store";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { useSingleFlight } from "@/lib/single-flight";
-import { type FieldMsg, soleFieldError } from "@/lib/field-error";
+import { type KeyedMsg, type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 export default function ProfilePage() {
@@ -37,9 +37,9 @@ export default function ProfilePage() {
   const [editingUsername, setEditingUsername] = useState(false);
   // The avatar's message. It used to be the username's as well, so a photo
   // that was too big complained in the sentence directly above the name box.
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<KeyedMsg | null>(null);
   const [newUsername, setNewUsername] = useState("");
-  const [usernameMsg, setUsernameMsg] = useState<FieldMsg | null>(null);
+  const [usernameMsg, setUsernameMsg] = useState<KeyedFieldMsg | null>(null);
   const [packs, setPacks] = useState(0);
   const [totalCards, setTotalCards] = useState(0);
   const [xp, setXp] = useState(0);
@@ -267,7 +267,7 @@ export default function ProfilePage() {
   async function runSaveUsername() {
     if (!userId) return;
     const { name, error: rule } = checkUsername(newUsername);
-    if (rule) { setUsernameMsg({ type: "error", text: t(`profile.${rule}`), invalid: "profile-username" }); return; }
+    if (rule) { setUsernameMsg({ type: "error", key: `profile.${rule}`, invalid: "profile-username" }); return; }
 
     setSaving(true);
     setUsernameMsg(null);
@@ -280,7 +280,7 @@ export default function ProfilePage() {
         // that's taken either, so it doesn't get to call the value wrong.
         setUsernameMsg({
           type: "error",
-          text: t(checkError ? "profile.usernameFailed" : "profile.usernameTaken"),
+          key: checkError ? "profile.usernameFailed" : "profile.usernameTaken",
           invalid: checkError ? undefined : "profile-username",
         });
         return;
@@ -294,7 +294,7 @@ export default function ProfilePage() {
         // Losing the race to the same name is "taken", not a mystery failure.
         setUsernameMsg({
           type: "error",
-          text: t(error.code === DUPLICATE_KEY ? "profile.usernameTaken" : "profile.usernameFailed"),
+          key: error.code === DUPLICATE_KEY ? "profile.usernameTaken" : "profile.usernameFailed",
           invalid: error.code === DUPLICATE_KEY ? "profile-username" : undefined,
         });
         return;
@@ -302,7 +302,7 @@ export default function ProfilePage() {
       setUsername(name);
       setEditingUsername(false);
     } catch {
-      setUsernameMsg({ type: "error", text: t("profile.usernameFailed") });
+      setUsernameMsg({ type: "error", key: "profile.usernameFailed" });
     } finally {
       // Without this the Save button stays disabled until a reload.
       setSaving(false);
@@ -321,7 +321,7 @@ export default function ProfilePage() {
     // own copy of the upload and would otherwise have kept its own holes.
     const ready = await prepareAvatar(file, userId);
     if (!ready.ok) {
-      setSaveError(t(avatarProblemKey(ready.problem, "profile"), { mb: MAX_AVATAR_MB }));
+      setSaveError({ key: avatarProblemKey(ready.problem, "profile"), vars: { mb: MAX_AVATAR_MB } });
       return;
     }
     const { body, path, contentType } = ready;
@@ -334,7 +334,7 @@ export default function ProfilePage() {
         .upload(path, body, { upsert: true, contentType });
       if (uploadError) {
         console.error("[profile] avatar upload failed:", uploadError);
-        setSaveError(t("profile.avatarFailed"));
+        setSaveError({ key: "profile.avatarFailed" });
         return;
       }
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
@@ -343,12 +343,12 @@ export default function ProfilePage() {
       const { error } = await saveProfile(supabase, userId, { avatar_url: url });
       if (error) {
         console.error("[profile] avatar not saved to profile:", error);
-        setSaveError(t("profile.avatarFailed"));
+        setSaveError({ key: "profile.avatarFailed" });
         return;
       }
       setAvatarUrl(url);
     } catch {
-      setSaveError(t("profile.avatarFailed"));
+      setSaveError({ key: "profile.avatarFailed" });
     }
   }
 
@@ -412,7 +412,7 @@ export default function ProfilePage() {
                 style={{ color: S.muted }}>{t("profile.clickToChangePhoto")}</label>
 
               {saveError && (
-                <p role="alert" className="mb-3 text-xs" style={{ color: "#F87171" }}>{saveError}</p>
+                <p role="alert" className="mb-3 text-xs" style={{ color: "#F87171" }}>{t(saveError.key, saveError.vars)}</p>
               )}
 
               {editingUsername ? (
@@ -445,7 +445,7 @@ export default function ProfilePage() {
                 {usernameMsg && (
                   <p id="profile-username-msg" role="alert"
                     className="mt-2 text-xs" style={{ color: "#F87171" }}>
-                    {usernameMsg.text}
+                    {t(usernameMsg.key, usernameMsg.vars)}
                   </p>
                 )}
                 </>

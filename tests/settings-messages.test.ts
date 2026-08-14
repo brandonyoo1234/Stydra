@@ -19,7 +19,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { AUTH_CODE_KEYS, authErrorMessage } from "../lib/auth-errors";
+import { AUTH_CODE_KEYS, authErrorKey } from "../lib/auth-errors";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
 import es from "../lib/i18n/dictionaries/es";
@@ -66,7 +66,7 @@ test("no screen puts an upstream error message on the page", () => {
 test("the settings forms translate their failures", () => {
   // Three forms, one helper. Without this, a fourth form added later reaches
   // for `error.message` again because that is what the SDK hands it.
-  const calls = settings.match(/authErrorMessage\(/g) ?? [];
+  const calls = settings.match(/authErrorKey\(/g) ?? [];
   assert.ok(calls.length >= 4, `email, password, reset and the sign-in check — found ${calls.length}`);
 });
 
@@ -89,7 +89,7 @@ test("the codes that check can produce all say something different", () => {
     return value as string;
   };
   const codes = ["invalid_credentials", "over_request_rate_limit", "user_banned", "request_timeout"];
-  const shown = codes.map((c) => authErrorMessage(Object.assign(new Error("upstream"), { code: c }), t));
+  const shown = codes.map((c) => t(authErrorKey(Object.assign(new Error("upstream"), { code: c }))));
   assert.equal(new Set(shown).size, codes.length, shown.join(" / "));
   // And none of them is the shrug, which would put us back where we started.
   for (const s of shown) assert.notEqual(s, en.auth.genericError);
@@ -109,7 +109,11 @@ test("a reminder setting that didn't save says so instead of springing back", ()
   const toggle = settings.slice(settings.indexOf("async function toggleReminders"));
   const body = toggle.slice(0, toggle.indexOf("\n  }"));
   assert.match(body, /setRemindersEnabled\(!next\)/, "it must still revert");
-  assert.match(body, /setRemindersMsg\(t\("settings\.remindersFailed"\)\)/, "and say why");
+  // The key rather than the sentence: the switch and the language menu are on
+  // the same screen, so a sentence stored here is one a student can watch stop
+  // matching the page around it. tests/frozen-sentence.test.ts holds that rule;
+  // what this line still cares about is that the revert says something at all.
+  assert.match(body, /setRemindersMsg\(\{ key: "settings\.remindersFailed" \}\)/, "and say why");
 });
 
 test("every language has the sentence, and it isn't a placeholder", () => {
