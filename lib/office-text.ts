@@ -172,6 +172,64 @@ function xmlToText(xml: string, paragraphTag: string): string {
     .trim();
 }
 
+/**
+ * Where a relationship's `Target` points, as a path into the archive.
+ *
+ * A Target is resolved against the folder the *declaring* part lives in, so a
+ * slide's notes are written `../notesSlides/notesSlide7.xml` and a package can
+ * also write it rooted, as `/ppt/notesSlides/notesSlide7.xml`. Both are ordinary
+ * OOXML; neither is a string that can be compared to a ZIP entry name until the
+ * `..` segments have been walked.
+ */
+function resolvePart(fromPart: string, target: string): string {
+  if (target.startsWith("/")) return target.slice(1);
+  const segs = fromPart.split("/").slice(0, -1);
+  for (const seg of target.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") segs.pop();
+    else segs.push(seg);
+  }
+  return segs.join("/");
+}
+
+const NOTES_REL = "/notesSlide";
+
+/**
+ * The notes part belonging to a slide — the one the slide itself points at.
+ *
+ * This used to be `notesSlide${n}.xml` for `slide${n}.xml`, and that convention
+ * is not one PowerPoint keeps. Notes parts are numbered in the order they are
+ * *created*, slides in the order they are added, and the two diverge the moment
+ * a deck has notes on some slides and not others: type notes on slide 8 first
+ * and they are written to `notesSlide1.xml`. The mapping is carried in
+ * `ppt/slides/_rels/slideN.xml.rels`, which is the only place it exists.
+ *
+ * What the guess cost is not a missing note. It is a note printed under the
+ * wrong heading: "Slide 3 … Notes: <the lecturer's explanation of slide 8>",
+ * handed to the model as the explanation of slide 3, and turned into flashcards
+ * that attach a real sentence from the lecture to the wrong material. A student
+ * revising from those cards has no way to see it — every word is genuinely from
+ * their deck — and the slides that owned those notes came out bare.
+ *
+ * No relationship means no notes. A slide part always has a rels part (it has
+ * to name its layout), so "the rels don't mention a notesSlide" is the package
+ * saying this slide has none, and is worth more than a filename that happens to
+ * match.
+ */
+function notesPartFor(zip: Map<string, () => Buffer>, slideName: string): string | null {
+  const rels = zip.get(slideName.replace(/([^/]+)$/, "_rels/$1.rels"));
+  if (!rels) return null;
+  for (const [tag] of rels().toString("utf8").matchAll(/<Relationship\b[^>]*>/g)) {
+    const type = /\bType="([^"]*)"/.exec(tag)?.[1];
+    const target = /\bTarget="([^"]*)"/.exec(tag)?.[1];
+    if (!type || !target || !type.endsWith(NOTES_REL)) continue;
+    // An external target is a URL, not a part in this archive.
+    if (/\bTargetMode="External"/.test(tag)) continue;
+    return resolvePart(slideName, decodeEntities(target));
+  }
+  return null;
+}
+
 export function extractDocx(buf: Buffer): string {
   const zip = readZip(buf);
   const doc = zip.get("word/document.xml");
@@ -199,9 +257,11 @@ export function extractPptx(buf: Buffer): string {
     // generated cards on.
     out.push(`Slide ${i + 1}\n${text}`);
 
-    // Speaker notes are often where the actual explanation lives.
-    const notesName = `ppt/notesSlides/notesSlide${name.match(/(\d+)\.xml$/)?.[1]}.xml`;
-    const notes = zip.get(notesName);
+    // Speaker notes are often where the actual explanation lives — so which
+    // slide they belong to is read from the slide's own relationships rather
+    // than guessed from the file number. See `notesPartFor`.
+    const notesName = notesPartFor(zip, name);
+    const notes = notesName ? zip.get(notesName) : undefined;
     if (notes) {
       const notesText = xmlToText(notes().toString("utf8"), "a:p")
         // Strip the slide-number placeholder PowerPoint drops into notes.

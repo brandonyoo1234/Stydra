@@ -165,6 +165,279 @@ test("slides come out in slide order, not string order", () => {
   assert.ok(!text.includes("Master title style"), "layout boilerplate should be skipped");
 });
 
+/**
+ * Whose notes are these?
+ *
+ * Speaker notes are the half of a deck that explains it — the slide says
+ * "Krebs cycle", the notes say what happens in it — so they are the part a
+ * generated card is most likely to be built out of. Which slide a notes part
+ * belongs to is written down in exactly one place, `ppt/slides/_rels/
+ * slideN.xml.rels`, and it was being guessed from the filename instead:
+ * `notesSlide3.xml` for `slide3.xml`.
+ *
+ * PowerPoint does not number them that way. Slides are numbered in the order
+ * they are added and notes parts in the order notes are first typed, so the two
+ * only line up in a deck where every slide has notes and they were written
+ * front to back. Type notes on slide 3 first and they are `notesSlide1.xml`.
+ *
+ * The guess is therefore not a missing note but a misfiled one: a real sentence
+ * from the lecture, printed under a heading it does not belong to, handed to
+ * the model as the explanation of the wrong slide. Nothing downstream can catch
+ * it — every word came out of the student's own deck — and the slides that
+ * owned those notes are left bare.
+ *
+ * The rule, then, is about the relationship and never about the number:
+ *
+ *   the Notes printed under slide N are the text of the part slide N's own
+ *   rels name, resolved as a path; a slide whose rels name no notesSlide gets
+ *   no Notes line; a notes part no slide names is not read at all.
+ *
+ * So this is checked over a generated corpus of decks rather than a deck
+ * someone wrote out by hand — varying how many slides there are, which of them
+ * were given notes, what order the notes were typed in, which of the spellings
+ * OOXML allows the Target uses, and where in the rels file the notesSlide sits.
+ *
+ * The corpus is also asked to prove it can see the defect at all. Each deck is
+ * scored a second time against a re-implementation of the filename guess, and
+ * the test fails unless the corpus is one where the guess goes visibly wrong —
+ * in all four of the ways it can: a note under the wrong slide, a note under a
+ * slide that has none, a slide robbed of the note it owns, and a deleted
+ * slide's leftovers read back in. A fixture builder that quietly stopped
+ * writing relationships, or a deck whose numbering happened to line up, would
+ * fail those counts instead of passing every assertion below vacuously.
+ */
+const REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
+const OFFICE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+type Rel = { type: string; target: string; external?: boolean };
+
+function relationships(items: Rel[]): Buffer {
+  const rels = items
+    .map(
+      (r, i) =>
+        `<Relationship Id="rId${i + 1}" Type="${OFFICE_REL}/${r.type}" Target="${r.target}"` +
+        `${r.external ? ' TargetMode="External"' : ""}/>`,
+    )
+    .join("");
+  return xml(`<?xml version="1.0"?><Relationships xmlns="${REL_NS}">${rels}</Relationships>`);
+}
+
+/**
+ * Every way a package is allowed to write the same Target.
+ *
+ * Relative to the folder the slide part lives in is what PowerPoint emits;
+ * rooted at the package is legal and other producers use it; a `.` segment is
+ * an ordinary relative reference; and an attribute value is XML text, so any
+ * character in it may be written as a character reference.
+ */
+const SPELLINGS: ((part: string) => string)[] = [
+  (part) => `../notesSlides/${part}`,
+  (part) => `/ppt/notesSlides/${part}`,
+  (part) => `../notesSlides/./${part}`,
+  (part) => `../&#110;otesSlides/${part}`,
+];
+
+/** What slide `n` says, and what its notes say. Unique, so a swap is visible. */
+const topic = (n: number) => `Topic of slide ${n}`;
+const explains = (n: number) => `Why topic ${n} matters, in the lecturer's own words.`;
+
+/** Deterministic, so a failure is the same failure on the next run. */
+function rng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 0x1_0000_0000;
+  };
+}
+
+type Deck = {
+  archive: Buffer;
+  /** What must be printed under slide n, by position. */
+  owned: (string | null)[];
+  /** What the filename guess would have printed there instead. */
+  guessed: (string | null)[];
+  /** Notes text no slide owns, which must not appear anywhere at all. */
+  unowned: string[];
+};
+
+function buildDeck(id: number, next: () => number): Deck {
+  const slideCount = 1 + Math.floor(next() * 8);
+
+  // Which slides were given notes, and — separately — the order the notes were
+  // typed in, which is what numbers the parts.
+  const typed: number[] = [];
+  for (let n = 1; n <= slideCount; n++) if (next() < 0.65) typed.push(n);
+  for (let i = typed.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [typed[i], typed[j]] = [typed[j], typed[i]];
+  }
+  const partOfSlide = new Map<number, number>();
+  typed.forEach((slideNo, i) => partOfSlide.set(slideNo, i + 1));
+
+  const entries: Entry[] = [{ name: "[Content_Types].xml", data: xml("<Types/>") }];
+  // Part number to the text in it — which is all the filename guess ever knew.
+  const textOfPart = new Map<number, string>();
+
+  for (let n = 1; n <= slideCount; n++) {
+    entries.push({ name: `ppt/slides/slide${n}.xml`, data: slide([topic(n)]) });
+
+    const rels: Rel[] = [];
+    const part = partOfSlide.get(n);
+    if (part !== undefined) {
+      const file = `notesSlide${part}.xml`;
+      const spell = SPELLINGS[Math.floor(next() * SPELLINGS.length)];
+      rels.push({ type: "notesSlide", target: spell(file) });
+      entries.push({ name: `ppt/notesSlides/${file}`, data: slide([explains(n)]) });
+      textOfPart.set(part, explains(n));
+    }
+    // Every slide names its layout whether or not it has notes — which is why
+    // "this slide has no notesSlide relationship" is an answer and not a gap.
+    // It is not always written first, so the notesSlide is not always the
+    // relationship a reader reaches first either.
+    rels.splice(next() < 0.5 ? 0 : rels.length, 0, {
+      type: "slideLayout",
+      target: "../slideLayouts/slideLayout1.xml",
+    });
+    entries.push({ name: `ppt/slides/_rels/slide${n}.xml.rels`, data: relationships(rels) });
+  }
+
+  // Deleting a slide leaves its notes part behind in the archive, numbered
+  // where the filename guess can still reach it.
+  const unowned: string[] = [];
+  const orphans = Math.floor(next() * 3);
+  for (let k = 1; k <= orphans; k++) {
+    const num = typed.length + k;
+    const text = `Deck ${id}: notes left behind by a slide that was deleted (${num})`;
+    entries.push({ name: `ppt/notesSlides/notesSlide${num}.xml`, data: slide([text]) });
+    textOfPart.set(num, text);
+    unowned.push(text);
+  }
+
+  const owned: (string | null)[] = [];
+  const guessed: (string | null)[] = [];
+  for (let n = 1; n <= slideCount; n++) {
+    owned.push(partOfSlide.has(n) ? explains(n) : null);
+    // The defect, restated: slide N read ppt/notesSlides/notesSlideN.xml.
+    guessed.push(textOfPart.get(n) ?? null);
+  }
+
+  return { archive: zip(entries), owned, guessed, unowned };
+}
+
+/** The extracted text from one slide's heading up to the next slide's. */
+function sectionFor(text: string, position: number): string {
+  const start = text.indexOf(`Slide ${position}\n`);
+  assert.notEqual(start, -1, `slide ${position} is missing from:\n${text}`);
+  const next = text.indexOf(`Slide ${position + 1}\n`, start);
+  return next === -1 ? text.slice(start) : text.slice(start, next);
+}
+
+test("a slide's notes are the ones its relationships name, not the ones its number does", () => {
+  const next = rng(20260814);
+  const decks = Array.from({ length: 64 }, (_, i) => buildDeck(i + 1, next));
+
+  // How the filename guess would have gone wrong on this corpus. If these stop
+  // being reachable the corpus has stopped being able to see the defect, and
+  // every assertion below would be passing for free.
+  let discriminating = 0;
+  let misfiled = 0;
+  let invented = 0;
+  let robbed = 0;
+  let exhumed = 0;
+  let notesOwed = 0;
+  let notesSeen = 0;
+
+  for (const deck of decks) {
+    let wrongSomewhere = false;
+    deck.owned.forEach((owned, i) => {
+      const guessed = deck.guessed[i];
+      if (guessed === owned) return;
+      wrongSomewhere = true;
+      if (owned !== null && guessed !== null) misfiled++;
+      else if (owned === null) invented++;
+      else robbed++;
+      if (guessed !== null && deck.unowned.includes(guessed)) exhumed++;
+    });
+    if (wrongSomewhere) discriminating++;
+  }
+
+  assert.ok(
+    discriminating >= decks.length * 0.75,
+    `only ${discriminating}/${decks.length} decks would catch the filename guess — the corpus has gone blind`,
+  );
+  assert.ok(misfiled > 0, "no deck would hand a slide another slide's notes");
+  assert.ok(invented > 0, "no deck would give notes to a slide that has none");
+  assert.ok(robbed > 0, "no deck would leave a slide that owns notes bare");
+  assert.ok(exhumed > 0, "no deck would read a deleted slide's leftovers back in");
+
+  for (const deck of decks) {
+    const text = extractPptx(deck.archive);
+
+    deck.owned.forEach((owned, i) => {
+      const position = i + 1;
+      const section = sectionFor(text, position);
+      assert.ok(section.includes(topic(position)), `slide ${position} lost its own body: ${section}`);
+
+      const printed = /^Notes: (.+)$/m.exec(section)?.[1] ?? null;
+      assert.equal(printed, owned, `slide ${position} is captioned with the wrong lecturer's note`);
+      if (owned !== null) {
+        notesOwed++;
+        if (printed === owned) notesSeen++;
+      }
+
+      // The other half of the same claim: not only did it get its own, it got
+      // nobody else's. A section carrying two notes would satisfy the check
+      // above on the first match alone.
+      deck.owned.forEach((_, j) => {
+        if (j === i) return;
+        assert.ok(
+          !section.includes(explains(j + 1)),
+          `slide ${position} carries slide ${j + 1}'s notes:\n${section}`,
+        );
+      });
+    });
+
+    // Nothing owns a deleted slide's notes, so nothing should be told them.
+    for (const stray of deck.unowned) {
+      assert.ok(!text.includes(stray), `an orphaned notes part was read in:\n${text}`);
+    }
+  }
+
+  // And the scanner above can see a Notes line when there is one to see: if the
+  // extraction stopped emitting them, or the regex stopped matching them, this
+  // is the assertion that says so rather than a corpus of silent nulls.
+  assert.ok(notesOwed > 0, "the corpus contains no notes at all");
+  assert.equal(notesSeen, notesOwed, "a note that was owned was never read back");
+});
+
+/**
+ * `TargetMode="External"` changes what the same string means.
+ *
+ * An external Target is a URI resolved against wherever the .pptx itself sits,
+ * not a name inside the archive — so a deck can legally point at
+ * `../notesSlides/notesSlide1.xml` on the lecturer's disk while an unrelated
+ * part of the same name sits in the package. Reading the part would put words
+ * in front of a student that their deck does not say on that slide, or on any.
+ */
+test("an external notes target names a file outside the package, not a part inside it", () => {
+  const entries: Entry[] = [
+    { name: "[Content_Types].xml", data: xml("<Types/>") },
+    { name: "ppt/slides/slide1.xml", data: slide(["Mitosis"]) },
+    {
+      name: "ppt/slides/_rels/slide1.xml.rels",
+      data: relationships([
+        { type: "slideLayout", target: "../slideLayouts/slideLayout1.xml" },
+        { type: "notesSlide", target: "../notesSlides/notesSlide1.xml", external: true },
+      ]),
+    },
+    { name: "ppt/notesSlides/notesSlide1.xml", data: slide(["Notes that belong to some other deck"]) },
+  ];
+
+  const text = extractPptx(zip(entries));
+  assert.ok(text.includes("Mitosis"), `the slide itself is missing: ${text}`);
+  assert.ok(!text.includes("some other deck"), `an external target was read as a part: ${text}`);
+});
+
 test("a zip bomb is refused instead of inflated", () => {
   // 512 MB of zeros in an archive of a few hundred KB.
   const bomb = zip([
