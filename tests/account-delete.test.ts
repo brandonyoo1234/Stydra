@@ -16,13 +16,18 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
+  ANONYMISED,
+  anonymiseKept,
   isCleanedUp,
   KEPT_TABLES,
   OTHERWISE_SCOPED,
   USER_SCOPED_TABLES,
 } from "../lib/account-delete";
+import { fakeWriteClient } from "./fake-write-client";
 import { EXPORT_TABLES } from "../lib/account-export";
 import {
   AVATAR_TYPES,
@@ -192,6 +197,257 @@ test("the table scan reads code, not prose", () => {
     ["c.ts", 'await admin.storage.from("photos").remove(["x"]);'],
   ];
   assert.deepEqual([...tablesNamed(hand).keys()], ["widgets"]);
+});
+
+// ── the rows that are kept, and must stop naming anybody ────────────────────
+
+const DB = join(import.meta.dirname, "..", "db");
+
+/**
+ * The column definitions of `create table [if not exists] <table> (…)` as `db/`
+ * declares it, one entry per column, definition and all.
+ *
+ * Read from the SQL rather than listed here, because a list here would be the
+ * second copy of the schema and the column that gets added next month goes into
+ * the first one. That is the whole failure this section is about: `feedback`
+ * grew an `email` column beside the `user_id` the foreign key nulls, and the
+ * repo's own account of the table went on saying a deletion anonymises it.
+ */
+function columnsOf(table: string): { name: string; definition: string }[] {
+  const declaration = new RegExp(`create\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?${table}\\s*\\(`, "i");
+  for (const file of readdirSync(DB).filter((f) => f.endsWith(".sql"))) {
+    // Comments out first, and before anything counts a bracket or a comma.
+    // These files explain themselves at length in prose that contains both, so
+    // a walker reading them as SQL splits a column list into English words.
+    const sql = readFileSync(join(DB, file), "utf8").replace(/--[^\n]*/g, "");
+    const opened = declaration.exec(sql);
+    if (!opened) continue;
+
+    // Walk to the matching paren: a column can carry its own parens
+    // (`references auth.users (id)`, `numeric(10, 2)`), so the first `)` is the
+    // wrong end and splitting on it silently truncates the column list.
+    const from = opened.index + opened[0].length;
+    let depth = 1;
+    let at = from;
+    for (; at < sql.length && depth > 0; at++) {
+      if (sql[at] === "(") depth++;
+      else if (sql[at] === ")") depth--;
+    }
+
+    const parts: string[] = [];
+    let current = "";
+    depth = 0;
+    for (const ch of sql.slice(from, at - 1)) {
+      if (ch === "(") depth++;
+      else if (ch === ")") depth--;
+      if (ch === "," && depth === 0) {
+        parts.push(current);
+        current = "";
+      } else current += ch;
+    }
+    parts.push(current);
+
+    return parts
+      .map((part) => part.replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .map((definition) => ({ name: definition.split(" ")[0], definition }));
+  }
+  return [];
+}
+
+/**
+ * Does this column name a person?
+ *
+ * A name test and not a type test, because every one of these is `text` or
+ * `uuid` and the type says nothing. It is deliberately generous: the cost of a
+ * false positive is one line in ANONYMISED or one word in a comment, and the
+ * cost of a false negative is somebody's address sitting in a table they were
+ * told they had left.
+ */
+const NAMES_A_PERSON = /(^|_)(email|mail|name|username|phone|ip|address|handle|contact|author)($|_)/i;
+
+test("a kept row keeps no column that names the account it belonged to", () => {
+  // The rule, and the one it caught. db/feedback.sql rests the entire decision
+  // on `on delete set null` — "deleting an account should anonymise a bug
+  // report, not destroy it" — and that foreign key clears exactly one column.
+  // `email` sits beside it holding the address the student was signed in with,
+  // on a row app/settings/page.tsx writes from the leaving-reason box seconds
+  // before it asks this route to delete them.
+  //
+  // Derived from the schema, so a column added to a kept table fails here
+  // rather than quietly outliving the next account.
+  const uncleared: string[] = [];
+
+  for (const table of Object.keys(KEPT_TABLES)) {
+    const columns = columnsOf(table);
+    assert.ok(columns.length > 0, `db/ no longer declares ${table} — the schema scan found nothing to check`);
+
+    // Only a table an account can be found in. `anon_try_usage` has no user id
+    // in it at all, which is exactly what its KEPT_TABLES entry says, and there
+    // is no filter that could reach one visitor's rows to clear them.
+    const owner = columns.find((c) => /references\s+auth\.users/i.test(c.definition));
+    if (!owner) {
+      assert.equal(
+        table in ANONYMISED, false,
+        `${table} has no link to an account, so ANONYMISED can't aim a statement at one`,
+      );
+      continue;
+    }
+
+    const entry = ANONYMISED[table];
+    assert.ok(entry, `${table} keeps rows that name an account and nothing clears them`);
+    assert.equal(entry.by, owner.name, `${table}: ANONYMISED finds its rows by a column db/ doesn't declare`);
+    // The owning column is the one exception, and only because the database
+    // clears it. A cascade would delete the row instead, and a plain reference
+    // would leave it pointing at nobody-in-particular forever.
+    assert.match(
+      owner.definition, /on\s+delete\s+set\s+null/i,
+      `${table}.${owner.name} is not nulled by the schema, so keeping the row keeps the account id`,
+    );
+
+    for (const column of columns) {
+      if (column.name === owner.name || !NAMES_A_PERSON.test(column.name)) continue;
+      if (entry.clear.includes(column.name)) continue;
+      uncleared.push(`${table}.${column.name}`);
+    }
+  }
+
+  assert.deepEqual(
+    uncleared, [],
+    "these survive a deletion still naming the person — add them to ANONYMISED's `clear`",
+  );
+});
+
+test("every table ANONYMISED touches is one the deletion keeps and the app has", () => {
+  // The other direction. An entry for a table that is deleted anyway is an
+  // UPDATE issued on every single deletion against rows about to stop existing,
+  // and an entry for a table nobody has is the `podcast_usage` failure again:
+  // a statement that fails every time, in the one log that records real ones.
+  const named = tablesNamed();
+  for (const table of Object.keys(ANONYMISED)) {
+    assert.ok(table in KEPT_TABLES, `${table} is anonymised but also deleted — the update is a statement about nothing`);
+    assert.ok(named.has(table), `the app never names ${table}`);
+    assert.ok(ANONYMISED[table].clear.length > 0, `${table} is listed with nothing to clear`);
+  }
+});
+
+test("the naming test can say yes and no", () => {
+  // Without this, a pattern that matched nothing would report every kept table
+  // clean and the guard above would pass on the defect it was written for.
+  assert.ok(NAMES_A_PERSON.test("email"));
+  assert.ok(NAMES_A_PERSON.test("ip_hash"));
+  assert.ok(NAMES_A_PERSON.test("full_name"));
+  assert.ok(NAMES_A_PERSON.test("contact"));
+  assert.ok(NAMES_A_PERSON.test("author_handle"));
+  assert.equal(NAMES_A_PERSON.test("message"), false);
+  assert.equal(NAMES_A_PERSON.test("created_at"), false);
+  // And it says no to the whole word, not to a substring of one: a pattern that
+  // matched anywhere would flag `id` in every primary key and `type` in this
+  // very table, and a list that flags everything gets read as noise and turned
+  // off — which is the same blindness as a pattern that flags nothing.
+  assert.equal(NAMES_A_PERSON.test("id"), false);
+  assert.equal(NAMES_A_PERSON.test("type"), false);
+  // And the parser is reading real columns, not an empty list that agrees with
+  // everything.
+  assert.deepEqual(
+    columnsOf("feedback").map((c) => c.name),
+    ["id", "user_id", "email", "type", "message", "created_at"],
+  );
+});
+
+test("the deletion blanks each named column, on the rows that are still that account's", async () => {
+  const { client, calls } = fakeWriteClient([]);
+  assert.deepEqual(await anonymiseKept(client, UID), []);
+
+  assert.deepEqual(calls.map((c) => c.table), Object.keys(ANONYMISED));
+  for (const call of calls) {
+    const { by, clear } = ANONYMISED[call.table];
+    assert.equal(call.op, "update", `${call.table} is deleted, not anonymised — the report was meant to survive`);
+    assert.deepEqual(call.filters, [[by, UID]], `${call.table} is not aimed at this account alone`);
+    assert.deepEqual(
+      call.payload, Object.fromEntries(clear.map((c) => [c, null] as const)),
+      `${call.table}: the columns written aren't the ones ANONYMISED names, or aren't nulled`,
+    );
+  }
+});
+
+test("every table in the plan gets its own statement, and every column in it is nulled", async () => {
+  // The rule rather than today's single entry. ANONYMISED holds one table with
+  // one column in it, so a loop that blanked the first column of the first
+  // table and stopped would pass the test above unchanged — and the guard meant
+  // to catch the second `feedback` column, or the second kept table, would have
+  // been blind from the day it was written. The plan is a parameter so this can
+  // ask for two of each.
+  const plan = {
+    letters: { by: "author_id", clear: ["email", "author_name"] },
+    parcels: { by: "sender_id", clear: ["address", "phone"] },
+  } as const;
+  const { client, calls } = fakeWriteClient([]);
+  assert.deepEqual(await anonymiseKept(client, UID, plan), []);
+
+  assert.deepEqual(calls.map((c) => c.table), ["letters", "parcels"], "a table in the plan went untouched");
+  for (const call of calls) {
+    const { by, clear } = plan[call.table as keyof typeof plan];
+    assert.equal(call.op, "update", `${call.table} is deleted, not anonymised — the row was meant to survive`);
+    assert.deepEqual(call.filters, [[by, UID]], `${call.table} is not aimed at this account alone`);
+    assert.deepEqual(
+      call.payload, Object.fromEntries(clear.map((c) => [c, null] as const)),
+      `${call.table}: a column the plan names went unwritten, or was written with something other than null`,
+    );
+  }
+});
+
+test("one table refusing is one table named, not all of them and not none", async () => {
+  // Best-effort per table, and the report has to be per table too. Reporting
+  // every table on one failure sends somebody looking at a row that is fine;
+  // reporting none is the address left in a table nobody knows to look at.
+  const plan = {
+    letters: { by: "author_id", clear: ["email"] },
+    parcels: { by: "sender_id", clear: ["address"] },
+  } as const;
+  const { client } = fakeWriteClient([{ error: null }, { error: { message: "no" } }]);
+  assert.deepEqual(await anonymiseKept(client, UID, plan), ["parcels"]);
+});
+
+test("a blanking that fails is named rather than reported clean", async () => {
+  const { client } = fakeWriteClient(
+    Object.keys(ANONYMISED).map(() => ({ error: { message: "no" } })),
+  );
+  assert.deepEqual(await anonymiseKept(client, UID), Object.keys(ANONYMISED));
+});
+
+test("a blanking that throws is named too", async () => {
+  const client = {
+    from: () => ({ update: () => ({ eq: () => { throw new Error("network"); } }) }),
+  } as unknown as Parameters<typeof anonymiseKept>[0];
+  assert.deepEqual(await anonymiseKept(client, UID), Object.keys(ANONYMISED));
+});
+
+test("the route blanks them while the account is still there to match on", () => {
+  const route = withoutComments(src(ROUTE));
+  const blank = route.indexOf("anonymiseKept(admin, uid)");
+  assert.ok(blank > 0, "the route no longer clears the columns on the rows it keeps");
+
+  // Before `deleteUser`, and that is the whole ordering. The foreign key nulls
+  // `feedback.user_id` on that call, so afterwards there is no filter left that
+  // finds this account's rows and the email beside it stays forever.
+  const gone = route.indexOf("deleteUser(uid)");
+  assert.ok(gone > blank, "the columns are blanked after the account is deleted, when nothing matches any more");
+
+  // Named when it fails, and not a reason to abandon the deletion — the same
+  // bargain every other cleanup step in this route makes.
+  const at = route.indexOf("if (named.length > 0) {");
+  assert.ok(at > 0, "a failed blanking goes unrecorded");
+  assert.match(block(route, route.indexOf("{", at)), /console\.error\(/);
+  // Any return at all between the two, not one at a particular indent. The
+  // realistic way this goes wrong is a `return` added inside the `if` that
+  // reports the failure — which is indented past a top-level one, and which
+  // would leave an account that can still be logged into after the student was
+  // told it was gone. Nothing legitimate returns between these two lines.
+  assert.doesNotMatch(
+    route.slice(blank, gone), /\breturn\b/,
+    "a failed blanking now abandons the deletion",
+  );
 });
 
 // ── the avatar, which is not a row ──────────────────────────────────────────
