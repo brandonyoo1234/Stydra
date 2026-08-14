@@ -311,8 +311,25 @@ export default function DeepDivePage() {
     if (!error) setSavedDives((prev) => prev.filter((d) => d.id !== previous.id));
   }
 
+  /**
+   * A second read, from the top — and the screen goes back to not knowing.
+   *
+   * The Retry under the load-failed message already put `loadingPacks` back;
+   * the PlanUnknown retry did not, and that is the one a failed session read
+   * leads to — a path that lowers the flag on its way out. Pressing it there
+   * landed the library behind a screen that had already committed to "no
+   * subjects yet", with a button to go and make a first pack. One handler for
+   * both, since the one nobody thinks about is the one that forgets; it cannot
+   * live in the effect, where it belongs, because
+   * react-hooks/set-state-in-effect forbids that.
+   */
+  const retry = () => {
+    setLoadingPacks(true);
+    setReloadKey((k) => k + 1);
+  };
+
   if (plan === null) return (
-    <PlanUnknown failed={planFailed} onRetry={() => setReloadKey((k) => k + 1)} loadingText={t("deepdive.loading")} />
+    <PlanUnknown failed={planFailed} onRetry={retry} loadingText={t("deepdive.loading")} />
   );
 
   return (
@@ -346,7 +363,7 @@ export default function DeepDivePage() {
           ) : loadFailed ? (
             <div className="mt-16 text-center">
               <p style={{ color: S.muted }}>{t("deepdive.loadFailed")}</p>
-              <button onClick={() => { setLoadingPacks(true); setReloadKey((k) => k + 1); }}
+              <button onClick={retry}
                 className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                 {t("common.retry")}
