@@ -13,6 +13,17 @@
  * was never asked to be. So: **a new attempt starts with nothing on screen
  * about the last one.**
  *
+ * Which was then checked over `runGenerate` alone, and `runGenerate` is not the
+ * only thing that ends an attempt. "Try other notes", the button under the
+ * pack, empties the screen and asks for new material without clearing a word
+ * about the last run — and `error` can be set with a pack on screen, because a
+ * stream that drops after the third card leaves both. The signup button under
+ * that alert is withheld *while a pack survived*, so dropping the cards is what
+ * makes it appear: press a button meaning "not this one" and be handed a red
+ * line about the attempt you just abandoned with "create a free account to keep
+ * going" underneath it. So the rule is checked over every place the pack is
+ * dropped, not the one that was fixed first.
+ *
  * On /friends, `actionError` held the output of `t(...)` rather than a code, so
  * the sentence was frozen in whatever language was loaded when the button
  * failed. app/language-provider.tsx settles the locale in two stages — the
@@ -29,7 +40,7 @@ import assert from "node:assert/strict";
 
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
-import { src, blockEnd, closeParen } from "./source-scan";
+import { src, blockEnd, closeParen, pastString, skipString } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const TRY = withoutComments(src("app/try/page.tsx"));
@@ -111,18 +122,76 @@ function resetBlock(): string {
   return TRY.slice(from, to);
 }
 
-test("a new pack starts with nothing on screen about the last one", () => {
-  const reset = resetBlock();
+/**
+ * Every place this page throws the pack away, as the statements written
+ * alongside the `setCards([])` that does it.
+ *
+ * `runGenerate`'s reset was the only one this rule was ever checked over, and
+ * it is not the only one there is: the button under the pack does the same
+ * thing — empties the screen, clears the box, asks for other notes — and it is
+ * an *attempt ending* just as much as pressing Generate again is. So the sites
+ * are found rather than named, and a third way to start over is in scope the
+ * day it is written.
+ *
+ * Statements at the site's own level only, nested blocks dropped whole. A
+ * clear inside a branch is a clear that happens sometimes, and the branch above
+ * `runGenerate`'s reset *raises* a notice on purpose and returns — counting its
+ * body would read that as the reset having cleared one.
+ */
+function packThrownAway(): { where: string; statements: string }[] {
+  const out: { where: string; statements: string }[] = [];
+  for (const m of TRY.matchAll(/setCards\(\[\]\)/g)) {
+    // The `{…}` still open where the pack is dropped: the handler's body, or
+    // the function's. Balanced pairs passed on the way are finished values.
+    const opens: number[] = [];
+    for (let i = 0; i < m.index; i++) {
+      const c = TRY[i];
+      if (c === '"' || c === "'" || c === "`") { i = skipString(TRY, i); continue; }
+      if (c === "{") opens.push(i);
+      else if (c === "}") opens.pop();
+    }
+    const open = opens.at(-1);
+    assert.notEqual(open, undefined, "a setCards([]) outside any block — the scan is lost");
+
+    let statements = "";
+    for (let i = open! + 1; i < blockEnd(TRY, open!) - 1; i++) {
+      const c = TRY[i];
+      if (c === '"' || c === "'" || c === "`") {
+        const end = pastString(TRY, i);
+        statements += TRY.slice(i, end);
+        i = end - 1;
+        continue;
+      }
+      if (c === "{") { i = blockEnd(TRY, i) - 1; continue; }
+      statements += c;
+    }
+    out.push({ where: `line ${TRY.slice(0, m.index).split("\n").length}`, statements });
+  }
+  return out;
+}
+
+test("every way of starting over starts with nothing on screen about the last one", () => {
+  const sites = packThrownAway();
+  // Two today — `runGenerate` and the button under the pack. Asserted so a
+  // scan that quietly stops matching the shape it looks for fails rather than
+  // passing by looking at nothing.
+  assert.ok(sites.length >= 2, `only ${sites.length} place(s) drop the pack — the scan stopped finding them`);
+
   // Effect-written notices are excluded because they answer the pack that is
   // on screen rather than an attempt that is over: `carryBlocked` is recomputed
   // from a fresh `savePendingPack` the moment the new pack lands, so clearing
   // it here would only blank a line that is about to be rewritten anyway.
   const carried = noticesShown(TRY).filter((n) => !writtenByEffect(TRY, n.setter));
-  const stale = carried
-    .filter(({ setter }) => !new RegExp(`${setter}\\((?:false|null)\\)`).test(reset))
-    .map(({ name }) => `${name} survives into the next generate`);
+  const stale: string[] = [];
+  for (const { where, statements } of sites) {
+    for (const { name, setter } of carried) {
+      if (!new RegExp(`${setter}\\((?:false|null)\\)`).test(statements)) {
+        stale.push(`${name} survives the pack being dropped at ${where}`);
+      }
+    }
+  }
   assert.deepEqual(stale, [],
-    "the panel remounts with the new pack and this is still on it — a red alert about an attempt the visitor already abandoned");
+    "the cards go and this stays — a red alert about an attempt the visitor already abandoned, and under it the signup button that was withheld only because a pack had survived");
 });
 
 test("the notices on the demo are still being found", () => {

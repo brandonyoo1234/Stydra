@@ -41,6 +41,15 @@ export function hashIp(ip: string): string {
   return createHash("sha256").update(`${salt}:${ip}`).digest("hex");
 }
 
+/**
+ * Is this an answer a cap can be compared against? Only a finite number is —
+ * `null` (no readable Content-Range) and NaN (a total of `*`) are both the
+ * database declining to say, and comparing either one lets everybody through.
+ */
+function counted(count: number | null): count is number {
+  return typeof count === "number" && Number.isFinite(count);
+}
+
 export type DemoClaim =
   | { status: "ok"; attemptId: number | null }
   | { status: "global_limit" }
@@ -84,10 +93,32 @@ export async function claimDemo(
 
     if (ipErr || globalErr) throw ipErr ?? globalErr;
 
+    // A count nobody could read is not a count of zero. supabase-js doesn't
+    // count anything itself — it asks for `Prefer: count=exact` and parses the
+    // total out of the Content-Range header. A response without a readable one
+    // is `{ count: null, error: null }`, and a header whose total is `*` parses
+    // to NaN, which is a `number` and still not an answer. Neither says the
+    // table is empty; both say nobody could see how full it is. Read as zero,
+    // the caps below became "0 >= 200" and "0 >= 3" — false, and false — so
+    // every visitor passed, on the one endpoint in this app that spends money
+    // with no account behind it, for as long as the header stayed unreadable.
+    // That is the fail-open this file exists not to be.
+    //
+    // The rule is the one the comparisons need, not a list of bad values: a cap
+    // can only be enforced against a finite number.
+    //
+    // Thrown rather than returned, because the catch below is where "we can't
+    // meter, so we don't spend" already lives, log and all.
+    if (!counted(ipCount) || !counted(globalCount)) {
+      throw new Error(
+        `anon_try_usage answered without a usable count (ip=${ipCount}, global=${globalCount})`,
+      );
+    }
+
     // Global first: when the whole day's budget is gone it doesn't matter whose
     // IP this is, and the message that says so is the more useful one.
-    if ((globalCount ?? 0) >= GLOBAL_PER_DAY) return { status: "global_limit" };
-    if ((ipCount ?? 0) >= PER_IP_PER_DAY) return { status: "ip_limit" };
+    if (globalCount >= GLOBAL_PER_DAY) return { status: "global_limit" };
+    if (ipCount >= PER_IP_PER_DAY) return { status: "ip_limit" };
 
     // This row is the only thing that moves either counter, and supabase-js
     // returns { error } rather than throwing — an unchecked insert that failed

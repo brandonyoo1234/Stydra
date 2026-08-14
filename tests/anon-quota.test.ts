@@ -35,8 +35,12 @@ async function quiet<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 type Opts = {
-  ipCount?: number;
-  globalCount?: number;
+  // `null` is a real answer from supabase-js and not the same as leaving it
+  // out: the count comes out of the Content-Range header, and a response
+  // without a readable one is `{ count: null, error: null }`. A fake that could
+  // only say a number could only ever ask half the question.
+  ipCount?: number | null;
+  globalCount?: number | null;
   countError?: PostgrestError;
   insert?: { data: { id: unknown }[] | null; error: PostgrestError | null };
   deleteError?: PostgrestError;
@@ -62,12 +66,16 @@ function fakeDb(o: Opts = {}) {
               return chain;
             },
             gte: () => chain,
-            then: (res: (v: { count: number | null; error: PostgrestError | null }) => unknown) =>
-              Promise.resolve(
+            then: (res: (v: { count: number | null; error: PostgrestError | null }) => unknown) => {
+              // `??` would fold an explicit null back into 0 and quietly undo
+              // whatever the caller asked for.
+              const asked = scopedToIp ? o.ipCount : o.globalCount;
+              return Promise.resolve(
                 o.countError
                   ? { count: null, error: o.countError }
-                  : { count: (scopedToIp ? o.ipCount : o.globalCount) ?? 0, error: null },
-              ).then(res),
+                  : { count: asked === undefined ? 0 : asked, error: null },
+              ).then(res);
+            },
           };
           return chain;
         },
@@ -146,6 +154,61 @@ test("a failed count refuses rather than spending", async () => {
   assert.deepEqual(await quiet(() => claimDemo("hash-abc", client)), { status: "unavailable" });
   assert.deepEqual(seen.inserted, []);
 });
+
+/**
+ * A count nobody could read is not a count of nothing.
+ *
+ * supabase-js doesn't do the counting: it sends `Prefer: count=exact` and
+ * parses the total out of the Content-Range header the server sends back. Its
+ * declared answer is `count: number | null`, and every inhabitant of that type
+ * that isn't a finite number is the database declining to say how full the
+ * table is: `null` when no readable header came back (with `error: null`,
+ * because nothing failed), and NaN when the header's total is `*` and
+ * `parseInt` gets nowhere — a `number` by the type system's reckoning and still
+ * not an answer.
+ *
+ * So the rule isn't "reject null". It is: a cap can only hold against a finite
+ * number, and any other answer has to end in a refusal. Below is the whole
+ * cross product of what either count can come back as, asserted in both
+ * directions — the unreadable pairs must spend nothing, and the readable pair
+ * must still be served, because a guard that refuses everyone closes the funnel
+ * just as thoroughly as one that refuses no one. Both counts, separately, since
+ * a fix aimed only at the one it was reported against leaves the other cap
+ * spending: one is the day's entire budget, the other is every visitor's three.
+ */
+const COUNT_ANSWERS = [
+  ["a number", 0],
+  ["null", null],
+  ["NaN", Number.NaN],
+] as const;
+
+const readable = (c: number | null) => typeof c === "number" && Number.isFinite(c);
+
+for (const [ipWord, ipCount] of COUNT_ANSWERS) {
+  for (const [globalWord, globalCount] of COUNT_ANSWERS) {
+    const metered = readable(ipCount) && readable(globalCount);
+    test(`per-IP count ${ipWord}, global count ${globalWord}: ${metered ? "metered" : "nothing is spent"}`, async () => {
+      const { client, seen } = fakeDb({ ipCount, globalCount });
+      const claim = await quiet(() => claimDemo("hash-abc", client));
+
+      if (metered) {
+        assert.deepEqual(
+          claim,
+          { status: "ok", attemptId: 42 },
+          "both caps were readable and under — refusing here closes the funnel for everyone",
+        );
+        assert.deepEqual(seen.inserted, [{ ip_hash: "hash-abc" }]);
+      } else {
+        assert.deepEqual(
+          claim,
+          { status: "unavailable" },
+          "a count nobody could read was compared against a cap, and the cap stopped holding",
+        );
+        assert.deepEqual(seen.inserted, [], "a demo was metered against a count that was never read");
+      }
+    });
+  }
+}
 
 test("a failed insert refuses — otherwise the demo runs uncapped", async () => {
   // supabase-js returns { error } instead of throwing, so an unchecked insert
