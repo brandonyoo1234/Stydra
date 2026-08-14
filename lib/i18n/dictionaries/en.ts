@@ -496,7 +496,7 @@ const en = {
     createFirstPack: "Create your first pack",
     browsePacks: "Browse packs",
     reviewedToday: "reviewed today",
-    continueStudying: "Continue studying",
+    newestPack: "Your newest pack",
     cardsLabel: { one: "{count} card", other: "{count} cards" },
     quickActions: "Quick actions",
     qaNewPack: "New pack",

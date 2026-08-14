@@ -434,7 +434,7 @@ const si: Dictionary = {
     createFirstPack: "ඔබේ පළමු පැකේජය සාදන්න",
     browsePacks: "පැකේජ බලන්න",
     reviewedToday: "අද පුනරීක්ෂණය කළා",
-    continueStudying: "අධ්‍යයනය කරගෙන යන්න",
+    newestPack: "ඔබේ අලුත්ම පැකේජය",
     cardsLabel: { one: "කාඩ්පත් {count}ක්", other: "කාඩ්පත් {count}ක්" },
     quickActions: "ඉක්මන් ක්‍රියා",
     qaNewPack: "නව පැකේජය",

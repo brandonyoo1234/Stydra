@@ -421,7 +421,7 @@ const ja: Dictionary = {
     createFirstPack: "最初のパックを作成",
     browsePacks: "パックを見る",
     reviewedToday: "今日復習した",
-    continueStudying: "学習を続ける",
+    newestPack: "最新のパック",
     cardsLabel: { other: "{count}枚のカード" },
     quickActions: "クイックアクション",
     qaNewPack: "新しいパック",
