@@ -548,7 +548,7 @@ Roughly, and in the order they landed:
   button only. The Enter handler called through directly, and a held Enter key
   auto-repeats about thirty times a second, so the fastest route to two profile
   rows was leaning on a key. `db/profiles-unique.sql` is the backstop for
-  exactly this and it is item 3 on your list below, still not run. Both writes
+  exactly this, and it has been run — see the applied section below. Both writes
   on that screen now go through the same ref-based guard the spending buttons
   use, and the demo-pack insert with them — that one put two identical packs in
   a brand-new library. The username rules moved into one module on the way
@@ -933,7 +933,7 @@ delete from pack_invites where expires_at < now();
 ## Done — `db/profiles-unique.sql` (applied 2026-08-06) ❗
 
 **Why:** this is the only item here that can cost you money you've already been
-paid. `profiles` has no unique constraint on `user_id`, and four places create a
+paid. `profiles` had no unique constraint on `user_id`, and four places create a
 profile row with the same check-then-insert. Two of them overlapping — buying Pro
 while the profile page is open is enough — leaves the account with two rows.
 
@@ -948,8 +948,9 @@ having no profile at all:
 - every page shows the paywall.
 
 The customer paid, got nothing, and there is no error anywhere saying why. The
-code shipped alongside this is race-safe *because of* the index this creates, so
-until you run it two writers can still both insert.
+code shipped alongside this is race-safe *because of* the index this creates —
+which is why this one went first, and why the section is kept: what follows is
+what was run, and what to run again if the index is ever lost.
 
 **Where:** Supabase dashboard → your project → **SQL Editor** → New query.
 
