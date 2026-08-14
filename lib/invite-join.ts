@@ -38,6 +38,55 @@ export function loadFailure(status: number): string {
 }
 
 /**
+ * The rest of the screen a failed load turns into: the heading over the
+ * sentence, and whether there is anything left to press.
+ *
+ * The heading was decided at the point of drawing it, by asking whether the
+ * sentence happened to be `common.error` — one key, named by hand — and calling
+ * everything else "Invalid invite". So the two failures that are nobody's link
+ * being wrong both landed under that heading: a `fetchWithDeadline` deadline
+ * that ran out after thirty seconds, over a sentence saying to check the
+ * connection and try again, and any sentence a later status grows into. Telling
+ * a classmate their link is invalid because our request was slow sends them
+ * back to whoever invited them to argue about a link that is fine, and it is
+ * the one screen in the app whose reader has no account and no other route in.
+ *
+ * So the table is the other way up: naming a failure is what earns a heading
+ * that blames the link, and anything unlisted — including whatever `loadFailure`
+ * is taught to return next — gets the heading that blames nobody and a button
+ * that tries again. A key that reaches here having said nothing about the link
+ * is a key we do not know is the reader's fault.
+ *
+ * `retryable` rides along because it is the same question asked once: a link
+ * that is expired or malformed will be expired or malformed on the second load,
+ * and a retry that cannot succeed is worse than no retry. Everything else — a
+ * 500, a deadline, a dropped connection — is exactly what a second press fixes,
+ * and until now the only control on this screen was a link home.
+ */
+export type LoadFailureView = { title: string; retryable: boolean };
+
+/**
+ * The heading for a sentence that does not say the link is at fault, and the
+ * default for that reason. `invite.errorTitle` is "Couldn't open this invite" —
+ * true of a timeout, a 502 and a status nobody has written yet alike.
+ */
+const BLAMELESS: LoadFailureView = { title: "invite.errorTitle", retryable: true };
+
+/**
+ * A `Map`, not an object literal: an object indexed by a key from anywhere
+ * answers `constructor` and `toString` out of its prototype, and a heading that
+ * is a function renders as nothing at all.
+ */
+const LOAD_VIEWS = new Map<string, LoadFailureView>([
+  ["invite.invalidLink", { title: "invite.invalidTitle", retryable: false }],
+  ["invite.expiredLink", { title: "invite.expiredTitle", retryable: false }],
+]);
+
+export function loadFailureView(key: string): LoadFailureView {
+  return LOAD_VIEWS.get(key) ?? BLAMELESS;
+}
+
+/**
  * A press that failed: the sentence, and whether the invitation goes with it.
  *
  * `fatal` is the whole point. It is true only for the two answers a second

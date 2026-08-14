@@ -647,6 +647,7 @@ const en = {
   invite: {
     invalidTitle: "Invalid invite",
     errorTitle: "Couldn’t open this invite",
+    expiredTitle: "Invite expired",
     invalidLink: "This invite link is invalid or has expired.",
     expiredLink: "This invite link has expired.",
     goToDashboard: "Go to dashboard",

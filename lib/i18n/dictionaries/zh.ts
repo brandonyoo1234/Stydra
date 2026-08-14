@@ -523,6 +523,7 @@ const zh: Dictionary = {
   invite: {
     invalidTitle: "邀请无效",
     errorTitle: "无法打开此邀请",
+    expiredTitle: "邀请已过期",
     invalidLink: "此邀请链接无效或已过期。",
     expiredLink: "此邀请链接已过期。",
     goToDashboard: "前往控制台",

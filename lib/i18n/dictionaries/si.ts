@@ -543,6 +543,7 @@ const si: Dictionary = {
   invite: {
     invalidTitle: "අවලංගු ආරාධනාවකි",
     errorTitle: "මෙම ආරාධනාව විවෘත කළ නොහැකි විය",
+    expiredTitle: "ආරාධනාව කල් ඉකුත් වී ඇත",
     invalidLink: "මෙම ආරාධනා සබැඳිය අවලංගුයි හෝ කල් ඉකුත් වී ඇත.",
     expiredLink: "මෙම ආරාධනා සබැඳියේ කාලය ඉකුත් වී ඇත.",
     goToDashboard: "පාලක පුවරුවට යන්න",

@@ -537,6 +537,7 @@ const pt: Dictionary = {
   invite: {
     invalidTitle: "Convite inválido",
     errorTitle: "Não foi possível abrir este convite",
+    expiredTitle: "Convite expirado",
     invalidLink: "Este link de convite é inválido ou expirou.",
     expiredLink: "Este link de convite expirou.",
     goToDashboard: "Ir para o painel",

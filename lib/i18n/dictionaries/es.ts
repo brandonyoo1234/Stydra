@@ -537,6 +537,7 @@ const es: Dictionary = {
   invite: {
     invalidTitle: "Invitación no válida",
     errorTitle: "No se pudo abrir esta invitación",
+    expiredTitle: "Invitación caducada",
     invalidLink: "Este enlace de invitación no es válido o ha caducado.",
     expiredLink: "Este enlace de invitación ha caducado.",
     goToDashboard: "Ir al panel",

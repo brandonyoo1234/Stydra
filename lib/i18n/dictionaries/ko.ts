@@ -601,6 +601,7 @@ const ko: Dictionary = {
   invite: {
     invalidTitle: "잘못된 초대",
     errorTitle: "이 초대를 열지 못했습니다",
+    expiredTitle: "만료된 초대",
     invalidLink: "이 초대 링크는 잘못되었거나 만료되었습니다.",
     expiredLink: "이 초대 링크는 만료되었습니다.",
     goToDashboard: "대시보드로 가기",

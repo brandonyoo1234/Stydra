@@ -524,6 +524,7 @@ const ja: Dictionary = {
   invite: {
     invalidTitle: "無効な招待です",
     errorTitle: "この招待を開けませんでした",
+    expiredTitle: "招待の有効期限が切れました",
     invalidLink: "この招待リンクは無効か、有効期限が切れています。",
     expiredLink: "この招待リンクは有効期限が切れています。",
     goToDashboard: "ダッシュボードへ",
