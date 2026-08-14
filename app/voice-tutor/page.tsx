@@ -57,6 +57,15 @@ type Phase = "idle" | "listening" | "thinking" | "speaking";
 type VoiceMessage = TutorMessage & { hidden?: true; truncated?: true };
 /** The three things the status can say when the session is not running. */
 type IdleKey = "voiceTutor.tapToStart" | "voiceTutor.startingLecture" | "voiceTutor.lectureUnavailable";
+/**
+ * What the orb says, and what pressing it does — the two halves of one claim.
+ *
+ * `press` is null where there is nothing to do, and that is a state the button
+ * has to *show* rather than swallow: a control that looks pressable and isn't
+ * is the same lie as a label naming an action the handler never takes.
+ */
+type OrbPress = "toggleSession" | "openMic" | "stopReply";
+type OrbAction = { labelKey: string; press: OrbPress | null };
 
 // ---------------------------------------------------------------------------
 // Animated orb — reacts to phase
@@ -769,15 +778,29 @@ Cover these, in order: ${topics}`;
     return () => { alive = false; };
   }, [packs, packsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Start continuous listening
-  const startListening = useCallback(() => {
+  /**
+   * Open a microphone, and say whether one opened.
+   *
+   * The answer is what `toggleSession` is missing without it. This gives up on
+   * a browser that cannot transcribe — Firefox, and the in-app browser a link
+   * from a chat app opens in — and used to give up silently, so the caller that
+   * had already turned the session on had nothing to read and turned it on
+   * anyway. What the student got was "End session" over a status line saying
+   * the browser can't listen: two claims on one screen, one of them about a
+   * session in which no recogniser was ever built and not a word was ever sent.
+   *
+   * Callers that are already inside a session — the resume paths, the orb's
+   * retry — have nothing to decide and ignore this; the status line this writes
+   * is the whole of what they need to say.
+   */
+  const startListening = useCallback((): boolean => {
     // The previous one is retired rather than left to the garbage collector,
     // which is what `freshRecognition` is for. Tapping the orb mid-answer comes
     // straight here, and `onend` on the one already running restarts itself —
     // so an orphan kept a second mic open and fed `sendToAI` from a session
     // nobody could see or stop.
     const rec = freshRecognition(recognitionRef);
-    if (!rec) { setStatusText(tRef.current("voiceTutor.notSupported")); return; }
+    if (!rec) { setStatusText(tRef.current("voiceTutor.notSupported")); return false; }
 
     // The tutor answers in the user's language, so it has to listen in it too.
     rec.lang = speechLang(locale);
@@ -867,6 +890,7 @@ Cover these, in order: ${topics}`;
     };
 
     try { rec.start(); } catch { /* already started */ }
+    return true;
   }, [sendToAI, locale, stopReply]);
 
   useEffect(() => { startListeningRef.current = startListening; }, [startListening]);
@@ -885,25 +909,76 @@ Cover these, in order: ${topics}`;
       setStatusText(tRef.current("voiceTutor.tapToStart"));
       setTranscript("");
     } else {
+      // A session is a microphone that opened, not a button that was pressed.
+      // The other order — claim first, ask second — is what put "End session"
+      // on a screen where nothing had started, and left the student's only way
+      // back in reading "Tap the orb to open the microphone again".
+      if (!startListening()) return;
       setActive(true);
-      startListening();
     }
   }, [active, startListening]);
 
-  // Interrupt when user taps orb during speaking
-  const handleOrbClick = useCallback(() => {
-    if (!active) { toggleSession(); return; }
-    if (phase === "speaking") {
+  /**
+   * What the orb offers in a phase — read by the label and by the tap.
+   *
+   * One table because they were two, and they disagreed. The label said "tap to
+   * interrupt" in every phase but idle; the handler interrupted in one of them.
+   * A student who tapped while the tutor was thinking got nothing at all, and a
+   * student who tapped while it was listening — after a promise to interrupt —
+   * ended the session and lost the answer they were waiting for.
+   *
+   * A `Record<Phase, …>` rather than a chain of `if`s so that adding a phase is
+   * a type error here instead of a silent fifth case that falls through to
+   * whatever the last branch happened to be.
+   */
+  const orbAction = useCallback((p: Phase): OrbAction => {
+    const inPhase: Record<Phase, OrbAction> = {
+      // Idle means two different things. Before the session starts it is the
+      // way in; inside a running session it is a microphone that closed —
+      // `rec.onerror` lands here, and so does a reply ending on a browser that
+      // cannot transcribe — and there the useful offer is the mic back, not the
+      // session ended. End session is a button of its own, six lines down.
+      idle: active
+        ? { labelKey: "voiceTutor.tapToRetry", press: "openMic" }
+        : { labelKey: "voiceTutor.tapToStart", press: "toggleSession" },
+      listening: { labelKey: "voiceTutor.tapToEndSession", press: "toggleSession" },
+      // Nothing to interrupt: the question is already sent, and a second one
+      // would race it. Saying so is the point — `press: null` is what disables
+      // the button below, because a control that looks alive and does nothing
+      // teaches the student that taps here don't work.
+      thinking: { labelKey: "voiceTutor.waitingForAnswer", press: null },
       // The whole of what a tap means, not just the audio half. This used to
       // call `startListening` directly, which built a second recogniser over
       // the barge-in mic that was already open and then let `rec.onstart`'s
       // "not while the tutor is talking" guard swallow the phase change — so
       // the tap silenced the tutor and changed nothing the student could see.
-      stopReply();
-    } else if (phase === "listening" || phase === "idle") {
-      toggleSession();
-    }
-  }, [active, phase, toggleSession, stopReply]);
+      speaking: { labelKey: "voiceTutor.tapToStopSpeaking", press: "stopReply" },
+    };
+    return inPhase[p];
+  }, [active]);
+
+  const orb = orbAction(phase);
+
+  /**
+   * The tap, which raises the event the label named and nothing else.
+   *
+   * The event is named rather than held: a table of closures decided during
+   * render is a table of refs as far as the compiler is concerned — every one
+   * of these reads `tRef` or `phaseRef` somewhere down the call — and the orb's
+   * label is decided during render. So the phase table carries a name and this
+   * carries the one mapping from name to call, exhaustive on `OrbPress`, so a
+   * new event cannot be raised by a phase without being wired here.
+   */
+  const handleOrbClick = useCallback(() => {
+    const { press } = orbAction(phase);
+    if (!press) return;
+    const raise: Record<OrbPress, () => void> = {
+      toggleSession: () => toggleSession(),
+      openMic: () => startListening(),
+      stopReply: () => stopReply(),
+    };
+    raise[press]();
+  }, [orbAction, phase, toggleSession, startListening, stopReply]);
 
   if (plan === null) {
     return <PlanUnknown failed={planFailed} onRetry={() => setPlanKey((k) => k + 1)} />;
@@ -1091,8 +1166,8 @@ Cover these, in order: ${topics}`;
             is not in a layer at all, so the app's rule won whatever the
             specificity said. A class that has never once applied is worse than
             no class — it is a note saying the opposite of what the screen does. */}
-        <button onClick={handleOrbClick} className="rounded-full" style={{ touchAction: "manipulation" }}
-          aria-label={phase === "idle" ? t("voiceTutor.tapToStart") : t("voiceTutor.tapToInterrupt")}>
+        <button onClick={handleOrbClick} disabled={!orb.press} className="rounded-full" style={{ touchAction: "manipulation" }}
+          aria-label={t(orb.labelKey)}>
           <TutorOrb phase={phase} />
         </button>
 
