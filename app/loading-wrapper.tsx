@@ -23,6 +23,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { needsSession } from "@/lib/protected-routes";
 import { signInHref } from "@/lib/safe-path";
 import { isSessionOutage } from "@/lib/supabase-errors";
+import { scrollBehavior } from "@/lib/reduced-motion";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
@@ -544,7 +545,7 @@ function useScrollAnchor(dep: unknown, active: boolean) {
   useEffect(() => {
     const el = ref.current;
     if (!active || !el || el.getClientRects().length === 0) return;
-    el.scrollIntoView({ behavior: "smooth" });
+    el.scrollIntoView({ behavior: scrollBehavior() });
   }, [dep, active]);
   return ref;
 }

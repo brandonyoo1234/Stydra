@@ -55,6 +55,7 @@ import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { demoNotesHint, TRY_MIN_CHARS } from "@/lib/demo-limits";
+import { scrollBehavior } from "@/lib/reduced-motion";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
@@ -424,7 +425,7 @@ export default function TryPage() {
       // theirs — same as any 5xx, and it gets the same way forward.
       if (acc.cards.length === 0) throw new Error("stream carried no usable card");
       requestAnimationFrame(() =>
-        resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        resultRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
       );
     } catch (err) {
       // The only record of a dropped stream: the visitor sees a sentence they
@@ -764,7 +765,7 @@ export default function TryPage() {
                       // rejected, and hands it to /claim if they sign up
                       // without generating a second one.
                       clearPendingPack();
-                      window.scrollTo({ top: 0, behavior: "smooth" });
+                      window.scrollTo({ top: 0, behavior: scrollBehavior() });
                     }}
                     className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"
                     style={{ border: `1px solid ${S.border}`, color: S.accent }}
