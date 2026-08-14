@@ -1466,6 +1466,7 @@ const en = {
     failed: "Couldn't read that file.",
     tooBig: "That file is {size} and uploads are capped at {limit}. Split it into smaller files — a chapter or a lecture each — and you'll get better cards anyway.",
     photosTooBig: "Those photos come to {size} and uploads are capped at {limit}. Send fewer at a time.",
+    photoTooBig: "{name} is {size}, and one photo has to be under {limit}. Retake it at a lower resolution, or crop it to the part you're studying.",
     partial: "That was too long to read in one go, so the text below stops partway through. Upload the remaining pages as a separate file to cover the rest.",
   },
 

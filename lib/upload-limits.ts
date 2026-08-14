@@ -1,5 +1,7 @@
 import { formatNumber } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/config";
+import { normalizeImageMime } from "@/lib/image-mime";
+import { MAX_IMAGE_BYTES } from "@/lib/vision-limits";
 
 /**
  * The real ceiling on anything the browser POSTs to an /api route.
@@ -21,11 +23,19 @@ import type { Locale } from "@/lib/i18n/config";
  * rounds belongs in one place whether the number ends up in a page or in an
  * error payload.
  *
- * The server-side caps in lib/input-limits.ts and lib/vision-extract.ts are
- * deliberately left where they are. They're larger than this, which now reads
- * oddly, but they're the backstop for a request that didn't come from our own
- * upload form — and if this app is ever deployed somewhere without a 4.5 MB
- * edge limit, they're the ones that still apply.
+ * The server-side caps in lib/input-limits.ts are deliberately left where they
+ * are. They're larger than this, which now reads oddly, but they're the
+ * backstop for a request that didn't come from our own upload form — and if
+ * this app is ever deployed somewhere without a 4.5 MB edge limit, they're the
+ * ones that still apply.
+ *
+ * MAX_IMAGE_BYTES is the exception, and it is why `overUploadLimit` has two
+ * rules rather than one. At 3.5 MB it is *smaller* than the cap this file
+ * quotes, so it is not a backstop at all: it is a refusal a student can walk
+ * into from our own picker, having been shown 4.2 MB and their file's size
+ * side by side. Any future per-file cap under MAX_UPLOAD_BYTES belongs here for
+ * the same reason — tests/picker-caps.test.ts reads the extraction routes and
+ * fails if one appears that this file has never heard of.
  */
 
 /** Vercel's documented request-body limit. */
@@ -82,17 +92,51 @@ export function formatMb(
 }
 
 /**
- * Null when the selection fits, otherwise the numbers a message needs. Callers
- * do the wording, because the copy differs between one document and a batch of
- * photos and both have to be translatable.
+ * Why a selection can't be sent, or null when it can.
+ *
+ * Two rules, because there are two ways to be refused and they have different
+ * answers. `total` is this file's own cap — everything on the wire at once
+ * against the platform limit — and the way out of it is to send fewer files.
+ * `file` is a single photo over MAX_IMAGE_BYTES, and the way out of *that* is
+ * to retake or shrink that one photo; sending fewer changes nothing, because
+ * the route measures each image on its own.
+ *
+ * The per-file rule is answered first for exactly that reason. Five 4 MB photos
+ * break both rules, and "send fewer at a time" would be advice that cannot
+ * work — the sixth attempt with one photo would be refused too.
+ *
+ * The name comes back with it because the message has to be actionable: a
+ * student who picked five photos needs to know which one to retake, and the
+ * screen only ever shows the total.
+ *
+ * Callers still do the wording, because the copy differs between one document
+ * and a batch of photos and all three sentences have to be translatable.
  */
-export function overUploadLimit(
-  files: File[],
-  locale: Locale,
-): { size: string; limit: string } | null {
+export type OverUploadLimit =
+  | { kind: "total"; size: string; limit: string }
+  | { kind: "file"; name: string; size: string; limit: string };
+
+export function overUploadLimit(files: File[], locale: Locale): OverUploadLimit | null {
+  for (const f of files) {
+    // Images only: MAX_IMAGE_BYTES is the vision API's own ceiling, and the
+    // per-file caps on the PDF and Office routes are both far above
+    // MAX_UPLOAD_BYTES, so a document that gets past the total can't be
+    // refused for its own size. `normalizeImageMime` rather than
+    // `type.startsWith("image/")` because the OS reports `image/jpg` and
+    // `image/jpeg; charset=…` for ordinary photos — the same reason /upload
+    // stopped matching on the raw type.
+    if (normalizeImageMime(f.type) === null || f.size <= MAX_IMAGE_BYTES) continue;
+    return {
+      kind: "file",
+      name: f.name,
+      size: formatMb(locale, f.size, "up"),
+      limit: formatMb(locale, MAX_IMAGE_BYTES, "down"),
+    };
+  }
   const total = totalBytes(files);
   if (total <= MAX_UPLOAD_BYTES) return null;
   return {
+    kind: "total",
     size: formatMb(locale, total, "up"),
     limit: formatMb(locale, MAX_UPLOAD_BYTES, "down"),
   };
