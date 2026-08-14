@@ -1290,6 +1290,7 @@ const en = {
     notQuite: "Not quite",
     gradeFailed: "Couldn't grade that — compare with the model answer below.",
     planFailed: "Could not generate plan. Please try again.",
+    planNeedsHistory: "We couldn’t load your progress for this pack, so a plan made now would treat every card as unstudied. Retry the load above first.",
     saveFailed: "Couldn’t save your changes. They’re still here — check your connection and press Save again.",
     shareFailed: "Couldn’t create the share link. Try again in a moment.",
     unshareFailed: "Couldn’t stop sharing. The link still works — check your connection and try again.",

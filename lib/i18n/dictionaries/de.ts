@@ -1121,6 +1121,7 @@ const de: Dictionary = {
     notQuite: "Nicht ganz",
     gradeFailed: "Konnte nicht bewertet werden — vergleiche mit der Musterantwort unten.",
     planFailed: "Der Plan konnte nicht erstellt werden. Bitte versuche es erneut.",
+    planNeedsHistory: "Wir konnten deinen Fortschritt für dieses Paket nicht laden – ein jetzt erstellter Plan würde jede Karte als ungelernt behandeln. Versuche es zuerst oben erneut zu laden.",
     saveFailed: "Deine Änderungen konnten nicht gespeichert werden. Sie sind noch da – prüfe deine Verbindung und klicke erneut auf Speichern.",
     shareFailed: "Der Freigabelink konnte nicht erstellt werden. Versuche es in einem Moment erneut.",
     unshareFailed: "Die Freigabe konnte nicht beendet werden. Der Link funktioniert weiterhin — prüfe deine Verbindung und versuche es erneut.",

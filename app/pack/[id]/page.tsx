@@ -1258,6 +1258,30 @@ function PackScreen({ id }: { id: string }) {
 
   async function runGenerateStudyPlan() {
     if (!examDate) return;
+    // On the way in, like every other write on this screen: the refusal below
+    // comes down only by its ✕, so without this a student who retried the load,
+    // got their history back and pressed Generate again would read their plan
+    // under a red line saying we couldn't build one.
+    setWriteError(null);
+    // The four numbers this plan is written from — hard, medium, easy, unseen —
+    // are counted off `cardProgress`, and a failed history read leaves that an
+    // empty array. So the request would say every card in the deck is
+    // unstudied and none of them is hard, about a pack the student may have
+    // worked through for a month, and the model would faithfully plan a week
+    // of first sightings. The same reasoning `rateCard` refuses on, and this
+    // costs more than a rating: one model call, a slice of the month the
+    // student is allowed, and a plan stored for up to seven days — so it
+    // outlives the outage that made it wrong.
+    //
+    // Said out loud rather than by hiding the button. The banner explaining
+    // the failure is at the top of a long page and this panel is at the
+    // bottom; a Generate button that vanished would read as a feature that
+    // isn't there. The write banner is fixed to the top of the viewport, so
+    // the answer arrives where the student is looking.
+    if (historyFailed) {
+      setWriteError(t("pack.planNeedsHistory"));
+      return;
+    }
     setGeneratingPlan(true);
     setShowPlan(true);
     // Cleared here rather than only set below, so a throw — or a Regenerate

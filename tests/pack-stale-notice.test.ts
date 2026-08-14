@@ -124,6 +124,7 @@ test("the scan is reading the whole screen", () => {
     "rateCard",
     "removeMember",
     "revokeInviteLink",
+    "runGenerateStudyPlan",
     "saveEdits",
     "saveExamDateHere",
     "stopSharing",

@@ -1118,6 +1118,7 @@ const pt: Dictionary = {
     notQuite: "Não é bem isso",
     gradeFailed: "Não foi possível avaliar — compara com a resposta-modelo abaixo.",
     planFailed: "Não foi possível gerar o plano. Tenta de novo.",
+    planNeedsHistory: "Não conseguimos carregar o teu progresso neste pacote, por isso um plano feito agora trataria cada cartão como não estudado. Tenta primeiro recarregar acima.",
     saveFailed: "Não foi possível guardar as tuas alterações. Continuam aqui — verifica a ligação e clica em Guardar outra vez.",
     shareFailed: "Não foi possível criar o link de partilha. Tenta de novo num instante.",
     unshareFailed: "Não foi possível parar de compartilhar. O link ainda funciona — verifica a tua ligação e tenta de novo.",

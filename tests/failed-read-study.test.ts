@@ -262,6 +262,115 @@ test("a rating is not graded against a history we don't have", () => {
   assert.ok(refused < rate.indexOf("saveCardRating"), "the rating is written before the refusal");
 });
 
+/** The text of the statement beginning at `from`, up to its own `;`. */
+function statementAt(source: string, from: number): string {
+  let depth = 0;
+  for (let i = from; i < source.length; i++) {
+    const c = source[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(source, i); continue; }
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (c === ";" && depth === 0) return source.slice(from, i);
+  }
+  return source.slice(from);
+}
+
+const mentions = (text: string, names: Iterable<string>) =>
+  [...names].reduce((at, n) => {
+    const m = new RegExp(`\\b${n}\\b`).exec(text);
+    return m && (at < 0 || m.index < at) ? m.index : at;
+  }, -1);
+
+/**
+ * The screen's own values that are counted off the history read: `cardProgress`
+ * and the transitive closure of the component-scope `const`s built from it.
+ *
+ * Derived rather than listed. `hardCardPairs`, `mediumCount`, `easyCount` and
+ * `unseenCount` are four counts sitting in a row, and the fifth one someone
+ * adds beside them inherits this rule without having to be remembered here.
+ */
+function countedOffHistory(source: string): Set<string> {
+  const names = new Set(["cardProgress"]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const m of source.matchAll(/\n {2}const (\w+) = /g)) {
+      if (names.has(m[1])) continue;
+      if (mentions(statementAt(source, m.index + m[0].length), names) < 0) continue;
+      names.add(m[1]);
+      grew = true;
+    }
+  }
+  return names;
+}
+
+test("nothing on the pack screen is asked of the model from a history we don't have", () => {
+  // `rateCard` above is one instance of a rule the whole screen is under, and
+  // `runGenerateStudyPlan` was the one that got away with it: the four counts
+  // it sends — hard, medium, easy, unstudied — are read off `cardProgress`, so
+  // a failed history read described a pack the student had worked for a month
+  // as forty cards nobody has opened. That plan cost a model call and a slice
+  // of the month they are allowed, and it was stored for up to seven days, so
+  // it outlived the outage that made it wrong.
+  const counted = countedOffHistory(PACK);
+  assert.ok(counted.size >= 5,
+    `the closure collapsed to ${[...counted].join(", ")} — the derivation stopped following the counts`);
+  for (const name of ["hardCardPairs", "mediumCount", "easyCount", "unseenCount"]) {
+    assert.ok(counted.has(name), `${name} is no longer read off the history — check this derivation still works`);
+  }
+
+  const unguarded: string[] = [];
+  const staged: string[] = [];
+  let held = 0;
+  for (const m of PACK.matchAll(/\n {2}async function (\w+)\(/g)) {
+    const body = block(PACK, PACK.indexOf("{", closeParen(PACK, m.index + m[0].length - 1)));
+    assert.ok(body.length > 20, `couldn't read the body of ${m[1]}`);
+    const uses = mentions(body, counted);
+    if (uses < 0) continue;
+    // Before the use, not merely somewhere in the function — a refusal after
+    // the fetch has gone out is a refusal that costs the same as not having it.
+    const refused = body.indexOf("if (historyFailed) {");
+    if (refused < 0 || refused > uses) { unguarded.push(m[1]); continue; }
+    // And before the screen has moved, not merely before the counts are read.
+    // The undo for what a handler puts on screen lives in the `finally` under
+    // the call it is refusing to make, so a refusal that returns past it never
+    // runs: `setGeneratingPlan(true)` ahead of this one opens the plan panel on
+    // a spinner that spins until the page is reloaded, under a banner saying we
+    // couldn't load the history — the screen building a plan and disowning it
+    // at the same time. Only the banner the refusal is about to write into may
+    // be touched first. Comments are stripped from PACK, so this is code.
+    const moved = /\bset(?!WriteError\b)[A-Z]\w*\(/.exec(body.slice(0, refused));
+    if (moved) staged.push(`${m[1]}: ${moved[0]}…) runs before the refusal and is never taken back`);
+    held++;
+  }
+  assert.deepEqual(unguarded, [],
+    "an empty cardProgress is what a failed read looks like, not a deck nobody has studied");
+  assert.deepEqual(staged, [],
+    "the screen starts the action, then declines it, and leaves what it started standing");
+  assert.ok(held >= 2, "the rule stopped reaching any of the screen's async work");
+});
+
+test("the plan we refuse to build names the read, not the plan", () => {
+  // Named as well as scanned, because the sweep above only asks *where* the
+  // refusal is and never what it says — and the sentence is the whole reason
+  // ten dictionaries were touched for this. `pack.planFailed`, the line right
+  // beside it, is for a generation that ran and came back empty: "Could not
+  // generate plan. Please try again." Pressing Generate again is the one
+  // thing that cannot work here — the history is still missing, so the second
+  // press is refused in the same place as the first, and a student reading
+  // that sentence has been sent in a circle. The Retry that ends this is on
+  // the history banner at the top of the page, and the refusal has to point
+  // there instead.
+  const gen = block(PACK, PACK.indexOf("{", PACK.indexOf("async function runGenerateStudyPlan(")));
+  assert.ok(gen.length > 200, "couldn't find runGenerateStudyPlan");
+  const at = gen.indexOf("if (historyFailed)");
+  assert.ok(at > 0, "the plan is built whether or not there is a history to build it from");
+  const refusal = block(gen, gen.indexOf("{", at));
+  assert.match(refusal, /setWriteError\(t\("pack\.planNeedsHistory"\)\)/,
+    "the refusal is silent, or borrows a sentence written about something else");
+  assert.doesNotMatch(refusal, /planFailed/,
+    'a refusal dressed as a failed attempt tells the student to "try again" at the press that cannot work');
+});
+
 test("a session we couldn't read raises the same banner a lost history does", () => {
   // It is the same situation from the student's side — the counts below are
   // not theirs and a rating won't save — so it gets the same sentence. Logging
