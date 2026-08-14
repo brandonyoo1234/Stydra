@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { copyText } from "@/lib/clipboard";
+import { copyText, type CopyState } from "@/lib/clipboard";
 
 const EMAIL = "brandonyoo3147@gmail.com";
 
@@ -8,8 +8,31 @@ const EMAIL = "brandonyoo3147@gmail.com";
 // render these are /terms and /privacy, whose bodies are untranslated legal
 // text. One Spanish word in the middle of an English contract would read
 // stranger than the English one does.
-const OK = "Copied!";
-const FAILED = "Select and copy — press Ctrl/Cmd+C";
+const OK = "copied";
+const FAILED = "copy failed — select it and press Ctrl/Cmd+C";
+
+/**
+ * What the control reads while it reports `state`, given the label it reads at
+ * rest — which here is the support address itself.
+ *
+ * The address is in all three, which is the whole of this function. Every other
+ * copy button in the app is a button *beside* what it copies, labelled "Copy
+ * link", and swapping that label for "Copied!" costs the reader nothing. This
+ * one is not beside anything: on /terms and /privacy it is the address, sitting
+ * inside a sentence of legal text, and it is the only route those pages offer
+ * to a refund, a data request or closing an account.
+ *
+ * So the failure was the worst of the three. `copyText` returns false exactly
+ * where there is no clipboard to write to — a plain-http origin, a school
+ * network terminating TLS at a proxy, a Safari write outside a gesture — and
+ * the answer to that was to replace the address with the words "Select and
+ * copy". An instruction printed in place of the thing it is an instruction
+ * about, on the reader who has just been told the app cannot do it for them.
+ */
+export function copyLabel(rest: string, state: CopyState): string {
+  if (state === "idle") return rest;
+  return `${rest} — ${state === "ok" ? OK : FAILED}`;
+}
 
 // For pages that render their body as an HTML string (dangerouslySetInnerHTML),
 // where a React <CopyEmail> can't be embedded. Mount this once; it delegates
@@ -38,7 +61,7 @@ export function CopyEmailDelegate() {
       // write has happened — or at all, when there is no clipboard to write
       // to — is what this replaces.
       void copyText(EMAIL).then((ok) => {
-        el.textContent = ok ? OK : FAILED;
+        el.textContent = copyLabel(original, ok ? "ok" : "failed");
         const timer = window.setTimeout(() => {
           el.textContent = original;
           labels.delete(el);
@@ -54,7 +77,7 @@ export function CopyEmailDelegate() {
 }
 
 export function CopyEmail({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  const [state, setState] = useState<"idle" | "ok" | "failed">("idle");
+  const [state, setState] = useState<CopyState>("idle");
   const timer = useRef<number | null>(null);
 
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
@@ -80,7 +103,7 @@ export function CopyEmail({ className, style }: { className?: string; style?: Re
         ...style,
       }}
     >
-      {state === "ok" ? OK : state === "failed" ? FAILED : EMAIL}
+      {copyLabel(EMAIL, state)}
     </button>
   );
 }
