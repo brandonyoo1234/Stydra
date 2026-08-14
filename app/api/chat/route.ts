@@ -114,18 +114,24 @@ export async function POST(req: Request) {
     { role: "user", content: message },
   ];
 
-  const response = await anthropicFetch("chat", {
-    method: "POST",
-    signal: req.signal,
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      max_tokens: outputTokens(1000, language),
-      system: `You are Stydra AI, a dedicated study tutor who uses the Feynman technique. Your goal is to make the student truly understand and retain material — not just consume it.
+  // Wrapped from the model call to the last line, because everything below
+  // this point runs after the turn has been counted. A throw here — the
+  // provider's body is not the JSON its content type claims, mid-incident —
+  // leaves the platform to answer 500 and the turn spent on nothing. See
+  // tests/escaped-throw.test.ts.
+  try {
+    const response = await anthropicFetch("chat", {
+      method: "POST",
+      signal: req.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        max_tokens: outputTokens(1000, language),
+        system: `You are Stydra AI, a dedicated study tutor who uses the Feynman technique. Your goal is to make the student truly understand and retain material — not just consume it.
 
 FEYNMAN TECHNIQUE (apply every time):
 1. When a student asks you to explain something, give a clear 2–3 sentence explanation.
@@ -151,29 +157,37 @@ RULES:
 
 The student's study packs:
 ${packsContext}${[
-        // `=== true` rather than truthiness: these arrive from a request body,
-        // so "yes" and 1 are values a caller can send, and neither means the
-        // client on the other end is the voice screen.
-        voiceMode === true ? SPOKEN : "",
-        lectureMode === true ? LECTURE : "",
-        languageInstruction(language),
-      ].filter(Boolean).map((rule) => `\n\n${rule}`).join("")}`,
-      messages,
-    }),
-  }, AI_DEADLINE_MS);
+          // `=== true` rather than truthiness: these arrive from a request body,
+          // so "yes" and 1 are values a caller can send, and neither means the
+          // client on the other end is the voice screen.
+          voiceMode === true ? SPOKEN : "",
+          lectureMode === true ? LECTURE : "",
+          languageInstruction(language),
+        ].filter(Boolean).map((rule) => `\n\n${rule}`).join("")}`,
+        messages,
+      }),
+    }, AI_DEADLINE_MS);
 
-  if (!response.ok) {
-    await refundRateLimit(user.id, "chat");
-    return aiUpstreamFailure("chat", response);
-  }
+    if (!response.ok) {
+      await refundRateLimit(user.id, "chat");
+      return aiUpstreamFailure("chat", response);
+    }
 
-  // `truncated` rather than an error: a tutor reply that ran out of room is
-  // still most of an explanation, and the retry lands on the same ceiling. The
-  // sheet says it stops early; see errors.partialAnswer.
-  const { text, truncated } = readProse(await response.json());
-  if (!text) {
+    // `truncated` rather than an error: a tutor reply that ran out of room is
+    // still most of an explanation, and the retry lands on the same ceiling. The
+    // sheet says it stops early; see errors.partialAnswer.
+    const { text, truncated } = readProse(await response.json());
+    if (!text) {
+      await refundRateLimit(user.id, "chat");
+      return aiEmptyResponse("chat");
+    }
+    return NextResponse.json({ reply: text, truncated });
+  } catch (err) {
+    console.error("[chat]", err);
     await refundRateLimit(user.id, "chat");
-    return aiEmptyResponse("chat");
+    return NextResponse.json(
+      { error: "Server error", code: "server_error" },
+      { status: 500 }
+    );
   }
-  return NextResponse.json({ reply: text, truncated });
 }

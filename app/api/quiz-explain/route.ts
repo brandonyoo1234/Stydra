@@ -69,22 +69,28 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "quiz-explain");
   if (limited) return limited;
 
-  const response = await anthropicFetch("quiz-explain", {
-    method: "POST",
-    signal: req.signal,
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      max_tokens: outputTokens(200, language),
-      system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Reference the actual content from their notes. Don't start with "I" or repeat the question back. Just explain clearly and move on.${langNote ? `\n\n${langNote}` : ""}`,
-      messages: [
-        {
-          role: "user",
-          content: `Question: ${question}
+  // Wrapped from the model call to the last line, because everything below
+  // this point runs after the explanation has been counted. A throw here — the
+  // provider's body is not the JSON its content type claims, mid-incident —
+  // leaves the platform to answer 500 and the attempt spent on nothing. See
+  // tests/escaped-throw.test.ts.
+  try {
+    const response = await anthropicFetch("quiz-explain", {
+      method: "POST",
+      signal: req.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        max_tokens: outputTokens(200, language),
+        system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Reference the actual content from their notes. Don't start with "I" or repeat the question back. Just explain clearly and move on.${langNote ? `\n\n${langNote}` : ""}`,
+        messages: [
+          {
+            role: "user",
+            content: `Question: ${question}
 Student chose: "${chosenAnswer}"
 Correct answer: "${correctAnswer}"
 
@@ -92,26 +98,34 @@ Their study notes for context:
 ${context.map((f) => `Q: ${f.question} | A: ${f.answer}`).join("\n")}
 
 Briefly explain why their answer was wrong and why the correct answer is right.`,
-        },
-      ],
-    }),
-  }, AI_DEADLINE_MS);
+          },
+        ],
+      }),
+    }, AI_DEADLINE_MS);
 
-  // Without this check an upstream failure returns 200 with an empty string,
-  // and the quiz silently shows no explanation at all — the user reads that as
-  // the feature being broken rather than as something to retry.
-  if (!response.ok) {
-    await refundRateLimit(user.id, "quiz-explain");
-    return aiUpstreamFailure("quiz-explain", response);
-  }
+    // Without this check an upstream failure returns 200 with an empty string,
+    // and the quiz silently shows no explanation at all — the user reads that as
+    // the feature being broken rather than as something to retry.
+    if (!response.ok) {
+      await refundRateLimit(user.id, "quiz-explain");
+      return aiUpstreamFailure("quiz-explain", response);
+    }
 
-  // The tightest ceiling in the app: 200 tokens for "2-3 sentences max". A
-  // model that writes five hits it, and what the student reads is an
-  // explanation of their wrong answer that stops mid-word.
-  const { text: explanation, truncated } = readProse(await response.json());
-  if (!explanation) {
+    // The tightest ceiling in the app: 200 tokens for "2-3 sentences max". A
+    // model that writes five hits it, and what the student reads is an
+    // explanation of their wrong answer that stops mid-word.
+    const { text: explanation, truncated } = readProse(await response.json());
+    if (!explanation) {
+      await refundRateLimit(user.id, "quiz-explain");
+      return aiEmptyResponse("quiz-explain");
+    }
+    return NextResponse.json({ explanation, truncated });
+  } catch (err) {
+    console.error("[quiz-explain]", err);
     await refundRateLimit(user.id, "quiz-explain");
-    return aiEmptyResponse("quiz-explain");
+    return NextResponse.json(
+      { error: "Server error", code: "server_error" },
+      { status: 500 }
+    );
   }
-  return NextResponse.json({ explanation, truncated });
 }

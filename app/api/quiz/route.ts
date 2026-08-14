@@ -73,56 +73,69 @@ The "correct" field is the 0-based index of the correct option in the options ar
   // quiz, and every quiz in the app is written from this one prompt.
   const userMessage = `Write exactly 10 multiple-choice questions covering the breadth of this material on "${title}". Test understanding, not just memorization.\n\nSOURCE FLASHCARDS:\n${flashcards}`;
 
-  const response = await anthropicFetch("quiz", {
-    method: "POST",
-    signal: req.signal,
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      max_tokens: outputTokens(3000, language),
-      system,
-      messages: [{ role: "user", content: userMessage }],
-    }),
-  }, AI_DEADLINE_MS);
-
-  // The fallback below only rescues a bad parse. Without this the route reads
-  // content[0].text off an error body and throws before reaching it.
-  if (!response.ok) {
-    await refundRateLimit(user.id, "quiz");
-    return aiUpstreamFailure("quiz", response);
-  }
-
-  const data = await response.json();
-  // Every text block, not `content[0]` — see `proseText`. The questions arrive
-  // as one JSON wrapper, so this is the same reading for the case that happens
-  // and a working one for the case where a block precedes it.
-  const text = proseText(data);
-  if (!text) {
-    await refundRateLimit(user.id, "quiz");
-    return aiEmptyResponse("quiz");
-  }
-
+  // Wrapped from the model call down, because everything below this point runs
+  // after the quiz has been counted. The inner try covers a model that answered
+  // with something other than JSON; this one covers the read that has to happen
+  // before there is anything to parse. See tests/escaped-throw.test.ts.
   try {
-    const clean = text.replace(/```json|```/g, "").trim();
-    const questions = coerceQuizQuestions(JSON.parse(clean).questions);
+    const response = await anthropicFetch("quiz", {
+      method: "POST",
+      signal: req.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        max_tokens: outputTokens(3000, language),
+        system,
+        messages: [{ role: "user", content: userMessage }],
+      }),
+    }, AI_DEADLINE_MS);
 
-    // Was: a 200 with `{ questions: [] }`, which the quiz screen shows as
-    // "couldn't generate" — accurate, but the attempt had already been
-    // counted against a cap the student can hit. Nothing generated, nothing
-    // charged.
-    if (questions.length === 0) {
+    // The fallback below only rescues a bad parse. Without this the route reads
+    // content[0].text off an error body and throws before reaching it.
+    if (!response.ok) {
+      await refundRateLimit(user.id, "quiz");
+      return aiUpstreamFailure("quiz", response);
+    }
+
+    const data = await response.json();
+    // Every text block, not `content[0]` — see `proseText`. The questions arrive
+    // as one JSON wrapper, so this is the same reading for the case that happens
+    // and a working one for the case where a block precedes it.
+    const text = proseText(data);
+    if (!text) {
       await refundRateLimit(user.id, "quiz");
       return aiEmptyResponse("quiz");
     }
 
-    return NextResponse.json({ questions });
-  } catch {
-    // The model answered with something that isn't JSON at all.
+    try {
+      const clean = text.replace(/```json|```/g, "").trim();
+      const questions = coerceQuizQuestions(JSON.parse(clean).questions);
+
+      // Was: a 200 with `{ questions: [] }`, which the quiz screen shows as
+      // "couldn't generate" — accurate, but the attempt had already been
+      // counted against a cap the student can hit. Nothing generated, nothing
+      // charged.
+      if (questions.length === 0) {
+        await refundRateLimit(user.id, "quiz");
+        return aiEmptyResponse("quiz");
+      }
+
+      return NextResponse.json({ questions });
+    } catch {
+      // The model answered with something that isn't JSON at all.
+      await refundRateLimit(user.id, "quiz");
+      return aiEmptyResponse("quiz");
+    }
+  } catch (err) {
+    console.error("[quiz]", err);
     await refundRateLimit(user.id, "quiz");
-    return aiEmptyResponse("quiz");
+    return NextResponse.json(
+      { error: "Server error", code: "server_error" },
+      { status: 500 }
+    );
   }
 }
