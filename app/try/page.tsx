@@ -54,7 +54,7 @@ import {
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
-import { demoNotesHint, TRY_MIN_CHARS } from "@/lib/demo-limits";
+import { demoNotesHint, TRY_MIN_CHARS, PER_IP_PER_DAY } from "@/lib/demo-limits";
 import { scrollBehavior } from "@/lib/reduced-motion";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
@@ -506,8 +506,8 @@ export default function TryPage() {
             {t("growth.try.sub")}
           </p>
           {/* Said before the demo runs, not after. This one costs a slot of the
-              three a day that /api/try allows per IP — a shared school or halls
-              connection has three between everyone on it — and it builds six
+              daily allowance /api/try gives each IP — a shared school or halls
+              connection has one allowance between everyone on it — and it builds six
               cards with the fast model when this student's own account builds a
               full pack with the better one. They can still run it; they should
               just know there's a shorter way round. */}
@@ -584,7 +584,11 @@ export default function TryPage() {
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
             </button>
             <p className="text-xs" style={{ color: S.muted }}>
-              {t("growth.try.noAccount")}
+              {/* The number comes from the cap that enforces it. This line and
+                  the 429 that turns a fourth request away are the same claim,
+                  and the sentence used to write "3" into all ten dictionaries
+                  while the refusal took `{limit}` from the constant. */}
+              {t("growth.try.noAccount", { limit: PER_IP_PER_DAY })}
             </p>
           </div>
         </div>

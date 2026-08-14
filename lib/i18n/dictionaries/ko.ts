@@ -1410,7 +1410,7 @@ const ko: Dictionary = {
       placeholder: "몇 문단을 붙여 넣어 보세요 — 강의 필기, 교재 한 절, 기사 등…",
       cta: "내 플래시카드 만들기",
       building: "만드는 중…",
-      noAccount: "계정 불필요 · 하루 3회 무료",
+      noAccount: "계정 불필요 · 하루 {limit}회 무료",
       tapToReveal: "눌러서 답 보기",
       buildingTitle: "팩을 만드는 중…",
       writing: "쓰는 중…",
