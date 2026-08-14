@@ -67,6 +67,13 @@ export default function PodcastPage() {
   // every pack offered, then watched the number jump. Wrong in the direction
   // that costs the student the work.
   const [podcastsUsed, setPodcastsUsed] = useState<number | null>(null);
+  // The same window, and the other claim made inside it. `plan` lands one read
+  // before the packs do and is what opens the picker below, so between those
+  // two reads a Max subscriber with a full library was shown "No packs yet."
+  // and a button to go and make their first one. An empty list is what a read
+  // that hasn't happened looks like; this is what tells that apart from a
+  // library that really is empty.
+  const [loadingPacks, setLoadingPacks] = useState(true);
   /** Nothing left this month — the gate, the colour and the disabled state. */
   const spent = podcastsUsed !== null && podcastsUsed >= RECAP_QUOTA;
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
@@ -146,6 +153,7 @@ export default function PodcastPage() {
           console.error("[podcast] couldn't read the session:", userError);
           setPlanFailed(true);
         }
+        setLoadingPacks(false);
         return;
       }
 
@@ -160,7 +168,7 @@ export default function PodcastPage() {
       // that is a free account. An error is not: this screen is behind the Max
       // wall, and the wall it would put in front of a Max subscriber sells Max.
       setPlanFailed(profileError !== null);
-      if (profileError) return;
+      if (profileError) { setLoadingPacks(false); return; }
       setPlan(profile?.plan ?? "free");
       setPortalUrl(profile?.customer_portal_url ?? null);
 
@@ -174,6 +182,7 @@ export default function PodcastPage() {
       if (usageError) {
         console.error("[podcast] couldn't read this month's usage:", usageError);
         setLoadFailed(true);
+        setLoadingPacks(false);
         return;
       }
       setPodcastsUsed(used);
@@ -198,10 +207,12 @@ export default function PodcastPage() {
       if (packsError || !complete) {
         console.error("[podcast] couldn't load the packs:", packsError ?? "incomplete");
         setLoadFailed(true);
+        setLoadingPacks(false);
         return;
       }
       setLoadFailed(false);
       setPacks(rows);
+      setLoadingPacks(false);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
     // anywhere inside left the screen on its spinner with no message and
@@ -210,6 +221,7 @@ export default function PodcastPage() {
       console.error("[podcast] couldn't load the packs:", e);
       if (!alive) return;
       setLoadFailed(true);
+      setLoadingPacks(false);
     });
     return () => { alive = false; };
   }, [reloadKey]);
@@ -328,8 +340,25 @@ export default function PodcastPage() {
     setError(null);
   }
 
+  /**
+   * A second read, from the top — and the screen goes back to not knowing.
+   *
+   * `setLoadingPacks(true)` is the part that was missing, and the PlanUnknown
+   * retry below is where it cost something: a failed session read lowers the
+   * flag on its way out and leaves `plan` null, so the retry that finally lands
+   * a plan opened the picker with the packs still in flight and told a
+   * subscriber with a full library to go and make their first pack. Written
+   * once, here, because there are two buttons and the one nobody thinks about
+   * is the one that gets it wrong; it cannot live in the effect, which is where
+   * it belongs, because react-hooks/set-state-in-effect forbids that.
+   */
+  const retry = () => {
+    setLoadingPacks(true);
+    setReloadKey((k) => k + 1);
+  };
+
   if (plan === null) return (
-    <PlanUnknown failed={planFailed} onRetry={() => setReloadKey((k) => k + 1)} />
+    <PlanUnknown failed={planFailed} onRetry={retry} />
   );
 
   return (
@@ -366,7 +395,7 @@ export default function PodcastPage() {
             </p>
           </div>
 
-          {loadFailed && <LoadFailed onRetry={() => setReloadKey((k) => k + 1)} />}
+          {loadFailed && <LoadFailed onRetry={retry} />}
 
           {!selectedPack && !generating && !loadFailed && (
             <div>
@@ -386,7 +415,9 @@ export default function PodcastPage() {
                 </div>
               )}
 
-              {packs.length === 0 && (
+              {loadingPacks ? (
+                <p className="text-center mt-16 text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>
+              ) : packs.length === 0 && (
                 <div className="text-center mt-16">
                   <p style={{ color: S.muted }}>{t("podcast.noPacks")}</p>
                   <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"

@@ -19,6 +19,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { readProfile, readPlan } from "../lib/profile";
+import { block, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -94,10 +95,29 @@ test("the walled screens decide the unknown case before the wall", () => {
 
 test("each of them offers a retry that re-runs the read", () => {
   for (const { file, key } of WALLED) {
-    const s = src(file);
+    const s = withoutComments(src(file));
+    // What the retry does, not how it is spelled. This used to look for the
+    // one-line arrow verbatim, which said nothing about whether the arrow was
+    // even the one handed to PlanUnknown, and stopped matching the moment a
+    // handler had a second thing to do — putting the screen back to not having
+    // read the library, per tests/library-not-yet-read.test.ts. So: find the
+    // PlanUnknown, take its onRetry, follow it to a named handler if that is
+    // what it is, and require the reload key to be bumped in there.
+    const tagStart = s.indexOf("<PlanUnknown");
+    assert.ok(tagStart !== -1, `${file}: nothing renders PlanUnknown`);
+    const props = tag(s, tagStart);
+    const at = props.indexOf("onRetry={");
+    assert.ok(at !== -1, `${file}: PlanUnknown got no way to retry`);
+    let handler = block(props, at + "onRetry=".length);
+    const named = /^\{\s*(\w+)\s*\}$/.exec(handler);
+    if (named) {
+      const decl = new RegExp(String.raw`\b(?:const ${named[1]}\s*=|function ${named[1]}\s*\()`).exec(s);
+      assert.ok(decl, `${file}: onRetry names ${named[1]}, which this file doesn't define`);
+      handler = block(s, s.indexOf("{", decl.index + decl[0].length));
+    }
     assert.ok(
-      s.includes(`onRetry={() => ${key}((k) => k + 1)}`),
-      `${file}: PlanUnknown got no way to retry`,
+      handler.includes(`${key}((k) => k + 1)`),
+      `${file}: PlanUnknown's retry doesn't re-run the read`,
     );
     // And the key has to be what the loader depends on, or Retry is a button
     // that re-renders the same failure.
@@ -134,7 +154,10 @@ test("the podcast screen tells a failed profile read from an account with no pro
   // no row with no error is a real account that simply has no profile yet.
   const s = src("app/podcast/page.tsx");
   assert.match(s, /error: profileError/, "the read's error is dropped");
-  assert.match(s, /if \(profileError\) return;/, "a failed read falls through to the plan default");
+  // That it leaves, not that leaving is all it does: the same branch now also
+  // puts the pack list back to unread, since a plan that never arrived means a
+  // library that is never read either.
+  assert.match(s, /if \(profileError\)[^\n]*\breturn;/, "a failed read falls through to the plan default");
 
   const empty = await readProfile(fakeClient({ data: [], error: null }), "u");
   assert.equal(empty.row, null);
