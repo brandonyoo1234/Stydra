@@ -247,19 +247,52 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   { file: "components/UpgradeNudge.tsx", withholds: null },
 ];
 
+const COMPARES_PLAN = /\bplan\w*\s*[!=]==\s*"(free|pro|max)"/;
+
 /**
- * Client files that compare the plan to a literal, or draw the wall.
+ * Screens whose plan comparison lives in a leaf module written for them alone.
+ *
+ * A component that reaches the supabase client cannot be imported by a test, so
+ * the house answer is to move its decision into lib/ — which is exactly where
+ * this scan stops looking. A screen that quietly stops counting as plan-aware
+ * is how the next paywall goes undeclared.
+ *
+ * The reason lib/ is skipped still holds: lib/plan.ts is the shared vocabulary
+ * and lib/rate-limit.ts is the authority the next test checks against, so
+ * neither may sit in the list of things it judges. But a module that compares
+ * the plan and has exactly one client reading it is not shared policy — it is
+ * that one screen's decision, parked where it can be tested. It belongs to the
+ * screen, and the screen has to be declared. If a second screen starts reading
+ * it, it has become policy and this stops attributing it, which fails below
+ * rather than passing quietly.
+ */
+function screensDelegatingPlan(all: [string, string][]): Set<string> {
+  const out = new Set<string>();
+  for (const [rel, raw] of all) {
+    if (!rel.startsWith("lib/") || !COMPARES_PLAN.test(withoutComments(raw))) continue;
+    const spec = new RegExp(`from "@/${rel.replace(/\.tsx?$/, "")}"`);
+    const readers = all.filter(([r, s]) => !r.startsWith("lib/") && spec.test(withoutComments(s)));
+    if (readers.length === 1) out.add(readers[0][0]);
+  }
+  return out;
+}
+
+/**
+ * Client files that compare the plan to a literal, draw the wall, or hand the
+ * plan to a leaf that compares it for them.
  *
  * lib/ is excluded because lib/rate-limit.ts is the server policy the test
  * below reads as its authority — listing the rule alongside the screens that
  * are checked against it would let the rule excuse itself.
  */
 function planAware(): string[] {
+  const all = sources();
+  const delegated = screensDelegatingPlan(all);
   const hits: string[] = [];
-  for (const [rel, raw] of sources()) {
+  for (const [rel, raw] of all) {
     if (rel.startsWith("lib/")) continue;
     const code = withoutComments(raw);
-    if (/\bplan\w*\s*[!=]==\s*"(free|pro|max)"/.test(code) || /<UpgradeWall/.test(code)) {
+    if (COMPARES_PLAN.test(code) || /<UpgradeWall/.test(code) || delegated.has(rel)) {
       hits.push(rel);
     }
   }
