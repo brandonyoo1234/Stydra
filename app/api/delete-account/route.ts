@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
 import { requireAuth } from "@/lib/auth-api";
-import { USER_SCOPED_TABLES } from "@/lib/account-delete";
+import { anonymiseKept, USER_SCOPED_TABLES } from "@/lib/account-delete";
 import { sweepAvatars } from "@/lib/avatar-store";
 import { eitherSide } from "@/lib/friendship";
 import { deletePackChildren, readOwnedPackIds } from "@/lib/pack-delete";
@@ -123,6 +123,17 @@ export async function POST(req: Request) {
     if (friendsError) {
       console.error(`[delete-account] friends cleanup failed for ${uid}: ${friendsError.message}`);
     }
+  }
+
+  // The rows that are kept on purpose still have to stop naming the person.
+  // Before `deleteUser`, not after: the foreign key that nulls `feedback.user_id`
+  // fires on that call, and `user_id` is how these rows are found. Afterwards
+  // there is nothing left to match on, and the email column beside it — which
+  // that foreign key does not touch — would stay attached to the message the
+  // student typed into the leaving-reason box moments earlier.
+  const named = await anonymiseKept(admin, uid);
+  if (named.length > 0) {
+    console.error(`[delete-account] ${named.join(", ")} still names ${uid}`);
   }
 
   // Remove the auth account itself — this is what actually deletes the login.

@@ -18,8 +18,14 @@ create table if not exists feedback (
   -- `on delete set null` rather than a cascade: deleting an account should
   -- anonymise a bug report, not destroy it. The report is ours — it may be the
   -- only record of a bug several other people are also hitting — but the link
-  -- to a person is theirs, and app/api/delete-account/route.ts deliberately
-  -- leaves this table alone for exactly that reason.
+  -- to a person is theirs, so app/api/delete-account/route.ts keeps the row
+  -- rather than deleting it.
+  --
+  -- This key clears exactly one column, which is not the same as anonymising
+  -- the row: `email` below named the author just as well and outlived every
+  -- account that gave one. The route blanks it explicitly now — see ANONYMISED
+  -- in lib/account-delete.ts — while `user_id` is still there to find the rows
+  -- by, which is why it runs before the account is deleted rather than after.
   --
   -- If your existing table has no such constraint, adding one is a separate
   -- job: it fails while any row points at a user who is already gone.
