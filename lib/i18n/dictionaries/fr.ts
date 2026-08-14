@@ -1118,6 +1118,7 @@ const fr: Dictionary = {
     notQuite: "Pas tout à fait",
     gradeFailed: "Impossible de corriger — compare avec la réponse modèle ci-dessous.",
     planFailed: "Impossible de générer le plan. Réessaie.",
+    planNeedsHistory: "Nous n’avons pas pu charger ta progression sur ce pack : un plan créé maintenant considérerait chaque carte comme non étudiée. Relance d’abord le chargement ci-dessus.",
     saveFailed: "Impossible d’enregistrer tes modifications. Elles sont toujours là — vérifie ta connexion et appuie de nouveau sur Enregistrer.",
     shareFailed: "Impossible de créer le lien de partage. Réessaie dans un instant.",
     unshareFailed: "Impossible d'arrêter le partage. Le lien fonctionne toujours — vérifie ta connexion et réessaie.",

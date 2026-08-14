@@ -1095,6 +1095,7 @@ const zh: Dictionary = {
     notQuite: "不太对",
     gradeFailed: "无法评分 — 请对照下面的参考答案。",
     planFailed: "无法生成计划，请重试。",
+    planNeedsHistory: "我们无法加载你在这个学习包中的进度，现在生成的计划会把每张卡片都当成没学过。请先在上方重试加载。",
     saveFailed: "无法保存你的修改。内容还在——检查网络后再点一次保存。",
     shareFailed: "无法创建分享链接。请稍后再试。",
     unshareFailed: "无法停止分享。链接仍然有效——请检查网络后重试。",
