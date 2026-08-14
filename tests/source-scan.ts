@@ -357,3 +357,72 @@ export function typeArgsEnd(source: string, open: number): number {
   }
   return open + 1;
 }
+
+/**
+ * The `{` that opens a block a *statement* lives in rather than a value.
+ *
+ * A component body holds every condition in the component, so counting it as
+ * something a line is shown "under" would let any screen satisfy any question
+ * about what it checks first, by having the right word somewhere in the file.
+ * What tells the two apart is the token before the brace: a `)` closes the head
+ * of an `if`/`for`/`while`/`catch` or a parameter list, an `=>` opens an arrow's
+ * body, and `try`/`else`/`do`/`finally` take a block with no head at all. Every
+ * other `{` in this codebase opens something with a value — a JSX expression
+ * container, an object, an interpolation — and those are the ones a line sits
+ * inside of.
+ */
+const STATEMENT_BLOCK = /(?:\)|=>|\b(?:try|else|do|finally))\s*$/;
+
+/**
+ * The conditions deciding whether the code at `at` is drawn at all, innermost
+ * first.
+ *
+ * Three of this suite's rules are the same question asked about different
+ * words: is the "build your first pack" invitation under something that knows
+ * the read failed, is a count under something that knows it was counted, is a
+ * red line about the last attempt under something that knows a new one hasn't
+ * started. Answering it means walking out from a position through the `{…}`
+ * still open around it and reading the head of each — the text from its brace
+ * up to whichever comes first, the position asked about or the next container
+ * on the way in. Balanced `{…}` passed on the way are stepped over whole: a
+ * style object that closed again is a finished value, not something wrapped
+ * around anything.
+ *
+ * Only heads holding a `?`, `&&` or `||` come back, because those are the ones
+ * that decide anything; a container that always renders its contents is not an
+ * answer to "when is this shown".
+ *
+ * Hand this comment-free source. A commented-out branch is text like any other
+ * to a brace walk, and one left above a fix is exactly the shape that would
+ * answer for the code that replaced it.
+ */
+export function guardsAt(source: string, at: number): string[] {
+  const opens: number[] = [];
+  for (let i = 0; i < at; i++) {
+    const c = source[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(source, i); continue; }
+    if (c === "{") opens.push(i);
+    else if (c === "}") opens.pop();
+  }
+
+  const out: string[] = [];
+  for (let k = opens.length - 1; k >= 0; k--) {
+    const open = opens[k];
+    if (STATEMENT_BLOCK.test(source.slice(Math.max(0, open - 40), open))) continue;
+    const stop = k + 1 < opens.length ? opens[k + 1] : at;
+    let head = "";
+    for (let i = open + 1; i < stop; i++) {
+      const c = source[i];
+      if (c === '"' || c === "'" || c === "`") {
+        const end = pastString(source, i);
+        head += source.slice(i, end);
+        i = end - 1;
+        continue;
+      }
+      if (c === "{") { i = blockEnd(source, i) - 1; continue; }
+      head += c;
+    }
+    if (/\?|&&|\|\|/.test(head)) out.push(head);
+  }
+  return out;
+}

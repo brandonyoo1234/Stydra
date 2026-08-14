@@ -155,7 +155,7 @@ test("the walkers are given source with the comments already gone", () => {
 });
 
 /** The walkers whose first argument is source they will read as code. */
-const WALKERS = /\b(block|blockEnd|tag|tagEnd|closeParen|typeArgsEnd)\(\s*([A-Za-z_$][\w$]*)\s*,/g;
+const WALKERS = /\b(block|blockEnd|tag|tagEnd|closeParen|typeArgsEnd|guardsAt)\(\s*([A-Za-z_$][\w$]*)\s*,/g;
 /**
  * The two walkers a comment can't mislead, and why they are the exception.
  *
