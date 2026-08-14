@@ -431,7 +431,7 @@ const de: Dictionary = {
     createFirstPack: "Erstelle dein erstes Paket",
     browsePacks: "Pakete durchsuchen",
     reviewedToday: "heute wiederholt",
-    continueStudying: "Weiter lernen",
+    newestPack: "Dein neuestes Paket",
     cardsLabel: { one: "{count} Karte", other: "{count} Karten" },
     quickActions: "Schnellaktionen",
     qaNewPack: "Neues Paket",

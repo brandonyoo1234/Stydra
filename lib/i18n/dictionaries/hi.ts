@@ -428,7 +428,7 @@ const hi: Dictionary = {
     createFirstPack: "अपना पहला पैक बनाएँ",
     browsePacks: "पैक देखें",
     reviewedToday: "आज समीक्षा की",
-    continueStudying: "पढ़ाई जारी रखें",
+    newestPack: "आपका सबसे नया पैक",
     cardsLabel: { one: "{count} कार्ड", other: "{count} कार्ड" },
     quickActions: "त्वरित क्रियाएँ",
     qaNewPack: "नया पैक",

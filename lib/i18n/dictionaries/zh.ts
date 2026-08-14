@@ -420,7 +420,7 @@ const zh: Dictionary = {
     createFirstPack: "创建你的首个学习包",
     browsePacks: "浏览学习包",
     reviewedToday: "今天已复习",
-    continueStudying: "继续学习",
+    newestPack: "你最新的学习包",
     cardsLabel: { other: "{count} 张卡" },
     quickActions: "快捷操作",
     qaNewPack: "新学习包",

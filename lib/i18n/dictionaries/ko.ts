@@ -455,7 +455,7 @@ const ko: Dictionary = {
     createFirstPack: "첫 팩 만들기",
     browsePacks: "팩 둘러보기",
     reviewedToday: "오늘 복습함",
-    continueStudying: "이어서 공부하기",
+    newestPack: "가장 최근에 만든 팩",
     cardsLabel: { other: "카드 {count}장" },
     quickActions: "빠른 실행",
     qaNewPack: "새 팩",
