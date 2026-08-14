@@ -70,6 +70,27 @@ function isVisible(el: HTMLElement): boolean {
 }
 
 /**
+ * Where Tab can land inside `root`, in the order the browser would visit them.
+ *
+ * Exported because the hook below is not the only dialog in the app. The tutor's
+ * mobile sheet stays mounted and slides out of view rather than unmounting, so
+ * it cannot use the hook — the hook reads its opener as it first renders and
+ * hands focus back as it unmounts, and a component that mounts once at boot and
+ * never leaves does neither. What it can share is this: what counts as a tab
+ * stop. A second copy of the selector is a second answer to that question, and
+ * the one that is wrong traps focus on a list that is missing the control the
+ * student was reaching for.
+ *
+ * The visibility filter matters more here than in a `fixed inset-0` overlay: the
+ * sheet is `md:hidden`, so above that breakpoint it has no layout box and this
+ * returns nothing — which is the right answer, because at that width the desktop
+ * sidebar is the tutor and there is no dialog to trap anything in.
+ */
+export function tabStops(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isVisible);
+}
+
+/**
  * Makes a `fixed inset-0` overlay behave like the dialog it looks like.
  *
  * The study and recall sessions cover the whole viewport with an opaque panel,
@@ -133,7 +154,7 @@ export function useFullscreenDialog<T extends HTMLElement>(onDismiss: () => void
       }
 
       if (e.key !== "Tab" || e.defaultPrevented) return;
-      const stops = Array.from(dialog!.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isVisible);
+      const stops = tabStops(dialog!);
       const at = inside && target ? stops.indexOf(target) : -1;
       const to = wrapTabStop(stops.length, at, e.shiftKey);
       if (to === null) return;

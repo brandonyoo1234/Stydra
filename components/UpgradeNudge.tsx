@@ -6,6 +6,7 @@ import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { scopedKey } from "@/lib/user-scope";
 import { writtenWithin } from "@/lib/dates";
+import { nudgeApplies, nudgeShows } from "@/lib/upgrade-nudge";
 import { CheckoutLink } from "@/components/CheckoutLink";
 
 const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
@@ -14,7 +15,7 @@ const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 type Props = {
   /** Whatever the profile row says, which is not necessarily a plan this build
-   *  knows — the `!== "free"` below is what makes that safe here. */
+   *  knows — the `=== "free"` in `nudgeApplies` is what makes that safe here. */
   plan: string;
   packsCount: number;
   /**
@@ -35,13 +36,36 @@ type Props = {
  * is keeping the core loop unblocked while surfacing Pro at a moment the user is
  * clearly getting value (they've built several packs). Renders nothing for
  * non-free plans, for users below the engagement threshold, or once dismissed.
+ *
+ * The only thing held in state is the dismissal. It used to hold the *answer*
+ * — a `hidden` flag that an effect turned off once and nothing ever turned back
+ * on — and the props that answer depends on are the two this screen changes
+ * under it while it is mounted:
+ *
+ *  - `plan`, because `usePlanRefresh` exists precisely to notice that a student
+ *    came back from Lemon Squeezy having paid, and it reports that by calling
+ *    `setPlan` on the home screen this nudge lives on. Nothing remounts. So the
+ *    reader who had just bought Pro was still being sold Pro, by a panel headed
+ *    "you're in a groove" with a live checkout link reading "$7.99/mo" under
+ *    it — one click from a second subscription to what they had already bought,
+ *    beside a nav badge that by then said Pro.
+ *  - `packsCount`, which falls when packs are deleted, leaving the engagement
+ *    claim in the heading describing a library that isn't there any more.
+ *
+ * So the question is asked of the props on every render (`nudgeShows`) rather
+ * than answered once and remembered.
  */
 export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }: Props) {
   const { t } = useI18n();
-  const [hidden, setHidden] = useState(true);
+  /** Recently dismissed? `null` until the read below has answered. */
+  const [dismissed, setDismissed] = useState<boolean | null>(null);
+
+  const applies = nudgeApplies(plan, packsCount, threshold);
 
   useEffect(() => {
-    if (plan !== "free" || packsCount < threshold) return;
+    // Not the render gate — that is below, on the props. This only decides
+    // whether it is worth touching storage on someone's behalf at all.
+    if (!applies) return;
     const key = scopedKey(DISMISS_KEY, userId);
     // No account resolved yet: wait for one rather than showing this to nobody
     // in particular, since the dismissal would have nowhere to go.
@@ -53,15 +77,15 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
       // stayed hidden — not for a week, for good. Fail-closed on the only
       // place the app asks to be paid, one line above a `catch` that fails
       // open on the same question. See writtenWithin in lib/dates.ts.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the dismissal from localStorage once; hidden until then by design
-      if (!writtenWithin(localStorage.getItem(key), SNOOZE_MS)) setHidden(false);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the dismissal from localStorage once; nothing shows until then
+      setDismissed(writtenWithin(localStorage.getItem(key), SNOOZE_MS));
     } catch {
-      setHidden(false);
+      setDismissed(false);
     }
-  }, [plan, packsCount, threshold, userId]);
+  }, [applies, userId]);
 
   function dismiss() {
-    setHidden(true);
+    setDismissed(true);
     const key = scopedKey(DISMISS_KEY, userId);
     if (!key) return;
     try {
@@ -71,7 +95,7 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
     }
   }
 
-  if (hidden) return null;
+  if (!nudgeShows(plan, packsCount, threshold, dismissed)) return null;
 
   return (
     <div className="relative rounded-2xl p-5 sm:p-6 overflow-hidden"

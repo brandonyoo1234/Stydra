@@ -25,6 +25,7 @@ import { signInHref } from "@/lib/safe-path";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { PartialAnswer } from "@/components/PartialAnswer";
+import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
 import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
 
 // ---------------------------------------------------------------------------
@@ -769,6 +770,8 @@ function MobileAISheet({ tutor, open, onClose }: {
   const inputRef = useRef<HTMLInputElement>(null);
   // Whatever had focus before the sheet opened, so we can hand it back.
   const openerRef = useRef<HTMLElement | null>(null);
+  // The sheet itself, so Tab can be kept inside it — see the effect below.
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open) {
@@ -786,12 +789,32 @@ function MobileAISheet({ tutor, open, onClose }: {
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      // Not mid-composition: there Escape cancels the character the IME is
-      // building and belongs to the input, and Japanese, Chinese and Hindi —
-      // three of the nine locales — are typed that way, so closing the sheet
-      // would throw away a half-written question on an ordinary keystroke.
-      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
-      onClose();
+      if (e.key === "Escape") {
+        // Not mid-composition: there Escape cancels the character the IME is
+        // building and belongs to the input, and Japanese, Chinese and Hindi —
+        // three of the ten locales — are typed that way, so closing the sheet
+        // would throw away a half-written question on an ordinary keystroke.
+        if (e.isComposing || e.defaultPrevented) return;
+        onClose();
+        return;
+      }
+      // Tab. `aria-modal` above tells a screen reader to ignore the page behind
+      // this sheet; it does nothing about the tab order, and the page behind is
+      // an ordinary sibling that is still perfectly reachable. Without this,
+      // Tab off the send button walked out of the sheet and into the nav and
+      // the screen underneath — controls covered by an opaque panel and a black
+      // backdrop, so a keyboard user had no way to see where focus had gone,
+      // and no way back but to close the sheet with the mouse.
+      if (e.key !== "Tab" || e.defaultPrevented) return;
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const target = e.target as HTMLElement | null;
+      const stops = tabStops(sheet);
+      const at = target && sheet.contains(target) ? stops.indexOf(target) : -1;
+      const to = wrapTabStop(stops.length, at, e.shiftKey);
+      if (to === null) return;
+      e.preventDefault();
+      stops[to].focus();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -806,6 +829,7 @@ function MobileAISheet({ tutor, open, onClose }: {
           inert while closed — otherwise its chat box keeps its place in the tab
           order and a screen reader keeps reading it, both from off-screen. */}
       <div
+        ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-label={t("tutor.title")}
