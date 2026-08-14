@@ -17,10 +17,9 @@ import { hereNow, signInHref } from "@/lib/safe-path";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
-import { authErrorMessage, rejects } from "@/lib/auth-errors";
-import { type FieldMsg, soleFieldError, groupFieldError } from "@/lib/field-error";
-import { fetchWithDeadline, thrownMessageKey } from "@/lib/fetch-deadline";
-import { userMessage } from "@/lib/user-error";
+import { authErrorKey, rejects } from "@/lib/auth-errors";
+import { type KeyedMsg, type KeyedFieldMsg, soleFieldError, groupFieldError } from "@/lib/field-error";
+import { fetchWithDeadline, RequestTimeoutError, thrownMessageKey } from "@/lib/fetch-deadline";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { AVATAR_ACCEPT } from "@/lib/avatar-store";
 import { MIN_PASSWORD } from "@/lib/password";
@@ -67,25 +66,25 @@ export default function SettingsPage() {
    * One keystroke in the email field then cleared it, taking the only record of
    * the failure with it.
    *
-   * Kept as a `FieldMsg` for the colour and the `role`, but never with
+   * Kept as a `KeyedFieldMsg` for the colour and the `role`, but never with
    * `invalid`: the value in the confirm box was right — that is why the request
    * was sent — and marking it wrong would be a second false claim on top of the
    * first.
    */
-  const [deleteMsg, setDeleteMsg] = useState<FieldMsg | null>(null);
-  const [emailMsg, setEmailMsg] = useState<FieldMsg | null>(null);
-  const [passwordMsg, setPasswordMsg] = useState<FieldMsg | null>(null);
-  const [usernameMsg, setUsernameMsg] = useState<FieldMsg | null>(null);
+  const [deleteMsg, setDeleteMsg] = useState<KeyedFieldMsg | null>(null);
+  const [emailMsg, setEmailMsg] = useState<KeyedFieldMsg | null>(null);
+  const [passwordMsg, setPasswordMsg] = useState<KeyedFieldMsg | null>(null);
+  const [usernameMsg, setUsernameMsg] = useState<KeyedFieldMsg | null>(null);
   // Separate from usernameMsg so the message renders next to the avatar the
   // user just picked, not under the username field further down.
-  const [avatarMsg, setAvatarMsg] = useState<string | null>(null);
+  const [avatarMsg, setAvatarMsg] = useState<KeyedMsg | null>(null);
   const [plan, setPlan] = useState("free");
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [savingReminders, setSavingReminders] = useState(false);
-  const [remindersMsg, setRemindersMsg] = useState<string | null>(null);
+  const [remindersMsg, setRemindersMsg] = useState<KeyedMsg | null>(null);
   const [exportState, setExportState] = useState<"idle" | "working" | "done" | "partial" | "failed">("idle");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -161,25 +160,25 @@ export default function SettingsPage() {
       const { error } = await supabase.auth.updateUser({ email: newEmail });
       if (error) {
         // `error.message` is Supabase's, written for whoever integrated it and
-        // English on a page that ships in nine languages. authErrorMessage turns
+        // English on a page that ships in nine languages. authErrorKey turns
         // the stable code into one of ours, and keeps the real text for us.
         console.error("[settings] email change failed:", error);
         setEmailMsg({
           type: "error",
-          text: authErrorMessage(error, t),
+          key: authErrorKey(error),
           // Taken, or not an address. A rate limit or a dead session is
           // not a verdict on what's in the box, so it doesn't mark it.
           invalid: rejects(error, "email") ? "settings-email" : undefined,
         });
       } else {
-        setEmailMsg({ type: "success", text: t("settings.emailConfirmSent") });
+        setEmailMsg({ type: "success", key: "settings.emailConfirmSent" });
       }
     } catch (e) {
       // The SDK hands most failures back as that `error` value; a dead network
       // throws instead. Unwrapped, the throw skipped the clear below — and the
       // Save button is disabled for as long as the flag is true.
       console.error("[settings] email change failed:", e);
-      setEmailMsg({ type: "error", text: t(thrownMessageKey(e)) });
+      setEmailMsg({ type: "error", key: thrownMessageKey(e) });
     } finally {
       setSavingEmail(false);
     }
@@ -202,7 +201,7 @@ export default function SettingsPage() {
         // control refuse them and has no idea the emails are still coming.
         console.error("[settings] reminder preference not saved:", error);
         setRemindersEnabled(!next);
-        setRemindersMsg(t("settings.remindersFailed"));
+        setRemindersMsg({ key: "settings.remindersFailed" });
       }
     } catch (e) {
       // The same revert, for a failure that arrives as a throw. The switch was
@@ -210,7 +209,7 @@ export default function SettingsPage() {
       // somebody the emails had stopped when nothing had been saved.
       console.error("[settings] reminder preference not saved:", e);
       setRemindersEnabled(!next);
-      setRemindersMsg(t("settings.remindersFailed"));
+      setRemindersMsg({ key: "settings.remindersFailed" });
     } finally {
       setSavingReminders(false);
     }
@@ -225,11 +224,11 @@ export default function SettingsPage() {
     // `invalid:` key is what tests/error-describes-field.test.ts reads to check
     // that every field this app blames is one it renders, and a helper would
     // hide these five from it.
-    if (!currentPassword) { setPasswordMsg({ type: "error", text: t("settings.enterCurrentPassword"), invalid: "settings-current-password" }); return; }
-    if (!newPassword) { setPasswordMsg({ type: "error", text: t("settings.enterNewPassword"), invalid: "settings-new-password" }); return; }
-    if (newPassword !== confirmPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordsNoMatch"), invalid: "settings-confirm-password" }); return; }
-    if (newPassword.length < MIN_PASSWORD) { setPasswordMsg({ type: "error", text: t("settings.passwordMin"), invalid: "settings-new-password" }); return; }
-    if (currentPassword === newPassword) { setPasswordMsg({ type: "error", text: t("settings.passwordMustDiffer"), invalid: "settings-new-password" }); return; }
+    if (!currentPassword) { setPasswordMsg({ type: "error", key: "settings.enterCurrentPassword", invalid: "settings-current-password" }); return; }
+    if (!newPassword) { setPasswordMsg({ type: "error", key: "settings.enterNewPassword", invalid: "settings-new-password" }); return; }
+    if (newPassword !== confirmPassword) { setPasswordMsg({ type: "error", key: "settings.passwordsNoMatch", invalid: "settings-confirm-password" }); return; }
+    if (newPassword.length < MIN_PASSWORD) { setPasswordMsg({ type: "error", key: "settings.passwordMin", invalid: "settings-new-password" }); return; }
+    if (currentPassword === newPassword) { setPasswordMsg({ type: "error", key: "settings.passwordMustDiffer", invalid: "settings-new-password" }); return; }
 
     setSavingPassword(true);
     setPasswordMsg(null);
@@ -241,7 +240,7 @@ export default function SettingsPage() {
       // setSavingPassword(false) in the function — leaving Save disabled with
       // all three fields still full of what was typed into them.
       console.error("[settings] password change failed:", e);
-      setPasswordMsg({ type: "error", text: t(thrownMessageKey(e)) });
+      setPasswordMsg({ type: "error", key: thrownMessageKey(e) });
     } finally {
       setSavingPassword(false);
     }
@@ -262,7 +261,7 @@ export default function SettingsPage() {
       const wrong = signInError.code === "invalid_credentials";
       setPasswordMsg({
         type: "error",
-        text: wrong ? t("settings.currentPasswordWrong") : authErrorMessage(signInError, t),
+        key: wrong ? "settings.currentPasswordWrong" : authErrorKey(signInError),
         // Same distinction the sentence above already makes: only the
         // wrong password marks the box, not the rate limit behind it.
         invalid: wrong ? "settings-current-password" : undefined,
@@ -275,11 +274,11 @@ export default function SettingsPage() {
       console.error("[settings] password change failed:", error);
       setPasswordMsg({
         type: "error",
-        text: authErrorMessage(error, t),
+        key: authErrorKey(error),
         invalid: rejects(error, "password") ? "settings-new-password" : undefined,
       });
     } else {
-      setPasswordMsg({ type: "success", text: t("settings.passwordUpdated") });
+      setPasswordMsg({ type: "success", key: "settings.passwordUpdated" });
       setNewPassword("");
       setConfirmPassword("");
       setCurrentPassword("");
@@ -298,9 +297,9 @@ export default function SettingsPage() {
     });
     if (error) {
       console.error("[settings] reset email failed:", error);
-      setPasswordMsg({ type: "error", text: authErrorMessage(error, t) });
+      setPasswordMsg({ type: "error", key: authErrorKey(error) });
     } else {
-      setPasswordMsg({ type: "success", text: t("settings.resetEmailSent", { email }) });
+      setPasswordMsg({ type: "success", key: "settings.resetEmailSent", vars: { email } });
     }
   }
 
@@ -313,7 +312,7 @@ export default function SettingsPage() {
     // A blank name used to `return` with no message, so Save on a field holding
     // only spaces did nothing at all and said nothing about it.
     const { name, error: rule } = checkUsername(newUsername);
-    if (rule) { setUsernameMsg({ type: "error", text: t(`settings.${rule}`), invalid: "settings-username" }); return; }
+    if (rule) { setUsernameMsg({ type: "error", key: `settings.${rule}`, invalid: "settings-username" }); return; }
 
     setSavingUsername(true);
     setUsernameMsg(null);
@@ -324,7 +323,7 @@ export default function SettingsPage() {
         // A check that failed is not a name that's free.
         setUsernameMsg({
           type: "error",
-          text: t(checkError ? "settings.usernameFailed" : "settings.usernameTaken"),
+          key: checkError ? "settings.usernameFailed" : "settings.usernameTaken",
           // A check that failed is not a name that's taken, so it doesn't
           // get to call the name wrong either.
           invalid: checkError ? undefined : "settings-username",
@@ -340,15 +339,15 @@ export default function SettingsPage() {
         // Losing the race to the same name is "taken", not a mystery failure.
         setUsernameMsg({
           type: "error",
-          text: t(error.code === DUPLICATE_KEY ? "settings.usernameTaken" : "settings.usernameFailed"),
+          key: error.code === DUPLICATE_KEY ? "settings.usernameTaken" : "settings.usernameFailed",
           invalid: error.code === DUPLICATE_KEY ? "settings-username" : undefined,
         });
         return;
       }
       setUsername(name);
-      setUsernameMsg({ type: "success", text: t("settings.usernameUpdated") });
+      setUsernameMsg({ type: "success", key: "settings.usernameUpdated" });
     } catch {
-      setUsernameMsg({ type: "error", text: t("settings.usernameFailed") });
+      setUsernameMsg({ type: "error", key: "settings.usernameFailed" });
     } finally {
       // Without this the Save button stays disabled until a reload if anything
       // above throws.
@@ -361,7 +360,7 @@ export default function SettingsPage() {
     // check — see lib/avatar.ts for what used to get through it.
     const ready = await prepareAvatar(file, userId);
     if (!ready.ok) {
-      setAvatarMsg(t(avatarProblemKey(ready.problem, "settings"), { mb: MAX_AVATAR_MB }));
+      setAvatarMsg({ key: avatarProblemKey(ready.problem, "settings"), vars: { mb: MAX_AVATAR_MB } });
       return;
     }
     const { body, path, contentType } = ready;
@@ -374,7 +373,7 @@ export default function SettingsPage() {
         .upload(path, body, { upsert: true, contentType });
       if (uploadError) {
         console.error("[settings] avatar upload failed:", uploadError);
-        setAvatarMsg(t("settings.avatarFailed"));
+        setAvatarMsg({ key: "settings.avatarFailed" });
         return;
       }
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
@@ -384,13 +383,13 @@ export default function SettingsPage() {
       const { error } = await saveProfile(supabase, userId, { avatar_url: url });
       if (error) {
         console.error("[settings] avatar not saved to profile:", error);
-        setAvatarMsg(t("settings.avatarFailed"));
+        setAvatarMsg({ key: "settings.avatarFailed" });
         return;
       }
       setAvatarMsg(null);
       setAvatarUrl(url);
     } catch {
-      setAvatarMsg(t("settings.avatarFailed"));
+      setAvatarMsg({ key: "settings.avatarFailed" });
     }
   }
 
@@ -483,10 +482,14 @@ export default function SettingsPage() {
       const res = await fetchWithDeadline("/api/delete-account", {
         method: "POST",
         headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
-      }, { message: t("common.timedOut") });
+        // No `message`: a deadline that passes is recognised by its type in
+        // the catch below, which then names a key. A translated sentence
+        // packed into the thrown error would be the same sentence frozen at
+        // the moment the request started, one card up from the switcher.
+      });
       if (!res.ok) {
         setDeletingAccount(false);
-        setDeleteMsg({ type: "error", text: t("settings.deleteFailed") });
+        setDeleteMsg({ type: "error", key: "settings.deleteFailed" });
         return;
       }
       // The rows and the avatar are gone; this is the copy the route has no
@@ -504,7 +507,13 @@ export default function SettingsPage() {
     } catch (err) {
       console.error("[settings] the deletion request never got an answer:", err);
       setDeletingAccount(false);
-      setDeleteMsg({ type: "error", text: userMessage(err, t("settings.deleteFailed")) });
+      setDeleteMsg({
+        type: "error",
+        // A deadline is worth naming — "that took too long" says to check the
+        // connection and press it again. Anything else that reaches here is a
+        // dropped request, and the honest sentence for that is the general one.
+        key: err instanceof RequestTimeoutError ? "common.timedOut" : "settings.deleteFailed",
+      });
     }
   }
 
@@ -579,7 +588,7 @@ export default function SettingsPage() {
                 {t("settings.changePhoto")}
               </button>
               <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint", { mb: MAX_AVATAR_MB })}</p>
-              {avatarMsg && <p role="alert" className="text-xs mt-1" style={{ color: "#F87171" }}>{avatarMsg}</p>}
+              {avatarMsg && <p role="alert" className="text-xs mt-1" style={{ color: "#F87171" }}>{t(avatarMsg.key, avatarMsg.vars)}</p>}
             </div>
             <input id="settings-avatar" ref={fileRef} type="file" accept={AVATAR_ACCEPT} className="hidden"
               onChange={(e) => {
@@ -622,7 +631,7 @@ export default function SettingsPage() {
               live region changing role under a screen reader mid-life. */}
           {usernameMsg && (
             <p id="settings-username-msg" role={usernameMsg.type === "success" ? "status" : "alert"} className="mt-2 text-xs" style={{ color: usernameMsg.type === "success" ? S.primary : "#F87171" }}>
-              {usernameMsg.text}
+              {t(usernameMsg.key, usernameMsg.vars)}
             </p>
           )}
         </div>
@@ -649,7 +658,7 @@ export default function SettingsPage() {
           </div>
           {emailMsg && (
             <p id="settings-email-msg" role={emailMsg.type === "success" ? "status" : "alert"} className="text-xs mb-4" style={{ color: emailMsg.type === "success" ? S.primary : "#F87171" }}>
-              {emailMsg.text}
+              {t(emailMsg.key, emailMsg.vars)}
             </p>
           )}
 
@@ -700,7 +709,7 @@ export default function SettingsPage() {
 
             {passwordMsg && (
               <p id="settings-password-msg" role={passwordMsg.type === "success" ? "status" : "alert"} className="mt-2 text-xs" style={{ color: passwordMsg.type === "success" ? S.primary : "#F87171" }}>
-                {passwordMsg.text}
+                {t(passwordMsg.key, passwordMsg.vars)}
               </p>
             )}
           </form>
@@ -716,7 +725,7 @@ export default function SettingsPage() {
                 {t("settings.studyRemindersHint")}
               </p>
               {remindersMsg && (
-                <p role="alert" className="text-sm mt-1.5" style={{ color: "#F87171" }}>{remindersMsg}</p>
+                <p role="alert" className="text-sm mt-1.5" style={{ color: "#F87171" }}>{t(remindersMsg.key, remindersMsg.vars)}</p>
               )}
             </div>
             {/* Same rule as the plan badge below, for the same reason. On a
@@ -919,7 +928,7 @@ export default function SettingsPage() {
                   an input — nothing on this screen is described by it. */}
               {deleteMsg && (
                 <p role="alert" className="text-xs" style={{ color: "#F87171" }}>
-                  {deleteMsg.text}
+                  {t(deleteMsg.key, deleteMsg.vars)}
                 </p>
               )}
             </div>

@@ -80,17 +80,37 @@ export const AUTH_CODE_KEYS: Record<string, string> = {
 };
 
 /**
- * The message to show for a failed auth call.
+ * The key of the sentence to show for a failed auth call.
  *
  * Takes `unknown` rather than `AuthError` because it's called from a catch:
  * the value might be a native TypeError from a dropped connection, and that
  * has to reach the generic sentence rather than put "Failed to fetch" in front
  * of someone mid-signup.
+ *
+ * Hands back the key rather than the sentence. `authErrorMessage` below did the
+ * `t()` itself, and every caller put what came back into `useState` — which is
+ * how a refusal ended up frozen in the language of the moment it happened, on
+ * /settings a few centimetres under the control for changing that language.
+ * The key is the thing worth carrying around; the words are the render's
+ * business, because only the render knows what language the page is in by the
+ * time the words are needed.
  */
-export function authErrorMessage(err: unknown, t: (key: string) => string): string {
+export function authErrorKey(err: unknown): string {
   const code = (err as { code?: unknown } | null | undefined)?.code;
   const key = typeof code === "string" ? AUTH_CODE_KEYS[code] : undefined;
-  return t(key ?? "auth.genericError");
+  return key ?? "auth.genericError";
+}
+
+/**
+ * The same answer, translated on the spot.
+ *
+ * Only /auth and /reset-password still call this, and only because they store
+ * what it returns; they are being moved to `authErrorKey` separately. Nothing
+ * new should reach for it — a sentence handed back here is a sentence that
+ * stops changing language.
+ */
+export function authErrorMessage(err: unknown, t: (key: string) => string): string {
+  return t(authErrorKey(err));
 }
 
 /** The kinds of value the screens above ask for and the API can refuse. */

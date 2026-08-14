@@ -240,8 +240,11 @@ test("no screen still carries its own copy of the rules", () => {
 });
 
 test("each screen prefixes the suffix with its own namespace", () => {
+  // The key, wherever the screen builds it. These used to spell it inside a
+  // `t()` call; now they store it and translate at the render, so what is
+  // being checked is the prefix rather than who holds it.
   for (const [ns, source] of Object.entries(SCREENS)) {
-    assert.match(source, new RegExp("t\\(`" + ns + "\\.\\$\\{rule\\}`\\)"), ns);
+    assert.match(source, new RegExp("`" + ns + "\\.\\$\\{rule\\}`"), ns);
   }
 });
 
