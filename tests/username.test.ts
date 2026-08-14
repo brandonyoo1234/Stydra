@@ -208,8 +208,8 @@ test("the Enter key goes through the same guard as the button", () => {
   // It didn't. `onKeyDown` called saveUsername() straight through, and the
   // `saving` check it skipped was on the button's disabled attribute anyway —
   // so a held Enter key was the fastest way to two profile rows.
-  assert.match(ONBOARDING, /if \(e\.key === "Enter"\) void saveUsername\(\);/);
-  assert.doesNotMatch(ONBOARDING, /e\.key === "Enter" && saveUsername\(\)/);
+  assert.match(ONBOARDING, /if \(isSubmitEnter\(e\)\) void saveUsername\(\);/);
+  assert.doesNotMatch(ONBOARDING, /isSubmitEnter\(e\) && saveUsername\(\)/);
   assert.match(ONBOARDING, /onClick=\{\(\) => void saveUsername\(\)\}/);
 });
 

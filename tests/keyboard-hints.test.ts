@@ -227,7 +227,15 @@ function entersOnPurpose(f: Field): boolean {
   if (FIELDS[f.key] === "untyped") return false;
   // A ⌘/Ctrl+Enter handler is not this. The free-recall box has one, and its
   // plain Enter inserts a newline like any other textarea's.
-  const plain = /e\.key === "Enter"/.test(f.tag) && !/metaKey|ctrlKey/.test(f.tag);
+  //
+  // Both spellings of "this handler acts on Enter" count. `isSubmitEnter(e)`
+  // is the one the app writes now — reading `e.key` directly cannot tell a
+  // student's Enter from the one that closes an IME candidate list, and
+  // `tests/ime-enter.test.ts` forbids it outside `lib/keyboard.ts`. The older
+  // spelling stays here so this scan cannot go blind on its own: if a field
+  // ever reverts, this test still sees a field where Enter acts.
+  const plain =
+    /\bisSubmitEnter\s*\(|e\.key === "Enter"/.test(f.tag) && !/metaKey|ctrlKey/.test(f.tag);
   // Enter submits a form from an input. In a textarea it inserts a newline.
   return plain || (f.input && f.inForm);
 }

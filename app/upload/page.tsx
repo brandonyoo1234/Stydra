@@ -31,6 +31,7 @@ import UsageMeter from "@/components/UsageMeter";
 import { wroteNothing } from "@/lib/wrote";
 import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
+import { isSubmitEnter } from "@/lib/keyboard";
 import {
   coerceCard,
   coerceConcept,
@@ -998,7 +999,7 @@ function UploadForm() {
                     inputMode="url"
                     {...NOT_A_SENTENCE}
                     enterKeyHint="go"
-                    onKeyDown={(e) => { if (e.key === "Enter") void extractFromYoutube(); }}
+                    onKeyDown={(e) => { if (isSubmitEnter(e)) void extractFromYoutube(); }}
                     placeholder={t("upload.youtubePlaceholder")}
                     className="w-full rounded-xl px-4 py-3 text-sm outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />

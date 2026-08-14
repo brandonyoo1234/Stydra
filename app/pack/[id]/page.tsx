@@ -8,7 +8,7 @@ import { logStudySession } from "@/lib/streak";
 import { saveCardRating } from "@/lib/card-progress";
 import { gradeCard, getDaysUntilExam, examUrgency, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
-import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
+import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
 import { dueCards, ratedCards, studyableCards, unseenCards } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
@@ -579,7 +579,7 @@ function RecallMode({
               onChange={(e) => setAnswer(e.target.value)}
               aria-label={t("pack.recallAnswerLabel")}
               onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); if (result) next(); else check(); }
+                if ((e.metaKey || e.ctrlKey) && isSubmitEnter(e)) { e.preventDefault(); if (result) next(); else check(); }
               }}
               disabled={!!result || grading}
               autoFocus
