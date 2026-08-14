@@ -13,6 +13,7 @@ import { authErrorMessage, rejectedValues } from "@/lib/auth-errors";
 import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
+import { MIN_PASSWORD } from "@/lib/password";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -176,6 +177,25 @@ function AuthForm() {
     const address = email.trim();
     if (!address || !password) {
       setError({ type: "error", text: t("auth.missingFields") });
+      return;
+    }
+    // Signing up is the third screen in this app that *sets* a password, and it
+    // was the only one that didn't say what the rule was. /reset-password and
+    // /settings both refuse a short one against MIN_PASSWORD and show
+    // `settings.passwordMin`, which writes the number out in all ten languages.
+    // Here the number was never mentioned: the student typed four characters,
+    // spent a round trip, and got Supabase's `weak_password` back — which this
+    // app words as "That password is too easy to guess. Try a longer one." So
+    // the one screen where every customer *chooses* a password was the one that
+    // never told them how long it had to be, and the sentence it did show
+    // described a different rule from the one that refused them.
+    //
+    // Signup only, and the field carries no `minLength`. This box is the login
+    // box too: an account made before a project minimum went up can hold a
+    // shorter password than this, and refusing to *send* it would lock its owner
+    // out of their own account to enforce a rule about new ones.
+    if (action === "signup" && password.length < MIN_PASSWORD) {
+      setError({ type: "error", text: t("settings.passwordMin"), invalid: "password" });
       return;
     }
     setLoading(action);
