@@ -1267,7 +1267,7 @@ const ja: Dictionary = {
       placeholder: "数段落を貼り付けてください——授業のノート、教科書の一節、記事など…",
       cta: "フラッシュカードを作る",
       building: "作成中…",
-      noAccount: "アカウント不要 · 1日3回まで無料",
+      noAccount: "アカウント不要 · 毎日{limit}回まで無料",
       tapToReveal: "タップして答えを表示",
       buildingTitle: "学習パックを作成中…",
       writing: "書いています…",

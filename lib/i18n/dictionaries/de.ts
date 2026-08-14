@@ -1308,7 +1308,7 @@ const de: Dictionary = {
       placeholder: "Füge ein paar Absätze ein — Vorlesungsnotizen, ein Buchkapitel, einen Artikel…",
       cta: "Meine Karteikarten erstellen",
       building: "Wird erstellt…",
-      noAccount: "Kein Konto nötig · 3 kostenlose Demos pro Tag",
+      noAccount: "Kein Konto nötig · {limit} kostenlose Demos pro Tag",
       tapToReveal: "Tippen, um die Antwort zu sehen",
       buildingTitle: "Dein Lernpaket wird erstellt…",
       writing: "schreibt…",

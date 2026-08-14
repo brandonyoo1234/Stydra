@@ -1497,7 +1497,7 @@ const en = {
       placeholder: "Paste a few paragraphs — lecture notes, a textbook section, an article…",
       cta: "Build my flashcards",
       building: "Building…",
-      noAccount: "No account needed · 3 free demos a day",
+      noAccount: "No account needed · {limit} free demos a day",
       tapToReveal: "Tap to reveal the answer",
       buildingTitle: "Building your pack…",
       writing: "writing…",

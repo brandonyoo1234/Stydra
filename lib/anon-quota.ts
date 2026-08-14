@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
+import { PER_IP_PER_DAY } from "@/lib/demo-limits";
 
 /**
  * The spending cap on the free demo — the only place in this app that calls a
@@ -19,7 +20,21 @@ import { adminClient } from "@/lib/supabase-admin";
  * decides which refusal it is.
  */
 
-export const PER_IP_PER_DAY = 3;
+/**
+ * The per-visitor cap is defined in lib/demo-limits.ts and re-exported here, so
+ * every caller that already reads it from this module keeps working.
+ *
+ * It moved because it is the one cap the page says out loud — "no account
+ * needed, N free demos a day", under the button — so /try has to be able to
+ * read it, and /try is a client component. This module cannot be imported from
+ * one: it reaches the service-role Supabase client. Copying the number into a
+ * client-safe file would be two rules again, which is the whole thing
+ * lib/demo-limits.ts exists to stop.
+ *
+ * The global ceiling stays here. Nothing tells a visitor what it is — "the free
+ * demo has hit today's limit" names no number — so no screen depends on it.
+ */
+export { PER_IP_PER_DAY };
 export const GLOBAL_PER_DAY = 200;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
