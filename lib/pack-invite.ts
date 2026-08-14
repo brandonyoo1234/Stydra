@@ -149,9 +149,11 @@ const DAY = 24 * HOUR;
 /**
  * How long the owner has left, in the words the panel says it in.
  *
- * A key and a count rather than a sentence, because the sentence is nine other
- * sentences too and this file has no locale. The count is `vars.count`, which
- * is the one name `translate` picks a plural form from.
+ * A key and what fills it rather than a sentence, because the sentence is nine
+ * other sentences too and this file has no locale. The fill is a `vars`, in the
+ * shape every other sentence this app puts away to be printed elsewhere travels
+ * in, and the number inside it is `count`, which is the one name `translate`
+ * picks a plural form from.
  *
  * `null` for an expiry nothing can read. The panel then says nothing at all,
  * which is the honest answer and the reason this doesn't fall back to the flat
@@ -165,7 +167,12 @@ const DAY = 24 * HOUR;
  * the panel is a screen somebody leaves open. A tab opened on Sunday with a
  * link that ran out on Monday still has the link printed in it, and "expires in
  * 1 hour" would be the third wrong thing that screen has said about the same
- * row. The count is 0 rather than absent so the shape is one shape.
+ * row. It carries no `vars`, because "This link has expired" counts nothing —
+ * and a sentence handed a number it has nowhere to put is how a number gets
+ * into a translation that shouldn't have one. It used to be `count: 0` for the
+ * sake of one shape, which bought uniformity by making the shape wrong: an
+ * optional `vars` is how this codebase already says a sentence takes no fill,
+ * and it is the spelling the guard over held sentences can read.
  *
  * Days round to the nearest and hours round up, and the two meet at 24. A link
  * minted a moment ago reads as the seven days it is rather than the six days
@@ -177,14 +184,17 @@ const DAY = 24 * HOUR;
 export function inviteExpiryLine(
   expiresAt: unknown,
   now: number = Date.now(),
-): { key: "pack.linkExpiresDays" | "pack.linkExpiresHours" | "pack.linkExpired"; count: number } | null {
+):
+  | { key: "pack.linkExpiresDays" | "pack.linkExpiresHours"; vars: { count: number } }
+  | { key: "pack.linkExpired" }
+  | null {
   const at = deadlineAt(expiresAt);
   if (at === null) return null;
   const left = at - now;
-  if (left <= 0) return { key: "pack.linkExpired", count: 0 };
+  if (left <= 0) return { key: "pack.linkExpired" };
   const hours = Math.ceil(left / HOUR);
-  if (hours < 24) return { key: "pack.linkExpiresHours", count: hours };
-  return { key: "pack.linkExpiresDays", count: Math.round(left / DAY) };
+  if (hours < 24) return { key: "pack.linkExpiresHours", vars: { count: hours } };
+  return { key: "pack.linkExpiresDays", vars: { count: Math.round(left / DAY) } };
 }
 
 /**

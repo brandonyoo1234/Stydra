@@ -242,9 +242,17 @@ test("an expiry nobody can read is no sentence at all", () => {
  * asks whether the number on screen describes the row, which is the thing the
  * old line got wrong.
  */
-function claimedMs(line: { key: string; count: number }): number {
-  if (line.key === "pack.linkExpired") return 0;
-  return line.count * (line.key === "pack.linkExpiresHours" ? HOUR : 24 * HOUR);
+type Line = NonNullable<ReturnType<typeof inviteExpiryLine>>;
+
+/** The number the sentence is counting, or `null` where it counts nothing. */
+function countIn(line: Line): number | null {
+  return "vars" in line ? line.vars.count : null;
+}
+
+function claimedMs(line: Line): number {
+  const n = countIn(line);
+  if (n === null) return 0;
+  return n * (line.key === "pack.linkExpiresHours" ? HOUR : 24 * HOUR);
 }
 
 test("the sentence counts down with the link rather than beside it", () => {
@@ -271,8 +279,12 @@ test("the sentence counts down with the link rather than beside it", () => {
     // Hours below a day and days above it, and the two meet at 24 so nothing
     // ever reads "in 24 hours".
     const slot = line.key === "pack.linkExpiresHours" ? HOUR : 24 * HOUR;
-    assert.ok(line.count >= 1, `a sentence about ${line.count} of anything`);
-    if (slot === HOUR) assert.ok(line.count < 24, `${line.count} hours is a day`);
+    // A counting sentence has to arrive carrying its number. Without this the
+    // fill could go missing and every check below would still read 0 and pass.
+    const n = countIn(line);
+    assert.ok(n !== null, `${line.key} counts, and this one was handed no number`);
+    assert.ok(n >= 1, `a sentence about ${n} of anything`);
+    if (slot === HOUR) assert.ok(n < 24, `${n} hours is a day`);
 
     // Close to the truth, in the direction the unit rounds. Hours round up, so
     // fifty minutes reads as an hour and never as none; days round to the
@@ -283,7 +295,7 @@ test("the sentence counts down with the link rather than beside it", () => {
     const off = slot === HOUR ? claimed - left : Math.abs(claimed - left);
     assert.ok(
       off >= 0 && off <= (slot === HOUR ? slot : slot / 2) + 1,
-      `a link with ${minutes} minutes left says ${line.count} ${line.key}`,
+      `a link with ${minutes} minutes left says ${n} ${line.key}`,
     );
   }
 
@@ -305,6 +317,48 @@ test("more time left is never a smaller number of anything", () => {
     assert.ok(claimed >= previous, `the countdown went backwards at ${minutes} minutes left`);
     previous = claimed;
   }
+});
+
+test("a sentence is handed a number when it counts one, and not when it doesn't", () => {
+  // Read off `en` rather than written down: a sentence is counted when it is a
+  // plural node, and a plural node is what `translate` picks `one` or `other`
+  // from by reading `vars.count`. So the rule is the dictionary's to state, and
+  // a fourth expiry sentence added later is covered the day it is added.
+  //
+  // Both directions matter and they fail differently. A counted sentence with
+  // no number quietly answers `other`, which is right for every quantity except
+  // the one an owner sees on the last day. An uncounted sentence handed one
+  // costs a reader nothing today and offers the next translator a variable the
+  // English never used — "This link has expired" is one edit away from claiming
+  // it expired 0 days ago, in a language nobody here can proofread.
+  const now = Date.parse("2026-08-14T09:00:00.000Z");
+  const seen = new Set<string>();
+
+  for (let minutes = -2880; minutes <= 30 * 1440; minutes += 11) {
+    const line = inviteExpiryLine(now + minutes * 60_000, now);
+    assert.ok(line, `no sentence for a link with ${minutes} minutes on it`);
+    seen.add(line.key);
+
+    const short = line.key.replace(/^pack\./, "");
+    const sentence = (en.pack as Record<string, unknown>)[short];
+    assert.ok(sentence !== undefined, `${line.key} is not a sentence this app has`);
+    const isCounted = typeof sentence === "object" && sentence !== null && "other" in sentence;
+
+    assert.equal(
+      countIn(line) !== null, isCounted,
+      isCounted
+        ? `${line.key} counts, and it was handed no number`
+        : `${line.key} counts nothing, and it was handed a number anyway`,
+    );
+  }
+
+  // And the walk reached every sentence the function can return, so a rule that
+  // only ever met one of them isn't passing on the strength of that one.
+  assert.deepEqual(
+    [...seen].sort(),
+    ["pack.linkExpired", "pack.linkExpiresDays", "pack.linkExpiresHours"],
+    "the walk never reached one of the sentences this function returns",
+  );
 });
 
 test("every locale says how long is left, and never says seven", async () => {
@@ -403,8 +457,11 @@ test("the panel's expiry line is about the link the panel is showing", () => {
     code, /const inviteExpiry = inviteLink && inviteExpiryLine\(inviteLink\.expiresAt\)/,
     "the countdown is no longer read off the link on screen",
   );
+  // Key and fill both come off the same value, and the fill is passed through
+  // rather than rebuilt here: a panel that assembles `{ count: … }` of its own
+  // is a panel that can hand a number to the one sentence that counts nothing.
   assert.match(
-    code, /\{t\(inviteExpiry\.key, \{ count: inviteExpiry\.count \}\)\}/,
+    code, /\{t\(inviteExpiry\.key, "vars" in inviteExpiry \? inviteExpiry\.vars : undefined\)\}/,
     "the panel picks the sentence itself instead of drawing the one the expiry chose",
   );
   assert.match(

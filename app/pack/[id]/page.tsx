@@ -2145,7 +2145,7 @@ function PackScreen({ id }: { id: string }) {
                         answer is better than the wrong one. */}
                     {inviteExpiry && (
                       <p className="text-xs" style={{ color: S.muted }}>
-                        {t(inviteExpiry.key, { count: inviteExpiry.count })}
+                        {t(inviteExpiry.key, "vars" in inviteExpiry ? inviteExpiry.vars : undefined)}
                       </p>
                     )}
                     <p className="text-xs" style={{ color: S.muted }}>{t("pack.newLinkBlurb")}</p>

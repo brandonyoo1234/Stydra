@@ -47,9 +47,21 @@ export class RequestTimeoutError extends UserFacingError {
  * indistinguishable from here, and guessing at it would be worse than the
  * honest sentence. Returns the key rather than the string so callers keep
  * translating through their own `t`.
+ *
+ * `general` is for the screen that has a better sentence for "and otherwise" —
+ * "Couldn't delete your account. Please try again or contact support." says
+ * more than "Something went wrong", and the offer of support is the point of it
+ * on that one. What it is not for is deciding what a *timeout* is: that answer
+ * lives here, once. /settings used to work it out for itself, with its own
+ * `instanceof RequestTimeoutError` beside this function's, and two spellings of
+ * one rule is how a deadline comes to be a different sentence depending on
+ * which button hit it.
  */
-export function thrownMessageKey(e: unknown): "common.timedOut" | "common.error" {
-  return e instanceof RequestTimeoutError ? "common.timedOut" : "common.error";
+export function thrownMessageKey<G extends string = "common.error">(
+  e: unknown,
+  general: G = "common.error" as G,
+): "common.timedOut" | G {
+  return e instanceof RequestTimeoutError ? "common.timedOut" : general;
 }
 
 /** A read or a small write with no model behind it: /api/leaderboard, an

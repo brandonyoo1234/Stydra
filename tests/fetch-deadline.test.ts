@@ -50,6 +50,42 @@ function sources(dirs: string[]): [string, string][] {
   return out;
 }
 
+/**
+ * The dictionary branch a route's sentences live under: `app/settings/page.tsx`
+ * → `settings`. Null for a file that is not under a plainly-named route, since
+ * there is then no branch to ask about.
+ */
+function routeNamespace(rel: string): string | null {
+  const seg = rel.split("/")[1] ?? "";
+  const plain = /^[a-z][a-zA-Z]*$/.test(seg);
+  return plain ? seg : null;
+}
+
+/**
+ * Every `thrownMessageKey` call in a screen, with the action each one reports.
+ *
+ * The action is read off the setter the answer is handed to — `setDeleteMsg`
+ * is reporting the deletion — because the setter is the only thing at a call
+ * site that says which failure this sentence is about. `named` is the screen's
+ * own key where the call passes one, and null where it takes the general one.
+ */
+function thrownMessageCalls(code: string): { setter: string; action: string; named: string | null }[] {
+  const found: { setter: string; action: string; named: string | null }[] = [];
+  const calls = /thrownMessageKey\(\s*\w+\s*(?:,\s*"([^"]+)")?\s*\)/g;
+  for (let m = calls.exec(code); m; m = calls.exec(code)) {
+    const before = code.slice(Math.max(0, m.index - 300), m.index);
+    const setter = [...before.matchAll(/\bset([A-Z]\w*?)(?:Msg|ErrorKey|Error|Key)\s*\(/g)].at(-1);
+    if (!setter) continue;
+    const name = setter[1];
+    found.push({
+      setter: setter[0].replace(/\s*\($/, ""),
+      action: name[0].toLowerCase() + name.slice(1),
+      named: m[1] ?? null,
+    });
+  }
+  return found;
+}
+
 /** Swap the global timers for recording ones, run, put them back. The delay a
  *  call asks for is otherwise invisible from outside, and it is the whole
  *  decision being made at each call site. */
@@ -300,6 +336,69 @@ test("only a deadline is worth telling somebody they waited", async () => {
   for (const other of [new TypeError("Failed to fetch"), new Error("boom"), "nope", null, undefined]) {
     assert.equal(thrownMessageKey(other), "common.error", `misread ${String(other)}`);
   }
+});
+
+test("a screen's own general sentence is used for everything but a deadline", () => {
+  // The reason the argument exists: /settings can point at support when a
+  // deletion fails, and "Something went wrong" cannot. What it must not move is
+  // the deadline — that is this file's one decision, and a caller that could
+  // override it would be the second copy of the rule all over again.
+  const mine = "settings.deleteFailed";
+  assert.equal(thrownMessageKey(new RequestTimeoutError("slow"), mine), "common.timedOut");
+  for (const other of [new TypeError("Failed to fetch"), new Error("boom"), "nope", null, undefined]) {
+    assert.equal(thrownMessageKey(other, mine), mine, `misread ${String(other)}`);
+  }
+  // And a caller that names nothing is answered exactly as before, so adding
+  // the argument did not quietly change what every existing catch says.
+  assert.equal(thrownMessageKey(new Error("boom")), "common.error");
+});
+
+test("every screen that catches a throw asks what it means rather than deciding", () => {
+  // A deadline has one name. The moment a second file spells out the test for
+  // it, the two can drift — and the screens do not fail together, so the one
+  // left behind says "something went wrong" to somebody whose connection is
+  // simply slow, which is advice pointing the wrong way.
+  //
+  // Written over the tree rather than over the screens that catch today, so the
+  // next `catch` inherits it without anyone remembering this test.
+  const offenders = sources(["app", "components", "lib"])
+    .filter(([rel]) => rel !== "lib/fetch-deadline.ts")
+    .filter(([, code]) => /instanceof\s+RequestTimeoutError/.test(withoutComments(code)))
+    .map(([rel]) => rel);
+  assert.deepEqual(offenders, [], "these decide what a timeout says instead of asking thrownMessageKey");
+});
+
+test("a screen keeps the general sentence only where it has nothing better", async () => {
+  // The second argument is optional, so a catch that drops it still compiles,
+  // still says something, and still reads fine — it just says the app-wide
+  // shrug where the screen's own dictionary had a sentence naming the way out.
+  // Account deletion is where that costs most: "Something went wrong. Please
+  // try again." is advice about the one action that may already be half done,
+  // and "or contact support" is the sentence this screen keeps for exactly that.
+  //
+  // The rule rather than the four call sites: for every catch that asks what a
+  // throw means, work out which action it is reporting from the state it
+  // writes, and require the screen's own sentence wherever one exists under
+  // that name. Where the dictionary has nothing — /settings' email and password
+  // forms, /invite — the general sentence is the honest answer and this passes.
+  const en = (await import("../lib/i18n/dictionaries/en")).default;
+  const shrugs: string[] = [];
+  let held = 0;
+  for (const [rel, code] of sources(["app"])) {
+    const ns = routeNamespace(rel);
+    const branch = ns === null ? undefined : (en as Record<string, unknown>)[ns];
+    if (typeof branch !== "object" || branch === null) continue;
+    for (const call of thrownMessageCalls(withoutComments(code))) {
+      const own = `${call.action}Failed`;
+      if (!(own in branch)) continue;
+      held += 1;
+      if (call.named !== `${ns}.${own}`) {
+        shrugs.push(`${rel}: ${call.setter} says ${call.named ?? "nothing"}, and ${ns}.${own} exists`);
+      }
+    }
+  }
+  assert.ok(held > 0, "the scan matched no catch at all — it has stopped reading the tree");
+  assert.deepEqual(shrugs, [], "these screens have their own sentence and print the general one");
 });
 
 test("both sentences it names exist to be said", async () => {

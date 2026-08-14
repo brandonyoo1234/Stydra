@@ -19,7 +19,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorKey, rejects } from "@/lib/auth-errors";
 import { type KeyedMsg, type KeyedFieldMsg, soleFieldError, groupFieldError } from "@/lib/field-error";
-import { fetchWithDeadline, RequestTimeoutError, thrownMessageKey } from "@/lib/fetch-deadline";
+import { fetchWithDeadline, thrownMessageKey } from "@/lib/fetch-deadline";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { AVATAR_ACCEPT } from "@/lib/avatar-store";
 import { MIN_PASSWORD } from "@/lib/password";
@@ -510,9 +510,11 @@ export default function SettingsPage() {
       setDeleteMsg({
         type: "error",
         // A deadline is worth naming — "that took too long" says to check the
-        // connection and press it again. Anything else that reaches here is a
-        // dropped request, and the honest sentence for that is the general one.
-        key: err instanceof RequestTimeoutError ? "common.timedOut" : "settings.deleteFailed",
+        // connection and press it again — and what counts as one is decided in
+        // `thrownMessageKey` rather than a second time here. Anything else that
+        // reaches this catch is a dropped request, and this screen has a better
+        // sentence for it than the general one, because it can point at support.
+        key: thrownMessageKey(err, "settings.deleteFailed"),
       });
     }
   }
