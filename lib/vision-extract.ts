@@ -11,12 +11,13 @@
 import { anthropicFetch, AI_VISION_DEADLINE_MS, AI_MODEL } from "./ai-error";
 import { readProse, type Prose } from "./model-json";
 
-// The Anthropic API rejects images over 5MB base64-encoded. Base64 inflates by
-// ~4/3, so cap the raw bytes below that with room to spare.
-export const MAX_IMAGE_BYTES = 3.5 * 1024 * 1024;
-// Scanned PDFs go over the wire whole. Keeping this modest also keeps the page
-// count (and therefore the token bill) sane.
-export const MAX_PDF_BYTES = 8 * 1024 * 1024;
+// The caps themselves live in lib/vision-limits.ts, and are re-exported here so
+// the routes that enforce them go on importing them from the module that does
+// the transcribing. They moved because this file reaches Anthropic through
+// lib/ai-error.ts, which imports `next/server` — and /upload's file picker,
+// which is a client component, has to know the photo cap *before* it lets a
+// student upload something the route will refuse. See lib/vision-limits.ts.
+export { MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "./vision-limits";
 
 const PROMPT = `You are transcribing study material so a student can turn it into flashcards.
 

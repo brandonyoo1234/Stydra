@@ -1286,6 +1286,7 @@ const fr: Dictionary = {
     failed: "Impossible de lire ce fichier.",
     tooBig: "Ce fichier fait {size} et les envois sont limités à {limit}. Découpe-le en fichiers plus petits — un chapitre ou un cours chacun — tu auras de meilleures cartes en prime.",
     photosTooBig: "Ces photos totalisent {size} et les envois sont limités à {limit}. Envoies-en moins à la fois.",
+    photoTooBig: "{name} fait {size}, et une seule photo doit rester sous {limit}. Reprends-la en résolution plus basse, ou recadre-la sur la partie que tu révises.",
     partial: "C'était trop long à lire en une seule fois : le texte ci-dessous s'arrête en cours de route. Envoie les pages restantes dans un fichier séparé pour avoir la suite.",
   },
 

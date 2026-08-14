@@ -1247,6 +1247,7 @@ const zh: Dictionary = {
     failed: "读不了这个文件。",
     tooBig: "该文件为 {size}，上传上限是 {limit}。请拆成更小的文件——每份一章或一节课——生成的卡片也会更好。",
     photosTooBig: "这些照片共 {size}，上传上限是 {limit}。请一次少传几张。",
+    photoTooBig: "{name} 有 {size}，单张照片必须小于 {limit}。请用更低的分辨率重拍，或裁剪到你正在学习的部分。",
     partial: "内容太长，一次读不完，下方的文字在中途就停住了。请把剩下的页面作为另一个文件上传。",
   },
 

@@ -353,12 +353,19 @@ function UploadForm() {
     const chosen = docs.length > 0 ? [docs[0]] : images;
     const tooBig = overUploadLimit(chosen, locale);
     if (tooBig) {
-      // Spelled out rather than handed over whole: both sentences have a
+      // Spelled out rather than handed over whole: all three sentences have a
       // {size} and a {limit} in them, and this is the line that has to fill
-      // them. Passing the object means the next person to read either sentence
-      // has to open another file to find out whether it will.
-      setError(t(docs.length > 0 ? "uploads.tooBig" : "uploads.photosTooBig",
-        { size: tooBig.size, limit: tooBig.limit }));
+      // them. Passing the object means the next person to read any of them has
+      // to open another file to find out whether it will.
+      //
+      // The one-photo sentence names the file, because it is the only one whose
+      // fix is aimed at a particular file: five photos are on screen as a count
+      // and a total, and "one of these is too big" would send the student back
+      // to their camera roll to work out which.
+      setError(tooBig.kind === "file"
+        ? t("uploads.photoTooBig", { name: tooBig.name, size: tooBig.size, limit: tooBig.limit })
+        : t(docs.length > 0 ? "uploads.tooBig" : "uploads.photosTooBig",
+          { size: tooBig.size, limit: tooBig.limit }));
       return;
     }
 

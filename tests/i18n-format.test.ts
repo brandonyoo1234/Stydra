@@ -471,12 +471,21 @@ test("the size a student is shown never prints equal to the cap they are shown",
   const files = (...sizes: number[]) => sizes.map((size) => ({ size }) as File);
   assert.equal(overUploadLimit(files(MAX_UPLOAD_BYTES), "en"), null);
   assert.equal(overUploadLimit(files(1_000_000, 1_000_000), "en"), null);
-  assert.deepEqual(overUploadLimit(files(over), "en"), { size: "4.3 MB", limit: "4.2 MB" });
+  assert.deepEqual(overUploadLimit(files(over), "en"), {
+    kind: "total",
+    size: "4.3 MB",
+    limit: "4.2 MB",
+  });
   assert.deepEqual(overUploadLimit(files(3_000_000, 3_000_000), "en"), {
+    kind: "total",
     size: "5.8 MB",
     limit: "4.2 MB",
   });
-  assert.deepEqual(overUploadLimit(files(over), "de"), { size: "4,3 MB", limit: "4,2 MB" });
+  assert.deepEqual(overUploadLimit(files(over), "de"), {
+    kind: "total",
+    size: "4,3 MB",
+    limit: "4,2 MB",
+  });
 });
 
 test("a size is measured against the same locale the sentence around it uses", () => {
