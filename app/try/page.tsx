@@ -741,6 +741,22 @@ export default function TryPage() {
                       setCards([]);
                       setTitle("");
                       setNotes("");
+                      // The same clears runGenerate does, because this button
+                      // is the other way an attempt ends: it empties the
+                      // screen and asks for new notes.
+                      //
+                      // `error` can be set with a pack on screen — a stream
+                      // that drops after the third card leaves both — and the
+                      // signup button under that alert is deliberately
+                      // withheld while a pack survived, so taking the cards
+                      // away made a "create a free account to keep going"
+                      // offer appear, beneath a red line about the attempt
+                      // this press just abandoned. Nothing else clears them:
+                      // there is no other press between here and an empty
+                      // page.
+                      setError(null);
+                      setOfferAccount(false);
+                      setSaveFailed(false);
                       // "Try again" is the one control on this page that means
                       // "not this one". Leaving it stashed lets the banner on
                       // every other page go on nagging about a pack they
