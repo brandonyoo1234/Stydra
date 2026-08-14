@@ -182,7 +182,11 @@ test("what the screen hears during a reply is judged before it acts on it", () =
   // of this code that looks right in review and stops the lecture on a cough.
   const asked = body.indexOf("classifyBargeIn");
   const acted = body.search(/verdict\s*!==\s*"speech"[^;]*return/);
-  const stopped = body.indexOf("stopSpeaking");
+  // Whatever it is called: this branch used to call `stopSpeaking` itself and
+  // now calls the one helper that means "the reply is no longer in the air",
+  // which is the same event a tap on the orb is. What matters here is unchanged
+  // and is about position, not name — see tests/reply-stopped.test.ts.
+  const stopped = body.search(/\bstop[A-Z][\w$]*\s*\(/);
   assert.ok(asked > speaking, "the reply-in-progress branch never asks what it heard");
   assert.ok(acted > asked, "nothing acts on the verdict");
   assert.ok(stopped > acted, "the reply is stopped before the verdict can stop it");

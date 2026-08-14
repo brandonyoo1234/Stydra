@@ -361,17 +361,6 @@ function VoiceTutorInner() {
     };
   }, []);
 
-  // Also stop audio if the tab is hidden (e.g. user switches tabs)
-  useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === "hidden") {
-        stopSpeaking();
-      }
-    };
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
-  }, []);
-
   // Auth + data load
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
@@ -500,10 +489,72 @@ function VoiceTutorInner() {
    * it was listening the whole time.
    */
   const resumeListening = useCallback(() => {
-    if (!micLiveRef.current) { startListeningRef.current(); return; }
+    // The phase is set here rather than left to `rec.onstart`. That handler
+    // refuses to relabel the orb while `phaseRef` still reads "speaking" — on
+    // purpose, because the mic now comes up *during* a reply and a mic opening
+    // is no longer the same event as the tutor stopping. So a caller arriving
+    // from "speaking" and trusting `onstart` to say so got nothing said at all.
+    if (!speechRecognitionSupported()) {
+      // Nothing to hand the mic to, and no `onstart` to arrive later either:
+      // `startListening` writes the reason and returns. The phase is the part
+      // it cannot write, and leaving it at "speaking" pulses the orb 🔊 and
+      // animates the sound wave over silence — with no branch in
+      // `handleOrbClick` for a speaking phase that has nothing in the air, so
+      // only End session got the student out.
+      setPhase("idle");
+      startListeningRef.current();
+      return;
+    }
     setPhase("listening");
     setStatusText(tRef.current("voiceTutor.listening"));
+    if (!micLiveRef.current) startListeningRef.current();
   }, []);
+
+  /**
+   * The reply is no longer in the air.
+   *
+   * Three things mean this — the student tapped the orb, they talked over it,
+   * or they left the tab — and each owes the same three jobs: stop the voice,
+   * forget what was being said, and say on screen that it stopped. Only the
+   * talked-over-it path ever did all three. The other two called `stopSpeaking`
+   * on its own, which is the one call whose effect cannot be seen: it bumps the
+   * generation in lib/speech.ts, so the utterance's `onEnd` never fires — and
+   * `onEnd` was what cleared the echo reference and handed the mic back.
+   *
+   * What the student got instead was an orb still pulsing 🔊 over silence, a
+   * status still offering to let them interrupt, and `spokenTextRef` still
+   * holding the whole reply. That last one is the quiet half: `classifyBargeIn`
+   * compares what it hears against it, so their next few sentences came back
+   * "echo" and were dropped without a word.
+   */
+  const stopReply = useCallback(() => {
+    stopSpeaking();
+    spokenTextRef.current = "";
+    if (!activeRef.current) {
+      setPhase("idle");
+      setStatusText(tRef.current("voiceTutor.tapToStart"));
+      return;
+    }
+    resumeListening();
+  }, [resumeListening]);
+
+  // Also stop audio if the tab is hidden (e.g. user switches tabs)
+  //
+  // Killing the reply is the whole point — it is playing out loud into a room
+  // the student has walked away from — so the state to land in is the one a
+  // reply that finished normally lands in, which is what `stopReply` is. It
+  // used to land nowhere: the audio stopped and every other trace of the reply
+  // stayed, so coming back to the tab found a tutor that looked mid-sentence
+  // and would not hear you.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden" && phaseRef.current === "speaking") {
+        stopReply();
+      }
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [stopReply]);
 
   // Speak AI reply with the best available free neural voice, in the language
   // the reply is actually written in.
@@ -768,10 +819,9 @@ Cover these, in order: ${topics}`;
         // what the student said, and putting the tutor's own sentence in it is
         // how a student learns not to trust the thing.
         if (verdict !== "speech") return;
-        stopSpeaking();
-        spokenTextRef.current = "";
-        setPhase("listening");
-        setStatusText(tRef.current("voiceTutor.listening"));
+        // This mic is already open — it is the one the student just talked
+        // into — so `stopReply` relabels the orb and leaves it alone.
+        stopReply();
       }
 
       setTranscript(text);
@@ -817,7 +867,7 @@ Cover these, in order: ${topics}`;
     };
 
     try { rec.start(); } catch { /* already started */ }
-  }, [sendToAI, locale]);
+  }, [sendToAI, locale, stopReply]);
 
   useEffect(() => { startListeningRef.current = startListening; }, [startListening]);
 
@@ -844,17 +894,16 @@ Cover these, in order: ${topics}`;
   const handleOrbClick = useCallback(() => {
     if (!active) { toggleSession(); return; }
     if (phase === "speaking") {
-      stopSpeaking();
-      // Nothing is in the air any more, so nothing coming back through the
-      // microphone can be the tutor's own voice. Leaving the old reply here
-      // would make the student's next sentence read as echo if it happened to
-      // repeat a phrase from it, and the tap would be followed by silence.
-      spokenTextRef.current = "";
-      startListening();
+      // The whole of what a tap means, not just the audio half. This used to
+      // call `startListening` directly, which built a second recogniser over
+      // the barge-in mic that was already open and then let `rec.onstart`'s
+      // "not while the tutor is talking" guard swallow the phase change — so
+      // the tap silenced the tutor and changed nothing the student could see.
+      stopReply();
     } else if (phase === "listening" || phase === "idle") {
       toggleSession();
     }
-  }, [active, phase, toggleSession, startListening]);
+  }, [active, phase, toggleSession, stopReply]);
 
   if (plan === null) {
     return <PlanUnknown failed={planFailed} onRetry={() => setPlanKey((k) => k + 1)} />;
