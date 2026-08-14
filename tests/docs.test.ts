@@ -20,7 +20,10 @@
  * What is checkable is checked here. Three kinds:
  *
  *   1. Every path a document names resolves — including `file.ts:60`, which is
- *      a claim about a line and not just a file.
+ *      a claim about a line and not just a file. A path git is under
+ *      instructions to ignore is excused from existing, because the tree was
+ *      never going to hold it and its absence therefore says nothing about the
+ *      sentence naming it; it is excused nothing else.
  *   2. Every migration in `db/` is accounted for in the handoff. This is the
  *      one with teeth: a migration nobody writes into that table is a migration
  *      nobody runs, and the feature it belongs to silently doesn't work against
@@ -43,6 +46,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { LOCALES } from "../lib/i18n/config";
 
@@ -79,34 +83,144 @@ function pathsNamedIn(doc: string): [string, number | null][] {
   return out;
 }
 
-test("every path a document names is a path that exists", () => {
-  const broken: string[] = [];
-  let checked = 0;
-  for (const [name, text] of docs()) {
-    for (const [rel, line] of pathsNamedIn(text)) {
-      checked++;
-      const full = join(ROOT, rel);
-      if (!existsSync(full)) {
-        broken.push(`${name}: ${rel} — no such file`);
-        continue;
-      }
-      if (line === null) continue;
-      // `lib/reminders.ts:17` is a claim about a line. A file that has since
-      // been cut shorter than the line named is the same broken pointer as a
-      // missing file, and reads as a working link right up to the click.
-      //
-      // The trailing newline comes off first. Splitting a file that ends in one
-      // yields an empty last element, which would make the count one too high
-      // and wave through exactly the off-by-one this is here to catch: the line
-      // just past the end, which is what a link to a since-shortened file
-      // usually points at.
-      const lines = readFileSync(full, "utf8").replace(/\n$/, "").split("\n").length;
-      if (line > lines) broken.push(`${name}: ${rel}:${line} — the file has ${lines} lines`);
-    }
+/**
+ * Which of these paths git is under instructions to ignore.
+ *
+ * Asked of git rather than parsed out of `.gitignore`, because the answer
+ * depends on nested ignore files, negations and the exclude file, and a
+ * half-implementation of those rules would be wrong in whichever direction
+ * nobody tested.
+ *
+ * `--stdin` is one process for the whole set. It exits 1 when it matched
+ * nothing, which is a normal answer and not a failure. Any other failure —
+ * no git, not a repository — returns the empty set, so the caller checks
+ * every path strictly. That is the safe direction: the cost of being wrong
+ * here is a test that asks too much, not one that asks nothing.
+ */
+function ignoredPaths(paths: string[]): Set<string> {
+  if (paths.length === 0) return new Set();
+  try {
+    const out = execFileSync("git", ["check-ignore", "--stdin"], {
+      cwd: ROOT,
+      input: paths.join("\n"),
+      encoding: "utf8",
+    });
+    return new Set(out.split("\n").filter(Boolean));
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    if (status === 1) return new Set();
+    const out = (e as { stdout?: string }).stdout;
+    return new Set(typeof out === "string" ? out.split("\n").filter(Boolean) : []);
   }
+}
+
+/**
+ * The references a document makes that the tree does not answer to.
+ *
+ * Split out from the test that walks the real documents so the rule can be
+ * put to synthetic inputs below. `exists` and `lineCount` are passed in for
+ * the same reason.
+ */
+function brokenReferences(
+  entries: [string, string, number | null][],
+  ignored: Set<string>,
+  exists: (rel: string) => boolean,
+  lineCount: (rel: string) => number,
+): string[] {
+  const broken: string[] = [];
+  for (const [name, rel, line] of entries) {
+    if (!exists(rel)) {
+      // A path git is told to ignore is not in the tree to be found, so its
+      // absence says nothing about whether the sentence naming it is stale.
+      // `.vercel/project.json` is the case that forced this: the handoff
+      // names it to say which Vercel team the project belongs to, `vercel
+      // link` writes it, and `.gitignore` keeps it out — so this test failed
+      // in every worktree and every fresh clone, and could only pass on a
+      // machine where someone had run that command.
+      //
+      // That is worse than it sounds. The four gates are the whole contract,
+      // and a gate that cannot be green is a gate people learn to read past;
+      // the next real broken reference arrives to an audience already in the
+      // habit of waving this one through. So the exemption is exactly as wide
+      // as git says it is and no wider.
+      if (!ignored.has(rel)) broken.push(`${name}: ${rel} — no such file`);
+      continue;
+    }
+    if (line === null) continue;
+    // `lib/reminders.ts:17` is a claim about a line. A file that has since
+    // been cut shorter than the line named is the same broken pointer as a
+    // missing file, and reads as a working link right up to the click.
+    //
+    // An ignored path that is present is checked like any other: being
+    // untracked excuses being absent, and nothing else.
+    const lines = lineCount(rel);
+    if (line > lines) broken.push(`${name}: ${rel}:${line} — the file has ${lines} lines`);
+  }
+  return broken;
+}
+
+test("every path a document names is a path that exists", () => {
+  const entries: [string, string, number | null][] = [];
+  for (const [name, text] of docs()) {
+    for (const [rel, line] of pathsNamedIn(text)) entries.push([name, rel, line]);
+  }
+  const broken = brokenReferences(
+    entries,
+    ignoredPaths([...new Set(entries.map(([, rel]) => rel))]),
+    (rel) => existsSync(join(ROOT, rel)),
+    // The trailing newline comes off first. Splitting a file that ends in one
+    // yields an empty last element, which would make the count one too high
+    // and wave through exactly the off-by-one this is here to catch: the line
+    // just past the end, which is what a link to a since-shortened file
+    // usually points at.
+    (rel) => readFileSync(join(ROOT, rel), "utf8").replace(/\n$/, "").split("\n").length,
+  );
   assert.deepEqual(broken, []);
   // A run that resolves nothing has a broken extractor, not a clean tree.
-  assert.ok(checked >= 20, `only ${checked} paths were checked`);
+  assert.ok(entries.length >= 20, `only ${entries.length} paths were checked`);
+});
+
+test("a missing path is excused by git ignoring it, and by nothing else", () => {
+  // The rule, put to the four cases rather than to the one path that found it.
+  // Absence is forgiven only where git says the tree was never going to hold
+  // the file; every other absence is the stale reference this test exists for,
+  // and being ignored buys a present file nothing at all.
+  const never = () => false;
+  const always = () => true;
+  const entry = (rel: string, line: number | null = null): [string, string, number | null][] => [
+    ["DOC.md", rel, line],
+  ];
+
+  assert.deepEqual(
+    brokenReferences(entry("gone/stale.ts"), new Set(), never, () => 0),
+    ["DOC.md: gone/stale.ts — no such file"],
+    "a missing path nobody ignores is still a broken reference",
+  );
+  assert.deepEqual(
+    brokenReferences(entry("gone/stale.ts"), new Set(["gone/stale.ts"]), never, () => 0),
+    [],
+    "a missing path git ignores is not a broken reference",
+  );
+  assert.deepEqual(
+    brokenReferences(entry("here.ts", 99), new Set(["here.ts"]), always, () => 10),
+    ["DOC.md: here.ts:99 — the file has 10 lines"],
+    "being ignored does not excuse a line claim the present file cannot meet",
+  );
+  assert.deepEqual(
+    brokenReferences(entry("other/file.ts"), new Set(["gone/stale.ts"]), never, () => 0),
+    ["DOC.md: other/file.ts — no such file"],
+    "the exemption covers the ignored path and not its neighbours",
+  );
+});
+
+test("the ignore set is read from git and is not everything", () => {
+  // Two ways the exemption could quietly swallow the whole test: by answering
+  // "ignored" to everything, or by being wired to something that always says
+  // yes. A tracked file this repo certainly has must not come back ignored,
+  // and the path that forced the exemption must.
+  const answers = ignoredPaths(["tests/docs.test.ts", ".vercel/project.json"]);
+  assert.equal(answers.has("tests/docs.test.ts"), false, "a tracked file is not ignored");
+  assert.equal(answers.has(".vercel/project.json"), true, "the ignored path is reported ignored");
 });
 
 test("every migration in db/ is accounted for in the handoff", () => {
