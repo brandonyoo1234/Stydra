@@ -13,6 +13,7 @@ import { TRUNCATED_T } from "@/lib/pack-stream";
 import { formatMb, overUploadLimit } from "@/lib/upload-limits";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { IMAGE_ACCEPT, imageFormats, normalizeImageMime } from "@/lib/image-mime";
+import { isDoc, readingStatusKey, uploadFileKind, OFFICE_EXTS } from "@/lib/upload-file-kind";
 import { notesHint, canGenerate, NOTES_MIN_CHARS } from "@/lib/notes-limits";
 import { cutShortTail, isStillCutShort } from "@/lib/extraction-tail";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
@@ -117,13 +118,6 @@ type InputMode = UploadMode;
 
 const MAX_PHOTOS = 5;
 
-/** The two Office formats, in both the shapes this screen needs them in. */
-const OFFICE_EXTS = ["pptx", "docx"] as const;
-
-// Browsers are inconsistent about the MIME type they report for Office files
-// (Windows especially often sends ""), so match on the extension too.
-const OFFICE_EXT = new RegExp(`\\.(${OFFICE_EXTS.join("|")})$`, "i");
-
 /**
  * What the Browse button offers. The image half is the same list the check
  * below uses and the same list the route accepts: it was written out here by
@@ -132,14 +126,19 @@ const OFFICE_EXT = new RegExp(`\\.(${OFFICE_EXTS.join("|")})$`, "i");
  */
 const ACCEPT = [".pdf", ...OFFICE_EXTS.map((e) => `.${e}`), IMAGE_ACCEPT].join(",");
 
-function isDoc(f: File) {
-  return f.type === "application/pdf" || OFFICE_EXT.test(f.name);
-}
-
-/** Which extraction route handles this file. */
+/**
+ * Which extraction route handles this file.
+ *
+ * Asked of the kind rather than of the mime and the filename again, so the
+ * route this is sent to and the sentence shown while it goes cannot disagree
+ * about what it is — see lib/upload-file-kind.ts. Anything unrecognised keeps
+ * going to the image route, which is where it went before; `acceptFiles` only
+ * ever stores files it has already recognised, so nothing arrives there.
+ */
 function routeFor(f: File) {
-  if (f.type === "application/pdf") return "/api/extract-pdf";
-  if (OFFICE_EXT.test(f.name)) return "/api/extract-doc";
+  const kind = uploadFileKind([f]);
+  if (kind === "pdf") return "/api/extract-pdf";
+  if (kind === "office") return "/api/extract-doc";
   return "/api/extract-image";
 }
 
@@ -957,7 +956,12 @@ function UploadForm() {
                   style={{ background: S.surface, border: `2px dashed ${docFiles.length > 0 ? S.primary : S.border}` }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => { e.preventDefault(); acceptFiles(e.dataTransfer.files); }}>
-                  <div className="text-4xl mb-3" aria-hidden>{docFiles[0]?.type.startsWith("image/") ? "🖼️" : "📄"}</div>
+                  {/* The same question the sentence below and the route both
+                      ask — see lib/upload-file-kind.ts. `type.startsWith("image/")`
+                      was a third spelling of it, and it answers yes for formats
+                      the vision route will not take and no for the `image/jpg`
+                      a great many phones report. */}
+                  <div className="text-4xl mb-3" aria-hidden>{uploadFileKind(docFiles) === "photos" ? "🖼️" : "📄"}</div>
                   {docFiles.length === 1 ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{docFiles[0].name}</p>
@@ -983,9 +987,6 @@ function UploadForm() {
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {extracting ? t("upload.extracting") : t("upload.extractGenerate")}
                   </button>
-                )}
-                {extracting && docFiles[0]?.type.startsWith("image/") && (
-                  <p className="mt-3 text-xs" style={{ color: S.muted }}>{t("uploads.readingPhotos")}</p>
                 )}
               </div>
             )}
@@ -1032,12 +1033,19 @@ function UploadForm() {
               </div>
             )}
 
+            {/* The one line on this screen that says what is being read, and
+                it is drawn from the file rather than from the tab. The tab is
+                `mode === "pdf"` whatever is in it, so this used to read
+                "Reading your PDF…" over a .pptx, and over photos it said that
+                *while* the zone above said "Reading your photos" — two
+                sentences about one upload, disagreeing. See
+                lib/upload-file-kind.ts. */}
             {extracting && (
               <div className="mt-6 flex items-center gap-3">
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
                   style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
                 <p className="text-sm" style={{ color: S.muted }}>
-                  {mode === "pdf" ? t("upload.readingPdf") : t("upload.fetchingYoutube")}
+                  {mode === "youtube" ? t("upload.fetchingYoutube") : t(readingStatusKey(docFiles))}
                 </p>
               </div>
             )}
