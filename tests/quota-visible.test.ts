@@ -13,6 +13,14 @@
  * a screen that presses a metered route reads that route's allowance and draws
  * it, before the press.
  *
+ * And reads it *at* the press, not once when the page opened. A count taken on
+ * mount stops being true the moment the same account spends somewhere else — a
+ * second tab, a phone, or the UTC month turning over under a tab left open —
+ * and a screen still holding it puts two claims side by side: a meter saying
+ * there is some left and a refusal saying there is none, with an upgrade button
+ * between them. /podcast made it worse still by refusing on its own, before
+ * asking anyone, out of the number it had been holding since load.
+ *
  * Nothing here is a hand-written list of screens. The routes come out of
  * lib/rate-limit.ts by finding the exported `enforce…Quota` helpers and reading
  * the route name and quota table out of the `enforcePlanQuota` call inside each
@@ -25,7 +33,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { src, sources, apiRoutes, closeParen } from "./source-scan";
+import { src, sources, apiRoutes, block, closeParen } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 /** A route whose spend is counted against a monthly quota, as the server sees it. */
@@ -247,6 +255,74 @@ test("a spend moves the meter it was drawn beside", () => {
       // Both found, or the comparison below is two -1s agreeing about nothing.
       assert.ok(press >= 0 && moved >= 0, `${rel}: the press or the bump moved out of this walk's sight`);
       assert.ok(press < moved, `${rel}: ${state} moves before the request that would justify it`);
+    }
+  }
+});
+
+/**
+ * The innermost named function whose body contains `at`.
+ *
+ * The press is always inside one — `runGenerate`, `runAnalyze`,
+ * `runGenerateScript`, `runGenerateFromTranscript` — and the mount read never
+ * is, because a mount read lives in the arrow passed to `useEffect`. That is
+ * the whole reason this walk is worth doing rather than counting reads: a
+ * screen with two `readAllowance` calls and both of them at mount reads as
+ * compliant to a counter and is exactly the bug.
+ *
+ * Named declarations only. An arrow assigned to a const would drag the walk up
+ * to the component function on the screens that use one, and the guard below
+ * fails loudly if it ever lands there rather than passing on a body that
+ * contains everything.
+ */
+function pressHandler(s: string, at: number): { name: string; body: string } | null {
+  let found: { name: string; body: string } | null = null;
+  for (const m of s.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(/g)) {
+    if (m.index === undefined || m.index > at) break;
+    const paren = m.index + m[0].length - 1;
+    const open = s.indexOf("{", closeParen(s, paren));
+    if (open === -1) continue;
+    const body = block(s, open);
+    // Later starts win, so the last one still covering the press is the
+    // innermost. A return type written `(): Promise<{…}>` closes its brace
+    // before the press and simply doesn't match, which costs a candidate and
+    // never invents one.
+    if (open + body.length > at) found = { name: m[1], body };
+  }
+  return found;
+}
+
+test("a screen re-reads the allowance in the press, not only when it loaded", () => {
+  // A count taken when the page opened is a claim about a number the page has
+  // since stopped knowing: a solve spent on the phone, a recap generated in the
+  // next tab, or the UTC month turning over under a tab left open. What the
+  // student then gets is two sentences on one screen — a meter saying they have
+  // some left and a refusal saying they have none — with an upgrade button
+  // between them. /upload and /notes each re-read on the press. /solve drew its
+  // meter once and never again, and /podcast refused *on its own*, before
+  // asking anyone, out of the number it had been holding since load.
+  //
+  // So: the read that the press acts on happens in the press.
+  for (const [rel, quotas] of spendingScreens()) {
+    const s = withoutComments(src(rel));
+    for (const quota of quotas) {
+      const path = pathOf(handlersFor(quota)[0]);
+      const press = s.search(new RegExp(`\\(\\s*"${path}"`));
+      assert.ok(press >= 0, `${rel}: the press of ${path} moved out of this walk's sight`);
+      const handler = pressHandler(s, press);
+      assert.ok(handler, `${rel}: ${path} is pressed from nothing this walk can find the edges of`);
+      // The canary. If the walk ever drifts up to the component function, its
+      // body contains the mount read too and every screen passes on a read it
+      // doesn't make at press time. No press handler declares state; every
+      // component does.
+      assert.ok(
+        !/\buseState[<(]/.test(handler.body),
+        `${rel}: ${handler.name} declares state, so this walk has climbed to the component and is checking nothing`,
+      );
+      assert.match(
+        handler.body,
+        new RegExp(`(?:readAllowance|countThisMonth)\\([^)]*"${quota.route}"`),
+        `${rel}: ${handler.name} spends a ${quota.route} against a count taken at load — the meter beside the refusal will disagree with it`,
+      );
     }
   }
 });
