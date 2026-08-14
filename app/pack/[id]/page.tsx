@@ -1901,6 +1901,11 @@ function PackScreen({ id }: { id: string }) {
                           aria-label={joined > 0
                             ? t("pack.membersStudying", { count: joined })
                             : t("pack.inviteCollaborators")}
+                          // This one needs it most: the label above says the
+                          // same thing open or shut, and the panel it opens is
+                          // drawn hundreds of lines further down the page, so
+                          // pressing it announced nothing whatsoever.
+                          aria-expanded={showInvite}
                           className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                           <span aria-hidden>👥</span> {joined > 0 ? joined : t("pack.invite")}
@@ -2348,7 +2353,7 @@ function PackScreen({ id }: { id: string }) {
                         </button>
                       )}
                       {studyPlan && (
-                        <button onClick={() => setShowPlan((v) => !v)}
+                        <button onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
                           className="relative tap text-xs transition" style={{ color: S.muted }}>
                           {showPlan ? t("pack.hidePlan") : t("pack.showPlan")}
                         </button>

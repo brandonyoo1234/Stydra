@@ -102,6 +102,7 @@ function DemoCard({ card, index }: { card: Flashcard; index: number }) {
   return (
     <button
       onClick={() => setFlipped((f) => !f)}
+      aria-expanded={flipped}
       className="w-full text-left rounded-2xl p-5 transition"
       style={{
         background: S.surface,
