@@ -778,15 +778,29 @@ Cover these, in order: ${topics}`;
     return () => { alive = false; };
   }, [packs, packsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Start continuous listening
-  const startListening = useCallback(() => {
+  /**
+   * Open a microphone, and say whether one opened.
+   *
+   * The answer is what `toggleSession` is missing without it. This gives up on
+   * a browser that cannot transcribe — Firefox, and the in-app browser a link
+   * from a chat app opens in — and used to give up silently, so the caller that
+   * had already turned the session on had nothing to read and turned it on
+   * anyway. What the student got was "End session" over a status line saying
+   * the browser can't listen: two claims on one screen, one of them about a
+   * session in which no recogniser was ever built and not a word was ever sent.
+   *
+   * Callers that are already inside a session — the resume paths, the orb's
+   * retry — have nothing to decide and ignore this; the status line this writes
+   * is the whole of what they need to say.
+   */
+  const startListening = useCallback((): boolean => {
     // The previous one is retired rather than left to the garbage collector,
     // which is what `freshRecognition` is for. Tapping the orb mid-answer comes
     // straight here, and `onend` on the one already running restarts itself —
     // so an orphan kept a second mic open and fed `sendToAI` from a session
     // nobody could see or stop.
     const rec = freshRecognition(recognitionRef);
-    if (!rec) { setStatusText(tRef.current("voiceTutor.notSupported")); return; }
+    if (!rec) { setStatusText(tRef.current("voiceTutor.notSupported")); return false; }
 
     // The tutor answers in the user's language, so it has to listen in it too.
     rec.lang = speechLang(locale);
@@ -876,6 +890,7 @@ Cover these, in order: ${topics}`;
     };
 
     try { rec.start(); } catch { /* already started */ }
+    return true;
   }, [sendToAI, locale, stopReply]);
 
   useEffect(() => { startListeningRef.current = startListening; }, [startListening]);
@@ -894,8 +909,12 @@ Cover these, in order: ${topics}`;
       setStatusText(tRef.current("voiceTutor.tapToStart"));
       setTranscript("");
     } else {
+      // A session is a microphone that opened, not a button that was pressed.
+      // The other order — claim first, ask second — is what put "End session"
+      // on a screen where nothing had started, and left the student's only way
+      // back in reading "Tap the orb to open the microphone again".
+      if (!startListening()) return;
       setActive(true);
-      startListening();
     }
   }, [active, startListening]);
 
