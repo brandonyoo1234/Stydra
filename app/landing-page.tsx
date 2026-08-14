@@ -7,6 +7,7 @@ import { useEffect, useState, useRef } from "react";
 import { AnimatePresence, MotionConfig, motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
+import { authAttrFor } from "@/lib/auth-hint";
 import { ThemePicker } from "@/components/ThemePicker";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
@@ -404,9 +405,16 @@ export default function Home() {
   // It guesses from a token in localStorage, which can be expired, revoked, or
   // (after the sign-out button in signed-in-home.tsx) gone. One effect covers
   // every way `loggedIn` settles, so the guess can never outlive the answer.
+  //
+  // It also covers the state before `loggedIn` settles, and that is not the
+  // same as leaving the attribute alone. This page is reached by client-side
+  // navigation as often as by a document load — the logo in every signed-in
+  // header is a <Link href="/"> — and on those there is no second run of the
+  // script, so whatever the attribute says is the answer to a question asked in
+  // some earlier document. Sign in at /auth and that answer is "out". See
+  // authAttrFor: unknown re-asks the storage rather than inheriting.
   useEffect(() => {
-    if (loggedIn === null) return;
-    document.documentElement.setAttribute("data-auth", loggedIn ? "in" : "out");
+    document.documentElement.setAttribute("data-auth", authAttrFor(loggedIn));
   }, [loggedIn]);
 
   // No `return null` while auth is unknown. `loggedIn` starts null and only the

@@ -71,6 +71,36 @@ export function authHint(keys: () => readonly string[] = browserKeys): AuthHint 
 }
 
 /**
+ * What `data-auth` should say, for a homepage that knows `settled` and no more.
+ *
+ * The inline script runs once per document, and app/landing-page.tsx is reached
+ * without one: sign in at /auth and every step after that — /dashboard, the
+ * logo in its header, back to "/" — is a client-side navigation inside the
+ * document that loaded before the sign-in, where the script wrote "out". The
+ * homepage then mounts with a stale "out" on the element, nothing hidden, and
+ * `getUser()` still in flight; a signed-in student reads "Start free" and three
+ * pricing cards for the length of a network round trip.
+ *
+ * So the unknown state is not "leave the attribute alone" — that is a previous
+ * page's answer to a question this page is asking again. It re-guesses from the
+ * same storage the script reads, which is the answer the script would have
+ * given had this been a document load, and is right about a student who just
+ * signed in because supabase-js has already written the token by then.
+ *
+ * A stale token guesses "in" and hides the marketing page for the length of
+ * that same round trip, which is the trade the script already makes on every
+ * hard load and is documented up top as costing one frame. The difference is
+ * that the guess is corrected by an answer, where the staleness never was.
+ */
+export function authAttrFor(
+  settled: boolean | null,
+  keys?: () => readonly string[],
+): AuthHint {
+  if (settled === null) return authHint(keys);
+  return settled ? "in" : "out";
+}
+
+/**
  * Watch for the answer changing while a screen is open.
  *
  * This exists because the after-mount readers use `useSyncExternalStore`, which
