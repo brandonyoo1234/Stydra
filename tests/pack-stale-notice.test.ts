@@ -150,7 +150,7 @@ test("saving an exam date clears the banner from the save that failed", () => {
 // ── "✓ Copied!" over a link that has changed ──────────────────────────────
 
 test("every branch that changes the invite link resets the copy button", () => {
-  // The trigger, not a list of names: `setInviteUrl` in either handler that
+  // The trigger, not a list of names: `setInviteLink` in either handler that
   // touches an existing link means the URL on screen is no longer the one on
   // the clipboard — a new token, or none. Whichever branch it happens in has to
   // stop claiming the two match.
@@ -158,7 +158,7 @@ test("every branch that changes the invite link resets the copy button", () => {
   let branches = 0;
   for (const name of ["generateInviteLink", "revokeInviteLink"]) {
     const fn = body(name);
-    for (const m of fn.matchAll(/setInviteUrl\(/g)) {
+    for (const m of fn.matchAll(/setInviteLink\(/g)) {
       branches++;
       const branch = enclosingBlock(fn, m.index);
       if (!branch.includes('setInviteCopied("idle")')) {
@@ -182,7 +182,7 @@ test("the rotate that succeeded is the one that kills the copied token", () => {
   const fn = body("generateInviteLink");
   const ok = block(fn, fn.indexOf("{", fn.indexOf("if (result.ok)")));
   assert.match(fn, /replaceInvite\(supabase/, "New link no longer goes through the replace that revokes first");
-  assert.match(ok, /setInviteUrl\(`\$\{window\.location\.origin\}\/invite\/\$\{result\.token\}`\)/,
+  assert.match(ok, /setInviteLink\(\{[\s\S]{0,80}?url: `\$\{window\.location\.origin\}\/invite\/\$\{result\.token\}`/,
     "the success branch no longer puts the new token on screen");
   assert.match(ok, /setInviteCopied\("idle"\)/,
     'the new token replaces the old one under a button still reading "Copied!"');
@@ -194,7 +194,7 @@ test("the copy state has one way back to idle and it is short", () => {
   // seconds — and it is also why the reset in the rotate branch cannot be left
   // to the timeout, because two seconds is long enough to paste and send.
   const fn = body("copyInviteLink");
-  assert.match(fn, /setInviteCopied\(\(await copyText\(inviteUrl\)\) \? "ok" : "failed"\)/,
+  assert.match(fn, /setInviteCopied\(\(await copyText\(inviteLink\.url\)\) \? "ok" : "failed"\)/,
     "the copy button no longer reports what actually happened");
   assert.match(fn, /setTimeout\(\(\) => setInviteCopied\("idle"\), 2000\)/,
     "the copy state is no longer bounded, so a stale Copied! now lasts until the page reloads");

@@ -38,7 +38,7 @@ test("a new link deletes the old one before it exists", async () => {
     { data: [{ id: 1 }] },
     { data: [{ token: "tok-2" }] },
   ]);
-  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: true, token: "tok-2" });
+  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: true, token: "tok-2", expiresAt: null });
 
   assert.deepEqual(
     calls.map((c) => c.op), ["delete", "insert"],
@@ -71,7 +71,7 @@ test("a first link is created even though there was nothing to delete", async ()
   // Zero rows deleted is the ordinary case here — nobody has an invite open
   // the first time — so this is the one place it must not read as failure.
   const { client, calls } = fakeWriteClient([{ data: [] }, { data: [{ token: "tok-1" }] }]);
-  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: true, token: "tok-1" });
+  assert.deepEqual(await replaceInvite(client, 42, "user-1"), { ok: true, token: "tok-1", expiresAt: null });
   assert.deepEqual(calls.map((c) => c.op), ["delete", "insert"]);
 });
 
@@ -113,7 +113,7 @@ test("the invite panel keeps the link on screen when the revoke fails", () => {
   assert.ok(at > 0, "there is no way to cancel an invite link");
   const fn = PAGE.slice(at, at + 900);
   const checked = fn.indexOf("revokeInvites(supabase");
-  const cleared = fn.indexOf("setInviteUrl(null)");
+  const cleared = fn.indexOf("setInviteLink(null)");
   assert.ok(checked > 0 && cleared > 0, "the cancel button doesn't go through revokeInvites");
   assert.ok(
     checked < cleared,
@@ -172,7 +172,7 @@ test("the panel takes a link off screen once it stops resolving", () => {
   const fn = PAGE.slice(PAGE.indexOf("async function generateInviteLink"));
   const body = fn.slice(0, fn.indexOf("\n  }"));
   assert.match(body, /previous === "gone"/, "the panel treats both failures alike again");
-  assert.match(body, /setInviteUrl\(null\)/, "the revoked token stays on screen");
+  assert.match(body, /setInviteLink\(null\)/, "the revoked token stays on screen");
   assert.match(body, /t\("pack\.inviteReplaceFailed"\)/, "it reuses the message that says the link survived");
 });
 
@@ -397,17 +397,21 @@ function fakeInviteReader(answer: { data?: unknown; error?: PostgrestError | nul
   return { client, asked };
 }
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+const WEEK = 7 * DAY;
 const NOW = Date.parse("2026-08-11T00:00:00Z");
 
 test("the link an owner opened yesterday is the link the panel shows", async () => {
-  // The whole bug: `inviteUrl` started null and only the Generate button ever
+  // The whole bug: `inviteLink` started null and only the Generate button ever
   // filled it in, so a link that was still letting people into the pack was
   // invisible from the one screen that could close it.
   const { client } = fakeInviteReader({
     data: [{ token: "tok-live", expires_at: new Date(NOW + WEEK).toISOString() }],
   });
-  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: "tok-live" });
+  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), {
+    ok: true, token: "tok-live", expiresAt: NOW + WEEK,
+  });
 });
 
 test("a link that has run out is not a link", async () => {
@@ -417,14 +421,14 @@ test("a link that has run out is not a link", async () => {
   const { client } = fakeInviteReader({
     data: [{ token: "tok-old", expires_at: new Date(NOW - 1000).toISOString() }],
   });
-  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: null });
+  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: null, expiresAt: null });
 });
 
 test("an expiry nobody can read is not a live link", async () => {
   for (const expires of [null, undefined, "", "whenever", 17, {}]) {
     const { client } = fakeInviteReader({ data: [{ token: "tok", expires_at: expires }] });
     assert.deepEqual(
-      await readInvite(client, 42, "user-1", NOW), { ok: true, token: null },
+      await readInvite(client, 42, "user-1", NOW), { ok: true, token: null, expiresAt: null },
       `an unreadable expiry (${JSON.stringify(expires)}) was shown as a working link`,
     );
   }
@@ -436,8 +440,8 @@ test("a read that failed is not the same as no link open", async () => {
   // other means we couldn't check, over a link that may well still resolve.
   const failed = await readInvite(fakeInviteReader({ error: denied }).client, 42, "user-1", NOW);
   const empty = await readInvite(fakeInviteReader({ data: [] }).client, 42, "user-1", NOW);
-  assert.deepEqual(failed, { ok: false, token: null });
-  assert.deepEqual(empty, { ok: true, token: null });
+  assert.deepEqual(failed, { ok: false, token: null, expiresAt: null });
+  assert.deepEqual(empty, { ok: true, token: null, expiresAt: null });
   assert.notDeepEqual(failed, empty, "a failed read is being reported as an empty table");
 });
 
@@ -449,7 +453,7 @@ test("a read that never reached the database is a failed read", async () => {
       }),
     }),
   } as never;
-  assert.deepEqual(await readInvite(thrower, 42, "user-1", NOW), { ok: false, token: null });
+  assert.deepEqual(await readInvite(thrower, 42, "user-1", NOW), { ok: false, token: null, expiresAt: null });
 });
 
 test("the read says which rows it means", async () => {
@@ -472,7 +476,79 @@ test("a row with no usable token is skipped, not mistaken for an empty table", a
   const { client } = fakeInviteReader({
     data: [{ token: null, expires_at: live }, { token: 7, expires_at: live }, { token: "tok", expires_at: live }],
   });
-  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: "tok" });
+  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: "tok", expiresAt: NOW + WEEK });
+});
+
+test("the expiry that comes back belongs to the token that comes back", async () => {
+  // Two live rows, which is the shape `replaceInvite` exists to prevent and
+  // the shape this loop is written to survive. Returning the newest expiry
+  // beside the chosen token would be a countdown for a different link — and
+  // the panel prints that countdown under the one it is showing.
+  const { client } = fakeInviteReader({
+    data: [
+      { token: null, expires_at: new Date(NOW + 2 * WEEK).toISOString() },
+      { token: "tok-live", expires_at: new Date(NOW + WEEK).toISOString() },
+    ],
+  });
+  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), {
+    ok: true, token: "tok-live", expiresAt: NOW + WEEK,
+  });
+});
+
+test("the expiry that comes back is the row's own, whatever it says", async () => {
+  // Seven days is the column's default, so a week is the one answer a read
+  // that looked and a read that guessed agree on — "now plus a week" would
+  // satisfy every case above without ever opening the row. These are the links
+  // a week never describes: one with an afternoon on it, one an administrator
+  // gave a month, one most of the way through its life already.
+  for (const left of [17 * 60_000, 3 * HOUR, DAY, 2 * DAY + 5 * HOUR, WEEK, 30 * DAY]) {
+    const { client } = fakeInviteReader({
+      data: [{ token: "tok", expires_at: new Date(NOW + left).toISOString() }],
+    });
+    assert.deepEqual(
+      await readInvite(client, 42, "user-1", NOW), { ok: true, token: "tok", expiresAt: NOW + left },
+      `a link with ${left}ms on it came back described as something else`,
+    );
+  }
+});
+
+test("a link the panel just minted knows when it dies", async () => {
+  // The one moment the answer is certain, and the only chance to be told it
+  // without reading the table again. Without this the fresh link is the one
+  // link on the screen with no sentence under it.
+  const at = NOW + WEEK;
+  const { client, calls } = fakeWriteClient([
+    { data: [{ id: 1 }] },
+    { data: [{ token: "tok-2", expires_at: new Date(at).toISOString() }] },
+  ]);
+  assert.deepEqual(await replaceInvite(client, 42, "user-1"), {
+    ok: true, token: "tok-2", expiresAt: at,
+  });
+  // Asked for, not assumed. `expires_at` is the column's own default, so a
+  // caller that doesn't select it back has no answer at all and the fresh link
+  // is the one link on the panel with no sentence under it — while a caller
+  // that fills the number in itself is the flat "7 days" all over again, in
+  // the one place it would happen to be right for a few minutes.
+  assert.match(
+    calls[1].columns ?? "", /expires_at/,
+    "the insert doesn't ask back for the column the countdown is about",
+  );
+});
+
+test("a new link whose expiry came back unreadable still goes on screen", async () => {
+  // The link works — the token is what makes it work. Refusing it over an
+  // expiry nothing could parse would cost the owner the link to save the
+  // sentence under it, which is the wrong thing to protect.
+  for (const expires of [undefined, null, "whenever", {}]) {
+    const { client } = fakeWriteClient([
+      { data: [{ id: 1 }] },
+      { data: [{ token: "tok-2", expires_at: expires }] },
+    ]);
+    assert.deepEqual(
+      await replaceInvite(client, 42, "user-1"), { ok: true, token: "tok-2", expiresAt: null },
+      `an expiry of ${JSON.stringify(expires)} took the link down with it`,
+    );
+  }
 });
 
 test("an expired row does not hide a live one behind it", async () => {
@@ -485,7 +561,9 @@ test("an expired row does not hide a live one behind it", async () => {
       { token: "tok-live", expires_at: new Date(NOW + WEEK).toISOString() },
     ],
   });
-  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), { ok: true, token: "tok-live" });
+  assert.deepEqual(await readInvite(client, 42, "user-1", NOW), {
+    ok: true, token: "tok-live", expiresAt: NOW + WEEK,
+  });
 });
 
 // ── what the panel does with it ───────────────────────────────────────
@@ -493,10 +571,11 @@ test("an expired row does not hide a live one behind it", async () => {
 test("the panel asks for the outstanding link when it opens", () => {
   const at = PAGE.indexOf("readInvite(supabase");
   assert.ok(at > 0, "the screen is back to never asking whether a link is already open");
-  const around = PAGE.slice(Math.max(0, at - 1200), at + 600);
+  const around = PAGE.slice(Math.max(0, at - 1200), at + 900);
   assert.match(around, /if \(mine\)/, "the read runs for somebody who isn't the owner");
   assert.match(
-    around, /setInviteUrl\(`\$\{window\.location\.origin\}\/invite\/\$\{invite\.token\}`\)/,
+    around,
+    /setInviteLink\(\{[\s\S]{0,80}?url: `\$\{window\.location\.origin\}\/invite\/\$\{invite\.token\}`/,
     "the link it found never reaches the screen",
   );
   assert.match(
@@ -507,7 +586,7 @@ test("the panel asks for the outstanding link when it opens", () => {
 });
 
 test("the panel says it couldn't check, rather than that there is nothing open", () => {
-  const at = PAGE.indexOf("{!inviteUrl ? (");
+  const at = PAGE.indexOf("{!inviteLink ? (");
   assert.ok(at > 0, "the invite panel no longer has a branch for having no link");
   const branch = PAGE.slice(at, at + 1100);
   assert.match(
@@ -532,7 +611,7 @@ test("once the panel knows what is open it stops saying it couldn't check", () =
   ] as const) {
     const at = PAGE.indexOf(needle);
     assert.ok(at > 0, `${name} is gone`);
-    const fn = PAGE.slice(at, at + 1400);
+    const fn = PAGE.slice(at, at + 1700);
     assert.match(fn, /setInviteFailed\(false\)/, `${name} leaves the warning up over a known panel`);
   }
   const gen = PAGE.slice(PAGE.indexOf("async function generateInviteLink"), PAGE.indexOf("async function revokeInviteLink"));

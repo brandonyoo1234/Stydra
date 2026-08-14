@@ -73,12 +73,35 @@ export function dayKey(stored: unknown): string {
  * because `new Date(String(1736899200000))` is the year 1736, not a timestamp.
  */
 export function deadlinePassed(stored: unknown, now: number = Date.now()): boolean {
+  const at = deadlineAt(stored);
+  return at === null || at <= now;
+}
+
+/**
+ * The same reading, kept rather than compared away.
+ *
+ * `deadlinePassed` answers the only question the route has: is this link still
+ * a door? The panel that shows the owner their link has a second one — *for how
+ * much longer?* — and it used to answer it with a sentence that said seven days
+ * no matter what the row said.
+ *
+ * So the parse is the shared thing and the comparison is the thin part on top,
+ * rather than a second `new Date(...)` written somewhere else against the same
+ * column. That is the mistake `dayKey`'s docblock describes three of; this is
+ * the one spelling for an instant, and now it has two callers.
+ *
+ * `null`, not NaN, for a value it can't read. NaN propagates: every arithmetic
+ * on it is NaN and every comparison with it is false, so a caller subtracting
+ * `now` from it gets a number of days that renders as "NaN days" or silently
+ * takes a branch nobody chose. `null` has to be handled to be used at all.
+ */
+export function deadlineAt(stored: unknown): number | null {
   const at =
     stored instanceof Date ? stored.getTime()
     : typeof stored === "number" ? stored
     : typeof stored === "string" ? new Date(stored).getTime()
     : NaN;
-  return !Number.isFinite(at) || at <= now;
+  return Number.isFinite(at) ? at : null;
 }
 
 /**
