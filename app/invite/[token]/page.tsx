@@ -8,11 +8,11 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi } from "@/lib/api-response";
-import { fetchWithDeadline, RequestTimeoutError, thrownMessageKey } from "@/lib/fetch-deadline";
+import { fetchWithDeadline, thrownMessageKey } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { backToAppHref } from "@/lib/protected-routes";
 import { signInHref } from "@/lib/safe-path";
-import { loadFailure, routeJoinFailure } from "@/lib/invite-join";
+import { loadFailure, loadFailureView, routeJoinFailure } from "@/lib/invite-join";
 
 /**
  * What /api/invite/[token] answers with.
@@ -67,6 +67,12 @@ function InviteScreen({ token }: { token: string }) {
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [joinErrorKey, setJoinErrorKey] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
+  // Bumped by the retry, and the load effect's only other dependency that can
+  // change. A load that failed on a deadline or a 502 has nothing wrong with
+  // its link, so running the same request again is the whole fix — and until
+  // there was a control for it the only way to make it happen was knowing to
+  // reload a page that had just called the link invalid.
+  const [attempt, setAttempt] = useState(0);
 
   const authHeaders = useCallback(async () => {
     const headers = await getAuthHeaders();
@@ -99,7 +105,11 @@ function InviteScreen({ token }: { token: string }) {
       } catch (err) {
         if (cancelled) return;
         console.error("[invite] the link never resolved:", err);
-        setErrorKey(err instanceof RequestTimeoutError ? "common.timedOut" : "common.error");
+        // The shared reading of a throw, not this screen's own. Both say
+        // "common.timedOut" for a deadline today; two spellings of one decision
+        // is how they come to disagree, and the heading is now derived from
+        // whichever key this lands on.
+        setErrorKey(thrownMessageKey(err));
       }
       setLoading(false);
     }
@@ -115,7 +125,18 @@ function InviteScreen({ token }: { token: string }) {
     return () => {
       cancelled = true;
     };
-  }, [token, authHeaders, leaveSignal]);
+  }, [token, attempt, authHeaders, leaveSignal]);
+
+  /**
+   * Ask again. The spinner goes back up, so a press that is still in flight
+   * looks like one, and the sentence it replaces is cleared first — otherwise
+   * the failure from the attempt before sits over a load that is under way.
+   */
+  function retryLoad() {
+    setErrorKey(null);
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  }
 
   async function joinPack() {
     if (!signedIn) {
@@ -167,6 +188,12 @@ function InviteScreen({ token }: { token: string }) {
     }
   }
 
+  // The heading and whether there is anything to press, both read off the
+  // sentence rather than decided here — see lib/invite-join.ts. Deciding it at
+  // the point of drawing it is what put "Invalid invite" over a thirty-second
+  // deadline of ours.
+  const failure = errorKey ? loadFailureView(errorKey) : null;
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
@@ -191,26 +218,48 @@ function InviteScreen({ token }: { token: string }) {
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-lg px-6 pb-24 pt-8">
-        {errorKey ? (
+        {errorKey && failure ? (
           <div className="text-center mt-16">
             <div className="text-5xl mb-5" aria-hidden>🔗</div>
             <h1 className="text-2xl font-semibold" style={{ color: S.text }}>
               {/* "Invalid invite" over "something went wrong" sends someone
                   back to whoever invited them to argue about a link that's
-                  fine. The heading has to agree with the sentence under it. */}
-              {t(errorKey === "common.error" ? "invite.errorTitle" : "invite.invalidTitle")}
+                  fine. The heading has to agree with the sentence under it, so
+                  the sentence is what chooses it. */}
+              {t(failure.title)}
             </h1>
-            <p className="mt-3 text-sm" style={{ color: S.muted }}>{t(errorKey)}</p>
-            {/* The only control on this screen, and it said "Go to dashboard"
-                to the one person an invite link is for: a classmate who has no
-                account, because that is what being invited means. The gate
-                bounces /dashboard to /auth, so a dead link handed them a
-                sign-up form as the sole way out — and `signedIn` was sitting
-                right here, already read, unasked. */}
-            <Link href={backToAppHref(signedIn)} className="mt-8 inline-flex rounded-full px-6 py-3 text-sm font-medium"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              {signedIn ? t("invite.goToDashboard") : t("common.backHome")}
-            </Link>
+            {/* role="alert" — this used to be a screen you only ever arrived
+                at, so the page load announced itself. With a Retry beside it
+                the same screen can be replaced in place by the same sentence a
+                second time, and without a live region a reader hears nothing
+                back from the press. */}
+            <p role="alert" className="mt-3 text-sm" style={{ color: S.muted }}>{t(errorKey)}</p>
+            <div className="mt-8 flex flex-col items-center gap-3">
+              {/* First, and the primary of the two, whenever the link isn't
+                  what went wrong. Everything this screen can fail at except an
+                  expired or malformed token is a second request away from
+                  working, and there was nothing here to make one with. */}
+              {failure.retryable && (
+                <button onClick={retryLoad}
+                  className="inline-flex rounded-full px-6 py-3 text-sm font-medium transition"
+                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  {t("common.retry")}
+                </button>
+              )}
+              {/* The other way out, and it said "Go to dashboard" to the one
+                  person an invite link is for: a classmate who has no account,
+                  because that is what being invited means. The gate bounces
+                  /dashboard to /auth, so a dead link handed them a sign-up form
+                  as the sole way out — and `signedIn` was sitting right here,
+                  already read, unasked. Outlined once there is a retry above
+                  it, so the two controls don't ask for the same press. */}
+              <Link href={backToAppHref(signedIn)} className="inline-flex rounded-full px-6 py-3 text-sm font-medium"
+                style={failure.retryable
+                  ? { border: `1px solid ${S.border}`, color: S.accent }
+                  : { background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                {signedIn ? t("invite.goToDashboard") : t("common.backHome")}
+              </Link>
+            </div>
           </div>
         ) : invite ? (
           <div className="text-center mt-8">

@@ -537,6 +537,7 @@ const pt: Dictionary = {
   invite: {
     invalidTitle: "Convite inválido",
     errorTitle: "Não foi possível abrir este convite",
+    expiredTitle: "Convite expirado",
     invalidLink: "Este link de convite é inválido ou expirou.",
     expiredLink: "Este link de convite expirou.",
     goToDashboard: "Ir para o painel",
@@ -1234,7 +1235,9 @@ const pt: Dictionary = {
     deletePackConfirm: "Apagar para sempre",
     exportCards: "Exportar cartões",
     deletePackBlurb: "Isto remove os cartões, o teu progresso neles, as análises profundas escritas a partir deles e todas as pessoas que convidaste. Não dá para desfazer.",
-    linkExpires: "O link expira em 7 dias",
+    linkExpiresDays: { one: "O link expira em {count} dia", other: "O link expira em {count} dias" },
+    linkExpiresHours: { one: "O link expira em {count} hora", other: "O link expira em {count} horas" },
+    linkExpired: "Este link expirou",
     creatingPlan: "Criando seu plano personalizado...",
     regenerate: "↺ Gerar de novo",
     noStudyGuide: "Este baralho foi criado antes dos guias de estudo existirem.",

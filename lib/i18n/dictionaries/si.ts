@@ -543,6 +543,7 @@ const si: Dictionary = {
   invite: {
     invalidTitle: "අවලංගු ආරාධනාවකි",
     errorTitle: "මෙම ආරාධනාව විවෘත කළ නොහැකි විය",
+    expiredTitle: "ආරාධනාව කල් ඉකුත් වී ඇත",
     invalidLink: "මෙම ආරාධනා සබැඳිය අවලංගුයි හෝ කල් ඉකුත් වී ඇත.",
     expiredLink: "මෙම ආරාධනා සබැඳියේ කාලය ඉකුත් වී ඇත.",
     goToDashboard: "පාලක පුවරුවට යන්න",
@@ -1243,7 +1244,9 @@ const si: Dictionary = {
     deletePackConfirm: "සදහටම මකන්න",
     exportCards: "කාඩ්පත් නිර්යාත කරන්න",
     deletePackBlurb: "මෙයින් කාඩ්පත්, ඒවා මත ඔබේ ප්‍රගතිය, ඒවායින් ලියූ ගැඹුරු පාඩම් සහ ඔබ ආරාධනා කළ සියලු දෙනා ඉවත් වේ. මෙය නැවත හරවන්න බැහැ.",
-    linkExpires: "සබැඳිය දින 7කින් කල් ඉකුත් වේ",
+    linkExpiresDays: { one: "සබැඳිය දින {count}කින් කල් ඉකුත් වේ", other: "සබැඳිය දින {count}කින් කල් ඉකුත් වේ" },
+    linkExpiresHours: { one: "සබැඳිය පැය {count}කින් කල් ඉකුත් වේ", other: "සබැඳිය පැය {count}කින් කල් ඉකුත් වේ" },
+    linkExpired: "මෙම සබැඳිය කල් ඉකුත් වී ඇත",
     creatingPlan: "ඔබට ගැළපෙන සැලැස්ම සාදමින්...",
     regenerate: "↺ නැවත සාදන්න",
     noStudyGuide: "මෙම පැකේජය අධ්‍යයන මාර්ගෝපදේශ එකතු කිරීමට පෙර සාදන ලදී.",

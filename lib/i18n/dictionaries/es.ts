@@ -537,6 +537,7 @@ const es: Dictionary = {
   invite: {
     invalidTitle: "Invitación no válida",
     errorTitle: "No se pudo abrir esta invitación",
+    expiredTitle: "Invitación caducada",
     invalidLink: "Este enlace de invitación no es válido o ha caducado.",
     expiredLink: "Este enlace de invitación ha caducado.",
     goToDashboard: "Ir al panel",
@@ -1234,7 +1235,9 @@ const es: Dictionary = {
     deletePackConfirm: "Borrar para siempre",
     exportCards: "Exportar tarjetas",
     deletePackBlurb: "Esto elimina las tarjetas, tu progreso con ellas, los análisis a fondo escritos a partir de ellas y a todas las personas que invitaste. No se puede deshacer.",
-    linkExpires: "El enlace caduca en 7 días",
+    linkExpiresDays: { one: "El enlace caduca en {count} día", other: "El enlace caduca en {count} días" },
+    linkExpiresHours: { one: "El enlace caduca en {count} hora", other: "El enlace caduca en {count} horas" },
+    linkExpired: "Este enlace ha caducado",
     creatingPlan: "Creando tu plan personalizado...",
     regenerate: "↺ Regenerar",
     noStudyGuide: "Este mazo se creó antes de que existieran las guías de estudio.",

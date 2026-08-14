@@ -28,7 +28,7 @@ import { userMessage } from "@/lib/user-error";
 import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
 import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export";
-import { readInvite, replaceInvite, revokeInvites } from "@/lib/pack-invite";
+import { inviteExpiryLine, readInvite, replaceInvite, revokeInvites } from "@/lib/pack-invite";
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
 import { membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -859,7 +859,12 @@ function PackScreen({ id }: { id: string }) {
   const [leaving, setLeaving] = useState(false);
   const [confirmDeletePack, setConfirmDeletePack] = useState(false);
   const [deletingPack, setDeletingPack] = useState(false);
-  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  // The link and the moment it stops working, in one value rather than two
+  // states beside each other. The panel prints a sentence about how long is
+  // left, and the two things that sentence must never do — outlive the link it
+  // sits under, or describe a different one — are both shapes a second
+  // `useState` allows and this one doesn't.
+  const [inviteLink, setInviteLink] = useState<{ url: string; expiresAt: number | null } | null>(null);
   // Whether we could even look. No link on screen means "there isn't one" only
   // when the read landed; otherwise the panel says it couldn't check, rather
   // than offering to generate a link over the top of one that still works.
@@ -1137,7 +1142,12 @@ function PackScreen({ id }: { id: string }) {
         // dropped, and without one the owner's only route to removing somebody
         // is gone until they think to press refresh.
         setMembersFailed(list === null);
-        if (invite.token) setInviteUrl(`${window.location.origin}/invite/${invite.token}`);
+        if (invite.token) {
+          setInviteLink({
+            url: `${window.location.origin}/invite/${invite.token}`,
+            expiresAt: invite.expiresAt,
+          });
+        }
         setInviteFailed(!invite.ok);
       }
     }
@@ -1493,7 +1503,10 @@ function PackScreen({ id }: { id: string }) {
       // couldn't check: a link it just made, or none, because the revoke half
       // of the replace went through.
       if (result.ok) {
-        setInviteUrl(`${window.location.origin}/invite/${result.token}`);
+        setInviteLink({
+          url: `${window.location.origin}/invite/${result.token}`,
+          expiresAt: result.expiresAt,
+        });
         // `replaceInvite` deletes the old row before it inserts the new one, so
         // whatever the owner copied a moment ago stopped resolving as this
         // succeeded. Leaving "✓ Copied!" standing beside a URL that has just
@@ -1508,7 +1521,7 @@ function PackScreen({ id }: { id: string }) {
         // still printed above this message stopped resolving a moment ago, so
         // it comes off the screen — otherwise the owner copies it, sends it,
         // and hears about it from the classmate it 404s for.
-        setInviteUrl(null);
+        setInviteLink(null);
         setInviteCopied("idle");
         setInviteFailed(false);
         setWriteError(t("pack.inviteReplaceFailed"));
@@ -1539,7 +1552,7 @@ function PackScreen({ id }: { id: string }) {
         setWriteError(t("pack.revokeInviteFailed"));
         return;
       }
-      setInviteUrl(null);
+      setInviteLink(null);
       setInviteCopied("idle");
       setInviteFailed(false);
     } finally {
@@ -1652,8 +1665,8 @@ function PackScreen({ id }: { id: string }) {
   }
 
   async function copyInviteLink() {
-    if (!inviteUrl) return;
-    setInviteCopied((await copyText(inviteUrl)) ? "ok" : "failed");
+    if (!inviteLink) return;
+    setInviteCopied((await copyText(inviteLink.url)) ? "ok" : "failed");
     setTimeout(() => setInviteCopied("idle"), 2000);
   }
 
@@ -1684,6 +1697,11 @@ function PackScreen({ id }: { id: string }) {
   const joined = roster.state === "loading" ? 0 : roster.members.length;
   const daysLeft = examDate ? getDaysUntilExam(examDate) : null;
   const isUrgent = examUrgency(daysLeft) === "soon";
+  // Worked out here rather than held in a state, so it is a reading of the
+  // clock at the moment the panel is drawn instead of a number that was true
+  // when the pack loaded. Null until the owner has a link, and null for a link
+  // whose expiry came back unreadable.
+  const inviteExpiry = inviteLink && inviteExpiryLine(inviteLink.expiresAt);
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -2077,7 +2095,7 @@ function PackScreen({ id }: { id: string }) {
                   </>
                 )}
 
-                {!inviteUrl ? (
+                {!inviteLink ? (
                   <>
                     {/* No link on screen is a claim that there isn't one, and
                         it is only true when the read landed. The button stays:
@@ -2096,7 +2114,7 @@ function PackScreen({ id }: { id: string }) {
                 ) : (
                   <div className="space-y-2">
                     <div className="rounded-xl px-3 py-2.5 text-sm break-all" style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}>
-                      {inviteUrl}
+                      {inviteLink.url}
                     </div>
                     <div className="flex gap-2">
                       <button onClick={() => void copyInviteLink()}
@@ -2119,7 +2137,17 @@ function PackScreen({ id }: { id: string }) {
                       style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                       {revoking ? t("common.loading") : t("pack.revokeInvite")}
                     </button>
-                    <p className="text-xs" style={{ color: S.muted }}>{t("pack.linkExpires")}</p>
+                    {/* Read off the row this link came from, so the sentence
+                        is about the link above it. It said "Link expires in 7
+                        days" under every link, on day one and on day six.
+                        Nothing at all when the expiry couldn't be read: the
+                        owner is deciding whether to post this link, and no
+                        answer is better than the wrong one. */}
+                    {inviteExpiry && (
+                      <p className="text-xs" style={{ color: S.muted }}>
+                        {t(inviteExpiry.key, { count: inviteExpiry.count })}
+                      </p>
+                    )}
                     <p className="text-xs" style={{ color: S.muted }}>{t("pack.newLinkBlurb")}</p>
                   </div>
                 )}

@@ -601,6 +601,7 @@ const ko: Dictionary = {
   invite: {
     invalidTitle: "잘못된 초대",
     errorTitle: "이 초대를 열지 못했습니다",
+    expiredTitle: "만료된 초대",
     invalidLink: "이 초대 링크는 잘못되었거나 만료되었습니다.",
     expiredLink: "이 초대 링크는 만료되었습니다.",
     goToDashboard: "대시보드로 가기",
@@ -1343,7 +1344,9 @@ const ko: Dictionary = {
     deletePackConfirm: "영구히 삭제",
     exportCards: "카드 내보내기",
     deletePackBlurb: "카드와 그 카드에 대한 진행 상황, 그 카드로 쓴 심층 해설, 초대한 사람까지 모두 사라집니다. 되돌릴 수 없습니다.",
-    linkExpires: "링크는 7일 뒤 만료됩니다",
+    linkExpiresDays: { other: "링크는 {count}일 뒤 만료됩니다" },
+    linkExpiresHours: { other: "링크는 {count}시간 뒤 만료됩니다" },
+    linkExpired: "이 링크는 만료되었습니다",
     creatingPlan: "나에게 맞춘 계획을 만드는 중...",
     regenerate: "↺ 다시 만들기",
     noStudyGuide: "이 팩은 학습 가이드가 추가되기 전에 만들어졌습니다.",

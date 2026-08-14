@@ -16,14 +16,37 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { joinFailure, loadFailure, routeJoinFailure } from "../lib/invite-join";
+import { RequestTimeoutError, thrownMessageKey } from "../lib/fetch-deadline";
+import { joinFailure, loadFailure, loadFailureView, routeJoinFailure } from "../lib/invite-join";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
+import { block, closeParen, sources } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const PAGE = readFileSync(
   join(import.meta.dirname, "../app/invite/[token]/page.tsx"),
   "utf8",
 );
+
+/** The screen as code, so a rule about what it says isn't satisfied by a
+ *  comment saying it. */
+const CODE = withoutComments(PAGE);
+
+/**
+ * Every sentence a failed load can end up under, derived rather than listed.
+ *
+ * Both sources of one: the status the route answered, and the throw that means
+ * no status arrived at all. A key added to either — a new status band, a new
+ * class of throw — is in here by being reachable, which is the whole point:
+ * the bug below was a rule written against the keys that existed on the day.
+ */
+function loadSentences(): string[] {
+  const keys = new Set<string>();
+  for (let status = 400; status < 600; status++) keys.add(loadFailure(status));
+  keys.add(thrownMessageKey(new RequestTimeoutError()));
+  keys.add(thrownMessageKey(new Error("offline")));
+  return [...keys];
+}
 
 // ── Which failures end the invitation ──────────────────────────────────────
 
@@ -171,4 +194,151 @@ test("a second press starts from a clean slate", () => {
   const flight = body.indexOf("setJoining(true)");
   assert.ok(clear > -1, "the last failure is never cleared");
   assert.ok(clear < flight, "the last failure outlives the press that replaced it");
+});
+
+// ── The heading over a load that failed, and the way back from it ──────────
+
+/**
+ * The heading was a whitelist of one key: `errorKey === "common.error"` chose
+ * "Couldn't open this invite" and every other sentence got "Invalid invite".
+ * There are two sentences on this screen that are not about the link at all —
+ * the 30-second `fetchWithDeadline` deadline and a dead connection — and both
+ * landed under a heading blaming the visitor's link, over a body telling them
+ * to check their connection, with "Back to home" as the only thing to press.
+ *
+ * These are written the other way up, which is the fix: naming a sentence is
+ * what earns a heading that blames the link, so the next key `loadFailure`
+ * grows is blameless and retryable without anyone remembering to say so.
+ */
+
+test("a sentence that doesn't blame the link gets the heading that blames nobody", () => {
+  let checked = 0;
+  for (const key of loadSentences()) {
+    // An `invite.*` sentence is one this screen wrote about this link. Anything
+    // else is the app's own general failure, and it is ours, not the reader's.
+    if (key.startsWith("invite.")) continue;
+    checked++;
+    assert.deepEqual(
+      loadFailureView(key), { title: "invite.errorTitle", retryable: true },
+      `${key} is drawn under a heading about the link being wrong`,
+    );
+  }
+  assert.ok(checked >= 2, `only ${checked} sentences were checked, so this proves nothing`);
+});
+
+test("a sentence this table has never heard of is not the visitor's fault", () => {
+  // The default is the whole design. A status band added to `loadFailure`
+  // later, or a key from somewhere that doesn't exist yet, must not inherit
+  // "Invalid invite" by not having been listed — that is the bug, restated.
+  //
+  // `toString` and `constructor` are here because an object literal would
+  // answer them out of `Object.prototype`, and a heading that is a function
+  // renders as nothing at all above the sentence.
+  for (const key of ["common.newThing", "invite.newThing", "toString", "constructor", "__proto__", ""]) {
+    assert.deepEqual(
+      loadFailureView(key), { title: "invite.errorTitle", retryable: true },
+      `an unlisted sentence (${JSON.stringify(key)}) was given a heading about the link`,
+    );
+  }
+});
+
+test("the sentences that do blame the link say so in the heading, and offer no retry", () => {
+  // The other direction: the fix must not make every failure blameless, which
+  // would tell somebody holding a link that expired last week to keep pressing.
+  assert.deepEqual(loadFailureView("invite.invalidLink"), { title: "invite.invalidTitle", retryable: false });
+  assert.deepEqual(loadFailureView("invite.expiredLink"), { title: "invite.expiredTitle", retryable: false });
+});
+
+test("every failure a load can reach has a retry, unless the link is what's wrong", () => {
+  for (const key of loadSentences()) {
+    assert.equal(
+      loadFailureView(key).retryable, !key.startsWith("invite."),
+      key.startsWith("invite.")
+        ? `${key} offers a retry that would fail again`
+        : `${key} is a second request away from working and offers nothing to press`,
+    );
+  }
+});
+
+test("every heading a failed load can reach exists in all ten locales", async () => {
+  const keys = new Set(loadSentences().map((key) => loadFailureView(key).title));
+  for (const key of ["invite.invalidLink", "invite.expiredLink"]) keys.add(loadFailureView(key).title);
+  // The label on the control this screen now draws, which is the same
+  // "Try again" every other retry in the app uses.
+  keys.add("common.retry");
+  assert.ok(keys.size >= 3, "the headings collapsed to one, so nothing here is being checked");
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    for (const key of keys) {
+      assert.notEqual(translate(locale, key), key, `${locale} has no ${key}`);
+    }
+  }
+});
+
+test("the screen draws the heading the sentence chose, rather than choosing one", () => {
+  assert.match(CODE, /t\(failure\.title\)/, "the heading isn't the one that came with the sentence");
+  assert.doesNotMatch(
+    CODE, /errorKey ===/,
+    "the screen compares the sentence against a key by hand again — which is a second table, " +
+    "and the one that isn't kept up to date is the one on screen",
+  );
+  const named = [...CODE.matchAll(/"(invite\.[A-Za-z]*[Tt]itle)"/g)].map((m) => m[1]);
+  assert.deepEqual(named, [], `the screen names ${named.join(", ")} itself`);
+});
+
+test("the screen offers the retry only where a retry could succeed", () => {
+  // Both halves. A retry drawn unconditionally is a button that cannot work on
+  // an expired link, and no condition at all is how the control gets dropped
+  // in a later edit without anything noticing.
+  assert.match(
+    CODE, /\{failure\.retryable && \([\s\S]{0,400}?t\("common\.retry"\)/,
+    "the retry is drawn without asking whether trying again could work",
+  );
+});
+
+test("the control that says try again actually runs the load again", () => {
+  const wired = /onClick=\{(\w+)\}[\s\S]{0,400}?t\("common\.retry"\)/.exec(CODE);
+  assert.ok(wired, "the failure screen has no retry button");
+  const at = CODE.indexOf(`function ${wired[1]}(`);
+  assert.ok(at > 0, `${wired[1]} is not a function on this screen`);
+  const body = block(CODE, CODE.indexOf("{", CODE.indexOf(")", at)));
+
+  // The sentence that failed goes, and the spinner comes back — otherwise the
+  // press either leaves the old failure over a load in flight, or empties the
+  // screen to nothing while it runs.
+  assert.match(body, /setErrorKey\(null\)/, "the retry leaves the failure it is replacing on screen");
+  assert.match(body, /setLoading\(true\)/, "the retry blanks the screen instead of showing it is working");
+
+  // And the load is genuinely re-run: whatever state this handler bumps has to
+  // be something the load effect is watching. Without that the button is a
+  // press that clears the message and fetches nothing, which looks fixed from
+  // the outside and leaves the reader on an empty page.
+  const states = new Map<string, string>();
+  for (const m of CODE.matchAll(/const \[(\w+), (set\w+)\] = useState/g)) states.set(m[2], m[1]);
+  const bumped = [...body.matchAll(/(set\w+)\(/g)].map((m) => states.get(m[1])).filter(Boolean);
+
+  const effectAt = CODE.indexOf("useEffect(");
+  assert.ok(effectAt > 0, "the load is no longer an effect");
+  const effect = CODE.slice(effectAt, closeParen(CODE, CODE.indexOf("(", effectAt)));
+  const deps = effect.slice(effect.lastIndexOf("[") + 1, effect.lastIndexOf("]"))
+    .split(",").map((d) => d.trim()).filter(Boolean);
+  assert.ok(
+    bumped.some((name) => deps.includes(name!)),
+    `the retry writes ${bumped.join(", ") || "nothing"} and the load watches ${deps.join(", ")} — ` +
+    "so pressing it clears the message and fetches nothing",
+  );
+});
+
+test("no screen works out for itself what a throw means", () => {
+  // `thrownMessageKey` is that decision, once, and the load's catch had its own
+  // copy of it. Two spellings of one rule is how a deadline comes to be a
+  // different sentence depending on which request hit it — and the heading is
+  // read off the sentence now, so a drifted copy is a drifted heading too.
+  for (const [rel, code] of sources()) {
+    if (rel === "lib/fetch-deadline.ts") continue;
+    assert.doesNotMatch(
+      withoutComments(code), /instanceof RequestTimeoutError/,
+      `${rel} decides what a timeout says instead of asking thrownMessageKey`,
+    );
+  }
 });

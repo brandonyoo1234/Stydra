@@ -647,6 +647,7 @@ const en = {
   invite: {
     invalidTitle: "Invalid invite",
     errorTitle: "Couldn’t open this invite",
+    expiredTitle: "Invite expired",
     invalidLink: "This invite link is invalid or has expired.",
     expiredLink: "This invite link has expired.",
     goToDashboard: "Go to dashboard",
@@ -1424,7 +1425,9 @@ const en = {
     deletePackConfirm: "Delete forever",
     exportCards: "Export cards",
     deletePackBlurb: "This removes the cards, your progress on them, any deep dives written from them, and everyone you invited. It can’t be undone.",
-    linkExpires: "Link expires in 7 days",
+    linkExpiresDays: { one: "Link expires in {count} day", other: "Link expires in {count} days" },
+    linkExpiresHours: { one: "Link expires in {count} hour", other: "Link expires in {count} hours" },
+    linkExpired: "This link has expired",
     creatingPlan: "Creating your personalised plan...",
     regenerate: "↺ Regenerate",
     noStudyGuide: "This pack was created before study guides were added.",

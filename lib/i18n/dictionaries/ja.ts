@@ -524,6 +524,7 @@ const ja: Dictionary = {
   invite: {
     invalidTitle: "無効な招待です",
     errorTitle: "この招待を開けませんでした",
+    expiredTitle: "招待の有効期限が切れました",
     invalidLink: "この招待リンクは無効か、有効期限が切れています。",
     expiredLink: "この招待リンクは有効期限が切れています。",
     goToDashboard: "ダッシュボードへ",
@@ -1205,7 +1206,9 @@ const ja: Dictionary = {
     deletePackConfirm: "完全に削除",
     exportCards: "カードを書き出す",
     deletePackBlurb: "カード、その学習進捗、そこから書かれたディープダイブ、招待した全員がなくなります。元には戻せません。",
-    linkExpires: "リンクは 7 日で失効します",
+    linkExpiresDays: { other: "リンクは{count}日後に失効します" },
+    linkExpiresHours: { other: "リンクは{count}時間後に失効します" },
+    linkExpired: "このリンクは失効しました",
     creatingPlan: "あなた専用のプランを作成中...",
     regenerate: "↺ 作り直す",
     noStudyGuide: "このパックは学習ガイド機能の追加より前に作成されました。",

@@ -534,6 +534,7 @@ const hi: Dictionary = {
   invite: {
     invalidTitle: "अमान्य निमंत्रण",
     errorTitle: "यह निमंत्रण खोला नहीं जा सका",
+    expiredTitle: "निमंत्रण समाप्त हो गया",
     invalidLink: "यह निमंत्रण लिंक अमान्य है या समाप्त हो चुका है।",
     expiredLink: "यह निमंत्रण लिंक समाप्त हो चुका है।",
     goToDashboard: "डैशबोर्ड पर जाएँ",
@@ -1231,7 +1232,9 @@ const hi: Dictionary = {
     deletePackConfirm: "हमेशा के लिए मिटाएँ",
     exportCards: "कार्ड एक्सपोर्ट करें",
     deletePackBlurb: "इससे कार्ड, उन पर आपकी प्रगति, उनसे लिखे गए डीप डाइव और आपके बुलाए सभी लोग हट जाते हैं। इसे वापस नहीं लाया जा सकता।",
-    linkExpires: "लिंक 7 दिनों में समाप्त होगा",
+    linkExpiresDays: { one: "लिंक {count} दिन में समाप्त होगा", other: "लिंक {count} दिनों में समाप्त होगा" },
+    linkExpiresHours: { one: "लिंक {count} घंटे में समाप्त होगा", other: "लिंक {count} घंटों में समाप्त होगा" },
+    linkExpired: "यह लिंक समाप्त हो चुका है",
     creatingPlan: "आपकी निजी योजना बन रही है...",
     regenerate: "↺ फिर से बनाएँ",
     noStudyGuide: "यह पैक स्टडी गाइड जुड़ने से पहले बनाया गया था।",

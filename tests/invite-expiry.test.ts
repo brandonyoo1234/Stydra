@@ -39,8 +39,13 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deadlinePassed } from "../lib/dates";
-import { src } from "./source-scan";
+import { deadlineAt, deadlinePassed } from "../lib/dates";
+import { inviteExpiryLine } from "../lib/pack-invite";
+import { closeParen, sources, src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+import en from "../lib/i18n/dictionaries/en";
+import { LOCALES } from "../lib/i18n/config";
+import { formatNumber, loadDictionary, translate } from "../lib/i18n";
 
 const HOUR = 3_600_000;
 
@@ -184,4 +189,244 @@ test("the expiry is the shared one, not a comparison written again", () => {
   const code = src(ROUTE);
   assert.match(code, /deadlinePassed\(\s*data\.expires_at\s*\)/, "the expiry check went somewhere else");
   assert.doesNotMatch(code, /new Date\([^)]*expires_at/, "the expiry is being compared inline again");
+});
+
+// ── how much of it is left ────────────────────────────────────────────
+//
+// The other half of the same row. `expires_at` decided whether the route
+// opened the door; the panel that shows an owner their own link printed a
+// sentence about it — "Link expires in 7 days", flat, under every link, on the
+// day it was made and on the day it died. Seven days is how long a link starts
+// out lasting and nothing else about that sentence was ever true again. The
+// owner's one decision at that panel is *post this, or press New link first*,
+// and the screen answered it with a constant while `readInvite` was reading
+// the real value off the row and dropping it on the floor.
+
+test("the two readings of an expiry agree about whether it has gone", () => {
+  // `deadlinePassed` is now `deadlineAt` plus a comparison. It is the security
+  // boundary of the whole invite feature, so the refactor that made the parse
+  // reusable has to be provably not a change.
+  const now = Date.parse("2026-08-14T09:00:00.000Z");
+  const values: unknown[] = [
+    null, undefined, "", "  ", "whenever", {}, [], NaN, Infinity, -Infinity,
+    now, now - 1, now + 1, String(now), new Date(now - HOUR), new Date(now + HOUR),
+    new Date(now).toISOString(), "2026-08-14T09:00:00+00:00", "2026-08-13", "not a date",
+  ];
+  for (const v of values) {
+    const at = deadlineAt(v);
+    assert.equal(
+      deadlinePassed(v, now), at === null || at <= now,
+      `the two readings of ${JSON.stringify(v)} disagree`,
+    );
+  }
+});
+
+test("an expiry nobody can read is no sentence at all", () => {
+  // Not a fallback to the days line. The whole defect was a screen that said
+  // seven days when it didn't know, and "unreadable" is the case where it
+  // knows least. `readInvite` already refuses to call such a row a live link,
+  // so this is the shape that arrives when the column changes underneath us.
+  for (const v of [null, undefined, "", "whenever", {}, [], NaN]) {
+    assert.equal(
+      inviteExpiryLine(v, Date.now()), null,
+      `an unreadable expiry (${JSON.stringify(v)}) was turned into a sentence`,
+    );
+  }
+});
+
+/**
+ * How long the sentence claims is left, back in milliseconds.
+ *
+ * The point of going back the way we came: a test that asserts "3 days" for a
+ * particular input is a test that agrees with whatever the code does. This one
+ * asks whether the number on screen describes the row, which is the thing the
+ * old line got wrong.
+ */
+function claimedMs(line: { key: string; count: number }): number {
+  if (line.key === "pack.linkExpired") return 0;
+  return line.count * (line.key === "pack.linkExpiresHours" ? HOUR : 24 * HOUR);
+}
+
+test("the sentence counts down with the link rather than beside it", () => {
+  const now = Date.parse("2026-08-14T09:00:00.000Z");
+  const counts = new Set<number>();
+  let checked = 0;
+
+  // Every seven minutes from a day dead to ten days out — so a fresh link, a
+  // link on its last afternoon, and everything between, without any of them
+  // being a case somebody wrote down.
+  for (let minutes = -1440; minutes <= 10 * 1440; minutes += 7) {
+    const left = minutes * 60_000;
+    const line = inviteExpiryLine(now + left, now);
+    assert.ok(line, `no sentence for a link with ${minutes} minutes on it`);
+    checked++;
+    counts.add(claimedMs(line));
+
+    if (left <= 0) {
+      assert.equal(line.key, "pack.linkExpired", `a link ${-minutes} minutes dead is being counted down`);
+      continue;
+    }
+    assert.notEqual(line.key, "pack.linkExpired", `a link with ${minutes} minutes on it is called expired`);
+
+    // Hours below a day and days above it, and the two meet at 24 so nothing
+    // ever reads "in 24 hours".
+    const slot = line.key === "pack.linkExpiresHours" ? HOUR : 24 * HOUR;
+    assert.ok(line.count >= 1, `a sentence about ${line.count} of anything`);
+    if (slot === HOUR) assert.ok(line.count < 24, `${line.count} hours is a day`);
+
+    // Close to the truth, in the direction the unit rounds. Hours round up, so
+    // fifty minutes reads as an hour and never as none; days round to the
+    // nearest, so a link minted a moment ago reads as the seven days it is.
+    // Either way the number is a reading of this row rather than one the
+    // sentence was born with — which is the whole claim.
+    const claimed = claimedMs(line);
+    const off = slot === HOUR ? claimed - left : Math.abs(claimed - left);
+    assert.ok(
+      off >= 0 && off <= (slot === HOUR ? slot : slot / 2) + 1,
+      `a link with ${minutes} minutes left says ${line.count} ${line.key}`,
+    );
+  }
+
+  assert.ok(checked > 1000, `only ${checked} points were checked, so this proves nothing`);
+  assert.ok(counts.size > 20, `the sentence only ever said ${counts.size} different things`);
+});
+
+test("more time left is never a smaller number of anything", () => {
+  // A swapped branch — hours where days belong — passes every single-point
+  // check and still tells an owner with six days left that they have six
+  // hours. Monotonicity is what a countdown is, and it is what says the two
+  // units are the right way round.
+  const now = Date.parse("2026-08-14T09:00:00.000Z");
+  let previous = -1;
+  for (let minutes = 0; minutes <= 10 * 1440; minutes += 3) {
+    const line = inviteExpiryLine(now + minutes * 60_000, now);
+    assert.ok(line);
+    const claimed = claimedMs(line);
+    assert.ok(claimed >= previous, `the countdown went backwards at ${minutes} minutes left`);
+    previous = claimed;
+  }
+});
+
+test("every locale says how long is left, and never says seven", async () => {
+  // The rule the old line broke, in the one place a number can hide: the
+  // sentence itself. A translation that spells the duration into the words —
+  // any of the ten — is the defect again, in a language nobody here reads.
+  const keys = Object.keys(en.pack).filter((k) => /^linkExpir/.test(k));
+  assert.deepEqual(
+    keys.sort(), ["linkExpired", "linkExpiresDays", "linkExpiresHours"],
+    "the panel's expiry sentences changed shape",
+  );
+
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    for (const key of keys) {
+      const counted = key !== "linkExpired";
+      const three = translate(locale, `pack.${key}`, { count: 3 });
+      assert.notEqual(three, `pack.${key}`, `${locale} has no ${key}`);
+
+      // The rendered 3 comes out; anything numeric still standing is a number
+      // this sentence was born with.
+      const rest = counted ? three.replace(formatNumber(locale, 3), "") : three;
+      assert.doesNotMatch(
+        rest, /\p{Nd}/u,
+        `${locale}'s ${key} states a number of its own: ${three}`,
+      );
+
+      if (!counted) continue;
+      assert.notEqual(
+        translate(locale, `pack.${key}`, { count: 1 }), three,
+        `${locale}'s ${key} renders the same sentence for one and for three, so the count never reaches the screen`,
+      );
+    }
+  }
+});
+
+test("nothing in the tree still tells an owner a flat seven days", () => {
+  // Derived from the dictionary rather than from a list: any sentence whose
+  // English carries a `{count}` has to be called with one, or the hole renders
+  // literally and the number the sentence is about is missing. The expiry line
+  // is the one that got there by having no hole at all.
+  const counted = new Set<string>();
+  const walk = (node: unknown, path: string) => {
+    if (typeof node === "string") { if (node.includes("{count}")) counted.add(path); return; }
+    if (!node || typeof node !== "object") return;
+    for (const [k, v] of Object.entries(node)) {
+      // A plural node's forms are the same sentence, not two keys.
+      walk(v, k === "one" || k === "other" || k === "few" || k === "many" || k === "two" || k === "zero" ? path : path ? `${path}.${k}` : k);
+    }
+  };
+  walk(en, "");
+  assert.ok(counted.size > 20, `only ${counted.size} counted sentences were found`);
+
+  const wrong: string[] = [];
+  let calls = 0;
+  for (const [file, code] of sources()) {
+    if (!/\.tsx?$/.test(file)) continue;
+    const clean = withoutComments(code);
+    for (const m of clean.matchAll(/\bt\(\s*"([\w.]+)"/g)) {
+      if (!counted.has(m[1])) continue;
+      calls++;
+      const open = clean.indexOf("(", m.index!);
+      const call = clean.slice(open, closeParen(clean, open));
+      // `{ count }` as often as `{ count: n }` — the shorthand is a call that
+      // passes it, and reading it as one that doesn't is how a rule like this
+      // gets weakened into a list of exceptions.
+      if (!/\bcount\s*[:,}]/.test(call)) wrong.push(`${file}: t("${m[1]}") is drawn with no count`);
+    }
+  }
+  assert.deepEqual(wrong, [], "a sentence about a number is being rendered without the number");
+  assert.ok(calls > 5, `only ${calls} counted sentences are drawn anywhere, so this proves nothing`);
+  // The screens only, because this file names the dead key in order to say it
+  // is dead. The dictionary side of the same rule is the key list asserted in
+  // "every locale says how long is left".
+  assert.deepEqual(
+    sources()
+      .filter(([file]) => !file.startsWith("tests/"))
+      .filter(([, code]) => withoutComments(code).includes('"pack.linkExpires' + '"'))
+      .map(([file]) => file),
+    [], "the flat seven-day sentence is back",
+  );
+});
+
+test("the panel's expiry line is about the link the panel is showing", () => {
+  const code = withoutComments(src("app/pack/[id]/page.tsx"));
+
+  // One value holds both, so there is no arrangement of this screen in which
+  // the sentence outlives the link it sits under or describes a different one.
+  const state = code.match(/const \[inviteLink, setInviteLink\] = useState<([^>]*)>/);
+  assert.ok(state, "the invite panel no longer holds its link in one value");
+  assert.match(state[1], /url/, "the link's URL left the value the panel keeps");
+  assert.match(state[1], /expiresAt/, "the link's expiry is being kept somewhere else again");
+
+  // And the sentence is worked out from it, rather than chosen here.
+  assert.match(
+    code, /const inviteExpiry = inviteLink && inviteExpiryLine\(inviteLink\.expiresAt\)/,
+    "the countdown is no longer read off the link on screen",
+  );
+  assert.match(
+    code, /\{t\(inviteExpiry\.key, \{ count: inviteExpiry\.count \}\)\}/,
+    "the panel picks the sentence itself instead of drawing the one the expiry chose",
+  );
+  assert.match(
+    code, /\{inviteExpiry && \(/,
+    "an expiry nothing could read still draws a line, and the only line it could draw is wrong",
+  );
+
+  // Both writes carry an expiry, and it is the one that arrived with the token
+  // beside it. That the field is *present* is the type's doing; that it was
+  // read off the same answer is not, and the defect was precisely a screen
+  // filling this in from something other than the row — a constant it was
+  // born with. So the rule is written as a join: whatever object the URL's
+  // token came from is the object the expiry has to come from.
+  const writes = [...code.matchAll(/setInviteLink\(\{/g)];
+  assert.equal(writes.length, 2, "the link is put on screen in a number of places this rule hasn't seen");
+  for (const m of writes) {
+    const call = code.slice(m.index!, closeParen(code, code.indexOf("(", m.index!)));
+    const from = call.match(/\/invite\/\$\{(\w+)\.token\}/);
+    assert.ok(from, `a link is built from something other than a token that came back: ${call}`);
+    assert.match(
+      call, new RegExp(`expiresAt: ${from[1]}\\.expiresAt\\b`),
+      `the expiry beside the link is not the one ${from[1]} came back with: ${call}`,
+    );
+  }
 });

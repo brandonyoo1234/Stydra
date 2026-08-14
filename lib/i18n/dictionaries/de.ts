@@ -537,6 +537,7 @@ const de: Dictionary = {
   invite: {
     invalidTitle: "Ungültige Einladung",
     errorTitle: "Diese Einladung konnte nicht geöffnet werden",
+    expiredTitle: "Einladung abgelaufen",
     invalidLink: "Dieser Einladungslink ist ungültig oder abgelaufen.",
     expiredLink: "Dieser Einladungslink ist abgelaufen.",
     goToDashboard: "Zum Dashboard",
@@ -1240,7 +1241,9 @@ const de: Dictionary = {
     deletePackConfirm: "Endgültig löschen",
     exportCards: "Karten exportieren",
     deletePackBlurb: "Damit verschwinden die Karten, dein Fortschritt darauf, alle daraus geschriebenen Deep Dives und alle, die du eingeladen hast. Das lässt sich nicht rückgängig machen.",
-    linkExpires: "Link läuft in 7 Tagen ab",
+    linkExpiresDays: { one: "Link läuft in {count} Tag ab", other: "Link läuft in {count} Tagen ab" },
+    linkExpiresHours: { one: "Link läuft in {count} Stunde ab", other: "Link läuft in {count} Stunden ab" },
+    linkExpired: "Dieser Link ist abgelaufen",
     creatingPlan: "Dein persönlicher Plan wird erstellt...",
     regenerate: "↺ Neu erstellen",
     noStudyGuide: "Dieses Set wurde erstellt, bevor es Lernleitfäden gab.",

@@ -523,6 +523,7 @@ const zh: Dictionary = {
   invite: {
     invalidTitle: "邀请无效",
     errorTitle: "无法打开此邀请",
+    expiredTitle: "邀请已过期",
     invalidLink: "此邀请链接无效或已过期。",
     expiredLink: "此邀请链接已过期。",
     goToDashboard: "前往控制台",
@@ -1204,7 +1205,9 @@ const zh: Dictionary = {
     deletePackConfirm: "永久删除",
     exportCards: "导出卡片",
     deletePackBlurb: "这会删掉所有卡片、你在上面的学习进度、由它写成的深度讲解，以及你邀请过的所有人。无法撤销。",
-    linkExpires: "链接 7 天后失效",
+    linkExpiresDays: { other: "链接 {count} 天后失效" },
+    linkExpiresHours: { other: "链接 {count} 小时后失效" },
+    linkExpired: "此链接已失效",
     creatingPlan: "正在生成你的专属计划...",
     regenerate: "↺ 重新生成",
     noStudyGuide: "这个卡包创建于学习指南功能上线之前。",

@@ -537,6 +537,7 @@ const fr: Dictionary = {
   invite: {
     invalidTitle: "Invitation non valide",
     errorTitle: "Impossible d’ouvrir cette invitation",
+    expiredTitle: "Invitation expirée",
     invalidLink: "Ce lien d’invitation n’est pas valide ou a expiré.",
     expiredLink: "Ce lien d’invitation a expiré.",
     goToDashboard: "Aller au tableau de bord",
@@ -1237,7 +1238,9 @@ const fr: Dictionary = {
     deletePackConfirm: "Supprimer définitivement",
     exportCards: "Exporter les cartes",
     deletePackBlurb: "Cela efface les cartes, ta progression dessus, les analyses approfondies qui en sont issues et toutes les personnes que tu as invitées. C’est irréversible.",
-    linkExpires: "Le lien expire dans 7 jours",
+    linkExpiresDays: { one: "Le lien expire dans {count} jour", other: "Le lien expire dans {count} jours" },
+    linkExpiresHours: { one: "Le lien expire dans {count} heure", other: "Le lien expire dans {count} heures" },
+    linkExpired: "Ce lien a expiré",
     creatingPlan: "Création de votre plan personnalisé...",
     regenerate: "↺ Régénérer",
     noStudyGuide: "Ce paquet a été créé avant l'ajout des guides d'étude.",
