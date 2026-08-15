@@ -8,7 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { safeInternalPath, signupDestination } from "@/lib/safe-path";
-import { INTENT_PARAM, authIntent, otherIntent, type AuthIntent } from "@/lib/auth-intent";
+import { INTENT_PARAM, authIntent, otherIntent, passwordPurpose, type AuthIntent } from "@/lib/auth-intent";
 import { authErrorMessage, rejectedValues } from "@/lib/auth-errors";
 import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -384,7 +384,7 @@ function AuthForm() {
               onChange={(e) => setPassword(e.target.value)}
               {...groupFieldError(error, "password", "auth-error")}
               required
-              autoComplete="current-password"
+              autoComplete={passwordPurpose(intent)}
               {...NOT_A_SENTENCE}
               enterKeyHint="go"
               // Not "••••••••". The dots say nothing a reader doesn't already

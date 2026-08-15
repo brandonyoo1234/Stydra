@@ -10,7 +10,7 @@ import { gradeCard, getDaysUntilExam, examUrgency, studyPlanDays, toEase, type E
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
-import { dueCards, ratedCards, studyableCards, unseenCards } from "@/lib/review-queue";
+import { dueCards, isStudyable, ratedCards, studyableCards, unseenCards } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { clearStudyPlan, readStudyPlan, saveStudyPlan } from "@/lib/study-plan-store";
 import { isPlanDayHeading } from "@/lib/study-plan-text";
@@ -97,6 +97,22 @@ function FlashcardItem({
   const [flipped, setFlipped] = useState(false);
   const { t } = useI18n();
   const lastRated = progress?.ease ? EASE_STYLE[progress.ease] : null;
+  /*
+   * A card that has lost a side stays in this grid on purpose — this is where
+   * it gets fixed, and it is why the Study and Recall buttons above are hidden
+   * rather than the card being dropped. What it does not get is a rating,
+   * because nothing downstream of one would count it: `isStudyable` is the line
+   * the whole schedule stands on, and the three buttons under this card were
+   * the only place in the app on the wrong side of it.
+   *
+   * Both claims go, not just the buttons. Pressing Hard on a half-card wrote a
+   * `card_progress` row and printed "Last rated Hard" underneath — while the
+   * stats line two sections down said 0 hard, the Weak spots button didn't
+   * count it, the study-plan chart counted it as *unseen*, and the daily review
+   * never offered it again. One screen, two answers, and the rating was gone
+   * into the database where the student couldn't see it or take it back.
+   */
+  const ratable = isStudyable({ question, answer });
   return (
     <div className="flex flex-col gap-2">
       {/* Both faces stay mounted for the 3D flip, so without aria-hidden a
@@ -116,11 +132,14 @@ function FlashcardItem({
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
             <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.answer")}</span>
             <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
-            <span className="text-xs" style={{ color: S.muted }}>{t("pack.rateHowWell")}</span>
+            {/* The invitation goes with the buttons it is inviting a press on.
+                Left standing over a half-card it read "Rate how well you knew
+                this" above nothing to press. */}
+            {ratable && <span className="text-xs" style={{ color: S.muted }}>{t("pack.rateHowWell")}</span>}
           </div>
         </div>
       </button>
-      {flipped && (
+      {flipped && ratable && (
         <div className="flex gap-2">
           <button onClick={() => { onRate(index, "hard"); setFlipped(false); }}
             className="flex-1 rounded-xl py-2 text-xs font-medium transition"
@@ -133,7 +152,7 @@ function FlashcardItem({
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")}</button>
         </div>
       )}
-      {lastRated && !flipped && (
+      {lastRated && !flipped && ratable && (
         <p className="text-xs text-center" style={{ color: S.muted }}>
           {t("pack.lastRated")}{" "}
           <span style={{ color: lastRated.color }}>{t(lastRated.key)}</span>

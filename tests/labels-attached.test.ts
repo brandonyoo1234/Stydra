@@ -81,6 +81,24 @@ function credential(t: string): string | null {
   return /"password"/.test(expr) ? "password" : null;
 }
 
+/**
+ * What a field states its purpose to be, or null if it states nothing.
+ *
+ * Not every purpose is a constant. A password box on a form that both
+ * authenticates and creates an account is asking for a different password on
+ * each of those, so it names the token from whatever the page derives the job
+ * from — `autoComplete={…}` rather than `autoComplete="…"`. This rule only
+ * asks that the field says something; whether what it says matches the job the
+ * form is doing is tests/password-purpose.test.ts, which reads the expression.
+ * A scan that only saw the quoted form would report the derived box as silent
+ * and push it back to a constant, which is the defect that test exists about.
+ */
+function stated(t: string): string | null {
+  const literal = t.match(/autoComplete="([^"]*)"/)?.[1];
+  if (literal !== undefined) return literal;
+  return /autoComplete=\{/.test(t) ? "derived" : null;
+}
+
 const FIELDS: Field[] = [];
 const ORPHANS: Orphan[] = [];
 const UNNAMED: Unnamed[] = [];
@@ -132,7 +150,7 @@ for (const [rel, raw] of sources()) {
 
     if (m[1] === "input") {
       const kind = credential(t);
-      if (kind) FIELDS.push({ rel, line: at(m.index), kind, auto: t.match(/autoComplete="([^"]*)"/)?.[1] ?? null });
+      if (kind) FIELDS.push({ rel, line: at(m.index), kind, auto: stated(t) });
     }
 
     // Not every <input> is a control somebody meets. `type="hidden"` carries a
