@@ -1,0 +1,125 @@
+/**
+ * Finding the day headings in a study plan, in a plan written in any of the
+ * ten languages this app ships in.
+ *
+ * The plan is prose from a model, and the only structure it has is the shape
+ * the prompt asked for: app/api/study-plan/route.ts says `Format each day as:
+ * "Day N — [Date label]: [2-3 concrete tasks]"`, and then appends
+ * `languageInstruction`, whose text is CRITICAL LANGUAGE REQUIREMENT: write
+ * every sentence in the student's language. Both instructions are obeyed. What
+ * comes back for a Spanish student is `Día 1 — lunes 18 de agosto: …`, for a
+ * Japanese one `1日目 — 8月18日(月)：…`, for a Sinhala one `දින 1 — …`.
+ *
+ * The pack screen used to find those headings with `/^day\s*\d/i` — the English
+ * word, spelled out. That predicate is true for exactly one of the ten locales,
+ * so nine out of ten students got a plan with no headings in it at all: seven
+ * days of tasks run together as one wall of muted body text, no pill, no break,
+ * nothing saying where Tuesday starts. It was not a missing translation, which
+ * a student can at least recognise; it was the document losing its shape, which
+ * reads as the app having nothing to say about how the week is divided. The
+ * line directly above it — "Day 2 of 5", drawn from `planDay` — was in their
+ * language the whole time, which is the contradiction that makes it a defect
+ * rather than a rough edge.
+ *
+ * There is no list of translations to reach for here, because the words are the
+ * model's and not the dictionary's: the same locale can come back with "Día",
+ * "DÍA" or "Día 1" spelled inside a bold run, and a table of ten nouns would be
+ * a table that is wrong the first time a model phrases it differently. So this
+ * reads the structure instead, and the structure is the part the prompt fixed:
+ * a heading opens with a short label that carries the day's number, and then a
+ * separator, and then the rest of the line. "Day 1 —", "Día 1 —", "第1天 —",
+ * "1일차 —" are all that shape. A task line is not: it is either a bullet, or a
+ * numbered item, or a sentence, and a sentence does not put a separator six
+ * characters in.
+ *
+ * The two ceilings below are what "short label" means, and they are what keeps
+ * this from claiming a day it hasn't got. `Chapter 3: mitosis` has a digit and
+ * a separator; it has seven letters in front of the separator, and no locale
+ * writes the word for "day" in seven. `20 - 30 cards` has a digit and a
+ * separator and no letters at all. Both are body text and both are left as body
+ * text.
+ */
+
+/**
+ * What may stand between a day's label and the rest of its line.
+ *
+ * The prompt asks for an em dash and the models mostly give one, but "mostly"
+ * is not a thing to build a parse on: a plain hyphen, an en dash and a colon
+ * all turn up, and Chinese and Japanese output uses the fullwidth colon because
+ * that is the colon in those scripts. The first one to appear is the one that
+ * ends the label, which is why `Dia 1 — segunda-feira, …` is read at the dash
+ * and not at the hyphen inside the weekday.
+ */
+const SEPARATORS = ["—", "–", "―", ":", "：", "-"];
+
+/**
+ * How long a day label may be, in characters.
+ *
+ * Long enough for "Jour 1 " and "දින 1 " with the space the dash sits after,
+ * short enough that a sentence which happens to contain a colon does not read
+ * as a label. Counted in code points rather than UTF-16 units, because half of
+ * these locales are outside the BMP's easy part and `"දින".length` is not the
+ * number of characters anybody means.
+ */
+const MAX_LABEL_CHARS = 14;
+
+/**
+ * How many letters a day label may contain.
+ *
+ * The word for "day" is short in all ten: Day, Día, Jour, Dia, Tag, दिन, දින,
+ * 天, 日目, 일차 — four letters at the outside, and this allows five. What it
+ * rules out is the other kind of line that opens with a word and a number,
+ * `Chapter 3:` and `Capítulo 3:` and `Kapitel 3:`, where the noun names the
+ * material and not the day. Marks and digits are not letters, so the Devanagari
+ * matra in "दिन" and the Sinhala vowel sign in "දින" cost nothing here.
+ *
+ * A ceiling is the honest tool for this and not a sharp one: a short noun in
+ * front of a number is the same shape as a day in front of a number, and in an
+ * abugida a short noun can be short in letters too. What is being traded is one
+ * stray pill on a line that opens like a heading against nine languages in ten
+ * losing every pill they have, and it is not a close trade.
+ */
+const MAX_LABEL_LETTERS = 5;
+
+/**
+ * Markdown the model wraps a heading in, which is decoration and not content.
+ *
+ * `**Day 1 — Monday**` and `## Day 1 — Monday` are both a day heading, and the
+ * old English-only predicate missed even the English ones because it tested the
+ * line from its first character. A leading `-` is deliberately not stripped: on
+ * a bullet it is the first thing on the line, which makes the label empty, and
+ * an empty label is how a bullet gets rejected.
+ */
+const LEADING_DECORATION = /^[\s*_#>]+/u;
+const TRAILING_DECORATION = /[\s*_#]+$/u;
+
+/** A numbered task — `1. Review chapter 3`, `2) 復習` — which opens with a digit. */
+const NUMBERED_ITEM = /^\p{Nd}+[.)]/u;
+
+/**
+ * Whether this line of a generated study plan begins a day.
+ *
+ * Language-independent by construction: it asks where the line's first
+ * separator is, how much is in front of it, and whether that much contains the
+ * day's number. Nothing in it is spelled in a particular language, so a plan
+ * generated in Sinhala is read the same way as one generated in English.
+ */
+export function isPlanDayHeading(line: string): boolean {
+  const text = line.replace(LEADING_DECORATION, "").replace(TRAILING_DECORATION, "");
+  if (text === "" || NUMBERED_ITEM.test(text)) return false;
+
+  let cut = -1;
+  for (const separator of SEPARATORS) {
+    const at = text.indexOf(separator);
+    if (at !== -1 && (cut === -1 || at < cut)) cut = at;
+  }
+  // `cut === 0` is a bullet: the separator is the whole of the label.
+  if (cut <= 0) return false;
+
+  const label = [...text.slice(0, cut)];
+  if (label.length > MAX_LABEL_CHARS) return false;
+  if (!label.some((c) => /\p{Nd}/u.test(c))) return false;
+
+  const letters = label.filter((c) => /\p{L}/u.test(c)).length;
+  return letters > 0 && letters <= MAX_LABEL_LETTERS;
+}
