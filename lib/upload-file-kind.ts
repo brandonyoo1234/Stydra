@@ -31,17 +31,41 @@
  * server runtime into the bundle — the same split lib/notes-limits.ts exists
  * for. What is here is only the naming, not the reading.
  */
-import { normalizeImageMime } from "./image-mime";
+import { IMAGE_ACCEPT, normalizeImageMime } from "./image-mime";
 
 /** The Office formats this screen takes, in the one place that lists them. */
 export const OFFICE_EXTS = ["pptx", "docx"] as const;
 
-// Browsers are inconsistent about the MIME type they report for Office files
+/**
+ * Every document extension the file tab offers, PDF included.
+ *
+ * PDF is in the list because it was in the picker and nowhere else. `.pdf` was
+ * written out by hand in /upload's `accept` string, and the only question this
+ * file asked about a PDF was whether the browser had said `application/pdf` —
+ * so the one format the screen is named after was the one format it recognised
+ * by nothing but hearsay. See `uploadFileKind` for what that cost.
+ */
+export const DOC_EXTS = ["pdf", ...OFFICE_EXTS] as const;
+
+// Browsers are inconsistent about the MIME type they report for these files
 // (Windows especially often sends ""), so match on the extension too.
 const OFFICE_EXT = new RegExp(`\\.(${OFFICE_EXTS.join("|")})$`, "i");
+const PDF_EXT = /\.pdf$/i;
 
-/** What a PDF says it is. */
+/** What a PDF says it is, when it says anything. */
 export const PDF_MIME = "application/pdf";
+
+/**
+ * What the file tab's Browse button offers, derived from the lists above.
+ *
+ * Here rather than in the page because the picker's offer and this file's
+ * answer are two halves of one promise, and they were living in two files: the
+ * page offered `.pdf` and this one had never heard of it. A picker is a claim
+ * that the screen can take what it is showing you — so the list it shows and
+ * the list it can place are now the same list, and `tests/picker-places-what-
+ * it-offers.test.ts` holds them to it.
+ */
+export const UPLOAD_ACCEPT = [...DOC_EXTS.map((e) => `.${e}`), IMAGE_ACCEPT].join(",");
 
 /**
  * Just enough of a `File` to answer any of this — a name and a reported type.
@@ -54,8 +78,17 @@ export type PickedFile = Pick<File, "name" | "type">;
 /** The three things the file tab can be holding. */
 export type UploadFileKind = "pdf" | "office" | "photos";
 
+/**
+ * Whether this is one of the documents, rather than a photo.
+ *
+ * Asked of the kind rather than spelled out a second time. It was spelled out a
+ * second time, and the two spellings disagreed about a PDF the moment the
+ * browser reported no type: `acceptFiles` on /upload sorts a selection into
+ * documents and photos with this, so a file neither half claims is turned away.
+ */
 export function isDoc(f: PickedFile): boolean {
-  return f.type === PDF_MIME || OFFICE_EXT.test(f.name);
+  const kind = uploadFileKind([f]);
+  return kind === "pdf" || kind === "office";
 }
 
 /**
@@ -63,6 +96,18 @@ export function isDoc(f: PickedFile): boolean {
  *
  * Read off the first file because a selection is never mixed: `acceptFiles`
  * refuses documents and photos together, and keeps only the first document.
+ *
+ * A name counts as an answer, for PDFs as much as for the Office formats. It
+ * did not, and only the PDF was asked about by media type alone — the one
+ * format /upload's own picker names first, the one the /pdf-to-flashcards
+ * landing page sends students here holding. `file.type` is whatever the
+ * operating system's type database happened to know; a machine with no PDF
+ * reader installed reports "" for a perfectly ordinary lecture handout, as does
+ * a drag out of an application that supplies no type at all. That file failed
+ * this test, failed the photo test after it, and was refused as "unsupported"
+ * by a screen that had just offered `.pdf` in its own file dialog — under a
+ * sentence listing the image formats to use instead, about a file that is not
+ * an image and never claimed to be.
  *
  * `normalizeImageMime` rather than `type.startsWith("image/")`, for the reason
  * lib/image-mime.ts gives: the operating system's type database says
@@ -74,7 +119,7 @@ export function isDoc(f: PickedFile): boolean {
 export function uploadFileKind(files: readonly PickedFile[]): UploadFileKind | null {
   const first = files[0];
   if (!first) return null;
-  if (first.type === PDF_MIME) return "pdf";
+  if (first.type === PDF_MIME || PDF_EXT.test(first.name)) return "pdf";
   if (OFFICE_EXT.test(first.name)) return "office";
   return normalizeImageMime(first.type) !== null ? "photos" : null;
 }

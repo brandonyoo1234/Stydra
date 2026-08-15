@@ -12,8 +12,8 @@ import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { TRUNCATED_T } from "@/lib/pack-stream";
 import { formatMb, overUploadLimit } from "@/lib/upload-limits";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
-import { IMAGE_ACCEPT, imageFormats, normalizeImageMime } from "@/lib/image-mime";
-import { isDoc, readingStatusKey, uploadFileKind, OFFICE_EXTS } from "@/lib/upload-file-kind";
+import { imageFormats, normalizeImageMime } from "@/lib/image-mime";
+import { isDoc, readingStatusKey, uploadFileKind, UPLOAD_ACCEPT } from "@/lib/upload-file-kind";
 import { notesHint, canGenerate, NOTES_MIN_CHARS } from "@/lib/notes-limits";
 import { cutShortTail, isStillCutShort } from "@/lib/extraction-tail";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
@@ -118,14 +118,6 @@ type GenItem =
 type InputMode = UploadMode;
 
 const MAX_PHOTOS = 5;
-
-/**
- * What the Browse button offers. The image half is the same list the check
- * below uses and the same list the route accepts: it was written out here by
- * hand without the GIF, so a student could drag one in and have it work while
- * the picker refused to show it to them.
- */
-const ACCEPT = [".pdf", ...OFFICE_EXTS.map((e) => `.${e}`), IMAGE_ACCEPT].join(",");
 
 /**
  * Which extraction route handles this file.
@@ -938,7 +930,7 @@ function UploadForm() {
                     keeps it reachable and announced; the label opens the picker
                     from a click anywhere in the zone with no JS at all, and
                     carries the focus ring for whoever arrived by Tab. */}
-                <input id="upload-file" ref={fileRef} type="file" multiple accept={ACCEPT}
+                <input id="upload-file" ref={fileRef} type="file" multiple accept={UPLOAD_ACCEPT}
                   className="peer sr-only" onChange={(e) => {
                     acceptFiles(e.target.files);
                     // After, because `acceptFiles` copies the list on its first
