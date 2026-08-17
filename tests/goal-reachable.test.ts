@@ -212,7 +212,7 @@ test("the button still advertises the session it opens", () => {
   // The session number is not wrong, it was only wrong as a goal. It has to
   // stay on the button, because the button opening a deck of a different size
   // is the defect that put it there.
-  assert.match(DASHBOARD, /const totalDue = buildReviewQueue\(studyPacks, cardProgress, today\)\.length;/);
+  assert.match(DASHBOARD, /const totalDue = buildReviewQueue\(studyPacks, cardProgress, today,/);
   assert.match(DASHBOARD, /t\("dashboard\.dailyReview", \{ count: totalDue \}\)/);
   assert.match(HOME, /setDueCount\(buildReviewQueue\(/);
 });
