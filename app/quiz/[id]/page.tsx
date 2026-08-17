@@ -16,6 +16,7 @@ import { coerceStoredPack } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 import { logStudySession, getStreak } from "@/lib/streak";
 import { quizResult, quizProgress, bandKey } from "@/lib/quiz-progress";
+import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 
 
 
@@ -79,6 +80,13 @@ function QuizScreen({ id }: { id: string }) {
   // server and is true, but "today is locked in" is a claim about a row that
   // isn't there, and the run it names breaks tomorrow.
   const [dayRecorded, setDayRecorded] = useState(true);
+
+  // The results replace the question block, and the button that finished the
+  // quiz was in it — so focus fell to <body> and a keyboard user's next Tab
+  // started again from the top of the page. See lib/focus-on-arrival.ts.
+  // `finished` is only ever set by `handleNext`; a resumed run never restores
+  // it (the run is cleared at that moment), so this cannot fire on load.
+  const scoreRef = useFocusOnArrival<HTMLHeadingElement>(finished);
 
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
@@ -545,7 +553,7 @@ function QuizScreen({ id }: { id: string }) {
         {finished && (
           <div className="text-center mt-8">
             <div className="text-6xl mb-4" aria-hidden>{result.emoji}</div>
-            <h1 className="text-4xl font-semibold tracking-tight" style={{ color: S.primary }}>
+            <h1 ref={scoreRef} tabIndex={-1} className="text-4xl font-semibold tracking-tight" style={{ color: S.primary }}>
               {result.score}/{result.total}
             </h1>
             <p className="text-xl mt-2" style={{ color: S.text }}>{t("quiz.percentCorrect", { percent: result.percent })}</p>

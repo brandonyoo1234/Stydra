@@ -8,6 +8,7 @@ import type { QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
 import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
+import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { Confetti } from "@/components/Confetti";
 import { useI18n } from "@/app/language-provider";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
@@ -144,6 +145,12 @@ export function ReviewSession({
   const card = cards[current];
   // The card on screen is still to do — see `sessionProgress`.
   const { left, percent } = sessionProgress(session, total);
+
+  // The summary replaces the three rating buttons, and the last of those is
+  // what the student just pressed — so focus was destroyed with it and landed
+  // on <body>. See lib/focus-on-arrival.ts. `START.finished` is false, so this
+  // can only ever fire on the rating that ends the session, never on mount.
+  const doneRef = useFocusOnArrival<HTMLHeadingElement>(finished);
 
   const rate = useCallback(
     (ease: Ease) => {
@@ -317,7 +324,7 @@ export function ReviewSession({
             style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
           <div className="relative">
             <div className="text-6xl mb-4" aria-hidden>{completionEmoji}</div>
-            <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>{completionTitle}</h1>
+            <h1 ref={doneRef} tabIndex={-1} className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>{completionTitle}</h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
               {completionSubtitle
                 ? completionSubtitle(session)
