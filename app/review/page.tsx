@@ -117,6 +117,7 @@ export default function ReviewPage() {
         packsRes.rows,
         progressRes.rows,
         localDateKey(),
+        { progressComplete: progressRes.complete },
       ));
       setLoading(false);
     }

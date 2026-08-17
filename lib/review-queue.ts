@@ -381,6 +381,14 @@ function scopeTo(
  * so the indexes that `card_progress` rows point at stay aligned, but there is
  * nothing to ask. `today` is a local YYYY-MM-DD key, compared as a string,
  * which is what makes "due" mean the student's own midnight.
+ *
+ * New cards are offered only when `progressComplete` says the progress read
+ * reached its end. An absent row means "never studied" after a complete read;
+ * after a read that stopped partway it means nothing at all. Treating it as a
+ * new card put an established card on screen with `reviewCount: 0`, and the
+ * next rating wrote a first-sighting interval over whatever schedule the row
+ * we failed to read held. Rows that did arrive are still safe to offer: each
+ * one carries the count the scheduler needs.
  */
 export function buildReviewQueue(
   packs: readonly QueuePack[],
@@ -389,7 +397,8 @@ export function buildReviewQueue(
   {
     newLimit = NEW_CARDS_PER_SESSION,
     random = Math.random,
-  }: { newLimit?: number; random?: () => number } = {}
+    progressComplete = true,
+  }: { newLimit?: number; random?: () => number; progressComplete?: boolean } = {}
 ): QueuedCard[] {
   const byId = packIndex(packs);
 
@@ -402,20 +411,22 @@ export function buildReviewQueue(
   const due = flattenCards(dueCardsByPack(packs, progress, today));
 
   const fresh: QueuedCard[] = [];
-  for (const [packId, pack] of byId) {
-    pack.cards.forEach((card, cardIndex) => {
-      if (seen.has(`${packId}:${cardIndex}`)) return;
-      if (!isStudyable(card)) return;
-      fresh.push({
-        packId,
-        packTitle: pack.title,
-        cardIndex,
-        question: card.question,
-        answer: card.answer,
-        reviewCount: 0,
-        isNew: true,
+  if (progressComplete) {
+    for (const [packId, pack] of byId) {
+      pack.cards.forEach((card, cardIndex) => {
+        if (seen.has(`${packId}:${cardIndex}`)) return;
+        if (!isStudyable(card)) return;
+        fresh.push({
+          packId,
+          packTitle: pack.title,
+          cardIndex,
+          question: card.question,
+          answer: card.answer,
+          reviewCount: 0,
+          isNew: true,
+        });
       });
-    });
+    }
   }
 
   return [
