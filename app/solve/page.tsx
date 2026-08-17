@@ -14,6 +14,7 @@ import { fetchWithDeadline, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { useSingleFlight } from "@/lib/single-flight";
 import { encodeTargetMime, imageFormats, readImagePayload } from "@/lib/image-mime";
+import { stripEmphasis } from "@/lib/markdown-inline";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
@@ -102,8 +103,17 @@ async function prepareImage(file: File): Promise<{ base64: string; mimeType: str
   });
 }
 
+/**
+ * The worked solution, a line at a time.
+ *
+ * `clean` was this function's own two-line stripper, and on the one screen in
+ * the app that exists to show working it deleted every asterisk it was given —
+ * so a step reading `3 * (x + 2) = 15` was drawn as `3  (x + 2) = 15`. See
+ * lib/markdown-inline.ts: an asterisk is a marker only when it marks something,
+ * and every other one is the student's arithmetic.
+ */
 function renderText(content: string) {
-  const clean = (str: string) => str.replace(/\*\*/g, "").replace(/\*/g, "");
+  const clean = stripEmphasis;
   return (
     <div className="space-y-1.5">
       {content.split("\n").map((line, j) => {
