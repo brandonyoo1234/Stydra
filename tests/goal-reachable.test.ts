@@ -224,6 +224,9 @@ test("the day counts the packs the review will actually deal from", () => {
   // them would have nothing outstanding and would be told the day was done on
   // their first card. The badges on the pack list are the ones deliberately
   // owned-only, and they are a different number for a different list.
-  assert.match(DASHBOARD, /dailyGoal\(reviewedToday, scheduledToday\(studyPacks, cardProgress, today\)\)/);
+  // The two lists are still the ones counted over; what sits in front of them
+  // is the "did we get all of it" question tests/unknown-queue-ring.test.ts is
+  // about, and it does not change which packs the day is measured across.
+  assert.match(DASHBOARD, /dailyGoal\(reviewedToday, [^)]*scheduledToday\(studyPacks, cardProgress, today\)/);
   assert.match(HOME, /setScheduledCount\(scheduledToday\(packsRes\.rows as QueuePack\[\], progressRes\.rows, localDateKey\(\)\)\)/);
 });

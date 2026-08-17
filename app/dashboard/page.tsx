@@ -129,6 +129,17 @@ export default function Dashboard() {
   // would put `t` in its dependencies and reload the whole dashboard every time
   // the language changes.
   const [loadError, setLoadError] = useState<"loadIncomplete" | "loadFailed" | null>(null);
+  // Whether today's queue could be counted at all: the packs and the schedule
+  // rows, both, in full. Its own state rather than a reading of `loadError`,
+  // because that banner has a ✕ on it — closing a warning is not learning
+  // anything, and the ring must not come back on when it is dismissed.
+  //
+  // Starts true rather than `null`-and-unknown because nothing reads it before
+  // the load lands — the hero it gates is behind `loading` — and because the
+  // `?mock` preview below sets its packs and its progress directly and never
+  // reaches the read this is written from. Every path through the real loader
+  // writes it: the success below and the `catch` at the end.
+  const [queueWhole, setQueueWhole] = useState(true);
   // Bumped by the Retry below, and read by the loader's dependency list, so a
   // student whose library didn't arrive has something to press other than the
   // browser's reload button. Same shape as app/pack/[id] and the three screens
@@ -305,6 +316,11 @@ export default function Dashboard() {
       // prefix, and the header is the one place on this screen that speaks for
       // the whole library rather than for the cards it happens to be holding.
       setPackTotal(packsRes.complete && !packsRes.error ? owned.length : null);
+      // The ring's denominator is counted from these two lists together, so it
+      // is known exactly when both of them are whole. A prefix of either is a
+      // shorter queue than the student has, and the shorter it gets the more
+      // finished the day looks — see `dailyGoal` and the ring below.
+      setQueueWhole(packsRes.complete && !packsRes.error && progressRes.complete && !progressRes.error);
       setExamDates(examRes.rows);
       setCardProgress(progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })));
       // From the rows already in hand. `getStreak` used to run here as a
@@ -375,6 +391,9 @@ export default function Dashboard() {
       console.error("[dashboard] couldn't load the dashboard:", e);
       if (!alive) return;
       setLoadError("loadFailed");
+      // A throw partway through the writes above leaves the library set and the
+      // schedule empty, which is the one arrangement that fills the ring.
+      setQueueWhole(false);
       setLoading(false);
     });
     return () => { alive = false; };
@@ -544,8 +563,16 @@ export default function Dashboard() {
   // library held the celebration shut. `dailyGoal`'s own note is about the last
   // version of this — three cards due, all three reviewed, 3/10 and no tick —
   // and the number handed to it is where it came back.
+  //
+  // And only when there is a queue to score against. `scheduledToday` counts
+  // rows, so a read that stopped short subtracts from the day's work and adds
+  // to how done it looks — at the limit, a truncated schedule is nothing due,
+  // which `dailyGoal` reads as a queue cleared. This screen kept drawing that:
+  // a full ring, 🎉, "Daily goal smashed", next to a review button offering the
+  // hundred cards it had just said were finished. `null` is the queue nobody
+  // counted, and it takes the ring and the celebration with it.
   const { goal, progress: goalProgress, met: goalMet } =
-    dailyGoal(reviewedToday, scheduledToday(studyPacks, cardProgress, today));
+    dailyGoal(reviewedToday, queueWhole ? scheduledToday(studyPacks, cardProgress, today) : null);
   // Whether today is actually on record — which is a different question from
   // whether the ring is full, and the goal line has been answering it with the
   // ring. `reviewedToday` is a localStorage counter that has never heard from
