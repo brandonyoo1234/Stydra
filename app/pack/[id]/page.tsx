@@ -1849,7 +1849,7 @@ function PackScreen({ id }: { id: string }) {
                 <div className="flex-1 min-w-0">
                   {editMode ? (
                     <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("common.packTitle")}
-                      className="font-display text-2xl sm:text-3xl font-bold tracking-tight bg-transparent outline-none w-full pb-1"
+                      className="field-display font-display text-2xl sm:text-3xl font-bold tracking-tight bg-transparent outline-none w-full pb-1"
                       style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
                   ) : (
                     <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight line-clamp-2 text-balance">{title}</h1>
