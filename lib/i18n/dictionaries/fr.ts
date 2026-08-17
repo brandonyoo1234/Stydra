@@ -247,7 +247,7 @@ const fr: Dictionary = {
       freeF1: "3 packs d'étude par mois", freeF2: "10 cartes par pack", freeF3: "Quiz avec explications, guide d'étude et concepts clés", freeF4: "Répétition espacée, XP et séries", freeF5: "Partage de packs, amis et classement", freeF6: "5 problèmes résolus par photo par mois",
       proName: "Pro", proDesc: "Le système de révision complet, pour une session d'examens ou pour toutes.", proCta: "Démarrer l'essai gratuit", proTrial: "7 jours d'essai gratuit",
       proF1: "Packs d'étude illimités", proF2: "25 cartes par pack", proF3: "Tuteur IA sur chaque page", proF4: "40 problèmes résolus par photo par mois", proF5: "Articles approfondis", proF6: "Tuteur vocal en direct",
-      maxName: "Max", maxDesc: "Zéro limite, toutes les fonctionnalités, prioritaire.", maxCta: "Démarrer l'essai gratuit", maxTrial: "7 jours d'essai gratuit",
+      maxName: "Max", maxDesc: "Toutes les fonctionnalités et nos limites les plus élevées — dont 7 résumés audio par mois.", maxCta: "Démarrer l'essai gratuit", maxTrial: "7 jours d'essai gratuit",
       maxF1: "Tout Pro — illimité", maxF2: "Packs et cartes illimités", maxF3: "Résumés audio (exclusif)", maxF4: "Voix premium, bientôt", maxF5: "Problèmes résolus par photo illimités", maxF6: "Accès anticipé aux nouveautés", maxF7: "Support prioritaire",
     },
     faq: {

@@ -272,7 +272,7 @@ const ko: Dictionary = {
       freeF1: "월 3개의 학습 팩", freeF2: "팩당 플래시카드 10장", freeF3: "해설이 있는 퀴즈, 학습 가이드, 핵심 개념", freeF4: "간격 반복, XP, 연속 학습", freeF5: "팩 공유, 친구, 리더보드", freeF6: "월 5회 사진 문제 풀이",
       proName: "Pro", proDesc: "시험 한 시즌이든 전부든, 학습 시스템 전체.", proCta: "무료 체험 시작", proTrial: "7일 무료 체험",
       proF1: "무제한 학습 팩", proF2: "팩당 플래시카드 25장", proF3: "모든 페이지의 AI 튜터", proF4: "월 40회 사진 문제 풀이", proF5: "심층 해설 글", proF6: "실시간 음성 튜터",
-      maxName: "Max", maxDesc: "한계 없이, 모든 기능을, 가장 먼저.", maxCta: "무료 체험 시작", maxTrial: "7일 무료 체험",
+      maxName: "Max", maxDesc: "모든 기능과 가장 높은 한도 — 월 7회 오디오 요약 포함.", maxCta: "무료 체험 시작", maxTrial: "7일 무료 체험",
       maxF1: "Pro의 모든 것 — 무제한", maxF2: "무제한 팩과 플래시카드", maxF3: "오디오 요약 (전용)", maxF4: "프리미엄 음성, 곧 제공", maxF5: "무제한 사진 문제 풀이", maxF6: "새 기능 우선 이용", maxF7: "우선 지원",
     },
     faq: {
