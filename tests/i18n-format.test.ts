@@ -146,11 +146,77 @@ test("a locale the runtime has no data for degrades to English, not to nothing",
   if (!supported) assert.equal(out, formatMonthShort("en", JULY_27));
 });
 
-test("a date that isn't one prints nothing, not \"Invalid Date\"", () => {
-  // pack.created_at is nullable, and these render straight into the pack list.
-  assert.equal(formatDate("en", "not a date"), "");
-  assert.equal(formatDate("en", Number.NaN), "");
-  assert.equal(formatDate("en", ""), "");
+test("only a readable date can state a date", () => {
+  // These are the runtime shapes outside the formatter's boundary: absence,
+  // unsupported values, blank or unparseable text, non-finite timestamps and
+  // invalid Date objects. JavaScript turns several of them into plausible real
+  // dates — most sharply, `new Date(null)` is January 1, 1970 — so the property
+  // is checked over the whole boundary rather than one spelling of null.
+  const unreadable: unknown[] = [
+    null,
+    undefined,
+    false,
+    true,
+    [],
+    [0],
+    {},
+    { valueOf: () => 0 },
+    "",
+    "   ",
+    "not a date",
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+    new Date(Number.NaN),
+    // `new Date` throws on these two rather than inventing a date, and a date
+    // is decoration on a page of real content — it must not be able to take
+    // the page down with it.
+    BigInt(10),
+    Symbol("created_at"),
+  ];
+  for (const value of unreadable) {
+    assert.equal(formatDate("en", value), "", `${String(value)} stated a date`);
+  }
+
+  // Said again on its own, because this is the whole defect and the loop above
+  // would report it as one of sixteen: a pack row whose created_at nobody could
+  // read said, on /knowledge, that the student made it on January 1, 1970.
+  assert.equal(formatDate("en", null), "");
+  assert.doesNotMatch(formatDate("de", null, { year: "numeric" }), /1970/);
+
+  // Nor "Invalid Date", which is what reaches the screen if the formatter is
+  // handed a Date that exists and means nothing. Both fallback paths in
+  // `safely` have to agree about that, so the locale without ICU data for it is
+  // worth asking as well as the one with.
+  for (const locale of ["en", "si"] as const) {
+    assert.equal(formatDate(locale, "not a date"), "");
+    assert.equal(formatDate(locale, new Date(Number.NaN), { month: "long" }), "");
+  }
+
+  // Zero supplied as a number really is the epoch. The defect is the missing
+  // database value JavaScript silently raises to zero, not that date itself —
+  // a caller holding the actual instant is still entitled to print it.
+  // Pinned to UTC, since the instant itself is 1969 for a reader west of it and
+  // this assertion is about the value crossing the boundary, not about a zone.
+  const epoch = { timeZone: "UTC", year: "numeric" } as const;
+  assert.match(formatDate("en", 0, epoch), /1970/);
+  assert.match(formatDate("en", new Date(0), epoch), /1970/);
+
+  // /knowledge is the screen where the false date was visible. It must hand
+  // the raw nullable field to the boundary above: defaulting or constructing a
+  // Date first destroys the distinction between "missing" and epoch.
+  const knowledge = withoutComments(src("app/knowledge/page.tsx"));
+  assert.match(knowledge, /formatDate\(locale, pack\.created_at\)/);
+  assert.doesNotMatch(
+    knowledge,
+    /formatDate\(locale,\s*(?:new Date|Number)\(/,
+    "the knowledge map constructs a date before the formatter can see its absence",
+  );
+  assert.doesNotMatch(
+    knowledge,
+    /formatDate\(locale,\s*pack\.created_at\s*(?:\?\?|\|\|)/,
+    "the knowledge map turns an unreadable created_at into a real date before formatting it",
+  );
 });
 
 test("a timestamp string is accepted, since that's what the database returns", () => {
