@@ -153,7 +153,9 @@ test("a student with a full library is not told to create their first pack", () 
 });
 
 test("the way back to those packs is not hidden by the read that lost them", () => {
-  assert.match(HOME, /\{\(packsCount > 0 \|\| loadFailed\) && \(/);
+  // `packsCount === null` is the same failure said in the count's own terms:
+  // it is what an unread library holds now, so the link has to survive it too.
+  assert.match(HOME, /\{\(packsCount === null \|\| packsCount > 0 \|\| loadFailed\) && \(/);
 });
 
 test("a day that reviewed four cards and then failed is not shown as finished", () => {

@@ -102,8 +102,17 @@ export default function SignedInHome({
    */
   const [scheduledCount, setScheduledCount] = useState(0);
   const [reviewedToday, setReviewedToday] = useState(0);
-  const [packsCount, setPacksCount] = useState(0);
-  const [totalCards, setTotalCards] = useState(0);
+  /**
+   * The library, or `null` for a library nobody managed to read.
+   *
+   * Same distinction as the streak below and the calendar beside it, and for
+   * the same reason: these two are counted over `packsRes.rows`, which arrives
+   * empty when the read failed and short when it was capped. Zero packs and
+   * zero cards is a sentence about a student who has not started, and it was
+   * being said to students with a hundred decks whose wifi dropped.
+   */
+  const [packsCount, setPacksCount] = useState<number | null>(null);
+  const [totalCards, setTotalCards] = useState<number | null>(null);
   const [lastPack, setLastPack] = useState<{ id: number; title: string; cards: number } | null>(null);
   // See the dashboard's copy of this: `null` is "we could not read it", and
   // an empty set is "you have not studied", and only one of them is a thing to
@@ -182,9 +191,18 @@ export default function SignedInHome({
         // progress ring and the leaderboard are computed from, so counting a
         // pack somebody shared would let a student level up by accepting an
         // invite — and rank above the person whose cards they were.
+        //
+        // And only when the list is the whole list. `packsRes.rows` is empty
+        // on a dropped read and a prefix on a capped one, so these two — and
+        // the XP and the level rung derived from them — are counted over
+        // whatever arrived unless this says otherwise. The rail below drew that
+        // as "0 packs built, 0 cards created, 0 XP, 🌱 Curious" beside a streak
+        // already honest enough to say "—", which is the same read, on the same
+        // panel, answering the same question two different ways.
+        const libraryWhole = !packsRes.error && packsRes.complete;
         const packs = packsRes.rows.filter((p) => !packsRes.sharedIds.has(p.id));
-        setPacksCount(packs.length);
-        setTotalCards(packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0));
+        setPacksCount(libraryWhole ? packs.length : null);
+        setTotalCards(libraryWhole ? packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0) : null);
         if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });
 
         // The same builder the review screen runs, so the number on this button
@@ -238,8 +256,12 @@ export default function SignedInHome({
   };
 
   // Derived stats
-  const xp = xpFromCards(totalCards);
-  const level = levelStanding(xp);
+  //
+  // The rung comes off the card total and nothing else, so it is known exactly
+  // when the total is. `xpFromCards` multiplies, and an unread library handed
+  // to it as a zero multiplies to zero — a student on the bottom rung with an
+  // empty bar, which is a demotion rendered as confidently as a real one.
+  const level = totalCards === null ? null : levelStanding(xpFromCards(totalCards));
   const { goal, progress: goalProgress } = dailyGoal(reviewedToday, scheduledCount);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
@@ -399,7 +421,11 @@ export default function SignedInHome({
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                       {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")} <ArrowRight aria-hidden size={15} weight="bold" />
                     </Link>
-                    {(packsCount > 0 || loadFailed) && (
+                    {/* `packsCount === null` is the failed read, which is the
+                        case `loadFailed` already covers — the link stays,
+                        because a library we could not count is not a library
+                        with nothing in it to browse. */}
+                    {(packsCount === null || packsCount > 0 || loadFailed) && (
                       <Link href="/dashboard" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                         {t("home.browsePacks")}
@@ -469,8 +495,12 @@ export default function SignedInHome({
         </div>
         </div>
 
-        {/* Contextual upgrade nudge — engaged free users only, dismissible */}
-        {plan && <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} />}
+        {/* Contextual upgrade nudge — engaged free users only, dismissible.
+            The nudge is for a student who has built enough to be near the free
+            limit, so an uncounted library is not evidence for it either way:
+            below the threshold it would be silent about a real limit, above it
+            it would sell a plan on a number nobody read. */}
+        {plan && packsCount !== null && <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} />}
 
         </div>{/* end left column */}
 
@@ -495,8 +525,16 @@ export default function SignedInHome({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            {[[packsCount, t("home.packsBuilt")], [totalCards, t("home.cardsCreated")]].map(([n, label]) => (
-              <div key={label as string} className="rounded-xl px-3.5 py-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+            {/* Rendered before the pair goes into the list, so each tile's dash
+                is next to the count it stands in for. Through `formatNumber`
+                too: these were the last two bare numbers on the screen, so the
+                library totals were the one place still counting in ASCII
+                digits under a heading that wasn't. */}
+            {([
+              [packsCount === null ? "—" : formatNumber(locale, packsCount), t("home.packsBuilt")],
+              [totalCards === null ? "—" : formatNumber(locale, totalCards), t("home.cardsCreated")],
+            ] as [string, string][]).map(([n, label]) => (
+              <div key={label} className="rounded-xl px-3.5 py-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                 <p className="font-display text-xl font-bold leading-tight" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>{n}</p>
                 <p className="text-[11px] mt-0.5" style={{ color: S.muted }}>{label}</p>
               </div>
@@ -508,6 +546,17 @@ export default function SignedInHome({
             <StudyHeatmap studiedDates={studiedDates} weeks={12} />
           </div>
 
+          {/* No rung at all rather than the bottom one. There is no honest badge
+              for a library nobody read — a bar drawn at 0% and the word for
+              "beginner" is a demotion the student can see, and the two dashes
+              above plus the retry in the hero already say why the panel is
+              short. */}
+          {/* Both halves, and neither is spare: `level` is what the block
+              draws, the total is what it counts the XP from, and knowing one
+              of them is not null tells the compiler nothing about the other.
+              It happens to read as the right pair too — the total is the read,
+              and the rung is arithmetic over the total. */}
+          {totalCards !== null && level && (
           <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
             <div className="flex items-center justify-between mb-2.5">
               {/* `levelName`, not `level.name`. The raw field is the English
@@ -516,7 +565,7 @@ export default function SignedInHome({
                   languages — the only screen showing a level that never asked
                   the dictionary for it. */}
               <span className="text-sm font-semibold" style={{ color: S.text }}><span aria-hidden>{level.emoji}</span> {levelName(t, level)}</span>
-              <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{formatNumber(locale, xp)} XP</span>
+              <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{formatNumber(locale, xpFromCards(totalCards))} XP</span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden" style={{ background: S.border }}>
               <div className="h-full rounded-full" style={{ width: `${level.progress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
@@ -528,6 +577,7 @@ export default function SignedInHome({
               {level.next ? t("home.xpToNext", { xp: level.remaining, level: levelName(t, level.next) }) : t("home.maxLevel")}
             </p>
           </div>
+          )}
         </aside>
         </div>{/* end action zone grid */}
 
