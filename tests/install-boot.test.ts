@@ -14,7 +14,9 @@
  * against a stub browser: that it registers before anything can fire, that it
  * hands the event to the same stash the component reads, and that it and the
  * component answer the same question the same way about who gets offered an
- * install at all.
+ * install at all. A browser refusal is a third result, not a user dismissal:
+ * the banner can spend that event without writing a choice the student never
+ * made into permanent storage.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -32,6 +34,7 @@ import {
   preHydrationInstallScript,
   readStashedInstallEvent,
   rememberInstallDismissed,
+  requestInstall,
   type BeforeInstallPromptEvent,
 } from "../lib/install-boot";
 import { src, sources } from "./source-scan";
@@ -145,6 +148,50 @@ test("what the script writes is what the component reads back", () => {
     assert.equal(readStashedInstallEvent(), null);
   });
   assert.equal(INSTALL_STASH in r.window, false, "a spent event must not be left behind");
+});
+
+// ── The browser's answer is not always the student's answer ────────────────
+
+function installEvent(
+  outcome: "accepted" | "dismissed",
+  fail: "prompt" | "choice" | null = null,
+): BeforeInstallPromptEvent {
+  return {
+    prompt: fail === "prompt"
+      ? () => Promise.reject(new Error("browser refused prompt"))
+      : () => Promise.resolve(),
+    userChoice: fail === "choice"
+      ? Promise.reject(new Error("browser lost prompt state"))
+      : Promise.resolve({ outcome }),
+  } as BeforeInstallPromptEvent;
+}
+
+test("the install request keeps a browser refusal distinct from a user dismissal", async () => {
+  assert.equal(await requestInstall(installEvent("accepted")), "accepted");
+  assert.equal(await requestInstall(installEvent("dismissed")), "dismissed");
+
+  for (const failure of ["prompt", "choice"] as const) {
+    assert.equal(
+      await requestInstall(installEvent("dismissed", failure)),
+      "unavailable",
+      `${failure} failure was recorded as a choice the student did not make`,
+    );
+  }
+});
+
+test("only the student's dismissal is remembered across page loads", () => {
+  const component = withoutComments(src("components/InstallPrompt.tsx"));
+  const install = component.slice(
+    component.indexOf("async function install()"),
+    component.indexOf("if (!show) return null"),
+  );
+
+  assert.match(install, /const outcome = await requestInstall\(e\)/,
+    "the button stopped reading the browser result that distinguishes a refusal");
+  assert.match(install, /if \(outcome === "dismissed"\) rememberInstallDismissed\(\)/,
+    "a result other than the student's dismissal can suppress every future offer");
+  assert.doesNotMatch(install, /\bdismiss\(\)/,
+    "the install path uses the close button's persistent dismissal again");
 });
 
 // ── Subscribing to something that already happened ─────────────────────────
@@ -385,7 +432,7 @@ test("the module exports nothing the two callers do not use", () => {
     "INSTALL_DISMISS_KEY", "INSTALL_READY_EVENT", "INSTALL_STASH", "MOBILE_MAX_WIDTH",
     "canOfferInstall", "clearStashedInstallEvent", "installDismissed", "isIOSAgent",
     "onInstallOffer", "preHydrationInstallScript", "readStashedInstallEvent",
-    "rememberInstallDismissed",
+    "rememberInstallDismissed", "requestInstall",
   ]);
 });
 
