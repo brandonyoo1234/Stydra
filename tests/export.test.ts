@@ -147,6 +147,8 @@ type Op = {
   table: string;
   columns: string;
   eq: [string, unknown][];
+  /** The `or()` expression, for the one table where a row names you twice. */
+  or: string | null;
   /** The key the page was sorted on, which is what makes the pages line up. */
   order: string | null;
   range: [number, number];
@@ -161,10 +163,14 @@ function fakeDb(
     from(table: string) {
       return {
         select(columns: string) {
-          const op: Op = { table, columns, eq: [], order: null, range: [0, 0] };
+          const op: Op = { table, columns, eq: [], or: null, order: null, range: [0, 0] };
           const chain = {
             eq(column: string, value: unknown) {
               op.eq.push([column, value]);
+              return chain;
+            },
+            or(filters: string) {
+              op.or = filters;
               return chain;
             },
             order(column: string) {
@@ -185,15 +191,23 @@ function fakeDb(
   return { db, ops };
 }
 
-const USER = { id: "u-1", email: "student@example.com" };
+// A real uuid: `friends` is filtered through `eitherSide`, which refuses to
+// build a filter out of anything that isn't one — see lib/friendship.ts.
+const USER = { id: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", email: "student@example.com" };
 const PROFILE = { username: "sam", plan: "pro", language: "si" };
 const empty = () => ({ data: [], error: null });
 
 test("every table a student would call theirs is in the copy", () => {
+  // A list, deliberately, and the only one left: tests/export-covers-account
+  // holds the rule that put `pack_members` and `friends` here — every table the
+  // app touches is read into the copy or written down in NOT_EXPORTED with the
+  // reason. This is the canary for someone editing that list without meaning to.
   assert.deepEqual([...EXPORT_TABLES].sort(), [
     "card_progress",
     "deepdives",
     "exam_dates",
+    "friends",
+    "pack_members",
     "packs",
     "study_sessions",
   ]);
@@ -210,7 +224,16 @@ test("the copy contains this account's rows and nobody else's", async () => {
   const { db, ops } = fakeDb(empty);
   await buildAccountExport(db, USER, PROFILE);
   for (const op of ops) {
-    assert.deepEqual(op.eq, [["user_id", "u-1"]], `${op.table} was not scoped`);
+    if (op.table === "friends") {
+      // Two columns can name you here, so the scoping is an or() — built by
+      // lib/friendship, never here. Both sides have to be in it or the copy is
+      // missing everyone who sent the request rather than received it.
+      assert.deepEqual(op.eq, [], "friends was narrowed by eq as well as or");
+      assert.equal(op.or, `user_id.eq.${USER.id},friend_id.eq.${USER.id}`);
+      continue;
+    }
+    assert.deepEqual(op.eq, [["user_id", USER.id]], `${op.table} was not scoped`);
+    assert.equal(op.or, null, `${op.table} was scoped by an or() it does not need`);
   }
 });
 
@@ -283,7 +306,7 @@ test("a connection that drops mid-read still hands over what did arrive", async 
 test("the copy says whose account it is", async () => {
   const { db } = fakeDb(empty);
   const { bundle } = await buildAccountExport(db, USER, PROFILE);
-  assert.equal(bundle.account.id, "u-1");
+  assert.equal(bundle.account.id, USER.id);
   assert.equal(bundle.account.email, "student@example.com");
   assert.equal(bundle.account.username, "sam");
   assert.equal(bundle.account.plan, "pro");
