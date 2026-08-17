@@ -299,7 +299,10 @@ test("the numbers that are a claim about what a student made stay owned-only", (
     home, /const packs = packsRes\.rows\.filter\(\(p\) => !packsRes\.sharedIds\.has\(p\.id\)\);/,
     "the home screen's library count and XP are no longer owned-only",
   );
-  assert.match(home, /setTotalCards\(packs\./, "XP is counted from something other than `packs`");
+  // Loose about what comes before `packs.reduce` — the write is conditional
+  // now, because a library nobody could read is a `null` rather than a zero —
+  // and strict about the list being reduced, which is what this is about.
+  assert.match(home, /setTotalCards\([^;]*\bpacks\.reduce\(/, "XP is counted from something other than `packs`");
   // And the dashboard's library grid, which carries a Delete button per card —
   // a member has no business being offered one on somebody else's pack.
   const dash = withoutComments(src("app/dashboard/page.tsx"));

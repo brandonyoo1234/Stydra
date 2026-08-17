@@ -266,7 +266,11 @@ test("nothing on the home screen reads an unknown plan as a plan it isn't", () =
   // heard of, so it stands the badge down in both cases — the one it was
   // written for here, and the one in tests/plan-unrecognised.test.ts.
   assert.match(s, /\{isPlan\(plan\) && \(/, "the nav badge names a plan the screen may not know");
-  assert.match(s, /\{plan && <UpgradeNudge/, "the upgrade nudge is offered before the plan is known");
+  // `plan &&` still leads, which is what this line is about. What follows it
+  // is the library count standing down for the same reason from the other
+  // side: the nudge argues from a number of packs, and a library nobody could
+  // read is not a number of packs. See tests/counts-from-a-read.test.ts.
+  assert.match(s, /\{plan && packsCount !== null && <UpgradeNudge/, "the upgrade nudge is offered before the plan is known");
 });
 
 // ── stubs ──────────────────────────────────────────────────────────────────
