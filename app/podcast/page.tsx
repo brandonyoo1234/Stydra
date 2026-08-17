@@ -247,11 +247,14 @@ export default function PodcastPage() {
     let used = podcastsUsed;
     if (userId) {
       const { used: fresh, error: usageError } = await countThisMonth(supabase, userId, "podcast");
+      // `fresh` is null on a failed read, and that must replace the old count.
+      // Otherwise the server's spent-quota refusal can sit below a stale meter
+      // that still claims another recap is available.
+      setPodcastsUsed(fresh);
       if (usageError) {
         console.error("[podcast] couldn't count this month's recaps:", usageError);
       } else {
         used = fresh;
-        setPodcastsUsed(fresh);
       }
     }
     // The screen's own copy of the refusal the server would give, so the

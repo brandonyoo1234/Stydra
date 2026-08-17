@@ -471,14 +471,16 @@ function UploadForm() {
       // over the server's own UTC month, see lib/usage-month.ts.
       const { allowance, plan: userPlan, error: usageError } =
         await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
+      // Replace the number on every answer, including no answer. Keeping the
+      // mount-time count after this refresh failed would leave a stale meter
+      // beside any quota refusal the server returns below.
+      setUsage(allowance);
       // A count that failed is not a month with nothing used. This branch is a
       // courtesy that saves a round trip; when it can't be answered the request
       // goes to the server, which has the service role and the last word.
       if (usageError) {
         console.error("[upload] couldn't count this month's packs:", usageError);
       } else if (allowance) {
-        setUsage(allowance);
-
         // Only the free plan has a visible pack cap now — Pro and Max are
         // unlimited, guarded server-side by the fair-use caps in lib/rate-limit.
         //

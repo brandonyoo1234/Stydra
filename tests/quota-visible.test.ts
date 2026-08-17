@@ -326,3 +326,55 @@ test("a screen re-reads the allowance in the press, not only when it loaded", ()
     }
   }
 });
+
+/** The local name assigned to `field` inside an object destructuring list. */
+function destructuredLocal(fields: string, field: string): string | null {
+  const found = new RegExp(`(?:^|,)\\s*${field}\\s*(?::\\s*(\\w+))?\\s*(?=,|$)`).exec(fields);
+  return found ? (found[1] ?? field) : null;
+}
+
+test("a failed press-time count removes the old meter before the request", () => {
+  // A refresh is not just an opportunity to improve the number. Once it has
+  // failed, the number from page load is no longer an answer this screen has:
+  // another tab may have spent the remainder. Keeping that old state lets the
+  // server's quota refusal sit underneath a meter that still promises room.
+  //
+  // Derive the screens, routes, press handlers and meter setters exactly as the
+  // guards above do. Then require the nullable result of the press-time read to
+  // replace meter state before any branch can preserve the previous value.
+  // `readAllowance` calls that value `allowance`; the direct podcast count calls
+  // it `used`. Both are null on failure by contract with lib/usage-month.ts.
+  for (const [rel, quotas] of spendingScreens()) {
+    const s = withoutComments(src(rel));
+    const meters = meterState(rel);
+    assert.equal(meters.length, 1, `${rel}: expected one meter state, found ${meters.length}`);
+
+    for (const quota of quotas) {
+      const path = pathOf(handlersFor(quota)[0]);
+      const press = s.search(new RegExp(`\\(\\s*"${path}"`));
+      assert.ok(press >= 0, `${rel}: the press of ${path} moved out of this walk's sight`);
+      const handler = pressHandler(s, press);
+      assert.ok(handler, `${rel}: ${path} is pressed from nothing this walk can find the edges of`);
+
+      const reads = [...handler.body.matchAll(
+        new RegExp(
+          `const\\s*\\{([^}]*)\\}\\s*=\\s*await\\s*(?:readAllowance|countThisMonth)\\([^;]*?"${quota.route}"[^;]*?\\);`,
+          "g",
+        ),
+      )];
+      assert.equal(reads.length, 1, `${rel}: expected one press-time ${quota.route} count, found ${reads.length}`);
+      const read = reads[0];
+      const value = destructuredLocal(read[1], read[0].includes("readAllowance") ? "allowance" : "used");
+      assert.ok(value, `${rel}: the ${quota.route} read drops the nullable count this guard needs`);
+
+      const afterRead = handler.body.slice((read.index ?? 0) + read[0].length);
+      const write = new RegExp(`\\b${meters[0].setter}\\(\\s*${value}\\s*\\);`).exec(afterRead);
+      assert.ok(write, `${rel}: a failed ${quota.route} refresh leaves ${meters[0].state}'s old claim on screen`);
+      assert.doesNotMatch(
+        afterRead.slice(0, write.index),
+        /\bif\s*\(|\bswitch\s*\(|\breturn\b|\bthrow\b|\?|&&|\|\|/,
+        `${rel}: ${meters[0].state} is only replaced on one outcome of the ${quota.route} refresh`,
+      );
+    }
+  }
+});

@@ -424,10 +424,13 @@ export default function LiveNotesPage() {
       if (uid) {
         const { allowance, plan: userPlan, error: usageError } =
           await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
+        // A refresh replaces the old claim even when it couldn't take a new
+        // count. Otherwise the server can refuse a spent quota underneath a
+        // meter still claiming that this lecture has room.
+        setUsage(allowance);
         if (usageError) {
           console.error("[notes] couldn't count this month's packs:", usageError);
         } else if (allowance) {
-          setUsage(allowance);
           // The plan rather than the ceiling being finite: the sentence below
           // says "free packs" and sells the free plan's upgrade.
           if (userPlan === "free" && allowance.used >= allowance.quota) {
