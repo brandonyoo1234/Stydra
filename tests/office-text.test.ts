@@ -728,6 +728,273 @@ test("something that isn't a ZIP is rejected before anything is parsed", () => {
   assert.throws(() => extractDocx(Buffer.from("this is a plain text file, renamed")), /valid ZIP/);
 });
 
+/**
+ * Which slide is "Slide 7"?
+ *
+ * The rule: the order the slides come out in, and the number each one is filed
+ * under, are the ones the presentation says it presents — never the ones the
+ * parts happen to be named. A part the running order does not name is not in
+ * the deck, and a listed entry that resolves to nothing is a hole in the file
+ * rather than a slide, so it takes no number with it.
+ *
+ * This matters because part names are assigned when a slide is created and are
+ * never reassigned. A student who drags the summary to the front, or who
+ * assembles a revision deck with Reuse Slides, ships an archive whose
+ * `slide9.xml` is slide 1. Numbering by the trailing digits replays the order
+ * the slides were *written* in — so the generated cards cite "Slide 7" at a
+ * slide the student has never seen in that position, and every reference in
+ * every card is off by the same shuffle.
+ *
+ * The corpus below is generated with a random permutation between position and
+ * part number, and each deck is scored a second time against a re-implementation
+ * of the file-name guess. The test fails unless the corpus is one where that
+ * guess visibly goes wrong — in each of the ways it can: an order that is not
+ * the authoring order, a deleted slide's leftover part read back in, a hole in
+ * the list, and a deck with no running order at all, which is the only case
+ * where guessing from file names is still the right answer.
+ */
+
+/**
+ * Every way a presentation is allowed to spell a slide Target.
+ *
+ * Relative to the folder `presentation.xml` lives in is what PowerPoint emits;
+ * rooted at the package is legal; a `.` segment is an ordinary relative
+ * reference; and an attribute value is XML text, so any character in it may be
+ * written as a character reference.
+ */
+const SLIDE_SPELLINGS: ((part: string) => string)[] = [
+  (part) => `slides/${part}`,
+  (part) => `/ppt/slides/${part}`,
+  (part) => `./slides/${part}`,
+  (part) => `slide&#115;/${part}`,
+];
+
+type Presented = {
+  archive: Buffer;
+  /** Part numbers in the order they must be printed, position 1 first. */
+  shown: number[];
+  /** The order the file-name guess would have printed instead. */
+  guessed: number[];
+  /** Parts present in the archive that the deck does not present. */
+  dropped: number[];
+  /** Part number to what the lecturer said about it, where anything was said. */
+  notesOf: Map<number, string>;
+  /** Listed entries that name no slide — they must cost no number. */
+  holes: number;
+  /** True when the deck gives no usable running order and names are all we have. */
+  fellBack: boolean;
+};
+
+function buildPresentedDeck(next: () => number): Presented {
+  const count = 1 + Math.floor(next() * 8);
+  const roll = next();
+  const has = {
+    presentation: roll >= 0.1,
+    rels: roll < 0.1 || roll >= 0.2,
+    list: roll < 0.2 || roll >= 0.3,
+    // A deck whose every listed entry is broken: the running order is unusable,
+    // which is not the same as absent, and file names are what is left.
+    anySlideRels: roll < 0.3 || roll >= 0.38,
+  };
+
+  // Position to part number. The permutation is the whole point: it is what
+  // PowerPoint leaves behind every time a slide is moved.
+  const order: number[] = [];
+  for (let n = 1; n <= count; n++) order.push(n);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  // A deck that happens to shuffle back into authoring order proves nothing
+  // either way, so it is nudged off it.
+  if (count > 1 && order.every((p, at) => p === at + 1)) [order[0], order[1]] = [order[1], order[0]];
+
+  // Parts a converter or a repair left behind after the slide was deleted.
+  const leftovers: number[] = [];
+  if (has.presentation && has.rels && has.list && has.anySlideRels && next() < 0.45) {
+    for (let k = 1; k <= 1 + Math.floor(next() * 2); k++) leftovers.push(count + k);
+  }
+  const parts = [...order, ...leftovers];
+
+  const notesOf = new Map<number, string>();
+  const entries: Entry[] = [{ name: "[Content_Types].xml", data: xml("<Types/>") }];
+  for (const p of parts) {
+    const rels: Rel[] = [{ type: "slideLayout", target: "../slideLayouts/slideLayout1.xml" }];
+    if (next() < 0.55) {
+      const file = `notesSlide${p}.xml`;
+      rels.push({ type: "notesSlide", target: SPELLINGS[Math.floor(next() * SPELLINGS.length)](file) });
+      entries.push({ name: `ppt/notesSlides/${file}`, data: slide([explains(p)]) });
+      notesOf.set(p, explains(p));
+    }
+    entries.push({ name: `ppt/slides/slide${p}.xml`, data: slide([topic(p)]) });
+    entries.push({ name: `ppt/slides/_rels/slide${p}.xml.rels`, data: relationships(rels) });
+  }
+
+  const relItems: Rel[] = [];
+  const add = (r: Rel) => {
+    relItems.push(r);
+    return `rId${relItems.length}`;
+  };
+  // Written before the slides, so relationship ids never line up with the
+  // running order and a reader that confuses the two is visible.
+  add({ type: "slideMaster", target: "slideMasters/slideMaster1.xml" });
+  if (next() < 0.5) add({ type: "theme", target: "theme/theme1.xml" });
+
+  // What `<p:sldIdLst>` lists: a relationship id, and the part it should reach.
+  const listed: { rid: string; part: number | null }[] = [];
+  if (has.anySlideRels) {
+    for (const p of order) {
+      const spell = SLIDE_SPELLINGS[Math.floor(next() * SLIDE_SPELLINGS.length)];
+      listed.push({ rid: add({ type: "slide", target: spell(`slide${p}.xml`) }), part: p });
+    }
+  }
+  // A leftover keeps its relationship. Only the running order dropped it.
+  for (const p of leftovers) add({ type: "slide", target: `slides/slide${p}.xml` });
+
+  const holes: { rid: string; part: number | null }[] = [];
+  // An id naming no relationship at all.
+  if (next() < 0.35) holes.push({ rid: "rIdMissing", part: null });
+  // A slide the deck says lives outside this file. Where a leftover part is
+  // around, the external target is spelled like it on purpose: a target marked
+  // external is not a part of this package even when a part of that name is
+  // sitting right there, and a reader that goes looking anyway puts a deleted
+  // slide back in the deck.
+  if (next() < 0.35) {
+    const elsewhere = leftovers.length > 0 ? `slides/slide${leftovers[0]}.xml` : "https://example.edu/lecture.pptx";
+    holes.push({ rid: add({ type: "slide", target: elsewhere, external: true }), part: null });
+  }
+  // A part the list names and the archive does not hold.
+  if (next() < 0.35) holes.push({ rid: add({ type: "slide", target: "slides/slide404.xml" }), part: null });
+  // The same part listed twice — a broken list, not a slide shown twice. It is
+  // presented where it is first named, and the second mention is not a slide.
+  if (listed.length > 0 && next() < 0.3) {
+    const again = listed[Math.floor(next() * listed.length)];
+    holes.push({ rid: again.rid, part: again.part });
+  }
+  for (const hole of holes) listed.splice(Math.floor(next() * (listed.length + 1)), 0, hole);
+
+  const encode = (rid: string) =>
+    next() < 0.25 ? `${rid.slice(0, -1)}&#${rid.charCodeAt(rid.length - 1)};` : rid;
+  const sldIdLst = `<p:sldIdLst>${listed
+    .map((l, i) => `<p:sldId id="${256 + i}" r:id="${encode(l.rid)}"/>`)
+    .join("")}</p:sldIdLst>`;
+
+  if (has.presentation) {
+    entries.push({
+      name: "ppt/presentation.xml",
+      data: xml(
+        `<?xml version="1.0"?><p:presentation xmlns:r="${OFFICE_REL}" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">` +
+          `${has.list ? sldIdLst : ""}<p:sldSz cx="9144000" cy="6858000"/></p:presentation>`,
+      ),
+    });
+  }
+  if (has.rels) entries.push({ name: "ppt/_rels/presentation.xml.rels", data: relationships(relItems) });
+
+  const resolved = [...new Set(listed.filter((l) => l.part !== null).map((l) => l.part as number))];
+  const byName = [...parts].sort((a, b) => a - b);
+  const fellBack = !has.presentation || !has.rels || !has.list || resolved.length === 0;
+  const shown = fellBack ? byName : resolved;
+
+  return {
+    archive: zip(entries),
+    shown,
+    guessed: byName,
+    dropped: byName.filter((p) => !shown.includes(p)),
+    notesOf,
+    holes: holes.length,
+    fellBack,
+  };
+}
+
+test("a slide is numbered by where the deck presents it, not by what its file is called", () => {
+  const next = rng(20260817);
+  let reordered = 0;
+  let withLeftovers = 0;
+  let withHoles = 0;
+  let fellBack = 0;
+
+  for (let i = 0; i < 64; i++) {
+    const deck = buildPresentedDeck(next);
+    const text = extractPptx(deck.archive);
+    const sections = sectionsOf(text);
+
+    assert.deepEqual(
+      [...sections.keys()],
+      deck.shown.map((_, at) => at + 1),
+      `deck ${i} came out under the wrong numbers:\n${text}`,
+    );
+
+    deck.shown.forEach((part, at) => {
+      const section = sections.get(at + 1);
+      assert.ok(section, `deck ${i} lost slide ${at + 1}`);
+      assert.equal(section.body, topic(part), `deck ${i} printed the wrong slide at position ${at + 1}`);
+      assert.equal(
+        section.notes,
+        deck.notesOf.get(part) ?? null,
+        `deck ${i} moved the notes away from the slide they explain, at position ${at + 1}`,
+      );
+    });
+
+    for (const part of deck.dropped) {
+      assert.ok(!text.includes(topic(part)), `deck ${i} read back slide ${part}, which the deck does not present`);
+      const said = deck.notesOf.get(part);
+      if (said) assert.ok(!text.includes(said), `deck ${i} read back the notes of a slide it does not present`);
+    }
+
+    if (deck.shown.join() !== deck.guessed.join()) reordered++;
+    if (deck.dropped.length > 0) withLeftovers++;
+    if (deck.holes > 0) withHoles++;
+    if (deck.fellBack) fellBack++;
+  }
+
+  // The corpus has to be one the file-name guess fails on, or every assertion
+  // above passes for a reason that has nothing to do with the fix.
+  assert.ok(reordered >= 32, `only ${reordered}/64 decks disagree with the file-name guess`);
+  assert.ok(withLeftovers >= 4, `only ${withLeftovers} decks carry a deleted slide's leftover part`);
+  assert.ok(withHoles >= 16, `only ${withHoles} decks list an entry that names no slide`);
+  assert.ok(fellBack >= 6, `only ${fellBack} decks have no running order to read`);
+});
+
+test("a deck rearranged the night before the exam cites the slides the student sees", () => {
+  // Three slides written in one order and presented in another — what the
+  // thumbnail pane leaves behind every time.
+  const text = extractPptx(
+    zip([
+      { name: "[Content_Types].xml", data: xml("<Types/>") },
+      { name: "ppt/slides/slide1.xml", data: slide(["Worked example"]) },
+      { name: "ppt/slides/slide2.xml", data: slide(["Definitions"]) },
+      { name: "ppt/slides/slide3.xml", data: slide(["What we covered"]) },
+      // Deleted from the deck, still in the archive.
+      { name: "ppt/slides/slide4.xml", data: slide(["Draft — do not present"]) },
+      {
+        name: "ppt/presentation.xml",
+        data: xml(
+          `<?xml version="1.0"?><p:presentation xmlns:r="${OFFICE_REL}" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">` +
+            `<p:sldIdLst><p:sldId id="257" r:id="rId2"/><p:sldId id="258" r:id="rId3"/><p:sldId id="259" r:id="rId4"/></p:sldIdLst>` +
+            `</p:presentation>`,
+        ),
+      },
+      {
+        name: "ppt/_rels/presentation.xml.rels",
+        data: relationships([
+          { type: "slideMaster", target: "slideMasters/slideMaster1.xml" },
+          { type: "slide", target: "slides/slide2.xml" },
+          { type: "slide", target: "slides/slide1.xml" },
+          { type: "slide", target: "slides/slide3.xml" },
+          { type: "slide", target: "slides/slide4.xml" },
+        ]),
+      },
+    ]),
+  );
+
+  const sections = sectionsOf(text);
+  assert.equal(sections.get(1)?.body, "Definitions");
+  assert.equal(sections.get(2)?.body, "Worked example");
+  assert.equal(sections.get(3)?.body, "What we covered");
+  assert.equal(sections.size, 3, `the deck presents three slides, not ${sections.size}:\n${text}`);
+  assert.ok(!text.includes("do not present"), "a part the deck does not present is not a slide");
+});
+
 test("the file kind comes from the MIME type, falling back to the extension", () => {
   assert.equal(officeKind(DOCX_MIME, "notes.docx"), "docx");
   assert.equal(officeKind(PPTX_MIME, "deck.pptx"), "pptx");

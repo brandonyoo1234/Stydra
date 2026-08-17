@@ -237,16 +237,71 @@ export function extractDocx(buf: Buffer): string {
   return xmlToText(doc().toString("utf8"), "w:p");
 }
 
+const SLIDE_REL = "/slide";
+
+/**
+ * The slides of the deck, in the order the deck presents them.
+ *
+ * `ppt/presentation.xml` carries a `<p:sldIdLst>` — the running order — and
+ * each entry names a slide part by relationship id rather than by file name.
+ * That indirection is the whole point: part names are assigned when a slide is
+ * *created* and never reassigned, so dragging slide 9 to the front in the
+ * thumbnail pane, or building a deck with Reuse Slides, leaves the archive
+ * holding `slide9.xml` at position 1. Ordering by the trailing number replays
+ * the order the slides were authored in, which is not the order anyone is
+ * taught in.
+ *
+ * A part the list does not name is not in the deck. PowerPoint usually removes
+ * a deleted slide's part, but a file that has been through a converter, a
+ * repair, or a merge can keep one, and reading it would put a slide in front of
+ * a student that their deck does not contain.
+ *
+ * Returns null when the presentation part or its relationships are missing —
+ * some exporters write neither — so the caller can fall back to the file names,
+ * which is a guess, but the only one left.
+ */
+function slidesInPresentedOrder(zip: Map<string, () => Buffer>): string[] | null {
+  const pres = zip.get("ppt/presentation.xml");
+  const rels = zip.get("ppt/_rels/presentation.xml.rels");
+  if (!pres || !rels) return null;
+
+  const list = /<p:sldIdLst\b[^>]*>([\s\S]*?)<\/p:sldIdLst>/.exec(pres().toString("utf8"))?.[1];
+  if (!list) return null;
+
+  const partOfId = new Map<string, string>();
+  for (const [tag] of rels().toString("utf8").matchAll(/<Relationship\b[^>]*>/g)) {
+    const id = /\bId="([^"]*)"/.exec(tag)?.[1];
+    const type = /\bType="([^"]*)"/.exec(tag)?.[1];
+    const target = /\bTarget="([^"]*)"/.exec(tag)?.[1];
+    // `/slide` and not `/slideLayout`, `/slideMaster` or `/notesSlide`.
+    if (!id || !type || !target || !type.endsWith(SLIDE_REL)) continue;
+    // An external target is a URL, not a part in this archive.
+    if (/\bTargetMode="External"/.test(tag)) continue;
+    partOfId.set(id, resolvePart("ppt/presentation.xml", decodeEntities(target)));
+  }
+
+  const ordered: string[] = [];
+  for (const [, rid] of list.matchAll(/<p:sldId\b[^>]*\sr:id="([^"]*)"/g)) {
+    const part = partOfId.get(decodeEntities(rid));
+    // A listed slide whose part is missing from the archive is a hole in the
+    // file, not a slide — and counting it would shift every number after it.
+    if (part !== undefined && zip.has(part) && !ordered.includes(part)) ordered.push(part);
+  }
+  return ordered.length > 0 ? ordered : null;
+}
+
 export function extractPptx(buf: Buffer): string {
   const zip = readZip(buf);
 
   // slide10.xml must not sort before slide2.xml — order by the trailing number.
-  const slides = [...zip.keys()]
+  const byFileName = [...zip.keys()]
     .filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
     .sort((a, b) => {
       const num = (s: string) => Number(s.match(/(\d+)\.xml$/)?.[1] ?? 0);
       return num(a) - num(b);
     });
+  // …but the file names are only the fallback. See `slidesInPresentedOrder`.
+  const slides = slidesInPresentedOrder(zip) ?? byFileName;
   if (slides.length === 0) throw new Error("This .pptx has no slides");
 
   const out: string[] = [];
