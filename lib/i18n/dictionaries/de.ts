@@ -338,6 +338,8 @@ const de: Dictionary = {
     checking: "Dein Link wird geprüft…",
     expired: "Dieser Link ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an – er ist in einer Minute in deinem Postfach.",
     askAgain: "Neuen Link schicken",
+    unchecked: "Wir konnten deinen Link nicht prüfen",
+    uncheckedBody: "Etwas ist schiefgegangen, bevor wir ihn lesen konnten — wir können dir also nicht sagen, ob er noch funktioniert. Versuch es noch einmal, und prüfe deine Verbindung, falls das öfter passiert.",
     save: "Neues Passwort speichern",
     done: "Passwort geändert. Du bist angemeldet.",
     toDashboard: "Zu meinem Dashboard",

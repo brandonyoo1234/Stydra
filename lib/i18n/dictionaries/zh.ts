@@ -333,6 +333,8 @@ const zh: Dictionary = {
     checking: "正在检查链接…",
     expired: "该链接已过期或已被使用。重新申请一个，一分钟内就会到你的邮箱。",
     askAgain: "给我发新链接",
+    unchecked: "我们没能检查你的链接",
+    uncheckedBody: "还没读到这个链接就出错了，所以我们没法告诉你它是否还有效。请重试——如果一直这样，检查一下你的网络连接。",
     save: "保存新密码",
     done: "密码已更改，你已登录。",
     toDashboard: "前往我的面板",

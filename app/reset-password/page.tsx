@@ -12,7 +12,7 @@ import { loginPath } from "@/lib/auth-intent";
 import { authErrorMessage, rejects } from "@/lib/auth-errors";
 import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { MIN_PASSWORD } from "@/lib/password";
-import { hasRecoveryCredentials } from "@/lib/recovery-link";
+import { hasRecoveryCredentials, recoveryPhase, type RecoveryPhase } from "@/lib/recovery-link";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 
 /**
@@ -33,7 +33,7 @@ import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
  * skipped by typing this URL, and on a laptop left signed in that is a stranger
  * taking the account. See lib/recovery-link.ts.
  */
-type Phase = "checking" | "ready" | "expired" | "signedIn" | "done";
+type Phase = "checking" | RecoveryPhase | "done";
 
 /**
  * Read at module scope, which is the last moment the fragment still exists.
@@ -53,6 +53,10 @@ const CAME_FROM_RESET_LINK =
 export default function ResetPasswordPage() {
   const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>("checking");
+  // Bumped by the "unchecked" screen's retry, which is the only way the lookup
+  // runs twice. It puts the phase back to "checking" first, so the guard below
+  // is the same one on the second attempt as on the first.
+  const [attempt, setAttempt] = useState(0);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -80,34 +84,35 @@ export default function ResetPasswordPage() {
       .then(({ data }) => {
         if (cancelled) return;
 
-        // No session means the link was expired, already used, or never valid.
-        // All three are common: recovery links are single-use, and corporate
-        // and webmail scanners open them before the student does.
+        // An answer, either way. No session means the link was expired, already
+        // used, or never valid — all three common, because recovery links are
+        // single-use and corporate and webmail scanners open them before the
+        // student does. A session with no reset link behind it is an ordinary
+        // signed-in visitor who typed this URL, and changing a password is
+        // something they can do on the screen that asks for the current one.
         //
-        // A session with no reset link behind it is an ordinary signed-in
-        // visitor who typed this URL. Changing a password is something they can
-        // do — on the screen that asks for the current one.
-        const decided: Phase = !data.session
-          ? "expired"
-          : CAME_FROM_RESET_LINK
-            ? "ready"
-            : "signedIn";
-
         // Never overwrite what the recovery event decided. It and this read
         // arrive in an order neither of them chooses, and the event is the
         // stronger evidence of the two.
+        const decided = recoveryPhase(!!data.session, CAME_FROM_RESET_LINK);
         setPhase((prev) => (prev === "checking" ? decided : prev));
       })
       .catch((e) => {
-        console.error("[reset] session lookup failed:", e);
-        if (!cancelled) setPhase("expired");
+        // The lookup threw, so there is no answer — not the answer "no
+        // session". `null` rather than `false`: what this page knows about the
+        // link is nothing, and lib/recovery-link.ts turns that into the screen
+        // that says so instead of the one that blames the link.
+        console.error(`[reset] session lookup failed (attempt ${attempt + 1}):`, e);
+        if (cancelled) return;
+        const decided = recoveryPhase(null, CAME_FROM_RESET_LINK);
+        setPhase((prev) => (prev === "checking" ? decided : prev));
       });
 
     return () => {
       cancelled = true;
       sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [attempt]);
 
   // Land on the field they came here to fill in, and on the confirmation when
   // it replaces the form — otherwise focus sits on the body and a screen
@@ -193,6 +198,28 @@ export default function ResetPasswordPage() {
             >
               {t("reset.askAgain")}
             </Link>
+          </div>
+        )}
+
+        {phase === "unchecked" && (
+          <div className="mt-12 rounded-3xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <h1 className="font-display text-2xl font-bold tracking-tight">{t("reset.unchecked")}</h1>
+            <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+              {t("reset.uncheckedBody")}
+            </p>
+            {/* The check again, not a fresh link. The one in their inbox is
+                single-use and nothing here has read it, so sending a new one
+                would spend the only evidence we have on a guess. Putting the
+                phase back to "checking" is what lets the lookup's own guard
+                stay as it is. */}
+            <button
+              type="button"
+              onClick={() => { setPhase("checking"); setAttempt((n) => n + 1); }}
+              className="mt-6 inline-block rounded-full px-6 py-3 text-sm font-semibold"
+              style={{ background: S.primary, color: S.primaryDark }}
+            >
+              {t("common.retry")}
+            </button>
           </div>
         )}
 

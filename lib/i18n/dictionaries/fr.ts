@@ -338,6 +338,8 @@ const fr: Dictionary = {
     checking: "Vérification de ton lien…",
     expired: "Ce lien a expiré ou a déjà servi. Demandes-en un nouveau : il arrivera dans ta boîte mail en une minute.",
     askAgain: "M’envoyer un nouveau lien",
+    unchecked: "Nous n’avons pas pu vérifier ton lien",
+    uncheckedBody: "Quelque chose a échoué avant qu’on puisse le lire, donc on ne peut pas te dire s’il fonctionne encore. Réessaie — et vérifie ta connexion si ça se reproduit.",
     save: "Enregistrer le nouveau mot de passe",
     done: "Mot de passe modifié. Tu es connecté.",
     toDashboard: "Aller à mon tableau de bord",

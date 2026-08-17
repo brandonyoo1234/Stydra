@@ -82,9 +82,15 @@ test("an expired link says so instead of showing a form that will fail", () => {
   assert.match(code, /useState<Phase>\("checking"\)/, "the form shows before the link is checked");
   // A session used to be the whole test — `data.session ? "ready" : "expired"`
   // — which is why anyone already signed in got the form. See
-  // tests/recovery-link.test.ts for the rest of that decision; what this one
-  // still owns is that *no* session lands on the screen that says so.
-  assert.match(code, /!data\.session\s*\n?\s*\? "expired"/, "no session is treated as a working link");
+  // tests/recovery-link.test.ts for the rest of that decision, and
+  // tests/recovery-unchecked.test.ts for what happens when the lookup never
+  // answers at all. What this one still owns is that the answer the lookup did
+  // give reaches the decision, so that *no* session lands on the screen saying so.
+  assert.match(
+    code,
+    /\.then\(\(\{ data \}\)[\s\S]{0,900}?recoveryPhase\(!!data\.session, CAME_FROM_RESET_LINK\)/,
+    "the session the lookup found never reaches the decision",
+  );
   assert.match(code, /t\("reset\.expired"\)/);
   assert.match(code, /phase === "expired"[\s\S]{0,900}href=\{loginPath\(\)\}/, "the dead end has no way out of it");
 });
