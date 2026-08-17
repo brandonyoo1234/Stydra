@@ -81,6 +81,12 @@ export default function PodcastPage() {
   const [scriptTruncated, setScriptTruncated] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [playing, setPlaying] = useState(false);
+  // Whether this narration has actually reached the browser's `start` event.
+  // `speakText` returning "ok" only means the utterances were queued, and the
+  // voice list can keep them waiting for 1.2 seconds before that. Without this
+  // distinction the player calls silence "Paused" before it starts, after it
+  // ends, and beside the notice that says no audio could be played at all.
+  const [playbackStarted, setPlaybackStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   // Two things go wrong quietly here. A failed pack read offers nothing to make
@@ -97,12 +103,17 @@ export default function PodcastPage() {
   // Sinhala text to an English engine, which produces noise, not an accent.
   async function speak(text: string) {
     setProgress(0);
+    setPlaybackStarted(false);
+    // `playing` still goes up here, because it is what the engine's callbacks
+    // and the exits below hand back down — it is the flag that says a playback
+    // is outstanding. What it no longer does is draw anything on its own: the
+    // label and the ⏸ button are both gated on playbackStarted as well, so
+    // queued-and-silent looks like silence rather than like audio.
     setPlaying(true);
     // A catch rather than a finally, and the difference is the point: on the
-    // good path this returns while the audio is still going, and `playing`
-    // belongs to the engine's callbacks until `onEnd` fires. A throw is the one
-    // exit where nobody is left to clear it — and `playing` is what puts the
-    // progress bar and the Stop button on screen.
+    // good path this returns while the audio is queued or still going, and the
+    // engine's callbacks own when the visible claim begins and ends. A throw is
+    // the one exit where nobody is left to clear either flag.
     try {
       const outcome = await speakText(text, {
         lang: speechLang(locale),
@@ -110,12 +121,17 @@ export default function PodcastPage() {
         // an await, and a narration that starts once the student has left the
         // page has no Stop button anywhere on screen to end it.
         signal: leaveSignal(),
+        // Queuing is not playing. Only the engine's start event knows that a
+        // student can hear anything, so it is the only event allowed to put
+        // the playback claim on screen.
+        onStart: () => { setPlaybackStarted(true); },
         onProgress: (f) => setProgress(Math.round(f * 100)),
-        onEnd: () => { setPlaying(false); setProgress(100); },
-        onError: () => setPlaying(false),
+        onEnd: () => { setPlaybackStarted(false); setPlaying(false); setProgress(100); },
+        onError: () => { setPlaybackStarted(false); setPlaying(false); },
       });
       if (outcome === "superseded") return; // a newer play took over; it owns the state now
       if (outcome !== "ok") {
+        setPlaybackStarted(false);
         setPlaying(false);
         // The script is still on screen and still readable — only the audio is
         // unavailable — so this is a notice, not a failure of the generation.
@@ -123,6 +139,7 @@ export default function PodcastPage() {
       }
     } catch (e) {
       console.error("[podcast] the narration never started:", e);
+      setPlaybackStarted(false);
       setPlaying(false);
       setError(t("podcast.noAudio"));
     }
@@ -271,6 +288,7 @@ export default function PodcastPage() {
     setScript(null);
     setScriptTruncated(false);
     setError(null);
+    setPlaybackStarted(false);
     setPlaying(false);
     setProgress(0);
     // Everything from here down is inside the try. What used to sit above it —
@@ -351,6 +369,7 @@ export default function PodcastPage() {
   }
   function stopScript() {
     stopSpeaking();
+    setPlaybackStarted(false);
     setPlaying(false);
     setProgress(0);
   }
@@ -498,13 +517,15 @@ export default function PodcastPage() {
           {script && selectedPack && !generating && (
             <div className="space-y-4">
               <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="h-2 w-2 rounded-full animate-pulse"
-                    style={{ background: playing ? S.primary : S.muted }} />
-                  <p className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>
-                    {playing ? t("podcast.nowPlaying") : t("podcast.paused")}
-                  </p>
-                </div>
+                {playbackStarted && (
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="h-2 w-2 rounded-full animate-pulse"
+                      style={{ background: playing ? S.primary : S.muted }} />
+                    <p className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>
+                      {playing ? t("podcast.nowPlaying") : t("podcast.paused")}
+                    </p>
+                  </div>
+                )}
                 <h2 className="text-xl font-semibold mt-1" style={{ color: S.text }}>{selectedPack.title}</h2>
                 <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("podcast.betaVoiceMeta")}</p>
                 {scriptTruncated && <PartialAnswer />}
@@ -519,7 +540,13 @@ export default function PodcastPage() {
                 </div>
 
                 <div className="mt-5 flex items-center gap-3">
-                  {!playing ? (
+                  {/* ⏸ is a claim that there is something to pause. Between the
+                      queue and the browser's `start` event there isn't — that
+                      gap is up to 1.2 seconds while the voice list loads, and
+                      on a device with no working engine it never closes. ▶ is
+                      the honest control there: pressing it starts the recap
+                      rather than pausing a silence. */}
+                  {!playbackStarted || !playing ? (
                     <button onClick={playScript}
                       className="rounded-full h-14 w-14 flex items-center justify-center text-2xl transition hover:scale-105"
                       style={{ background: S.primary, color: S.primaryDark }} aria-label={t("podcast.play")}><span aria-hidden>▶</span></button>
