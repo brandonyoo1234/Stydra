@@ -252,23 +252,33 @@ export function extractPptx(buf: Buffer): string {
   const out: string[] = [];
   slides.forEach((name, i) => {
     const text = xmlToText(zip.get(name)!().toString("utf8"), "a:p");
-    if (!text) return;
-    // Slide numbers give the model (and the student) structure to hang the
-    // generated cards on.
-    out.push(`Slide ${i + 1}\n${text}`);
 
     // Speaker notes are often where the actual explanation lives — so which
     // slide they belong to is read from the slide's own relationships rather
     // than guessed from the file number. See `notesPartFor`.
     const notesName = notesPartFor(zip, name);
     const notes = notesName ? zip.get(notesName) : undefined;
-    if (notes) {
-      const notesText = xmlToText(notes().toString("utf8"), "a:p")
-        // Strip the slide-number placeholder PowerPoint drops into notes.
-        .replace(/^\s*\d+\s*$/gm, "")
-        .trim();
-      if (notesText) out.push(`Notes: ${notesText}`);
-    }
+    const notesText = notes
+      ? xmlToText(notes().toString("utf8"), "a:p")
+          // Strip the slide-number placeholder PowerPoint drops into notes.
+          .replace(/^\s*\d+\s*$/gm, "")
+          .trim()
+      : "";
+
+    // Read both before deciding to drop the slide. A slide can be a diagram, a
+    // photograph, a chart pasted from a paper — nothing on it that renders as
+    // text — while the lecturer's whole account of it sits underneath in the
+    // notes. Skipping the slide for having no body took those words out of the
+    // upload too, and nothing downstream can tell the difference between a deck
+    // whose author said nothing about a slide and one whose explanation was
+    // dropped on the way in: the cards simply come back without it, and the
+    // student revises from a deck missing the part that was explained to them.
+    if (!text && !notesText) return;
+
+    // Slide numbers give the model (and the student) structure to hang the
+    // generated cards on.
+    out.push(text ? `Slide ${i + 1}\n${text}` : `Slide ${i + 1}`);
+    if (notesText) out.push(`Notes: ${notesText}`);
   });
 
   return out.join("\n\n").trim();
