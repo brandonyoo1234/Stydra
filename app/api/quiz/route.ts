@@ -13,8 +13,7 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
-import { proseText } from "@/lib/model-json";
-import { coerceQuizQuestions } from "@/lib/quiz-shape";
+import { readQuizAnswer } from "@/lib/quiz-answer";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -74,9 +73,9 @@ The "correct" field is the 0-based index of the correct option in the options ar
   const userMessage = `Write exactly 10 multiple-choice questions covering the breadth of this material on "${title}". Test understanding, not just memorization.\n\nSOURCE FLASHCARDS:\n${flashcards}`;
 
   // Wrapped from the model call down, because everything below this point runs
-  // after the quiz has been counted. The inner try covers a model that answered
-  // with something other than JSON; this one covers the read that has to happen
-  // before there is anything to parse. See tests/escaped-throw.test.ts.
+  // after the quiz has been counted: this covers the read that has to happen
+  // before there is anything to parse. The parse itself is `readQuizAnswer`,
+  // which never throws. See tests/escaped-throw.test.ts.
   try {
     const response = await anthropicFetch("quiz", {
       method: "POST",
@@ -101,35 +100,30 @@ The "correct" field is the 0-based index of the correct option in the options ar
       return aiUpstreamFailure("quiz", response);
     }
 
-    const data = await response.json();
-    // Every text block, not `content[0]` — see `proseText`. The questions arrive
-    // as one JSON wrapper, so this is the same reading for the case that happens
-    // and a working one for the case where a block precedes it.
-    const text = proseText(data);
-    if (!text) {
+    const answer = readQuizAnswer(await response.json());
+
+    // Every ending that hands over no quiz hands the attempt back: it was
+    // counted against a cap the student can hit before the model was called,
+    // and nothing generated is nothing charged. (It was once a 200 with
+    // `{ questions: [] }`, which the quiz screen shows as "couldn't generate"
+    // — accurate, and billed.)
+    if (!answer.ok) {
       await refundRateLimit(user.id, "quiz");
-      return aiEmptyResponse("quiz");
-    }
-
-    try {
-      const clean = text.replace(/```json|```/g, "").trim();
-      const questions = coerceQuizQuestions(JSON.parse(clean).questions);
-
-      // Was: a 200 with `{ questions: [] }`, which the quiz screen shows as
-      // "couldn't generate" — accurate, but the attempt had already been
-      // counted against a cap the student can hit. Nothing generated, nothing
-      // charged.
-      if (questions.length === 0) {
-        await refundRateLimit(user.id, "quiz");
-        return aiEmptyResponse("quiz");
+      // The ceiling gets its own sentence because it is the only one the
+      // student can do anything about, and because `ai_empty`'s advice — try
+      // again, it usually works on a second go — is the one thing that cannot
+      // work here: the same deck is cut in the same place every time.
+      if (answer.reason === "truncated") {
+        console.error("[quiz] answer hit max_tokens before it closed");
+        return NextResponse.json(
+          { error: "The quiz was cut off before it finished.", code: "answer_truncated" },
+          { status: 502 }
+        );
       }
-
-      return NextResponse.json({ questions });
-    } catch {
-      // The model answered with something that isn't JSON at all.
-      await refundRateLimit(user.id, "quiz");
       return aiEmptyResponse("quiz");
     }
+
+    return NextResponse.json({ questions: answer.questions });
   } catch (err) {
     console.error("[quiz]", err);
     await refundRateLimit(user.id, "quiz");
