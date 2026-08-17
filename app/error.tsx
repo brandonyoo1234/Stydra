@@ -102,6 +102,12 @@ export default function Error({
       <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: "var(--text)" }}>
         {t("errors.title")}
       </h1>
+      {/* One sentence, and everything it may claim is bounded by what stood
+          this boundary up: a render threw. Nothing here inspected a row or
+          waited on a write, so `errors.body` reports on neither — it used to
+          say "your packs and progress are saved — nothing was lost", which a
+          student read straight after a session whose ratings had failed to
+          save. tests/crash-claim.test.ts. */}
       <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
         {t("errors.body")}
       </p>

@@ -592,7 +592,7 @@ const de: Dictionary = {
 
   errors: {
     title: "Etwas ist schiefgelaufen.",
-    body: "Bei Stydra ist ein unerwarteter Fehler aufgetreten. Deine Pakete und dein Fortschritt sind auf dem Server gespeichert — es ist nichts verloren gegangen.",
+    body: "Bei Stydra ist ein unerwarteter Fehler aufgetreten. Was fertig gespeichert wurde, liegt weiterhin auf dem Server.",
     retry: "Erneut versuchen",
     myPacks: "Meine Pakete",
     reference: "Referenz",

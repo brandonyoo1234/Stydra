@@ -25,9 +25,15 @@ import { useEffect, useSyncExternalStore } from "react";
  * The five strings, verbatim from every dictionary.
  *
  * This is the screen a student sees when the app has broken hardest, and the
- * sentence that matters on it is the one saying their work is safe. It was
- * English to everyone, on a page every locale but one cannot read — including
- * Sinhala, which is most of who reads it.
+ * sentence that matters on it is the one about their work. It was English to
+ * everyone, on a page every locale but one cannot read — including Sinhala,
+ * which is most of who reads it.
+ *
+ * What that sentence is allowed to say is fixed by what put this screen up:
+ * something threw. Nothing here read a row or watched a write settle, so `body`
+ * carries only the conditional — work that finished saving is still on the
+ * server — and never that nothing was lost. tests/crash-claim.test.ts holds
+ * that line for this copy as well as for the dictionary it is copied from.
  *
  * The keys are `errors.title`, `errors.body`, `errors.retry`,
  * `errors.reference` and `common.backHome`. tests/global-error.test.ts fails if
@@ -37,70 +43,70 @@ import { useEffect, useSyncExternalStore } from "react";
 const TEXT = {
   en: {
     title: "Something went wrong.",
-    body: "Stydra hit an unexpected error. Your packs and progress are saved on the server — nothing was lost.",
+    body: "Stydra hit an unexpected error. Work that finished saving is still on the server.",
     retry: "Try again",
     reference: "Reference",
     home: "Back to home",
   },
   es: {
     title: "Algo salió mal.",
-    body: "Stydra encontró un error inesperado. Tus paquetes y tu progreso están guardados en el servidor: no se ha perdido nada.",
+    body: "Stydra encontró un error inesperado. El trabajo que terminó de guardarse sigue en el servidor.",
     retry: "Reintentar",
     reference: "Referencia",
     home: "Volver al inicio",
   },
   fr: {
     title: "Une erreur est survenue.",
-    body: "Stydra a rencontré une erreur inattendue. Tes paquets et ta progression sont enregistrés sur le serveur — rien n'a été perdu.",
+    body: "Stydra a rencontré une erreur inattendue. Ce qui a fini d'être enregistré est toujours sur le serveur.",
     retry: "Réessayer",
     reference: "Référence",
     home: "Retour à l'accueil",
   },
   pt: {
     title: "Algo deu errado.",
-    body: "O Stydra encontrou um erro inesperado. Os teus pacotes e o teu progresso estão guardados no servidor — nada foi perdido.",
+    body: "O Stydra encontrou um erro inesperado. O que terminou de ser guardado continua no servidor.",
     retry: "Tentar de novo",
     reference: "Referência",
     home: "Voltar ao início",
   },
   de: {
     title: "Etwas ist schiefgelaufen.",
-    body: "Bei Stydra ist ein unerwarteter Fehler aufgetreten. Deine Pakete und dein Fortschritt sind auf dem Server gespeichert — es ist nichts verloren gegangen.",
+    body: "Bei Stydra ist ein unerwarteter Fehler aufgetreten. Was fertig gespeichert wurde, liegt weiterhin auf dem Server.",
     retry: "Erneut versuchen",
     reference: "Referenz",
     home: "Zurück zur Startseite",
   },
   hi: {
     title: "कुछ गलत हो गया।",
-    body: "Stydra में एक अप्रत्याशित त्रुटि आई। आपके पैक और आपकी प्रगति सर्वर पर सुरक्षित हैं — कुछ भी नहीं खोया।",
+    body: "Stydra में एक अप्रत्याशित त्रुटि आई। जो सहेजा जा चुका था, वह सर्वर पर मौजूद है।",
     retry: "फिर से कोशिश करें",
     reference: "संदर्भ",
     home: "होम पर वापस",
   },
   zh: {
     title: "出了点问题。",
-    body: "Stydra 遇到了意外错误。你的学习包和进度已保存在服务器上，没有任何内容丢失。",
+    body: "Stydra 遇到了意外错误。已经保存完成的内容仍在服务器上。",
     retry: "重试",
     reference: "参考编号",
     home: "返回首页",
   },
   ja: {
     title: "問題が発生しました。",
-    body: "Stydra で予期しないエラーが発生しました。パックと進捗はサーバーに保存されているので、失われたものはありません。",
+    body: "Stydra で予期しないエラーが発生しました。保存が完了した内容はサーバーに残っています。",
     retry: "再試行",
     reference: "参照番号",
     home: "ホームへ戻る",
   },
   ko: {
     title: "문제가 발생했습니다.",
-    body: "Stydra에서 예기치 않은 오류가 발생했습니다. 학습 팩과 진행 상황은 서버에 저장되어 있으니 손실된 내용은 없습니다.",
+    body: "Stydra에서 예기치 않은 오류가 발생했습니다. 저장이 완료된 내용은 서버에 그대로 있습니다.",
     retry: "다시 시도",
     reference: "참조 번호",
     home: "홈으로 돌아가기",
   },
   si: {
     title: "යම් දෙයක් වැරදී ගියා.",
-    body: "Stydra හි අනපේක්ෂිත දෝෂයක් ඇති විය. ඔබේ පැක් සහ ප්‍රගතිය සේවාදායකයේ සුරැකී ඇත — කිසිවක් නැති වී නැත.",
+    body: "Stydra හි අනපේක්ෂිත දෝෂයක් ඇති විය. සුරැකීම සම්පූර්ණ වූ දේ තවමත් සේවාදායකයේ ඇත.",
     retry: "නැවත උත්සාහ කරන්න",
     reference: "යොමුව",
     home: "මුල් පිටුවට",

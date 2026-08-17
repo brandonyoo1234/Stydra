@@ -706,7 +706,16 @@ const en = {
 
   errors: {
     title: "Something went wrong.",
-    body: "Stydra hit an unexpected error. Your packs and progress are saved on the server — nothing was lost.",
+    // Read by app/error.tsx and copied verbatim into app/global-error.tsx, so
+    // this is the sentence a student gets when a render threw. All that trigger
+    // knows is that something threw: it inspected no write, so it may not
+    // report on one. It used to promise "your packs and progress are saved —
+    // nothing was lost" over a session whose card ratings had just failed to
+    // save, which is the one moment that promise is both loudest and wrong.
+    // The conditional is the whole claim, word for word as app/offline/page.tsx
+    // already puts it — the other generic failure surface, which knows exactly
+    // as little. See tests/crash-claim.test.ts.
+    body: "Stydra hit an unexpected error. Work that finished saving is still on the server.",
     retry: "Try again",
     myPacks: "My packs",
     reference: "Reference",
