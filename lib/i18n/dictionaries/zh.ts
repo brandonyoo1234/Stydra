@@ -25,6 +25,7 @@ const zh: Dictionary = {
     heatmapDayStudied: "{date}—已学习",
     heatmapUnknown: "无法加载你的学习记录。请刷新后重试。",
     usedThisMonth: "本月 {used}/{quota}",
+    opensNewTab: "（在新标签页中打开）",
     loading: "加载中…",
     save: "保存",
     saving: "保存中…",

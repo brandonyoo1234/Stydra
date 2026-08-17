@@ -71,6 +71,10 @@ const en = {
     heatmapUnknown: "We couldn’t load your study activity. Refresh to try again.",
     // components/UsageMeter, on /upload, /solve and /podcast.
     usedThisMonth: "{used}/{quota} this month",
+    // components/NewTabLink — read after the label of any link that opens
+    // beside the app instead of navigating it. Every billing and checkout link
+    // is one, and none of their labels said so.
+    opensNewTab: "(opens in a new tab)",
   },
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {

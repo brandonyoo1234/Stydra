@@ -20,6 +20,7 @@ import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { readProfile } from "@/lib/profile";
 import { isPlan, planRank } from "@/lib/plan";
@@ -668,12 +669,11 @@ export default function SignedInHome({
                     checkout branch and was sold a plan it may already outrank.
                     `planRank` of an unread plan is -1, so null still buys. */}
                 {badge === "Max" && planRank(plan) > planRank("free") ? (
-                  <a href={managePlanUrl(portalUrl)}
-                    target="_blank" rel="noopener noreferrer"
+                  <NewTabLink href={managePlanUrl(portalUrl)}
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                     {t("home.switchToMaxProrated")} <ArrowRight aria-hidden size={11} weight="bold" />
-                  </a>
+                  </NewTabLink>
                 ) : (
                   <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail}
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
@@ -711,9 +711,9 @@ export default function SignedInHome({
         {plan === "pro" && (
           <p className="text-xs" style={{ color: S.muted }}>
             {t("home.onProPrefix")}{" "}
-            <a href={managePlanUrl(portalUrl)} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: S.accent }}>
+            <NewTabLink href={managePlanUrl(portalUrl)} className="underline" style={{ color: S.accent }}>
               {t("home.onProLink")}
-            </a>{" "}
+            </NewTabLink>{" "}
             {t("home.onProSuffix")}
           </p>
         )}

@@ -28,6 +28,7 @@ const hi: Dictionary = {
     heatmapDayStudied: "{date} — पढ़ा",
     heatmapUnknown: "आपकी अध्ययन गतिविधि लोड नहीं हो सकी। फिर से कोशिश करने के लिए रिफ्रेश करें।",
     usedThisMonth: "इस माह {used}/{quota}",
+    opensNewTab: "(नए टैब में खुलता है)",
     loading: "लोड हो रहा है…",
     save: "सहेजें",
     saving: "सहेजा जा रहा है…",

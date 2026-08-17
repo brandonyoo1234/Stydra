@@ -2,6 +2,7 @@
 
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { NewTabLink } from "@/components/NewTabLink";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 
@@ -41,15 +42,13 @@ export function UpgradePrompt({
   if (kind === "plan") {
     return (
       <div className="mt-3 flex items-center gap-2 flex-wrap">
-        <a
+        <NewTabLink
           href={managePlanUrl(portalUrl)}
-          target="_blank"
-          rel="noopener noreferrer"
           className="rounded-full px-4 py-2 text-xs"
           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
         >
           {t("upload.switchToMax")}
-        </a>
+        </NewTabLink>
         <span className="text-xs" style={{ color: S.muted }}>
           {t("upload.switchToMaxHint")}
         </span>

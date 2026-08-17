@@ -6,6 +6,7 @@ import { checkoutUrl, type PaidPlan } from "@/lib/checkout";
 import { useSingleFlight } from "@/lib/single-flight";
 import { markUpgradeStarted } from "@/lib/plan-refresh";
 import { hereNow, signInHref } from "@/lib/safe-path";
+import { NewTabLink } from "@/components/NewTabLink";
 
 /**
  * The only way to send someone to Lemon Squeezy.
@@ -81,15 +82,13 @@ export function CheckoutLink({
 
   if (userId) {
     return (
-      <a
+      <NewTabLink
         href={checkoutUrl(plan, userId, email)}
-        target="_blank"
-        rel="noopener noreferrer"
         className={className}
         style={style}
       >
         {children}
-      </a>
+      </NewTabLink>
     );
   }
 

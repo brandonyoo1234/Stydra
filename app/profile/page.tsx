@@ -13,6 +13,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { managePlanUrl } from "@/lib/checkout";
 import { isPlan, planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n";
@@ -633,18 +634,17 @@ export default function ProfilePage() {
                         </CheckoutLink>
                       </>
                     ) : (
-                      <a href={managePlanUrl(portalUrl)}
-                        target="_blank" rel="noopener noreferrer"
+                      <NewTabLink href={managePlanUrl(portalUrl)}
                         className="rounded-full px-5 py-2.5 text-sm transition"
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                         {t("profile.switchMax")}
-                      </a>
+                      </NewTabLink>
                     )}
                   </div>
                 </div>
                 <p className="text-xs mt-4" style={{ color: S.muted }}>
-                  <a href={managePlanUrl(portalUrl)} target="_blank" rel="noopener noreferrer"
-                    className="underline" style={{ color: S.muted }}>{t("profile.manageSub")}</a>
+                  <NewTabLink href={managePlanUrl(portalUrl)}
+                    className="underline" style={{ color: S.muted }}>{t("profile.manageSub")}</NewTabLink>
                 </p>
               </div>
             )}

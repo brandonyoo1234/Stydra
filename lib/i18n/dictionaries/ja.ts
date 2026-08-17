@@ -25,6 +25,7 @@ const ja: Dictionary = {
     heatmapDayStudied: "{date}— 学習済み",
     heatmapUnknown: "学習の記録を読み込めませんでした。再読み込みしてもう一度お試しください。",
     usedThisMonth: "今月 {used}/{quota}",
+    opensNewTab: "（新しいタブで開きます）",
     loading: "読み込み中…",
     save: "保存",
     saving: "保存中…",
