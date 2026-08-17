@@ -86,19 +86,33 @@ export type AvatarUpload =
  * The key stays `<uid>.<ext>` because that's the shape `isAvatarKey` sweeps for
  * when an account goes; a file that doesn't match that prefix survives the
  * deletion of the person in it, in a public bucket.
+ *
+ * The order of the checks is the answer, not an accident. What the file *is*
+ * comes first, because both of the other sentences call it a picture — "That
+ * picture is over 5MB", "Couldn't upload that picture" — and neither can be
+ * said honestly about a PDF. Size used to be asked first, so a 6 MB HEIC
+ * straight off an iPhone (the format is not on the allowlist, and `accept` is a
+ * picker filter that drag-and-drop ignores) was told to be smaller; the student
+ * who cropped it to 3 MB and came back was then told it had never been a
+ * picture we could use. Two trips for one refusal, and the first trip's advice
+ * could not have worked at any size.
+ *
+ * `overUploadLimit` in lib/upload-limits.ts orders its two rules on the same
+ * reasoning: answer the refusal whose advice can actually be acted on.
  */
 export function checkAvatar(file: { type: string; size: number }, userId: string): AvatarCheck {
   if (!userId) return { ok: false, problem: "empty" };
-  // A zero-byte file uploads fine and renders as a broken image, which reads as
-  // our bug rather than as the empty file it is.
-  if (file.size <= 0) return { ok: false, problem: "empty" };
-  if (file.size > MAX_AVATAR_BYTES) return { ok: false, problem: "size" };
 
   // `file.type` is the browser's own sniff of the bytes, not part of the name.
   // Some browsers append parameters, e.g. `image/jpeg; charset=binary`.
   const mime = file.type.split(";")[0].trim().toLowerCase();
   const ext = AVATAR_TYPES[mime];
   if (!ext) return { ok: false, problem: "type" };
+
+  // A zero-byte file uploads fine and renders as a broken image, which reads as
+  // our bug rather than as the empty file it is.
+  if (file.size <= 0) return { ok: false, problem: "empty" };
+  if (file.size > MAX_AVATAR_BYTES) return { ok: false, problem: "size" };
 
   return { ok: true, path: `${userId}.${ext}`, contentType: mime };
 }
