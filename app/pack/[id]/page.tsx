@@ -218,6 +218,12 @@ function StudyMode({
   // card under it and no question the student has just answered.
   const allDone = deck.left === 0;
 
+  // The rating the student just pressed is inside the block this summary
+  // replaces, so focus fell to <body> at the end of every session. `rated`
+  // starts empty, so `allDone` is false on the first render of any deck with a
+  // card in it and this can only fire on the rating that finishes it.
+  const doneRef = useFocusOnArrival<HTMLHeadingElement>(allDone);
+
   useEffect(() => {
     // The shortcuts belong to the card, and on the summary there isn't one.
     // Left listening, Space turned an invisible card over and a digit then
@@ -278,7 +284,7 @@ function StudyMode({
           /* ── Session complete summary ───────────────────────────── */
           <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
             <div className="text-5xl mb-3" aria-hidden>🎉</div>
-            <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.sessionComplete")}</h2>
+            <h2 ref={doneRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.sessionComplete")}</h2>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.reviewedAll", { total })}</p>
             <div className="mt-6 grid grid-cols-3 gap-3">
               <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
@@ -417,6 +423,10 @@ function RecallMode({
   const [tally, setTally] = useState({ correct: 0, partial: 0, incorrect: 0 });
   const [done, setDone] = useState(false);
 
+  // Same as the study summary below: Next on the last card is inside the block
+  // the summary replaces. `done` starts false, so this only fires on the press.
+  const doneRef = useFocusOnArrival<HTMLHeadingElement>(done);
+
   const total = flashcards.length;
   const card = flashcards[current];
   // Answers with no verdict on them. `record` is the only thing that fills the
@@ -541,7 +551,7 @@ function RecallMode({
           /* ── Recall summary ── */
           <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
             <div className="text-5xl mb-3" aria-hidden>🧠</div>
-            <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.recallComplete")}</h2>
+            <h2 ref={doneRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.recallComplete")}</h2>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.recalledFromMemory", { correct: tally.correct, total })}</p>
             <div className="mt-6 grid grid-cols-3 gap-3">
               <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
