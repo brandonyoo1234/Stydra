@@ -97,9 +97,13 @@ test("pressing anyway quotes the count too", () => {
   // The press is still reachable — the button is not disabled — so the sentence
   // it produces has to be the specific one, not the vague one it replaced.
   const page = withoutComments(src("app/try/page.tsx"));
+  // The count, not the wrapper. The sentence now travels inside a notice that
+  // also records what it is a verdict on — see tests/verdict-on-the-notes.test.ts
+  // — so what has to hold here is that the number is still taken from the
+  // trimmed box against the shared minimum.
   assert.match(
     page,
-    /setError\(t\("growth\.try\.needMore", \{ count: TRY_MIN_CHARS - notes\.trim\(\)\.length \}\)\)/,
+    /setError\(\{[\s\S]{0,400}?t\("growth\.try\.needMore", \{ count: TRY_MIN_CHARS - notes\.trim\(\)\.length \}\)/,
   );
   assert.doesNotMatch(page, /growth\.try\.tooShort/, "the page still answers a press without the number");
 });
