@@ -38,6 +38,14 @@ export type DeepDiveAnswer =
     };
 
 /**
+ * The opening of the envelope this route asks for, wherever it sits in the reply.
+ *
+ * Matched against the reply rather than anchored to its start, because the shape
+ * is the same whether the model led with it or led with "Sure — here you go:".
+ */
+const ENVELOPE = /\{\s*"(title|content)"\s*:/;
+
+/**
  * @param fallbackTitle used when the model wrote an article but no title for it.
  */
 export function readDeepDive(data: unknown, fallbackTitle: string): DeepDiveAnswer {
@@ -48,9 +56,18 @@ export function readDeepDive(data: unknown, fallbackTitle: string): DeepDiveAnsw
   if (!text) return { ok: false, reason: "empty" };
 
   const clean = text.replace(/```json|```/g, "").trim();
+  // The wrapper is cut out by its braces rather than parsed where it sits. A
+  // model told to return "ONLY the article in this exact JSON format" writes a
+  // sentence in front of it often enough that lib/grade-answer.ts already does
+  // this to the same model — and here the whole reply failing to parse was not a
+  // retry, it was the prose ending below handing the envelope's own source back
+  // as the article. `end > start` because a closing brace ahead of the opening
+  // one bounds nothing.
+  const start = clean.indexOf("{");
+  const end = clean.lastIndexOf("}");
   let parsed: Record<string, unknown> | null = null;
   try {
-    parsed = objectFields(JSON.parse(clean));
+    parsed = objectFields(JSON.parse(start !== -1 && end > start ? clean.slice(start, end + 1) : clean));
   } catch {
     // Not JSON — one of the three endings below.
   }
@@ -71,7 +88,24 @@ export function readDeepDive(data: unknown, fallbackTitle: string): DeepDiveAnsw
 
   // Still shaped like the wrapper we asked for, so it is a broken wrapper rather
   // than an article. Handing the source on is what this function exists to stop.
-  if (clean.startsWith("{")) return { ok: false, reason: "unreadable" };
+  //
+  // Three ways of being that shape, because the reply is no longer assumed to be
+  // the wrapper and nothing else. `parsed` is an envelope that opened and closed
+  // and held no article — an empty one, or one whose `content` was a field we
+  // can't render. The brace at position zero is the reply that opened a wrapper
+  // it never closed. And `ENVELOPE` is the same wrapper sitting behind an
+  // introductory sentence, which is where the bug lived: one line of greeting
+  // moved the brace off position zero, the only check there was looked only
+  // there, and a broken envelope came back as prose — so the article the student
+  // paid a month's count for was saved, permanently, as
+  // `Sure — here's your deep dive:\n{"title":"The empty set is not…`.
+  //
+  // The keys named are the two this route's own prompt asks for, so they are the
+  // same two words whichever of the ten languages the article is written in —
+  // and naming them is what lets a real article about `{1, 2, 3}` through.
+  if (parsed !== null || clean.startsWith("{") || ENVELOPE.test(clean)) {
+    return { ok: false, reason: "unreadable" };
+  }
 
   // The model wrote the piece but not the envelope. `text` passed the check at
   // the top, so it's a real string; it keeps its fences, because stripping them
