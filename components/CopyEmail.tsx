@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { copyText, type CopyState } from "@/lib/clipboard";
+import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 
 const EMAIL = "brandonyoo3147@gmail.com";
 
@@ -83,10 +83,10 @@ export function CopyEmail({ className, style }: { className?: string; style?: Re
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
   async function handleCopy() {
-    const ok = await copyText(EMAIL);
-    setState(ok ? "ok" : "failed");
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setState("idle"), 2000);
+    // Through `reportCopy` rather than a timeout written out here, which is the
+    // same window every other copy button in the app shows — see
+    // lib/clipboard.ts for what an unowned countdown does to a second press.
+    reportCopy(timer, setState, (await copyText(EMAIL)) ? "ok" : "failed");
   }
 
   return (

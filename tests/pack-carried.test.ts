@@ -214,7 +214,7 @@ test("the promise is not made when the browser refused to keep it", () => {
 
 test("the visitor whose pack can't be carried is given a way to take it", () => {
   const branch = blockedBranches();
-  const copy = /async function (\w+)\(\)[\s\S]{0,200}setCopied\(\(await copyText\(/.exec(DEMO);
+  const copy = /async function (\w+)\(\)[\s\S]{0,300}setCopied,\s*\(await copyText\(/.exec(DEMO);
   assert.ok(copy, "the demo has no copy button that reports whether it worked");
   assert.match(
     branch, new RegExp(`\\b${copy[1]}\\(\\)`),

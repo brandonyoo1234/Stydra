@@ -155,6 +155,12 @@ test("every branch that changes the invite link resets the copy button", () => {
   // touches an existing link means the URL on screen is no longer the one on
   // the clipboard — a new token, or none. Whichever branch it happens in has to
   // stop claiming the two match.
+  //
+  // Matched on the state and the value rather than on one spelling of the call:
+  // the withdrawal goes through `reportCopy` now, so that it cancels the
+  // countdown the last press left running instead of leaving it to fire over
+  // the next one. See lib/clipboard.ts.
+  const withdrawn = /setInviteCopied[^;]{0,40}"idle"/;
   const wrong: string[] = [];
   let branches = 0;
   for (const name of ["generateInviteLink", "revokeInviteLink"]) {
@@ -162,7 +168,7 @@ test("every branch that changes the invite link resets the copy button", () => {
     for (const m of fn.matchAll(/setInviteLink\(/g)) {
       branches++;
       const branch = enclosingBlock(fn, m.index);
-      if (!branch.includes('setInviteCopied("idle")')) {
+      if (!withdrawn.test(branch)) {
         wrong.push(`${name}: a branch swaps the link on screen and leaves "Copied!" standing over it`);
       }
     }
@@ -185,7 +191,7 @@ test("the rotate that succeeded is the one that kills the copied token", () => {
   assert.match(fn, /replaceInvite\(supabase/, "New link no longer goes through the replace that revokes first");
   assert.match(ok, /setInviteLink\(\{[\s\S]{0,80}?url: `\$\{window\.location\.origin\}\/invite\/\$\{result\.token\}`/,
     "the success branch no longer puts the new token on screen");
-  assert.match(ok, /setInviteCopied\("idle"\)/,
+  assert.match(ok, /setInviteCopied[^;]{0,40}"idle"/,
     'the new token replaces the old one under a button still reading "Copied!"');
 });
 
@@ -194,9 +200,18 @@ test("the copy state has one way back to idle and it is short", () => {
   // two seconds no matter what. That is what caps the false claim above at two
   // seconds — and it is also why the reset in the rotate branch cannot be left
   // to the timeout, because two seconds is long enough to paste and send.
+  //
+  // The countdown itself lives in `reportCopy` rather than here, so that the
+  // press that raised a report is the press that withdraws it — a timeout
+  // written out beside the setter fires over whatever a later press had said.
+  // tests/copy-report-window.test.ts owns that rule; what this needs from it is
+  // only that the bound exists and is still two seconds.
   const fn = body("copyInviteLink");
-  assert.match(fn, /setInviteCopied\(\(await copyText\(inviteLink\.url\)\) \? "ok" : "failed"\)/,
+  assert.match(fn, /reportCopy\([\s\S]{0,80}?setInviteCopied,\s*\(await copyText\(inviteLink\.url\)\) \? "ok" : "failed"\)/,
     "the copy button no longer reports what actually happened");
-  assert.match(fn, /setTimeout\(\(\) => setInviteCopied\("idle"\), 2000\)/,
-    "the copy state is no longer bounded, so a stale Copied! now lasts until the page reloads");
+  assert.match(
+    withoutComments(src("lib/clipboard.ts")),
+    /COPY_REPORT_MS = 2000/,
+    "the copy state is no longer bounded, so a stale Copied! now lasts until the page reloads",
+  );
 });
