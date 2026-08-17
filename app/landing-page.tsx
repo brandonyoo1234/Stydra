@@ -135,7 +135,16 @@ function AppPreview() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="rounded-2xl relative overflow-hidden" style={{ background: S.surface, border: `1px solid ${S.border}`, height: "380px" }}>
+    {/* The same window chrome that tells a sighted visitor this is a screenshot
+        — three grey dots and a title bar — says nothing to anyone who is
+        listening, and what is inside it is an imaginary student's pack: notes
+        they never pasted, four cards about the French Revolution, and finally
+        "Pack saved — quiz & review schedule ready" to a reader who has no
+        account and nothing saved. It is a drawing, so it is hidden; the hero's
+        own sentences beside it are the ones making the claims, and they stay
+        read. Every string under `landing.preview` is inside here, which is what
+        tests/preview-is-a-picture.test.ts checks. */}
+    <div aria-hidden className="rounded-2xl relative overflow-hidden" style={{ background: S.surface, border: `1px solid ${S.border}`, height: "380px" }}>
       {/* Window chrome */}
       <div className="flex items-center gap-3 px-5 py-3.5" style={{ borderBottom: `1px solid ${S.border}` }}>
         <div className="flex gap-1.5">
@@ -700,8 +709,13 @@ export default function Home() {
                     {t("landing.toolkit.reviewDesc")}
                   </p>
                 </div>
-                {/* mini mock */}
-                <div className="rounded-xl p-4 w-full sm:w-56 shrink-0" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                {/* mini mock — the third drawing of the app on this page, and
+                    the same invented queue the scroll story's stage shows: due
+                    today, 8, 5, 3, review sixteen cards. The tile's heading and
+                    paragraph above are what tell a reader what daily review is;
+                    this is the illustration of it, so it is hidden like the
+                    other two. */}
+                <div aria-hidden className="rounded-xl p-4 w-full sm:w-56 shrink-0" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                   <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("landing.toolkit.dueToday")}</p>
                   {/* Pack names, not labels — but a reader still reads them, so
                       they come from the dictionary like everything else on this
