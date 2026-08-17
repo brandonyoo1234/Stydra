@@ -13,6 +13,7 @@ import { incrementReviewedToday } from "@/lib/daily";
 import { dueCards, isStudyable, ratedCards, studyableCards, unseenCards } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { clearStudyPlan, readStudyPlan, saveStudyPlan } from "@/lib/study-plan-store";
+import { isPlanDayHeading } from "@/lib/study-plan-text";
 import { dayKey, localDateKey } from "@/lib/dates";
 import { isReadFailure, isSessionOutage } from "@/lib/supabase-errors";
 import { S } from "@/lib/theme-tokens";
@@ -681,12 +682,17 @@ function RecallMode({
   );
 }
 
-/* ── Study plan text renderer ──────────────────────────────────── */
+/* ── Study plan text renderer ──────────────────────────────────────
+    The plan is model prose, written in whichever of the ten languages
+    the student reads — /api/study-plan sends `languageInstruction` with
+    the format it asks for. So which lines are day headings is a
+    question about structure, not about the word "day", and
+    lib/study-plan-text.ts answers it there rather than here. */
 function StudyPlanText({ plan }: { plan: string }) {
   return (
     <div className="space-y-2">
       {plan.split("\n").filter(Boolean).map((line, i) => {
-        const isDay = /^day\s*\d/i.test(line.trim());
+        const isDay = isPlanDayHeading(line);
         if (isDay) {
           return (
             <div key={i} className="rounded-xl px-4 py-2.5" style={{ background: "color-mix(in srgb, var(--primary) 10%, var(--bg))", border: `1px solid ${S.border}` }}>
