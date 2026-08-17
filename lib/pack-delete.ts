@@ -96,9 +96,11 @@ export async function deletePack(
  * truncated list means the 1001st pack's children are never cleaned up and
  * nobody ever finds out.
  *
- * @returns `ok` false when a page failed, in which case `ids` is a prefix. The
- *   caller cleans up what it got and logs the rest; refusing to clean anything
- *   because the list might be short helps nobody.
+ * @returns `ok` false when a page failed, in which case `ids` is a prefix. An
+ *   account deletion must refuse before its first mutation in that case: once
+ *   the account and its pack rows are gone, there is no second attempt that can
+ *   discover the unread packs' children. The prefix remains useful to callers
+ *   that can retry or report how far their read got.
  */
 export async function readOwnedPackIds(
   db: SupabaseClient,
