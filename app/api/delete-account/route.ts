@@ -23,6 +23,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Account deletion is not configured.", code: "server_error" }, { status: 500 });
   }
 
+  // This inventory is a prerequisite, not one more best-effort cleanup. The
+  // pack rows themselves are deleted by user_id below, but their children also
+  // include classmates' memberships and progress, which can only be reached by
+  // the pack ids read here. If that read stops short, carrying on deletes the
+  // account and the last way to retry while leaving the unread packs' rows
+  // behind — after the screen promised to delete everything. Refuse before the
+  // first mutation so the student can retry a deletion that has removed
+  // nothing yet.
+  const owned = await readOwnedPackIds(admin, uid);
+  if (!owned.ok) {
+    console.error(
+      `[delete-account] couldn't list every pack owned by ${uid}; deletion has not started`,
+    );
+    return NextResponse.json(
+      { error: "Could not delete account. Please try again.", code: "delete_failed" },
+      { status: 500 },
+    );
+  }
+
   // The uploaded avatar has to go before the profile row does — the row is the
   // only record of which file is theirs. It's in a PUBLIC bucket, so leaving it
   // means a deleted account's photo stays fetchable at a URL derived from the
@@ -41,19 +60,6 @@ export async function POST(req: Request) {
   }
   if (sweep.removeError) {
     console.error(`[delete-account] avatar cleanup failed for ${uid}:`, sweep.removeError);
-  }
-
-  // Which packs are about to stop existing, read before anything deletes them.
-  // Rows hang off a pack that this account does not own a single one of: a
-  // classmate who accepted an invite has a membership row and card progress on
-  // this user's pack, and "delete where user_id is this account" reaches
-  // neither. Paged, because a select that quietly stops at 1000 rows would
-  // leave every pack after the thousandth uncleaned and say nothing.
-  const owned = await readOwnedPackIds(admin, uid);
-  if (!owned.ok) {
-    console.error(
-      `[delete-account] couldn't list every pack owned by ${uid}; cleaning up the ${owned.ids.length} found`,
-    );
   }
 
   // Best-effort data cleanup (service role bypasses RLS). Per-table errors
