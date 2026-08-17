@@ -9,6 +9,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { coerceQuizQuestion, coerceQuizQuestions } from "../lib/quiz-shape";
+import { src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const good = {
   question: "Where does the Calvin cycle happen?",
@@ -38,6 +40,116 @@ test("one unrenderable option kills the whole question", () => {
   assert.equal(
     coerceQuizQuestion({ ...good, options: ["Stroma", "", "Nucleus", "Ribosome"] }),
     null
+  );
+});
+
+/**
+ * An answer is scored by index but stated by its text.
+ *
+ * If two indexes draw the same text the student can press that answer, be told
+ * it was wrong, and then read the same sentence named as the correct one in the
+ * review — while the explanation request carries it as `chosenAnswer` and
+ * `correctAnswer` at once. These walk every pair rather than keeping a list of
+ * duplicate examples, because "adjacent options differ" is exactly the check
+ * that looks like the rule and isn't: it lets A and C through.
+ */
+const PAIRS = 6; // every unordered pair among four choices
+
+test("no answer choice may read the same as any other one", () => {
+  let pairs = 0;
+  for (let first = 0; first < good.options.length; first++) {
+    for (let second = first + 1; second < good.options.length; second++) {
+      const options = [...good.options];
+      options[second] = good.options[first];
+      assert.equal(
+        coerceQuizQuestion({ ...good, options }),
+        null,
+        `options ${first} and ${second} read alike`
+      );
+      pairs++;
+    }
+  }
+  assert.equal(pairs, PAIRS, "checked every pair among four choices");
+});
+
+test("whitespace does not make two identical buttons distinct", () => {
+  // Different raw strings, one visible label once `displayText` has trimmed
+  // them. The rule is about what the student can tell apart on screen, so it
+  // has to be applied to the rendered text, not to what the model sent.
+  let pairs = 0;
+  for (let first = 0; first < good.options.length; first++) {
+    for (let second = first + 1; second < good.options.length; second++) {
+      const options = [...good.options];
+      options[second] = `  ${good.options[first]}\n`;
+      assert.equal(
+        coerceQuizQuestion({ ...good, options }),
+        null,
+        `options ${first} and ${second} render alike`
+      );
+      pairs++;
+    }
+  }
+  assert.equal(pairs, PAIRS, "checked every pair after trimming");
+});
+
+test("different model values cannot become the same visible answer", () => {
+  // `displayText` deliberately renders finite numbers as well as strings, so
+  // distinct JSON values do not make distinct choices when both buttons end up
+  // saying "1859".
+  let pairs = 0;
+  for (let first = 0; first < good.options.length; first++) {
+    for (let second = first + 1; second < good.options.length; second++) {
+      const options: unknown[] = [...good.options];
+      options[first] = 1859;
+      options[second] = " 1859 ";
+      assert.equal(
+        coerceQuizQuestion({ ...good, options }),
+        null,
+        `options ${first} and ${second} across representations`
+      );
+      pairs++;
+    }
+  }
+  assert.equal(pairs, PAIRS, "checked every pair across representations");
+});
+
+test("four answers that differ are still four answers", () => {
+  // The guard drops questions, so it has to leave this one alone. Near-misses
+  // stay: differing only in case, or by one letter, is a difference the student
+  // can see on the button.
+  assert.deepEqual(
+    coerceQuizQuestion({ ...good, options: ["Stroma", "stroma", "Stromal", "Stromas"] })?.options,
+    ["Stroma", "stroma", "Stromal", "Stromas"]
+  );
+  assert.equal(
+    coerceQuizQuestions([{ ...good, options: ["a", "a", "c", "d"] }, good]).length,
+    1,
+    "a duplicated choice costs that question, not the quiz"
+  );
+});
+
+test("the quiz screen tells the two answers apart by their text and nothing else", () => {
+  // Why the rule above is a rule and not a nicety. Both places the quiz names
+  // an answer back to the student name it by the option's own text: the review
+  // card, and the body of the paid explanation request. Neither carries the
+  // index, so two options that read the same are two claims that read the same
+  // — "Your answer: Kepler" over a red ✗, "Correct: Kepler" underneath it, and
+  // an explanation bought to account for the difference between them.
+  const screen = withoutComments(src("app/quiz/[id]/page.tsx"));
+  assert.match(
+    screen,
+    /t\("quiz\.yourAnswer"[\s\S]{0,400}?q\.options\[userAnswer\]/,
+    "the review no longer prints the student's answer as option text"
+  );
+  assert.match(
+    screen,
+    /t\("quiz\.correctLabel"[\s\S]{0,400}?q\.options\[q\.correct\]/,
+    "the review no longer prints the right answer as option text"
+  );
+  assert.match(
+    screen,
+    /"\/api\/quiz-explain"[\s\S]{0,1200}?chosenAnswer: q\.options\[[\s\S]{0,60}?\][\s\S]{0,200}?correctAnswer: q\.options\[q\.correct\]/,
+    "the explanation request no longer sends both answers as option text"
   );
 });
 

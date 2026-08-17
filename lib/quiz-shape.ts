@@ -40,6 +40,24 @@ export function coerceQuizQuestion(value: unknown): QuizQuestion | null {
     if (!text) return null;
     options.push(text);
   }
+  // Four buttons are only four answers when their visible text tells them
+  // apart. With the same text at two indexes the student can press the one
+  // that isn't `correct` and be marked wrong, and the review then prints that
+  // identical sentence as both "Your answer" and "Correct" — and sends it as
+  // both `chosenAnswer` and `correctAnswer` to the paid explanation, which is
+  // asked why one answer is simultaneously the wrong one and the right one.
+  //
+  // Every pair, not just neighbouring ones: options A and C reading the same
+  // is the same unscoreable question as A and B reading the same. Compare the
+  // rendered text rather than `raw`, because what the student can tell apart
+  // is what `displayText` put on the button — `1859` and `" 1859 "` are two
+  // different JSON values and one visible answer. The model has not supplied
+  // a question this screen can score, so drop the whole question.
+  for (let i = 0; i < options.length; i++) {
+    for (let j = i + 1; j < options.length; j++) {
+      if (options[i] === options[j]) return null;
+    }
+  }
 
   // A model that writes the index as "2" has still told us which answer is
   // right; one that writes "the second one" has not.
