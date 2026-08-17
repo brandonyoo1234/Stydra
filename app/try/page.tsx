@@ -54,7 +54,13 @@ import {
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
-import { demoNotesHint, TRY_MIN_CHARS, PER_IP_PER_DAY } from "@/lib/demo-limits";
+import {
+  demoNotesHint,
+  noticeSurvivingEdit,
+  PER_IP_PER_DAY,
+  TRY_MIN_CHARS,
+  type DemoNotice,
+} from "@/lib/demo-limits";
 import { scrollBehavior } from "@/lib/reduced-motion";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
@@ -155,7 +161,20 @@ export default function TryPage() {
   const [accountId, setAccountId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [streaming, setStreaming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /**
+   * The sentence the last press left on screen, and what it is a verdict on.
+   *
+   * It used to be the sentence alone, and one of the two things it can say is a
+   * count taken of the textarea — "add 50 more characters" — which stops being
+   * true the moment the next character is typed. Nothing here dropped it: the
+   * two controls that replace the notes wholesale both cleared it, and typing,
+   * the way a visitor actually answers it, did not. So the alert kept quoting a
+   * number from a string that no longer existed, next to a live hint quoting the
+   * real one and a button that had already started accepting the press.
+   *
+   * See `noticeSurvivingEdit` in lib/demo-limits.ts for which half goes.
+   */
+  const [error, setError] = useState<DemoNotice | null>(null);
   // Whether the failure on screen is one an account would get past. Set from
   // the status rather than from a single code: a 400 is something the visitor
   // can fix by editing what they pasted, and pushing a signup button at
@@ -325,7 +344,11 @@ export default function TryPage() {
       // The number, not "a bit more". `growth.try.tooShort` still exists and is
       // still what /api/try's demo_too_short translates to — that path is for a
       // caller who didn't come through this page, and has no count to quote.
-      setError(t("growth.try.needMore", { count: TRY_MIN_CHARS - notes.trim().length }));
+      setError({
+        text: t("growth.try.needMore", { count: TRY_MIN_CHARS - notes.trim().length }),
+        // A count of what is in the box right now, and true of nothing else.
+        aboutNotes: true,
+      });
       // Clears too: this branch returns before the reset below, so a visitor
       // who hit an outage and then trimmed their notes would keep the signup
       // button underneath a message telling them to write more.
@@ -435,7 +458,13 @@ export default function TryPage() {
       // `reader.read()` with a native TypeError, and putting its text up left a
       // stranger reading the browser's own untranslated "network error" as the
       // last thing this product ever said to them.
-      setError(userMessage(err, t("growth.try.failed")));
+      // `ours` answers both questions at once, and it is the same answer to
+      // both: the one failure an account does not get the visitor past is the
+      // 400 about what they pasted, and that is also the only one an edit to
+      // what they pasted can make untrue. A cap, an outage or a dropped stream
+      // is neither — it survives the typing, and so does the signup button
+      // drawn inside the same alert.
+      setError({ text: userMessage(err, t("growth.try.failed")), aboutNotes: !ours });
       setOfferAccount(ours);
     } finally {
       // In a finally: a throw from inside the catch — `userMessage`, the
@@ -554,7 +583,16 @@ export default function TryPage() {
           <textarea
             id="try-notes"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => {
+              setNotes(e.target.value);
+              // The third way the notes are replaced, and the only one a
+              // visitor uses. "Use sample notes" and "Try other notes" both
+              // cleared what the last press said about the box; typing an
+              // answer to that very sentence left it on screen, quoting a count
+              // of text that had been gone for several words. Only the verdict
+              // on the notes goes — see `noticeSurvivingEdit`.
+              setError(noticeSurvivingEdit);
+            }}
             rows={9}
             disabled={streaming}
             aria-describedby={hint ? "try-notes-hint" : undefined}
@@ -603,7 +641,7 @@ export default function TryPage() {
               color: "#F87171",
             }}
           >
-            <p>{error}</p>
+            <p>{error.text}</p>
             {/*
               Withheld when a pack survived, because the panel under the cards
               is already making this offer with better words and the right

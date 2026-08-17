@@ -84,3 +84,50 @@ export function demoNotesHint(notes: string): DemoNotesHint {
   if (notes.length > TRY_MAX_CHARS) return { kind: "long", limit: TRY_MAX_CHARS };
   return null;
 }
+
+/**
+ * A sentence /try has already put on screen, and what it is a verdict on.
+ *
+ * Two facts in one value rather than two pieces of state, because the second is
+ * the only thing that decides how long the first may stay, and a boolean kept
+ * alongside a message is a boolean that stops matching it.
+ *
+ * `aboutNotes` is true for a message that judges the contents of the textarea —
+ * the press that came back "add 50 more characters", and the route's own 400s,
+ * which are the same verdict reached a round trip later. It is false for
+ * everything the visitor did not cause: both daily caps, an outage, a stream
+ * that stopped. That distinction already exists on the page under another name
+ * — a 400 is the one failure it does not answer with a signup button, because
+ * pushing an account at somebody who was told to write more is noise — so this
+ * is the same question asked for a second purpose, not a new one.
+ */
+export type DemoNotice = { text: string; aboutNotes: boolean };
+
+/**
+ * What is left of a notice once the notes it was raised over have been edited.
+ *
+ * `demoNotesHint` above is this rule in its live form: it re-reads the box on
+ * every keystroke, so it can never describe text that is no longer there. The
+ * message a *press* leaves behind had no such thing. "Add 50 more characters"
+ * is a count taken of one particular string, and it sat in a red alert for as
+ * long as the visitor kept typing — so a stranger who pasted a paragraph in
+ * answer to it read, at the same moment and on the same screen, a live hint
+ * quoting one number, a red alert quoting a different one, and a button that
+ * had gone from refusing the press to accepting it. On the one page in this
+ * product that a stranger reaches before they trust it.
+ *
+ * The rule is about what the sentence is *about*, not about which sentence it
+ * is: a verdict on the notes is only ever true of the notes it was passed on.
+ * Everything else survives, and has to — the daily cap is not something an edit
+ * can fix, and the account offer that converts this funnel is drawn inside that
+ * same alert. Clearing the box's message by clearing the box's message is how
+ * "you've used all 3 free demo packs for today" and the one signup button under
+ * it disappear on a keystroke.
+ *
+ * Written here rather than inline in the handler so the rule is a thing that
+ * can be exercised, and so the two halves of it — what goes, what stays — are
+ * one decision made in one place.
+ */
+export function noticeSurvivingEdit(shown: DemoNotice | null): DemoNotice | null {
+  return shown?.aboutNotes ? null : shown;
+}
