@@ -27,6 +27,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { useSingleFlight } from "@/lib/single-flight";
 import { type KeyedMsg, type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
+import { isSubmitEnter } from "@/lib/keyboard";
 
 export default function ProfilePage() {
   const { t, locale } = useI18n();
@@ -424,7 +425,7 @@ export default function ProfilePage() {
                     enterKeyHint="done"
                     {...soleFieldError(usernameMsg, "profile-username", "profile-username-msg")}
                     onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
-                    onKeyDown={(e) => { if (e.key === "Enter") void saveUsername(); }}
+                    onKeyDown={(e) => { if (isSubmitEnter(e)) void saveUsername(); }}
                     aria-label={t("profile.usernamePlaceholder")}
                     placeholder={t("profile.usernamePlaceholder")}
                     className="rounded-full px-4 py-2 text-sm outline-none"

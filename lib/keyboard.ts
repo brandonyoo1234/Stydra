@@ -40,6 +40,55 @@ export function isShortcutBlocked(e: KeyboardEvent): boolean {
 }
 
 /**
+ * Whether this Enter is the student's Enter, or the input method's.
+ *
+ * Eight fields in this app submit on Enter — the tutor box on every route,
+ * both username fields, the email field, friend search, the YouTube URL — and
+ * every one of them asked `e.key === "Enter"` and acted. On a Latin keyboard
+ * that is the same question. On an input method it is not.
+ *
+ * Typing Japanese, Chinese or Korean — three of the ten locales this app ships
+ * in, and the only way to type those languages — means typing a reading,
+ * seeing a list of candidate characters, and pressing Enter to choose one.
+ * That Enter belongs to the candidate list. It still arrives as a keydown with
+ * `key === "Enter"`, so the tutor sent a half-composed question, /onboarding
+ * saved a username that was still a romanisation, and /settings tried to
+ * change an email address to whatever was on screen mid-word. The student did
+ * not press a key meaning "send". They pressed a key meaning "yes, that
+ * character", and there was no way to type a sentence in their own language
+ * without submitting it a syllable at a time.
+ *
+ * `isShortcutBlocked` above has known this since it was written — it refuses
+ * every keystroke while `isComposing` is true, and app/loading-wrapper.tsx
+ * makes the same argument for Escape in its own words. The question had two
+ * spellings and the third, the one every text field needed, was missing.
+ *
+ * Two signals, because one is not enough:
+ *
+ * `isComposing` is the real answer, and it is not on React's synthetic
+ * keyboard event — `@types/react` does not declare it — which is a large part
+ * of why none of the eight call sites had it. `e.isComposing` simply does not
+ * compile there; the native event React wraps is where it lives. This takes
+ * both shapes so a caller never has to know which one it is holding.
+ *
+ * `keyCode` 229 is the legacy "the IME is handling this key" code, deprecated
+ * everywhere and still the only thing that catches Safari: it fires
+ * `compositionend` *before* the keydown that caused it, so `isComposing` is
+ * already false on the very Enter that closed the candidate list. That keydown
+ * still reports 229. A key a student actually pressed never does.
+ */
+export function isSubmitEnter(e: {
+  key: string;
+  keyCode?: number;
+  isComposing?: boolean;
+  nativeEvent?: { isComposing?: boolean };
+}): boolean {
+  if (e.key !== "Enter") return false;
+  if (e.isComposing ?? e.nativeEvent?.isComposing ?? false) return false;
+  return e.keyCode !== 229;
+}
+
+/**
  * Which rating the 1/2/3 shortcut asks for, or null for any other key.
  *
  * Read off `e.code` — the physical key — and not `e.key`, which is the

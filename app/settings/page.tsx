@@ -27,6 +27,7 @@ import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { buildAccountExport } from "@/lib/account-export";
 import { downloadFile, exportFilename } from "@/lib/export";
 import { NOT_A_SENTENCE, SHOUTED } from "@/lib/field-keyboard";
+import { isSubmitEnter } from "@/lib/keyboard";
 import { forgetAccount } from "@/lib/store-sweep";
 
 
@@ -614,7 +615,7 @@ export default function SettingsPage() {
                 enterKeyHint="done"
                 {...soleFieldError(usernameMsg, "settings-username", "settings-username-msg")}
                 onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
-                onKeyDown={(e) => { if (e.key === "Enter") void updateUsername(); }}
+                onKeyDown={(e) => { if (isSubmitEnter(e)) void updateUsername(); }}
                 className="flex-1 py-2.5 pr-3 text-sm bg-transparent outline-none"
                 style={{ color: S.text }} />
             </div>
@@ -649,7 +650,7 @@ export default function SettingsPage() {
               enterKeyHint="done"
               {...soleFieldError(emailMsg, "settings-email", "settings-email-msg")}
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
-              onKeyDown={(e) => { if (e.key === "Enter") void updateEmail(); }}
+              onKeyDown={(e) => { if (isSubmitEnter(e)) void updateEmail(); }}
               className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
             <button onClick={() => void updateEmail()} disabled={savingEmail || newEmail === email}

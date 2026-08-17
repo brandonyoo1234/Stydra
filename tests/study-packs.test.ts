@@ -306,9 +306,17 @@ test("the numbers that are a claim about what a student made stay owned-only", (
   // And the dashboard's library grid, which carries a Delete button per card —
   // a member has no business being offered one on somebody else's pack.
   const dash = withoutComments(src("app/dashboard/page.tsx"));
+  // Named on its own line rather than filtered inside the setter, because the
+  // header's "{count} total" is counted from the same list — see
+  // tests/library-total-counted.test.ts. Both halves are still held: the split
+  // is that filter, and the grid is drawn from the split and nothing else.
   assert.match(
-    dash, /setPacks\(coerceStoredPacks\(packsRes\.rows\.filter\(\(r\) => !packsRes\.sharedIds\.has\(r\.id\)\)\)\)/,
+    dash, /const owned = packsRes\.rows\.filter\(\(r\) => !packsRes\.sharedIds\.has\(r\.id\)\);/,
     "the dashboard's owned library is no longer owned-only",
+  );
+  assert.match(
+    dash, /setPacks\(coerceStoredPacks\(owned\)\)/,
+    "the dashboard's library grid is drawn from something other than the owned split",
   );
 });
 

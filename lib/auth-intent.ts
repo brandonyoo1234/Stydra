@@ -48,6 +48,42 @@ export function otherIntent(intent: AuthIntent): AuthIntent {
 }
 
 /**
+ * Which password the one password box on this page is asking for.
+ *
+ * `autocomplete` is not styling. It is the field's own statement, to the
+ * browser and to the student's password manager, about which password it
+ * wants — and /auth said `current-password` on both of its jobs. On the signup
+ * half that statement is false, and a manager acts on it: `new-password` is
+ * the token that turns on generating one and offering to save it,
+ * `current-password` is the token that turns that off and offers what is
+ * already stored instead. So a student creating an account on a shared or
+ * family laptop, or a second account of their own, was handed a saved Stydra
+ * password, passed `MIN_PASSWORD` with it, and ended up owning an account
+ * whose password they never saw — locked out of it everywhere the fill
+ * doesn't reach. Signup with an unconfirmed address then lands on "check your
+ * email" rather than signed in, and a box the page called `current-password`,
+ * prefilled with what the manager already held, is the weakest shape there is
+ * for a browser's save-password heuristic, so nothing was offered to save
+ * either. Every other password box in the app already states its purpose:
+ * /reset-password sets, /settings authenticates with one box and sets with
+ * two. This was the only one whose purpose isn't a constant.
+ *
+ * It follows `intent` because `intent` is what the rest of the page already
+ * reads to decide which job it is doing — the heading, which of the pair of
+ * buttons is filled, and which one Enter belongs to. Pinning the token either
+ * way is the page stating something it has a better answer for.
+ *
+ * A hint, not a mode, here as above. A visitor who arrives unmarked and
+ * presses "Sign up" still gets `current-password` and still isn't offered a
+ * generated one — this doesn't fix that, it moves the false claim from every
+ * signup to only the signups that arrive without the mark, which is the same
+ * tradeoff `authIntent` states and for the same reason.
+ */
+export function passwordPurpose(intent: AuthIntent): "new-password" | "current-password" {
+  return intent === "signup" ? "new-password" : "current-password";
+}
+
+/**
  * Where a "log in" link points.
  *
  * The mark is absent on purpose — unmarked /auth has always meant log in. It

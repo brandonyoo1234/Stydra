@@ -15,6 +15,7 @@ import { eitherSide, readFriendships } from "@/lib/friendship";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { planFriendRequest } from "@/lib/friend-request";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
+import { isSubmitEnter } from "@/lib/keyboard";
 
 
 
@@ -523,7 +524,7 @@ export default function FriendsPage() {
                     {...NOT_A_SENTENCE}
                     enterKeyHint="search"
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") void searchUsers(); }}
+                    onKeyDown={(e) => { if (isSubmitEnter(e)) void searchUsers(); }}
                     aria-label={t("friends.searchPlaceholder")}
                     placeholder={t("friends.searchPlaceholder")}
                     className="flex-1 rounded-full px-4 py-2.5 text-sm outline-none"

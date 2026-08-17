@@ -16,6 +16,25 @@ export const NEW_CARDS_PER_SESSION = 20;
 /** A pack row as any screen reads it. `flashcards` is jsonb and unvalidated. */
 export type QueuePack = { id: number; title: string; flashcards?: unknown };
 
+/**
+ * Whether there is anything to ask about this card — the app's one answer, and
+ * the line every screen that offers a card to be studied stands on.
+ *
+ * `coerceStoredCards` fills a side the student cleared with `""` and keeps the
+ * slot, because `card_progress` rows address a card by index and closing the
+ * gap would re-point a whole history by one. So a half-card is a real thing a
+ * deck can hold, and every list in this module already dropped it — the daily
+ * review, the due list, the weak spots and the unseen count each wrote the
+ * check out again, four copies of one rule and none of them named. The fifth
+ * place that needed it never got one; see the pack screen's card grid.
+ *
+ * Named and exported so a screen can ask the same question the schedule
+ * answers, rather than a similar one.
+ */
+export function isStudyable(card: { question: string; answer: string }): boolean {
+  return !!card.question && !!card.answer;
+}
+
 /** A `card_progress` row. Only the columns the queue actually decides on. */
 export type QueueProgress = {
   pack_id: number;
@@ -146,7 +165,7 @@ function cardsForRows(
   for (const row of oneRowPerCard(rows)) {
     const pack = byId.get(row.pack_id);
     const card = pack?.cards[row.card_index];
-    if (!pack || !card || !card.question || !card.answer) continue;
+    if (!pack || !card || !isStudyable(card)) continue;
     let cards = out.get(row.pack_id);
     if (!cards) {
       cards = [];
@@ -278,7 +297,7 @@ export function scheduledToday(
 export function studyableCards(pack: QueuePack): { question: string; answer: string; cardIndex: number }[] {
   const out: { question: string; answer: string; cardIndex: number }[] = [];
   coerceStoredCards(pack.flashcards).forEach((card, cardIndex) => {
-    if (!card.question || !card.answer) return;
+    if (!isStudyable(card)) return;
     out.push({ question: card.question, answer: card.answer, cardIndex });
   });
   return out;
@@ -309,7 +328,7 @@ export function unseenCards(
   const studied = new Set(progress.map((row) => row.card_index));
   const out: QueuedCard[] = [];
   coerceStoredCards(pack.flashcards).forEach((card, cardIndex) => {
-    if (studied.has(cardIndex) || !card.question || !card.answer) return;
+    if (studied.has(cardIndex) || !isStudyable(card)) return;
     out.push({
       packId: pack.id,
       packTitle: pack.title,
@@ -386,7 +405,7 @@ export function buildReviewQueue(
   for (const [packId, pack] of byId) {
     pack.cards.forEach((card, cardIndex) => {
       if (seen.has(`${packId}:${cardIndex}`)) return;
-      if (!card.question || !card.answer) return;
+      if (!isStudyable(card)) return;
       fresh.push({
         packId,
         packTitle: pack.title,

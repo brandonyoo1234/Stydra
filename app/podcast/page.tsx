@@ -234,11 +234,31 @@ export default function PodcastPage() {
   const generateScript = useSingleFlight(runGenerateScript);
 
   async function runGenerateScript(pack: Pack) {
+    // Read again rather than trusting the count taken when the page loaded.
+    // Recaps spent on another device, or in the tab next to this one, happened
+    // outside what this page knows — and this screen refuses on its own before
+    // it asks anyone, so a stale count is a refusal made up out of an old
+    // number. The meter above goes on saying "3 of 7" while the sentence under
+    // it says the month is gone, and both are on the same screen.
+    //
+    // A count that can't be answered is not a month with nothing used: it goes
+    // to the server, which meters this route with the service role and has the
+    // last word. See lib/usage-month.ts.
+    let used = podcastsUsed;
+    if (userId) {
+      const { used: fresh, error: usageError } = await countThisMonth(supabase, userId, "podcast");
+      if (usageError) {
+        console.error("[podcast] couldn't count this month's recaps:", usageError);
+      } else {
+        used = fresh;
+        setPodcastsUsed(fresh);
+      }
+    }
     // The screen's own copy of the refusal the server would give, so the
     // student isn't charged a round trip to be told no. Same key and same
     // number as `quota_podcast` resolves to, so both routes to this sentence
     // read the same.
-    if (spent) {
+    if (used !== null && used >= RECAP_QUOTA) {
       setError(t("errors.quotaPodcast", { quota: RECAP_QUOTA }));
       return;
     }

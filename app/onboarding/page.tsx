@@ -13,6 +13,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
+import { isSubmitEnter } from "@/lib/keyboard";
 
 
 function Onboarding() {
@@ -354,7 +355,7 @@ function Onboarding() {
               value={username}
               onChange={(e) => { setUsername(e.target.value.toLowerCase()); setError(null); }}
               {...soleFieldError(error, "onboarding-username", "onboarding-username-msg")}
-              onKeyDown={(e) => { if (e.key === "Enter") void saveUsername(); }}
+              onKeyDown={(e) => { if (isSubmitEnter(e)) void saveUsername(); }}
               placeholder={t("onboarding.usernamePlaceholder")}
               maxLength={USERNAME_MAX}
               className="flex-1 py-3 pr-4 text-sm bg-transparent outline-none"

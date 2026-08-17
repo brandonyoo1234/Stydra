@@ -47,21 +47,27 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "deepdive");
   if (limited) return limited;
 
-  const response = await anthropicFetch("deepdive", {
-    method: "POST",
-    signal: req.signal,
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      max_tokens: outputTokens(2000, language),
-      messages: [
-        {
-          role: "user",
-          content: `You are a brilliant teacher — think Richard Feynman crossed with the best YouTube explainer. You make hard ideas feel obvious.
+  // Wrapped from the model call to the last line, because everything below
+  // this point runs after the article has been counted against the month. A
+  // throw here — the provider's body is not the JSON its content type claims,
+  // mid-incident — leaves the platform to answer 500 and the count spent on
+  // nothing. See tests/escaped-throw.test.ts.
+  try {
+    const response = await anthropicFetch("deepdive", {
+      method: "POST",
+      signal: req.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        max_tokens: outputTokens(2000, language),
+        messages: [
+          {
+            role: "user",
+            content: `You are a brilliant teacher — think Richard Feynman crossed with the best YouTube explainer. You make hard ideas feel obvious.
 
 Write a deep-dive article about "${title}" covering these topics: ${topics}.
 
@@ -79,38 +85,46 @@ Return ONLY the article in this exact JSON format, nothing else:
   "title": "An engaging title for the article",
   "content": "The full article text with paragraphs separated by \\n\\n"
 }${langNote ? `\n\n${langNote}` : ""}`,
-        },
-      ],
-    }),
-  }, AI_DEADLINE_MS);
+          },
+        ],
+      }),
+    }, AI_DEADLINE_MS);
 
-  // The fallback below only rescues a bad parse. Without this the route reads
-  // content[0].text off an error body and throws before reaching it.
-  if (!response.ok) {
-    await refundRateLimit(user.id, "deepdive");
-    return aiUpstreamFailure("deepdive", response);
-  }
-
-  // Whatever comes out of here is what the client saves to the `deepdives`
-  // table and renders from then on, so every way of not having an article is
-  // answered rather than forwarded. See lib/deepdive-answer.ts.
-  const answer = readDeepDive(await response.json(), `Deep dive: ${title}`);
-  if (!answer.ok) {
-    // Nothing to keep in any of the three cases — half an article isn't one —
-    // so the month's count goes back before anything else.
-    await refundRateLimit(user.id, "deepdive");
-    if (answer.reason === "truncated") {
-      console.error("[deepdive] the article hit max_tokens before it closed");
-      return NextResponse.json(
-        { error: "The article was cut off before it finished.", code: "answer_truncated" },
-        { status: 502 },
-      );
+    // The fallback below only rescues a bad parse. Without this the route reads
+    // content[0].text off an error body and throws before reaching it.
+    if (!response.ok) {
+      await refundRateLimit(user.id, "deepdive");
+      return aiUpstreamFailure("deepdive", response);
     }
-    if (answer.reason === "unreadable") {
-      console.error("[deepdive] nothing readable came out of the JSON the model wrote");
-    }
-    return aiEmptyResponse("deepdive");
-  }
 
-  return NextResponse.json({ title: answer.title, content: answer.content });
+    // Whatever comes out of here is what the client saves to the `deepdives`
+    // table and renders from then on, so every way of not having an article is
+    // answered rather than forwarded. See lib/deepdive-answer.ts.
+    const answer = readDeepDive(await response.json(), `Deep dive: ${title}`);
+    if (!answer.ok) {
+      // Nothing to keep in any of the three cases — half an article isn't one —
+      // so the month's count goes back before anything else.
+      await refundRateLimit(user.id, "deepdive");
+      if (answer.reason === "truncated") {
+        console.error("[deepdive] the article hit max_tokens before it closed");
+        return NextResponse.json(
+          { error: "The article was cut off before it finished.", code: "answer_truncated" },
+          { status: 502 },
+        );
+      }
+      if (answer.reason === "unreadable") {
+        console.error("[deepdive] nothing readable came out of the JSON the model wrote");
+      }
+      return aiEmptyResponse("deepdive");
+    }
+
+    return NextResponse.json({ title: answer.title, content: answer.content });
+  } catch (err) {
+    console.error("[deepdive]", err);
+    await refundRateLimit(user.id, "deepdive");
+    return NextResponse.json(
+      { error: "Server error", code: "server_error" },
+      { status: 500 }
+    );
+  }
 }

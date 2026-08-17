@@ -507,7 +507,12 @@ test("the pill over the pack list counts the pack list", () => {
     "flashcardsCount = pack.flashcards.length",
     "milestoneTitle = days",
     "studiedOn = studiedDates.size",
-    "totalPacks = packs.length",
+    // Not `packs.length`, which is the size of the array the screen is holding
+    // — zero before the read, zero after a failed one, and a prefix after one
+    // that stopped short. `packTotal` is `null` until the library has actually
+    // been counted, and the header draws nothing while it is.
+    // See tests/library-total-counted.test.ts.
+    "totalPacks = packTotal",
     "weakSpotsCta = weakCount",
   ]);
 });

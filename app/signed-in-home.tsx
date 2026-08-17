@@ -113,7 +113,21 @@ export default function SignedInHome({
    */
   const [packsCount, setPacksCount] = useState<number | null>(null);
   const [totalCards, setTotalCards] = useState<number | null>(null);
-  const [lastPack, setLastPack] = useState<{ id: number; title: string; cards: number } | null>(null);
+  /**
+   * The pack at the top of the library, which is the one made most recently —
+   * `readStudyPacks` sorts by `created_at` and nothing else here re-sorts it.
+   *
+   * Named for what it is, because the card over it used to be labelled
+   * "Continue studying". Nothing in this schema records when a student last
+   * opened a pack: `packs` carries `created_at` and no other date, and
+   * `card_progress` carries `next_review` and no timestamp of the rating that
+   * set it. So "continue" was a claim about the student's own history built out
+   * of a creation date — a pack generated at 2am and never opened once was
+   * presented as the thing they were in the middle of, above the title of a
+   * pack they would not recognise. The honest sentence over a list sorted by
+   * `created_at` is the one that says so.
+   */
+  const [newestPack, setNewestPack] = useState<{ id: number; title: string; cards: number } | null>(null);
   // See the dashboard's copy of this: `null` is "we could not read it", and
   // an empty set is "you have not studied", and only one of them is a thing to
   // tell a returning student.
@@ -130,7 +144,7 @@ export default function SignedInHome({
       /* eslint-disable react-hooks/set-state-in-effect -- dev-only preview seed, stripped from prod builds */
       setUsername("Brandon"); setPlan("pro");
       setStreak(12); setDueCount(16); setReviewedToday(4); setPacksCount(8); setTotalCards(214);
-      setLastPack({ id: 1, title: "Organic Chemistry — Ch. 4 Substitution", cards: 25 });
+      setNewestPack({ id: 1, title: "Organic Chemistry — Ch. 4 Substitution", cards: 25 });
       const ds = new Set<string>();
       for (let i = 0; i < 84; i++) {
         if (i < 3 || (i * 7) % 10 < 6) { const d = new Date(); d.setDate(d.getDate() - i); ds.add(localDateKey(d)); }
@@ -155,8 +169,8 @@ export default function SignedInHome({
           // the review button is everything they study.
           //
           // Paged for the same reason as ever: packs owned, cards owned, the
-          // last pack and the number on the review button are all derived from
-          // this one list, and past 1000 rows it arrives short in silence.
+          // newest pack and the number on the review button are all derived
+          // from this one list, and past 1000 rows it arrives short in silence.
           readStudyPacks(supabase, userId),
           // Paged: PostgREST caps a select at 1000 rows silently, and cards due
           // is the number on the button people come back for. Truncated, it reads
@@ -203,7 +217,10 @@ export default function SignedInHome({
         const packs = packsRes.rows.filter((p) => !packsRes.sharedIds.has(p.id));
         setPacksCount(libraryWhole ? packs.length : null);
         setTotalCards(libraryWhole ? packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0) : null);
-        if (packs[0]) setLastPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });
+        // `rows` is newest-first by `created_at`, so this is the newest pack
+        // the student made — not the one they last had open, which nothing
+        // here can know. See the state declaration.
+        if (packs[0]) setNewestPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });
 
         // The same builder the review screen runs, so the number on this button
         // is the length of the session it opens. Counting only rows with a due
@@ -450,9 +467,10 @@ export default function SignedInHome({
           </div>
         </div>
 
-        {/* Continue studying */}
-        {lastPack && (
-          <Link href={`/pack/${lastPack.id}`}
+        {/* The newest pack in the library — see `newestPack` above for why the
+            label names creation order rather than promising a resumed session. */}
+        {newestPack && (
+          <Link href={`/pack/${newestPack.id}`}
             className="group flex items-center gap-4 rounded-2xl p-4 sm:p-5 transition-colors"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}
             onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
@@ -462,11 +480,11 @@ export default function SignedInHome({
               <Books aria-hidden size={20} weight="duotone" color="var(--primary)" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("home.continueStudying")}</p>
-              <p className="text-sm sm:text-base font-semibold truncate" style={{ color: S.text }}>{lastPack.title}</p>
+              <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("home.newestPack")}</p>
+              <p className="text-sm sm:text-base font-semibold truncate" style={{ color: S.text }}>{newestPack.title}</p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
-              <span className="hidden sm:block text-xs" style={{ color: S.muted }}>{t("home.cardsLabel", { count: lastPack.cards })}</span>
+              <span className="hidden sm:block text-xs" style={{ color: S.muted }}>{t("home.cardsLabel", { count: newestPack.cards })}</span>
               <ArrowRight aria-hidden size={16} color="var(--primary)" className="transition-transform group-hover:translate-x-0.5" />
             </div>
           </Link>

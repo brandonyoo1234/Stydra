@@ -23,6 +23,8 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { needsSession } from "@/lib/protected-routes";
 import { signInHref } from "@/lib/safe-path";
 import { isSessionOutage } from "@/lib/supabase-errors";
+import { scrollBehavior } from "@/lib/reduced-motion";
+import { isSubmitEnter } from "@/lib/keyboard";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
@@ -544,7 +546,7 @@ function useScrollAnchor(dep: unknown, active: boolean) {
   useEffect(() => {
     const el = ref.current;
     if (!active || !el || el.getClientRects().length === 0) return;
-    el.scrollIntoView({ behavior: "smooth" });
+    el.scrollIntoView({ behavior: scrollBehavior() });
   }, [dep, active]);
   return ref;
 }
@@ -724,7 +726,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                   mid-sentence. */}
               <input type="text" value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+                onKeyDown={(e) => isSubmitEnter(e) && sendMessage()}
                 enterKeyHint="send"
                 aria-label={t("tutor.askAnything")}
                 placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
@@ -930,7 +932,7 @@ function MobileAISheet({ tutor, open, onClose }: {
           <div className="flex gap-2">
             <input ref={inputRef} type="text" value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+              onKeyDown={(e) => isSubmitEnter(e) && sendMessage()}
               enterKeyHint="send"
               aria-label={t("tutor.askAnything")}
               placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
