@@ -289,14 +289,18 @@ export default function SolvePage() {
       //
       // A courtesy that saves nothing but a wrong number, not the enforcement:
       // enforceSolveQuota in lib/rate-limit.ts has the service role and the last
-      // word. A count that can't be answered leaves the meter alone rather than
-      // guessing, and an unknown plan or an unlimited one comes back as a null
-      // allowance and draws nothing — see lib/usage-month.ts.
+      // word. A count that can't be answered takes the old meter away rather
+      // than leaving a guess on screen, and an unknown plan or an unlimited one
+      // comes back as a null allowance and draws nothing — see
+      // lib/usage-month.ts.
       if (userId) {
         const { allowance, error: usageError } =
           await readAllowance(supabase, userId, "solve", PLAN_SOLVE_QUOTA);
+        // The refresh owns the meter even when its answer is null. Leaving the
+        // earlier count in place lets a server refusal say the quota is spent
+        // on the same screen whose meter says there are solves left.
+        setUsage(allowance);
         if (usageError) console.error("[solve] couldn't count this month's solves:", usageError);
-        else setUsage(allowance);
       }
       // The upload budget, not the model's: the body is a photo of a problem
       // carried as base64, so the slow half of this request is the student's
