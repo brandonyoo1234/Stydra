@@ -7,9 +7,9 @@ import { readProfile, saveProfile } from "@/lib/profile";
 import {
   DEFAULT_LOCALE,
   STORAGE_KEY,
+  adoptLocale,
   detectLocale,
   isLocale,
-  loadDictionary,
   localeFromSearch,
   pageLanguage,
   translate,
@@ -72,9 +72,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }
 
     (async () => {
-      await loadDictionary(chosen);
+      // `adoptLocale` rather than `loadDictionary`, here and at both sites
+      // below: a chunk that 404s resolves like one that arrived, so awaiting it
+      // and then using `chosen` is a page announcing a language it does not
+      // have the words for. What comes back is the language actually in
+      // memory — see localeToClaim in lib/i18n.
+      const got = await adoptLocale(chosen);
       if (cancelled) return;
-      setLocaleState(chosen);
+      setLocaleState(got);
       setReady(true);
 
       // Cross-device preference: profiles.language wins if it differs — but
@@ -93,9 +98,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           supabase, userData.user.id, "language");
         const remote = profile?.language;
         if (isLocale(remote) && remote !== chosen) {
-          await loadDictionary(remote);
+          const gotRemote = await adoptLocale(remote);
           if (cancelled) return;
-          setLocaleState(remote);
+          setLocaleState(gotRemote);
+          // The preference is stored whether or not its chunk arrived. What was
+          // saved on another device is still what this reader asked for, and
+          // the next load retries it; only the claim waits for the words.
           try {
             localStorage.setItem(STORAGE_KEY, remote);
           } catch {}
@@ -135,8 +143,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       // Awaiting the chunk keeps the switch atomic: the whole page changes
       // language at once instead of tearing through a partially-English frame.
-      await loadDictionary(l);
-      setLocaleState(l);
+      // And when the chunk never arrives, nothing changes at all — the picker
+      // falling back to English is the app saying so, which beats a page
+      // labelled Sinhala with not one Sinhala word on it. The pick is already
+      // stored above, so the next load tries again.
+      setLocaleState(await adoptLocale(l));
 
       // Persist to the profile in the background (best-effort).
       //
