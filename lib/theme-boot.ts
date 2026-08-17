@@ -90,3 +90,27 @@ export function preHydrationThemeScript(): string {
     "}catch(e){}",
   ].join("");
 }
+
+/**
+ * The theme a stored value names, or null when it names none.
+ *
+ * The provider reads the same key a moment after the script above does, and
+ * the two have to reach the same answer — a page painted by one reading and a
+ * picker labelled by the other is a screen disagreeing with itself.
+ *
+ * So this matches the whole name against the list of names, exactly as the
+ * script does, and for the same reason: `THEMES[stored]` answers for
+ * "constructor", "__proto__", "toString" and "valueOf", so a lookup would
+ * accept four strings that name no theme and hand one of them back as one.
+ * app/theme-provider.tsx did that lookup, and would then have put an attribute
+ * on the document that no stylesheet has a rule for, over a page the script
+ * had already got right.
+ *
+ * `null` is not the default theme. It means nobody has chosen, which is what
+ * the provider needs in order to leave the script's work alone — and, being a
+ * fact rather than a guess, it is enough to let the picker start speaking.
+ */
+export function storedTheme(raw: string | null): ThemeName | null {
+  const names = Object.keys(THEMES) as ThemeName[];
+  return names.find((name) => name === raw) ?? null;
+}

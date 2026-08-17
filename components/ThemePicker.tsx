@@ -7,11 +7,28 @@ import { useI18n } from "@/app/language-provider";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 
 export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, ready } = useTheme();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const current = THEMES[theme];
+
+  // The one place this control reads the theme out of React, and it is gated.
+  //
+  // Until `ready`, `theme` is DEFAULT_THEME — not the student's theme, the one
+  // the server had to pick, a saved theme being in localStorage where a server
+  // has never been. The *page* is not guessing over that window: the head
+  // script in lib/theme-boot puts the saved theme on `data-theme` before the
+  // first paint. So a student who chose Ocean opens a blue app, and this pill
+  // spent the whole of hydration — the first frame through however many
+  // seconds a phone takes to run the bundle, on every single page load — being
+  // a green dot with a leaf on it, named "Switch theme: Forest".
+  //
+  // `shown` is null while React is still guessing, and everything below that
+  // names, marks or ticks a theme comes from it: nothing named beats the wrong
+  // name. What does not wait is the colour, which is read from CSS off the
+  // attribute the script set — the one copy of the theme that was never wrong.
+  const shown = ready ? theme : null;
+  const current = shown ? THEMES[shown] : null;
 
   // Arrow keys, Home/End, Escape-back-to-the-trigger. Shared with
   // LanguageSelector, the sibling dropdown in the same nav, because the two
@@ -31,7 +48,9 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
         onKeyDown={onTriggerKeyDown}
         // Which theme is on, not just "Switch theme" — on mobile the trigger is
         // a coloured dot and an emoji, so the label is the only way to know.
-        aria-label={`${t("themes.switchAria")}: ${t(`themes.${theme}`)}`}
+        // Once there is a theme to name: a name is the half of this label that
+        // can be wrong, and "Switch theme" alone is still the whole control.
+        aria-label={shown ? `${t("themes.switchAria")}: ${t(`themes.${shown}`)}` : t("themes.switchAria")}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -42,12 +61,15 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
           color: "var(--accent)",
         }}
       >
+        {/* From CSS, not from THEMES: --primary hangs off the same data-theme
+            the head script settled before the first paint, so this dot is the
+            page's own colour from the first frame and never has to wait. */}
         <span
           className="h-3 w-3 rounded-full shrink-0 transition-all"
-          style={{ background: current.primary }}
+          style={{ background: "var(--primary)" }}
         />
         <span className="hidden sm:inline">{t("themes.label")}</span>
-        <span className="sm:hidden" aria-hidden>{current.emoji}</span>
+        {current && <span className="sm:hidden" aria-hidden>{current.emoji}</span>}
       </button>
 
       {/* Backdrop — mouse dismissal only; the keyboard is handled by the hook. */}
@@ -71,7 +93,7 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
           {/* `def` not `t` — the i18n `t` is in scope here and must not be shadowed. */}
           {(Object.entries(THEMES) as [ThemeName, (typeof THEMES)[ThemeName]][]).map(
             ([key, def]) => {
-              const active = theme === key;
+              const active = shown === key;
               return (
                 <button
                   key={key}

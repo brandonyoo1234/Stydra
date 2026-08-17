@@ -199,7 +199,11 @@ test("every trigger says which choice is already active", () => {
   // current language, the chosen pack are all invisible without this.
   const named: [file: string, currentValue: string][] = [
     ["components/LanguageSelector.tsx", "LOCALE_NAMES[locale]"],
-    ["components/ThemePicker.tsx", "t(`themes.${theme}`)"],
+    // `shown`, not `theme`: the theme the provider has actually been told the
+    // page is wearing. See tests/theme-claim.test.ts — before the mount read
+    // lands, `theme` is the server's default and naming it here put "Switch
+    // theme: Forest" on an ocean page.
+    ["components/ThemePicker.tsx", "t(`themes.${shown}`)"],
     ["app/voice-tutor/page.tsx", "selectedPack ? selectedPack.title"],
   ];
   for (const [file, value] of named) {
