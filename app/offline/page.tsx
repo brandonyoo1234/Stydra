@@ -1,10 +1,11 @@
-// Static fallback shown by the service worker when navigation fails offline.
+// Static fallback shown by the service worker when a navigation fetch rejects.
 // Deliberately English-only and deliberately a server component: locale
 // dictionaries load as separate chunks over the network, which is exactly what
 // isn't available here. Translating this page would show English anyway, minus
 // the guarantee that it renders at all.
-// No value as a search result either — it only renders when the network is down.
-export const metadata = { title: "Offline", robots: { index: false, follow: false } };
+// No value as a search result either — it only renders after a navigation
+// request fails before producing a response.
+export const metadata = { title: "Page unavailable", robots: { index: false, follow: false } };
 
 export default function OfflinePage() {
   return (
@@ -20,11 +21,11 @@ export default function OfflinePage() {
         📡
       </div>
       <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: "var(--text)" }}>
-        You&rsquo;re offline.
+        Stydra couldn&rsquo;t load this page.
       </h1>
       <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
-        Stydra needs a connection to load your packs. Check your internet and try again — your
-        progress is saved on the server, nothing is lost.
+        We couldn&rsquo;t reach Stydra. Check your connection and try again. Work that finished
+        saving is still on the server.
       </p>
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- hard reload is intended: the SW served this because navigation failed. */}
       <a
