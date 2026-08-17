@@ -779,15 +779,14 @@ Cover these, in order: ${topics}`;
   }, [packs, packsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
-   * Open a microphone, and say whether one opened.
+   * Ask the browser to open a microphone, and say whether it accepted the ask.
    *
-   * The answer is what `toggleSession` is missing without it. This gives up on
-   * a browser that cannot transcribe — Firefox, and the in-app browser a link
-   * from a chat app opens in — and used to give up silently, so the caller that
-   * had already turned the session on had nothing to read and turned it on
-   * anyway. What the student got was "End session" over a status line saying
-   * the browser can't listen: two claims on one screen, one of them about a
-   * session in which no recogniser was ever built and not a word was ever sent.
+   * The boolean only covers what is knowable before this returns: an unsupported
+   * browser or a synchronous refusal. `rec.start()` starts a permission flow;
+   * returning from it is not permission being granted. That is only known by
+   * `onstart`, and `onstart` is therefore the one place that may turn a manual
+   * session on. Otherwise a student who presses Deny gets "End session" above a
+   * microphone error for a session in which the microphone never opened.
    *
    * Callers that are already inside a session — the resume paths, the orb's
    * retry — have nothing to decide and ignore this; the status line this writes
@@ -810,6 +809,11 @@ Cover these, in order: ${topics}`;
 
     rec.onstart = () => {
       micLiveRef.current = true;
+      // A session is a microphone that opened, not a permission prompt that
+      // was shown. `start()` returns before the student answers that prompt;
+      // this event is the first thing in the flow that knows the answer.
+      activeRef.current = true;
+      setActive(true);
       // Not while the tutor is talking. This is now started during a reply so
       // the student can interrupt it, and a mic coming up is no longer the same
       // event as the screen switching to "listening" — relabelling the orb here
@@ -889,7 +893,15 @@ Cover these, in order: ${topics}`;
       setPhase("idle");
     };
 
-    try { rec.start(); } catch { /* already started */ }
+    try {
+      rec.start();
+    } catch {
+      // A fresh recogniser cannot already be running. A synchronous throw is a
+      // refusal to start, and must not be reported as a session that opened.
+      setStatusText(tRef.current("voiceTutor.micError"));
+      setPhase("idle");
+      return false;
+    }
     return true;
   }, [sendToAI, locale, stopReply]);
 
@@ -909,12 +921,10 @@ Cover these, in order: ${topics}`;
       setStatusText(tRef.current("voiceTutor.tapToStart"));
       setTranscript("");
     } else {
-      // A session is a microphone that opened, not a button that was pressed.
-      // The other order — claim first, ask second — is what put "End session"
-      // on a screen where nothing had started, and left the student's only way
-      // back in reading "Tap the orb to open the microphone again".
+      // This only says whether the browser accepted the request. `onstart`
+      // makes the claim after permission settles; until then the button keeps
+      // saying "Start talking", because there is still no session to end.
       if (!startListening()) return;
-      setActive(true);
     }
   }, [active, startListening]);
 
