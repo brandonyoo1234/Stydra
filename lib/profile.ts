@@ -1,4 +1,5 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { ReadFailure } from "@/lib/supabase-errors";
 import { updateOrInsert } from "@/lib/upsert";
 import { PLANS, planRank } from "@/lib/plan";
 import { chunkIds } from "@/lib/paged";
@@ -214,7 +215,7 @@ export async function saveProfile(
   client: SupabaseClient,
   userId: string,
   fields: Record<string, unknown>
-): Promise<{ error: PostgrestError | null; created: boolean }> {
+): Promise<{ error: ReadFailure | null; created: boolean }> {
   return updateOrInsert(client, "profiles", { user_id: userId }, fields);
 }
 
@@ -299,7 +300,7 @@ export async function saveProfileIfNewer(
   at: string,
   subscriptionId?: string | null
 ): Promise<{
-  error: PostgrestError | null;
+  error: ReadFailure | null;
   created: boolean;
   skipped: boolean;
   ungated: boolean;
@@ -327,7 +328,7 @@ export async function saveProfileIfNewer(
       { ...fields, [PLAN_UPDATED_AT]: at, [PLAN_SUBSCRIPTION_ID]: subscriptionId },
       [newer, owns]
     );
-    if (!linked.error || !NO_SUCH_COLUMN.has(linked.error.code)) {
+    if (!linked.error || !NO_SUCH_COLUMN.has(linked.error.code ?? "")) {
       return { ...linked, ungated: false, unlinked: false };
     }
     // The column isn't there. Nothing was written — a statement naming a column
@@ -342,7 +343,7 @@ export async function saveProfileIfNewer(
     { ...fields, [PLAN_UPDATED_AT]: at },
     [newer]
   );
-  if (!guarded.error || !NO_SUCH_COLUMN.has(guarded.error.code)) {
+  if (!guarded.error || !NO_SUCH_COLUMN.has(guarded.error.code ?? "")) {
     return { ...guarded, ungated: false, unlinked };
   }
 
@@ -362,7 +363,7 @@ export async function saveExamDate(
   userId: string,
   packId: number,
   examDate: string
-): Promise<{ error: PostgrestError | null }> {
+): Promise<{ error: ReadFailure | null }> {
   const { error } = await updateOrInsert(
     client,
     "exam_dates",
