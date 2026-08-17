@@ -73,6 +73,42 @@ export function getDictionary(locale: Locale): Dictionary {
   return loaded[locale] ?? en;
 }
 
+/**
+ * The locale a page may say it is in, having asked for `wanted`.
+ *
+ * `getDictionary` falls back to English so that a missing chunk shows English
+ * words rather than nothing — which is the right answer for the words, and the
+ * wrong one for everything downstream that reads the locale as a fact. The
+ * locale is what `<html lang>` is set from, and lib/i18n/config.ts already says
+ * what that attribute is: not a preference, a claim about the words on the
+ * page, which a screen reader acts on by switching voice. A reader whose
+ * Sinhala chunk 404s after a deploy — the ordinary fate of a stale chunk URL —
+ * was left on a page that said `lang="si"` over English prose and read it aloud
+ * through a Sinhala voice, phoneme by phoneme. Exactly the failure that
+ * constant exists to prevent, arriving by the other door.
+ *
+ * So the answer is drawn from what is actually in memory rather than from what
+ * was asked for. English words, English claim.
+ */
+export function localeToClaim(wanted: Locale): Locale {
+  return isDictionaryLoaded(wanted) ? wanted : DEFAULT_LOCALE;
+}
+
+/**
+ * Fetch `wanted` and answer with the locale the page may then claim.
+ *
+ * The pair, in one call, because `loadDictionary` resolves on a failed fetch
+ * and so tells a caller nothing: awaiting it and then using `wanted` is the
+ * defect, and it is the natural thing to write. Anything that raises the
+ * displayed locale goes through here — the preference can still be stored, and
+ * a later load will retry it, but what the page *says* it is only moves when a
+ * dictionary arrived to say it with.
+ */
+export async function adoptLocale(wanted: Locale): Promise<Locale> {
+  await loadDictionary(wanted);
+  return localeToClaim(wanted);
+}
+
 // Walk a dot path ("landing.hero.title") into a nested object.
 function resolveNode(obj: unknown, path: string): unknown {
   return path

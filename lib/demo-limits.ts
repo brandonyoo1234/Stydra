@@ -1,7 +1,8 @@
 /**
- * How much material the free demo needs, and how much of it it will read.
+ * How much material the free demo needs, how much of it it will read, and how
+ * many demos a day one visitor gets.
  *
- * Both numbers used to live twice. `80` was written into app/api/try/route.ts
+ * Both length numbers used to live twice. `80` was written into app/api/try/route.ts
  * and again into app/try/page.tsx, and `6000` was a private const in the route
  * that the page had no idea about. Two copies of a rule are two rules, and the
  * visitor is the one who finds out: the day the server's minimum moved, the
@@ -11,7 +12,7 @@
  * Its own file rather than lib/input-limits.ts, which is where the other caps
  * are, because that module imports `next/server` and /try is a client
  * component. The caps there also guard routes only a signed-in student can
- * reach; these two are the ones a visitor is standing in front of.
+ * reach; these three are the ones a visitor is standing in front of.
  */
 
 /**
@@ -38,6 +39,24 @@ export const TRY_MIN_CHARS = 80;
  * So the page says it, before the press.
  */
 export const TRY_MAX_CHARS = 6000;
+
+/**
+ * How many demo packs one IP gets in a rolling day.
+ *
+ * Enforced in lib/anon-quota.ts, which re-exports this so every server caller
+ * keeps reading it from there. It lives here because it is the one cap the
+ * product *invites* somebody with rather than only refusing them with: the line
+ * under the button on /try says how many free demos a day there are, and /try
+ * is a client component that cannot import the enforcer — that module reaches
+ * the service-role Supabase client.
+ *
+ * The invitation and the refusal are the same number by construction now. They
+ * were not: the sentence under the button wrote "3" into all ten dictionaries
+ * while the refusal took `{limit}` from this constant, so moving the cap would
+ * have left ten languages promising three demos to a visitor the fourth request
+ * turns away — and the first person to find out would have been a student.
+ */
+export const PER_IP_PER_DAY = 3;
 
 /**
  * What to tell someone about what they have pasted, or null when there is

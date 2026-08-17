@@ -1266,7 +1266,7 @@ const zh: Dictionary = {
       placeholder: "粘贴几段内容——课堂笔记、课本的一节、一篇文章…",
       cta: "生成我的抽认卡",
       building: "生成中…",
-      noAccount: "无需账号 · 每天 3 次免费试用",
+      noAccount: "无需账号 · 每天 {limit} 次免费试用",
       tapToReveal: "点一下看答案",
       buildingTitle: "正在生成你的学习包…",
       writing: "撰写中…",

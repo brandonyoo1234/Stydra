@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# mutation drivers
+# Each unit is verified by a throwaway Python driver that edits a source file in
+# place, runs the suite, and restores it. They are scratch — written for one
+# defect, meaningless after it, and dangerous to leave lying around where a
+# later run might execute a stale one. Ignored so a `git add -A` at the end of a
+# unit cannot sweep one into the tree.
+*_mutants.py

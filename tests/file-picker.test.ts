@@ -65,11 +65,18 @@ test("nothing opens a file picker from an element a keyboard can't press", () =>
 
 test("every file input is somewhere a Tab key can land", () => {
   const inputs = FILES.flatMap(([path, source]) =>
-    [...source.matchAll(/<input[^>]*type="file"[\s\S]{0,900}?\/>/g)].map((m) => ({
+    [...source.matchAll(/<input[^>]*type="file"[\s\S]{0,3000}?\/>/g)].map((m) => ({
       path, source, tag: m[0],
     })),
   );
   // /upload, /solve (two: file and camera), /profile, /settings.
+  //
+  // The window on the tag body is generous on purpose. It was 900 characters,
+  // and /upload's input — attributes, an onChange, and the comments explaining
+  // it — was 949 with the picker list renamed, so a rename in another file
+  // dropped an input out of this scan altogether. The count below is what says
+  // so, but it says it as "added or removed", which is not what happened. A
+  // bound that trips on ordinary editing is a scan that quietly stops looking.
   assert.equal(inputs.length, 5, "a file input was added or removed — check it the same way");
 
   for (const { path, source, tag } of inputs) {
@@ -103,7 +110,7 @@ test("picking the same file twice still does something", () => {
   // /profile had already met it — "pick a smaller one" did nothing when the
   // smaller one had the same name — and cleared theirs. /solve had not.
   const inputs = FILES.flatMap(([path, source]) =>
-    [...source.matchAll(/<input[^>]*type="file"[\s\S]{0,900}?\/>/g)].map((m) => ({ path, tag: m[0] })),
+    [...source.matchAll(/<input[^>]*type="file"[\s\S]{0,3000}?\/>/g)].map((m) => ({ path, tag: m[0] })),
   );
   assert.equal(inputs.length, 5, "a file input was added or removed — check it the same way");
 
@@ -157,7 +164,7 @@ test("a keyboard focus on the hidden input shows on the zone it belongs to", () 
   // is none of those, and it is 1px in a corner, so without this the focus is
   // simply invisible. `peer` is the input; the ring goes on its sibling.
   for (const [path, source] of FILES) {
-    for (const m of source.matchAll(/<input[^>]*type="file"[\s\S]{0,900}?\/>/g)) {
+    for (const m of source.matchAll(/<input[^>]*type="file"[\s\S]{0,3000}?\/>/g)) {
       if (!m[0].includes("sr-only")) continue;
       assert.match(m[0], /className="peer sr-only"/, `${path}: sr-only input isn't a peer`);
     }

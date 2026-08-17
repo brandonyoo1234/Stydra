@@ -29,6 +29,7 @@ import { join } from "node:path";
 import { safeInternalPath, signupDestination } from "../lib/safe-path";
 import { UPLOAD_MODES, uploadHref, uploadModeFrom } from "../lib/upload-mode";
 import { signupPath } from "../lib/auth-intent";
+import { UPLOAD_ACCEPT } from "../lib/upload-file-kind";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -101,9 +102,13 @@ test("/upload is the screen that takes a file and a link", () => {
   assert.match(upload, /type="file"/, "the page the file CTAs point at can't open a file");
   // Two halves, because the attribute is derived — see lib/image-mime.ts. The
   // list is what says PDFs are offered; the attribute is what says the input is
-  // given the list rather than a second copy of it that can disagree.
-  assert.match(upload, /const ACCEPT = \[["']\.pdf["']/, "the file input no longer offers PDFs");
-  assert.match(upload, /accept=\{ACCEPT\}/, "the file input filters on something else now");
+  // given the list rather than a second copy of it that can disagree. The list
+  // moved to lib/upload-file-kind.ts, where the answer to "can this screen take
+  // it" already lived — the offer used to be made in one file and kept in
+  // another, which is how `.pdf` came to be offered by a screen that could not
+  // recognise one.
+  assert.ok(UPLOAD_ACCEPT.split(",").includes(".pdf"), "the file input no longer offers PDFs");
+  assert.match(upload, /accept=\{UPLOAD_ACCEPT\}/, "the file input filters on something else now");
   assert.match(upload, /extract-youtube/, "the page the link CTA points at can't take a link");
   assert.ok(
     existsSync(join(ROOT, "app/api/extract-youtube/route.ts")),

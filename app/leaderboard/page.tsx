@@ -14,7 +14,7 @@ import { useLeaveSignal } from "@/lib/leave-signal";
 import { readProfiles } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { levelStanding, levelName, xpFromCards } from "@/lib/gamification";
-import type { Standing } from "@/lib/leaderboard";
+import { rankByScore, type Standing } from "@/lib/leaderboard";
 
 type LeaderboardEntry = {
   user_id: string;
@@ -25,13 +25,16 @@ type LeaderboardEntry = {
   isYou: boolean;
 };
 
+/** A line of the board once it knows what place it is in. */
+type RankedEntry = LeaderboardEntry & { rank: number };
+
 export default function LeaderboardPage() {
   const leaveSignal = useLeaveSignal();
   const { t, locale } = useI18n();
   // The ladder used to be redeclared here, one entry short of the shared
   // list's emoji and free to drift from the dashboard's and the profile's.
   const lvlName = (xp: number) => levelName(t, levelStanding(xp));
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [entries, setEntries] = useState<RankedEntry[]>([]);
   const [loading, setLoading] = useState(true);
   // Both reads below fail to an empty result, and the board is built from them:
   // no friend rows puts you alone at the top, and no packs puts everyone —
@@ -118,9 +121,21 @@ export default function LeaderboardPage() {
         };
       });
 
-      // Sort by XP descending
-      leaderboard.sort((a, b) => b.xp - a.xp);
-      setEntries(leaderboard);
+      // Ranked rather than numbered. Sorting and then counting the rows off
+      // gives everyone a different place, including people who scored the
+      // same — and the list arrives with me at the top of it, so every tie
+      // used to resolve in favour of whoever was looking. Equal scores are
+      // equal places; the name decides only which of them is printed first.
+      setEntries(
+        rankByScore(
+          leaderboard,
+          (e) => e.xp,
+          // Unique per row, so no pair of entries can fall back to the order
+          // they arrived in. The nameless sort below the named rather than
+          // above them, which is what "" alone would have done.
+          (e) => `${e.username || "￿"}\n${e.user_id}`,
+        ),
+      );
       setLoading(false);
     }
     // Nothing caught this before. A rejected fetch — a dropped connection, or
@@ -186,8 +201,8 @@ export default function LeaderboardPage() {
 
         {!loading && entries.length > 1 && (
           <div className="mt-8 space-y-3">
-            {entries.map((entry, i) => {
-              const rank = i + 1;
+            {entries.map((entry) => {
+              const rank = entry.rank;
               const isTop3 = rank <= 3;
 
               return (

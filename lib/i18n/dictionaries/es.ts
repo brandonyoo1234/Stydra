@@ -1302,7 +1302,7 @@ const es: Dictionary = {
       placeholder: "Pega unos párrafos — apuntes de clase, una sección del libro, un artículo…",
       cta: "Crear mis tarjetas",
       building: "Creando…",
-      noAccount: "Sin cuenta · 3 demos gratis al día",
+      noAccount: "Sin cuenta · {limit} demos gratis al día",
       tapToReveal: "Toca para ver la respuesta",
       buildingTitle: "Creando tu pack…",
       writing: "escribiendo…",

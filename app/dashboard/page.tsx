@@ -146,6 +146,22 @@ export default function Dashboard() {
   // starting value is "nobody has looked", which is what the calendar has to
   // draw before it can honestly draw anything else.
   const [studiedDates, setStudiedDates] = useState<Set<string> | null>(null);
+  // How many packs this student has, which is not `packs.length`.
+  //
+  // `packs` is an empty array before the read runs, and an empty array again
+  // after a read that failed — so the "{count} total" beside the heading was
+  // counting a library the screen had never seen. It printed "0 total" over
+  // six skeleton cards on every visit, and then went on printing it beside the
+  // panel that says the library could not be loaded: a student with forty
+  // packs was told the app had lost them and that they had none, in the same
+  // row, by the same screen. A truncated read is the quieter half of it — the
+  // rows in hand are a prefix, and a prefix counted is a smaller library
+  // reported as the whole one.
+  //
+  // So `null` is the starting value and the answer to any read that did not
+  // land in full, exactly as it is for `streak` and `studiedDates` above: a
+  // total nobody has counted is not zero.
+  const [packTotal, setPackTotal] = useState<number | null>(null);
 
   useEffect(() => {
     // This effect ran once per mount until the Retry below gave it a dep, and a
@@ -184,6 +200,7 @@ export default function Dashboard() {
         { id: 2, title: "Cell Biology — Mitosis and Meiosis", created_at: inDays(-4), flashcards: deck(2, 12) },
         { id: 3, title: "Spanish — Irregular Preterites", created_at: inDays(-1), flashcards: deck(3, 8) },
       ]);
+      setPackTotal(3);
       // One exam close enough to be urgent and one further out, so both of the
       // pill's states are on screen at the same time to be compared.
       setExamDates([
@@ -279,8 +296,15 @@ export default function Dashboard() {
       // achievement counts are claims about what this student has made — a pack
       // somebody shared belongs in neither — and the two lists render as
       // different things further down, one of them without a Delete button.
-      setPacks(coerceStoredPacks(packsRes.rows.filter((r) => !packsRes.sharedIds.has(r.id))));
+      const owned = packsRes.rows.filter((r) => !packsRes.sharedIds.has(r.id));
+      setPacks(coerceStoredPacks(owned));
       setSharedPacks(packsRes.rows.filter((r) => packsRes.sharedIds.has(r.id)));
+      // The total only becomes a number here, and only for a read that landed
+      // in full. `complete` is false when a page stopped short and `error` is
+      // set when the read never landed at all; either one leaves `owned` a
+      // prefix, and the header is the one place on this screen that speaks for
+      // the whole library rather than for the cards it happens to be holding.
+      setPackTotal(packsRes.complete && !packsRes.error ? owned.length : null);
       setExamDates(examRes.rows);
       setCardProgress(progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })));
       // From the rows already in hand. `getStreak` used to run here as a
@@ -362,6 +386,12 @@ export default function Dashboard() {
   const retry = () => {
     setLoadError(null);
     setLoading(true);
+    // Back to not knowing, in the same breath as starting the read again. A
+    // total left over from the attempt that failed is the screen answering the
+    // second read with the first one's conclusion — the same mistake
+    // tests/library-not-yet-read.test.ts makes about the empty state, and the
+    // reason both have to be put back at the button rather than in the effect.
+    setPackTotal(null);
     setReloadKey((k) => k + 1);
   };
 
@@ -894,7 +924,13 @@ export default function Dashboard() {
                 <span className="sm:hidden">{t("dashboard.dueTodayShort", { count: packsDue })}</span>
               </div>
             )}
-            <span className="text-xs sm:text-sm" style={{ color: S.muted }}>{t("dashboard.totalPacks", { count: packs.length })}</span>
+            {/* Nothing at all until the library has been counted. There is no
+                honest number to put here while the read is in flight or after
+                one that came back short, and the skeleton below is already
+                saying the list is on its way. */}
+            {packTotal !== null && (
+              <span className="text-xs sm:text-sm" style={{ color: S.muted }}>{t("dashboard.totalPacks", { count: packTotal })}</span>
+            )}
           </div>
         </div>
 
