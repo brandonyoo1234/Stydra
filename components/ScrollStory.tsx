@@ -172,8 +172,25 @@ export function ScrollStory() {
               </div>
             </div>
 
-            {/* Stage */}
-            <motion.div className="col-span-8" style={{ scale: stageScale }}>
+            {/* Stage — a drawing of the app, and only a drawing.
+                Every panel in here is mounted at all times and faded in by
+                scroll position, so all of them are in the document at every
+                scroll position at once. The three status lines are the clearest
+                case: one 176px box, three spans on `absolute inset-0`, told
+                apart by nothing but an opacity. A reader listening rather than
+                looking got "reading your notes…", "building your pack…" and
+                "review scheduled" in a row, about the same window, before any
+                of it had happened. Behind them came somebody else's account —
+                a due queue of 8, 5 and 3, sixteen cards to review, a twelve-day
+                streak, exam-ready — read out to a stranger with no packs, in
+                whichever of the ten languages they arrived in.
+                tests/pricing-truth.ts already lets `scrollStory.reviewCards`
+                out of the rule against counting cards in landing copy because
+                it is "a picture of the product, not a promise about it". This
+                is the same sentence, kept for the half of the audience the
+                picture never reached. What says what Stydra does is the rail to
+                the left, in prose, and that stays read. */}
+            <motion.div aria-hidden className="col-span-8" style={{ scale: stageScale }}>
               <div className="relative rounded-3xl overflow-hidden bg-grid"
                 style={{ background: S.surface, border: `1px solid ${S.border}`, height: 560 }}>
                 <div className="pointer-events-none absolute inset-0"
