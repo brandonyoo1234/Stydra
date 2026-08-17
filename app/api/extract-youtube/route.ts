@@ -3,6 +3,9 @@ import { requireAuth } from "@/lib/auth-api";
 import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { unreadableBody } from "@/lib/ai-error";
 import { fetchWithDeadline, raceDeadline } from "@/lib/fetch-deadline";
+import { captionLangs, pickCaptionTrack } from "@/lib/caption-track";
+import { coerceLocale } from "@/lib/i18n/content-language";
+import type { Locale } from "@/lib/i18n/config";
 import { YoutubeTranscript } from "youtube-transcript";
 
 /**
@@ -26,12 +29,16 @@ function extractVideoId(url: string): string | null {
   return match?.[1] ?? null;
 }
 
-async function fetchViaSupadata(videoId: string): Promise<string | null> {
+async function fetchViaSupadata(videoId: string, locale: Locale): Promise<string | null> {
   const apiKey = process.env.SUPADATA_API_KEY;
   if (!apiKey) return null;
 
+  // Asked for by language, not just by video. Left unasked this provider
+  // answers with the video's default track, which for a Sinhala student
+  // watching an English lecture with Sinhala captions is the wrong one — and
+  // it is the first provider tried, so it decides for the other two.
   const res = await fetchWithDeadline(
-    `https://api.supadata.ai/v1/youtube/transcript?videoId=${videoId}&text=true`,
+    `https://api.supadata.ai/v1/youtube/transcript?videoId=${videoId}&text=true&lang=${locale}`,
     { headers: { "x-api-key": apiKey } },
     { ms: PROVIDER_DEADLINE_MS },
   );
@@ -43,7 +50,7 @@ async function fetchViaSupadata(videoId: string): Promise<string | null> {
   return data?.content?.trim() || null;
 }
 
-async function fetchViaInnerTube(videoId: string): Promise<string | null> {
+async function fetchViaInnerTube(videoId: string, locale: Locale): Promise<string | null> {
   const playerRes = await fetchWithDeadline("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
     method: "POST",
     headers: {
@@ -70,11 +77,8 @@ async function fetchViaInnerTube(videoId: string): Promise<string | null> {
   console.log("[youtube] innertube tracks:", tracks?.length ?? 0);
   if (!tracks?.length) return null;
 
-  const track =
-    tracks.find((t) => t.languageCode === "en" && t.kind !== "asr") ||
-    tracks.find((t) => t.languageCode === "en") ||
-    tracks.find((t) => t.languageCode.startsWith("en")) ||
-    tracks[0];
+  const track = pickCaptionTrack(tracks, locale);
+  if (!track) return null;
 
   const captionRes = await fetchWithDeadline(track.baseUrl, {
     headers: { "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14)" },
@@ -90,11 +94,10 @@ async function fetchViaInnerTube(videoId: string): Promise<string | null> {
     .replace(/\s+/g, " ").trim();
 }
 
-async function fetchViaLibrary(url: string): Promise<string | null> {
+async function fetchViaLibrary(url: string, locale: Locale): Promise<string | null> {
   const attempts = [
     () => YoutubeTranscript.fetchTranscript(url),
-    () => YoutubeTranscript.fetchTranscript(url, { lang: "en" }),
-    () => YoutubeTranscript.fetchTranscript(url, { lang: "en-US" }),
+    ...captionLangs(locale).map((lang) => () => YoutubeTranscript.fetchTranscript(url, { lang })),
   ];
   for (const attempt of attempts) {
     try {
@@ -126,7 +129,11 @@ export async function POST(req: Request) {
   } catch {
     return unreadableBody("youtube");
   }
-  const { url } = body;
+  const { url, language } = body;
+  // The language the answer is for. Every other call /upload makes carries it;
+  // this one didn't, so the transcript was fetched for nobody in particular
+  // and English got the benefit of the doubt.
+  const locale = coerceLocale(language);
   if (!url) return NextResponse.json({ error: "No URL provided", code: "bad_request" }, { status: 400 });
 
   const videoId = extractVideoId(url);
@@ -137,7 +144,7 @@ export async function POST(req: Request) {
 
   // 1. Supadata (bypasses IP blocks — requires SUPADATA_API_KEY env var)
   try {
-    const text = await fetchViaSupadata(videoId);
+    const text = await fetchViaSupadata(videoId, locale);
     if (text) { console.log("[youtube] supadata success"); return NextResponse.json({ text }); }
   } catch (err) {
     console.error("[youtube] supadata threw:", err instanceof Error ? err.message : err);
@@ -145,7 +152,7 @@ export async function POST(req: Request) {
 
   // 2. Direct InnerTube ANDROID API
   try {
-    const text = await fetchViaInnerTube(videoId);
+    const text = await fetchViaInnerTube(videoId, locale);
     if (text) { console.log("[youtube] innertube success"); return NextResponse.json({ text }); }
   } catch (err) {
     console.error("[youtube] innertube threw:", err instanceof Error ? err.message : err);
@@ -153,7 +160,7 @@ export async function POST(req: Request) {
 
   // 3. youtube-transcript library fallback
   try {
-    const text = await fetchViaLibrary(url);
+    const text = await fetchViaLibrary(url, locale);
     if (text) { console.log("[youtube] library success"); return NextResponse.json({ text }); }
   } catch (err) {
     console.error("[youtube] library threw:", err instanceof Error ? err.message : err);
