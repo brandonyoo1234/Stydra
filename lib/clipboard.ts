@@ -32,6 +32,78 @@
  */
 export type CopyState = "idle" | "ok" | "failed";
 
+/**
+ * Put a copy report on the screen, and take it off again two seconds later —
+ * cancelling whatever countdown an earlier press left running.
+ *
+ * The cancelling is the whole of this. Every button wrote the window itself, as
+ * `setState(ok ? "ok" : "failed")` followed by a bare
+ * `setTimeout(() => setState("idle"), 2000)`, and a bare timeout belongs to
+ * nobody: it fires two seconds after *its own* press and clears whatever the
+ * control happens to be saying by then, including an answer a later press put
+ * there.
+ *
+ * That is not a race that needs bad luck. `copyText` returns false every single
+ * time on an origin with no clipboard — plain http, a school network
+ * terminating TLS at a proxy — and pressing again is exactly what somebody does
+ * when a button tells them a copy failed. So: press, read "Copy failed", press
+ * again a second and a half later, read "Copy failed" for a hundred
+ * milliseconds, and then watch the first press's countdown put the button back
+ * to "Copy link" while the clipboard still holds whatever was in it this
+ * morning. The screen stops saying the one thing it knows, at the moment it has
+ * just been told again, and the student pastes the wrong thing into the chat.
+ *
+ * The same erasure runs the other way on a working origin: copy, copy again,
+ * and the tick vanishes half a second after the second press.
+ *
+ * Passing `"idle"` withdraws a report rather than raising one — for the screens
+ * that change the URL under a button that has just claimed to have copied it.
+ * It cancels the countdown too, which a bare `setState("idle")` did not: the
+ * orphan then fired over whatever the next press had said.
+ */
+
+/** Where the countdown lives between presses — a `useRef`, or a plain object in a test. */
+export type Pending = { current: number | null };
+
+/** The two timer calls, named so a test can drive the window without waiting on it. */
+export type Clock = {
+  setTimeout: (fn: () => void, ms: number) => number;
+  clearTimeout: (id: number) => void;
+};
+
+/** How long a copy report stays readable. */
+export const COPY_REPORT_MS = 2000;
+
+const browserClock: Clock = {
+  setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+  clearTimeout: (id) => window.clearTimeout(id),
+};
+
+export function reportCopy(
+  pending: Pending,
+  show: (state: CopyState) => void,
+  state: CopyState,
+  clock: Clock = browserClock,
+): void {
+  // Before anything is shown, so the press that is speaking owns the only
+  // countdown running against the control.
+  if (pending.current !== null) {
+    clock.clearTimeout(pending.current);
+    pending.current = null;
+  }
+
+  show(state);
+
+  // Nothing to take back down, and scheduling here would hand the next press an
+  // orphan to inherit.
+  if (state === "idle") return;
+
+  pending.current = clock.setTimeout(() => {
+    pending.current = null;
+    show("idle");
+  }, COPY_REPORT_MS);
+}
+
 export async function copyText(text: string): Promise<boolean> {
   if (!text) return false;
 

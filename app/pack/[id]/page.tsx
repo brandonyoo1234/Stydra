@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useCallback, use } from "react";
+import { useState, useEffect, useCallback, useRef, use } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { saveExamDate } from "@/lib/profile";
 import { logStudySession } from "@/lib/streak";
@@ -36,7 +36,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { NOTHING_RATED, deckProgress, deckTally, rateInDeck, type RatedCards } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
-import { copyText, type CopyState } from "@/lib/clipboard";
+import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import {
@@ -828,6 +828,9 @@ function PackScreen({ id }: { id: string }) {
   // copied, which is the worst of the three outcomes: the student stops
   // looking and pastes whatever was in their clipboard before.
   const [copied, setCopied] = useState<CopyState>("idle");
+  // See lib/clipboard.ts: the report is withdrawn by the press that raised it,
+  // not by whichever earlier press happens to time out first.
+  const copyTimer = useRef<number | null>(null);
   const [sharing, setSharing] = useState(false);
   const [unsharing, setUnsharing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -905,6 +908,7 @@ function PackScreen({ id }: { id: string }) {
   const [inviteFailed, setInviteFailed] = useState(false);
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteCopied, setInviteCopied] = useState<CopyState>("idle");
+  const inviteCopyTimer = useRef<number | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
 
@@ -1511,7 +1515,7 @@ function PackScreen({ id }: { id: string }) {
         return;
       }
       setShareUrl(null);
-      setCopied("idle");
+      reportCopy(copyTimer, setCopied, "idle");
     } finally {
       setUnsharing(false);
     }
@@ -1519,8 +1523,7 @@ function PackScreen({ id }: { id: string }) {
 
   async function copyLink() {
     if (!shareUrl) return;
-    setCopied((await copyText(shareUrl)) ? "ok" : "failed");
-    setTimeout(() => setCopied("idle"), 2000);
+    reportCopy(copyTimer, setCopied, (await copyText(shareUrl)) ? "ok" : "failed");
   }
 
   async function generateInviteLink() {
@@ -1548,7 +1551,7 @@ function PackScreen({ id }: { id: string }) {
         // it isn't — they paste it, send it, and hear about the 404 from the
         // classmate. The unconditional 2s timeout means the claim can't outlive
         // two seconds; two seconds is long enough to press send.
-        setInviteCopied("idle");
+        reportCopy(inviteCopyTimer, setInviteCopied, "idle");
         setInviteFailed(false);
       } else if (result.previous === "gone") {
         // The old row was deleted and the new one never arrived. The token
@@ -1556,7 +1559,7 @@ function PackScreen({ id }: { id: string }) {
         // it comes off the screen — otherwise the owner copies it, sends it,
         // and hears about it from the classmate it 404s for.
         setInviteLink(null);
-        setInviteCopied("idle");
+        reportCopy(inviteCopyTimer, setInviteCopied, "idle");
         setInviteFailed(false);
         setWriteError(t("pack.inviteReplaceFailed"));
       } else {
@@ -1587,7 +1590,7 @@ function PackScreen({ id }: { id: string }) {
         return;
       }
       setInviteLink(null);
-      setInviteCopied("idle");
+      reportCopy(inviteCopyTimer, setInviteCopied, "idle");
       setInviteFailed(false);
     } finally {
       setRevoking(false);
@@ -1700,8 +1703,7 @@ function PackScreen({ id }: { id: string }) {
 
   async function copyInviteLink() {
     if (!inviteLink) return;
-    setInviteCopied((await copyText(inviteLink.url)) ? "ok" : "failed");
-    setTimeout(() => setInviteCopied("idle"), 2000);
+    reportCopy(inviteCopyTimer, setInviteCopied, (await copyText(inviteLink.url)) ? "ok" : "failed");
   }
 
   // ── Remap helpers for filtered study modes ───────────────────────

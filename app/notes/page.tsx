@@ -13,7 +13,7 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
-import { copyText, type CopyState } from "@/lib/clipboard";
+import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
@@ -106,6 +106,8 @@ export default function LiveNotesPage() {
   const [backupFailed, setBackupFailed] = useState(false);
   /** The copy-out button beside that warning. See lib/clipboard.ts. */
   const [copied, setCopied] = useState<CopyState>("idle");
+  // See lib/clipboard.ts: the report is withdrawn by the press that raised it.
+  const copyTimer = useRef<number | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -207,8 +209,7 @@ export default function LiveNotesPage() {
    * between the render and the press is in what gets copied.
    */
   async function copyTranscript() {
-    setCopied((await copyText(transcriptRef.current)) ? "ok" : "failed");
-    setTimeout(() => setCopied("idle"), 2000);
+    reportCopy(copyTimer, setCopied, (await copyText(transcriptRef.current)) ? "ok" : "failed");
   }
 
   /**
@@ -535,7 +536,7 @@ export default function LiveNotesPage() {
     setTimer(0);
     setRestored(false);
     transcriptRef.current = "";
-    setCopied("idle");
+    reportCopy(copyTimer, setCopied, "idle");
     keepDraft("");
   }
 

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getAuthHeaders, supabase } from "@/lib/supabase";
 import { useSingleFlight } from "@/lib/single-flight";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
-import { copyText, type CopyState } from "@/lib/clipboard";
+import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { readApi } from "@/lib/api-response";
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
@@ -79,6 +79,9 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // a worse first impression than admitting the load failed.
   const [loadError, setLoadError] = useState(false);
   const [copied, setCopied] = useState<CopyState>("idle");
+  // The countdown behind that report, so a second press cancels the first
+  // press's rather than being cancelled by it. See lib/clipboard.ts.
+  const copyTimer = useRef<number | null>(null);
   // null until the load settles. The nav's button says opposite things to a
   // signed-in and a signed-out reader, and showing the wrong one for a frame
   // on the page strangers meet this app through is worse than showing none.
@@ -249,8 +252,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // student a keystroke. Telling them it worked when it didn't costs them the
   // share — they paste something else into the chat and never find out.
   async function copyLink() {
-    setCopied((await copyText(window.location.href)) ? "ok" : "failed");
-    setTimeout(() => setCopied("idle"), 2000);
+    reportCopy(copyTimer, setCopied, (await copyText(window.location.href)) ? "ok" : "failed");
   }
 
   return (

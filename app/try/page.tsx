@@ -44,7 +44,7 @@ import { useI18n } from "@/app/language-provider";
 import { savePendingPack, clearPendingPack } from "@/lib/pending-pack";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
-import { copyText, type CopyState } from "@/lib/clipboard";
+import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import {
   fetchWithDeadline,
@@ -199,6 +199,8 @@ export default function TryPage() {
    */
   const [carryBlocked, setCarryBlocked] = useState(false);
   const [copied, setCopied] = useState<CopyState>("idle");
+  // See lib/clipboard.ts: the report is withdrawn by the press that raised it.
+  const copyTimer = useRef<number | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -272,8 +274,7 @@ export default function TryPage() {
    */
   async function copyCards() {
     const text = flashcardsAsText(title || t("upload.untitledPack"), cards);
-    setCopied((await copyText(text)) ? "ok" : "failed");
-    setTimeout(() => setCopied("idle"), 2000);
+    reportCopy(copyTimer, setCopied, (await copyText(text)) ? "ok" : "failed");
   }
 
   // One at a time — see lib/single-flight.ts. This one is uncapped per
