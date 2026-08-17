@@ -10,7 +10,7 @@ import { useI18n } from "@/app/language-provider";
 import { oneRowPerUser, readProfiles } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
-import { useSingleFlight } from "@/lib/single-flight";
+import { useKeyedSingleFlight, useSingleFlight } from "@/lib/single-flight";
 import { eitherSide, readFriendships } from "@/lib/friendship";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { planFriendRequest } from "@/lib/friend-request";
@@ -332,15 +332,24 @@ export default function FriendsPage() {
   }
 
   /**
-   * One at a time — see lib/single-flight.ts. `HoverButton` has no disabled
-   * state and these all await a round trip, so a second click landed while the
-   * first was still out. On Add that inserted a second identical row: the other
-   * person got the same request twice, accepting one left the other pending
-   * forever, and their own list showed a stranger they had already accepted.
+   * One at a time per person — see lib/single-flight.ts. `HoverButton` has no
+   * disabled state and these all await a round trip, so a second click landed
+   * while the first was still out. On Add that inserted a second identical row:
+   * the other person got the same request twice, accepting one left the other
+   * pending forever, and their own list showed a stranger they had already
+   * accepted.
+   *
+   * Per person, because every one of these buttons is drawn once per row and
+   * the click says which row. One flag for the whole screen made Accept on
+   * Alice swallow Accept on Bob — silently, with the list still on screen and
+   * still pressable, and with the reload afterwards showing Alice accepted and
+   * Bob exactly as he was. The same click again would have worked; nothing on
+   * screen said so. The key is therefore the subject of the write, so two
+   * people are two calls and the same person twice is still one.
    */
-  const sendRequest = useSingleFlight(runSendRequest);
-  const acceptRequest = useSingleFlight(runAcceptRequest);
-  const removeFriend = useSingleFlight(runRemoveFriend);
+  const sendRequest = useKeyedSingleFlight((toUserId: string) => toUserId, runSendRequest);
+  const acceptRequest = useKeyedSingleFlight((rowId: number) => String(rowId), runAcceptRequest);
+  const removeFriend = useKeyedSingleFlight((rowId: number) => String(rowId), runRemoveFriend);
 
   // A profile with no username yet. Resolved here rather than at load, so
   // switching language redraws it instead of leaving the old sentence in place.
