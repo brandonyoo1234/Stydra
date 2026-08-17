@@ -1193,7 +1193,7 @@ function UploadForm() {
             <div className="flex items-center justify-between mb-8">
               <div>
                 <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveEdits} aria-label={t("common.packTitle")}
-                  className="text-3xl font-semibold tracking-tight bg-transparent border-none outline-none w-full"
+                  className="field-display text-3xl font-semibold tracking-tight bg-transparent border-none outline-none w-full"
                   style={{ color: S.text }} />
               </div>
               <button

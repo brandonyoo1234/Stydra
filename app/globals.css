@@ -517,14 +517,39 @@ select:focus {
   padding-bottom: calc(4.5rem + var(--safe-bottom));
 }
 
-/* Prevent zoom on input focus on iOS */
+/* Prevent zoom on field focus on iOS.
+ *
+ * Safari zooms the page in whenever focus lands in a form control drawn at less
+ * than 16px, and it does not zoom back out when the field is left. The viewport
+ * meta in layout.tsx deliberately does not carry `maximum-scale=1` — pinch-zoom
+ * is not ours to take away — so this floor is the only thing standing between a
+ * `text-sm` field and a page the student has to pinch out of by hand.
+ *
+ * Named by what it is not, for the third time in this file and for the third
+ * time for the same reason: the list this replaces was
+ *
+ *     input[type="text"], input[type="email"],
+ *     input[type="password"], input[type="number"]
+ *
+ * and an attribute selector matches the attribute, not the effective type. The
+ * two exam date pickers are `type="date"` — 12px on the dashboard's pack card,
+ * 14px on the study screen — and neither was named. Tapping one on a phone
+ * zoomed the whole page to fit a twelve-pixel field and left it there. Every
+ * other field in the app was already covered, so nothing looked wrong until you
+ * were holding one.
+ *
+ * The excluded types are the ones that are not typed into and draw their own
+ * control, the same set the focus rule above skips.
+ *
+ * A floor is not a cap. Two fields are drawn at heading size — the pack title
+ * on /upload and on the study screen, which is an `<input>` standing in for the
+ * <h1> next to it — and forcing those to 16px on a phone would shrink the title
+ * to body copy the moment you tapped it. `.field-display` is how such a field
+ * says so; it is above the floor, not under it. */
 @media (max-width: 768px) {
-  input[type="text"],
-  input[type="email"],
-  input[type="password"],
-  input[type="number"],
-  textarea,
-  select {
+  input:not([type="checkbox"], [type="radio"], [type="file"], [type="submit"], [type="button"], [type="reset"], [type="image"], [type="range"], [type="color"], [type="hidden"], .field-display),
+  textarea:not(.field-display),
+  select:not(.field-display) {
     font-size: 16px !important;
   }
 }
