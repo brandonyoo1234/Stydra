@@ -9,16 +9,30 @@ import {
   THEME_COLOR_ID,
   THEME_STORAGE_KEY,
   faviconHref,
+  storedTheme,
 } from "@/lib/theme-boot";
 
 type ThemeCtx = {
   theme: ThemeName;
   setTheme: (t: ThemeName) => void;
+  /**
+   * Whether `theme` is the student's, or still the default nobody chose.
+   *
+   * The server cannot know which theme this is, so the first render is always
+   * DEFAULT_THEME — and the HTML that render produces is what a phone looks at
+   * for the whole of hydration, and all a crawler or a browser with JavaScript
+   * off ever sees. The *page* is not guessing during that window: the script in
+   * lib/theme-boot settled `data-theme` before the first paint. Only React is.
+   * So anything drawn from `theme` that would name, mark or tick a theme has to
+   * wait for this; anything that just needs the colour reads it from CSS.
+   */
+  ready: boolean;
 };
 
 const ThemeContext = createContext<ThemeCtx>({
   theme: DEFAULT_THEME,
   setTheme: () => {},
+  ready: false,
 });
 
 /**
@@ -67,14 +81,20 @@ function applyThemeColor(t: ThemeName) {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeName>(DEFAULT_THEME);
+  const [ready, setReady] = useState(false);
 
   // Restore saved theme on mount, after the pre-hydration script in
   // lib/theme-boot has already put it on the document. This is what gets the
   // value into React, so the picker opens on the theme the page is wearing.
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeName | null;
-      if (saved && THEMES[saved]) {
+      // `storedTheme`, not `THEMES[saved]`. The script matches the whole name
+      // against the list of names and this has to reach the same answer, or
+      // the same key read a moment apart names two different themes — and
+      // `THEMES["constructor"]` is truthy, so the lookup answered for four
+      // strings that name no theme and put one of them on <html> as one.
+      const saved = storedTheme(localStorage.getItem(THEME_STORAGE_KEY));
+      if (saved) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- restores localStorage once on mount; the server has no theme to render
         setThemeState(saved);
         document.documentElement.setAttribute(THEME_ATTR, saved);
@@ -84,6 +104,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // localStorage not available (incognito, etc.)
     }
+    // Outside the try, and outside the `if`: `ready` does not mean "a theme
+    // was found", it means React has now read the same thing the head script
+    // read. Nothing saved and a blocked read are both answers — the script
+    // fell back to DEFAULT_THEME for exactly those two reasons — so by here
+    // `theme` is the theme the page is wearing either way, and a control that
+    // was holding its tongue can speak.
+    setReady(true);
   }, []);
 
   function setTheme(t: ThemeName) {
@@ -97,7 +124,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, ready }}>
       {children}
     </ThemeContext.Provider>
   );
