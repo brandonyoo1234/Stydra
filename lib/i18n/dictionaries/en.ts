@@ -394,6 +394,12 @@ const en = {
     checking: "Checking your link…",
     expired: "That link has expired or has already been used. Ask for a new one — it'll be in your inbox in a minute.",
     askAgain: "Send me a new link",
+    // The sentence for a check that never finished — a dropped connection, or
+    // a browser that won't say what it has stored. `expired` above is a verdict
+    // on the link, and this one is deliberately not: nothing has read it. See
+    // lib/recovery-link.ts.
+    unchecked: "We couldn't check your link",
+    uncheckedBody: "Something went wrong before we could read it, so we can't tell you whether it still works. Try again — and check your connection if this keeps happening.",
     save: "Save new password",
     done: "Password changed. You're signed in.",
     toDashboard: "Go to my dashboard",

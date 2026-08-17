@@ -338,6 +338,8 @@ const pt: Dictionary = {
     checking: "Verificando seu link…",
     expired: "Esse link expirou ou já foi usado. Peça um novo — ele chega na sua caixa de entrada em um minuto.",
     askAgain: "Enviar um novo link",
+    unchecked: "Não conseguimos verificar seu link",
+    uncheckedBody: "Algo falhou antes de conseguirmos ler o link, então não dá para dizer se ele ainda funciona. Tente de novo — e verifique sua conexão se isso continuar.",
     save: "Salvar nova senha",
     done: "Senha alterada. Você já está conectado.",
     toDashboard: "Ir para o meu painel",

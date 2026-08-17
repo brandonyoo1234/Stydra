@@ -338,6 +338,8 @@ const es: Dictionary = {
     checking: "Comprobando tu enlace…",
     expired: "Ese enlace caducó o ya se usó. Pide uno nuevo: llegará a tu correo en un minuto.",
     askAgain: "Enviarme un enlace nuevo",
+    unchecked: "No pudimos comprobar tu enlace",
+    uncheckedBody: "Algo falló antes de poder leerlo, así que no podemos decirte si sigue sirviendo. Inténtalo de nuevo y revisa tu conexión si esto se repite.",
     save: "Guardar contraseña nueva",
     done: "Contraseña cambiada. Ya has entrado.",
     toDashboard: "Ir a mi panel",
