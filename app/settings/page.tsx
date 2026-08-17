@@ -15,6 +15,7 @@ import { managePlanUrl } from "@/lib/checkout";
 import { isPlan } from "@/lib/plan";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorKey, rejects } from "@/lib/auth-errors";
@@ -819,12 +820,11 @@ export default function SettingsPage() {
                 </p>
               )}
               <div className="flex flex-wrap gap-3">
-                <a href={managePlanUrl(portalUrl)}
-                  target="_blank" rel="noopener noreferrer"
+                <NewTabLink href={managePlanUrl(portalUrl)}
                   className="rounded-full px-5 py-2.5 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   {t("settings.manageBilling")}
-                </a>
+                </NewTabLink>
               </div>
               {!portalUrl && (
                 <p className="mt-3 text-xs" style={{ color: S.muted }}>

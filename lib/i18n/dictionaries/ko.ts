@@ -42,6 +42,7 @@ const ko: Dictionary = {
     heatmapUnknown: "학습 활동을 불러오지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.",
     // components/UsageMeter, on /upload, /solve and /podcast.
     usedThisMonth: "이번 달 {used}/{quota}",
+    opensNewTab: "(새 탭에서 열립니다)",
   },
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {

@@ -98,13 +98,33 @@ export default function PrivacyPage() {
   );
 }
 
+/**
+ * The pasted policy, as HTML.
+ *
+ * The seven links in here go off to Lemon Squeezy, the ICO, the OAIC and our
+ * own site, and every one of them opens a new tab. Elsewhere in the app that
+ * disclosure comes from components/NewTabLink, which reads it out of the
+ * dictionary — but this is a string handed to dangerouslySetInnerHTML, so there
+ * is no component to put there and no `t()` to call. The sentence is written
+ * out in English, in the anchor, the same way `sr-only` is already written on
+ * the table caption below.
+ *
+ * English is the honest choice rather than the lazy one: this document is a
+ * contract and it is untranslated in every locale, so a reader on /privacy is
+ * reading English whichever language the app is set to. A Sinhala clause inside
+ * an English notice would be the only translated words on the page — a stranger
+ * thing to hear read aloud than the English one. So the choice holds in all ten
+ * locales because the page does: it says the same thing to all ten readers.
+ * components/CopyEmail makes the same call for the same reason, for the
+ * copy-address feedback on this page.
+ */
 const PRIVACY_HTML = `
 <div data-custom-class="body">
 <div><strong><span style="font-size: 26px;"><span data-custom-class="title"><h1>PRIVACY POLICY</h1></span></span></strong></div>
 <div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated July 28, 2026</span></span></strong></span></div>
 <div style="line-height: 1.5;"><span data-custom-class="body_text">This Privacy Notice for Stydra ("we," "us," or "our"), describes how and why we might access, collect, store, use, and/or share ("process") your personal information when you use our services ("Services"), including when you:</span></div>
 <ul>
-<li data-custom-class="body_text">Visit our website at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz">https://stydra.xyz</a> or any website of ours that links to this Privacy Notice</li>
+<li data-custom-class="body_text">Visit our website at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz">https://stydra.xyz<span class="sr-only"> (opens in a new tab)</span></a> or any website of ours that links to this Privacy Notice</li>
 <li data-custom-class="body_text">Engage with us in other related ways, including any marketing or events</li>
 </ul>
 <div style="line-height: 1.5;"><span data-custom-class="body_text"><strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</span></div>
@@ -140,7 +160,7 @@ const PRIVACY_HTML = `
 <li data-custom-class="body_text">contact or authentication data</li>
 </ul>
 <p data-custom-class="body_text"><strong>Sensitive Information.</strong> We do not process sensitive information.</p>
-<p data-custom-class="body_text"><strong>Payment Data.</strong> We may collect data necessary to process your payment if you choose to make purchases. All payment data is handled and stored by Lemon Squeezy. You may find their privacy notice here: <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://www.lemonsqueezy.com/privacy">https://www.lemonsqueezy.com/privacy</a>.</p>
+<p data-custom-class="body_text"><strong>Payment Data.</strong> We may collect data necessary to process your payment if you choose to make purchases. All payment data is handled and stored by Lemon Squeezy. You may find their privacy notice here: <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://www.lemonsqueezy.com/privacy">https://www.lemonsqueezy.com/privacy<span class="sr-only"> (opens in a new tab)</span></a>.</p>
 <p data-custom-class="body_text">All personal information that you provide to us must be true, complete, and accurate, and you must notify us of any changes to such personal information.</p>
 </div>
 
@@ -220,7 +240,7 @@ const PRIVACY_HTML = `
 <p data-custom-class="body_text"><em><strong>In Short:</strong> Depending on your state of residence in the US or in some regions, such as the EEA, UK, Switzerland, and Canada, you have rights that allow you greater access to and control over your personal information.</em></p>
 <p data-custom-class="body_text">In some regions (like the EEA, UK, Switzerland, and Canada), you have certain rights under applicable data protection laws. These may include the right (i) to request access and obtain a copy of your personal information, (ii) to request rectification or erasure; (iii) to restrict the processing of your personal information; (iv) if applicable, to data portability; and (v) not to be subject to automated decision-making. In certain circumstances, you may also have the right to object to the processing of your personal information.</p>
 <p data-custom-class="body_text">We will consider and act upon any request in accordance with applicable data protection laws.</p>
-<p data-custom-class="body_text">If you are located in the EEA or UK and you believe we are unlawfully processing your personal information, you also have the right to complain to your <a data-custom-class="link" href="https://ec.europa.eu/justice/data-protection/bodies/authorities/index_en.htm" rel="noopener noreferrer" target="_blank">Member State data protection authority</a> or <a data-custom-class="link" href="https://ico.org.uk/make-a-complaint/data-protection-complaints/data-protection-complaints/" rel="noopener noreferrer" target="_blank">UK data protection authority</a>.</p>
+<p data-custom-class="body_text">If you are located in the EEA or UK and you believe we are unlawfully processing your personal information, you also have the right to complain to your <a data-custom-class="link" href="https://ec.europa.eu/justice/data-protection/bodies/authorities/index_en.htm" rel="noopener noreferrer" target="_blank">Member State data protection authority<span class="sr-only"> (opens in a new tab)</span></a> or <a data-custom-class="link" href="https://ico.org.uk/make-a-complaint/data-protection-complaints/data-protection-complaints/" rel="noopener noreferrer" target="_blank">UK data protection authority<span class="sr-only"> (opens in a new tab)</span></a>.</p>
 <div id="withdrawconsent">
 <p data-custom-class="body_text"><strong><u>Withdrawing your consent:</u></strong> If we are relying on your consent to process your personal information, you have the right to withdraw your consent at any time by contacting us using the contact details provided in the section <a data-custom-class="link" href="#contact">HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a> below.</p>
 </div>
@@ -272,7 +292,7 @@ const PRIVACY_HTML = `
 <li data-custom-class="body_text"><strong>Right to opt out</strong> of the processing of your personal data if it is used for targeted advertising, the sale of personal data, or profiling</li>
 </ul>
 <h3 data-custom-class="heading_2">How to Exercise Your Rights</h3>
-<p data-custom-class="body_text">To exercise these rights, you can email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>, download a copy of your data or delete your account in your account settings (login required at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/auth">stydra.xyz/auth</a>), or refer to the contact details at the bottom of this document.</p>
+<p data-custom-class="body_text">To exercise these rights, you can email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>, download a copy of your data or delete your account in your account settings (login required at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/auth">stydra.xyz/auth<span class="sr-only"> (opens in a new tab)</span></a>), or refer to the contact details at the bottom of this document.</p>
 <h3 data-custom-class="heading_2">Request Verification</h3>
 <p data-custom-class="body_text">Upon receiving your request, we will need to verify your identity to determine you are the same person about whom we have the information in our system.</p>
 <h3 data-custom-class="heading_2">Appeals</h3>
@@ -286,7 +306,7 @@ const PRIVACY_HTML = `
 <h3 data-custom-class="heading_2">Australia</h3>
 <p data-custom-class="body_text">We collect and process your personal information under the obligations and conditions set by Australia's Privacy Act 1988 (Privacy Act).</p>
 <p data-custom-class="body_text">This Privacy Notice satisfies the notice requirements defined in the Privacy Act, in particular: what personal information we collect from you, from which sources, for which purposes, and other recipients of your personal information.</p>
-<p data-custom-class="body_text">If you believe we are unlawfully processing your personal information, you have the right to submit a complaint about a breach of the Australian Privacy Principles to the <a data-custom-class="link" href="https://www.oaic.gov.au/privacy/privacy-complaints/lodge-a-privacy-complaint-with-us" rel="noopener noreferrer" target="_blank">Office of the Australian Information Commissioner</a>.</p>
+<p data-custom-class="body_text">If you believe we are unlawfully processing your personal information, you have the right to submit a complaint about a breach of the Australian Privacy Principles to the <a data-custom-class="link" href="https://www.oaic.gov.au/privacy/privacy-complaints/lodge-a-privacy-complaint-with-us" rel="noopener noreferrer" target="_blank">Office of the Australian Information Commissioner<span class="sr-only"> (opens in a new tab)</span></a>.</p>
 </div>
 
 <div id="policyupdates"><strong><span data-custom-class="heading_1"><h2>14. DO WE MAKE UPDATES TO THIS NOTICE?</h2></span></strong>
@@ -299,7 +319,7 @@ const PRIVACY_HTML = `
 </div>
 
 <div id="request"><strong><span data-custom-class="heading_1"><h2>16. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</h2></span></strong>
-<p data-custom-class="body_text">Based on the applicable laws of your country or state of residence in the US, you may have the right to request access to the personal information we collect from you, details about how we have processed it, correct inaccuracies, or delete your personal information. You may also have the right to withdraw your consent to our processing of your personal information. To request to review, update, or delete your personal information, please visit: <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/settings">https://stydra.xyz/settings</a>.</p>
+<p data-custom-class="body_text">Based on the applicable laws of your country or state of residence in the US, you may have the right to request access to the personal information we collect from you, details about how we have processed it, correct inaccuracies, or delete your personal information. You may also have the right to withdraw your consent to our processing of your personal information. To request to review, update, or delete your personal information, please visit: <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/settings">https://stydra.xyz/settings<span class="sr-only"> (opens in a new tab)</span></a>.</p>
 </div>
 </div>
 `;

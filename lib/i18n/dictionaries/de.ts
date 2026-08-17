@@ -28,6 +28,7 @@ const de: Dictionary = {
     heatmapDayStudied: "{date} – gelernt",
     heatmapUnknown: "Deine Lernaktivität konnte nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
     usedThisMonth: "{used}/{quota} diesen Monat",
+    opensNewTab: "(wird in einem neuen Tab geöffnet)",
     loading: "Lädt…",
     save: "Speichern",
     saving: "Speichert…",

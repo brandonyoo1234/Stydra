@@ -6,6 +6,7 @@ import { useI18n } from "@/app/language-provider";
 import { managePlanUrl } from "@/lib/checkout";
 import { planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { NewTabLink } from "@/components/NewTabLink";
 
 type Props = {
   feature: string;
@@ -50,11 +51,11 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
         <div className="mt-8 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           {alreadyPaying ? (
             <div className="space-y-3">
-              <a href={managePlanUrl(portalUrl)} target="_blank" rel="noopener noreferrer"
+              <NewTabLink href={managePlanUrl(portalUrl)}
                 className="block w-full rounded-full py-3 text-sm transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                 {t("upgradeWall.switchMax")}
-              </a>
+              </NewTabLink>
               <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
                 {t("upgradeWall.proPortalBlurb")}
               </p>

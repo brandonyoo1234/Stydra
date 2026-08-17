@@ -1,0 +1,56 @@
+"use client";
+
+import type { CSSProperties, ReactNode } from "react";
+import { useI18n } from "@/app/language-provider";
+
+/**
+ * A link that leaves this tab, and says so.
+ *
+ * Every billing link in the app is `target="_blank"` — the customer portal and
+ * the Lemon Squeezy checkout both open beside the app rather than over it, so a
+ * student who abandons a purchase still has the page they were on. That is a
+ * deliberate choice and it is not visible in a single one of those controls.
+ * "Manage billing", "Switch to Max", "Upgrade to Pro": each of those labels is
+ * the whole of what the control claims, and none of them claims a new tab.
+ *
+ * A control is a claim, and the claim was short. Somebody on VoiceOver or
+ * TalkBack presses "Manage billing", hears nothing change, and is now reading a
+ * page that is not the one they were on — with no back button, because a new
+ * tab has no history to go back through. Somebody with thirty tabs open loses
+ * the one they were working in. Somebody who simply expected the page to
+ * navigate goes looking for what they pressed and finds it unchanged.
+ *
+ * So the disclosure is part of the control rather than something each screen
+ * remembers: the sentence lives inside the anchor, after the label, where an
+ * assistive technology reads it as part of the accessible name and a sighted
+ * reader never sees it. `sr-only` and not `hidden` — `display: none` is not
+ * announced either, which would make this a comment rather than a disclosure.
+ *
+ * `rel="noopener noreferrer"` rides along for the same reason. It was written
+ * out by hand at all eight call sites, and a ninth site written without it
+ * hands the opened page a live `window.opener` back into the app.
+ *
+ * tests/new-tab-disclosure.test.ts holds the rule: this is the only JSX the app
+ * is built from that is allowed to carry `target="_blank"` at all.
+ */
+export function NewTabLink({
+  href,
+  className,
+  style,
+  children,
+}: {
+  href: string;
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style}>
+      {children}
+      {/* Leading space: an accessible name is the text nodes run together, and
+          without it the label and the disclosure arrive as one word. */}
+      <span className="sr-only"> {t("common.opensNewTab")}</span>
+    </a>
+  );
+}
