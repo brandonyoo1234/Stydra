@@ -151,11 +151,15 @@ test("the scan for those links actually finds them", () => {
 test("the shared pack sends the classmate back to the pack", () => {
   const source = publicModules().get("app/share/[share_id]/SharePackView.tsx");
   assert.ok(source, "the share view is no longer reachable by a signed-out reader");
-  // One string for all four exits — the nav, the gate's two buttons, and the
-  // push from a save whose session lapsed. Three of them were right and the
-  // fourth was the loudest, which is what a second copy of a destination buys.
+  // Two strings for all four exits, both built from the same `backHere`: the
+  // nav and the gate's "Create free account" carry the signup mark, the gate's
+  // "Log in" and the push from a save whose session lapsed do not. Which mark
+  // an exit wears is tests/auth-label-matches-intent.test.ts; what this counts
+  // is that no exit spells its own destination a third time. Three of them
+  // carried the pack and the fourth was the loudest, which is what a second
+  // copy of a destination buys.
   assert.equal(
-    source.match(/signUpHref/g)?.length, 5,
+    source.match(/signUpHref|logInHref/g)?.length, 6,
     "one of the ways off this page names its own destination again",
   );
   assert.match(source, /href=\{signedIn \? "\/dashboard" : signUpHref\}/, "the nav's button dropped the pack again");

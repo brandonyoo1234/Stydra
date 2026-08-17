@@ -29,6 +29,7 @@ import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
 import { withoutComments } from "./strip-comments";
 import { signupPath } from "../lib/auth-intent";
+import { signInHref } from "../lib/safe-path";
 
 const ROOT = join(import.meta.dirname, "..");
 const VIEW = "app/share/[share_id]/SharePackView.tsx";
@@ -81,13 +82,15 @@ test("the gate still sends a signed-out visitor to sign in", () => {
   const branch = gateBranch();
   const hrefs = branch.match(/href=[^\n]*/g) ?? [];
   assert.equal(hrefs.length, 2, "the gate's two buttons");
-  for (const href of hrefs) {
-    assert.match(
-      href,
-      /href=\{signUpHref\}/,
-      "a gate button leads somewhere other than sign-in-and-come-back",
-    );
-  }
+  // Both come back to this pack, and each asks /auth for the job its own label
+  // offers, in the order the two are drawn. Both wore the signup mark once, so
+  // "Log in" opened a page headed Create your account and a classmate who
+  // already had an account was told their own email was taken. The rule is
+  // tests/auth-label-matches-intent.test.ts.
+  assert.deepEqual(
+    hrefs, ["href={signUpHref}", "href={logInHref}"],
+    "a gate button leads somewhere other than sign-in-and-come-back, or offers the wrong one of /auth's two jobs",
+  );
   assert.match(branch, /t\("share\.createFreeAccount"\)/);
   assert.match(branch, /t\("share\.logIn"\)/);
 });
@@ -110,15 +113,24 @@ test("the one destination the four exits share still carries the pack", () => {
   // guard checks the *shape* of every /auth link in the app; this one is the
   // single place that says which pack this page's link comes back to.
   //
-  // Built by `signupPath` now rather than spelled out, because the reader of a
-  // shared pack is a stranger and /auth used to open by telling them "Welcome
-  // back". So the check is in two halves: the source still names this pack,
-  // and the helper still hands back a link that comes to it.
-  const named = /const signUpHref = signupPath\(`(\/share\/\$\{share_id\})`\);/.exec(code);
+  // One place says which pack, and the two builders both read it: `signupPath`
+  // for the exits that offer an account, `signInHref` for the ones that offer
+  // the account the reader already has. So the check is in three halves: the
+  // source still names this pack, and each helper still hands back a link that
+  // comes to it.
+  const named = /const backHere = `(\/share\/\$\{share_id\})`;/.exec(code);
   assert.ok(named, "the shared destination stopped naming the pack the reader is looking at");
-  const url = new URL(signupPath(named[1].replace("${share_id}", "abc123")), "https://stydra.app");
-  assert.equal(url.pathname, "/auth");
-  assert.equal(url.searchParams.get("redirect"), "/share/abc123", "signing up no longer comes back to the pack");
+  assert.match(code, /const signUpHref = signupPath\(backHere\);/, "the signup exits stopped reading it");
+  assert.match(code, /const logInHref = signInHref\(backHere\);/, "the log in exits stopped reading it");
+  const here = named[1].replace("${share_id}", "abc123");
+  for (const built of [signupPath(here), signInHref(here)]) {
+    const url = new URL(built, "https://stydra.app");
+    assert.equal(url.pathname, "/auth");
+    assert.equal(url.searchParams.get("redirect"), "/share/abc123", `${built} no longer comes back to the pack`);
+  }
+  // And only the one about a stranger claims to know why they are there.
+  assert.equal(new URL(signupPath(here), "https://stydra.app").searchParams.get("mode"), "signup");
+  assert.equal(new URL(signInHref(here), "https://stydra.app").searchParams.get("mode"), null);
 });
 
 test("who is reading is settled by the answer, not by the guess", () => {
@@ -166,8 +178,9 @@ test("a session that lapsed while they read comes back to this pack", () => {
   const body = saveBody();
   assert.match(
     body,
-    /router\.push\(signUpHref\)/,
-    "an expired session drops them somewhere other than the pack they came for",
+    /router\.push\(logInHref\)/,
+    "an expired session drops them somewhere other than the pack they came for, " +
+    "or asks /auth to open as a sign-up form for a reader whose lapsed session is evidence of an account",
   );
 });
 
