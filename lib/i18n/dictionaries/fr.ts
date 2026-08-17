@@ -592,7 +592,7 @@ const fr: Dictionary = {
 
   errors: {
     title: "Une erreur est survenue.",
-    body: "Stydra a rencontré une erreur inattendue. Tes paquets et ta progression sont enregistrés sur le serveur — rien n'a été perdu.",
+    body: "Stydra a rencontré une erreur inattendue. Ce qui a fini d'être enregistré est toujours sur le serveur.",
     retry: "Réessayer",
     myPacks: "Mes paquets",
     reference: "Référence",

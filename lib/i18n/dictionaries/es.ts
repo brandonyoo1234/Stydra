@@ -592,7 +592,7 @@ const es: Dictionary = {
 
   errors: {
     title: "Algo salió mal.",
-    body: "Stydra encontró un error inesperado. Tus paquetes y tu progreso están guardados en el servidor: no se ha perdido nada.",
+    body: "Stydra encontró un error inesperado. El trabajo que terminó de guardarse sigue en el servidor.",
     retry: "Reintentar",
     myPacks: "Mis paquetes",
     reference: "Referencia",

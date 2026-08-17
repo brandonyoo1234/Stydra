@@ -572,7 +572,7 @@ const zh: Dictionary = {
 
   errors: {
     title: "出了点问题。",
-    body: "Stydra 遇到了意外错误。你的学习包和进度已保存在服务器上，没有任何内容丢失。",
+    body: "Stydra 遇到了意外错误。已经保存完成的内容仍在服务器上。",
     retry: "重试",
     myPacks: "我的学习包",
     reference: "参考编号",
