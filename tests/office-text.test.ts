@@ -438,6 +438,269 @@ test("an external notes target names a file outside the package, not a part insi
   assert.ok(!text.includes("some other deck"), `an external target was read as a part: ${text}`);
 });
 
+/**
+ * A slide can be a picture, and the picture can be the lecture.
+ *
+ * Half the slides in a real deck have nothing on them a text extractor can
+ * read: a diagram, a photograph of a gel, a chart pasted out of a paper, a
+ * single arrow between two boxes drawn as shapes. What the lecturer said about
+ * that slide is underneath it, in the speaker notes, and it is usually the only
+ * sentence in the whole file that explains the picture.
+ *
+ * The loop dropped the slide before it ever looked at the notes — the body came
+ * out empty, the slide was skipped, and the explanation went with it. Nothing
+ * downstream can tell that happened. The upload succeeds, the cards come back,
+ * and they are cards about the slides that happened to be typed out. A deck
+ * whose author explained everything in the notes and a deck whose author
+ * explained nothing produce the same study material, and the student revising
+ * from it has no way to know the part that was actually taught is missing.
+ *
+ * The rule, and it is about what the deck says rather than where it says it:
+ *
+ *   everything the deck says reaches the model. A slide is printed when it says
+ *   anything at all — on its face, or underneath in the notes — and whether its
+ *   notes are read does not depend on whether its face renders as text. A slide
+ *   that says nothing either way is not printed, and printing nothing for it
+ *   does not renumber the slides that follow.
+ *
+ * Checked over a generated corpus rather than a deck written out by hand,
+ * because the interesting part is the *combination*: face and notes vary
+ * independently, and the four ways they can combine have to be four different
+ * answers. The corpus carries the shapes that make a face empty in practice — a
+ * slide with no text runs at all, and one whose only run is spaces — and the
+ * shape that makes notes empty, which is PowerPoint's own slide-number
+ * placeholder sitting alone in the notes body.
+ *
+ * The corpus is scored a second time against a re-implementation of the drop
+ * rule as it was, and the test fails unless that scoring shows real loss. A
+ * builder that quietly stopped making bodiless slides would fail that count
+ * rather than passing everything below for free.
+ */
+const elaborates = (n: number) => `The part of topic ${n} the exam actually asks about.`;
+
+/** How a slide can be written: what is on its face, and what is underneath. */
+const SHAPES = ["spoken", "written and spoken", "written", "silent", "blank face", "page number"] as const;
+type Shape = (typeof SHAPES)[number];
+
+/** What the extraction owes for a slide of this shape, and what it used to give. */
+const hasFace = (s: Shape) => s === "written and spoken" || s === "written";
+const hasVoice = (s: Shape) => s === "spoken" || s === "written and spoken" || s === "blank face";
+
+type MixedDeck = {
+  archive: Buffer;
+  /** Per position: the body owed, the notes owed, and the notes the old rule printed. */
+  face: (string | null)[];
+  voice: (string | null)[];
+  oldVoice: (string | null)[];
+};
+
+function buildMixedDeck(next: () => number): MixedDeck {
+  const shapes: Shape[] = Array.from(
+    { length: 1 + Math.floor(next() * 8) },
+    () => SHAPES[Math.floor(next() * SHAPES.length)],
+  );
+
+  // Notes parts are numbered in the order notes were typed, which has nothing
+  // to do with slide order — so the deck is wired through rels, as a real one
+  // is, and a bodiless slide's notes have to be found the same way.
+  const typed = shapes.map((s, i) => i + 1).filter((n) => shapes[n - 1] !== "written" && shapes[n - 1] !== "silent");
+  for (let i = typed.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [typed[i], typed[j]] = [typed[j], typed[i]];
+  }
+  const partOfSlide = new Map<number, number>();
+  typed.forEach((slideNo, i) => partOfSlide.set(slideNo, i + 1));
+
+  const entries: Entry[] = [{ name: "[Content_Types].xml", data: xml("<Types/>") }];
+  const face: (string | null)[] = [];
+  const voice: (string | null)[] = [];
+
+  shapes.forEach((shape, i) => {
+    const n = i + 1;
+
+    // A face that is not there, and a face that is there and says nothing, are
+    // the same thing to a reader and both happen in real decks.
+    const faceLines = hasFace(shape) ? [topic(n)] : shape === "blank face" ? ["   ", "\t "] : [];
+    entries.push({ name: `ppt/slides/slide${n}.xml`, data: slide(faceLines) });
+    face.push(hasFace(shape) ? topic(n) : null);
+
+    // Some notes are one sentence and some are a paragraph; a reader that keeps
+    // only the first line of an explanation has still lost the explanation.
+    const long = hasVoice(shape) && next() < 0.5;
+    const noteLines = hasVoice(shape)
+      ? long
+        ? [explains(n), elaborates(n)]
+        : [explains(n)]
+      : shape === "page number"
+        ? // PowerPoint drops the slide number into the notes body of every
+          // slide. On its own it is not something anyone said.
+          [String(n)]
+        : [];
+    voice.push(hasVoice(shape) ? (long ? `${explains(n)}\n${elaborates(n)}` : explains(n)) : null);
+
+    const rels: Rel[] = [{ type: "slideLayout", target: "../slideLayouts/slideLayout1.xml" }];
+    const part = partOfSlide.get(n);
+    if (part !== undefined) {
+      const file = `notesSlide${part}.xml`;
+      rels.splice(next() < 0.5 ? 0 : rels.length, 0, {
+        type: "notesSlide",
+        target: SPELLINGS[Math.floor(next() * SPELLINGS.length)](file),
+      });
+      entries.push({ name: `ppt/notesSlides/${file}`, data: slide(noteLines) });
+    }
+    entries.push({ name: `ppt/slides/_rels/slide${n}.xml.rels`, data: relationships(rels) });
+  });
+
+  // The defect, restated: the slide was dropped for having no face, and its
+  // notes were never reached — so a bodiless slide lost them too.
+  const oldVoice = voice.map((v, i) => (face[i] === null ? null : v));
+
+  return { archive: zip(entries), face, voice, oldVoice };
+}
+
+/**
+ * The extracted text, split at its slide headings.
+ *
+ * Also the place where "printed nothing" and "printed something odd" are told
+ * apart: a Notes line ahead of any heading belongs to no slide, and a heading
+ * printed twice or out of order means two slides were merged or renumbered.
+ */
+function sectionsOf(text: string): Map<number, { body: string; notes: string | null }> {
+  const heading = /^Slide (\d+)$/gm;
+  const marks: { n: number; at: number; from: number }[] = [];
+  for (let m = heading.exec(text); m !== null; m = heading.exec(text)) {
+    marks.push({ n: Number(m[1]), at: m.index, from: heading.lastIndex });
+  }
+
+  assert.equal(text.slice(0, marks[0]?.at ?? text.length).trim(), "", `text was printed under no slide:\n${text}`);
+  for (let i = 1; i < marks.length; i++) {
+    assert.ok(marks[i].n > marks[i - 1].n, `slide ${marks[i].n} printed after ${marks[i - 1].n}:\n${text}`);
+  }
+
+  const out = new Map<number, { body: string; notes: string | null }>();
+  marks.forEach((m, i) => {
+    const chunk = text.slice(m.from, i + 1 < marks.length ? marks[i + 1].at : text.length);
+    const at = chunk.indexOf("Notes: ");
+    out.set(m.n, {
+      body: (at === -1 ? chunk : chunk.slice(0, at)).trim(),
+      notes: at === -1 ? null : chunk.slice(at + "Notes: ".length).trim(),
+    });
+  });
+  return out;
+}
+
+test("a slide with nothing written on it still says what the lecturer said about it", () => {
+  const next = rng(20260817);
+  const decks = Array.from({ length: 64 }, () => buildMixedDeck(next));
+
+  // What the old drop rule cost on this corpus. If these stop being reachable
+  // the corpus can no longer see the defect and every assertion below is free.
+  let silenced = 0;
+  let silencedChars = 0;
+  let discriminating = 0;
+  let blanks = 0;
+  let facesKept = 0;
+  let startsLate = 0;
+
+  for (const deck of decks) {
+    let lost = false;
+    deck.voice.forEach((owed, i) => {
+      if (owed !== null && deck.oldVoice[i] === null) {
+        silenced++;
+        silencedChars += owed.length;
+        lost = true;
+      }
+      if (owed === null && deck.face[i] === null) blanks++;
+      if (deck.face[i] !== null) facesKept++;
+    });
+    if (lost) discriminating++;
+    if (deck.face[0] === null) startsLate++;
+  }
+
+  assert.ok(silenced > 0, "no slide in the corpus would have lost its notes to the old rule");
+  assert.ok(silencedChars > 1000, `only ${silencedChars} characters of explanation would have been lost`);
+  assert.ok(
+    discriminating >= decks.length * 0.6,
+    `only ${discriminating}/${decks.length} decks would catch the old drop rule — the corpus has gone blind`,
+  );
+  assert.ok(blanks > 0, "no deck contains a slide that genuinely says nothing");
+  assert.ok(facesKept > 0, "no deck contains a slide with body text");
+  assert.ok(startsLate > 0, "no deck opens on a slide with no body, so renumbering would go unseen");
+
+  for (const deck of decks) {
+    const text = extractPptx(deck.archive);
+    const sections = sectionsOf(text);
+
+    deck.face.forEach((body, i) => {
+      const n = i + 1;
+      const notes = deck.voice[i];
+
+      if (body === null && notes === null) {
+        assert.ok(!sections.has(n), `slide ${n} says nothing but was printed anyway:\n${text}`);
+        return;
+      }
+
+      const printed = sections.get(n);
+      assert.ok(printed, `slide ${n} was dropped, taking ${body === null ? "its notes" : "its body"} with it:\n${text}`);
+      assert.equal(printed.body, body ?? "", `slide ${n} printed the wrong body`);
+      assert.equal(printed.notes, notes, `slide ${n} printed the wrong notes`);
+
+      // And it got nobody else's: a section carrying two lecturers' sentences
+      // would satisfy the equality above only by accident.
+      deck.face.forEach((_, j) => {
+        if (j === i) return;
+        assert.ok(
+          !printed.body.includes(topic(j + 1)) && !(printed.notes ?? "").includes(explains(j + 1)),
+          `slide ${n} carries slide ${j + 1}'s words:\n${text}`,
+        );
+      });
+    });
+
+    // A slide-number placeholder is not a sentence anyone said, so a slide
+    // whose notes are only that has an empty voice — and no Notes line.
+    for (const [n, printed] of sections) {
+      if (deck.voice[n - 1] === null) {
+        assert.equal(printed.notes, null, `slide ${n} printed a notes line with nothing in it:\n${text}`);
+      }
+    }
+  }
+});
+
+/**
+ * The deck that is nothing but pictures.
+ *
+ * The corpus above mixes shapes, so a reader that kept bodiless slides only
+ * when a slide with a body came before them would still pass most of it. This
+ * is the deck a lab course actually hands out — micrographs, one per slide,
+ * every word of the lecture underneath — and the whole of it has to arrive.
+ */
+test("a deck of nothing but diagrams arrives with the lecture intact", () => {
+  const entries: Entry[] = [{ name: "[Content_Types].xml", data: xml("<Types/>") }];
+  for (let n = 1; n <= 6; n++) {
+    entries.push({ name: `ppt/slides/slide${n}.xml`, data: slide([]) });
+    entries.push({
+      name: `ppt/slides/_rels/slide${n}.xml.rels`,
+      data: relationships([
+        { type: "slideLayout", target: "../slideLayouts/slideLayout1.xml" },
+        // Typed back to front, so no part number matches its slide number.
+        { type: "notesSlide", target: `../notesSlides/notesSlide${7 - n}.xml` },
+      ]),
+    });
+    entries.push({ name: `ppt/notesSlides/notesSlide${7 - n}.xml`, data: slide([String(n), explains(n)]) });
+  }
+
+  const text = extractPptx(zip(entries));
+  const sections = sectionsOf(text);
+
+  assert.equal(sections.size, 6, `a picture-only deck came back with ${sections.size} slides:\n${text}`);
+  for (let n = 1; n <= 6; n++) {
+    const printed = sections.get(n);
+    assert.ok(printed, `slide ${n} is missing from a deck where every slide is a picture:\n${text}`);
+    assert.equal(printed.body, "", `slide ${n} invented body text`);
+    assert.equal(printed.notes, explains(n), `slide ${n} lost the only words the lecturer said about it`);
+  }
+});
+
 test("a zip bomb is refused instead of inflated", () => {
   // 512 MB of zeros in an archive of a few hundred KB.
   const bomb = zip([
