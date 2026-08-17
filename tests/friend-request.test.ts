@@ -24,7 +24,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planFriendRequest, type FriendRow } from "../lib/friend-request";
+import { planFriendRequest, planSearchRow, type FriendRow } from "../lib/friend-request";
 import { src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -159,10 +159,19 @@ test("the search results offer Accept to somebody who has already asked you", ()
   // The pill here read "Pending" for both directions — which on their request
   // means "you asked, sit tight", the one thing it isn't. The student searched
   // this person on purpose; the answer belongs where they are looking.
-  assert.match(
-    page,
-    /existingFriend\?\.status === "pending" && existingFriend\.direction === "received"/,
+  //
+  // The decision moved into `planSearchRow` (see tests/friend-search-claims),
+  // so it is checked as a value here rather than as a shape in the page; what
+  // the page still owes is wiring that Accept to the row the plan named.
+  assert.deepEqual(
+    planSearchRow([{ id: THEM, status: "pending", direction: "received", friend_row_id: 7 }], THEM),
+    { kind: "accept", rowId: 7 },
     "the search results still treat a request you received like one you sent",
   );
-  assert.match(page, /acceptRequest\(existingFriend\.friend_row_id\)/, "the Accept there does nothing");
+  assert.deepEqual(
+    planSearchRow([{ id: THEM, status: "pending", direction: "sent", friend_row_id: 7 }], THEM),
+    { kind: "status", status: "pending" },
+    "a request you sent is offered back to you as one you can accept",
+  );
+  assert.match(page, /acceptRequest\(control\.rowId\)/, "the Accept there does nothing");
 });
