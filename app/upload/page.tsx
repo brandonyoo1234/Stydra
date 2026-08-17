@@ -426,7 +426,7 @@ function UploadForm() {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ url: youtubeUrl }),
+        body: JSON.stringify({ url: youtubeUrl, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ text: string }>(res);
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "upload.errTranscript"));
