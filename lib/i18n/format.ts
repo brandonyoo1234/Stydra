@@ -83,14 +83,38 @@ export function formatNumber(
  */
 export function formatDate(
   locale: Locale,
-  date: Date | string | number,
+  date: unknown,
   opts: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", day: "numeric" },
 ): string {
-  const d = date instanceof Date ? date : new Date(date);
-  // An unparseable date formats as "Invalid Date" and would ship that string to
-  // the screen. Callers pass rows from the database; a null created_at is a
-  // realistic thing to get back.
-  if (Number.isNaN(d.getTime())) return "";
+  // `unknown`, not `Date | string | number`, because database rows arrive at
+  // runtime and not through this signature: a nullable `created_at` is null on
+  // the wire however confidently a generated row type calls it a string. So the
+  // three shapes that can *state* a date are checked for rather than assumed,
+  // and everything else is absence.
+  //
+  // That distinction is the whole point. `new Date(x)` does not fail on the
+  // values that mean "nobody wrote one" — it invents dates from them.
+  // `new Date(null)` and `new Date(false)` are both the Unix epoch, `[0]`
+  // parses as the year 2000, and anything with a numeric `valueOf` becomes
+  // whatever number it hands over. Coercing first is therefore how a pack whose
+  // creation date nobody could read ends up telling the student on /knowledge
+  // that they made it on January 1, 1970. A bigint or a symbol doesn't even get
+  // that far: `new Date` throws on those, and a date is decoration on a page
+  // full of real content.
+  const d =
+    date instanceof Date ? date
+    : typeof date === "string" || typeof date === "number" ? new Date(date)
+    : null;
+  // Two ways to have no date to print, and they stay separate deliberately.
+  // `null` is a value that could not state one at all. A non-finite time is a
+  // Date object that exists and means nothing — an unparseable string, NaN, an
+  // out-of-range number — which formats as the literal "Invalid Date" and would
+  // ship that string to the screen.
+  //
+  // Note what is *not* here: `0` is a real instant, and a caller that genuinely
+  // holds the epoch is entitled to print it. Absence coerced into the epoch was
+  // the lie; the epoch itself never was.
+  if (d === null || !Number.isFinite(d.getTime())) return "";
   const key = `d:${locale}:${JSON.stringify(opts)}`;
   return safely(
     () => get(key, () => new Intl.DateTimeFormat(bcp47(locale), opts)).format(d),
