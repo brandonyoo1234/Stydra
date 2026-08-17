@@ -38,6 +38,7 @@ import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { copyText, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
+import { stripEmphasis } from "@/lib/markdown-inline";
 import {
   coerceConcepts,
   coerceSteps,
@@ -682,12 +683,20 @@ function RecallMode({
   );
 }
 
-/* ── Study plan text renderer ──────────────────────────────────────
-    The plan is model prose, written in whichever of the ten languages
-    the student reads — /api/study-plan sends `languageInstruction` with
-    the format it asks for. So which lines are day headings is a
-    question about structure, not about the word "day", and
-    lib/study-plan-text.ts answers it there rather than here. */
+/* ── Study plan text renderer ──────────────────────────────────── */
+/**
+ * The plan is model prose, written in whichever of the ten languages the
+ * student reads — /api/study-plan sends `languageInstruction` with the format
+ * it asks for. So which lines are day headings is a question about structure,
+ * not about the word "day", and lib/study-plan-text.ts answers it there rather
+ * than here.
+ *
+ * This is also the third hand-rolled markdown renderer in the app, and the
+ * third to take asterisks off a model's line by pattern rather than by pairing:
+ * a day heading was trimmed with an anchored run of them, which is the markers
+ * it was written for and also the last character of `Day 4: revise 3 *`. It
+ * asks lib/markdown-inline.ts now, like the other two.
+ */
 function StudyPlanText({ plan }: { plan: string }) {
   return (
     <div className="space-y-2">
@@ -696,13 +705,13 @@ function StudyPlanText({ plan }: { plan: string }) {
         if (isDay) {
           return (
             <div key={i} className="rounded-xl px-4 py-2.5" style={{ background: "color-mix(in srgb, var(--primary) 10%, var(--bg))", border: `1px solid ${S.border}` }}>
-              <p className="text-sm font-semibold" style={{ color: S.accent }}>{line.replace(/^\*+|\*+$/g, "")}</p>
+              <p className="text-sm font-semibold" style={{ color: S.accent }}>{stripEmphasis(line)}</p>
             </div>
           );
         }
         const isBold = /^\*\*(.+)\*\*$/.test(line.trim());
-        if (isBold) return <p key={i} className="text-sm font-semibold mt-1" style={{ color: S.text }}>{line.replace(/\*\*/g, "")}</p>;
-        return <p key={i} className="text-sm leading-relaxed" style={{ color: S.muted }}>{line.replace(/\*\*/g, "")}</p>;
+        if (isBold) return <p key={i} className="text-sm font-semibold mt-1" style={{ color: S.text }}>{stripEmphasis(line)}</p>;
+        return <p key={i} className="text-sm leading-relaxed" style={{ color: S.muted }}>{stripEmphasis(line)}</p>;
       })}
     </div>
   );

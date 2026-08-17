@@ -29,6 +29,7 @@ import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
 import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
+import { stripEmphasis } from "@/lib/markdown-inline";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -250,8 +251,16 @@ function LoadingScreen({ exiting }: { exiting: boolean }) {
  */
 type SidebarMessage = TutorMessage & { truncated?: true };
 
+/**
+ * A tutor reply, a line at a time.
+ *
+ * `clean` was this function's own two-line stripper, the same one the photo
+ * solver had, and it deleted every asterisk in the reply rather than the ones
+ * doing any marking — so a tutor asked to show a calculation answered
+ * `F = m * a` and the bubble read `F = m  a`. See lib/markdown-inline.ts.
+ */
 function renderAssistantMessage(content: string) {
-  const clean = (str: string) => str.replace(/\*\*/g, "").replace(/\*/g, "");
+  const clean = stripEmphasis;
   return (
     <div className="space-y-1">
       {content.split("\n").map((line, j) => {
