@@ -53,8 +53,9 @@ test("a backlog is reported honestly rather than rounded up", () => {
 
 test("cards still due are never a met goal, however many were reviewed", () => {
   for (const reviewed of [1, 10, 50, 500]) {
-    assert.equal(dailyGoal(reviewed, 1).met, false, `${reviewed} reviewed, 1 due`);
-    assert.ok(dailyGoal(reviewed, 1).progress < 100, `${reviewed} reviewed, 1 due`);
+    const s = dailyGoal(reviewed, 1);
+    assert.equal(s.met, false, `${reviewed} reviewed, 1 due`);
+    assert.ok(s.progress !== null && s.progress < 100, `${reviewed} reviewed, 1 due`);
   }
 });
 
@@ -75,16 +76,35 @@ test("the floor never inflates a real workload", () => {
 test("progress is a whole percentage inside 0–100", () => {
   for (const [r, d] of [[0, 0], [1, 2], [7, 3], [999, 1], [1, 999], [3, 0]]) {
     const s = dailyGoal(r, d);
+    assert.ok(s.progress !== null, `${r}/${d}: a counted queue lost its fraction`);
     assert.ok(Number.isInteger(s.progress), `${r}/${d}: ${s.progress}`);
     assert.ok(s.progress >= 0 && s.progress <= 100, `${r}/${d}: ${s.progress}`);
   }
 });
 
-test("junk from storage can't produce a NaN ring", () => {
-  for (const [r, d] of [[NaN, 5], [-4, 5], [5, NaN], [5, -4], [NaN, NaN], [Infinity, 2]]) {
+test("junk in the count of what's done can't produce a NaN ring", () => {
+  // The numerator is a localStorage counter, so anything at all can be written
+  // over it. Nothing done is the honest reading of a counter that can't be
+  // read, and the queue behind it was still counted — so there is still a ring
+  // and it is still a whole percentage.
+  for (const [r, d] of [[NaN, 5], [-4, 5], [Infinity, 2], [NaN, 0]]) {
     const s = dailyGoal(r, d);
     assert.ok(Number.isInteger(s.progress) && Number.isInteger(s.goal), `${r}/${d}`);
-    assert.ok(s.goal > 0, `${r}/${d}: goal ${s.goal}`);
+    assert.ok(s.goal !== null && s.goal > 0, `${r}/${d}: goal ${s.goal}`);
+  }
+});
+
+test("junk in the queue draws no ring at all rather than a full one", () => {
+  // The denominator is not symmetric with the numerator, and the asymmetry is
+  // the whole point: this is the side where being wrong is flattering. NaN, a
+  // negative and an infinity were each flattened to 0 — "nothing left to do",
+  // which this function reads as a day finished. See
+  // tests/unknown-queue-ring.test.ts for what that put on the screen.
+  for (const d of [NaN, -4, Infinity, -Infinity]) {
+    const s = dailyGoal(5, d);
+    assert.equal(s.goal, null, `${d} due: a target came out of junk`);
+    assert.equal(s.progress, null, `${d} due: a fraction came out of junk`);
+    assert.equal(s.met, false, `${d} due: junk closed the day`);
   }
 });
 

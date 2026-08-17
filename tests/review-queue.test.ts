@@ -479,7 +479,10 @@ test("the pill over the pack list counts the pack list", () => {
   // and a goal computed from it moved every time it was approached. What the
   // ring measures is what today asked for; tests/goal-reachable.test.ts is
   // about that, and this line is only here so the two can't drift apart again.
-  assert.match(DASHBOARD, /dailyGoal\(reviewedToday, scheduledToday\(studyPacks, cardProgress, today\)\)/);
+  // Whatever gates the count — tests/unknown-queue-ring.test.ts is about the
+  // "did all of it arrive" question that now sits in front of it — the number
+  // behind the gate is still what today asked for and not the session's size.
+  assert.match(DASHBOARD, /dailyGoal\(reviewedToday, [^)]*scheduledToday\(studyPacks, cardProgress, today\)/);
 
   // Every counted sentence on the screen and the number it is about, read out
   // of the source rather than looked up two at a time — a new one that reaches

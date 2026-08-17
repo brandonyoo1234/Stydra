@@ -128,15 +128,24 @@ export const STREAK_MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365];
 export const MIN_DAILY_GOAL = 10;
 
 export type DailyGoal = {
-  /** Denominator of the ring. */
-  goal: number;
+  /** Denominator of the ring, or `null` when nobody counted today's queue. */
+  goal: number | null;
   /** Cards rated today. */
   done: number;
-  /** 0–100. */
-  progress: number;
+  /** 0–100, or `null` when there is no denominator to be a fraction of. */
+  progress: number | null;
   /** Today's queue is clear. */
   met: boolean;
 };
+
+/**
+ * Today's queue as a screen has it: a count, or no count.
+ *
+ * `null` is the read that never landed and `undefined` is the state nobody
+ * set. Both are spellings of the same thing, and a screen should not have to
+ * know which of them its own loader reaches for.
+ */
+export type Queue = number | null | undefined;
 
 /**
  * The daily goal is clearing today's due queue.
@@ -153,10 +162,33 @@ export type DailyGoal = {
  * already been cleared), so the ring fills as the queue empties and reads 100%
  * when it's empty. The floor now applies only when there is genuinely nothing
  * scheduled, where the alternative is dividing by zero.
+ *
+ * A queue nobody managed to count is not a queue with nothing in it, and the
+ * difference is the whole ring. "Met" here is `left === 0`, so an uncounted
+ * queue read as a cleared one: the bar fills, the 🎉 replaces the 🎯 and the
+ * screen congratulates a student on a day it never saw, beside a review button
+ * still offering the cards it says are done. There is no honest goal to divide
+ * by then, so there is no ring and no celebration either — `goal` and
+ * `progress` are null together and `met` is false. The home screen had already
+ * reached this by dropping the ring on a failed read; the dashboard drew it
+ * from the same arithmetic and kept it.
+ *
+ * The rule is over the whole domain rather than over the one spelling of it a
+ * screen happens to use today, because every other spelling failed the same
+ * way and more quietly: `clean` mapped `undefined`, `NaN`, `Infinity` and a
+ * negative to 0 apiece, and 0 left is the day being over. So a count is a
+ * finite number of cards, zero or more, and everything that is not one of
+ * those is a queue nobody counted.
  */
-export function dailyGoal(reviewed: number, due: number): DailyGoal {
+export function dailyGoal(reviewed: number, due: Queue): DailyGoal {
   const done = Math.max(0, clean(reviewed));
-  const left = Math.max(0, clean(due));
+  // `typeof` as well as `Number.isFinite`, because this is the boundary the
+  // screens' loaders hand their reads across and TypeScript is not there at
+  // runtime: whatever a failed read leaves behind arrives here as itself.
+  if (typeof due !== "number" || !Number.isFinite(due) || due < 0) {
+    return { goal: null, done, met: false, progress: null };
+  }
+  const left = Math.floor(due);
   const work = done + left;
   const goal = work > 0 ? work : MIN_DAILY_GOAL;
   const met = left === 0 && done > 0;
