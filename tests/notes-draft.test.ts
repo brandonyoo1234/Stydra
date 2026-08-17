@@ -33,17 +33,36 @@ const OTHER = "b1946ac9-2eb1-4a7d-9c6e-9f1a7a2b3c4d";
 const MINE = scopedKey(DRAFT_KEY, USER)!;
 const LECTURE = "Photolysis splits water in the thylakoid membrane. The Calvin cycle…";
 
-/** Node has no Web Storage, and `fail` is how a full disk is spelled. */
-function installStorage(): { store: Map<string, string>; fail: (on: RegExp | null) => void } {
+/**
+ * Node has no Web Storage, and this is where the ways a real one lets you down
+ * are spelled.
+ *
+ * `fail` is the loud one: a full disk or a private window, where `setItem`
+ * throws. `keeps` is the quiet one, and the reason this file has a second
+ * knob — a store that takes the write, raises nothing, and does not hold what
+ * it was handed. `null` back is the in-app webview whose store is a stub or is
+ * wiped between navigations; a shorter string is a store that took what fitted.
+ * `ignoresRemoval` is the same silence pointed at a delete.
+ */
+function installStorage(): {
+  store: Map<string, string>;
+  fail: (on: RegExp | null) => void;
+  keeps: (of: (value: string) => string | null) => void;
+  ignoresRemoval: (on: boolean) => void;
+} {
   const store = new Map<string, string>();
   let failOn: RegExp | null = null;
+  let keepsOf: (value: string) => string | null = (value) => value;
+  let ignoreRemoval = false;
   const fake = {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => {
       if (failOn?.test(k)) throw new DOMException("quota", "QuotaExceededError");
-      store.set(k, String(v));
+      const held = keepsOf(String(v));
+      if (held === null) store.delete(k);
+      else store.set(k, held);
     },
-    removeItem: (k: string) => void store.delete(k),
+    removeItem: (k: string) => void (ignoreRemoval || store.delete(k)),
     clear: () => store.clear(),
     key: (i: number) => [...store.keys()][i] ?? null,
     get length() {
@@ -51,7 +70,12 @@ function installStorage(): { store: Map<string, string>; fail: (on: RegExp | nul
     },
   };
   Object.defineProperty(globalThis, "localStorage", { value: fake, configurable: true });
-  return { store, fail: (on) => void (failOn = on) };
+  return {
+    store,
+    fail: (on) => void (failOn = on),
+    keeps: (of) => void (keepsOf = of),
+    ignoresRemoval: (on) => void (ignoreRemoval = on),
+  };
 }
 
 let storage = installStorage();
@@ -186,16 +210,131 @@ test("a disk that frees up is a draft that saves again", () => {
   assert.equal(storage.store.get(MINE), LECTURE);
 });
 
-test("the copy is written before the original is removed", () => {
-  // Ordering is the fix, and the tests above only see it through a stub. This
-  // reads the source, so reversing the two lines fails here even if someone
-  // reworks how the failure is simulated.
+/*
+ * ── Whether the lecture is backed up is read, never inferred ───────────────
+ *
+ * `setItem` returning is a fact about an exception. The claim this module
+ * hands upstairs — and the sentence /notes prints on the strength of it,
+ * "Saved on this device as you speak, so a refresh won't lose it" — is a fact
+ * about a device, and the only way to have it is to ask the store what it now
+ * holds.
+ *
+ * The two are not the same store. Private mode and a full quota throw, and the
+ * tests above cover those. The third store takes the write, raises nothing, and
+ * keeps nothing or keeps part: an in-app webview with a partitioned or
+ * ephemeral origin, which is where a link in a TikTok profile opens and so
+ * where most of this app's students are. lib/pending-pack.ts has read its own
+ * write back for that reason since it was written. The module holding fifty
+ * minutes of unrepeatable audio was still guessing, and it guessed "safe" —
+ * which is the guess that closes the tab.
+ *
+ * So the rule these state, and the rule the mutants attack: no answer about
+ * what storage holds may be produced by anything other than reading it.
+ */
+
+test("a store that takes the write and keeps nothing is a write that was refused", () => {
+  storage.keeps(() => null);
+
+  assert.equal(persistDraft(USER, LECTURE), false, "the lecture is in this tab and nowhere else");
+  assert.equal(readDraft(USER), null, "which is what the next read says too");
+});
+
+test("a store that keeps part of the lecture has not kept the lecture", () => {
+  // Worse than keeping none of it, because there is something to read back: a
+  // refresh restores a stump of the hour, under a screen that promised all of
+  // it. What the sentence upstairs claims is the whole transcript.
+  storage.keeps((value) => value.slice(0, 20));
+
+  assert.equal(persistDraft(USER, LECTURE), false);
+  assert.notEqual(storage.store.get(MINE), LECTURE, "the fixture stored the whole thing after all");
+});
+
+test("a store that starts keeping writes again is a draft that saves again", () => {
+  // The same round trip as the full disk above: the warning has to come back
+  // down on its own, mid-lecture, without a reload.
+  storage.keeps(() => null);
+  assert.equal(persistDraft(USER, LECTURE), false);
+
+  storage.keeps((value) => value);
+  assert.equal(persistDraft(USER, LECTURE), true);
+  assert.equal(readDraft(USER), LECTURE);
+});
+
+test("a clear the store ignores is not a clear", () => {
+  // Same question, asked of a delete: after this call, does storage hold what
+  // it was handed? It was handed nothing.
+  persistDraft(USER, LECTURE);
+  storage.ignoresRemoval(true);
+
+  assert.equal(persistDraft(USER, "  "), false);
+  assert.equal(readDraft(USER), LECTURE, "and the old draft is still there to be restored");
+});
+
+test("the legacy draft is only given up once its copy can be read back", () => {
+  // The destructive half. Ordering saves the lecture from a `setItem` that
+  // throws; nothing saved it from a `setItem` that returns having stored
+  // nothing, and the very next line deleted the only copy on the machine.
+  storage.store.set(DRAFT_KEY, LECTURE);
+  storage.keeps(() => null);
+
+  assert.equal(readDraft(USER), null, "nothing was copied, so there is nothing to restore");
+  assert.equal(storage.store.get(DRAFT_KEY), LECTURE, "and the lecture is still on the machine");
+});
+
+test("a legacy copy that lands only in part leaves the original alone", () => {
+  storage.store.set(DRAFT_KEY, LECTURE);
+  storage.keeps((value) => value.slice(0, 20));
+
+  assert.equal(readDraft(USER), null);
+  assert.equal(storage.store.get(DRAFT_KEY), LECTURE, "half a lecture is not a claim to the whole");
+});
+
+test("a legacy claim the store quietly dropped can be made again", () => {
+  // Which is the point of not deleting: a partitioned store is a condition of
+  // this visit, not of this lecture.
+  storage.store.set(DRAFT_KEY, LECTURE);
+  storage.keeps(() => null);
+  readDraft(USER);
+
+  storage.keeps((value) => value);
+  assert.equal(readDraft(USER), LECTURE);
+  assert.equal(storage.store.get(MINE), LECTURE);
+  assert.equal(storage.store.has(DRAFT_KEY), false, "and now the shared key can go");
+});
+
+test("the original is only removed after the copy has been read back", () => {
+  // The behaviour above is the guarantee; this reads the source so that the
+  // order stays visible even to someone reworking how the stub fails. Both
+  // lines sit in claimLegacyDraft, and the delete comes second.
   const src = readFileSync(join(import.meta.dirname, "..", "lib/notes-draft.ts"), "utf8");
-  const body = src.slice(src.indexOf("function claimLegacyDraft"));
-  const set = body.indexOf("localStorage.setItem");
+  const from = src.indexOf("function claimLegacyDraft");
+  assert.ok(from > 0, "claimLegacyDraft was renamed");
+  const body = src.slice(from, src.indexOf("\n}", from));
+  const confirm = body.indexOf("kept(");
   const remove = body.indexOf("localStorage.removeItem");
-  assert.ok(set > 0 && remove > 0, "claimLegacyDraft stopped doing both");
-  assert.ok(set < remove, "the legacy key is removed before its copy is written");
+  assert.ok(confirm > 0, "the copy is written without being read back");
+  assert.ok(remove > 0, "claimLegacyDraft stopped removing the legacy key");
+  assert.ok(confirm < remove, "the legacy key is removed before its copy is confirmed");
+});
+
+test("nothing in this module reports on a write it did not read back", () => {
+  // The rule as a rule. Every `setItem` here is followed by a `getItem` of the
+  // same key before anything is claimed about it — which is one call site, in
+  // `kept`, and a second one appearing without its read is the defect coming
+  // back under a new name.
+  const src = withoutComments(
+    readFileSync(join(import.meta.dirname, "..", "lib/notes-draft.ts"), "utf8"),
+  );
+  const writes = [...src.matchAll(/localStorage\.setItem\(([^,]+),/g)];
+  assert.equal(writes.length, 1, "a second writer was added — it needs its own read-back");
+  for (const write of writes) {
+    const after = src.slice(write.index + write[0].length);
+    assert.match(
+      after.slice(0, 200),
+      new RegExp(`localStorage\\.getItem\\(${write[1].trim()}\\)`),
+      "a write is claimed without asking the store what it holds",
+    );
+  }
 });
 
 test("the notes screen owns no storage of its own", () => {
