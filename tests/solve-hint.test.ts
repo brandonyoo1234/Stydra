@@ -9,13 +9,59 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseSolveHint } from "../lib/solve-hint";
+import { parseSolveHint, type SolveHint } from "../lib/solve-hint";
 import { contentLanguageName, languageInstruction } from "../lib/i18n/content-language";
 import { LOCALES, LOCALE_ENGLISH_NAMES, LOCALE_NAMES, type Locale } from "../lib/i18n/config";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+/**
+ * The labels the prompt asks for, in the order it asks for them.
+ *
+ * Read off the route rather than written down here, because the parser's whole
+ * reason for treating one field as terminal is that the prompt puts it last.
+ * A test that restated the order from memory would keep passing through the one
+ * edit that invalidates it.
+ */
+const SOLVE_ROUTE = withoutComments(src("app/api/solve/route.ts"));
+const PROMPT_LABELS = [
+  ...SOLVE_ROUTE.slice(SOLVE_ROUTE.indexOf("Respond in this exact format:")).matchAll(/^([A-Z]+): \[/gm),
+].map((m) => m[1]);
+
+/** Did `label`'s line become `label`'s field, rather than somebody else's text? */
+function claimed(parsed: SolveHint, label: string, value: string): boolean {
+  if (label === "SUBJECT") return parsed.subject === value;
+  if (label === "PROBLEM") return parsed.problem === value;
+  return parsed.hint === value;
+}
+
+/**
+ * Every way of writing a label line — the ones the parser reads and the ones it
+ * doesn't, generated together and told apart by asking it.
+ *
+ * A cross product rather than a list of six spellings somebody thought of. The
+ * rule below has to hold for every string LABEL_LINE accepts, and that set is
+ * defined by a character class in lib/solve-hint.ts, not by this file's
+ * imagination: widen the class to admit `+ HINT:` and this widens with it. The
+ * rejects earn their place too — they are what proves the sieve is a sieve.
+ */
+const LEADS = ["", " ", "   ", "\t", ">", "> ", ">>", "#", "## ", "###", "-", "- ", "*", "**", "_", "__",
+  "+", "~", "=", "1. ", "•", "x"];
+const BEFORE_COLON = ["", " ", "*", "**", "_", "__", "-"];
+const AFTER_COLON = ["", "*", "**", "_", "__", ">"];
+
+type Rendering = { how: string; write: (label: string, value: string) => string };
+const RENDERINGS: Rendering[] = LEADS.flatMap((lead) =>
+  BEFORE_COLON.flatMap((pre) =>
+    AFTER_COLON.map((post) => ({
+      how: JSON.stringify(`${lead}LABEL${pre}:${post} value`),
+      write: (label: string, value: string) => `${lead}${label}${pre}:${post} ${value}`,
+    }))));
+
+/** The renderings the parser reads as a label: the prefix comes off, the value stays. */
+const READ_AS_LABEL = RENDERINGS.filter((r) => parseSolveHint(r.write("HINT", "Try it")).hint === "Try it");
 
 // ── The reply ──────────────────────────────────────────────────────────────
 
@@ -94,6 +140,24 @@ test("a label is only a label at the start of a line", () => {
   assert.match(parsed.hint, /Then re-read the problem: it asks for the rate, not the total\./);
 });
 
+test("a sentence above the labels is preamble, not a mid-sentence label", () => {
+  // The same anchoring rule where it still decides the outcome: a line before
+  // the first label. Unanchored, `the problem:` inside a preamble sentence
+  // matches, and the value is sliced off the front of the line by the match's
+  // *length* — so the sentence printed beside the photograph is the middle of
+  // a sentence the model wrote about itself.
+  const parsed = parseSolveHint(
+    [
+      "Here's my analysis of the problem: it looks like related rates.",
+      "SUBJECT: Calculus",
+      "HINT: Name the quantity that is changing before you differentiate.",
+    ].join("\n"),
+  );
+  assert.equal(parsed.problem, null, "a preamble sentence filled the problem line");
+  assert.equal(parsed.subject, "Calculus");
+  assert.equal(parsed.hint, "Name the quantity that is changing before you differentiate.");
+});
+
 test("a reply with no labels at all is shown whole", () => {
   const plain = "Think about what happens to the volume when you double the radius.";
   const parsed = parseSolveHint(plain);
@@ -118,6 +182,87 @@ test("a hint that talks about the problem is still all hint", () => {
   );
   assert.equal(parsed.problem, "Integrate x·e^x");
   assert.match(parsed.hint, /sends you in circles/);
+});
+
+test("the terminal field is the last one the prompt asks for", () => {
+  // The premise the rule below stands on, checked against the prompt instead of
+  // assumed. `parseSolveHint` stops looking for labels once the hint begins,
+  // and the only thing that makes that safe is that the prompt asks for the
+  // hint last — so nothing the screen still needs can be sitting below it.
+  // Reorder the format block and the parser starts eating a field it was meant
+  // to read, silently, in production, with nothing else in the tree noticing.
+  assert.deepEqual(PROMPT_LABELS, ["SUBJECT", "PROBLEM", "HINT"], "the prompt's format block moved");
+
+  // Which field is terminal is asked of the parser, not assumed: put each label
+  // first and see whether the labels below it still parse.
+  const terminal = PROMPT_LABELS.filter((label) => {
+    const below = PROMPT_LABELS.filter((other) => other !== label);
+    const parsed = parseSolveHint([`${label}: first`, ...below.map((o) => `${o}: second`)].join("\n"));
+    return below.every((other) => !claimed(parsed, other, "second"));
+  });
+  assert.deepEqual(terminal, [PROMPT_LABELS[PROMPT_LABELS.length - 1]],
+    "the field that swallows the rest of the reply is not the one the prompt puts last");
+});
+
+test("no label the parser can read is still a label once the hint has begun", () => {
+  // The rule, over every spelling of a label the parser accepts rather than the
+  // handful anyone would think to write down. Once HINT starts there is no
+  // metadata left to discover — it is the last field the prompt asks for — so a
+  // label-shaped line below it is the hint's own prose. A grammar hint that
+  // labels the parts of an example sentence is the ordinary case, and lifting a
+  // line out of one makes the chip and the sentence printed beside the
+  // photograph describe the example instead of the photographed problem, while
+  // the hint quietly loses the line from its middle.
+  //
+  // The sieve first: it has to have both sides, or "every accepted spelling"
+  // is a claim about the empty set.
+  assert.ok(READ_AS_LABEL.length > 0, "the parser read none of these as a label");
+  assert.ok(READ_AS_LABEL.length < RENDERINGS.length, "the parser read every string as a label");
+  for (const shape of ["LABEL: value", "**LABEL:** value", "## LABEL: value", "LABEL**:** value"]) {
+    assert.ok(READ_AS_LABEL.some((r) => r.how === JSON.stringify(shape)), `not read as a label: ${shape}`);
+  }
+  for (const shape of ["+LABEL: value", "xLABEL: value", "LABEL-: value", "LABEL:> value"]) {
+    assert.ok(!READ_AS_LABEL.some((r) => r.how === JSON.stringify(shape)), `read as a label: ${shape}`);
+  }
+
+  const opening = "Label each part of the example sentence.";
+  for (const label of PROMPT_LABELS) {
+    for (const { how, write } of READ_AS_LABEL) {
+      const escapee = write(label, "The students");
+      // Immediately below the hint's first line, and again buried several lines
+      // into it: distance from the label changes nothing, because the rule is
+      // about which field is open, not about adjacency.
+      for (const tail of [[escapee], ["", "Then say which word does the verb.", escapee, "Check the tense last."]]) {
+        const parsed = parseSolveHint([`HINT: ${opening}`, ...tail].join("\n"));
+        const where = `${label} as ${how}`;
+
+        assert.equal(parsed.subject, null, `${where}: filled the subject chip`);
+        assert.equal(parsed.problem, null, `${where}: filled the sentence beside the photo`);
+        // Verbatim, decoration and label word included: the line is part of what
+        // this hint is teaching, so the student reads it as the model wrote it.
+        assert.equal(parsed.hint, [opening, ...tail].join("\n"), `${where}: the hint lost the line`);
+      }
+    }
+  }
+});
+
+test("a hint's own restatement never becomes the sentence beside the photo", () => {
+  // The format, minus the PROBLEM line this reply didn't write, plus a hint
+  // that restates the question the way a tutor does. `problem` is printed next
+  // to the photograph as a description of it; a line lifted out of the hint is
+  // not a description of the photograph, and the labels match case-insensitively
+  // so ordinary prose capitalisation is enough to be caught.
+  const tail = [
+    "Start with what you are given, not with what you are asked for.",
+    "Problem: it asks for the rate, not the total.",
+    "So look for the two quantities that change together.",
+  ];
+  const parsed = parseSolveHint(["SUBJECT: Physics", `HINT: ${tail[0]}`, tail[1], tail[2]].join("\n"));
+
+  // The label that did arrive, above the hint, still parses.
+  assert.equal(parsed.subject, "Physics");
+  assert.equal(parsed.problem, null, "a line of the hint filled the field the model skipped");
+  assert.equal(parsed.hint, tail.join("\n"));
 });
 
 test("an empty label leaves the field empty rather than the word", () => {

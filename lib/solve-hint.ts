@@ -33,7 +33,13 @@ export type SolveHint = {
   subject: string | null;
   /** One sentence restating the problem, or null. */
   problem: string | null;
-  /** What to show the student. Never contains a label. */
+  /**
+   * What to show the student. No label the parser *claimed* survives into it —
+   * the give-up path strips those too, so the word SUBJECT never introduces the
+   * text. Past the hint's first line it is whatever the model wrote, verbatim,
+   * label-shaped lines included: those lines are the hint's own prose, and
+   * `parseSolveHint` below says why they cannot be anything else.
+   */
   hint: string;
 };
 
@@ -70,10 +76,20 @@ function stripLabels(text: string): string {
 /**
  * Split a model reply into the three fields the screen shows.
  *
- * Each label is recognised at most once, and the first one wins. That is what
- * makes a hint whose own wording starts "Problem: you're integrating…" stay
- * part of the hint: by the time it appears, `PROBLEM` has already been claimed
- * by the line the prompt asked for.
+ * Each label is recognised at most once, and the first one wins. `HINT` is also
+ * terminal: the prompt asks for the three lines in one order and `HINT` is the
+ * last of them, so every line below it is part of it even when that line looks
+ * like one of our labels. Without that boundary, a reply that skipped a label
+ * above the hint — the model writes `SUBJECT:` and `HINT:` and no `PROBLEM:`
+ * often enough — would let a line of the hint's own prose fill the field that
+ * was missed. `Problem: it asks for the rate, not the total.` then stops being
+ * a tutor's aside and becomes the sentence printed beside the photograph as a
+ * description of it, and the hint loses the line as well.
+ *
+ * The cost is a reply that emits the labels out of order: its late `SUBJECT:`
+ * stays in the hint, decoration and all. That is the right way to be wrong.
+ * A noisy hint is untidy; a chip and a sentence describing the photo with
+ * words that were never about the photo are false.
  */
 export function parseSolveHint(raw: unknown): SolveHint {
   const text = typeof raw === "string" ? raw : "";
@@ -81,6 +97,14 @@ export function parseSolveHint(raw: unknown): SolveHint {
   let current: Label | null = null;
 
   for (const line of text.split("\n")) {
+    // HINT is the final structural field. Once it starts, label-shaped lines
+    // are the hint's own prose — grammar examples are the ordinary case — and
+    // cannot truthfully be promoted into metadata about the photographed
+    // problem.
+    if (current === "HINT") {
+      sections.get("HINT")!.push(line);
+      continue;
+    }
     const match = LABEL_LINE.exec(line);
     const label = match ? (match[1].toUpperCase() as Label) : null;
     if (label && !sections.has(label)) {
