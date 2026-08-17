@@ -14,6 +14,7 @@ import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { MIN_PASSWORD } from "@/lib/password";
+import { authCheckResult, showsAuthForm, type AuthScreenState } from "@/lib/auth-screen";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -55,6 +56,8 @@ function AuthForm() {
   const [loading, setLoading] = useState<"login" | "signup" | "google" | "reset" | null>(null);
   const [error, setError] = useState<FieldMsg | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [sessionState, setSessionState] = useState<AuthScreenState>("checking");
+  const [sessionAttempt, setSessionAttempt] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
 
   /**
@@ -64,10 +67,11 @@ function AuthForm() {
    * expired-reset panel, /claim's own timeout — and until this existed all of
    * them dead-ended on "Welcome back" and an empty password field.
    *
-   * Deliberately not gating the form on this check. This is the most important
-   * form in the app and almost everyone who reaches it is signed out; making
-   * all of them wait on a session read before they can see it would cost more
-   * than the redirect saves. A signed-in visitor sees it for a moment instead.
+   * The form is gated on this check because the form itself says the reader is
+   * signed out. A student with a session used to see "Create your account" or
+   * "Welcome back", two empty credential fields and a sign-in button for the
+   * whole round trip before the page replaced itself. On a slow connection
+   * that is not a flash; it is the app denying a session it has not checked.
    *
    * `getUser`, not `getSession`, and the difference is a redirect loop.
    * `getSession` reads localStorage; every route guard in this app asks the
@@ -84,15 +88,24 @@ function AuthForm() {
     let cancelled = false;
     supabase.auth
       .getUser()
-      .then(({ data }) => {
-        if (!cancelled && data.user) router.replace(redirect ?? "/dashboard");
+      .then(({ data, error: sessionError }) => {
+        if (cancelled) return;
+        const result = authCheckResult(Boolean(data.user), sessionError);
+        if (result === "signedIn") {
+          router.replace(redirect ?? "/dashboard");
+          return;
+        }
+        setSessionState(result);
       })
       .catch((e) => {
-        // Couldn't tell — leave the form up. Signing in again works.
+        // A failed read has not proved that the reader is signed out. Keep the
+        // failure distinct and give them a retry instead of asking for a
+        // password their valid session may make unnecessary.
         console.error("[auth] session check failed:", e);
+        if (!cancelled) setSessionState("failed");
       });
     return () => { cancelled = true; };
-  }, [router, redirect]);
+  }, [router, redirect, sessionAttempt]);
 
   /**
    * A failed auth call, and which of the two boxes it is a verdict on.
@@ -306,6 +319,8 @@ function AuthForm() {
       </nav>
 
       <main id="main" tabIndex={-1} className="relative mx-auto max-w-md px-6 pb-24">
+        {showsAuthForm(sessionState) ? (
+          <>
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
           {/* The first sentence this product ever says to a new student. It
               said "Welcome back" to all of them: the nav's Get started, the
@@ -473,6 +488,29 @@ function AuthForm() {
         {message && (
           <p role="status" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--accent)" }}>
             {message}
+          </p>
+        )}
+          </>
+        ) : sessionState === "failed" ? (
+          <div className="mt-12 rounded-3xl p-8" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
+            <p role="alert" className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+              {t("common.loadFailed")}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSessionState("checking");
+                setSessionAttempt((attempt) => attempt + 1);
+              }}
+              className="mt-6 rounded-full px-6 py-3 text-sm font-semibold"
+              style={{ background: "var(--primary)", color: "var(--primary-dark)" }}
+            >
+              {t("common.retry")}
+            </button>
+          </div>
+        ) : (
+          <p className="mt-12 text-sm" style={{ color: "var(--muted)" }} role="status">
+            {t("common.loading")}
           </p>
         )}
       </main>

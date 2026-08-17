@@ -50,7 +50,7 @@ const INVITE = "app/invite/[token]/page.tsx";
 const TRY = "app/try/page.tsx";
 
 const claim = read(CLAIM);
-const auth = read(AUTH);
+const auth = withoutComments(read(AUTH));
 const demo = withoutComments(read(TRY));
 
 /** Every hook dependency array in a file, as lists of identifiers. */
@@ -354,7 +354,7 @@ test("a signed-in visitor is sent on rather than asked to sign in again", () => 
   assert.match(auth, /supabase\.auth\s*\.getUser\(\)/, "/auth never asks who is reading");
   assert.match(
     auth,
-    /if \(!cancelled && data\.user\) router\.replace\(redirect \?\? "\/dashboard"\)/,
+    /if \(result === "signedIn"\) \{[\s\S]{0,400}?router\.replace\(redirect \?\? "\/dashboard"\)/,
     "a signed-in reader still lands on the sign-in form",
   );
 });
@@ -364,7 +364,7 @@ test("/auth asks the same question the route guards ask", () => {
   // present locally and rejected by the server would make /dashboard bounce
   // to /auth and /auth bounce straight back — forever, with no way left to
   // sign in. This is the one place the two must not disagree.
-  const effect = auth.slice(auth.indexOf("useEffect(() => {"), auth.indexOf("}, [router, redirect]);"));
+  const effect = auth.slice(auth.indexOf("useEffect(() => {"), auth.indexOf("}, [router, redirect, sessionAttempt]);"));
   assert.notEqual(effect.length, 0, "the session effect moved");
   assert.doesNotMatch(effect, /getSession/, "the redirect trusts localStorage over the server");
 });
@@ -374,19 +374,18 @@ test("the signed-in redirect honours ?redirect= and cannot be pointed off-site",
   // at the top. Reading the raw param here would reopen the hole closed in
   // "Close the open redirect on /auth": an absolute URL would make our own
   // sign-in page hand a signed-in student to somebody else's site.
-  const effect = auth.slice(auth.indexOf("useEffect(() => {"), auth.indexOf("}, [router, redirect]);"));
+  const effect = auth.slice(auth.indexOf("useEffect(() => {"), auth.indexOf("}, [router, redirect, sessionAttempt]);"));
   assert.notEqual(effect.length, 0, "the session effect moved");
   assert.doesNotMatch(effect, /searchParams/, "the effect reads the unvetted parameter");
   assert.match(auth, /const redirect = safeInternalPath\(searchParams\.get\("redirect"\)\)/);
 });
 
-test("the sign-in form is not gated behind the session read", () => {
-  // Almost everyone who reaches /auth is signed out. Holding the app's most
-  // important form back until a session read settles would cost more than the
-  // redirect saves, so the check runs alongside the form rather than in front
-  // of it — there is no third render state to be stuck in.
-  assert.doesNotMatch(auth, /if \(checkingSession\)/);
-  assert.doesNotMatch(auth, /useState<"checking"/);
+test("the sign-in form waits until the session read proves signed out", () => {
+  // The form itself claims this browser is signed out. While getUser is still
+  // in flight, drawing that form tells a signed-in student the opposite of what
+  // the redirect is about to establish.
+  assert.match(auth, /useState<AuthScreenState>\("checking"\)/);
+  assert.match(auth, /showsAuthForm\(sessionState\)\s*\?[\s\S]{0,400}?<h1/);
 });
 
 // ── The demo has to know who is looking at it ──────────────────────────────
