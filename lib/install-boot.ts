@@ -24,6 +24,27 @@ export type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+export type InstallPromptResult = "accepted" | "dismissed" | "unavailable";
+
+/**
+ * Ask Chromium to show its install UI without inventing a user choice.
+ *
+ * `prompt()` and `userChoice` can reject when the browser can no longer show
+ * the prompt. That spends this one-shot event, but it is not the student
+ * dismissing anything: recording it as a dismissal would suppress every
+ * future install offer on this device after one transient browser failure.
+ */
+export async function requestInstall(
+  event: BeforeInstallPromptEvent,
+): Promise<InstallPromptResult> {
+  try {
+    await event.prompt();
+    return (await event.userChoice).outcome;
+  } catch {
+    return "unavailable";
+  }
+}
+
 export const INSTALL_DISMISS_KEY = "stydra-install-dismissed";
 
 /** Where the head script leaves the event it caught. */

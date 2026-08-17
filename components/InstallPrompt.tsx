@@ -10,6 +10,7 @@ import {
   isIOSAgent,
   onInstallOffer,
   rememberInstallDismissed,
+  requestInstall,
   type BeforeInstallPromptEvent,
 } from "@/lib/install-boot";
 
@@ -72,15 +73,12 @@ export function InstallPrompt() {
     // that does nothing.
     setInstallEvent(null);
     clearStashedInstallEvent();
-    try {
-      await e.prompt();
-      const choice = await e.userChoice;
-      if (choice.outcome === "accepted") {
-        setShow(false);
-        return;
-      }
-    } catch { /* the browser refused to show its own prompt */ }
-    dismiss();
+    const outcome = await requestInstall(e);
+    setShow(false);
+    // A browser refusal is not a student dismissal. The event is spent for
+    // this page load, but a later load must still be allowed to offer a fresh
+    // one instead of remembering a choice nobody made.
+    if (outcome === "dismissed") rememberInstallDismissed();
   }
 
   if (!show) return null;
