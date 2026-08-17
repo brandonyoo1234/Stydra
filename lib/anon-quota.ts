@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { PER_IP_PER_DAY } from "@/lib/demo-limits";
+import { countedRows } from "@/lib/supabase-errors";
 
 /**
  * The spending cap on the free demo — the only place in this app that calls a
@@ -56,15 +57,6 @@ export function hashIp(ip: string): string {
   return createHash("sha256").update(`${salt}:${ip}`).digest("hex");
 }
 
-/**
- * Is this an answer a cap can be compared against? Only a finite number is —
- * `null` (no readable Content-Range) and NaN (a total of `*`) are both the
- * database declining to say, and comparing either one lets everybody through.
- */
-function counted(count: number | null): count is number {
-  return typeof count === "number" && Number.isFinite(count);
-}
-
 export type DemoClaim =
   | { status: "ok"; attemptId: number | null }
   | { status: "global_limit" }
@@ -108,23 +100,20 @@ export async function claimDemo(
 
     if (ipErr || globalErr) throw ipErr ?? globalErr;
 
-    // A count nobody could read is not a count of zero. supabase-js doesn't
-    // count anything itself — it asks for `Prefer: count=exact` and parses the
-    // total out of the Content-Range header. A response without a readable one
-    // is `{ count: null, error: null }`, and a header whose total is `*` parses
-    // to NaN, which is a `number` and still not an answer. Neither says the
-    // table is empty; both say nobody could see how full it is. Read as zero,
-    // the caps below became "0 >= 200" and "0 >= 3" — false, and false — so
-    // every visitor passed, on the one endpoint in this app that spends money
-    // with no account behind it, for as long as the header stayed unreadable.
-    // That is the fail-open this file exists not to be.
+    // A count nobody could read is not a count of zero. Read as zero, the caps
+    // below became "0 >= 200" and "0 >= 3" — false, and false — so every
+    // visitor passed, on the one endpoint in this app that spends money with no
+    // account behind it, for as long as the header stayed unreadable. That is
+    // the fail-open this file exists not to be.
     //
-    // The rule is the one the comparisons need, not a list of bad values: a cap
-    // can only be enforced against a finite number.
+    // The rule lives in lib/supabase-errors.ts now, because it was true of this
+    // file and false of every other counter in the app: the same response that
+    // stops the demo dead was read by lib/usage-month.ts as a month with
+    // nothing used in it. One response, one meaning.
     //
     // Thrown rather than returned, because the catch below is where "we can't
     // meter, so we don't spend" already lives, log and all.
-    if (!counted(ipCount) || !counted(globalCount)) {
+    if (!countedRows(ipCount) || !countedRows(globalCount)) {
       throw new Error(
         `anon_try_usage answered without a usable count (ip=${ipCount}, global=${globalCount})`,
       );

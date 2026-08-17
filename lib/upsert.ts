@@ -1,4 +1,5 @@
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { countedRows, unreadableCount, type ReadFailure } from "@/lib/supabase-errors";
 
 /** Postgres unique violation — someone inserted the row between our two calls. */
 const DUPLICATE = "23505";
@@ -46,7 +47,7 @@ export async function updateOrInsert(
   match: Record<string, unknown>,
   fields: Record<string, unknown>,
   onlyIf: readonly string[] = []
-): Promise<{ error: PostgrestError | null; created: boolean; skipped: boolean }> {
+): Promise<{ error: ReadFailure | null; created: boolean; skipped: boolean }> {
   // Aim an UPDATE at the matched row, and at `onlyIf` on top of it. Both filters
   // in one pass rather than two composed helpers: PostgREST's builder type is
   // deep enough that inferring it through a second generic call is a compile
@@ -86,7 +87,22 @@ export async function updateOrInsert(
     for (const [col, val] of Object.entries(match)) read = read.eq(col, val);
     const { count, error: readError } = await read;
     if (readError) return { error: readError, created: false, skipped: false };
-    if ((count ?? 0) > 0) return { error: null, created: false, skipped: true };
+    // A `head: true` read carries its count in a response header, so "no error"
+    // is not "no rows": an absent header answers `count: null` and a star for a
+    // total answers NaN, both with `error` null. `(count ?? 0) > 0` read either
+    // as "the row isn't there" and fell through to the INSERT below — which, on
+    // a database without db/profiles-unique.sql, is the duplicate profile row
+    // the docblock above is about, created by a check that never happened.
+    // Refusing is the honest answer: the caller retries, and the Lemon Squeezy
+    // delivery this runs under is retried for it. See lib/supabase-errors.ts.
+    if (!countedRows(count)) {
+      return {
+        error: unreadableCount(table, count),
+        created: false,
+        skipped: false,
+      };
+    }
+    if (count > 0) return { error: null, created: false, skipped: true };
   }
 
   const { error: insertError } = await client.from(table).insert({ ...match, ...fields });

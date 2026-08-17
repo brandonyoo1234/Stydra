@@ -24,6 +24,51 @@ export const NO_ROWS = "PGRST116";
 /** The shape both postgrest-js and supabase-js errors share. */
 type CodedError = { code?: string } | null | undefined;
 
+/**
+ * A failure worth reporting: a sentence, and a code when there is one.
+ *
+ * `PostgrestError` satisfies this, so a helper that used to hand back only
+ * PostgREST's own failures can widen to it without touching a caller — and can
+ * then also report the failures PostgREST never raises, like the one below.
+ */
+export type ReadFailure = { message: string; code?: string };
+
+/** Ours, not PostgREST's: a counting read that answered without a count. */
+export const UNREADABLE_COUNT = "COUNT_UNREADABLE";
+
+/**
+ * Is this a count, or only the absence of an error?
+ *
+ * supabase-js counts nothing itself. It asks for `Prefer: count=exact` and
+ * parses the total out of the `Content-Range` header of a response that has no
+ * body — so the count arrives as a header, and a header can go missing without
+ * anything failing. When it does the result is `{ count: null, error: null }`;
+ * when the total is a star rather than a number, `parseInt` makes it NaN, which
+ * is a `number` and still not an answer. An empty table is neither: PostgREST
+ * answers a read that matched nothing with a total of 0, and 0 is a count.
+ *
+ * So `error === null` does not make `count` a number, and the difference is the
+ * difference between "nothing has been used" and "nobody could look". Read the
+ * first way, a monthly meter draws a full allowance it never counted, and the
+ * ceiling behind it stops refusing anything, for as long as the header stays
+ * unreadable. lib/anon-quota.ts had this rule to itself; the counters the
+ * signed-in half of the app meters with are the callers below.
+ *
+ * Stated as the rule the comparisons need rather than as a list of bad values:
+ * a count can only be compared against a cap when it is a finite number.
+ */
+export function countedRows(count: number | null): count is number {
+  return typeof count === "number" && Number.isFinite(count);
+}
+
+/** What `countedRows` refused, named — so it can be logged and told apart. */
+export function unreadableCount(table: string, count: number | null): ReadFailure {
+  return {
+    message: `${table} answered without a usable count (count=${String(count)})`,
+    code: UNREADABLE_COUNT,
+  };
+}
+
 /** "The row isn't there" — a real answer, and the user's to know. */
 export function isMissingRow(error: CodedError): boolean {
   return error?.code === NO_ROWS;

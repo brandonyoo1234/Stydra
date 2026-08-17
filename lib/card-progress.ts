@@ -1,4 +1,5 @@
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ReadFailure } from "@/lib/supabase-errors";
 import { updateOrInsert } from "@/lib/upsert";
 import type { Ease } from "@/lib/spaced-repetition";
 
@@ -53,7 +54,7 @@ export type CardRating = {
 export function saveCardRating(
   client: SupabaseClient,
   { userId, packId, cardIndex, ease, reviewCount, nextReview }: CardRating
-): Promise<{ error: PostgrestError | null; created: boolean }> {
+): Promise<{ error: ReadFailure | null; created: boolean }> {
   return updateOrInsert(
     client,
     "card_progress",

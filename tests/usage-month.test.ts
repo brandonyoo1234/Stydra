@@ -176,8 +176,10 @@ test("the count is a count, not a download of the rows", async () => {
 });
 
 test("an empty month is nothing used, not nothing known", async () => {
-  // PostgREST answers `count: null` for a head request that matched no rows.
-  const { client } = fakeClient({ count: null, error: null });
+  // PostgREST's exact total for a read that matched no rows is 0. `null` means
+  // there was no readable total in the response at all, and is tested at the
+  // shared Supabase boundary rather than being made to impersonate emptiness.
+  const { client } = fakeClient({ count: 0, error: null });
   assert.deepEqual(await countThisMonth(client, "u1", "podcast"), { used: 0, error: null });
 });
 

@@ -18,7 +18,7 @@
  * the way this file fails means that gets expensive quietly — see meterRequest.
  */
 import { createClient } from "@supabase/supabase-js";
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { NextResponse } from "next/server";
 import {
@@ -32,6 +32,7 @@ import {
   type Plan,
 } from "@/lib/plan";
 import { countThisMonth, monthStartIso } from "@/lib/usage-month";
+import { countedRows, unreadableCount, type ReadFailure } from "@/lib/supabase-errors";
 
 export type RouteName =
   | "generate"
@@ -243,7 +244,7 @@ export async function meterRequest(
   whoPays?: () => Promise<string | null>
 ): Promise<Metered> {
   const limit = LIMITS[route];
-  const note = (what: string, error: PostgrestError) =>
+  const note = (what: string, error: ReadFailure) =>
     console.error(`[rate-limit] ${what} for ${route} / ${userId}: ${error.message}`);
 
   /** Requests on this route since `since`, or null if we couldn't find out. */
@@ -258,7 +259,17 @@ export async function meterRequest(
       note("couldn't count usage", error);
       return null;
     }
-    return count ?? 0;
+    // And the other way this read comes back without a number. `head: true`
+    // means the count is a response header, so it can be missing — or a star
+    // instead of a total — with `error` still null. `?? 0` handed both to the
+    // comparisons below as "nothing used this minute, nothing used this month",
+    // which is the silent no-op limiter the docblock above is about, reached
+    // without any error to log. See lib/supabase-errors.ts.
+    if (!countedRows(count)) {
+      note("couldn't count usage", unreadableCount("api_usage", count));
+      return null;
+    }
+    return count;
   }
 
   // See lib/usage-month.ts. The month this counts has to be the month the

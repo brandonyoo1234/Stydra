@@ -30,9 +30,10 @@
  * that file pulls in the service-role client. Everything below it imports —
  * lib/plan.ts and lib/profile.ts — is safe in a browser bundle.
  */
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { quotaFor } from "@/lib/plan";
 import { readPlan } from "@/lib/profile";
+import { countedRows, unreadableCount, type ReadFailure } from "@/lib/supabase-errors";
 
 /**
  * Midnight UTC on the 1st of `now`'s month, as the ISO string PostgREST
@@ -50,6 +51,13 @@ export function monthStartIso(now: Date = new Date()): string {
  * then `?? 0`'d is a month with everything still available. The server refuses
  * to charge a quota it couldn't count; a screen has to refuse to draw one.
  *
+ * `error` was the only way a read could fail here, and it isn't one. This is a
+ * `head: true` request: nothing comes back but headers, and the count is one of
+ * them, so it can be absent — or a star instead of a total — while `error` stays
+ * null. `?? 0` read every one of those as an untouched month. `countedRows` is
+ * the same rule /api/try has enforced since it was written, and the two counters
+ * now answer the same response the same way. See lib/supabase-errors.ts.
+ *
  * The two fields are a union rather than two independent nullables, so a caller
  * that checks `error` has a plain number afterwards, and one that forgets to
  * check gets a type error instead of a plausible-looking zero.
@@ -59,7 +67,7 @@ export async function countThisMonth(
   userId: string,
   route: string,
   now?: Date,
-): Promise<{ used: number; error: null } | { used: null; error: PostgrestError }> {
+): Promise<{ used: number; error: null } | { used: null; error: ReadFailure }> {
   const { count, error } = await client
     .from("api_usage")
     .select("id", { count: "exact", head: true })
@@ -67,7 +75,8 @@ export async function countThisMonth(
     .eq("route", route)
     .gte("created_at", monthStartIso(now));
   if (error) return { used: null, error };
-  return { used: count ?? 0, error: null };
+  if (!countedRows(count)) return { used: null, error: unreadableCount("api_usage", count) };
+  return { used: count, error: null };
 }
 
 /** This month's spend against this plan's ceiling, for a meter to draw. */
@@ -143,7 +152,7 @@ export async function readAllowance(
   userId: string,
   route: string,
   quotas: Record<string, number>,
-): Promise<{ allowance: Allowance | null; plan: string | null; error: PostgrestError | null }> {
+): Promise<{ allowance: Allowance | null; plan: string | null; error: ReadFailure | null }> {
   const plan = await readPlan(client, userId);
   if (plan === null) return { allowance: null, plan: null, error: null };
   const quota = quotaFor(quotas, plan);
