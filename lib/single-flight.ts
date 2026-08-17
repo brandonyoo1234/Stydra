@@ -54,6 +54,52 @@ export function singleFlight<A extends unknown[]>(
   };
 }
 
+/** A set of the subjects currently in flight — a `useRef`, or a plain object. */
+export type Keys = { current: Set<string> };
+
+/**
+ * The same guard, asked about one subject at a time.
+ *
+ * The silence above rests on a premise: "the first one is already running and
+ * about to change the screen". That is true of a Generate button, which is one
+ * control raising one action. It is false the moment the control is a row in a
+ * list and the click names which row — the run in flight is about somebody
+ * else, and dropping this one drops the only thing that was ever going to
+ * happen to *this* row.
+ *
+ * /friends is where that shape lives: Add on each search result, Accept and
+ * Decline on each request, Remove on each friend. Every one of those is a write
+ * about one named person, none of them conflicts with any other, and the button
+ * is a `HoverButton` — no disabled state, and the list is not replaced by a
+ * spinner — so all of them stay pressable for the whole round trip. Accepting
+ * Alice and then Bob is two rows apart and well inside a call that reads, then
+ * writes, then reloads the list. Bob's accept was dropped, said nothing, and
+ * the reload came back with Alice a friend and Bob still waiting, which reads
+ * as a button that doesn't work rather than a click that was never made.
+ *
+ * So the flag becomes a set and the caller says what a call is about. A second
+ * click on the same row is still dropped — that is the duplicate insert this
+ * whole file exists to stop — and a click on a different row runs.
+ */
+export function keyedSingleFlight<A extends unknown[]>(
+  running: Keys,
+  key: (...args: A) => string,
+  action: (...args: A) => Promise<unknown>,
+): (...args: A) => Promise<void> {
+  return async (...args: A) => {
+    const subject = key(...args);
+    if (running.current.has(subject)) return;
+    running.current.add(subject);
+    try {
+      await action(...args);
+    } finally {
+      // Deleted rather than cleared: another subject's call may still be out,
+      // and emptying the set here would reopen its row to a second click.
+      running.current.delete(subject);
+    }
+  };
+}
+
 /**
  * `singleFlight` for a component: a stable callback that ignores overlapping
  * calls and always runs the newest version of `action`.
@@ -79,6 +125,44 @@ export function useSingleFlight<A extends unknown[]>(
   // costs nothing, and the flag they share is the ref either way.
   return useCallback(
     (...args: A) => singleFlight(running, (...rest: A) => latest.current(...rest))(...args),
+    [],
+  );
+}
+
+/**
+ * `keyedSingleFlight` for a component: one guard per subject, not one per
+ * screen.
+ *
+ * For the controls a list draws once per row. `key` says what the click is
+ * about — the person's id, the request row's id — and it is read through a ref
+ * for the same reason `action` is: both are redefined every render.
+ *
+ * The set lives in a ref, so it is current the moment it is written. A second
+ * click on the same row still finds it there and stops; a click on another row
+ * does not, and the write the student asked for happens.
+ */
+export function useKeyedSingleFlight<A extends unknown[]>(
+  key: (...args: A) => string,
+  action: (...args: A) => Promise<unknown>,
+): (...args: A) => Promise<void> {
+  const latest = useRef(action);
+  const latestKey = useRef(key);
+  useEffect(() => {
+    latest.current = action;
+    latestKey.current = key;
+  });
+
+  const running = useRef<Set<string>>(new Set());
+  // Built inside the callback rather than in a useMemo, exactly as above: a
+  // render may not hand a ref to a function, and one closure per click costs
+  // nothing next to the round trip it guards.
+  return useCallback(
+    (...args: A) =>
+      keyedSingleFlight<A>(
+        running,
+        (...rest: A) => latestKey.current(...rest),
+        (...rest: A) => latest.current(...rest),
+      )(...args),
     [],
   );
 }
