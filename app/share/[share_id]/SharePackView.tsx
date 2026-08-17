@@ -15,6 +15,7 @@ import { useLeaveSignal } from "@/lib/leave-signal";
 
 import { coerceCards, type Flashcard } from "@/lib/pack-shape";
 import { signupPath } from "@/lib/auth-intent";
+import { signInHref } from "@/lib/safe-path";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
 type Gate = { title: string; cardCount: number };
 
@@ -97,13 +98,21 @@ export default function SharePackView({ share_id }: { share_id: string }) {
    * finding the link again in whatever chat it arrived in.
    *
    * The two buttons on the gate underneath had carried the redirect all along,
-   * which is exactly what made the nav's version look deliberate. One string
-   * now, so there is nothing left to disagree with.
+   * which is exactly what made the nav's version look deliberate. Same
+   * destination everywhere now, so there is nothing left to disagree with.
    *
-   * Through `signupPath`, because the reader of a shared pack is a stranger to
-   * this product and /auth used to open by telling them "Welcome back".
+   * Two strings, not one, because /auth is two jobs and `?mode=signup` says
+   * which one the reader came for: it picks the heading, the filled button and
+   * the job Enter runs. Most readers of a shared pack are strangers, so the
+   * two controls that offer an account carry the mark. The control labelled
+   * "Log in" does not — its own label says the reader already has an account,
+   * and sending them to a page headed "Create your account" ends with their
+   * own address rejected as taken. Neither does the push below, which no one
+   * pressed: nothing there knows which job they want.
    */
-  const signUpHref = signupPath(`/share/${share_id}`);
+  const backHere = `/share/${share_id}`;
+  const signUpHref = signupPath(backHere);
+  const logInHref = signInHref(backHere);
 
   useEffect(() => {
     // Belt to the `key={share_id}` on the page that renders this: with the key,
@@ -193,7 +202,9 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       if (!userId) {
         // Read for long enough and the session can lapse underneath them.
         // Back here afterwards, not to the dashboard — they came for this pack.
-        router.push(signUpHref);
+        // Unmarked: they pressed Save, not a door, and a lapsed session is
+        // evidence of an account, not of wanting a new one.
+        router.push(logInHref);
         return;
       }
 
@@ -308,7 +319,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   {t("share.createFreeAccount")}
                 </Link>
-                <Link href={signUpHref}
+                <Link href={logInHref}
                   className="btn-ghost rounded-full px-7 py-3 text-sm font-medium"
                   style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                   {t("share.logIn")}
