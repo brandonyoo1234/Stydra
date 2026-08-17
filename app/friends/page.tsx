@@ -13,7 +13,7 @@ import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useSingleFlight } from "@/lib/single-flight";
 import { eitherSide, readFriendships } from "@/lib/friendship";
 import { isSessionOutage } from "@/lib/supabase-errors";
-import { planFriendRequest } from "@/lib/friend-request";
+import { planFriendRequest, planSearchRow } from "@/lib/friend-request";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 
@@ -547,7 +547,12 @@ export default function FriendsPage() {
                 )}
                 <div className="mt-4 space-y-3">
                   {searchResults.map((user) => {
-                    const existingFriend = known.find((f) => f.id === user.user_id);
+                    // `friends`, not `known`. Whether these two are already
+                    // connected is a fact about the friends table, and `known`
+                    // spells a read that never landed as an empty list — which
+                    // is a complete answer about everyone in it. See
+                    // lib/friend-request.ts for what that put on the screen.
+                    const control = planSearchRow(friends, user.user_id);
                     return (
                       <div key={user.user_id} className="flex items-center justify-between rounded-2xl p-4"
                         style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -555,16 +560,22 @@ export default function FriendsPage() {
                           <Avatar url={user.avatar_url} />
                           <span className="font-medium" style={{ color: S.text }}>{displayName(user.username)}</span>
                         </div>
-                        {existingFriend?.status === "pending" && existingFriend.direction === "received" ? (
+                        {/* Nothing at all when the list was never read — the
+                            same answer the two panels above give, for the same
+                            reason. Add, Accept and the pill are three different
+                            statements about this pair, and the failure banner
+                            at the top of the page is already saying we haven't
+                            got one. */}
+                        {control.kind === "unknown" ? null : control.kind === "accept" ? (
                           // Their request, waiting. This said "Pending", which
                           // reads as "you asked, sit tight" — the one thing it
                           // isn't. The answer is one press away and this is
                           // where the student is looking for them.
-                          <HoverButton onClick={() => void acceptRequest(existingFriend.friend_row_id)} variant="primary">{t("friends.accept")}</HoverButton>
-                        ) : existingFriend ? (
+                          <HoverButton onClick={() => void acceptRequest(control.rowId)} variant="primary">{t("friends.accept")}</HoverButton>
+                        ) : control.kind === "status" ? (
                           <span className="text-xs px-3 py-1.5 rounded-full"
                             style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                            {existingFriend.status === "accepted" ? t("friends.friendsStatus") : t("friends.pending")}
+                            {control.status === "accepted" ? t("friends.friendsStatus") : t("friends.pending")}
                           </span>
                         ) : (
                           <HoverButton onClick={() => void sendRequest(user.user_id)} variant="primary">{t("friends.addFriend")}</HoverButton>

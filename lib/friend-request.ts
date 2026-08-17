@@ -75,3 +75,66 @@ export function planFriendRequest(me: string, them: string, rows: FriendRow[]): 
   // doesn't know — means there is a row, and a second one is never the answer.
   return { kind: "nothing" };
 }
+
+/** One line of the friends list, as app/friends/page.tsx keeps it. */
+export type FriendListing = {
+  /** The other person's user id. */
+  id: string;
+  status: string;
+  direction: "sent" | "received";
+  friend_row_id: number;
+};
+
+/** What a search result may put beside the name it found. */
+export type SearchRowControl =
+  /** Nobody read the friends table, so there is nothing here to say. */
+  | { kind: "unknown" }
+  /** They asked first and are still waiting: the answer is one press. */
+  | { kind: "accept"; rowId: number }
+  /** A row exists — already friends, or already asked. */
+  | { kind: "status"; status: string }
+  /** No row: this request is the student's to send. */
+  | { kind: "add" };
+
+/**
+ * What the search results may say about one of the people they found.
+ *
+ * The page holds its friends as `Friend[] | null`, where null means the read of
+ * the `friends` table never landed — a denied policy, a dropped connection, a
+ * page of rows that came back short. Both empty states on the other two tabs
+ * already ask which of the two they are looking at. This decision did not: it
+ * read the list as `friends ?? []`, and an empty list is a complete answer
+ * about every stranger in it.
+ *
+ * So over a failed read every search result came back a stranger. "Add friend"
+ * sat beside a friend of six months, which is a screen stating the one thing it
+ * had just failed to find out; and beside somebody whose request was sitting
+ * unanswered it replaced the Accept that would have answered them — the request
+ * being invisible on the other two tabs for the same reason. The list is the
+ * only thing that knows, and when it is null it does not.
+ *
+ * `unknown` is why this is a plan rather than a boolean: the page draws no
+ * control at all for it, leaving the failure banner and its Retry to be the
+ * whole of what the screen says about a pair it cannot describe.
+ *
+ * @param friends  the page's list, or null if no read of it has succeeded
+ * @param userId   the person on the row being drawn
+ */
+export function planSearchRow(friends: FriendListing[] | null, userId: string): SearchRowControl {
+  if (friends === null) return { kind: "unknown" };
+
+  const existing = friends.find((f) => f.id === userId);
+  if (!existing) return { kind: "add" };
+
+  // Their request, waiting. Saying "Pending" for this reads as "you asked, sit
+  // tight" — the one thing it isn't, and the student searched this person on
+  // purpose, so the answer belongs where they are looking.
+  if (existing.status === "pending" && existing.direction === "received") {
+    return { kind: "accept", rowId: existing.friend_row_id };
+  }
+
+  // Anything else is a row, and a row is something the page can name. The
+  // status travels rather than the sentence: which words go on it is the
+  // render's, so a language change redraws them.
+  return { kind: "status", status: existing.status };
+}
