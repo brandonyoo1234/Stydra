@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { demoPack } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
 import { isUsernameTaken, readProfile, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
+import { authCheckResult } from "@/lib/auth-screen";
 import { hereNow, safeInternalPath, signInHref } from "@/lib/safe-path";
 import { useSingleFlight } from "@/lib/single-flight";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
@@ -44,14 +45,34 @@ function Onboarding() {
   const [demoError, setDemoError] = useState<KeyedFieldMsg | null>(null);
 
   useEffect(() => {
-    supabase.auth.getUser().then(async ({ data }) => {
+    supabase.auth.getUser().then(async ({ data, error: userError }) => {
+      const { user } = data;
+      // `{ user: null }` is two facts sharing one slot. It is the answer when
+      // the session has genuinely ended, and it is also what comes back when
+      // the question never reached the auth server at all — a connection that
+      // never opened, a 502 from the platform, a rate limit, a body that
+      // wasn't JSON. The reason lives in `error` and nowhere else, so a screen
+      // that destructures it away is deciding on evidence it threw out.
+      const session = authCheckResult(Boolean(user), userError);
       // With `?next=` still attached. This screen's whole query string is the
       // pack /claim just saved, and a bare /auth threw it away: the student
       // signed back in, landed on the dashboard, and the pack they made the
       // account to keep — saved, sitting in the list — was not what they were
       // shown. `hereNow` is the reason the query travels; `signInHref` is the
       // reason it is encoded rather than read as onboarding's own.
-      if (!data.user) { router.push(signInHref(hereNow())); return; }
+      if (session === "signedOut") { router.push(signInHref(hereNow())); return; }
+      if (!user) {
+        // Silence, not an answer — and this screen already knows what to do
+        // with one: leave the form up. It is the first screen of a brand-new
+        // account, autoFocused, and the student may well be typing into it
+        // while this round-trip is still out; taking it away over one flaky
+        // request costs them the box, the `?next=` pack behind it, and a trip
+        // through a sign-in form they never needed. The save below resolves
+        // the session for itself out of local storage, so a form standing on
+        // an unanswered read still works.
+        console.error("[onboarding] session lookup never got an answer:", userError);
+        return;
+      }
       // Someone who already has a username has nothing to do here, and this
       // screen is reachable by people who do: /auth now routes new accounts
       // through it on the way to wherever they were going, and Google sign-in
@@ -67,21 +88,20 @@ function Onboarding() {
       // save below handles a name that turns out to be taken.
       try {
         const { row } = await readProfile<{ username?: string | null }>(
-          supabase, data.user.id, "username"
+          supabase, user.id, "username"
         );
         if (row?.username) { router.replace(next ?? "/dashboard"); return; }
       } catch (e) {
         console.error("[onboarding] username lookup failed:", e);
       }
-      setUserId(data.user.id);
+      setUserId(user.id);
     }).catch((e) => {
-      // getUser() is a network round-trip, and nothing used to catch it losing.
-      // `userId` then stayed null for the life of the page, which the save below
-      // read as "no session" and the sample-pack button read as "not ready" —
-      // so one dropped request left the first screen of a new account looking
-      // fine and permanently unable to do either thing on it. Both now resolve
-      // the session for themselves, so the form standing is the right outcome
-      // and this only has to say what happened.
+      // Not where a failed round-trip lands: supabase-js reports a dead
+      // network, a 502 and a rate limit through the resolved value's `error`,
+      // which is what the branch above reads. This is for the things that
+      // throw instead — storage a browser refuses to read — and the outcome is
+      // the same one, for the same reason: `userId` stays null, the form
+      // stands, and the save resolves the session for itself.
       console.error("[onboarding] session lookup failed:", e);
     });
     // No cancel flag. The only thing after the await is a navigation, and a
