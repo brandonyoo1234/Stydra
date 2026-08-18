@@ -33,6 +33,7 @@ import { type Flashcard } from "@/lib/pack-shape";
 import { readPackCards, type PackRead } from "@/lib/pack-content";
 import { readOwnedAndShared } from "@/lib/study-packs";
 import { subjectMenu } from "@/lib/subject-menu";
+import { mayAnswerGenerally, tutorSubject } from "@/lib/tutor-subject";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 import PlanUnknown from "@/components/PlanUnknown";
 
@@ -447,14 +448,29 @@ function VoiceTutorInner() {
   // thing it should draw a sentence from. See lib/subject-menu.ts.
   const menu = subjectMenu(packs, packsLoaded, packsFailed);
 
-  const selectedPack = packs.find((p) => p.id === selectedPackId) ?? null;
-  // `selectedPack` is derived, so it gets a fresh identity on every render.
-  // Listing it as a dep made `sendToAI` — and therefore `startListening`,
+  // Which subject this tutor is on, which is a different question from which
+  // row of `packs` matches an id: `?pack=` names a pack before the read that
+  // could resolve it has started, and `find(...) ?? null` answered that with
+  // the same `null` the student gets for choosing General. See
+  // lib/tutor-subject.ts.
+  const subject = tutorSubject(packs, packsLoaded, packsFailed, selectedPackId);
+  const selectedPack = subject.state === "chosen" ? subject.pack : null;
+  // What the trigger is allowed to print. "General — no specific pack" is a
+  // statement about what the tutor will answer from, so it belongs to the one
+  // state that means it; the other two say what is actually true of the read,
+  // matching the sentence the menu below shows for the same read.
+  const subjectLabel =
+    subject.state === "chosen" ? subject.pack.title
+      : subject.state === "general" ? t("voiceTutor.generalPack")
+      : subject.state === "pending" ? t("common.loading")
+      : t("common.loadFailed");
+  // `subject` is derived, so it gets a fresh identity on every render. Listing
+  // it as a dep made `sendToAI` — and therefore `startListening`,
   // `toggleSession` and `handleOrbClick` — rebuild every render, which defeated
   // the memoization and churned the SpeechRecognition handlers. Read it through
-  // a ref at call time instead: stable identity, and always the current pack.
-  const selectedPackRef = useRef(selectedPack);
-  useEffect(() => { selectedPackRef.current = selectedPack; }, [selectedPack]);
+  // a ref at call time instead: stable identity, and always the current subject.
+  const subjectRef = useRef(subject);
+  useEffect(() => { subjectRef.current = subject; });
 
   /**
    * The read of one pack's cards, kept for as long as that pack is the subject.
@@ -664,9 +680,20 @@ function VoiceTutorInner() {
     // session is one round trip per sentence, often on mobile data, and this
     // one was sending a forty-card deck on every one of them.
     const asked = turnQuery(userText, history);
-    const chosen = selectedPackRef.current;
+    const onSubject = subjectRef.current;
+    const chosen = onSubject.state === "chosen" ? onSubject.pack : null;
     setMessages((prev) => [...prev, { role: "user", content: userText, ...(hidden && { hidden }) }]);
     try {
+      // An empty deck is only honest for a student who is actually on General.
+      // `pending` is a pack whose read hasn't landed and `unavailable` is one
+      // that failed or isn't theirs — both used to arrive here as `chosen ===
+      // null`, and the turn went to the model with no cards and came back
+      // fluent. Refused the same way a chosen pack with unreadable cards is,
+      // just below: the sentence is spoken, so the student hears why.
+      if (!chosen && !mayAnswerGenerally(onSubject)) {
+        console.error("[voice-tutor] asked about a pack this screen hasn't resolved:", onSubject);
+        throw new UserFacingError(tRef.current("common.loadFailed"));
+      }
       // The chosen pack's cards, read when it was chosen and awaited here. A
       // turn that cannot get them is not sent: #101 is this tutor answering
       // fluently from general knowledge while the student believes it is
@@ -1105,7 +1132,7 @@ Cover these, in order: ${topics}`;
             // The pack title is right there in the button, but an aria-label
             // replaces the visible text rather than adding to it — so this said
             // "Choose a pack" and never which one was already chosen.
-            aria-label={`${t("voiceTutor.packPickerAria")}: ${selectedPack ? selectedPack.title : t("voiceTutor.generalPack")}`}
+            aria-label={`${t("voiceTutor.packPickerAria")}: ${subjectLabel}`}
             className="w-full flex items-center justify-between gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all"
             style={{
               background: "color-mix(in srgb, var(--primary) 10%, var(--bg))",
@@ -1116,7 +1143,7 @@ Cover these, in order: ${topics}`;
             <span className="flex items-center gap-1.5 min-w-0">
               <span style={{ fontSize: 13 }} aria-hidden>{selectedPack ? "📚" : "💬"}</span>
               <span className="truncate" style={{ color: selectedPack ? S.text : S.muted }}>
-                {selectedPack ? selectedPack.title : t("voiceTutor.generalPack")}
+                {subjectLabel}
               </span>
             </span>
             <span aria-hidden style={{ color: S.muted, transition: "transform 0.2s", transform: packMenuOpen ? "rotate(180deg)" : "none" }}>▾</span>

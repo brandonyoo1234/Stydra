@@ -204,7 +204,11 @@ test("every trigger says which choice is already active", () => {
     // lands, `theme` is the server's default and naming it here put "Switch
     // theme: Forest" on an ocean page.
     ["components/ThemePicker.tsx", "t(`themes.${shown}`)"],
-    ["app/voice-tutor/page.tsx", "selectedPack ? selectedPack.title"],
+    // `subjectLabel`, not the pack title: the tutor's subject is only a pack
+    // once the read that resolves `?pack=` has landed, and naming the title
+    // here meant the button announced "General" for a pack it had not read.
+    // See lib/tutor-subject.ts.
+    ["app/voice-tutor/page.tsx", "subjectLabel"],
   ];
   for (const [file, value] of named) {
     // To end of line, not to the closing backtick: ThemePicker's label nests a

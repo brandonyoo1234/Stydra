@@ -183,8 +183,12 @@ test("two rows for the same card are one card", () => {
   // two tabs rating the same card at the same instant can still leave two
   // rows. Every reader that walked rows rather than cards turned that into a
   // second copy of one card.
-  const rows = [row(1, 0, TODAY), row(1, 0, TODAY, 4), row(1, 1, TODAY)];
-  assert.deepEqual(oneRowPerCard(rows), [rows[0], rows[2]], "the first copy wins");
+  const rows = [row(1, 0, TODAY, 4), row(1, 0, TODAY), row(1, 1, TODAY)];
+  // Which copy wins is the migration's own order — see
+  // tests/duplicate-progress-order.test.ts. Not the first one read: two copies
+  // due the same day are settled by the one claiming the least progress,
+  // because that count is what the next interval is graded from.
+  assert.deepEqual(oneRowPerCard(rows), [rows[1], rows[2]], "the copy the database would keep wins");
 });
 
 test("the same index in two different packs is two different cards", () => {

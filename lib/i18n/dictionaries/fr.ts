@@ -845,6 +845,7 @@ const fr: Dictionary = {
     wallFeature: "Approfondissements",
     wallDesc: "Obtenez des articles IA de niveau expert sur n'importe quel sujet que vous avez révisé. Disponible sur les plans Pro et Max.",
     title: "Approfondir",
+    fallbackTitle: "Approfondissement : {title}",
     notSaved: "Cette analyse n’a pas pu être enregistrée dans votre bibliothèque. Vous pouvez la lire maintenant, mais elle ne sera plus là après un rechargement.",
     subtitle: "Allez au-delà des bases. Choisissez un sujet et recevez une explication simple, de niveau expert.",
     noSubjects: "Pas encore de sujet — créez d'abord un pack.",

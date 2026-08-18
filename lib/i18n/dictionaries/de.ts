@@ -848,6 +848,7 @@ const de: Dictionary = {
     wallFeature: "Vertiefungen",
     wallDesc: "Erhalte KI-Artikel auf Expertenniveau zu jedem Thema, das du gelernt hast. Verfügbar in den Plänen Pro und Max.",
     title: "Vertiefen",
+    fallbackTitle: "Vertiefung: {title}",
     notSaved: "Diese Analyse konnte nicht in deiner Bibliothek gespeichert werden. Du kannst sie jetzt lesen, nach einem Neuladen ist sie aber weg.",
     subtitle: "Geh über die Grundlagen hinaus. Wähle ein Thema und erhalte eine einfache Erklärung auf Expertenniveau.",
     noSubjects: "Noch keine Themen — erstelle zuerst ein Paket.",
