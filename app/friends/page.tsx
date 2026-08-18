@@ -16,7 +16,8 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { planFriendRequest, planSearchRow } from "@/lib/friend-request";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
-import { answerFor, searchTerm, type SearchAnswer } from "@/lib/search-answer";
+import { answerFor, type SearchAnswer } from "@/lib/search-answer";
+import { planUserSearch } from "@/lib/user-search";
 
 
 
@@ -205,10 +206,25 @@ export default function FriendsPage() {
   }
 
   async function runSearchUsers() {
-    // The same trim the answer is checked against, so a trailing space is not
-    // a second question with a second answer. See lib/search-answer.ts.
-    const query = searchTerm(searchQuery);
-    if (!query) return;
+    // Who the student is decides whether there is a search to run at all: the
+    // filter below is "everyone but me", and this page's `userId` is null until
+    // the session read lands and null for good if it fails. A null goes onto
+    // the URL as the text `null`, which excludes every row rather than one, so
+    // the read comes back empty and the panel reports a name nobody has —
+    // underneath this page's own banner saying it couldn't load. See
+    // lib/user-search.ts.
+    const plan = planUserSearch(userId, searchQuery);
+    if (plan.kind === "nothing") return;
+    // Trimmed by the plan, which is also what the answer is checked against.
+    const query = plan.term;
+    if (plan.kind === "unknown") {
+      console.error("[friends] can't search for people without a signed-in user id");
+      // Failed, not empty. Nothing was asked, so nothing was found out, and
+      // the banner above this tab is already offering the Retry that re-reads
+      // the session this needs.
+      setSearchAnswer({ query, failed: true, rows: [] });
+      return;
+    }
     setSearching(true);
 
     try {
@@ -220,7 +236,7 @@ export default function FriendsPage() {
       // rows the query plan reaches first, so searching a username you know
       // could show you ten people who aren't them and not the one who is.
       const { data, error } = await supabase.from("profiles").select("user_id, username, avatar_url")
-        .ilike("username", containsPattern(query)).neq("user_id", userId).limit(50);
+        .ilike("username", containsPattern(query)).neq("user_id", plan.excludeUserId).limit(50);
 
       // The error used to be dropped, so a failed read rendered as an empty
       // list — which on this screen reads as "nobody by that name", i.e. as an

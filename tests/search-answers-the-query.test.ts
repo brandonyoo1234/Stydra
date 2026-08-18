@@ -309,8 +309,15 @@ test("no piece of the old answer is left behind to be shown on its own", () => {
   // Every write files the answer under a query. A write missing one would not
   // type-check, but a write filing it under the wrong string would.
   const writes = [...page.matchAll(/setSearchAnswer\(\{ query, failed: (true|false), rows:/g)];
-  assert.equal(writes.length, 3, `${writes.length} answers are raised, expected 3 (error, found, threw)`);
-  assert.deepEqual(writes.map((w) => w[1]).sort(), ["false", "true", "true"]);
-  assert.match(page, /const query = searchTerm\(searchQuery\);/,
-    "the query an answer is filed under is not the one the search ran on");
+  assert.equal(
+    writes.length,
+    4,
+    `${writes.length} answers are raised, expected 4 (no id, error, found, threw)`,
+  );
+  assert.deepEqual(writes.map((w) => w[1]).sort(), ["false", "true", "true", "true"]);
+  // Whatever `query` is bound from, it is not the raw box: a trailing space in
+  // the box would otherwise stale every answer the moment it landed.
+  const filed = /\n +const query = ([\w.()]+);/.exec(page);
+  assert.ok(filed, "the query an answer is filed under is not bound in one place any more");
+  assert.notEqual(filed[1], "searchQuery", "an answer is filed under the untrimmed box");
 });
