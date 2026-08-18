@@ -6,6 +6,12 @@ import { isTokenRejected } from "@/lib/supabase-errors";
 import { displayText } from "@/lib/model-json";
 import { cardCount, readCounted, type CountColumn, type CountedPack } from "@/lib/pack-counts";
 import { inviteIsOwners } from "@/lib/pack-invite";
+import {
+  inviteStanding,
+  needsMembershipRead,
+  type MembershipRead,
+  type Viewer,
+} from "@/lib/invite-standing";
 import { deadlinePassed } from "@/lib/dates";
 
 /**
@@ -53,9 +59,9 @@ const expired = () => NextResponse.json({ error: "expired" }, { status: 410 });
  * handed. Checking a token needs no privilege beyond the publishable key, the
  * cached client is one per warm function instead of one per request, and this
  * is then the same `getUser` call the other thirty-eight routes make.
+ *
+ * The shape lives in lib/invite-standing.ts, with the decision that reads it.
  */
-type Viewer = { id: string | null; outage: boolean };
-
 async function readViewer(req: Request): Promise<Viewer> {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return { id: null, outage: false };
@@ -194,27 +200,39 @@ export async function GET(
   if (invite.failure) return invite.failure;
 
   // An outage is deliberately not fatal here, which is the opposite of what
-  // POST does with it. Both flags below only choose which button the invitation
-  // shows, and the invitation itself — a title and a card count — is the same
-  // for anyone holding the link. Answering 503 would blank the page instead:
-  // lib/invite-join.ts turns a 5xx load into the whole screen becoming an error
-  // message, on the one screen whose entire job is a single press, for a blip
-  // that costs the visitor nothing here. Pressing Join is where not knowing
-  // starts to matter, and that is the request that refuses to guess.
+  // POST does with it. The invitation itself — a title and a card count — is
+  // the same for anyone holding the link, and answering 503 would blank the
+  // page: lib/invite-join.ts turns a 5xx load into the whole screen becoming an
+  // error message, on the one screen whose entire job is a single press, for a
+  // blip that costs the visitor nothing here. Pressing Join is where not
+  // knowing starts to matter, and that is the request that refuses to guess.
+  //
+  // What an outage may not do is turn into an answer on the way out. `standing`
+  // carries "we couldn't find out" as its own value for exactly that reason —
+  // see lib/invite-standing.ts.
   const viewer = await readViewer(req);
-  const isOwner = viewer.id !== null && invite.pack.user_id === viewer.id;
+  const owner = invite.pack.user_id;
 
   // A list read, not .single(): PostgREST answers .single() with an error for
   // "no rows" AND for "more than one row", so a duplicated membership read as
   // "not a member" and put the Join button back in front of someone already in.
-  let alreadyMember = false;
-  if (viewer.id && !isOwner) {
-    const { data: existing } = await db
+  //
+  // Read for its `error` as well as its rows. Dropping it made a timeout
+  // indistinguishable from an empty result — the same collapse one line up,
+  // one table over.
+  let membership: MembershipRead = { ok: true, member: false };
+  if (needsMembershipRead(viewer, owner)) {
+    const { data: existing, error } = await db
       .from("pack_members")
       .select("id")
       .eq("pack_id", invite.packId)
       .eq("user_id", viewer.id);
-    alreadyMember = (existing?.length ?? 0) > 0;
+    if (error || !existing) {
+      console.error(`[invite] couldn't read membership of pack ${invite.packId}:`, error?.message);
+      membership = { ok: false, member: false };
+    } else {
+      membership = { ok: true, member: existing.length > 0 };
+    }
   }
 
   return NextResponse.json({
@@ -222,8 +240,7 @@ export async function GET(
     title: displayText(invite.pack.title) ?? "",
     // The count, not the cards — and now the count without them.
     cardCount: cardCount(invite.pack),
-    isOwner,
-    alreadyMember,
+    standing: inviteStanding(viewer, owner, membership),
   });
 }
 
