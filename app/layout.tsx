@@ -9,7 +9,7 @@ import { LanguageProvider } from "./language-provider";
 import { preHydrationLanguageScript } from "@/lib/i18n/pre-hydration";
 import { preHydrationThemeScript } from "@/lib/theme-boot";
 import { preHydrationInstallScript } from "@/lib/install-boot";
-import { SITE_ORIGIN } from "@/lib/public-pages";
+import { SITE_NAME, SITE_ORIGIN } from "@/lib/public-pages";
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -90,8 +90,14 @@ export const metadata: Metadata = {
     "Paste your notes, a PDF or a YouTube lecture and get flashcards, quizzes, a study guide and an audio recap in seconds — with spaced repetition that makes it stick.",
   openGraph: {
     type: "website",
-    url: SITE_ORIGIN,
-    siteName: "Stydra",
+    // No `url`. This block is the fallback for every page that writes no
+    // `openGraph` of its own, and `og:url` is the one field in it that can only
+    // ever be true of a single page — it names the address the preview is *of*.
+    // It used to say SITE_ORIGIN here, which meant /privacy and /terms each went
+    // out with a canonical pointing at themselves and an og:url pointing at the
+    // homepage. See `shareMeta` in lib/public-pages.ts, which is where a page
+    // states its own.
+    siteName: SITE_NAME,
     title: "Stydra — Stop re-reading. Start remembering.",
     description:
       "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your material, and audio recaps.",

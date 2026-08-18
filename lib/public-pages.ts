@@ -92,3 +92,95 @@ export function canonicalUrl(path: string): string {
   const trimmed = path.replace(/\/+$/, "");
   return trimmed ? `${SITE_ORIGIN}${trimmed}` : SITE_ORIGIN;
 }
+
+/** The name every preview card signs itself with. Written down once. */
+export const SITE_NAME = "Stydra";
+
+/**
+ * The words one public page puts on a link preview, and the URL it says it is.
+ *
+ * `og:url` is the address a preview is *of*. Facebook, LinkedIn and Slack read
+ * it as the identity of the thing being shared, and Google lists it among the
+ * signals it weighs when it picks a canonical. It is therefore a fact about one
+ * page, and it was declared once for the whole app: `openGraph.url:
+ * SITE_ORIGIN` in the root layout.
+ *
+ * That is not a default a page falls back to. Next **replaces** a resolved
+ * `openGraph` block wholesale when a segment below declares one (see
+ * `resolveOpenGraph` — every field is taken from the new object, and `url` is
+ * left null when the new object has none), so the site-wide block reaches a
+ * page in exactly one case: the page wrote no `openGraph` of its own. `/privacy`
+ * and `/terms` are both of those, and both are public, both are submitted in the
+ * sitemap, and both declare `rel="canonical"` at their own address. So each
+ * shipped a `<head>` naming two different URLs for one page — the canonical
+ * saying `/terms`, `og:url` saying the homepage. Pasted into a group chat or a
+ * Slack channel, the terms page unfurled as the homepage; to Search Console it
+ * is the "Submitted URL not selected as canonical" shape this file already
+ * carries two docblocks about.
+ *
+ * The other half of the same trap is what a partial override silently drops.
+ * The five pages that *did* write an `openGraph` wrote `{ title, description,
+ * url }` and nothing else, so all five went out with no `og:site_name` and no
+ * `og:type` — inherited from nowhere, because there is no inheriting.
+ *
+ * So a page states its share identity here, once, from its path: the canonical
+ * and `og:url` are two renderings of the same `path` rather than two strings
+ * that have to be kept equal, and `siteName` and `type` cannot be forgotten
+ * because no caller writes them.
+ *
+ * Images are deliberately not set. `opengraph-image.tsx` is a file convention
+ * that Next merges in only when the metadata object does not name
+ * `openGraph.images` itself, so naming them here would replace each page's own
+ * generated card with whatever this function chose. Six routes have their own
+ * (see lib/og-copy.ts); the two legal pages fall back to the root layout's.
+ */
+export type PageShare = {
+  /** Route path, spelled exactly as `PUBLIC_PAGES` spells it. */
+  path: string;
+  /** `og:title` and `twitter:title`. */
+  title: string;
+  /** `og:description`. */
+  description: string;
+  /** `twitter:description`, where the shorter one differs. */
+  tweet?: string;
+};
+
+/**
+ * The `alternates` / `openGraph` / `twitter` triple for one public page.
+ *
+ * `og:url` is the absolute URL rather than the path: Next resolves a relative
+ * `openGraph.url` with `new URL(path, metadataBase)`, which turns `"/"` into
+ * `https://stydra.xyz/` — the trailing slash that `canonicalUrl` exists to keep
+ * out of the sitemap, back again on the one page it costs most.
+ */
+export function shareMeta(share: PageShare): {
+  alternates: { canonical: string };
+  openGraph: {
+    type: "website";
+    siteName: string;
+    url: string;
+    title: string;
+    description: string;
+  };
+  twitter: {
+    card: "summary_large_image";
+    title: string;
+    description: string;
+  };
+} {
+  return {
+    alternates: { canonical: share.path },
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      url: canonicalUrl(share.path),
+      title: share.title,
+      description: share.description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: share.title,
+      description: share.tweet ?? share.description,
+    },
+  };
+}

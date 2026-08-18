@@ -2,10 +2,24 @@ import type { Metadata } from "next";
 import LandingPage from "./landing-page";
 import en from "@/lib/i18n/dictionaries/en";
 import { LANDING_FAQ } from "@/lib/faq";
-import { canonicalUrl } from "@/lib/public-pages";
+import { canonicalUrl, shareMeta } from "@/lib/public-pages";
 
+/**
+ * No `title` or `description`: the homepage's are the root layout's defaults,
+ * and restating them here would put them through the `%s · Stydra` template.
+ * The share block is its own, through the one builder — the homepage is a page
+ * like any other, and `og:url` belonging to it is exactly why it may not sit in
+ * the layout above.
+ */
 export const metadata: Metadata = {
-  alternates: { canonical: "/" },
+  ...shareMeta({
+    path: "/",
+    title: "Stydra — Stop re-reading. Start remembering.",
+    description:
+      "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your material, and audio recaps.",
+    tweet:
+      "Turn your notes into flashcards, quizzes and study guides in seconds — and actually remember them on exam day.",
+  }),
 };
 
 /**

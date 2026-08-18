@@ -2,12 +2,21 @@ import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { CopyEmailDelegate } from "@/components/CopyEmail";
 import { S } from "@/lib/theme-tokens";
+import { shareMeta } from "@/lib/public-pages";
 
 export const metadata = {
   // Bare title: the root layout appends " · Stydra" via its title template.
   title: "Privacy Policy",
   description: "How Stydra collects, stores and protects your notes, study packs and account data.",
-  alternates: { canonical: "/privacy" },
+  // This page wrote no `openGraph` at all, so it fell through to the root
+  // layout's — which named the homepage's URL. Pasted into a chat, the privacy
+  // link unfurled as the homepage while the `<link rel="canonical">` two lines
+  // up pointed here. `shareMeta` states both off the one path.
+  ...shareMeta({
+    path: "/privacy",
+    title: "Privacy Policy · Stydra",
+    description: "How Stydra collects, stores and protects your notes, study packs and account data.",
+  }),
 };
 
 export default function PrivacyPage() {

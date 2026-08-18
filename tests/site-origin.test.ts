@@ -179,8 +179,18 @@ test("every page rendering the shared component declares the path it hands it", 
   for (const [rel, raw] of sources()) {
     const code = withoutComments(raw);
     if (!/<UseCasePage\b/.test(code)) continue;
-    const canonical = code.match(/alternates:\s*\{\s*canonical:\s*"([^"]+)"/)?.[1];
-    const path = code.match(/^\s*path:\s*"([^"]+)",/m)?.[1];
+    // The canonical is stated as the path handed to `shareMeta`, which builds
+    // the `alternates` block and the `og:url` off the one string — see
+    // lib/public-pages.ts. A page that still writes `alternates` out by hand is
+    // read the old way.
+    const canonical =
+      code.match(/shareMeta\(\{\s*path:\s*"([^"]+)"/)?.[1] ??
+      code.match(/alternates:\s*\{\s*canonical:\s*"([^"]+)"/)?.[1];
+    // Anchored at the content object: `shareMeta({ path: … })` above it also
+    // matches `path:`, and reading that one would compare the metadata's path
+    // with itself.
+    const content = code.slice(code.indexOf("UseCaseContent = {"));
+    const path = content.match(/^\s*path:\s*"([^"]+)",/m)?.[1];
     assert.ok(canonical, `${rel} renders a use-case page without a canonical`);
     assert.equal(path, canonical, `${rel}: content.path is ${path}, the canonical is ${canonical}`);
     assert.ok(
