@@ -5,7 +5,21 @@
 // the guarantee that it renders at all.
 // No value as a search result either — it only renders after a navigation
 // request fails before producing a response.
-export const metadata = { title: "Page unavailable", robots: { index: false, follow: false } };
+import { failureMeta } from "@/lib/public-pages";
+
+// A title and nothing else is how this page came to carry the homepage's
+// description and the homepage's preview card — see `failureMeta`. `robots`
+// stays spelled out here rather than in the helper: tests/crawl-contract.test.ts
+// reads `index: false` out of the route's own text, and finding it where it
+// finds every other one is the point of that guard.
+export const metadata = {
+  ...failureMeta({
+    title: "Page unavailable",
+    description:
+      "Stydra couldn't reach the network for this page. Check your connection and try again — work that finished saving is still on the server.",
+  }),
+  robots: { index: false, follow: false },
+};
 
 export default function OfflinePage() {
   return (
