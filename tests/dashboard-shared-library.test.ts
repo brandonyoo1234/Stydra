@@ -87,10 +87,13 @@ test("the strip under the ring counts the same library the ring does", () => {
   const start = DASH.indexOf('t("dashboard.statPacks")');
   assert.notEqual(start, -1, "the quick-stats strip moved or vanished");
   const strip = DASH.slice(start, DASH.indexOf("]", start));
-  assert.match(strip, /value: formatNumber\(locale, studyPacks\.length\)/,
+  // Which list each figure is counted over is this file's question; whether it
+  // may be printed at all is tests/dashboard-hero-knows-its-read.test.ts, which
+  // is why the guard in front of each one is matched loosely here.
+  assert.match(strip, /value: \w+ \? formatNumber\(locale, studyPacks\.length\)/,
     "the Packs stat counts the owned library inside a panel about the studied one");
-  assert.match(strip, /value: formatNumber\(locale, libraryMastered\)/);
-  assert.match(strip, /value: formatNumber\(locale, libraryCards\)/);
+  assert.match(strip, /value: \w+ \? formatNumber\(locale, libraryMastered\)/);
+  assert.match(strip, /value: \w+ \? formatNumber\(locale, libraryCards\)/);
   assert.doesNotMatch(strip, /\bpacks\.length\b|\btotalCards\b|\bmasteredCount\b/,
     "an owned-only count is back in the hero's strip");
 });

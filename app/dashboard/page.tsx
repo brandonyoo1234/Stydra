@@ -600,6 +600,21 @@ export default function Dashboard() {
   // get to warn.
   const todayOnRecord = studiedDates === null ? null : studiedDates.has(localDateKey());
 
+  // Whether the library read landed in full.
+  //
+  // The same fact the "{n} total" pill beside the pack list already stands down
+  // on: `packTotal` is a number only for a read that was complete and had no
+  // error, and `null` for every other outcome including the loader's own throw.
+  // `packs` and `studyPacks` are that read's rows, so everything counted over
+  // them — the strip's Packs and Total cards, the XP the rung is derived from —
+  // is a count of a prefix whenever this is false.
+  //
+  // Read off `packTotal` rather than kept as a second flag on purpose. The two
+  // have to answer together or the screen contradicts itself in one column: the
+  // pill vanishing while the strip four inches above it prints a number counted
+  // from the same rows is precisely the state this is about.
+  const libraryWhole = packTotal !== null;
+
   // Achievement stats (durable, derived)
   const achStats: AchievementStats = {
     packs: packs.length,
@@ -790,36 +805,64 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              {/* Level progress */}
-              <div className="lg:w-60 shrink-0 rounded-2xl p-4 self-center w-full" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
-                    <span aria-hidden>{level.emoji}</span> {levelName(t, level)}
-                  </span>
-                  <span className="text-xs font-medium" style={{ color: S.primary }}>{formatNumber(locale, xp)} XP</span>
+              {/* Level progress.
+                  No rung at all rather than the bottom one. `xp` is
+                  `xpFromCards` over the packs in hand, so a library that came
+                  back short multiplies to a smaller number and a read that
+                  never landed multiplies to zero — and the bar, the badge and
+                  the "{n} XP to {level}" line under it are then a demotion
+                  drawn as confidently as a real promotion, beside a streak
+                  already saying "—" and a total pill that has already gone.
+                  The signed-in home drops its copy of this block on the same
+                  condition and says so in the same words. */}
+              {libraryWhole && (
+                <div className="lg:w-60 shrink-0 rounded-2xl p-4 self-center w-full" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
+                      <span aria-hidden>{level.emoji}</span> {levelName(t, level)}
+                    </span>
+                    <span className="text-xs font-medium" style={{ color: S.primary }}>{formatNumber(locale, xp)} XP</span>
+                  </div>
+                  <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: S.border }}>
+                    <div className="h-full rounded-full transition-all duration-700"
+                      style={{ width: `${level.progress}%`, background: S.primary }} />
+                  </div>
+                  <p className="mt-2 text-xs" style={{ color: S.muted }}>
+                    {level.next
+                      ? // No emoji in the interpolation. Inside a translated
+                        // sentence there is no element to mark as decoration, so
+                        // it came out as "120 XP to graduation cap Scholar" — and
+                        // the same badge is already on the line above this one.
+                        t("dashboard.xpToNext", { xp: level.remaining, level: levelName(t, level.next) })
+                      : t("dashboard.maxLevel")}
+                  </p>
                 </div>
-                <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: S.border }}>
-                  <div className="h-full rounded-full transition-all duration-700"
-                    style={{ width: `${level.progress}%`, background: S.primary }} />
-                </div>
-                <p className="mt-2 text-xs" style={{ color: S.muted }}>
-                  {level.next
-                    ? // No emoji in the interpolation. Inside a translated
-                      // sentence there is no element to mark as decoration, so
-                      // it came out as "120 XP to graduation cap Scholar" — and
-                      // the same badge is already on the line above this one.
-                      t("dashboard.xpToNext", { xp: level.remaining, level: levelName(t, level.next) })
-                    : t("dashboard.maxLevel")}
-                </p>
-              </div>
+              )}
             </div>
 
-            {/* Quick stats strip */}
+            {/* Quick stats strip.
+                A dash where the read is, exactly as the streak two columns over
+                has drawn one since it started answering null. Each of these
+                three is a count over rows that arrive short on a capped read
+                and empty on a dropped one, so each stands down on the read it
+                is counted from: the two library totals on the pack read, and
+                Mastered on both, because it is a join of a rating row with the
+                pack that still holds the card. Printed anyway, they said
+                "Packs 0 · Mastered 0 · Total cards 0" over a library the same
+                panel was already refusing to put a streak or a ring beside —
+                one screen, one read, two answers.
+
+                Badges is deliberately not among them. `unlockedCount` reads a
+                short library as fewer achievements, which is the direction this
+                screen has already chosen for a badge and says so where
+                `achStats` is built: an unlocked badge cannot be taken back, so
+                an unknown one waits for the next load rather than being
+                guessed. Under-claiming there is the fix, not the defect. */}
             <div className="relative mt-5 pt-4 grid grid-cols-4 gap-3" style={{ borderTop: `1px solid ${S.border}` }}>
               {[
-                { label: t("dashboard.statPacks"), value: formatNumber(locale, studyPacks.length) },
-                { label: t("dashboard.statMastered"), value: formatNumber(locale, libraryMastered) },
-                { label: t("dashboard.statTotalCards"), value: formatNumber(locale, libraryCards) },
+                { label: t("dashboard.statPacks"), value: libraryWhole ? formatNumber(locale, studyPacks.length) : "—" },
+                { label: t("dashboard.statMastered"), value: queueWhole ? formatNumber(locale, libraryMastered) : "—" },
+                { label: t("dashboard.statTotalCards"), value: libraryWhole ? formatNumber(locale, libraryCards) : "—" },
                 { label: t("dashboard.statBadges"), value: `${achUnlocked}/${ACHIEVEMENTS.length}` },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
