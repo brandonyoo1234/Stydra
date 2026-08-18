@@ -371,7 +371,10 @@ test("a resumed answer is not given a paid explanation nobody asked for", () => 
   // buying one the student didn't ask for is the charge this whole module
   // exists to stop. So the box that holds it has to be able to be absent —
   // without this the student returns to an empty red panel under their answer.
-  const box = QUIZ_PAGE.match(/selected !== questions\[current\]\.correct &&[^\n]*/);
+  // Anchored on the panel's own opening div, not on the guard shape alone:
+  // that shape now also fits the `sr-only` line naming the right answer, which
+  // sits above this in the same live region and has nothing to wait for.
+  const box = QUIZ_PAGE.match(/selected !== questions\[current\]\.correct &&[^\n]*\n\s*<div className="mb-4 rounded-2xl p-5"/);
   assert.ok(box, "found the wrong-answer panel");
   assert.match(box[0], /loadingExplanation \|\| explanation/);
 });

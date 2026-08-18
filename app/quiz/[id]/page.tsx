@@ -565,6 +565,29 @@ function QuizScreen({ id }: { id: string }) {
                 {selected === questions[current].correct ? t("quiz.answerCorrect") : t("quiz.answerWrong")}
               </p>
             )}
+            {/* And which one it was. A wrong answer turns the correct
+                option green and puts a ✓ on it — that ✓ is `aria-hidden`,
+                because it is decoration once the verdict above is in words,
+                and the border it sits in is a colour. Which left the right
+                answer itself said nowhere: a student reading this screen with
+                anything other than their eyes got "Incorrect" and no idea what
+                the answer was.
+
+                The explanation underneath is not that answer. It is a metered
+                call that only fires when the pack loaded, it can fail or come
+                back truncated, and a resumed run deliberately has none — so on
+                a quiz picked back up mid-question there was nothing else on the
+                screen at all. `quiz.correctLabel` is the sentence the results
+                list already uses for this, in all ten languages.
+
+                A second paragraph rather than a longer one: `role="status"` is
+                atomic, so both are read as one, and two dictionary sentences
+                glued end to end is a sentence no translator wrote. */}
+            {selected !== null && selected !== questions[current].correct && (
+              <p className="sr-only">
+                {t("quiz.correctLabel", { answer: questions[current].options[questions[current].correct] })}
+              </p>
+            )}
             {/* `loadingExplanation || explanation` because a resumed quiz has
                 neither: the answer comes back with the run, the paid
                 explanation of it does not, and without this the student

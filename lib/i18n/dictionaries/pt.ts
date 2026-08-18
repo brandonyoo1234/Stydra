@@ -543,6 +543,7 @@ const pt: Dictionary = {
     expiredTitle: "Convite expirado",
     invalidLink: "Este link de convite é inválido ou expirou.",
     expiredLink: "Este link de convite expirou.",
+    revokedLink: "Este convite foi retirado, ou o pacote a que ele levava já não existe.",
     goToDashboard: "Ir para o painel",
     invitedToStudy: "Foste convidado para estudar",
     meta: {

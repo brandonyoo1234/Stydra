@@ -108,7 +108,7 @@ test("a dropped connection is read as a failure, not as an empty deck", () => {
   // carries decides more of this screen than the packs do: the badge, the
   // nudge, the banner and the padlocks. It was the one read here whose failure
   // wasn't in this list — see tests/read-profile.test.ts.
-  assert.match(HOME, /setLoadFailed\(!!profileRes\.error \|\| !!packsRes\.error \|\|/);
+  assert.match(HOME, /setLoad\(readSettled\(!!profileRes\.error \|\| !!packsRes\.error \|\|/);
 });
 
 test("a queue cut off at a thousand rows is a failure too, not a short day", () => {
@@ -119,11 +119,11 @@ test("a queue cut off at a thousand rows is a failure too, not a short day", () 
 });
 
 test("the streak calendar's own read is checked, not just the cards", () => {
-  assert.match(HOME, /\|\| !sessionsRes\.complete\);/);
+  assert.match(HOME, /\|\| !sessionsRes\.complete\)\);/);
 });
 
 test("a read that threw is reported instead of leaving a screen of zeroes", () => {
-  assert.match(HOME, /catch \(error\) \{[\s\S]{0,300}?if \(alive\) setLoadFailed\(true\);/);
+  assert.match(HOME, /catch \(error\) \{[\s\S]{0,300}?if \(alive\) setLoad\(readSettled\(true\)\);/);
 });
 
 test("retrying re-runs the read rather than only hiding the banner", () => {
@@ -131,10 +131,21 @@ test("retrying re-runs the read rather than only hiding the banner", () => {
   for (const [name, src] of screens) {
     assert.match(src, /const retry = \(\) => \{[\s\S]{0,200}?setReloadKey\(\(k\) => k \+ 1\);/, name);
   }
-  // And the dashboard puts the skeleton back while the second attempt runs.
-  // Without it the failed screen stays up untouched for as long as the read
-  // takes, which is how a Retry comes to look like a button that does nothing.
+  // And the second attempt has to be visible while it runs. Without that the
+  // failed screen stays up untouched for as long as the read takes, which is
+  // how a Retry comes to look like a button that does nothing.
+  //
+  // The two screens show it differently because they had different things to
+  // put back. The dashboard has a skeleton, so it raises it. The home has no
+  // skeleton and its banner is inside the hero it replaces, so the signal is
+  // the button standing down for the length of the read — which is also what
+  // stops a second read being started over the first. What neither of them may
+  // do is show progress by taking the failure message away: see
+  // tests/home-retry-does-not-answer-itself.test.ts, which is where the home's
+  // version of this used to lower `loadFailed` in the click handler and put
+  // "You're all clear!" over a library nobody had managed to read.
   assert.match(DASH, /const retry = \(\) => \{[\s\S]{0,200}?setLoading\(true\);/);
+  assert.match(HOME, /const retry = \(\) => \{[\s\S]{0,200}?setLoad\(pressedRetry\);/);
 });
 
 test("the effect is listening for that retry, so a second attempt happens", () => {
@@ -145,7 +156,7 @@ test("the effect is listening for that retry, so a second attempt happens", () =
 });
 
 test("the home hero says what happened instead of guessing from nothing", () => {
-  assert.match(HOME, /\{loadFailed \? \(\s*<LoadFailed onRetry=\{retry\} \/>\s*\) : \(/);
+  assert.match(HOME, /\{loadFailed \? \(\s*(?:\/\/[^\n]*\n\s*)*<LoadFailed onRetry=\{offersRetry\(load\) \? retry : undefined\} \/>\s*\) : \(/);
 });
 
 test("a student with a full library is not told to create their first pack", () => {
@@ -464,8 +475,18 @@ function invitations(): string[] {
   return out;
 }
 
-/** The names a screen keeps "we couldn't read it" under, all of them. */
-const FAILURE_STATE = /const \[(load(?:Failed|Error)\w*)\s*,/g;
+/**
+ * The names a screen keeps "we couldn't read it" under, all of them.
+ *
+ * Both shapes: the flag is usually its own `useState` tuple, and on the home it
+ * is a plain `const` read off the reload machine in lib/reload-state.ts. Only
+ * the tuple was matched here, so the day the home stopped storing a boolean it
+ * dropped out of this sweep entirely — a screen with no failure state is
+ * skipped as a screen with nothing to hide, which is the one reading of it that
+ * lets an invitation to start over go unguarded. The control below is what
+ * caught that, and it is why it is there.
+ */
+const FAILURE_STATE = /const (?:\[)?(load(?:Failed|Error)\w*)\s*[,=]/g;
 
 test("no screen invites a first pack while it knows it couldn't read the library", () => {
   const keys = invitations();

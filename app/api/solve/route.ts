@@ -14,7 +14,7 @@ import {
 } from "@/lib/ai-error";
 import { readProse } from "@/lib/model-json";
 import { normalizeImageMime } from "@/lib/image-mime";
-import { megabytes } from "@/lib/upload-limits";
+import { megabytes, overImageBudget } from "@/lib/upload-limits";
 
 /** Same cap, same reason as /api/extract-image: the number goes to the browser
  *  unformatted so the reader's language decides how it's written. */
@@ -47,9 +47,16 @@ export async function POST(req: Request) {
   }
   // The client resizes before uploading, but this route is reachable with a
   // JWT and curl — and an oversized image is the most expensive single thing
-  // anyone can send us, since vision tokens scale with pixel count. Base64 is
-  // 4/3 the size of the bytes it encodes, hence the ratio.
-  if (imageBase64.length > MAX_IMAGE_BYTES * 1.37) {
+  // anyone can send us, since vision tokens scale with pixel count.
+  //
+  // Asked of lib/upload-limits.ts rather than measured here, because /solve now
+  // asks the same question of the same bytes before it offers to send them, and
+  // two comparisons drift. The one it replaces was `imageBase64.length >
+  // MAX_IMAGE_BYTES * 1.37` — character count against a byte cap, with the 4/3
+  // inflation applied to the wrong side — so the ceiling this enforced sat 2.75%
+  // above the one the sentence below quotes.
+  const over = overImageBudget(imageBase64);
+  if (over) {
     return NextResponse.json(
       {
         error: `That photo is too large. Keep it under ${MAX_IMAGE_MB} MB — a normal phone photo of one page is well within that.`,

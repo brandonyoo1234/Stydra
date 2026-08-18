@@ -529,6 +529,7 @@ const zh: Dictionary = {
     expiredTitle: "邀请已过期",
     invalidLink: "此邀请链接无效或已过期。",
     expiredLink: "此邀请链接已过期。",
+    revokedLink: "该邀请已被撤回，或者它指向的学习包已不存在。",
     goToDashboard: "前往控制台",
     invitedToStudy: "有人邀请你一起学习",
     meta: { other: "{count} 张卡片 · 学习指南 · 含 AI 测验" },

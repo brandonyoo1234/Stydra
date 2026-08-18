@@ -237,7 +237,7 @@ test("the home screen holds a plan it couldn't read as unknown, not as free", ()
     "the plan is written in from a read whose failure was dropped",
   );
   assert.match(
-    s, /setLoadFailed\([^)]*profileRes\.error/,
+    s, /setLoad\(readSettled\([^)]*profileRes\.error/,
     "the student is never told the read that decides their plan failed",
   );
 });

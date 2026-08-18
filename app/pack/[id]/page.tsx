@@ -10,7 +10,7 @@ import { gradeCard, getDaysUntilExam, examUrgency, studyPlanDays, toEase, type E
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
-import { dueCards, isStudyable, ratedCards, studyableCards, unseenCards } from "@/lib/review-queue";
+import { dueCards, isStudyable, progressForCard, ratedCards, studyableCards, unseenCards } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { clearStudyPlan, readStudyPlan, saveStudyPlan } from "@/lib/study-plan-store";
 import { isPlanDayHeading } from "@/lib/study-plan-text";
@@ -1234,7 +1234,13 @@ function PackScreen({ id }: { id: string }) {
       setWriteError(t("pack.progressNotSaved"));
       return;
     }
-    const existing = cardProgress.find((p) => p.card_index === cardIndex);
+    // Not `.find`. The read above has no ORDER BY on it, so the first row for
+    // a card that has two is whichever the heap handed back — and the interval
+    // written below is graded from this row's count, so that made the next
+    // sighting of a contested card a coin toss between "tomorrow" and "in a
+    // month". `progressForCard` answers with the row db/one-row-per-key.sql
+    // keeps, which is the one claiming the least progress.
+    const existing = progressForCard(cardProgress, cardIndex);
     const { reviewCount, nextReview } = gradeCard(ease, existing?.review_count ?? 0);
 
     // The rating is applied to local state either way — interrupting a study
@@ -1719,7 +1725,7 @@ function PackScreen({ id }: { id: string }) {
   // ── Remap helpers for filtered study modes ───────────────────────
   function remapProgress(pairs: { card: Flashcard; idx: number }[]): CardProgress[] {
     return pairs.map(({ idx }, sessionIdx) => {
-      const prog = cardProgress.find((p) => p.card_index === idx);
+      const prog = progressForCard(cardProgress, idx);
       return prog ? { ...prog, card_index: sessionIdx } : { card_index: sessionIdx, ease: null, review_count: 0 };
     });
   }
@@ -2350,7 +2356,7 @@ function PackScreen({ id }: { id: string }) {
                         answer={card.answer}
                         index={i}
                         onRate={rateCard}
-                        progress={cardProgress.find((p) => p.card_index === i)}
+                        progress={progressForCard(cardProgress, i)}
                       />
                     )
                   )}

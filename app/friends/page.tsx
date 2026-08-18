@@ -16,8 +16,17 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { planFriendRequest, planSearchRow } from "@/lib/friend-request";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
+import { answerFor, type SearchAnswer } from "@/lib/search-answer";
+import { planUserSearch } from "@/lib/user-search";
 
 
+
+/** One profile the username search found. */
+type Found = {
+  user_id: string;
+  username: string;
+  avatar_url: string;
+};
 
 type Friend = {
   id: string;
@@ -38,13 +47,20 @@ export default function FriendsPage() {
   // leaves the page with nothing to claim.
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<{ user_id: string; username: string; avatar_url: string }[]>([]);
+  /**
+   * The last answer this panel raised, carrying the query it was raised for.
+   *
+   * Three separate pieces of state before — the rows, a "we have searched" flag
+   * and a "it failed" flag — none of which remembered what had been searched.
+   * All three therefore went on describing a box the student had since typed
+   * over: "No one found with that username." under a username nothing had been
+   * asked about, a red failure line under a name that was never sent anywhere,
+   * and a column of Add friend buttons about people who are not who the box now
+   * names. Null until something has been asked. See lib/search-answer.ts.
+   */
+  const [searchAnswer, setSearchAnswer] = useState<SearchAnswer<Found> | null>(null);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
-  // Three different empty screens used to look identical: a search that found
-  // nobody, a search that failed, and a search box nobody had used yet.
-  const [searched, setSearched] = useState(false);
-  const [searchFailed, setSearchFailed] = useState(false);
   /**
    * Which of the two things went wrong, not the sentence about it. A flag, not
    * a message: the string is looked up at render rather than at the failure, so
@@ -190,10 +206,26 @@ export default function FriendsPage() {
   }
 
   async function runSearchUsers() {
-    const query = searchQuery.trim();
-    if (!query) return;
+    // Who the student is decides whether there is a search to run at all: the
+    // filter below is "everyone but me", and this page's `userId` is null until
+    // the session read lands and null for good if it fails. A null goes onto
+    // the URL as the text `null`, which excludes every row rather than one, so
+    // the read comes back empty and the panel reports a name nobody has —
+    // underneath this page's own banner saying it couldn't load. See
+    // lib/user-search.ts.
+    const plan = planUserSearch(userId, searchQuery);
+    if (plan.kind === "nothing") return;
+    // Trimmed by the plan, which is also what the answer is checked against.
+    const query = plan.term;
+    if (plan.kind === "unknown") {
+      console.error("[friends] can't search for people without a signed-in user id");
+      // Failed, not empty. Nothing was asked, so nothing was found out, and
+      // the banner above this tab is already offering the Retry that re-reads
+      // the session this needs.
+      setSearchAnswer({ query, failed: true, rows: [] });
+      return;
+    }
     setSearching(true);
-    setSearchFailed(false);
 
     try {
       // `containsPattern`, not `%${query}%`: an underscore is a wildcard to
@@ -204,32 +236,29 @@ export default function FriendsPage() {
       // rows the query plan reaches first, so searching a username you know
       // could show you ten people who aren't them and not the one who is.
       const { data, error } = await supabase.from("profiles").select("user_id, username, avatar_url")
-        .ilike("username", containsPattern(query)).neq("user_id", userId).limit(50);
+        .ilike("username", containsPattern(query)).neq("user_id", plan.excludeUserId).limit(50);
 
       // The error used to be dropped, so a failed read rendered as an empty
       // list — which on this screen reads as "nobody by that name", i.e. as an
       // answer about the person rather than about us.
       if (error) {
         console.error("[friends] username search failed:", error);
-        setSearchFailed(true);
-        setSearchResults([]);
+        setSearchAnswer({ query, failed: true, rows: [] });
       } else {
         // `oneRowPerUser` before the ranking: a duplicate profile row drew the
         // same person twice, two identical cards with an Add button each, of
         // which the second appears to do nothing. It also spends two of the ten
         // result slots on one person.
         const found = oneRowPerUser(data ?? []);
-        setSearchResults(rankByMatch(found, query, (row) => row.username ?? "").slice(0, 10));
+        setSearchAnswer({ query, failed: false, rows: rankByMatch(found, query, (row) => row.username ?? "").slice(0, 10) });
       }
     } catch (e) {
       // Same answer for a failure that throws rather than coming back as a
       // value. Without this the search button stayed disabled and the student
       // could not so much as try the name again.
       console.error("[friends] username search failed:", e);
-      setSearchFailed(true);
-      setSearchResults([]);
+      setSearchAnswer({ query, failed: true, rows: [] });
     } finally {
-      setSearched(true);
       setSearching(false);
     }
   }
@@ -357,6 +386,14 @@ export default function FriendsPage() {
 
   // Everything below counts over what was read, and `friends === null` is the
   // one state where none of these three numbers is a fact about the student.
+  // What the panel under the search box may say about the text that is in it
+  // *now* — not about whatever was in it when Search was last pressed. An
+  // answer raised for another query, or one still in flight when the student
+  // typed over the box, has nothing to do with the question on screen, and a
+  // panel with nothing to say draws nothing. See lib/search-answer.ts.
+  const searchOutcome = answerFor(searchAnswer, searchQuery);
+  const searchResults = searchOutcome.kind === "results" ? searchOutcome.rows : [];
+
   const known = friends ?? [];
   const acceptedFriends = known.filter((f) => f.status === "accepted");
   const pendingReceived = known.filter((f) => f.status === "pending" && f.direction === "received");
@@ -544,12 +581,12 @@ export default function FriendsPage() {
                     {searching ? t("friends.searching") : t("friends.search")}
                   </button>
                 </div>
-                {searchFailed && (
+                {searchOutcome.kind === "failed" && (
                   <p role="alert" className="mt-4 text-sm" style={{ color: S.muted }}>
                     {t("friends.searchFailed")}
                   </p>
                 )}
-                {!searchFailed && searched && searchResults.length === 0 && (
+                {searchOutcome.kind === "none" && (
                   <p className="mt-4 text-sm" style={{ color: S.muted }}>
                     {t("friends.noResults")}
                   </p>

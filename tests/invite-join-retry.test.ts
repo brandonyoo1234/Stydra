@@ -141,7 +141,11 @@ test("a failure the visitor can retry never touches the state that erases the sc
 
 test("the two failures that are genuinely over do end the screen", () => {
   assert.deepEqual(press(410), { end: "invite.expiredLink" });
-  assert.deepEqual(press(404), { end: "common.error" });
+  // Its own sentence, not the 500's: `loadFailureView` decides the retry from
+  // the sentence, so sharing `common.error` put a Try again button on an
+  // invitation that had just stopped existing. See
+  // tests/invite-retry-cannot-outlive-the-invitation.test.ts.
+  assert.deepEqual(press(404), { end: "invite.revokedLink" });
 });
 
 test("nothing in the press reaches for the load's state by hand", () => {

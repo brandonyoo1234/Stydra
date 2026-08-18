@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { authClient } from "@/lib/auth-api";
-import { isTokenRejected } from "@/lib/supabase-errors";
+import { isReadFailure, isTokenRejected } from "@/lib/supabase-errors";
 import { displayText } from "@/lib/model-json";
 import { cardCount, readCounted, type CountColumn, type CountedPack } from "@/lib/pack-counts";
 import { inviteIsOwners } from "@/lib/pack-invite";
@@ -142,7 +142,18 @@ async function loadInvite<K extends keyof typeof PACK_COLUMNS>(
     .select(`pack_id, expires_at, created_by, packs(${PACK_COLUMNS[need](column)})`)
     .eq("token", token)
     .single<{ pack_id: number; expires_at: unknown; created_by: unknown; packs: unknown }>());
-  if (error || !data) return { failure: notFound() };
+  // Not `if (error || !data)`. PostgREST reports "there is no such invite" and
+  // "we couldn't reach the database" in the same slot, and this route's 404 is
+  // the one answer lib/invite-join.ts treats as the end of the invitation: a
+  // statement timeout on the press erased the title, the card count and the
+  // button, and told a classmate the link had stopped existing. The
+  // discrimination is already written down and tested — lib/supabase-errors.ts
+  // — and 503 is the answer that keeps the invitation on the screen.
+  if (isReadFailure(error)) {
+    console.error(`[invite] couldn't read the invite: ${error?.message}`);
+    return { failure: unavailable() };
+  }
+  if (!data) return { failure: notFound() };
 
   // PostgREST returns an embedded row as an object or a one-element array
   // depending on how it reads the relationship.
