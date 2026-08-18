@@ -15,6 +15,7 @@ import { useLeaveSignal } from "@/lib/leave-signal";
 import { useSingleFlight } from "@/lib/single-flight";
 import { useLatestRun } from "@/lib/latest-run";
 import { encodeTargetMime, imageFormats, readImagePayload } from "@/lib/image-mime";
+import { formatMb, overImageBudget } from "@/lib/upload-limits";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
@@ -262,6 +263,30 @@ export default function SolvePage() {
     setError(null);
     try {
       const { base64, mimeType: mt } = await prepareImage(file);
+      // Asked of the bytes, not of the file, and asked here rather than after
+      // the upload. /api/solve caps one photo below what the platform allows,
+      // which makes it a refusal a student walks into from our own picker —
+      // and this screen held the exact payload the whole time. It used to draw
+      // the preview, offer Analyze, and spend a minute of a phone's upstream
+      // to come back with a cap and no number: "keep it under 3.5 MB", about a
+      // file the student never chose, since the thing over the cap is what the
+      // canvas re-encoded rather than what they picked. Cropping the file they
+      // *did* choose changes none of it.
+      //
+      // /upload's sentence, deliberately: it is the only one that names the
+      // photo, its size and the cap together, and the way out it gives — retake
+      // it smaller, or crop to the part you're studying — is the one that works
+      // on a payload measured in pixels. Sizes round up and caps round down so
+      // the two numbers in it can never print equal. See lib/upload-limits.ts.
+      const over = overImageBudget(base64);
+      if (over) {
+        setError(t("uploads.photoTooBig", {
+          name: file.name,
+          size: formatMb(locale, over.size, "up"),
+          limit: formatMb(locale, over.limit, "down"),
+        }));
+        return;
+      }
       setImage(base64);
       setMimeType(mt);
       // The photo is the question, so a new one ends the old one — and with it
