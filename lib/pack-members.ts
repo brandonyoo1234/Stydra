@@ -159,6 +159,53 @@ export function membersPanel(members: PackMember[] | null, failed: boolean): Mem
 }
 
 /**
+ * What the button that opens that panel is entitled to say.
+ *
+ * The panel learned the three states; the control that opens it did not. It
+ * read a single number — `roster.state === "loading" ? 0 : roster.members.length`
+ * — and drew "👥 3" above zero and "👥 Invite" at it, with `Invite
+ * collaborators` for its accessible name. Both of the zeros are that label, and
+ * only one of them means nobody is here: `membersPanel(null, true)` is a read
+ * that never landed, and it fills its `members` in as `[]` on purpose, so the
+ * panel can say "couldn't check" while still drawing whatever names it last had.
+ * Collapsed to `.length`, that deliberate `[]` came back out as a fact.
+ *
+ * So the owner of a pack three classmates had joined opened it during a bad
+ * minute and read, on the toolbar, that nobody had — the same sentence the panel
+ * below was fixed to stop saying, restored one element up, and this time it is
+ * the one thing on the screen that is visible without opening anything. Two
+ * claims, one screen: the toolbar says the pack is empty and the panel it opens
+ * says the roster couldn't be read, and the student has to press the first to
+ * find out it was wrong.
+ *
+ * The badge is therefore taken from the list itself rather than from the panel's
+ * filled-in copy, and has a third answer:
+ *
+ * - `unknown` — no read has landed. There is no number and no "nobody" either;
+ *   the screen writes the dash it writes for every other unknown count, and says
+ *   `pack.membersUnavailable` to anyone listening rather than looking.
+ * - `none` — a read landed and the pack is empty. This is the invitation.
+ * - `count` — a read landed and these are how many. A stale list still counts:
+ *   it arrived, and a minute-old three is a far better answer than a zero.
+ *
+ * Deliberately not given `failed`. Whether the *last* request landed changes
+ * what the panel offers — that is what the Retry is for — but it cannot change
+ * how many people the screen has been told are in the pack, and a badge that
+ * went blank on every failed refresh would be throwing away an answer it has.
+ */
+export type MembersBadge =
+  | { kind: "unknown" }
+  | { kind: "none" }
+  | { kind: "count"; count: number };
+
+export function membersBadge(members: PackMember[] | null): MembersBadge {
+  // No `?? []`, no `?.length`: the null is the answer here, not a nuisance on
+  // the way to a number. Every spelling that smooths it away is the defect.
+  if (members === null) return { kind: "unknown" };
+  return members.length > 0 ? { kind: "count", count: members.length } : { kind: "none" };
+}
+
+/**
  * Who owns this pack.
  *
  * @returns `ok` false when the read itself failed, which the route answers with
