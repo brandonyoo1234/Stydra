@@ -898,14 +898,35 @@ export default function SettingsPage() {
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
             {exportState === "working" ? t("settings.preparingData") : t("settings.downloadData")}
           </button>
+          {/* Announced, like every other answer on this page. These three were
+              the only ones that weren't, and not because anybody decided it:
+              the rule that gave the rest of them a role finds a message by the
+              name of the state holding it — `emailMsg`, `avatarMsg`,
+              `usernameMsg` — and this outcome is a state machine, so the net
+              went straight past it. Nothing here moves focus, so pressing
+              "Download my data" and hearing nothing was the whole experience of
+              the button whether the file arrived, arrived short, or never came.
+
+              The short read is the one that matters most, which is why it is
+              `alert` rather than `status`: this is the copy of an account
+              somebody keeps *after* deleting it, the privacy policy points them
+              here to get it, and "some of it is missing" is not a sentence to
+              leave sitting quietly in the corner of a screen they may not be
+              looking at.
+
+              Safe as a live region for the same reason the three messages above
+              are: `runDownloadData` sets "working" before its first await, so
+              the element unmounts between attempts and a fresh one carries the
+              next answer in, rather than text changing under a screen reader
+              that is already holding it. */}
           {exportState === "done" && (
-            <p className="text-sm mt-3" style={{ color: S.accent }}>{t("settings.dataReady")}</p>
+            <p role="status" className="text-sm mt-3" style={{ color: S.accent }}>{t("settings.dataReady")}</p>
           )}
           {exportState === "partial" && (
-            <p className="text-sm mt-3" style={{ color: "#F87171" }}>{t("settings.dataPartial")}</p>
+            <p role="alert" className="text-sm mt-3" style={{ color: "#F87171" }}>{t("settings.dataPartial")}</p>
           )}
           {exportState === "failed" && (
-            <p className="text-sm mt-3" style={{ color: "#F87171" }}>{t("settings.dataFailed")}</p>
+            <p role="alert" className="text-sm mt-3" style={{ color: "#F87171" }}>{t("settings.dataFailed")}</p>
           )}
         </div>
 
