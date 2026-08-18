@@ -77,7 +77,32 @@ function QuizScreen({ id }: { id: string }) {
   // answers, so the results screen can find out whether the day was actually
   // kept. Null means this run never asked, which is not an answer of any kind:
   // see `showStreak`.
+  //
+  // Held only while the write is in flight or once it has landed — see
+  // `forgetIfMissed`. What it is for is stopping the second question writing
+  // the day a second time, and an attempt that came back unrecorded wrote
+  // nothing to be second to.
   const studyLogged = useRef<Promise<boolean> | null>(null);
+  /**
+   * Drop a write that came back unrecorded, so the next answer tries again.
+   *
+   * `logStudySession` throws away its own memo on a failure for exactly this
+   * reason, and the daily review gets the benefit for free because it calls it
+   * once per card: a day the first rating couldn't record, the second one does.
+   * A quiz calls it once and then leans on this ref, so pinning the failed
+   * attempt here defeated that retry and made one dropped packet permanent —
+   * the student answered nine more questions, none of them tried again, and the
+   * only thing the results screen could do was report the loss.
+   *
+   * There is no race to guard here. Nothing starts a second write while this
+   * ref is full, so by the time this runs the attempt it is dropping is the one
+   * the ref holds; and the promise the ref holds is this `.then`, so a stored
+   * promise can only ever be pending or resolve `true`.
+   */
+  function forgetIfMissed(recorded: boolean): boolean {
+    if (!recorded) studyLogged.current = null;
+    return recorded;
+  }
   // Whether today is on record, as opposed to how long the run is. `false` only
   // once the write has come back and failed: the streak below was read from the
   // server and is true, but "today is locked in" is a claim about a row that
@@ -254,8 +279,12 @@ function QuizScreen({ id }: { id: string }) {
     // from today's due queue and the daily ring divides by it, so feeding it
     // quiz questions would fill the ring with work that left the queue exactly
     // as long as it was.
+    //
+    // Once per quiz while that write is holding up, and once more after each
+    // one that doesn't: `forgetIfMissed` empties the ref on a failure, so this
+    // is the line the retry comes back through.
     if (userId && !studyLogged.current) {
-      studyLogged.current = logStudySession(supabase, userId).catch(() => false);
+      studyLogged.current = logStudySession(supabase, userId).catch(() => false).then(forgetIfMissed);
     }
 
     const q = questions[current];
@@ -345,7 +374,11 @@ function QuizScreen({ id }: { id: string }) {
     // and `logStudySession` is memoised per day and per account, so on the far
     // commoner path — the student who answered a question a moment ago — this
     // is the promise that answer already started.
-    studyLogged.current ??= logStudySession(supabase, uid).catch(() => false);
+    // The `??=` is also the last retry the run gets. An answer whose write came
+    // back unrecorded left this ref empty on purpose, so a student who lost the
+    // day to a blip at question one and then finished the quiz has it written
+    // here, on the screen that is about to talk about their streak.
+    studyLogged.current ??= logStudySession(supabase, uid).catch(() => false).then(forgetIfMissed);
     // The write is still in flight from the first answer, and a four-question
     // quiz outruns it easily. Reading first would show the streak the student
     // had before today — on the screen that exists to tell them today counted.
