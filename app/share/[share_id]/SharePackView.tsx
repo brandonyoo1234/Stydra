@@ -13,7 +13,7 @@ import { readApi } from "@/lib/api-response";
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 
-import { coerceCards, type Flashcard } from "@/lib/pack-shape";
+import { coerceStoredCards, type Flashcard } from "@/lib/pack-shape";
 import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
@@ -145,7 +145,20 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           // The route only hands the pack over to a verified user, so this is
           // the answer settling what the request only guessed.
           setSignedIn(true);
-          setPack({ ...p, flashcards: coerceCards(p.flashcards) });
+          // `coerceStoredCards`, the same reader lib/shared-pack.ts counted the
+          // deck with on the way out — not `coerceCards`, which is for a pack a
+          // model has just written and drops anything it can't salvage. This is
+          // somebody's saved pack coming back, and a card with a side cleared is
+          // a shape it is allowed to be in: the editor writes it, the owner's own
+          // /pack/[id] draws it, and `card_progress` addresses cards by index.
+          // Dropping one here closed the gap and moved every card behind it up a
+          // place, so the gate this reader had just been shown said one number,
+          // the deck under it was shorter, the owner saying "card 12" meant a
+          // different card, and the copy Save puts in their account was missing
+          // it. A blank card is drawn rather than dropped for the same reason
+          // the owner's screen draws it — the deck is the owner's, positions
+          // included.
+          setPack({ ...p, flashcards: coerceStoredCards(p.flashcards) });
         }
         else if (!r.ok && r.status === 401) {
           // The 401 is a gate, not a fault: the route deliberately answers with
