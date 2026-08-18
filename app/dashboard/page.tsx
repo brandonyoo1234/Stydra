@@ -9,6 +9,7 @@ import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } f
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPacks } from "@/lib/pack-shape";
+import { matchingPacks } from "@/lib/pack-search";
 import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
 import { cardCount } from "@/lib/pack-counts";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
@@ -416,11 +417,22 @@ export default function Dashboard() {
 
   // Derived, not stored. Mirroring this into state meant every keystroke
   // rendered the old list once before the effect corrected it.
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return packs;
-    return packs.filter((p) => p.title.toLowerCase().includes(q));
-  }, [search, packs]);
+  const filtered = useMemo(() => matchingPacks(packs, search), [search, packs]);
+
+  // The same box, over the other half of the library.
+  //
+  // There is one search field on this screen and it sits above both grids, so
+  // it is a claim about both. It only ever filtered the owned one. A student
+  // with three packs of their own and a class group's five typed "bio" and the
+  // owned grid emptied, "No packs match "bio"" appeared, and three
+  // inches below it the Shared-with-me grid went on listing Biology 101
+  // unfiltered — the screen naming a pack it had just said it could not
+  // find. And a student whose whole library is shared had a search box that did
+  // nothing at all no matter what they typed into it: `packs` is empty for
+  // them forever, so the only list the box could reach was one they will never
+  // have. A control that cannot act on what is in front of it is a claim the
+  // screen cannot keep.
+  const sharedFiltered = useMemo(() => matchingPacks(sharedPacks, search), [search, sharedPacks]);
 
   async function saveExamDate(packId: number) {
     if (!examInput || !userId) return;
@@ -1131,7 +1143,17 @@ export default function Dashboard() {
           )
         )}
 
-        {!loading && packs.length > 0 && sortedFiltered.length === 0 && (
+        {/* "No packs match" is a claim about the library, so it waits until
+            nothing in the library matches. On `packs.length` and the owned grid
+            alone it was a claim about half of one: a student searching "bio"
+            read that nothing matched, directly above a Shared-with-me grid
+            listing Biology 101 — one screen naming the pack it had just failed
+            to find. It asks the hero's question now (is there anything here to
+            search) and answers on both grids, which is the only arrangement
+            where the sentence and the packs under it can't contradict each
+            other. With an empty box both lists are their whole selves, so this
+            cannot fire over a library that simply hasn't been searched. */}
+        {!loading && studyPacks.length > 0 && sortedFiltered.length === 0 && sharedFiltered.length === 0 && (
           <div className="mt-16 text-center">
             <p style={{ color: S.muted }}>{t("dashboard.noMatch")} &ldquo;<span style={{ color: S.text }}>{search}</span>&rdquo;</p>
             <button onClick={() => setSearch("")} className="relative tap mt-3 text-sm" style={{ color: S.primary }}>
@@ -1237,18 +1259,23 @@ export default function Dashboard() {
           })}
         </div>
 
-        {/* Shared with me */}
-        {sharedPacks.length > 0 && (
+        {/* Shared with me.
+            Gated and counted on the filtered list, like the owned grid above:
+            a heading with a "5" beside it over an empty grid is the pill
+            disagreeing with the list it heads, and the number here is a bare
+            count next to a title — it has no "total" on it to make it a claim
+            about anything but what is drawn underneath. */}
+        {sharedFiltered.length > 0 && (
           <div className="mt-12">
             <div className="flex items-center gap-2 mb-5">
               <h2 className="text-xl font-semibold tracking-tight">{t("dashboard.sharedWithMe")}</h2>
               <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                {formatNumber(locale, sharedPacks.length)}
+                {formatNumber(locale, sharedFiltered.length)}
               </span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {sharedPacks.map((pack) => (
+              {sharedFiltered.map((pack) => (
                 <Link key={pack.id} href={`/pack/${pack.id}`}
                   className="rounded-2xl p-5 flex flex-col gap-2 transition group"
                   style={{ background: S.surface, border: `1px solid ${S.border}` }}
