@@ -875,7 +875,23 @@ export default function Dashboard() {
         )}
 
         {/* ── Achievements strip ────────────────────────────────── */}
-        {!loading && packs.length > 0 && (
+        {/* Drawn for the same student the hero is, which is what makes it the
+            detail of a number the hero already prints. `achUnlocked` is in the
+            hero's strip as "Badges {n}/14", and this row is the only place that
+            says which {n}. Gated on `packs.length` it asked a narrower question
+            than the tally above it — did this student *make* a pack — and three
+            of the fourteen badges do not need one: `collab` is `sharedJoined`,
+            which is exactly a library somebody else built, and the streak
+            badges are `study_sessions` rows that count a shared pack like any
+            other. So a student studying out of a class group's decks read
+            "Badges 3/14" in the panel above and had no row under it to find
+            them in, on every visit, because joining more packs never moves
+            `packs.length`.
+
+            Which badges are lit is a separate question and does not move: see
+            `achStats`, where the inputs stay owned-only on purpose. This is
+            about whether the student is shown the strip at all. */}
+        {!loading && studyPacks.length > 0 && (
           <div className="mb-8 rounded-3xl p-5 relative overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="flex items-center justify-between mb-4">
@@ -939,7 +955,15 @@ export default function Dashboard() {
         )}
 
         {/* ── Study activity calendar ───────────────────────────── */}
-        {!loading && packs.length > 0 && (
+        {/* Same gate, for the same reason and a plainer one: nothing in here is
+            counted over packs at all. `studiedDates` and the streak beside it
+            are `study_sessions` rows, and a session studying a pack somebody
+            shared writes the same row as any other. So this calendar is the
+            picture of the streak the hero prints in the largest type on the
+            screen, and on `packs.length` it was withheld from precisely the
+            students whose whole streak was earned in shared packs — a "🔥 12
+            days" with nowhere to see the twelve. */}
+        {!loading && studyPacks.length > 0 && (
           <div className="mb-8 rounded-3xl p-5 relative overflow-hidden"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
