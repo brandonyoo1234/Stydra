@@ -76,6 +76,8 @@ function liftStatement(marker: string): string {
 type Ref = { current: Promise<boolean> | null };
 type Logger = (client: SupabaseClient, userId: string) => Promise<boolean>;
 
+type Forget = (recorded: boolean) => boolean;
+
 type ShowStreak = (
   supabase: SupabaseClient,
   uid: string,
@@ -84,6 +86,7 @@ type ShowStreak = (
   setStreak: (streak: number | null) => void,
   logStudySession: Logger,
   getStreak: (client: SupabaseClient, userId: string) => Promise<number | null>,
+  forgetIfMissed: Forget,
 ) => Promise<void>;
 
 type AnswerLog = (
@@ -91,6 +94,7 @@ type AnswerLog = (
   userId: string | null,
   studyLogged: Ref,
   logStudySession: Logger,
+  forgetIfMissed: Forget,
 ) => void;
 
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as
@@ -98,14 +102,26 @@ const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as
 
 const showStreak: ShowStreak = new AsyncFunction(
   "supabase", "uid", "studyLogged", "setDayRecorded", "setStreak",
-  "logStudySession", "getStreak",
+  "logStudySession", "getStreak", "forgetIfMissed",
   liftBody("async function showStreak"),
 );
 
 const answerLog = new Function(
-  "supabase", "userId", "studyLogged", "logStudySession",
+  "supabase", "userId", "studyLogged", "logStudySession", "forgetIfMissed",
   liftStatement("if (userId && !studyLogged.current)"),
 ) as AnswerLog;
+
+/**
+ * The page's own `forgetIfMissed`, bound to one run's ref.
+ *
+ * Both statements above close over it, so it has to come in with them — and
+ * lifted rather than written out here, because a paraphrase of it is a
+ * paraphrase of half of what these cases are watching.
+ */
+const forgetRaw = new Function(
+  "studyLogged", "recorded", liftBody("function forgetIfMissed"),
+) as (ref: Ref, recorded: boolean) => boolean;
+const forgetFor = (ref: Ref): Forget => (recorded) => forgetRaw(ref, recorded);
 
 // ───────────────────────────────── the server ─────────────────────────────────
 
@@ -217,8 +233,9 @@ async function finish(shape: Shape): Promise<Outcome> {
   const uid = someone();
   const ref: Ref = { current: null };
   const log: Logger = (client, userId) => logStudySession(client, userId, DAY);
+  const forget = forgetFor(ref);
 
-  for (let i = 0; i < shape.answeredNow; i++) answerLog(db, uid, ref, log);
+  for (let i = 0; i < shape.answeredNow; i++) answerLog(db, uid, ref, log, forget);
   const startedByAnswer = ref.current !== null;
   if (ref.current) await ref.current;
 
@@ -230,6 +247,7 @@ async function finish(shape: Shape): Promise<Outcome> {
     () => {},
     log,
     async () => { loggedAtStreakRead = state.logged; return 12; },
+    forget,
   );
   return { claimed, logged: state.logged, startedByAnswer, loggedAtStreakRead };
 }
@@ -317,13 +335,17 @@ test("a write that rejects is not an answer of yes, on either path", async () =>
     () => {},
     refused,
     async () => 12,
+    forgetFor(fromResults),
   );
   assert.equal(claimed, false, "a rejected write was read as a day on record");
 
   const fromAnswer: Ref = { current: null };
-  answerLog(db, someone(), fromAnswer, refused);
-  assert.notEqual(fromAnswer.current, null, "an answer has to start the day");
-  assert.equal(await fromAnswer.current, false, "a rejected write was held as a yes");
+  const started = (() => {
+    answerLog(db, someone(), fromAnswer, refused, forgetFor(fromAnswer));
+    return fromAnswer.current;
+  })();
+  assert.notEqual(started, null, "an answer has to start the day");
+  assert.equal(await started, false, "a rejected write was held as a yes");
 });
 
 test("a signed-out reader writes nothing", async () => {
@@ -332,7 +354,7 @@ test("a signed-out reader writes nothing", async () => {
   // takes a `userId` it would have to invent.
   const { db, state } = fakeDb("ok");
   const ref: Ref = { current: null };
-  answerLog(db, null, ref, (client, userId) => logStudySession(client, userId, DAY));
+  answerLog(db, null, ref, (client, userId) => logStudySession(client, userId, DAY), forgetFor(ref));
   assert.equal(ref.current, null, "the quiz logged a day for nobody");
   assert.equal(state.logged, false);
 });
