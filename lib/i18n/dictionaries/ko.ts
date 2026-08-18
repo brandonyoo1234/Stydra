@@ -607,6 +607,7 @@ const ko: Dictionary = {
     expiredTitle: "만료된 초대",
     invalidLink: "이 초대 링크는 잘못되었거나 만료되었습니다.",
     expiredLink: "이 초대 링크는 만료되었습니다.",
+    revokedLink: "이 초대는 취소되었거나, 초대가 가리키던 학습 팩이 더 이상 없습니다.",
     goToDashboard: "대시보드로 가기",
     invitedToStudy: "함께 공부하자는 초대를 받았습니다",
     meta: {

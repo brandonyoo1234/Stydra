@@ -530,6 +530,7 @@ const ja: Dictionary = {
     expiredTitle: "招待の有効期限が切れました",
     invalidLink: "この招待リンクは無効か、有効期限が切れています。",
     expiredLink: "この招待リンクは有効期限が切れています。",
+    revokedLink: "この招待は取り消されたか、招待先の学習パックがもうありません。",
     goToDashboard: "ダッシュボードへ",
     invitedToStudy: "学習に招待されました",
     meta: { other: "{count} 枚のカード · 学習ガイド · AIクイズ付き" },
