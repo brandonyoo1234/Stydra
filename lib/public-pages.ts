@@ -128,11 +128,23 @@ export const SITE_NAME = "Stydra";
  * that have to be kept equal, and `siteName` and `type` cannot be forgotten
  * because no caller writes them.
  *
- * Images are deliberately not set. `opengraph-image.tsx` is a file convention
- * that Next merges in only when the metadata object does not name
- * `openGraph.images` itself, so naming them here would replace each page's own
- * generated card with whatever this function chose. Six routes have their own
- * (see lib/og-copy.ts); the two legal pages fall back to the root layout's.
+ * The image is the third thing that block replaces, and it is the one that
+ * cannot be inherited *or* forgotten. `opengraph-image.tsx` is a file
+ * convention, and Next fills `openGraph.images` from it only when the page's
+ * own metadata object has no `images` key —
+ *
+ *     if (openGraph && !source?.openGraph?.hasOwnProperty('images')) …
+ *
+ * (`mergeStaticMetadata`, and the same line again for `twitter`). It is
+ * `hasOwnProperty`, so even `images: undefined` suppresses the generated card.
+ * So the two facts pull opposite ways: a page whose segment generates a card
+ * must name no images at all, and a page whose segment generates none must name
+ * the site's, because the root layout's `images` went the way of its `url` the
+ * moment the page declared an `openGraph` of its own.
+ *
+ * Which is why the caller does not choose. `GENERATED_CARDS` below says which
+ * routes draw their own, and tests/share-card.test.ts holds that list to the
+ * `opengraph-image.tsx` files actually on disk.
  */
 export type PageShare = {
   /** Route path, spelled exactly as `PUBLIC_PAGES` spells it. */
@@ -144,6 +156,45 @@ export type PageShare = {
   /** `twitter:description`, where the shorter one differs. */
   tweet?: string;
 };
+
+/**
+ * The homepage's generated card — the preview shown by a page that draws none
+ * of its own. Relative; Next resolves it against `metadataBase`.
+ *
+ * Every field is stated. `twitter:card: summary_large_image` with no image
+ * behind it renders as an empty box the width of the message, which is worse
+ * than the small card the absent declaration would have given.
+ */
+export const SITE_CARD = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: "Stydra — Stop re-reading. Start remembering.",
+} as const;
+
+/**
+ * The routes whose segment holds an `opengraph-image.tsx`, and so draw a card
+ * of their own for Next to merge in.
+ *
+ * A page here must leave `images` unset; a page not here must set it. Getting
+ * that backwards is silent both ways — name images on `/try` and its own card
+ * is replaced by the generic one, omit them on `/terms` and the link previews
+ * as a blank rectangle — so neither is left to a caller, and the list is
+ * checked against the files on disk rather than trusted.
+ */
+const GENERATED_CARDS: readonly string[] = [
+  "/",
+  "/try",
+  "/free-flashcard-maker",
+  "/pdf-to-flashcards",
+  "/youtube-to-notes",
+  "/vs/turbolearn",
+];
+
+/** Whether the segment rendering `path` draws its own preview card. */
+export function drawsOwnCard(path: string): boolean {
+  return GENERATED_CARDS.includes(path.replace(/\/+$/, "") || "/");
+}
 
 /**
  * The `alternates` / `openGraph` / `twitter` triple for one public page.
@@ -161,13 +212,19 @@ export function shareMeta(share: PageShare): {
     url: string;
     title: string;
     description: string;
+    images?: [typeof SITE_CARD];
   };
   twitter: {
     card: "summary_large_image";
     title: string;
     description: string;
+    images?: [typeof SITE_CARD];
   };
 } {
+  // Present or absent, never present-and-undefined: Next tests the key with
+  // `hasOwnProperty`, so `images: undefined` reads as "this page states its own
+  // images" and suppresses the card the segment generated.
+  const card = drawsOwnCard(share.path) ? {} : { images: [SITE_CARD] as [typeof SITE_CARD] };
   return {
     alternates: { canonical: share.path },
     openGraph: {
@@ -176,11 +233,13 @@ export function shareMeta(share: PageShare): {
       url: canonicalUrl(share.path),
       title: share.title,
       description: share.description,
+      ...card,
     },
     twitter: {
       card: "summary_large_image",
       title: share.title,
       description: share.tweet ?? share.description,
+      ...card,
     },
   };
 }
