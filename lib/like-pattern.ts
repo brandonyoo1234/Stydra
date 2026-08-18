@@ -50,10 +50,26 @@ export function matchRank(name: string, query: string): number {
   return 2;
 }
 
-/** Best matches first, then alphabetical so the same search twice looks the same. */
+/**
+ * Best matches first, then alphabetical, then by what is in the rows — so the
+ * same search twice looks the same.
+ *
+ * The last of those three is not decoration. Two people can hold one username:
+ * nothing in the schema stops it, and `isUsernameTaken` is a check-then-insert,
+ * which is exactly how `profiles` grew duplicate rows. Two equal names left a
+ * sort answering "neither", and a comparator that answers neither leaves the
+ * pair in the order it was handed them — which for a read with no ORDER BY is
+ * no order at all. This list is then cut to ten, so that non-answer decided
+ * which of the two students was shown and which was not shown at all, and it
+ * decided it again differently on the next search of the same name.
+ */
 export function rankByMatch<T>(rows: readonly T[], query: string, nameOf: (row: T) => string): T[] {
   return [...rows].sort((a, b) => {
     const byRank = matchRank(nameOf(a), query) - matchRank(nameOf(b), query);
-    return byRank !== 0 ? byRank : nameOf(a).localeCompare(nameOf(b));
+    if (byRank !== 0) return byRank;
+    const byName = nameOf(a).localeCompare(nameOf(b));
+    if (byName !== 0) return byName;
+    const [left, right] = [JSON.stringify(a), JSON.stringify(b)];
+    return left < right ? -1 : left > right ? 1 : 0;
   });
 }

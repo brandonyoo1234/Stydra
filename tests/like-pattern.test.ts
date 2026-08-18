@@ -78,9 +78,17 @@ test("the person searched for comes first", () => {
 });
 
 test("equally good matches come back alphabetically, so the same search looks the same twice", () => {
-  const rows = [{ username: "zoe_jane" }, { username: "amy_jane" }];
+  // The ids are there to make the name do the work. Below the name the ranking
+  // falls back to the rows' own contents, so a pair whose contents happen to
+  // agree with the alphabet would look sorted by name even if nothing sorted by
+  // name — these two disagree, and the name has to win.
+  const rows = [{ user_id: "u1", username: "zoe_jane" }, { user_id: "u2", username: "amy_jane" }];
   assert.deepEqual(
     rankByMatch(rows, "jane", (r) => r.username).map((r) => r.username),
+    ["amy_jane", "zoe_jane"],
+  );
+  assert.deepEqual(
+    rankByMatch([rows[1], rows[0]], "jane", (r) => r.username).map((r) => r.username),
     ["amy_jane", "zoe_jane"],
   );
 });
