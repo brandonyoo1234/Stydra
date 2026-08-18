@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Bricolage_Grotesque, Noto_Sans_Sinhala, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
@@ -117,7 +117,42 @@ export const metadata: Metadata = {
     title: "Stydra",
   },
   formatDetection: { telephone: false },
+  // Next renders `mobile-web-app-capable`, `apple-mobile-web-app-title` and
+  // `apple-mobile-web-app-status-bar-style` from `appleWebApp` above. The older
+  // `apple-mobile-web-app-capable` it does not, so it is stated here — not by
+  // hand in <head>, which is where it used to sit surrounded by tags this
+  // object was already emitting a second copy of.
+  other: { "apple-mobile-web-app-capable": "yes" },
   // Icons are managed manually in <head> so the theme script can swap them safely
+};
+
+// The viewport, stated once, and stated through the Metadata API — because Next
+// emits a <meta name="viewport"> whether or not this export exists, and a
+// second one written by hand in the JSX below does not add to that tag, it
+// replaces it.
+//
+// This head used to hand-write `width=device-width, initial-scale=1,
+// viewport-fit=cover` and export nothing, so all 29 pages that render this
+// layout shipped that tag followed by Next's own `width=device-width,
+// initial-scale=1`. A browser does not merge the two. Measured in Blink: a
+// document whose first viewport tag says `initial-scale=3` and whose second
+// omits initial-scale altogether renders at scale 1 — the later tag replaces
+// the entire description and every key it leaves out returns to its default.
+// `viewport-fit` defaults to `auto`, so the cover this app asked for was
+// discarded on every page, on every phone, in every build.
+//
+// Which matters because the app is built on top of it. --safe-top, --safe-bottom,
+// --safe-left and --safe-right in globals.css are env(safe-area-inset-*), and
+// those resolve to their 0px fallback in anything but cover; .bottom-nav and
+// .has-bottom-nav pad themselves with --safe-bottom, as do
+// components/InstallPrompt.tsx and app/loading-wrapper.tsx. So does
+// `apple-mobile-web-app-status-bar-style: black-translucent` above, which asks
+// iOS to draw its status bar over an installed Stydra and leaves the page
+// responsible for keeping its own top clear of the clock.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 import { AUTH_TOKEN_PREFIX, AUTH_TOKEN_MARKER } from "@/lib/auth-hint";
@@ -188,10 +223,6 @@ export default function RootLayout({
         {/* Home-screen icon on iOS — this one is displayed large, so it
             points at the full mark rather than the favicon. */}
         <link rel="apple-touch-icon" href="/logo.png" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </head>
       {/*
         Two languages, because a page is not always in the language its reader
