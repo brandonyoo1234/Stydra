@@ -161,7 +161,10 @@ test("the copy is owned by the reader and carries the cards they were shown", ()
   const body = saveBody();
   assert.match(body, /\.from\("packs"\)\s*\.insert\(\{/, "nothing is written");
   assert.match(body, /user_id: userId,/, "the copy has no owner");
-  assert.match(body, /title: pack\.title,/);
+  // The name that was on the screen they pressed Save on, not the raw column.
+  // A pack nobody named would otherwise land in a brand-new account as a blank
+  // row — see tests/untitled-pack-is-still-a-pack.test.ts.
+  assert.match(body, /title: packName\(pack\.title, t\("upload\.untitledPack"\)\),/);
   // pack.flashcards, not the raw response: the cards on screen have been
   // through coerceCards, and a copy of the unvalidated column would put a
   // pack that can't render into the reader's own account.
