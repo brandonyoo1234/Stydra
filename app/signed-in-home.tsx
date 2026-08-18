@@ -229,7 +229,13 @@ export default function SignedInHome({
         // someone whose every card was still unseen.
         // Everything they study, shared packs included, because that is what
         // /review offers — the two have to be one number or the button lies.
-        setDueCount(buildReviewQueue(packsRes.rows as QueuePack[], progressRes.rows, localDateKey()).length);
+        // And the same knowledge of the read, for the same reason: a card with
+        // no `card_progress` row is only a never-seen card once the read has
+        // reached its end, so /review is handed `complete` and introduces none
+        // of them when it hasn't. Defaulted here, this counted up to twenty
+        // cards the session it opens would refuse to deal.
+        setDueCount(buildReviewQueue(packsRes.rows as QueuePack[], progressRes.rows, localDateKey(),
+          { progressComplete: progressRes.complete }).length);
         // What today asked for, which is the smaller of the two and the one the
         // ring is about. The session's never-seen cards are capped per session,
         // so counting them as work outstanding meant the goal grew by whatever

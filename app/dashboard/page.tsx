@@ -487,7 +487,18 @@ export default function Dashboard() {
   // /review, and /review offers shared packs too. `packsDue` above is over the
   // owned list on purpose — it heads that list — and these two being counted
   // differently is the point rather than an oversight.
-  const totalDue = buildReviewQueue(studyPacks, cardProgress, today).length;
+  //
+  // And built from what this screen knows about its own read, because that is
+  // the other half of "the number has to match what the button opens". The
+  // never-seen cards are the half of this count that comes from an *absence* of
+  // `card_progress` rows, and after a read that stopped partway an absent row
+  // means nothing at all — /review is told so and deals none of them. Left to
+  // its default here, the builder read the prefix as the whole history: the
+  // button said "Daily review (29)" and opened a session of nine, on the run
+  // where the banner above was already admitting the schedule hadn't all
+  // arrived. `queueWhole` is the same fact the ring below stands down for.
+  const totalDue = buildReviewQueue(studyPacks, cardProgress, today,
+    { progressComplete: queueWhole }).length;
 
   // Gamification — XP from total flashcards, level + progress
   const totalCards = packs.reduce((sum, p) => sum + p.flashcards.length, 0);

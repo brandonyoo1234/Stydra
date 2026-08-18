@@ -62,7 +62,7 @@ test("the hero is drawn for the library a student studies", () => {
   );
   // The panel's own numbers, still counted study-wide. If either of these went
   // back to `packs`, the gate above would be letting a student in to read zeroes.
-  assert.match(DASH, /const totalDue = buildReviewQueue\(studyPacks, cardProgress, today\)\.length;/);
+  assert.match(DASH, /const totalDue = buildReviewQueue\(studyPacks, cardProgress, today,/);
   assert.match(DASH, /const hardByPack = ratedCardsByPack\(studyPacks, cardProgress, "hard"\);/);
 });
 
