@@ -21,6 +21,7 @@ import { fetchAllRows } from "@/lib/paged";
 import { readOwnedAndShared } from "@/lib/study-packs";
 import { useSingleFlight } from "@/lib/single-flight";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
+import { articleBlocks, articleOpening } from "@/lib/article-blocks";
 
 
 
@@ -440,7 +441,7 @@ export default function DeepDivePage() {
                           onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
                           {dive.packTitle && <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{dive.packTitle}</p>}
                           <h3 className="font-semibold" style={{ color: S.text }}>{dive.title}</h3>
-                          <p className="mt-2 text-sm line-clamp-2" style={{ color: S.muted }}>{dive.content.split("\n\n")[0]}</p>
+                          <p className="mt-2 text-sm line-clamp-2" style={{ color: S.muted }}>{articleOpening(dive.content)}</p>
                         </button>
                       ))}
                     </div>
@@ -473,10 +474,37 @@ export default function DeepDivePage() {
                       </div>
                     )}
                     <h2 id="deepdive-article-title" className="text-2xl font-semibold" style={{ color: S.text }}>{article.title}</h2>
+                    {/* Read as blocks rather than split on blank lines: a
+                        single newline is a line the model meant to be a line,
+                        and HTML collapses it to a space — so a list came out
+                        as one running sentence and a heading was glued to the
+                        paragraph under it. See lib/article-blocks.ts. */}
                     <div className="mt-6 space-y-4">
-                      {article.content.split("\n\n").map((para, i) => (
-                        <p key={i} className="text-base leading-relaxed" style={{ color: S.accent }}>{para}</p>
-                      ))}
+                      {articleBlocks(article.content).map((block, i) => {
+                        if (block.kind === "heading") {
+                          return (
+                            <h3 key={i} className="text-lg font-semibold pt-2" style={{ color: S.text }}>{block.text}</h3>
+                          );
+                        }
+                        if (block.kind === "list") {
+                          const Items = block.ordered ? "ol" : "ul";
+                          return (
+                            <Items key={i} className="space-y-1.5 pl-1">
+                              {block.items.map((item, j) => (
+                                <li key={j} className="text-base leading-relaxed" style={{ color: S.accent }}>
+                                  {/* The model's own numbering stays in the
+                                      item's text, so an ordered list must not
+                                      grow a second set of numbers beside it. */}
+                                  {block.ordered ? item : `\u2022 ${item}`}
+                                </li>
+                              ))}
+                            </Items>
+                          );
+                        }
+                        return (
+                          <p key={i} className="text-base leading-relaxed whitespace-pre-wrap" style={{ color: S.accent }}>{block.text}</p>
+                        );
+                      })}
                     </div>
                     <div className="mt-8 flex gap-3">
                       {/* regenerate() needs the pack's cards to build the
