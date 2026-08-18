@@ -16,6 +16,7 @@ import PendingPackBanner from "@/components/PendingPackBanner";
 import { useScrolled } from "@/lib/use-scrolled";
 import LoadFailed from "@/components/LoadFailed";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
+import { BEFORE_FIRST_READ, readSettled, pressedRetry, saysItCouldNotRead, offersRetry, type ReloadState } from "@/lib/reload-state";
 import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { managePlanUrl } from "@/lib/checkout";
@@ -133,7 +134,26 @@ export default function SignedInHome({
   // an empty set is "you have not studied", and only one of them is a thing to
   // tell a returning student.
   const [studiedDates, setStudiedDates] = useState<Set<string> | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  /**
+   * What this screen knows about its own read, and what it has running.
+   *
+   * A machine rather than a boolean because the Retry below used to clear the
+   * failure in its click handler and then start the read that might justify
+   * clearing it. For the length of that round trip — on a connection that has
+   * just failed, so not a short one, and forever if it fails silently — this
+   * screen went back to answering out of the failed read's leftovers: zero due,
+   * an uncounted library, and therefore the heading "You're all clear!", the
+   * "you're ahead" line under it and a progress ring filled to 100% because
+   * nothing was due. The banner three lines up says in so many words that those
+   * are the two worst sentences available here. `lib/reload-state.ts` is where
+   * the rest of this reasoning lives.
+   */
+  const [load, setLoad] = useState<ReloadState>(BEFORE_FIRST_READ);
+  // Still the screen's word for "the numbers below are not this student's".
+  // Every gate in the markup reads this and none of them had to change: the
+  // fix is not that the flag means something new, it is that a click can no
+  // longer put it down.
+  const loadFailed = saysItCouldNotRead(load);
   const [reloadKey, setReloadKey] = useState(0);
   const scrolled = useScrolled();
 
@@ -199,7 +219,7 @@ export default function SignedInHome({
         // supabase-js reports a dropped read in `error` rather than by
         // throwing, so an unchecked failure arrives as zero packs and zero
         // cards due — which this screen states as fact. See the hero below.
-        setLoadFailed(!!profileRes.error || !!packsRes.error || !packsRes.complete || !progressRes.complete || !sessionsRes.complete);
+        setLoad(readSettled(!!profileRes.error || !!packsRes.error || !packsRes.complete || !progressRes.complete || !sessionsRes.complete));
 
         // Owned only, for the three numbers that are a claim about what this
         // student has made. XP is the sharp one: it is what the level, the
@@ -266,7 +286,7 @@ export default function SignedInHome({
         // a paying subscriber out to the sales page. Now the home renders, and
         // says so rather than presenting the zeroed counters as the truth.
         console.error("[home] could not load study data:", error);
-        if (alive) setLoadFailed(true);
+        if (alive) setLoad(readSettled(true));
       } finally {
         if (alive) setReady(true);
       }
@@ -274,8 +294,12 @@ export default function SignedInHome({
     return () => { alive = false; };
   }, [userId, reloadKey]);
 
+  // Marks a read as running and nothing else. What this screen is telling the
+  // student stays exactly as it was until the read it starts comes back and
+  // says otherwise — the banner holds, the ring stays down, and the dashes in
+  // the rail keep standing in for counts nobody has read yet.
   const retry = () => {
-    setLoadFailed(false);
+    setLoad(pressedRetry);
     setReloadKey((k) => k + 1);
   };
 
@@ -404,7 +428,12 @@ export default function SignedInHome({
                   came back for, and "create your first pack" tells someone with
                   a full library that we lost it. Say what happened instead. */}
               {loadFailed ? (
-                <LoadFailed onRetry={retry} />
+                // No button while the read it would start is already running:
+                // the message and every number on this screen are deliberately
+                // holding still, so the button going away is the only signal
+                // the student gets that their click landed. It comes back the
+                // moment the attempt settles and fails again.
+                <LoadFailed onRetry={offersRetry(load) ? retry : undefined} />
               ) : (
                 <>
                   <h2 className="font-display text-2xl sm:text-[2.1rem] font-bold leading-tight" style={{ color: S.text }}>
