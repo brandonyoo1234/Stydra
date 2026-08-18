@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { CopyEmail } from "@/components/CopyEmail";
+import { PLAN_CONTRACT } from "@/lib/plan";
 import { S } from "@/lib/theme-tokens";
 
 export const metadata = {
@@ -85,9 +86,15 @@ export default function TermsPage() {
           <Section title="5. Subscriptions and Payments">
             <p>Stydra offers the following plans:</p>
             <div style={{ background: S.surface, border: `1px solid ${S.border}`, borderRadius: 16, padding: "20px 24px", margin: "16px 0" }}>
-              <PlanRow name="Free" price="$0 / month" features="3 packs/month, 10 cards per pack, quizzes, sharing, 5 problem solves/month" />
-              <PlanRow name="Pro" price="$7.99 / month" features="Unlimited packs, 25 cards per pack, AI tutor, deep dives, 40 problem solves/month" />
-              <PlanRow name="Max" price="$24.99 / month" features="Unlimited packs and cards, all Pro features, podcast generation (7/month)" last />
+              {PLAN_CONTRACT.map((row, i) => (
+                <PlanRow
+                  key={row.plan}
+                  name={row.name}
+                  price={row.price}
+                  features={row.features}
+                  last={i === PLAN_CONTRACT.length - 1}
+                />
+              ))}
             </div>
             <p><strong style={{ color: S.text }}>Fair use:</strong> &ldquo;Unlimited&rdquo; plans are subject to reasonable fair-use limits that protect the Service from automated or abusive use. These limits are set well above normal study activity, and ordinary use will not reach them. If you do hit one, you will see a clear message and the limit resets at the start of the next month — contact us if you genuinely need more.</p>
             <p>Payments are processed securely by <strong style={{ color: S.accent }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>

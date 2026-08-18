@@ -216,3 +216,112 @@ export const FAIR_USE_HEADROOM: Record<Plan, number> = {
  */
 export const quotaFor = (quotas: Record<string, number>, plan: string): number =>
   quotas[plan] ?? quotas[STRONGEST] ?? Infinity;
+
+/**
+ * One metered allowance, and the three ways it can read in a sentence.
+ *
+ * Three, because a number is not the only thing these tables say. A finite cap
+ * is the digits; `Infinity` is the word the plan is sold on, and printing it as
+ * a figure would be a lie in both directions; and 0 is neither — "0 audio
+ * recaps a month" reads as a spent allowance to somebody who has never had one,
+ * which is the sentence `quotaFor`'s docblock above exists to stop.
+ */
+export type PlanLimit = {
+  quotas: Record<string, number>;
+  /** A finite, positive cap. */
+  some: (allowed: number) => string;
+  /** No allowance at all on this plan. */
+  none: string;
+  /** No ceiling but the fair-use one. */
+  unlimited: string;
+};
+
+/**
+ * Every metered allowance the Terms state, in the order section 5 states them.
+ *
+ * Section 5 is the contract, and it had all four figures typed into it by hand
+ * — "3 packs/month, 10 cards per pack", "40 problem solves/month", "podcast
+ * generation (7/month)". Right on the day they were written, and unreachable
+ * from the tables above them ever after: tests/plan-quota.test.ts catches a
+ * quota a screen *compares against*, and tests/pricing-truth.test.ts catches a
+ * quota a *dictionary* spells out, so prose sitting in a page's JSX was the one
+ * place a plan number could go stale with nothing reading it.
+ *
+ * One of them already had. Max's row said "all Pro features", and Pro's row
+ * said 40 problem solves a month, so the contract capped a Max subscriber at
+ * Pro's allowance while `PLAN_SOLVE_QUOTA.max` is `Infinity` and the pricing
+ * table sells Max on unlimited photo solves. The document a buyer is held to
+ * and the page that took their money disagreed about what they had bought.
+ */
+export const PLAN_LIMITS: readonly PlanLimit[] = [
+  {
+    quotas: PLAN_PACK_QUOTA,
+    some: (n) => `${n} study packs a month`,
+    none: "no study packs",
+    unlimited: "unlimited study packs",
+  },
+  {
+    quotas: PLAN_CARDS,
+    some: (n) => `${n} cards per pack`,
+    none: "no cards per pack",
+    unlimited: "unlimited cards per pack",
+  },
+  {
+    quotas: PLAN_SOLVE_QUOTA,
+    some: (n) => `${n} photo problem solves a month`,
+    none: "no photo problem solves",
+    unlimited: "unlimited photo problem solves",
+  },
+  {
+    quotas: PLAN_PODCAST_QUOTA,
+    some: (n) => `${n} audio recaps a month`,
+    none: "no audio recaps",
+    unlimited: "unlimited audio recaps",
+  },
+];
+
+/** What one plan is allowed of one metered thing, said out loud. */
+export function stateLimit(limit: PlanLimit, plan: string): string {
+  const allowed = quotaFor(limit.quotas, plan);
+  if (!isFinite(allowed)) return limit.unlimited;
+  return allowed > 0 ? limit.some(allowed) : limit.none;
+}
+
+/** Everything one plan is allowed, in the order the contract states it. */
+export const planLimits = (plan: string): string[] =>
+  PLAN_LIMITS.map((limit) => stateLimit(limit, plan));
+
+const PLAN_NAME: Record<Plan, string> = { free: "Free", pro: "Pro", max: "Max" };
+
+const PLAN_PRICE: Record<Plan, string> = {
+  free: "$0 / month",
+  pro: "$7.99 / month",
+  max: "$24.99 / month",
+};
+
+/**
+ * The features a plan includes that no table meters — the ones that are on or
+ * off rather than counted. Listed per plan rather than as "all Pro features":
+ * an inherited list is what let Max quietly inherit Pro's solve cap.
+ */
+const PLAN_UNMETERED: Record<Plan, readonly string[]> = {
+  free: ["quizzes", "sharing"],
+  pro: ["quizzes", "sharing", "AI tutor", "deep dives"],
+  max: ["quizzes", "sharing", "AI tutor", "deep dives"],
+};
+
+/**
+ * Every plan, as the Terms have to state it. Rendered by app/terms/page.tsx,
+ * derived here, and held to the tables above by tests/contract-limits.test.ts.
+ */
+export const PLAN_CONTRACT: readonly {
+  plan: Plan;
+  name: string;
+  price: string;
+  features: string;
+}[] = PLANS.map((plan) => ({
+  plan,
+  name: PLAN_NAME[plan],
+  price: PLAN_PRICE[plan],
+  features: [...planLimits(plan), ...PLAN_UNMETERED[plan]].join(", "),
+}));
