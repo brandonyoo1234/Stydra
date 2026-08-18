@@ -15,6 +15,91 @@ const withPlan = (columns: string) =>
   columns === "*" || /(^|,)\s*plan\s*(,|$)/.test(columns) ? columns : `${columns}, plan`;
 
 /**
+ * The columns that decide which of a user's duplicate rows is *them*, in order.
+ *
+ * Taken from db/profiles-unique.sql, which collapses the duplicates and picks
+ * the survivor by plan, then by whether the row actually holds profile data —
+ * "prefer the one that actually has profile data, then the oldest". These are
+ * that middle clause, in the order it lists them, and
+ * tests/duplicate-profile-order.test.ts reads the migration to check they still
+ * are. The two have to agree: if the app shows one row and the merge keeps the
+ * other, a student's name and avatar change on the day somebody runs a SQL file.
+ */
+const FILLED_FIRST = ["username", "avatar_url", "customer_portal_url"] as const;
+
+/** A column that answers something, as opposed to one that is simply blank. */
+const filled = (value: unknown) => value !== null && value !== undefined && value !== "";
+
+/**
+ * Ascending, and total: `undefined` sorts last, so a column nobody asked for
+ * cannot decide anything.
+ *
+ * Compared rather than subtracted. `a - b` is the ordinary spelling and it has
+ * a hole in it exactly where this file needs one least: `planRank` answers
+ * `Infinity` for a tier this repo has never heard of, and `Infinity - Infinity`
+ * is `NaN`, which is neither less than nor greater than zero. Two rows on a
+ * plan sold after this code was written would have compared "no answer" and
+ * fallen straight back to the order they arrived in.
+ */
+function ascending(a: unknown, b: unknown): number {
+  if (a === b) return 0;
+  if (a === undefined || a === null) return 1;
+  if (b === undefined || b === null) return -1;
+  if (typeof a === "number" && typeof b === "number") return a < b ? -1 : a > b ? 1 : 0;
+  return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
+}
+
+/**
+ * Which of two rows for the same user is the one to show. Negative means `a`.
+ *
+ * A duplicate profile row is a real state — four writers create profiles and
+ * none of them could rely on a unique index until db/profiles-unique.sql was
+ * run — so something has to choose, and the one thing it must not choose by is
+ * the order the rows arrived in. PostgREST promises no order without an ORDER
+ * BY, and an UPDATE writes the new tuple at the end of the heap, so "first row
+ * wins" means a friend is drawn as "ana" with her avatar on one load and as
+ * "No username set" with the mortarboard on the next — and can be named one
+ * thing on the leaderboard and another on the friends list in the same minute.
+ * On the leaderboard the name is also the tie-break, so two friends level on XP
+ * swap places between loads for a reason the board cannot name.
+ *
+ * Ranking by plan alone was that same bug wearing a fix. `readProfiles` ranked
+ * duplicates with `planRank(row.plan)`, but none of its three callers selects
+ * `plan` — another student's tier is deliberately none of this browser's
+ * business — so every row ranked equal, the strict `>` never fired, and the
+ * winner was whichever row PostgREST happened to return first. A test that
+ * passed `plan` explicitly checked a call the app never makes.
+ *
+ * So: plan first, exactly as before; then the row that actually says something,
+ * because a blank duplicate beside a filled one is not evidence that the
+ * student cleared their name; then the oldest, which is the row the rest of
+ * their history was written alongside; then the row itself, so that whatever
+ * this is given, the answer does not depend on the order it was given in.
+ */
+export function compareProfileRows<T extends Record<string, unknown>>(a: T, b: T): number {
+  // Descending: the strongest plan first. Through `ascending` for the reason
+  // written on it — two unrecognised tiers subtract to NaN.
+  const byPlan = -ascending(planRank(a.plan), planRank(b.plan));
+  if (byPlan !== 0) return byPlan;
+
+  for (const column of FILLED_FIRST) {
+    const byFilled = -ascending(Number(filled(a[column])), Number(filled(b[column])));
+    if (byFilled !== 0) return byFilled;
+  }
+
+  const byAge = ascending(a.created_at, b.created_at);
+  if (byAge !== 0) return byAge;
+  const byId = ascending(a.id, b.id);
+  if (byId !== 0) return byId;
+
+  // Last resort, and the reason there is one: two rows can be equal under every
+  // key above — a pair of blank rows on no plan is the commonest duplicate
+  // there is — and falling back to arrival order there is the whole defect,
+  // reached by a caller doing nothing wrong.
+  return ascending(JSON.stringify(a), JSON.stringify(b));
+}
+
+/**
  * Read a user's profile. The single sanctioned way to do it from the client.
  *
  * Deliberately not .single(). PostgREST answers .single() with PGRST116 for
@@ -26,7 +111,10 @@ const withPlan = (columns: string) =>
  * When there are duplicates the strongest plan wins. A paid row is evidence of
  * a purchase; a free row sitting next to it is not evidence of a refund. An
  * unrecognised plan name outranks Max for the same reason: a tier added later
- * should not lock its subscribers out until this file learns about it.
+ * should not lock its subscribers out until this file learns about it. Two rows
+ * on the same plan are decided by `compareProfileRows` rather than by which one
+ * arrived first — a `reduce` keeping `best` on a tie is arrival order spelled
+ * as arithmetic.
  *
  * `plan` is added to `columns` if the caller left it out, because otherwise
  * that ordering is over a column nobody asked for: every row ranks the same and
@@ -55,7 +143,7 @@ export async function readProfile<T extends Record<string, unknown>>(
   if (rows.length === 0) return { row: null, error: null };
 
   return {
-    row: rows.reduce((best, row) => (planRank(row.plan) > planRank(best.plan) ? row : best)),
+    row: rows.reduce((best, row) => (compareProfileRows(row, best) < 0 ? row : best)),
     error: null,
   };
 }
@@ -69,7 +157,10 @@ export async function readProfile<T extends Record<string, unknown>>(
  * row with `.find()`, which takes whichever duplicate PostgREST happened to
  * return first. Same read, two behaviours, neither matching `readProfile`.
  *
- * Duplicates resolve exactly as they do above: strongest plan wins.
+ * Duplicates resolve exactly as they do above, through `compareProfileRows` —
+ * and that mattered here first. This is the read that never asks for `plan`, so
+ * ranking by plan was ranking by nothing, and the row a friend was drawn from
+ * was still whichever one PostgREST returned first.
  *
  * `columns` must include `user_id` — that's the key. Asking for a column list
  * without it gets you an empty map, not an exception, which is the failure this
@@ -101,7 +192,7 @@ export async function readProfiles<T extends Record<string, unknown>>(
     for (const row of (data ?? []) as unknown as T[]) {
       if (typeof row.user_id !== "string") continue;
       const current = best.get(row.user_id);
-      if (!current || planRank(row.plan) > planRank(current.plan)) best.set(row.user_id, row);
+      if (!current || compareProfileRows(row, current) < 0) best.set(row.user_id, row);
     }
   }
 
