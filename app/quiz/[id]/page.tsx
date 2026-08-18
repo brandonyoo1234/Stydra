@@ -70,10 +70,13 @@ function QuizScreen({ id }: { id: string }) {
   // at each save, so resuming a quiz doesn't push its expiry a week further
   // out every time the student opens the page and closes it again.
   const [generatedAt, setGeneratedAt] = useState<number | null>(null);
-  // Today's study day, in flight from the first answer. Held rather than fired
-  // and forgotten so the results screen can wait on it before reading back the
-  // streak it just extended — and, since `logStudySession` answers, so the
-  // results screen can find out whether the day was actually kept.
+  // Today's study day, in flight from the first answer of this run — or, on a
+  // run resumed past its last answer, from the results screen itself. Held
+  // rather than fired and forgotten so the results screen can wait on it before
+  // reading back the streak it just extended — and, since `logStudySession`
+  // answers, so the results screen can find out whether the day was actually
+  // kept. Null means this run never asked, which is not an answer of any kind:
+  // see `showStreak`.
   const studyLogged = useRef<Promise<boolean> | null>(null);
   // Whether today is on record, as opposed to how long the run is. `false` only
   // once the write has come back and failed: the streak below was read from the
@@ -326,6 +329,23 @@ function QuizScreen({ id }: { id: string }) {
 
   /** The one thing a quiz does earn, read back so the results screen can say it. */
   async function showStreak(uid: string) {
+    // A run can reach this line without ever having answered anything, and the
+    // way in is the ordinary one: answer the last question, close the tab, come
+    // back inside the week. lib/quiz-run-store.ts hands the run straight back
+    // with `current` on that question and the answer already filled in, so the
+    // first thing on screen is "See results" and pressing it is the whole
+    // visit. `studyLogged` is still null then — the answer that would have
+    // started the write was given yesterday — and `await null` is `null`, which
+    // is not `false`, so the badge read a question nobody had asked as a yes and
+    // told the student today was locked in over a day with no row behind it.
+    // Nobody could read it is not the same as it came back no.
+    //
+    // So the claim starts its own write when it has to. Finishing a quiz is
+    // studying whether the last answer landed in this sitting or the last one,
+    // and `logStudySession` is memoised per day and per account, so on the far
+    // commoner path — the student who answered a question a moment ago — this
+    // is the promise that answer already started.
+    studyLogged.current ??= logStudySession(supabase, uid).catch(() => false);
     // The write is still in flight from the first answer, and a four-question
     // quiz outruns it easily. Reading first would show the streak the student
     // had before today — on the screen that exists to tell them today counted.
