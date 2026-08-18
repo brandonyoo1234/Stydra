@@ -13,6 +13,7 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { fetchWithDeadline, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { useSingleFlight } from "@/lib/single-flight";
+import { useLatestRun } from "@/lib/latest-run";
 import { encodeTargetMime, imageFormats, readImagePayload } from "@/lib/image-mime";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { parseSolveHint } from "@/lib/solve-hint";
@@ -138,6 +139,12 @@ function renderText(content: string) {
 
 export default function SolvePage() {
   const leaveSignal = useLeaveSignal();
+  // Which analysis this screen is waiting for. The photo can be taken away
+  // while its analysis is still out — Clear sits beside the spinner for the
+  // whole minute the two model calls take — and a run that has been withdrawn
+  // must land silently rather than put the answer to a question the student
+  // took back on the screen they took it back on. See lib/latest-run.ts.
+  const { start: startRun, abandon: abandonRun } = useLatestRun();
   const { locale, t } = useI18n();
   const [image, setImage] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>("image/jpeg");
@@ -257,6 +264,10 @@ export default function SolvePage() {
       const { base64, mimeType: mt } = await prepareImage(file);
       setImage(base64);
       setMimeType(mt);
+      // The photo is the question, so a new one ends the old one — and with it
+      // any analysis still out for it. Same three moments as `clearSolve`, and
+      // for the same reason: see lib/solve-store.ts and lib/latest-run.ts.
+      abandonRun();
       setHint(null);
       clearSolve(userId);
       setSolution(null);
@@ -274,6 +285,10 @@ export default function SolvePage() {
 
   async function runAnalyze() {
     if (!image) return;
+    // This run owns the screen from here until Clear or a new photo takes it.
+    // `mine()` answers false from that moment and never true again, and every
+    // write below that describes *this problem* is made only while it holds.
+    const mine = startRun();
     setLoading(true);
     setError(null);
     setUpsell(null);
@@ -309,6 +324,9 @@ export default function SolvePage() {
         // The refresh owns the meter even when its answer is null. Leaving the
         // earlier count in place lets a server refusal say the quota is spent
         // on the same screen whose meter says there are solves left.
+        // Unguarded, like the spend below it: the meter is a claim about the
+        // account and the month, not about the problem on screen, so it is
+        // exactly as true after the student clears the photo as before.
         setUsage(allowance);
         if (usageError) console.error("[solve] couldn't count this month's solves:", usageError);
       }
@@ -331,6 +349,11 @@ export default function SolvePage() {
           // can transiently answer null, and a null here is a checkout with no
           // buyer on it.
           const { data } = await supabase.auth.getSession();
+          // A refusal is about a request the student has withdrawn: no upgrade
+          // prompt, and no billing lookup behind it, for a solve nobody is
+          // waiting on. The banner itself is caught by the same question in the
+          // catch below, which is where every refusal here ends up.
+          if (!mine()) return;
           const uid = data.session?.user?.id ?? null;
           setUserId(uid);
           setUpsell(r.code === "quota_solve_free" ? "free" : "plan");
@@ -340,6 +363,7 @@ export default function SolvePage() {
           if (uid && r.code === "quota_solve_plan") {
             const { row, error } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
               supabase, uid, "plan, customer_portal_url");
+            if (!mine()) return;
             // Nothing better to show than `managePlanUrl`'s fallback either
             // way, so this doesn't change what the student sees — but a read
             // that failed and a subscriber with no portal URL stored used to
@@ -359,6 +383,11 @@ export default function SolvePage() {
       // so the meter is a solve behind until the next load unless it's told.
       setUsage(spendOne);
 
+      // Everything past here is the answer to the photographed problem, and the
+      // photograph may be gone. Dropped rather than drawn: the alternative is a
+      // hint, a subject line and a full solution appearing under an empty upload
+      // zone, and saved by the effect above so they are still there tomorrow.
+      if (!mine()) return;
       const parsed = parseSolveHint(data.hint);
       setSubject(parsed.subject);
       setProblem(parsed.problem);
@@ -369,16 +398,28 @@ export default function SolvePage() {
       if (data.solutionTruncated) setSolutionTruncated(true);
     } catch (err) {
       console.error("[solve] hint request failed:", err);
+      // Logged either way — a failure is worth knowing about whoever is still
+      // watching — but only shown to a student who is still asking.
+      if (!mine()) return;
       setError(userMessage(err, t("common.error")));
     } finally {
       // In a finally, not after the catch: a throw from inside the catch is
       // the one path that skipped this, and the button is disabled while the
       // flag is true. The rule has no exceptions — see tests/stuck-button.test.ts.
+      //
+      // Unguarded for a second reason: `useSingleFlight` means there is never a
+      // newer run whose spinner this could turn off. A withdrawn run still holds
+      // the button until it lands, which is the honest reading — the app really
+      // is busy — and it is what keeps the next Analyze from being swallowed.
       setLoading(false);
     }
   }
 
   function reset() {
+    // The student took the question away. Whatever is still in flight was asked
+    // on their behalf about a photo that is about to stop existing, so it stops
+    // owning this screen here rather than when it lands. See lib/latest-run.ts.
+    abandonRun();
     setImage(null);
     setHint(null);
     clearSolve(userId);

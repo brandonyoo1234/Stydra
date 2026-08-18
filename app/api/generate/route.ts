@@ -18,6 +18,7 @@ import {
   AI_GENERATE_MODEL,
 } from "@/lib/ai-error";
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
+import { UNTITLED_PACK } from "@/lib/pack-name";
 import { hitCeiling, proseText } from "@/lib/model-json";
 import { TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from "@/lib/pack-stream";
 import { relayTextDeltas } from "@/lib/sse-relay";
@@ -276,7 +277,7 @@ export async function POST(request: Request) {
     // Every field checked before it leaves here. This used to be four `??`
     // fallbacks, which meant a card whose question came back as an object went
     // straight to React and crashed the screen the student was waiting on.
-    const pack = coercePack(JSON.parse(jsonSlice), "Study Pack");
+    const pack = coercePack(JSON.parse(jsonSlice), UNTITLED_PACK);
 
     // Nothing survived: the model answered with something that isn't a pack.
     // That's ours, not theirs — refund rather than hand back an empty pack the
