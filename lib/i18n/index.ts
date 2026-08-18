@@ -185,13 +185,26 @@ export function translate(
   vars?: Record<string, string | number>,
 ): string {
   const dict = getDictionary(locale);
-  // The plural form is chosen with `locale` in both branches, including the
-  // English fallback. A German reader whose dictionary hasn't loaded reads an
-  // English sentence, but the number in it is still theirs and so is the rule
-  // that picked which sentence.
+  // Which language's grammar chooses the form: the one the words are in, which
+  // is what `localeToClaim` above already answers for `<html lang>`. The two
+  // questions are the same question, and a sentence has only one answer to it.
+  //
+  // This used to pass `locale` here, on the reasoning that a reader whose
+  // dictionary hasn't loaded still reads as themselves. That holds for the
+  // number — see `interpolate` below, which is still given `locale` — and not
+  // for the grammar, because the grammar is a property of the sentence and the
+  // sentence is in English. Conjugating English prose by Japanese rules picks
+  // `other` at one, and `home.dueHeading`'s `other` is "{count} cards ready for
+  // review": a Japanese, Chinese or Korean reader on the first paint of any
+  // page, before their chunk resolves — and permanently once a deploy leaves a
+  // stale chunk URL 404ing — read "1 cards ready for review". French,
+  // Portuguese, Hindi and Sinhala count 0 as `one` and got the mirror of it,
+  // "0 card". Six of the ten locales, and both of the exact sentences the
+  // plural machinery was built to end.
+  const spoken = localeToClaim(locale);
   const value =
-    pickForm(resolveNode(dict, key), locale, vars) ??
-    pickForm(resolveNode(getDictionary(DEFAULT_LOCALE), key), locale, vars) ??
+    pickForm(resolveNode(dict, key), spoken, vars) ??
+    pickForm(resolveNode(getDictionary(DEFAULT_LOCALE), key), DEFAULT_LOCALE, vars) ??
     key;
   // `locale`, not the locale the sentence came from: when a key is missing and
   // this falls back to English, the reader is still the person it is being
