@@ -325,3 +325,40 @@ export const PLAN_CONTRACT: readonly {
   price: PLAN_PRICE[plan],
   features: [...planLimits(plan), ...PLAN_UNMETERED[plan]].join(", "),
 }));
+
+/**
+ * The plans a fair-use ceiling can refuse.
+ *
+ * `lib/rate-limit.ts`'s `fairUseCap` is `perMonth × FAIR_USE_HEADROOM[plan]`,
+ * and every route's `perMonth` is a finite number, so a plan with finite
+ * headroom has a finite hidden ceiling on every metered route and can be shown
+ * the `rate_month` refusal — "you've reached this month's fair-use limit".
+ * Free's headroom is 1, which makes the free ceiling and the free fair-use cap
+ * the same number: the very first refusal a free student ever sees is a
+ * fair-use one. A contract that scopes the clause to a subset of these is
+ * describing a limit to everyone except the people it is used on.
+ */
+export function fairUsePlans(headroom: Record<string, number>): readonly Plan[] {
+  return PLANS.filter((plan) => isFinite(headroom[plan]));
+}
+
+/** A list of plan names as prose: "Free", "Free and Pro", "Free, Pro and Max". */
+export function namePlans(plans: readonly Plan[]): string {
+  const names = plans.map((plan) => PLAN_NAME[plan]);
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * Who the contract's fair-use clause covers, phrased to survive any subset —
+ * the sentence around it reads "They apply to ___".
+ */
+export function stateFairUse(headroom: Record<string, number>): string {
+  const plans = fairUsePlans(headroom);
+  if (plans.length === 0) return "no plan";
+  if (plans.length === PLANS.length) return `every plan: ${namePlans(plans)}`;
+  return `the ${namePlans(plans)} plan${plans.length > 1 ? "s" : ""}`;
+}
+
+/** Rendered by app/terms/page.tsx. Derived, never typed. */
+export const FAIR_USE_SCOPE: string = stateFairUse(FAIR_USE_HEADROOM);
