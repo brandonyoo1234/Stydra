@@ -14,6 +14,7 @@ import { useI18n } from "@/app/language-provider";
 import { managePlanUrl } from "@/lib/checkout";
 import { isPlan } from "@/lib/plan";
 import { hereNow, signInHref } from "@/lib/safe-path";
+import { authCheckResult } from "@/lib/auth-screen";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -97,14 +98,37 @@ export default function SettingsPage() {
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
     async function load() {
-      const { data: userData } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await supabase.auth.getUser();
       if (!alive) return;
-      // With where they were, not just to the form. This fires when the gate's
-      // `getSession()` is happy and this `getUser()` is not — a refresh token
-      // that expired or was revoked while the student was on the page — so the
-      // reader is mid-visit rather than arriving, and a bare /auth would land
-      // them back on the dashboard with the settings they opened it for gone.
-      if (!userData.user) { router.replace(signInHref(hereNow())); return; }
+      if (!userData.user) {
+        // No user is two different facts in one slot. `getUser()` is a network
+        // round-trip, so it answers "nobody" both when the session is genuinely
+        // over and when it never reached the auth server at all — a dropped
+        // connection, a 502 from the platform, a reply it could not parse. This
+        // branch used to read them as one and navigate, which threw a student
+        // whose session is perfectly valid off the page they were editing on
+        // the strength of a question that was never answered. The screen this
+        // sends them to draws its own "couldn't check" state rather than a
+        // form, so it was not a loop — it was just a settings page that
+        // vanished mid-visit, with whatever they had typed in it.
+        //
+        // `authCheckResult` is the same three-way /auth decides by: a verdict
+        // on the token (400/401/403, or no error at all) is an answer, and
+        // everything else is silence. Only the answer may move the reader.
+        if (authCheckResult(false, userError) === "failed") {
+          console.error("[settings] couldn't read the session:", userError);
+          setLoadFailed(true);
+          setLoading(false);
+          return;
+        }
+        // With where they were, not just to the form. This fires when the gate's
+        // `getSession()` is happy and this `getUser()` is not — a refresh token
+        // that expired or was revoked while the student was on the page — so the
+        // reader is mid-visit rather than arriving, and a bare /auth would land
+        // them back on the dashboard with the settings they opened it for gone.
+        router.replace(signInHref(hereNow()));
+        return;
+      }
       setUserId(userData.user.id);
       setEmail(userData.user.email ?? "");
       setNewEmail(userData.user.email ?? "");
