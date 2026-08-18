@@ -1,56 +1,26 @@
-"use client";
+import type { Metadata } from "next";
+import { failureMeta } from "@/lib/public-pages";
+import NotFoundView from "./not-found-view";
 
-import Link from "next/link";
-import { useI18n } from "@/app/language-provider";
+/**
+ * The 404's own words, in the tab and on the card.
+ *
+ * This file is a server component and holds nothing but the metadata: the
+ * screen itself is app/not-found-view.tsx, which needs the reader's language
+ * and so has to be a client component, and a client component cannot export
+ * `metadata`. That is why this page had none, and why it inherited the
+ * homepage's — see `failureMeta` in lib/public-pages.ts.
+ *
+ * English, unlike the screen below it. The head is rendered on the server
+ * before any dictionary chunk has loaded, and `<html lang>` is English here for
+ * the same reason.
+ */
+export const metadata: Metadata = failureMeta({
+  title: "Page not found",
+  description:
+    "This address isn't a page on Stydra. It may have moved, or the link may have been copied short — your packs are where you left them.",
+});
 
-// Client component so the copy follows the reader's language. Colours come from
-// CSS variables directly so it also follows the active theme.
 export default function NotFound() {
-  const { t } = useI18n();
-  return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
-      style={{ background: "var(--bg)", color: "var(--text)" }}
-    >
-      <p
-        className="font-display font-bold leading-none select-none"
-        style={{
-          fontSize: "clamp(6rem, 20vw, 11rem)",
-          color: "transparent",
-          WebkitTextStroke: "1.5px color-mix(in srgb, var(--primary) 55%, transparent)",
-        }}
-      >
-        404
-      </p>
-      <h1 className="font-display text-2xl sm:text-3xl font-bold mt-2" style={{ color: "var(--text)" }}>
-        {t("notFound.title")}
-      </h1>
-      <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
-        {t("notFound.body")}
-      </p>
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <Link
-          href="/"
-          className="btn-glow rounded-full px-6 py-3 text-sm"
-          style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
-        >
-          {t("common.backHome")}
-        </Link>
-        {/* /dashboard on a page a signed-out stranger reaches, deliberately —
-            see the exemption in tests/public-exits.test.ts. "My packs" is a
-            destination rather than a way out: the gate carries it through
-            /auth?redirect=/dashboard, so signing in lands on the packs they
-            asked for. The button beside it goes home for everyone. */}
-        <Link
-          href="/dashboard"
-          className="btn-ghost rounded-full px-6 py-3 text-sm font-medium"
-          style={{ border: "1px solid var(--border)", color: "var(--accent)" }}
-        >
-          {t("notFound.myPacks")}
-        </Link>
-      </div>
-    </main>
-  );
+  return <NotFoundView />;
 }
