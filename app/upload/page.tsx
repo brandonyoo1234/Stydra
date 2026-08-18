@@ -11,9 +11,11 @@ import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { TRUNCATED_T } from "@/lib/pack-stream";
 import { formatMb, overUploadLimit } from "@/lib/upload-limits";
+import { formatList } from "@/lib/i18n/format";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
-import { imageFormats, normalizeImageMime } from "@/lib/image-mime";
-import { isDoc, readingStatusKey, uploadFileKind, UPLOAD_ACCEPT } from "@/lib/upload-file-kind";
+import { imageFormats } from "@/lib/image-mime";
+import { readingStatusKey, uploadFileKind, UPLOAD_ACCEPT } from "@/lib/upload-file-kind";
+import { ignoredFor, sortPicked, type Ignored } from "@/lib/picked-files";
 import { notesHint, canGenerate, NOTES_MIN_CHARS } from "@/lib/notes-limits";
 import { cutShortTail, isStillCutShort } from "@/lib/extraction-tail";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
@@ -230,6 +232,16 @@ function UploadForm() {
    */
   const [cutShortAt, setCutShortAt] = useState<string | null>(null);
   /**
+   * The files in the last selection this screen is not going to read.
+   *
+   * The files and the reason rather than a sentence, for the reason
+   * `cutShortAt` holds an ending and `truncated` holds a boolean: a sentence
+   * built here is frozen in the language it was raised in, and this one is
+   * raised while the student is still at the picker. See lib/picked-files.ts
+   * for what this used to be — nothing, in both of the cases it covers.
+   */
+  const [ignored, setIgnored] = useState<Ignored<File>[]>([]);
+  /**
    * The pack below is the start of one, not all of one.
    *
    * The same class of thing as `notice` — succeeded, but not all the way — and
@@ -317,32 +329,26 @@ function UploadForm() {
   /** Validate a drop/browse selection before it becomes state. */
   function acceptFiles(list: FileList | null) {
     const picked = Array.from(list ?? []);
-    if (picked.length === 0) return;
+    // Sorted in one place, and totally: every file the student picked comes
+    // back either chosen or ignored-with-a-reason. See lib/picked-files.ts for
+    // what the two halves of this used to do in silence.
+    const sorted = sortPicked(picked, MAX_PHOTOS);
+    if (sorted === null) return;
 
-    const docs = picked.filter(isDoc);
-    // Not `IMAGE_MIME.includes(f.type)`, which this was: `file.type` comes from
-    // the operating system's own type database, and it says `image/jpg` for a
-    // great deal of ordinary photos and appends `; charset=…` for some others.
-    // Every one of those was an "Unsupported file" for a perfectly good JPEG.
-    const images = picked.filter((f) => normalizeImageMime(f.type) !== null && !isDoc(f));
-
-    if (docs.length > 0 && images.length > 0) {
-      setError(t("uploads.mixedTypes"));
+    if (!sorted.ok) {
+      setIgnored([]);
+      setError(
+        sorted.reason === "mixed" ? t("uploads.mixedTypes")
+          : sorted.reason === "tooManyPhotos" ? t("uploads.tooMany", { n: MAX_PHOTOS })
+            : t("uploads.unsupported", { formats: imageFormats(locale) }),
+      );
       return;
     }
-    if (docs.length === 0 && images.length === 0) {
-      setError(t("uploads.unsupported", { formats: imageFormats(locale) }));
-      return;
-    }
-    if (images.length > MAX_PHOTOS) {
-      setError(t("uploads.tooMany", { n: MAX_PHOTOS }));
-      return;
-    }
+    const { chosen, ignored } = sorted;
 
     // Checked here, not on submit: the point is that the student finds out
     // while they're still looking at the file picker, rather than after
     // watching a progress bar climb to a 413 they can't act on.
-    const chosen = docs.length > 0 ? [docs[0]] : images;
     const tooBig = overUploadLimit(chosen, locale);
     if (tooBig) {
       // Spelled out rather than handed over whole: all three sentences have a
@@ -354,9 +360,10 @@ function UploadForm() {
       // fix is aimed at a particular file: five photos are on screen as a count
       // and a total, and "one of these is too big" would send the student back
       // to their camera roll to work out which.
+      setIgnored([]);
       setError(tooBig.kind === "file"
         ? t("uploads.photoTooBig", { name: tooBig.name, size: tooBig.size, limit: tooBig.limit })
-        : t(docs.length > 0 ? "uploads.tooBig" : "uploads.photosTooBig",
+        : t(uploadFileKind(chosen) === "photos" ? "uploads.photosTooBig" : "uploads.tooBig",
           { size: tooBig.size, limit: tooBig.limit }));
       return;
     }
@@ -365,7 +372,10 @@ function UploadForm() {
     // A different file is a different answer: whatever the last one was missing
     // has nothing to say about this one.
     setCutShortAt(null);
-    // Merging several documents would have to happen server-side; take the first.
+    // What the screen is about to leave out, named. The zone below draws one
+    // file name for a document, which is a true sentence about a selection the
+    // student did not make when they dragged three decks in.
+    setIgnored(ignored);
     setDocFiles(chosen);
   }
 
@@ -976,6 +986,39 @@ function UploadForm() {
                     </>
                   )}
                 </label>
+                {/* What the zone above is leaving out, named. Amber and
+                    `status` like the cut-short notice: nothing failed, the
+                    files it does have are about to be read — it just isn't all
+                    of what was dropped, and the zone draws one file name for a
+                    document however many were picked. Two lines, because the
+                    two reasons have different answers: upload the other decks
+                    separately, versus this screen cannot read that at all. */}
+                {ignored.length > 0 && (
+                  <div className="mt-4 rounded-2xl px-4 py-3 text-left"
+                    style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                    {(["extra", "kind"] as const).map((why) => {
+                      const names = ignoredFor(ignored, why).map((f) => f.name);
+                      if (names.length === 0) return null;
+                      return (
+                        <p key={why} role="status" className="text-sm" style={{ color: "#F59E0B" }}>
+                          {/* The list is built with the reader's own list
+                              separator, not with ", " — see lib/i18n. Each
+                              sentence is handed the vars it has a place for and
+                              no others: only the extra-documents line names the
+                              one being read. */}
+                          {why === "extra"
+                            ? t("uploads.ignoredExtra", {
+                              names: formatList(locale, names, "conjunction"),
+                              kept: docFiles[0]?.name ?? "",
+                            })
+                            : t("uploads.ignoredKind", {
+                              names: formatList(locale, names, "conjunction"),
+                            })}
+                        </p>
+                      );
+                    })}
+                  </div>
+                )}
                 {docFiles.length > 0 && (
                   <button onClick={extractFromFiles} disabled={extracting}
                     className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"

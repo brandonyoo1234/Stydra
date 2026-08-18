@@ -1245,6 +1245,8 @@ const zh: Dictionary = {
     selectedPhotos: { other: "已选择 {count} 张照片" },
     readingPhotos: "正在读取你的照片——这比纯文字要多花几秒。",
     mixedTypes: "上传一个文档，或者照片——不要同时上传两种。",
+    ignoredExtra: "只会读取 {kept}——一次一个文档。未读取：{names}。请分开上传这些文件。",
+    ignoredKind: "未读取：{names}。此页面接受 PDF、.pptx、.docx 或照片。",
     tooMany: "一次最多 {n} 张照片。",
     unsupported: "不支持这个文件。请上传 PDF、.pptx、.docx 或照片（{formats}）。",
     failed: "读不了这个文件。",

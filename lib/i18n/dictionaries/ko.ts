@@ -1385,6 +1385,8 @@ const ko: Dictionary = {
     selectedPhotos: { other: "사진 {count}장 선택됨" },
     readingPhotos: "사진을 읽는 중입니다 — 텍스트보다 몇 초 더 걸립니다.",
     mixedTypes: "문서 하나나 사진 중 하나만 올려 주세요 — 둘을 한꺼번에 올릴 수는 없습니다.",
+    ignoredExtra: "{kept}만 읽습니다 — 문서는 한 번에 하나씩. 읽지 않음: {names}. 이 파일들은 따로 올려 주세요.",
+    ignoredKind: "읽지 않음: {names}. 이 화면은 PDF, .pptx, .docx 또는 사진을 받습니다.",
     tooMany: "한 번에 사진 {n}장까지 올릴 수 있습니다.",
     unsupported: "지원하지 않는 파일입니다. PDF, .pptx, .docx 또는 사진({formats})을 올려 주세요.",
     failed: "그 파일을 읽지 못했습니다.",

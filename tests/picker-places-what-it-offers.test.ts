@@ -47,6 +47,7 @@ import {
   type PickedFile,
   type UploadFileKind,
 } from "../lib/upload-file-kind";
+import { sortPicked } from "../lib/picked-files";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -242,12 +243,25 @@ test("every kind the picker can produce is posted to a route that exists", () =>
   // The gate the sweep above stands in for. If /upload sorts a selection some
   // other way, `placed` is no longer the thing that turns files away and the
   // sweep is checking a rule the screen has stopped following.
-  assert.ok(page.includes("picked.filter(isDoc)"), "/upload no longer sorts documents with isDoc — `placed` above has stopped being the gate");
-  assert.ok(
-    page.includes("normalizeImageMime(f.type) !== null && !isDoc(f)"),
-    "/upload no longer sorts photos by normalizeImageMime — `placed` above has stopped being the gate",
-  );
-  assert.match(page, /docs\.length === 0 && images\.length === 0/, "/upload no longer has the refusal this rule is about");
+  //
+  // Two halves, because the gate is no longer written out on this screen: the
+  // page has to still be handing its selection to the sort (source), and the
+  // sort has to still turn away exactly what `placed` turns away (asked, not
+  // matched — a gate checked by the text it is spelled in stops being checked
+  // the day someone renames a variable).
+  assert.match(page, /sortPicked\(picked,\s*MAX_PHOTOS\)/, "/upload no longer sorts its selection with sortPicked — `placed` above has stopped being the gate");
+  for (const { file, why } of OFFERED) {
+    const one = sortPicked([file], 5);
+    assert.ok(one !== null && one.ok, `"${file.name}" (${why}) is offered by the picker and the sort turns it away`);
+  }
+  for (const f of [
+    { name: "syllabus.pages", type: "" },
+    { name: "clip.mp4", type: "video/mp4" },
+  ]) {
+    assert.equal(placed(f), false, `"${f.name}" is not something this screen places`);
+    const one = sortPicked([f], 5);
+    assert.ok(one !== null && !one.ok && one.reason === "unsupported", `"${f.name}" is not refused as unsupported — /upload no longer has the refusal this rule is about`);
+  }
 
   const body = /function routeFor\([\s\S]*?\n\}/.exec(page)?.[0] ?? "";
   const routes = routesIn(body);

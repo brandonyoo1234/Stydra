@@ -1488,6 +1488,8 @@ const en = {
     selectedPhotos: { one: "{count} photo selected", other: "{count} photos selected" },
     readingPhotos: "Reading your photos — this takes a few seconds longer than text.",
     mixedTypes: "Upload one document, or photos — not both at once.",
+    ignoredExtra: "Only {kept} will be read — one document at a time. Not read: {names}. Upload those separately.",
+    ignoredKind: "Not read: {names}. This screen takes a PDF, .pptx, .docx or a photo.",
     tooMany: "Up to {n} photos at a time.",
     unsupported: "Unsupported file. Upload a PDF, .pptx, .docx, or a photo ({formats}).",
     failed: "Couldn't read that file.",

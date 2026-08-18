@@ -1284,6 +1284,8 @@ const fr: Dictionary = {
     selectedPhotos: { one: "{count} photo sélectionnée", other: "{count} photos sélectionnées" },
     readingPhotos: "Lecture de vos photos — cela prend quelques secondes de plus que du texte.",
     mixedTypes: "Importez un document, ou des photos — pas les deux à la fois.",
+    ignoredExtra: "Seul {kept} sera lu — un document à la fois. Non lu : {names}. Importez-les séparément.",
+    ignoredKind: "Non lu : {names}. Cet écran accepte un PDF, .pptx, .docx ou une photo.",
     tooMany: "Jusqu'à {n} photos à la fois.",
     unsupported: "Fichier non pris en charge. Importez un PDF, .pptx, .docx ou une photo ({formats}).",
     failed: "Impossible de lire ce fichier.",

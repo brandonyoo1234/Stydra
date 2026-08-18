@@ -1246,6 +1246,8 @@ const ja: Dictionary = {
     selectedPhotos: { other: "写真を {count} 枚選択中" },
     readingPhotos: "写真を読み取っています——テキストより数秒長くかかります。",
     mixedTypes: "書類か写真のどちらかをアップロードしてください——同時にはできません。",
+    ignoredExtra: "読み込むのは {kept} だけです——書類は一度に一つまで。未読み込み：{names}。これらは別々にアップロードしてください。",
+    ignoredKind: "未読み込み：{names}。この画面が扱えるのは PDF、.pptx、.docx、写真です。",
     tooMany: "一度に写真は {n} 枚までです。",
     unsupported: "対応していないファイルです。PDF、.pptx、.docx、または写真（{formats}）をアップロードしてください。",
     failed: "そのファイルを読み取れませんでした。",

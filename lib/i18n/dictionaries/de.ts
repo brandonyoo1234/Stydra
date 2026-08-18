@@ -1287,6 +1287,8 @@ const de: Dictionary = {
     selectedPhotos: { one: "{count} Foto ausgewählt", other: "{count} Fotos ausgewählt" },
     readingPhotos: "Wir lesen deine Fotos — das dauert ein paar Sekunden länger als Text.",
     mixedTypes: "Lade ein Dokument hoch oder Fotos — nicht beides gleichzeitig.",
+    ignoredExtra: "Es wird nur {kept} gelesen — ein Dokument auf einmal. Nicht gelesen: {names}. Lade diese einzeln hoch.",
+    ignoredKind: "Nicht gelesen: {names}. Dieser Bildschirm nimmt ein PDF, .pptx, .docx oder ein Foto.",
     tooMany: "Bis zu {n} Fotos auf einmal.",
     unsupported: "Nicht unterstützte Datei. Lade ein PDF, .pptx, .docx oder ein Foto ({formats}) hoch.",
     failed: "Diese Datei konnte nicht gelesen werden.",
