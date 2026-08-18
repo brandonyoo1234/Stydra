@@ -15,7 +15,7 @@ import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline"
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
-import { speak as speakText, stopSpeaking, loadVoices, canResume } from "@/lib/speech";
+import { speak as speakText, stopSpeaking, loadVoices, canResume, type SpeakOutcome } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
 import { readProfile } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
@@ -87,6 +87,19 @@ export default function PodcastPage() {
   // distinction the player calls silence "Paused" before it starts, after it
   // ends, and beside the notice that says no audio could be played at all.
   const [playbackStarted, setPlaybackStarted] = useState(false);
+  // Why the recap cannot be read aloud on this device, once the engine has
+  // said so — and null while it still might be.
+  //
+  // `no-voice` and `unsupported` are verdicts about the browser and the
+  // language, not about the attempt: the voice list is enumerated by then, so
+  // pressing ▶ runs the same check and gets the same answer. The player was
+  // drawn regardless, so the screen said "your browser has no voice for this
+  // language, so the recap can't be read aloud" and, an inch below it, offered
+  // ▶, ⏹, ↩ Restart, a progress bar reading 0% and a "~2-3 min" runtime. Every
+  // one of those is a claim that there is audio; ▶ in particular returns
+  // without doing anything at all when the device has no speechSynthesis, so
+  // the one control the student would press is dead.
+  const [audioBlocked, setAudioBlocked] = useState<SpeakOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   // Two things go wrong quietly here. A failed pack read offers nothing to make
@@ -104,6 +117,10 @@ export default function PodcastPage() {
   async function speak(text: string) {
     setProgress(0);
     setPlaybackStarted(false);
+    // A fresh attempt, so the last one's verdict comes off: the transport is
+    // back on screen while this one is outstanding, and goes again only if this
+    // engine says no too.
+    setAudioBlocked(null);
     // `playing` still goes up here, because it is what the engine's callbacks
     // and the exits below hand back down — it is the flag that says a playback
     // is outstanding. What it no longer does is draw anything on its own: the
@@ -133,6 +150,9 @@ export default function PodcastPage() {
       if (outcome !== "ok") {
         setPlaybackStarted(false);
         setPlaying(false);
+        // The sentence and the controls have to agree, so the same answer takes
+        // both decisions: the notice goes up and the transport comes down.
+        setAudioBlocked(outcome);
         // The script is still on screen and still readable — only the audio is
         // unavailable — so this is a notice, not a failure of the generation.
         setError(outcome === "no-voice" ? t("podcast.noVoice") : t("podcast.noAudio"));
@@ -141,6 +161,10 @@ export default function PodcastPage() {
       console.error("[podcast] the narration never started:", e);
       setPlaybackStarted(false);
       setPlaying(false);
+      // Same sentence as an unsupported engine, so the same consequence: a
+      // screen that says the recap can't be played aloud may not go on offering
+      // a play button underneath it.
+      setAudioBlocked("unsupported");
       setError(t("podcast.noAudio"));
     }
   }
@@ -527,9 +551,19 @@ export default function PodcastPage() {
                   </div>
                 )}
                 <h2 className="text-xl font-semibold mt-1" style={{ color: S.text }}>{selectedPack.title}</h2>
-                <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("podcast.betaVoiceMeta")}</p>
+                {!audioBlocked && (
+                  <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("podcast.betaVoiceMeta")}</p>
+                )}
                 {scriptTruncated && <PartialAnswer />}
 
+                {/* Everything below here is the audio: a runtime, a position, and
+                    four controls that act on a narration. When the engine has
+                    already said there is no narration to be had — the notice
+                    above this card is that sentence — none of it is true, and
+                    the buttons are inert into the bargain. The script itself
+                    stays; it is the recap, and it is readable. */}
+                {!audioBlocked && (
+                <>
                 <div className="mt-4 h-1.5 w-full rounded-full" style={{ background: S.border }}>
                   <div className="h-1.5 rounded-full transition-all duration-300"
                     style={{ width: `${progress}%`, background: S.primary }} />
@@ -566,9 +600,12 @@ export default function PodcastPage() {
                     {t("podcast.betaVoiceChip")}
                   </span>
                 </div>
+                </>
+                )}
               </div>
 
               {/* Beta voice note — sets expectation + teases the upgrade */}
+              {!audioBlocked && (
               <div className="rounded-2xl p-4 flex items-start gap-3"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
                 <span className="text-lg shrink-0" aria-hidden>🚧</span>
@@ -576,6 +613,7 @@ export default function PodcastPage() {
                   <span style={{ color: S.accent, fontWeight: 600 }}>{t("podcast.betaTitle")}</span> {t("podcast.betaBody")}
                 </p>
               </div>
+              )}
 
               <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <p className="text-xs font-medium uppercase tracking-wide mb-3" style={{ color: S.muted }}>{t("podcast.scriptLabel")}</p>

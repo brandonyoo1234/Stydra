@@ -119,7 +119,7 @@ test("the screens that replace a page replace its landmark too", () => {
   // These three render instead of the route, not inside it. While one is up
   // the page's own <main> is not in the tree, so without their own the skip
   // link points at nothing on a 404, a crash, or a plan read in flight.
-  for (const rel of ["app/not-found.tsx", "app/error.tsx", "components/PlanUnknown.tsx"]) {
+  for (const rel of ["app/not-found-view.tsx", "app/error.tsx", "components/PlanUnknown.tsx"]) {
     assert.match(withoutComments(src(rel)), /<main\s+id="main"/, rel);
   }
 });

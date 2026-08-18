@@ -21,10 +21,10 @@
  * `packs.length`.
  *
  * The rule this file encodes: a panel that details a figure the hero states is
- * drawn on the hero's own condition, not on a narrower one. Not "every section
- * uses studyPacks" — the no-search-results line is deliberately still on
- * `packs.length`, because it sits under the owned pack grid and speaks for it,
- * and that exception is pinned here so the rule cannot be over-applied.
+ * drawn on the hero's own condition, not on a narrower one. The section table
+ * below is the enumerable form of that — every gated section of `<main>` has a
+ * row naming which library it is allowed to ask about, so the rule cannot be
+ * over-applied and a section added later cannot quietly pick a gate.
  *
  * Which badges are lit is a different question and is untouched. `achStats`
  * stays owned-only on purpose — a badge is for building a library and
@@ -309,8 +309,14 @@ const SECTIONS: [gate: string, library: "studyPacks" | "packs", why: string][] =
     "studyPacks", "the hero, whose every figure is counted across shared packs"],
   ["{!loading && studyPacks.length === 0 && (",
     "studyPacks", "the empty state, the hero's exact complement"],
-  ["{!loading && packs.length > 0 && sortedFiltered.length === 0 && (",
-    "packs", "the no-results line, which sits under the owned grid and speaks for it"],
+  // Moved off `packs` after this row first pinned it there. "No packs match"
+  // is a claim about the library and it was gated on half of one, so it was
+  // printed over a Shared-with-me grid still listing the pack it named — see
+  // tests/dashboard-search-reaches-the-whole-library.test.ts, which owns the
+  // rest of that rule. What is left here is the part this file is about: the
+  // sentence asks the hero's question about whether there is a library at all.
+  ["{!loading && studyPacks.length > 0 && sortedFiltered.length === 0 && sharedFiltered.length === 0 && (",
+    "studyPacks", "the no-results line, which speaks for every grid the search box feeds"],
 ];
 
 test("every gated section of the dashboard asks about the library it is about", () => {

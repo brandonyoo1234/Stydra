@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { readSharedPack } from "@/lib/shared-pack";
 import { clampToWidth } from "@/lib/display-width";
+import { packName } from "@/lib/pack-name";
 
 /**
  * Dynamic link-preview image for a shared pack (1200×630). This is the picture
@@ -59,8 +60,14 @@ export default async function Image({ params }: { params: Promise<{ share_id: st
   // pack we can't read. It pitches instead of naming a pack: the old fallback
   // put "Shared study pack" in the eyebrow AND the headline and then claimed
   // "0 flashcards" underneath, which reads like a broken product.
-  const pack = result.status === "ok" && result.pack.title ? result.pack : null;
-  const headline = pack ? pack.title : "Turn any notes into a study pack";
+  //
+  // The gate is the read's own answer and nothing else. It used to be
+  // `&& result.pack.title`, so a pack nobody had named lost its card — the
+  // classmate got the generic "make your own" pitch for a link that opens a
+  // real deck of forty cards. An untitled pack is named, not dropped:
+  // lib/pack-name.ts, the same name /try and /upload give one at birth.
+  const pack = result.status === "ok" ? result.pack : null;
+  const headline = pack ? packName(pack.title) : "Turn any notes into a study pack";
   const clamped = clampToWidth(headline, HEADLINE_COLUMNS);
   const meta = pack
     ? `${pack.cardCount} flashcard${pack.cardCount === 1 ? "" : "s"} · quiz · spaced repetition`

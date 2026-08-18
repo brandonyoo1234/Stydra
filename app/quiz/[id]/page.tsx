@@ -640,6 +640,29 @@ function QuizScreen({ id }: { id: string }) {
               </div>
             )}
 
+            {/* And the same warning again, standing on its own, for the two
+                readings the pill above is never drawn for. A streak of null is
+                the read of `study_sessions` having failed; a streak of 0 is a
+                student on their first day, with nothing yet to name. Both were
+                silent.
+
+                Which mattered more than it looks, because the write that
+                records today and the read that counts the streak go to that one
+                table over one connection inside the same second. The reading
+                that loses the day is the reading most likely to lose the number
+                too — so the warning went missing in precisely the case it
+                exists for, and a first day lost is the streak that never
+                starts.
+
+                `review.dayNotSaved` is the sentence the daily review has said
+                here since it learned to ask. It names no number, which is what
+                lets it be said when there is no number to name. */}
+            {!dayRecorded && !(streak !== null && streak > 0) && (
+              <p className="mt-6 text-sm" style={{ color: "#F59E0B" }}>
+                {t("review.dayNotSaved")}
+              </p>
+            )}
+
             {/* Question review */}
             <div className="mt-10 text-left space-y-4">
               <h2 className="text-lg font-semibold" style={{ color: S.text }}>{t("quiz.review")}</h2>

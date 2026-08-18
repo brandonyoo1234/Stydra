@@ -844,6 +844,7 @@ const pt: Dictionary = {
     wallFeature: "Aprofundamentos",
     wallDesc: "Receba artigos de IA de nível avançado sobre qualquer tema que você estudou. Disponível nos planos Pro e Max.",
     title: "Aprofundar",
+    fallbackTitle: "Aprofundamento: {title}",
     notSaved: "Não foi possível salvar esta análise na sua biblioteca. Você pode lê-la agora, mas ela não estará aqui depois de recarregar.",
     subtitle: "Vá além do básico. Escolha um tema e receba uma explicação simples, de nível avançado.",
     noSubjects: "Nenhum tema ainda — crie um pacote primeiro.",

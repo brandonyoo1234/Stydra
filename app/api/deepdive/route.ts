@@ -14,6 +14,7 @@ import {
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { readDeepDive } from "@/lib/deepdive-answer";
+import { deepDiveFallbackTitle } from "@/lib/deepdive-title";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -100,7 +101,11 @@ Return ONLY the article in this exact JSON format, nothing else:
     // Whatever comes out of here is what the client saves to the `deepdives`
     // table and renders from then on, so every way of not having an article is
     // answered rather than forwarded. See lib/deepdive-answer.ts.
-    const answer = readDeepDive(await response.json(), `Deep dive: ${title}`);
+    // The heading a model that skipped the envelope leaves this route to
+    // supply. In the language the article above was ordered in, because the
+    // browser writes it into `deepdives` and it is read back from there
+    // forever. See lib/deepdive-title.ts.
+    const answer = readDeepDive(await response.json(), await deepDiveFallbackTitle(language, title));
     if (!answer.ok) {
       // Nothing to keep in any of the three cases — half an article isn't one —
       // so the month's count goes back before anything else.

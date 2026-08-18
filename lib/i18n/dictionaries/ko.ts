@@ -944,6 +944,7 @@ const ko: Dictionary = {
     wallFeature: "심층 해설",
     wallDesc: "공부한 어떤 주제든 전문가 수준의 AI 글로 받아 보세요. Pro와 Max 요금제에서 사용할 수 있습니다.",
     title: "심층 해설",
+    fallbackTitle: "심층 해설: {title}",
     notSaved: "이 심층 해설을 라이브러리에 저장하지 못했습니다. 지금은 읽을 수 있지만 새로고침하면 남지 않습니다.",
     subtitle: "기본을 넘어서 보세요. 주제를 고르면 쉽고도 전문가 수준인 설명을 받습니다.",
     noSubjects: "아직 주제가 없습니다 — 먼저 팩을 만드세요.",
