@@ -16,6 +16,7 @@ import { useLeaveSignal } from "@/lib/leave-signal";
 import { coerceStoredCards, type Flashcard } from "@/lib/pack-shape";
 import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
+import { packName } from "@/lib/pack-name";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
 type Gate = { title: string; cardCount: number };
 
@@ -228,7 +229,10 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         .from("packs")
         .insert({
           user_id: userId,
-          title: pack.title,
+          // The name that is on the screen they pressed Save on. Copying the
+          // raw column would put a pack with a blank row in the title into a
+          // brand-new library — the same first impression /try guards against.
+          title: packName(pack.title, t("upload.untitledPack")),
           study_guide: [],
           key_concepts: [],
           flashcards: pack.flashcards,
@@ -320,7 +324,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
               </div>
               <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>{t("share.sharedPack")}</p>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-balance" style={{ color: S.text }}>
-                {gate.title}
+                {packName(gate.title, t("upload.untitledPack"))}
               </h1>
               <p className="mt-2 text-sm" style={{ color: S.muted }}>
                 {t("share.gateMeta", { count: gate.cardCount })}
@@ -349,7 +353,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{t("share.sharedPack")}</p>
-                <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
+                <h1 className="text-3xl font-semibold tracking-tight">{packName(pack.title, t("upload.untitledPack"))}</h1>
                 <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
               </div>
               <button onClick={() => void copyLink()} className="rounded-full px-4 py-2 text-sm font-medium transition shrink-0"

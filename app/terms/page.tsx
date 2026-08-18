@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { CopyEmail } from "@/components/CopyEmail";
-import { FAIR_USE_SCOPE, PLAN_CONTRACT } from "@/lib/plan";
+import { BILLING_TERMS, FAIR_USE_SCOPE, PLAN_CONTRACT } from "@/lib/plan";
 import { S } from "@/lib/theme-tokens";
 import { shareMeta } from "@/lib/public-pages";
 
@@ -99,13 +99,14 @@ export default function TermsPage() {
                   name={row.name}
                   price={row.price}
                   features={row.features}
+                  trial={row.trial}
                   last={i === PLAN_CONTRACT.length - 1}
                 />
               ))}
             </div>
             <p><strong style={{ color: S.text }}>Fair use:</strong> Reasonable fair-use limits protect the Service from automated or abusive use. They apply to {FAIR_USE_SCOPE}, including any plan described above as unlimited, and they cover features beyond the allowances listed above. They are set well above normal study activity, and ordinary use will not reach them. If you do hit one, you will see a clear message and the limit resets at the start of the next month — contact us if you genuinely need more.</p>
             <p>Payments are processed securely by <strong style={{ color: S.accent }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>
-            <p><strong style={{ color: S.text }}>Billing:</strong> Subscriptions are billed monthly on a recurring basis starting from the date of purchase.</p>
+            <p><strong style={{ color: S.text }}>Billing:</strong> {BILLING_TERMS}</p>
             <p><strong style={{ color: S.text }}>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period. You will continue to have access to paid features until the period ends.</p>
             <p><strong style={{ color: S.text }}>Refunds:</strong> We offer refunds within 7 days of initial purchase if you are not satisfied with the Service. To request a refund, contact us at <CopyEmail style={{ color: S.accent }} />. Refunds are not available for renewals after the initial billing period. Korean consumers may also have statutory cancellation rights under the Act on the Consumer Protection in Electronic Commerce.</p>
             <p><strong style={{ color: S.text }}>Price changes:</strong> We may change subscription prices with 30 days&rsquo; advance notice. Continued use after a price change constitutes acceptance of the new price.</p>
@@ -238,7 +239,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function PlanRow({ name, price, features, last = false }: { name: string; price: string; features: string; last?: boolean }) {
+function PlanRow({ name, price, features, trial, last = false }: { name: string; price: string; features: string; trial: string; last?: boolean }) {
   return (
     <div style={{
       display: "flex",
@@ -252,7 +253,12 @@ function PlanRow({ name, price, features, last = false }: { name: string; price:
         <span style={{ fontSize: 12, fontWeight: 600, color: "var(--primary)", background: "color-mix(in srgb, var(--primary) 10%, transparent)", padding: "2px 8px", borderRadius: 99 }}>{name}</span>
       </div>
       <div>
-        <p style={{ margin: 0, color: S.text, fontWeight: 600, fontSize: 14 }}>{price}</p>
+        <p style={{ margin: 0, color: S.text, fontWeight: 600, fontSize: 14 }}>
+          {price}
+          {/* Only when the plan is sold on one: an empty string here is "we do
+              not offer a trial on this plan", not "we forgot to say". */}
+          {trial && <span style={{ fontWeight: 500, fontSize: 13, color: "var(--primary)" }}> · {trial}</span>}
+        </p>
         <p style={{ margin: "2px 0 0", color: S.muted, fontSize: 13 }}>{features}</p>
       </div>
     </div>
