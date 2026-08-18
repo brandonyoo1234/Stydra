@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import UseCasePage, { type UseCaseContent } from "@/components/UseCasePage";
+import { shareMeta } from "@/lib/public-pages";
 
 /**
  * Search-intent landing page: "pdf to flashcards", "turn a pdf into
@@ -11,22 +12,15 @@ export const metadata: Metadata = {
   title: "PDF to flashcards — free, in about a minute",
   description:
     "Upload a PDF — a textbook chapter, a lecture deck, a scan of your handwriting — and get flashcards, a study guide and a quiz from it. Free, no credit card.",
-  alternates: { canonical: "/pdf-to-flashcards" },
-  openGraph: {
+  // See the note in app/free-flashcard-maker/page.tsx: a child's `openGraph` and
+  // `twitter` blocks replace the root layout's rather than merging with them,
+  // which is why both come off the one path through `shareMeta`.
+  ...shareMeta({
+    path: "/pdf-to-flashcards",
     title: "PDF to flashcards — free, in about a minute",
     description:
       "Upload a PDF and get flashcards, a study guide and a quiz from it. Free, no credit card.",
-    url: "/pdf-to-flashcards",
-  },
-  // See the note in app/free-flashcard-maker/page.tsx: a child's `twitter` block
-  // replaces the root layout's rather than merging with it, so omitting this
-  // puts the homepage headline on this page's card.
-  twitter: {
-    card: "summary_large_image",
-    title: "PDF to flashcards — free, in about a minute",
-    description:
-      "Upload a PDF and get flashcards, a study guide and a quiz from it. Free, no credit card.",
-  },
+  }),
 };
 
 const content: UseCaseContent = {

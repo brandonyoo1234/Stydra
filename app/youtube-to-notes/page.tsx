@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import UseCasePage, { type UseCaseContent } from "@/components/UseCasePage";
+import { shareMeta } from "@/lib/public-pages";
 
 /**
  * Search-intent landing page: "youtube to notes", "summarise a lecture video",
@@ -10,20 +11,15 @@ export const metadata: Metadata = {
   title: "YouTube video to notes and flashcards",
   description:
     "Paste a YouTube link and get a study guide, key terms, flashcards and a quiz from the lecture — free, no credit card, no account needed to try it.",
-  alternates: { canonical: "/youtube-to-notes" },
-  openGraph: {
+  // See the note in app/free-flashcard-maker/page.tsx: a child's `openGraph` and
+  // `twitter` blocks replace the root layout's rather than merging with them,
+  // which is why both come off the one path through `shareMeta`.
+  ...shareMeta({
+    path: "/youtube-to-notes",
     title: "YouTube video to notes and flashcards",
     description:
       "Paste a YouTube link and get notes, flashcards and a quiz from the lecture. Free, no credit card.",
-    url: "/youtube-to-notes",
-  },
-  // See the note in app/free-flashcard-maker/page.tsx.
-  twitter: {
-    card: "summary_large_image",
-    title: "YouTube video to notes and flashcards",
-    description:
-      "Paste a YouTube link and get notes, flashcards and a quiz from the lecture. Free, no credit card.",
-  },
+  }),
 };
 
 const content: UseCaseContent = {

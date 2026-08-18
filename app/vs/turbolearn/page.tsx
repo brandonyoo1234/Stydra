@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SITE_ORIGIN, canonicalUrl } from "@/lib/public-pages";
+import { SITE_ORIGIN, canonicalUrl, shareMeta } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
 import { MarketingNav, SiblingLinks } from "@/components/UseCasePage";
 import { TURBO_PARITY } from "@/lib/comparison";
@@ -15,24 +15,27 @@ import { TURBO_PARITY } from "@/lib/comparison";
  * checking their site first — they ship fast, and one false claim discredits
  * the whole table (and is a legal problem).
  */
+/**
+ * Named rather than inlined so the `WebPage` node below can read the same
+ * string the `<meta name="description">` carries — `metadata` is untyped here,
+ * and spreading a helper into it would widen `metadata.description` away from
+ * `string`.
+ */
+const DESCRIPTION =
+  "An honest, dated comparison of Stydra and TurboLearn AI: what both tools do, where they actually differ, and which one fits how you study.";
+
 export const metadata = {
   title: "Stydra vs TurboLearn AI — an honest comparison",
-  description:
-    "An honest, dated comparison of Stydra and TurboLearn AI: what both tools do, where they actually differ, and which one fits how you study.",
-  alternates: { canonical: "/vs/turbolearn" },
-  openGraph: {
+  description: DESCRIPTION,
+  // See the note in app/free-flashcard-maker/page.tsx: a child's `openGraph` and
+  // `twitter` blocks replace the root layout's rather than merging with them,
+  // which is why both come off the one path through `shareMeta`.
+  ...shareMeta({
+    path: "/vs/turbolearn",
     title: "Stydra vs TurboLearn AI — an honest comparison",
     description:
       "What both tools do, where they actually differ, and which one fits how you study.",
-    url: "/vs/turbolearn",
-  },
-  // See the note in app/free-flashcard-maker/page.tsx.
-  twitter: {
-    card: "summary_large_image",
-    title: "Stydra vs TurboLearn AI — an honest comparison",
-    description:
-      "What both tools do, where they actually differ, and which one fits how you study.",
-  },
+  }),
 };
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
@@ -108,7 +111,7 @@ const jsonLd = {
       "@type": "WebPage",
       name: "Stydra vs TurboLearn AI",
       url: canonicalUrl("/vs/turbolearn"),
-      description: metadata.description,
+      description: DESCRIPTION,
       datePublished: "2026-07-01",
       isPartOf: { "@type": "WebSite", name: "Stydra", url: SITE_ORIGIN },
       about: [

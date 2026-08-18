@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { readSharedPack } from "@/lib/shared-pack";
+import { canonicalUrl } from "@/lib/public-pages";
 import SharePackView from "./SharePackView";
 
 /**
@@ -19,6 +20,11 @@ export async function generateMetadata({
   params: Promise<{ share_id: string }>;
 }): Promise<Metadata> {
   const { share_id } = await params;
+  // This page's own address, written once. Every branch below states it twice —
+  // as the canonical and as `og:url` — and a preview whose `og:url` names some
+  // other page hands that page the engagement, and tells a crawler the link in
+  // the group chat was a copy of it.
+  const path = `/share/${share_id}`;
   // Packs are owner-only under RLS, so the anon key can't see them — the read in
   // lib/shared-pack.ts uses the service role (server-only; it never reaches the
   // client).
@@ -43,8 +49,8 @@ export async function generateMetadata({
       // page — that is what renders the preview in a group chat — but they
       // must not index a page whose body is a sign-in wall.
       robots: { index: false, follow: true },
-      alternates: { canonical: `/share/${share_id}` },
-      openGraph: { title: neutral, description: blurb, siteName: "Stydra" },
+      alternates: { canonical: path },
+      openGraph: { title: neutral, description: blurb, url: canonicalUrl(path), siteName: "Stydra" },
       twitter: { card: "summary_large_image", title: neutral, description: blurb },
     };
   }
@@ -65,8 +71,8 @@ export async function generateMetadata({
       // page — that is what renders the preview in a group chat — but they
       // must not index a page whose body is a sign-in wall.
       robots: { index: false, follow: true },
-      alternates: { canonical: `/share/${share_id}` },
-      openGraph: { title: gone, description: pitch, siteName: "Stydra" },
+      alternates: { canonical: path },
+      openGraph: { title: gone, description: pitch, url: canonicalUrl(path), siteName: "Stydra" },
       twitter: { card: "summary_large_image", title: gone, description: pitch },
     };
   }
@@ -80,8 +86,8 @@ export async function generateMetadata({
     description,
     // Not indexed, for the reason given on the branches above.
     robots: { index: false, follow: true },
-    alternates: { canonical: `/share/${share_id}` },
-    openGraph: { title, description, type: "article", siteName: "Stydra" },
+    alternates: { canonical: path },
+    openGraph: { title, description, url: canonicalUrl(path), type: "article", siteName: "Stydra" },
     twitter: { card: "summary_large_image", title, description },
   };
 }

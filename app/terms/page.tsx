@@ -2,12 +2,19 @@ import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { CopyEmail } from "@/components/CopyEmail";
 import { S } from "@/lib/theme-tokens";
+import { shareMeta } from "@/lib/public-pages";
 
 export const metadata = {
   // Bare title: the root layout appends " · Stydra" via its title template.
   title: "Terms of Service",
   description: "The terms that govern your use of Stydra, including plans, billing and acceptable use.",
-  alternates: { canonical: "/terms" },
+  // See the note in app/privacy/page.tsx: with no `openGraph` of its own this
+  // page inherited the root layout's, whose `og:url` was the homepage's.
+  ...shareMeta({
+    path: "/terms",
+    title: "Terms of Service · Stydra",
+    description: "The terms that govern your use of Stydra, including plans, billing and acceptable use.",
+  }),
 };
 
 export default function TermsPage() {

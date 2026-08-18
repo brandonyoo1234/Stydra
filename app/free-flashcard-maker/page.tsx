@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import UseCasePage, { type UseCaseContent } from "@/components/UseCasePage";
+import { shareMeta } from "@/lib/public-pages";
 
 /**
  * Search-intent landing page: "free flashcard maker", "ai flashcard generator",
@@ -13,23 +14,17 @@ export const metadata: Metadata = {
   title: "Free AI flashcard maker — from your own notes",
   description:
     "Paste your notes and get flashcards written for you, free. No account for the demo, no credit card, and a deck that tests you instead of just showing you the answer.",
-  alternates: { canonical: "/free-flashcard-maker" },
-  openGraph: {
+  // `openGraph` and `twitter` are replaced by a child, not merged into, so a
+  // page that writes one and not the other shows the homepage headline over its
+  // own card on X — and one that writes a partial `openGraph` loses the site
+  // name and the type it never restated. Both blocks come off the one path
+  // through `shareMeta`; see lib/public-pages.ts.
+  ...shareMeta({
+    path: "/free-flashcard-maker",
     title: "Free AI flashcard maker — from your own notes",
     description:
       "Paste your notes and get flashcards written for you. Free, no account needed to try it.",
-    url: "/free-flashcard-maker",
-  },
-  // Without this the page inherits the root layout's twitter block, and X shows
-  // the homepage headline over this page's card. `openGraph` and `twitter` are
-  // replaced by a child, not merged into, so every page that sets one and cares
-  // about the other has to set both.
-  twitter: {
-    card: "summary_large_image",
-    title: "Free AI flashcard maker — from your own notes",
-    description:
-      "Paste your notes and get flashcards written for you. Free, no account needed to try it.",
-  },
+  }),
 };
 
 const content: UseCaseContent = {

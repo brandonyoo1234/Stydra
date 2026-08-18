@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import en from "@/lib/i18n/dictionaries/en";
-import { SITE_ORIGIN, canonicalUrl } from "@/lib/public-pages";
+import { SITE_ORIGIN, canonicalUrl, shareMeta } from "@/lib/public-pages";
 
 /**
  * `/try` is a client component, so it can't export `metadata` itself. This
@@ -16,18 +16,18 @@ export const metadata: Metadata = {
   title: "Try it free — flashcards from your notes, no signup",
   description:
     "Paste any notes and watch Stydra build real flashcards in seconds. No account, no card, no email — see the actual output before you sign up for anything.",
-  alternates: { canonical: "/try" },
-  openGraph: {
+  // The canonical, `og:url`, `og:site_name` and `og:type` all come off the one
+  // path — see `shareMeta` in lib/public-pages.ts. Written out here, this block
+  // carried a title, a description and a url and nothing else, and since Next
+  // replaces an inherited `openGraph` rather than merging into it, the page went
+  // out with no site name and no type at all.
+  ...shareMeta({
+    path: "/try",
     title: "Try Stydra free — flashcards from your notes, no signup",
     description:
       "Paste your notes, get real flashcards in seconds. No account needed — see the output first.",
-    url: "/try",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Try Stydra free — flashcards from your notes, no signup",
-    description: "Paste your notes, get real flashcards in seconds. No account needed.",
-  },
+    tweet: "Paste your notes, get real flashcards in seconds. No account needed.",
+  }),
 };
 
 /**
