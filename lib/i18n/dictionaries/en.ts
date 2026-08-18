@@ -660,6 +660,7 @@ const en = {
     expiredTitle: "Invite expired",
     invalidLink: "This invite link is invalid or has expired.",
     expiredLink: "This invite link has expired.",
+    revokedLink: "This invitation was withdrawn, or the pack behind it is gone.",
     goToDashboard: "Go to dashboard",
     invitedToStudy: "You’ve been invited to study",
     meta: {

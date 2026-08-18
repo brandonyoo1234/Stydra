@@ -80,6 +80,15 @@ const BLAMELESS: LoadFailureView = { title: "invite.errorTitle", retryable: true
 const LOAD_VIEWS = new Map<string, LoadFailureView>([
   ["invite.invalidLink", { title: "invite.invalidTitle", retryable: false }],
   ["invite.expiredLink", { title: "invite.expiredTitle", retryable: false }],
+  // The press's own terminal answer, and the only entry here a load never
+  // produces. It keeps the blameless heading — the invitation was real and
+  // something changed underneath the reader — and drops the retry, because
+  // `fatal` already said a second press would land in the same place. It used
+  // to answer `common.error`, which is the sentence for a 500, so the screen
+  // took the invitation away AND drew the retry button this module's own rule
+  // says is worse than none: the one control on the page, pointed at a link
+  // that had just stopped existing.
+  ["invite.revokedLink", { title: "invite.errorTitle", retryable: false }],
 ]);
 
 export function loadFailureView(key: string): LoadFailureView {
@@ -105,7 +114,13 @@ export function joinFailure(status: number): JoinFailure {
   // pack behind it was deleted, while this page was open. Terminal — but not
   // "invalid link", which blames the visitor for something that changed
   // underneath them.
-  if (status === 404) return { fatal: true, key: "common.error" };
+  //
+  // Its own sentence rather than `common.error`, because the sentence is what
+  // `loadFailureView` decides the retry from: `common.error` is the 500's
+  // sentence, so this answer inherited a retry button on an invitation that
+  // had just ceased to exist. `fatal` and `retryable` are one question, and
+  // this was the one key where they disagreed.
+  if (status === 404) return { fatal: true, key: "invite.revokedLink" };
 
   // Everything else — 500, 503, and any status this route grows later. The
   // invitation stays on screen and the button stays pressable.

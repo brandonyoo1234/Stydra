@@ -543,6 +543,7 @@ const de: Dictionary = {
     expiredTitle: "Einladung abgelaufen",
     invalidLink: "Dieser Einladungslink ist ungültig oder abgelaufen.",
     expiredLink: "Dieser Einladungslink ist abgelaufen.",
+    revokedLink: "Diese Einladung wurde zurückgezogen, oder das Lernpaket dahinter gibt es nicht mehr.",
     goToDashboard: "Zum Dashboard",
     invitedToStudy: "Du wurdest zum Lernen eingeladen",
     meta: {
