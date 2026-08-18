@@ -314,18 +314,32 @@ export default function SettingsPage() {
   async function runForgotPassword() {
     if (!email) return;
     setPasswordMsg(null);
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      // Not back here. This page's change-password form stays disabled until
-      // you type your current password, and then checks it with a sign-in —
-      // so a reset link that landed here dropped you at the same wall you were
-      // trying to get around. /reset-password asks only for the new one.
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    if (error) {
-      console.error("[settings] reset email failed:", error);
-      setPasswordMsg({ type: "error", key: authErrorKey(error) });
-    } else {
-      setPasswordMsg({ type: "success", key: "settings.resetEmailSent", vars: { email } });
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        // Not back here. This page's change-password form stays disabled until
+        // you type your current password, and then checks it with a sign-in —
+        // so a reset link that landed here dropped you at the same wall you were
+        // trying to get around. /reset-password asks only for the new one.
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) {
+        console.error("[settings] reset email failed:", error);
+        setPasswordMsg({ type: "error", key: authErrorKey(error) });
+      } else {
+        setPasswordMsg({ type: "success", key: "settings.resetEmailSent", vars: { email } });
+      }
+    } catch (e) {
+      // Supabase hands most failures back in that `error`; a connection that
+      // never opened throws instead, and this was the one action on the page
+      // with nothing under it to catch that. The link is a plain bit of text
+      // with no pending state and no disabled state, so a throw left the screen
+      // exactly as it was before the press — indistinguishable from not having
+      // pressed it. Somebody who cannot get into their account then waits for
+      // an email that was never requested. Same sentence as the two forms above
+      // it, for the same reason: the difference between a refusal that came
+      // back and one that was thrown is ours, not theirs.
+      console.error("[settings] reset email failed:", e);
+      setPasswordMsg({ type: "error", key: thrownMessageKey(e) });
     }
   }
 
