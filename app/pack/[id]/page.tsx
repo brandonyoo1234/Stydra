@@ -31,7 +31,7 @@ import { newShareId, writeShareId } from "@/lib/share-link";
 import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export";
 import { inviteExpiryLine, readInvite, replaceInvite, revokeInvites } from "@/lib/pack-invite";
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
-import { membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
+import { membersBadge, membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
 import { NOTHING_RATED, deckProgress, deckTally, rateInDeck, type RatedCards } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
@@ -1740,7 +1740,13 @@ function PackScreen({ id }: { id: string }) {
   };
 
   const roster = membersPanel(members, membersFailed);
-  const joined = roster.state === "loading" ? 0 : roster.members.length;
+  // And what may be said about how many of them there are, which is a different
+  // question from what the panel draws: `roster.members` is `[]` for a read that
+  // never landed, so counting it answers "nobody has joined" to "we couldn't
+  // check". There used to be a `joined` here doing exactly that, and the toolbar
+  // button — the only part of this the owner sees without opening anything —
+  // was drawn from it. See `membersBadge` in lib/pack-members.ts.
+  const badge = membersBadge(members);
   const daysLeft = examDate ? getDaysUntilExam(examDate) : null;
   const isUrgent = examUrgency(daysLeft) === "soon";
   // Worked out here rather than held in a state, so it is a reading of the
@@ -1936,7 +1942,13 @@ function PackScreen({ id }: { id: string }) {
                           className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.edit")}</button>
                         {/* Once anyone joins, the label is a bare number beside a
-                            silhouette — "3", with nothing saying three of what. */}
+                            silhouette — "3", with nothing saying three of what.
+                            Three answers, not two: "Invite" is the pitch for a
+                            pack the server has told us is empty, and a roster
+                            nobody has read is not that. It gets the dash this
+                            app writes for every other number it doesn't have,
+                            and the accessible name says which of the two the
+                            dash means. */}
                         <button onClick={() => {
                           // An armed Remove that goes off screen is not an
                           // intention any more, and it would be waiting, red,
@@ -1944,9 +1956,11 @@ function PackScreen({ id }: { id: string }) {
                           setConfirmRemove(null);
                           setShowInvite((v) => !v);
                         }}
-                          aria-label={joined > 0
-                            ? t("pack.membersStudying", { count: joined })
-                            : t("pack.inviteCollaborators")}
+                          aria-label={badge.kind === "count"
+                            ? t("pack.membersStudying", { count: badge.count })
+                            : badge.kind === "none"
+                              ? t("pack.inviteCollaborators")
+                              : t("pack.membersUnavailable")}
                           // This one needs it most: the label above says the
                           // same thing open or shut, and the panel it opens is
                           // drawn hundreds of lines further down the page, so
@@ -1954,7 +1968,9 @@ function PackScreen({ id }: { id: string }) {
                           aria-expanded={showInvite}
                           className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                          <span aria-hidden>👥</span> {joined > 0 ? joined : t("pack.invite")}
+                          <span aria-hidden>👥</span> {badge.kind === "count"
+                            ? badge.count
+                            : badge.kind === "none" ? t("pack.invite") : "—"}
                         </button>
                         {shareUrl ? (
                           <button onClick={() => void copyLink()}
@@ -2063,17 +2079,17 @@ function PackScreen({ id }: { id: string }) {
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>
                       {roster.state === "loading"
                         ? t("common.loading")
-                        : joined > 0
-                          ? t("pack.membersStudying", { count: joined })
+                        : badge.kind === "count"
+                          ? t("pack.membersStudying", { count: badge.count })
                           : roster.state === "list"
                             ? t("pack.inviteBlurb")
                             : t("pack.membersUnavailable")}
                     </p>
                   </div>
-                  {joined > 0 && (
+                  {badge.kind === "count" && (
                     <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      <span aria-hidden>👥</span> {t("pack.joinedCount", { count: joined })}
+                      <span aria-hidden>👥</span> {t("pack.joinedCount", { count: badge.count })}
                     </div>
                   )}
                 </div>
@@ -2085,7 +2101,7 @@ function PackScreen({ id }: { id: string }) {
                     names to be out of date. */}
                 {roster.state === "stale" && (
                   <div className="flex items-center justify-between gap-2">
-                    {joined > 0 && (
+                    {badge.kind === "count" && (
                       <p className="text-xs" style={{ color: S.muted }}>{t("pack.membersUnavailable")}</p>
                     )}
                     <button onClick={() => void retryMembers()} disabled={membersLoading}
