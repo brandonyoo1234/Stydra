@@ -27,9 +27,24 @@ export default function OfflinePage() {
         We couldn&rsquo;t reach Stydra. Check your connection and try again. Work that finished
         saving is still on the server.
       </p>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- hard reload is intended: the SW served this because navigation failed. */}
+      {/* One cached body answers every failed navigation, so any path written
+          into it names the wrong page for all but one of them. The worker
+          answers the request it could not fetch with this document rather than
+          redirecting to /offline, which means the address in the bar is still
+          the page the student asked for — /pack/42, /review, whatever it was —
+          and that address is the only place it still exists. An empty href is
+          resolved by the browser at click time against that address, so this
+          re-requests the page that failed, query string and all.
+
+          It used to be `/`. That is not a retry of anything the student asked
+          for: on a network that is still down it re-serves this same page under
+          a new address, so the button offering to go back to their pack was the
+          thing that threw the pack's address away.
+
+          Not `#` either: a fragment is a scroll, and a control that says "try
+          again" has to issue a request. */}
       <a
-        href="/"
+        href=""
         className="btn-glow rounded-full px-6 py-3 text-sm mt-8"
         style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
       >
