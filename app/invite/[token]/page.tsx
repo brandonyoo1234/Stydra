@@ -14,6 +14,7 @@ import { backToAppHref } from "@/lib/protected-routes";
 import { signInHref } from "@/lib/safe-path";
 import { loadFailure, loadFailureView, routeJoinFailure } from "@/lib/invite-join";
 import { type Standing } from "@/lib/invite-standing";
+import { packName } from "@/lib/pack-name";
 
 /**
  * What /api/invite/[token] answers with.
@@ -273,7 +274,7 @@ function InviteScreen({ token }: { token: string }) {
             <div className="text-5xl mb-5" aria-hidden>📚</div>
             <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>{t("invite.invitedToStudy")}</p>
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
-              {invite.title}
+              {packName(invite.title, t("upload.untitledPack"))}
             </h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
               {t("invite.meta", { count: invite.cardCount })}

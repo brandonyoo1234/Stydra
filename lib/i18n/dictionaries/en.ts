@@ -1017,6 +1017,7 @@ const en = {
     wallFeature: "Deep Dives",
     wallDesc: "Get expert-level AI articles on any topic you've studied. Available on Pro and Max plans.",
     title: "Deep dive",
+    fallbackTitle: "Deep dive: {title}",
     notSaved: "This deep dive couldn’t be saved to your library. You can read it now, but it won’t be here after a reload.",
     subtitle: "Go beyond the basics. Pick a subject and get a simple, expert-level explanation.",
     noSubjects: "No subjects yet — create a pack first.",

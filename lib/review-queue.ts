@@ -93,6 +93,88 @@ function shuffle<T>(items: T[], random: () => number): T[] {
   return items;
 }
 
+/** The columns a duplicate is decided on. Both optional: each screen selects
+ *  the ones its own question needs, and none of them selects all four. */
+type ProgressColumns = { review_count?: number | null; next_review?: string | null };
+
+/**
+ * `order by <col> asc`, as a comparison and never a subtraction — two absent
+ * values subtracted are NaN, and NaN sorts nothing. `nullsLast` is the SQL
+ * clause of the same name: the migration below puts an absent date at the end
+ * and an absent count at the front, and those are opposite ends on purpose.
+ */
+function ascending(
+  a: string | number | undefined,
+  b: string | number | undefined,
+  nullsLast: boolean
+): number {
+  const absent = nullsLast ? 1 : -1;
+  if (a === undefined) return b === undefined ? 0 : absent;
+  if (b === undefined) return -absent;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The day a row brings the card back on, or nothing when it has none we can read. */
+function dueDay(row: ProgressColumns): string | undefined {
+  const day = dayKey(row.next_review);
+  return day === "" ? undefined : day;
+}
+
+/** The progress a row claims, or nothing when it claims none. */
+function claimedProgress(row: ProgressColumns): number | undefined {
+  return typeof row.review_count === "number" && Number.isFinite(row.review_count)
+    ? row.review_count
+    : undefined;
+}
+
+/**
+ * Which of two rows for the same card is the one to answer with. Negative: `a`.
+ *
+ * This is db/one-row-per-key.sql's own order, ported: `next_review asc nulls
+ * last, review_count asc nulls first`. Keep the row that brings the card back
+ * soonest, and among equal dates the one claiming the least progress. The
+ * migration says why, and its reason is about the student rather than about
+ * rows: showing a card a few days early costs a few seconds, showing it late is
+ * the thing spaced repetition exists to prevent, so the error is taken in the
+ * recoverable direction. Answering with any other row also means every screen
+ * is quoting a row the database is about to delete, and the counts jump on the
+ * day somebody runs the file.
+ *
+ * The migration's last resort is `ctid`, the row's physical position, and that
+ * is the one part this side must not copy. `ctid` is in no select list, it is
+ * not stable — an UPDATE writes the new tuple at the end of the heap — and
+ * "whichever came back first" is not a fact about the card. The rows' own
+ * contents stand in for it, so the answer is the same however they arrive.
+ */
+export function compareProgressRows<T extends ProgressColumns>(a: T, b: T): number {
+  const bySoonest = ascending(dueDay(a), dueDay(b), true);
+  if (bySoonest !== 0) return bySoonest;
+  const byLeastProgress = ascending(claimedProgress(a), claimedProgress(b), false);
+  if (byLeastProgress !== 0) return byLeastProgress;
+  return ascending(JSON.stringify(a), JSON.stringify(b), true);
+}
+
+/**
+ * The one row that answers for a card, out of rows that may hold several.
+ *
+ * The pack screen holds one pack's rows and asks this three times: for the
+ * rating printed under a card, for the history a filtered study session
+ * carries, and for the `review_count` the next interval is graded from. All
+ * three used to take `.find`, which is the first row of a read that has no
+ * ORDER BY on it.
+ */
+export function progressForCard<T extends ProgressColumns & { card_index: number }>(
+  rows: readonly T[],
+  cardIndex: number
+): T | undefined {
+  let best: T | undefined;
+  for (const row of rows) {
+    if (row.card_index !== cardIndex) continue;
+    if (!best || compareProgressRows(row, best) < 0) best = row;
+  }
+  return best;
+}
+
 /**
  * `card_progress` rows with at most one per card.
  *
@@ -106,20 +188,38 @@ function shuffle<T>(items: T[], random: () => number): T[] {
  * copy of one card: the same question twice in a session, a badge reading "4
  * due" over three cards.
  *
- * The first row wins, and which one that is barely matters — `saveCardRating`
- * updates by (user, pack, card), so an UPDATE matches every copy and the copies
- * agree again from the next rating on. Before then they differ by one interval.
+ * Which copy wins is `compareProgressRows` — the order the migration collapses
+ * them in — and not the order they arrived in. Arrival order is not a fact
+ * about the card and it is not even one order: the pack screen reads this table
+ * with no ORDER BY at all, so its rows come back however the heap holds them
+ * and an UPDATE moves a row to the end of it, while the five paged reads order
+ * by `id` and so answer with the copy written first, which is the stale one.
+ * A card whose copies disagreed therefore carried a different `review_count`
+ * into the scheduler on each load — and that count is what the next interval is
+ * graded from — while the pack screen printed the rating off one copy and
+ * counted the same card off another.
+ *
+ * `saveCardRating` updates by (user, pack, card), so an UPDATE matches every
+ * copy and they agree again from the next rating on. That is not a reason for
+ * the choice to be arbitrary in the meantime: the copies only converge if the
+ * card comes back up to be rated, and it is this answer that decides how soon.
  *
  * Filter before de-duplicating, never after: "is this card due" is a question
  * about the card, and dropping a copy first can drop the copy that answered yes.
+ * Under the order above the two agree — the soonest date is the one that
+ * answers yes if any does — but the rule stands for the callers that narrow on
+ * something else.
  */
-export function oneRowPerCard<T extends { pack_id: number; card_index: number }>(
+export function oneRowPerCard<T extends { pack_id: number; card_index: number } & ProgressColumns>(
   rows: readonly T[]
 ): T[] {
   const byCard = new Map<string, T>();
   for (const row of rows) {
     const key = `${row.pack_id}:${row.card_index}`;
-    if (!byCard.has(key)) byCard.set(key, row);
+    const held = byCard.get(key);
+    // set() on a key the map already holds keeps its position, so the list
+    // still comes back in the order the cards were first seen in.
+    if (!held || compareProgressRows(row, held) < 0) byCard.set(key, row);
   }
   return [...byCard.values()];
 }
