@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { readSharedPack } from "@/lib/shared-pack";
 import { canonicalUrl } from "@/lib/public-pages";
+import { packName } from "@/lib/pack-name";
 import SharePackView from "./SharePackView";
 
 /**
@@ -59,9 +60,12 @@ export async function generateMetadata({
   // one — someone pasted this into a group chat, and "make your own" is a better
   // thing for their classmates to see than the generic homepage pitch.
   //
-  // A pack whose title didn't survive coercion is treated the same way: naming
-  // a preview after an empty string is worse than admitting the link is dead.
-  if (result.status === "missing" || !result.pack.title) {
+  // Only a link that is actually dead. This branch used to take
+  // `|| !result.pack.title` as well, which announced a pack was unavailable
+  // because it had no name — about a row that had just been read, with its
+  // cards in hand, whose page the same link opens straight into. Whether a pack
+  // has a title is not evidence about whether it exists. See lib/pack-name.ts.
+  if (result.status === "missing") {
     const gone = "This study pack isn't available";
     const pitch = "The link may have expired. Make your own study pack on Stydra — free, no card.";
     return {
@@ -77,7 +81,10 @@ export async function generateMetadata({
     };
   }
 
-  const { title: name, cardCount: count } = result.pack;
+  // Never the raw column: a title is model output and may be empty, and this
+  // preview is the one screen with no person in front of it to notice.
+  const name = packName(result.pack.title);
+  const count = result.pack.cardCount;
   const title = `${name} — ${count} flashcard${count === 1 ? "" : "s"}`;
   const description = `Study "${name}" free on Stydra: flashcards, quiz and spaced repetition. Turn your own notes, PDFs or lectures into a study pack in seconds.`;
 
