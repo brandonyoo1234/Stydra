@@ -15,7 +15,12 @@ import { bcp47, DEFAULT_LOCALE, type Locale } from "./config";
 // Intl formatters are expensive to construct and immutable once built, so they
 // are worth keeping. The heatmap alone asks for one per month label on every
 // render; the study screen prints numbers inside a list.
-type Formatter = Intl.DateTimeFormat | Intl.NumberFormat | Intl.PluralRules | Intl.ListFormat;
+type Formatter =
+  | Intl.DateTimeFormat
+  | Intl.NumberFormat
+  | Intl.PluralRules
+  | Intl.ListFormat
+  | Intl.Segmenter;
 
 const cache = new Map<string, Formatter>();
 
@@ -182,6 +187,37 @@ export function formatList(
     // A comma list reads in every language we ship. It loses the conjunction,
     // which is a worse sentence and still a sentence.
     () => items.join(", "),
+  );
+}
+
+/**
+ * The characters a reader sees, which is not the same list as the code units a
+ * string is stored as.
+ *
+ * `"කො"` is two code units and one letter; `"📚"` is two code units and one
+ * picture; `"👩‍🔬"` is five and one. Every place in the app that cuts a string
+ * to fit somewhere is deciding where a reader's characters end, and `slice` is
+ * an answer to a different question — it will happily hand back the first half
+ * of an emoji or a Sinhala vowel sign with nothing to sit on. See
+ * lib/display-width.ts for what is measured with these.
+ *
+ * Here because this is the file that speaks Intl: one cache, one fallback, one
+ * place to be wrong. The locale is deliberately not a parameter — grapheme
+ * boundaries are a property of the text, not of the reader, and asking per
+ * locale would mean ten segmenters answering the same question.
+ *
+ * The fallback walks code points, which is half the guarantee: it cannot split
+ * a surrogate pair even though it can split a cluster. `Intl.Segmenter` has
+ * been in every runtime this app builds for since Node 16, so it is not
+ * expected to run — but half beats what `slice` gives, which is neither.
+ */
+export function graphemes(text: string): readonly string[] {
+  return safely(
+    () => {
+      const seg = get("g", () => new Intl.Segmenter(undefined, { granularity: "grapheme" }));
+      return Array.from(seg.segment(text), (s) => s.segment);
+    },
+    () => Array.from(text),
   );
 }
 
