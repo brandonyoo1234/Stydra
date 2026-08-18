@@ -13,6 +13,7 @@ import { useLeaveSignal } from "@/lib/leave-signal";
 import { backToAppHref } from "@/lib/protected-routes";
 import { signInHref } from "@/lib/safe-path";
 import { loadFailure, loadFailureView, routeJoinFailure } from "@/lib/invite-join";
+import { type Standing } from "@/lib/invite-standing";
 
 /**
  * What /api/invite/[token] answers with.
@@ -28,8 +29,14 @@ type InviteInfo = {
   packId: number;
   title: string;
   cardCount: number;
-  isOwner: boolean;
-  alreadyMember: boolean;
+  /**
+   * Where this reader already stands with the pack — and "we couldn't find
+   * out" is one of the four answers. The two panels below claim the reader has
+   * the pack already, so each is drawn only for the value that says so; any
+   * other answer, including a body this page can't read, falls through to the
+   * button, which claims nothing. See lib/invite-standing.ts.
+   */
+  standing: Standing;
 };
 
 /**
@@ -284,14 +291,14 @@ function InviteScreen({ token }: { token: string }) {
               ))}
             </div>
 
-            {invite.isOwner ? (
+            {invite.standing === "owner" ? (
               <div className="mt-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.ownPack")}</p>
                 <Link href={`/pack/${invite.packId}`} className="relative tap mt-2 inline-flex text-sm underline" style={{ color: S.accent }}>
                   {t("invite.openPack")}
                 </Link>
               </div>
-            ) : invite.alreadyMember ? (
+            ) : invite.standing === "member" ? (
               <div className="mt-6 space-y-3">
                 <div className="rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                   <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.alreadyAccess")}</p>
@@ -304,10 +311,23 @@ function InviteScreen({ token }: { token: string }) {
               </div>
             ) : (
               <div className="mt-6 space-y-3">
+                {/* "Join pack" is a claim that the reader is not in this pack,
+                    and it may only be made when the route actually found that
+                    out. When it didn't, the label is the one that is true
+                    whichever of the three worlds this is: pressing it POSTs the
+                    token, which joins an outsider, no-ops for the owner and
+                    lands on the unique violation the route already reads as
+                    success for a member — and then opens the pack either way. */}
                 <button onClick={joinPack} disabled={joining}
                   className="w-full rounded-full py-3.5 text-base font-semibold transition disabled:opacity-60"
                   style={{ background: S.primary, color: S.primaryDark }}>
-                  {joining ? t("invite.joining") : signedIn ? t("invite.joinPack") : t("invite.signInToJoin")}
+                  {joining
+                    ? t("invite.joining")
+                    : !signedIn
+                      ? t("invite.signInToJoin")
+                      : invite.standing === "outsider"
+                        ? t("invite.joinPack")
+                        : t("invite.openPack")}
                 </button>
                 {joinErrorKey && (
                   // role="alert" — nothing here moves focus and the button

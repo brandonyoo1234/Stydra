@@ -128,11 +128,23 @@ export const SITE_NAME = "Stydra";
  * that have to be kept equal, and `siteName` and `type` cannot be forgotten
  * because no caller writes them.
  *
- * Images are deliberately not set. `opengraph-image.tsx` is a file convention
- * that Next merges in only when the metadata object does not name
- * `openGraph.images` itself, so naming them here would replace each page's own
- * generated card with whatever this function chose. Six routes have their own
- * (see lib/og-copy.ts); the two legal pages fall back to the root layout's.
+ * The image is the third thing that block replaces, and it is the one that
+ * cannot be inherited *or* forgotten. `opengraph-image.tsx` is a file
+ * convention, and Next fills `openGraph.images` from it only when the page's
+ * own metadata object has no `images` key —
+ *
+ *     if (openGraph && !source?.openGraph?.hasOwnProperty('images')) …
+ *
+ * (`mergeStaticMetadata`, and the same line again for `twitter`). It is
+ * `hasOwnProperty`, so even `images: undefined` suppresses the generated card.
+ * So the two facts pull opposite ways: a page whose segment generates a card
+ * must name no images at all, and a page whose segment generates none must name
+ * the site's, because the root layout's `images` went the way of its `url` the
+ * moment the page declared an `openGraph` of its own.
+ *
+ * Which is why the caller does not choose. `GENERATED_CARDS` below says which
+ * routes draw their own, and tests/share-card.test.ts holds that list to the
+ * `opengraph-image.tsx` files actually on disk.
  */
 export type PageShare = {
   /** Route path, spelled exactly as `PUBLIC_PAGES` spells it. */
@@ -144,6 +156,45 @@ export type PageShare = {
   /** `twitter:description`, where the shorter one differs. */
   tweet?: string;
 };
+
+/**
+ * The homepage's generated card — the preview shown by a page that draws none
+ * of its own. Relative; Next resolves it against `metadataBase`.
+ *
+ * Every field is stated. `twitter:card: summary_large_image` with no image
+ * behind it renders as an empty box the width of the message, which is worse
+ * than the small card the absent declaration would have given.
+ */
+export const SITE_CARD = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: "Stydra — Stop re-reading. Start remembering.",
+} as const;
+
+/**
+ * The routes whose segment holds an `opengraph-image.tsx`, and so draw a card
+ * of their own for Next to merge in.
+ *
+ * A page here must leave `images` unset; a page not here must set it. Getting
+ * that backwards is silent both ways — name images on `/try` and its own card
+ * is replaced by the generic one, omit them on `/terms` and the link previews
+ * as a blank rectangle — so neither is left to a caller, and the list is
+ * checked against the files on disk rather than trusted.
+ */
+const GENERATED_CARDS: readonly string[] = [
+  "/",
+  "/try",
+  "/free-flashcard-maker",
+  "/pdf-to-flashcards",
+  "/youtube-to-notes",
+  "/vs/turbolearn",
+];
+
+/** Whether the segment rendering `path` draws its own preview card. */
+export function drawsOwnCard(path: string): boolean {
+  return GENERATED_CARDS.includes(path.replace(/\/+$/, "") || "/");
+}
 
 /**
  * The `alternates` / `openGraph` / `twitter` triple for one public page.
@@ -161,13 +212,19 @@ export function shareMeta(share: PageShare): {
     url: string;
     title: string;
     description: string;
+    images?: [typeof SITE_CARD];
   };
   twitter: {
     card: "summary_large_image";
     title: string;
     description: string;
+    images?: [typeof SITE_CARD];
   };
 } {
+  // Present or absent, never present-and-undefined: Next tests the key with
+  // `hasOwnProperty`, so `images: undefined` reads as "this page states its own
+  // images" and suppresses the card the segment generated.
+  const card = drawsOwnCard(share.path) ? {} : { images: [SITE_CARD] as [typeof SITE_CARD] };
   return {
     alternates: { canonical: share.path },
     openGraph: {
@@ -176,11 +233,95 @@ export function shareMeta(share: PageShare): {
       url: canonicalUrl(share.path),
       title: share.title,
       description: share.description,
+      ...card,
     },
     twitter: {
       card: "summary_large_image",
       title: share.title,
       description: share.tweet ?? share.description,
+      ...card,
+    },
+  };
+}
+
+/**
+ * The head and the card of a route whose entire content is a report that
+ * something is missing or unreachable.
+ *
+ * Every other screen in this app states its own `title` and `description` —
+ * twenty-four layouts exist for no other reason, and app/dashboard/layout.tsx
+ * writes down why: without one *every* screen shares the root title, and a
+ * reader with several Stydra tabs open cannot tell them apart. The two screens
+ * that say "there is nothing here" were the ones that never got the treatment.
+ *
+ * So the 404 shipped the homepage's `<title>`, byte for byte — "Stydra — Stop
+ * re-reading. Start remembering." — on the one page whose whole job is to tell
+ * a reader they are not where they meant to be. `app/not-found.tsx` exported no
+ * metadata at all (a client component cannot), so the root layout's defaults
+ * reached it whole: the homepage's title, the homepage's description, the
+ * homepage's `og:title`, and, through `mergeStaticMetadata`, the homepage's
+ * generated card. `/offline` had a title of its own and nothing else, so it
+ * kept the other four.
+ *
+ * The card is the half that leaves the app. A dead link pasted back into the
+ * group chat it came from — a share URL copied short, an address typed by hand,
+ * a route that has since moved — unfurled as a full-bleed
+ * `summary_large_image` promising flashcards in seconds. The preview asserted
+ * the link worked, in the one place where a reader could still have been warned
+ * before clicking it.
+ *
+ * Hence: the words the page is about, in the head and on the card alike, and
+ * **no image**. `images: []` rather than an omitted key, because
+ * `mergeStaticMetadata` tests `hasOwnProperty` — an absent key is how the root
+ * segment's `opengraph-image.tsx` got onto these two pages in the first place.
+ * And `summary` rather than `summary_large_image`, because a large card with no
+ * image behind it is an empty rectangle the width of the message; a failure
+ * has no picture, so it should not claim the space for one. See
+ * tests/share-card.test.ts for the other half of that rule.
+ *
+ * No `url`, deliberately, and unlike `shareMeta`. These pages render at
+ * whatever address failed, not at an address of their own — `/offline` answers
+ * every navigation the service worker could not, and a 404 is by definition at
+ * a URL that is not a page. There is no one address either of them *is*, so
+ * neither claims one.
+ *
+ * `robots` is not set here. Next already emits `noindex` on the not-found page
+ * itself, and `/offline` states its own in its page so that the text-reading
+ * guard in tests/crawl-contract.test.ts can find it where it finds every other
+ * one.
+ */
+export function failureMeta(page: { title: string; description: string }): {
+  title: string;
+  description: string;
+  openGraph: {
+    type: "website";
+    siteName: string;
+    title: string;
+    description: string;
+    images: [];
+  };
+  twitter: {
+    card: "summary";
+    title: string;
+    description: string;
+    images: [];
+  };
+} {
+  return {
+    title: page.title,
+    description: page.description,
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      title: page.title,
+      description: page.description,
+      images: [],
+    },
+    twitter: {
+      card: "summary",
+      title: page.title,
+      description: page.description,
+      images: [],
     },
   };
 }

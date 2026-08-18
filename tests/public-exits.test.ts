@@ -62,7 +62,7 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
   // a signed-*in* one had a username yet. It hadn't. The link is a button
   // through `land` now, so there is nothing here to excuse — which is why an
   // exemption is a sentence about one branch and not a licence for the file.
-  "app/not-found.tsx": {
+  "app/not-found-view.tsx": {
     hrefs: ["/dashboard"],
     why: "'My packs' beside a 'Back to home' that works for anyone — a destination, and /auth?redirect= carries it",
   },
@@ -230,5 +230,5 @@ test("the way home is one string, not one per page", () => {
   // copies of a string stop agreeing.
   const en = src("lib/i18n/dictionaries/en.ts");
   assert.equal(en.match(/^\s+backHome:/gm)?.length, 1, "backHome exists in more than one namespace");
-  assert.match(src("app/not-found.tsx"), /t\("common\.backHome"\)/, "the 404 kept its own copy");
+  assert.match(src("app/not-found-view.tsx"), /t\("common\.backHome"\)/, "the 404 kept its own copy");
 });

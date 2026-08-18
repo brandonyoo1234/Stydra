@@ -32,6 +32,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { type Flashcard } from "@/lib/pack-shape";
 import { readPackCards, type PackRead } from "@/lib/pack-content";
 import { readOwnedAndShared } from "@/lib/study-packs";
+import { subjectMenu } from "@/lib/subject-menu";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 import PlanUnknown from "@/components/PlanUnknown";
 
@@ -253,7 +254,9 @@ function VoiceTutorInner() {
   const [packsFailed, setPacksFailed] = useState(false);
   // Whether the read is over — which `packs.length` cannot say, because an
   // account with nothing in it and a read still in flight are both `[]`. The
-  // lecture below has to tell those apart to know when to stop waiting.
+  // lecture below has to tell those apart to know when to stop waiting, and so
+  // does the subject menu: see lib/subject-menu.ts for what it used to say to a
+  // student whose forty packs were still on their way.
   const [packsLoaded, setPacksLoaded] = useState(false);
   const [selectedPackId, setSelectedPackId] = useState<number | null>(urlPackId);
   // Null until the read answers. It used to start at "free", so every Pro
@@ -424,12 +427,25 @@ function VoiceTutorInner() {
       console.error("[voice-tutor] session lookup failed:", e);
       if (!alive) return;
       setPlanFailed(true);
+      // And the packs, which is the half of this that survives. `planFailed`
+      // only reaches a screen while `plan` is still null; a throw in the packs
+      // read below the plan lands on the tutor itself, where the read is over
+      // and nothing had said so — so the subject menu sat on "No packs yet" for
+      // the rest of the visit and a `mode=lecture` arrival waited under
+      // "Starting lecture…" for a read that had already stopped.
+      setPacksFailed(true);
+      setPacksLoaded(true);
     });
     return () => { alive = false; };
   }, [router, planKey]);
 
   // The transcript is the conversation minus the turns the student didn't make.
   const shownMessages = messages.filter((m) => !m.hidden);
+
+  // What the subject menu may say, which is a different question from what is
+  // in `packs`: an empty array is the first thing this screen has and the last
+  // thing it should draw a sentence from. See lib/subject-menu.ts.
+  const menu = subjectMenu(packs, packsLoaded, packsFailed);
 
   const selectedPack = packs.find((p) => p.id === selectedPackId) ?? null;
   // `selectedPack` is derived, so it gets a fresh identity on every render.
@@ -1136,7 +1152,11 @@ Cover these, in order: ${topics}`;
                   }}>
                   <span aria-hidden>💬</span> {t("voiceTutor.generalNoPack")}
                 </button>
-                {packs.map((p) => (
+                {/* The rows a read actually handed over. Drawn under a failure
+                    as well as under a clean list: a pack the student can see is
+                    worth more than a tidy error, and hiding one here is how the
+                    tutor ends up answering from general knowledge. */}
+                {(menu.state === "list" || menu.state === "failed") && menu.packs.map((p) => (
                   <button
                     key={p.id}
                     role="option"
@@ -1152,10 +1172,18 @@ Cover these, in order: ${topics}`;
                     <span className="truncate">{p.title}</span>
                   </button>
                 ))}
-                {packs.length === 0 && (
-                  <p className="px-4 py-3 text-xs"
-                    style={{ color: packsFailed ? "#F87171" : S.muted, borderTop: `1px solid ${S.border}` }}>
-                    {packsFailed ? t("common.loadFailed") : t("voiceTutor.noPacksYet")}
+                {/* And the sentence, which is three sentences. "No packs yet"
+                    is only one of them and it is the only one that is a claim
+                    about the student's library — so it is drawn on the one
+                    state that has been told. `aria-live`, because the menu can
+                    be open across the moment the read lands and the row that
+                    replaces this one is not announced by anything else. */}
+                {menu.state !== "list" && (
+                  <p className="px-4 py-3 text-xs" aria-live="polite"
+                    style={{ color: menu.state === "failed" ? "#F87171" : S.muted, borderTop: `1px solid ${S.border}` }}>
+                    {menu.state === "loading" ? t("common.loading")
+                      : menu.state === "failed" ? t("common.loadFailed")
+                      : t("voiceTutor.noPacksYet")}
                   </p>
                 )}
               </div>
