@@ -336,18 +336,21 @@ test("a token the auth server refused is still a sign-in", async () => {
 });
 
 test("the invitation still renders when we can't say who is reading it", async () => {
-  // The opposite call from POST's, on purpose. Both flags here only choose
-  // which button the invitation shows, and lib/invite-join.ts turns a 5xx on
-  // the load into the whole screen becoming an error message — so answering
+  // The opposite call from POST's, on purpose: lib/invite-join.ts turns a 5xx
+  // on the load into the whole screen becoming an error message, so answering
   // 503 would take away the invitation over a blip that costs the reader
   // nothing. Not knowing matters at the press, and the press is what refuses.
+  //
+  // But the invitation goes out saying it doesn't know. This used to report
+  // `isOwner: false, alreadyMember: false`, which is the same shape of answer
+  // POST refuses to give one function down — see
+  // tests/invite-standing-is-known.test.ts.
   authAnswer = "unreachable";
   const r = await invite("GET", TOKEN);
   assert.equal(r.status, 200);
   assert.equal(r.body.title, "Cell biology");
   assert.equal(r.body.cardCount, 24);
-  assert.equal(r.body.isOwner, false);
-  assert.equal(r.body.alreadyMember, false);
+  assert.equal(r.body.standing, "unknown");
 });
 
 test("the invite route reads the count, and never the cards", async () => {
