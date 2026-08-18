@@ -141,3 +141,52 @@ export function overUploadLimit(files: File[], locale: Locale): OverUploadLimit 
     limit: formatMb(locale, MAX_UPLOAD_BYTES, "down"),
   };
 }
+
+/**
+ * The bytes a base64 payload decodes to.
+ *
+ * Exact, because it is compared against a cap. Base64 writes three bytes as
+ * four characters and pads the last group with `=`, so the character count is
+ * 4/3 of the size *rounded up to the next group* — and the two `=` on a payload
+ * whose length isn't a multiple of three stand for bytes that are not there.
+ * Scaling the character count by a constant is what this replaces: /api/solve
+ * compared `imageBase64.length` against `MAX_IMAGE_BYTES * 1.37`, which is the
+ * ratio the wrong way round with a rounding allowance folded into it, and it
+ * put the real ceiling 2.75% above the number the refusal quoted.
+ *
+ * Unpadded base64 decodes correctly too — `Math.floor` on a partial group
+ * counts exactly the whole bytes it carries — because nothing here gets to
+ * assume every encoder pads.
+ */
+export function base64Bytes(base64: string): number {
+  const len = base64.length;
+  if (len === 0) return 0;
+  let pad = 0;
+  if (base64.charCodeAt(len - 1) === 0x3d) pad++;
+  if (len > 1 && base64.charCodeAt(len - 2) === 0x3d) pad++;
+  return Math.floor((len * 3) / 4) - pad;
+}
+
+/** A photo's own bytes against MAX_IMAGE_BYTES, or null when it fits. */
+export type OverImageBudget = { size: number; limit: number };
+
+/**
+ * Whether the encoded photo we are holding is one the vision path will refuse.
+ *
+ * The other half of `overUploadLimit` for the one screen that doesn't send a
+ * file. /solve redraws the photo through a canvas before it uploads — it
+ * downscales to 1600px and re-encodes — so the picked file's size answers a
+ * question nobody is asking: a 6 MB phone photo becomes a 300 KB JPEG and goes
+ * through, and a 900 KB PNG screenshot of a page becomes a 5 MB PNG and does
+ * not. Measuring `file.size` there would refuse the first and pass the second,
+ * which is both halves of the same bug at once.
+ *
+ * So this measures what actually goes on the wire, and both ends ask it: the
+ * browser before it offers to send, and the route on a request that didn't come
+ * from the browser at all. One boundary, so a photo cannot be accepted by the
+ * screen and refused by the route.
+ */
+export function overImageBudget(base64: string): OverImageBudget | null {
+  const size = base64Bytes(base64);
+  return size > MAX_IMAGE_BYTES ? { size, limit: MAX_IMAGE_BYTES } : null;
+}
