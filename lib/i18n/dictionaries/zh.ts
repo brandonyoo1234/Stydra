@@ -824,6 +824,7 @@ const zh: Dictionary = {
     wallFeature: "深度阅读",
     wallDesc: "就你学过的任何主题获取专家级 AI 文章。Pro 和 Max 方案可用。",
     title: "深度阅读",
+    fallbackTitle: "深度阅读：{title}",
     notSaved: "无法将这篇深度解析保存到你的库。你现在可以阅读，但重新加载后就没有了。",
     subtitle: "超越基础。选择一个主题，获得简明的专家级讲解。",
     noSubjects: "还没有主题——先创建一个学习包。",

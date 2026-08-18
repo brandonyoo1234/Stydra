@@ -311,6 +311,80 @@ const PLAN_UNMETERED: Record<Plan, readonly string[]> = {
 };
 
 /**
+ * The free trial each plan is sold with, in days.
+ *
+ * Zero is "not sold on a trial", which is what free is: the free plan is not a
+ * trial and does not expire, and app/vs/turbolearn/page.tsx says so out loud.
+ *
+ * The trial is real in the code — lib/subscription.ts counts `on_trial` among
+ * the statuses entitled to the paid tier, so a student inside one has the plan
+ * they have not paid for yet. It was real on the pricing table too, where both
+ * paid tiers carry a "7-day free trial" badge and a button that says "Start
+ * free trial", in all ten languages. The one place it was not real was the
+ * contract those buttons send a buyer to: the Terms said subscriptions are
+ * "billed monthly on a recurring basis starting from the date of purchase" and
+ * had no word for a trial anywhere in them.
+ *
+ * So it lives here, with the prices and the quotas, and both screens read it.
+ * Outside the `PLAN_` prefix, like `FAIR_USE_HEADROOM` and for the same reason:
+ * that prefix means a per-plan allowance of something the app meters, and a
+ * trial is neither metered nor an allowance. tests/contract-limits.test.ts
+ * reads the prefix as a list of the tables section 5 has to state a row for.
+ */
+export const TRIAL_DAYS: Record<Plan, number> = {
+  free: 0,
+  pro: 7,
+  max: 7,
+};
+
+/**
+ * How long a plan's trial is, for a table that may not list it.
+ *
+ * Absent, negative, zero and infinite all come back 0 — "we do not sell this
+ * plan on a trial" — because the only safe direction to guess in is the one
+ * that makes the contract promise less than the checkout does. A trial the
+ * Terms invent is a free week we have to honour.
+ */
+export function trialDays(trials: Record<string, number>, plan: string): number {
+  const days = trials[plan];
+  return Number.isFinite(days) && days > 0 ? days : 0;
+}
+
+/** A plan's trial, said out loud, or "" when it is not sold with one. */
+export function stateTrial(trials: Record<string, number>, plan: string): string {
+  const days = trialDays(trials, plan);
+  return days > 0 ? `${days}-day free trial` : "";
+}
+
+/**
+ * When the first charge lands, derived from the trials above.
+ *
+ * Grouped by length rather than listed per plan, so two tiers sold the same
+ * week read as one sentence and two sold different weeks still each get their
+ * number. The closing clause covers both kinds of plan at once, which is what
+ * lets the sentence survive a table where only some plans have a trial.
+ */
+export function stateBilling(trials: Record<string, number>): string {
+  const sold = PLANS.filter((plan) => trialDays(trials, plan) > 0);
+  if (sold.length === 0) {
+    return "Subscriptions are billed monthly on a recurring basis, starting from the date of purchase.";
+  }
+  const lengths = [...new Set(sold.map((plan) => trialDays(trials, plan)))].sort((a, b) => a - b);
+  const clauses = lengths.map((days) => {
+    const plans = sold.filter((plan) => trialDays(trials, plan) === days);
+    return `${namePlans(plans)} ${plans.length === 1 ? "starts" : "start"} with a ${days}-day free trial`;
+  });
+  return (
+    `${clauses.join("; ")}. You are not charged during a trial, and cancelling before it ends ` +
+    "costs nothing. Subscriptions are then billed monthly on a recurring basis, starting at the " +
+    "end of the trial where there is one and from the date of purchase where there is not."
+  );
+}
+
+/** Rendered by app/terms/page.tsx. Derived, never typed. */
+export const BILLING_TERMS: string = stateBilling(TRIAL_DAYS);
+
+/**
  * Every plan, as the Terms have to state it. Rendered by app/terms/page.tsx,
  * derived here, and held to the tables above by tests/contract-limits.test.ts.
  */
@@ -319,11 +393,14 @@ export const PLAN_CONTRACT: readonly {
   name: string;
   price: string;
   features: string;
+  /** Empty when the plan is not sold on a trial. */
+  trial: string;
 }[] = PLANS.map((plan) => ({
   plan,
   name: PLAN_NAME[plan],
   price: PLAN_PRICE[plan],
   features: [...planLimits(plan), ...PLAN_UNMETERED[plan]].join(", "),
+  trial: stateTrial(TRIAL_DAYS, plan),
 }));
 
 /**
