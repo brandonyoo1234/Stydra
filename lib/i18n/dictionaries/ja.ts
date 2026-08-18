@@ -825,6 +825,7 @@ const ja: Dictionary = {
     wallFeature: "深掘り",
     wallDesc: "学んだあらゆるトピックについて、専門家レベルの AI 記事を入手。Pro と Max プランで利用可能。",
     title: "深掘り",
+    fallbackTitle: "深掘り：{title}",
     notSaved: "このディープダイブをライブラリに保存できませんでした。今は読めますが、再読み込み後は残りません。",
     subtitle: "基礎の先へ。トピックを選んで、わかりやすい専門家レベルの解説を受け取りましょう。",
     noSubjects: "まだ科目がありません——まずパックを作成してください。",
