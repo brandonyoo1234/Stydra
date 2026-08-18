@@ -9,7 +9,7 @@ import { LanguageProvider } from "./language-provider";
 import { preHydrationLanguageScript } from "@/lib/i18n/pre-hydration";
 import { preHydrationThemeScript } from "@/lib/theme-boot";
 import { preHydrationInstallScript } from "@/lib/install-boot";
-import { SITE_NAME, SITE_ORIGIN } from "@/lib/public-pages";
+import { SITE_CARD, SITE_NAME, SITE_ORIGIN } from "@/lib/public-pages";
 
 const geist = Geist({
   variable: "--font-geist-sans",
@@ -68,14 +68,6 @@ const notoDevanagari = Noto_Sans_Devanagari({
 // one subset each, a few hundred bytes of CSS, and Windows coverage for them
 // is not something to bet a reader's page on.
 
-/** The homepage's generated card, reused as the default preview image. */
-const SITE_CARD = {
-  url: "/opengraph-image",
-  width: 1200,
-  height: 630,
-  alt: "Stydra — Stop re-reading. Start remembering.",
-};
-
 export const metadata: Metadata = {
   // The origin the sitemap submits and every canonical resolves against,
   // from the one place it is written down. A domain change that missed this
@@ -101,12 +93,11 @@ export const metadata: Metadata = {
     title: "Stydra — Stop re-reading. Start remembering.",
     description:
       "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your material, and audio recaps.",
-    // Site-wide fallback card. `opengraph-image.tsx` is a per-segment
-    // convention and is not inherited by siblings, so every public page except
-    // the homepage was previewing as a bare line of text — the six that matter
-    // now have their own (see lib/og-card.tsx) and this covers /privacy,
-    // /terms and anything added later. A segment with its own file overrides
-    // this; that precedence was checked in the built HTML, not assumed.
+    // Site-wide fallback card, for the pages that write no `openGraph` of
+    // their own — /auth, and anything added later. It does NOT reach a page
+    // that writes one: this whole block is replaced, images included, which is
+    // why `shareMeta` states the card itself for the public pages whose
+    // segment generates none. See lib/public-pages.ts.
     images: [SITE_CARD],
   },
   twitter: {
