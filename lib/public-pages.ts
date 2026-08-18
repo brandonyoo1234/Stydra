@@ -243,3 +243,85 @@ export function shareMeta(share: PageShare): {
     },
   };
 }
+
+/**
+ * The head and the card of a route whose entire content is a report that
+ * something is missing or unreachable.
+ *
+ * Every other screen in this app states its own `title` and `description` —
+ * twenty-four layouts exist for no other reason, and app/dashboard/layout.tsx
+ * writes down why: without one *every* screen shares the root title, and a
+ * reader with several Stydra tabs open cannot tell them apart. The two screens
+ * that say "there is nothing here" were the ones that never got the treatment.
+ *
+ * So the 404 shipped the homepage's `<title>`, byte for byte — "Stydra — Stop
+ * re-reading. Start remembering." — on the one page whose whole job is to tell
+ * a reader they are not where they meant to be. `app/not-found.tsx` exported no
+ * metadata at all (a client component cannot), so the root layout's defaults
+ * reached it whole: the homepage's title, the homepage's description, the
+ * homepage's `og:title`, and, through `mergeStaticMetadata`, the homepage's
+ * generated card. `/offline` had a title of its own and nothing else, so it
+ * kept the other four.
+ *
+ * The card is the half that leaves the app. A dead link pasted back into the
+ * group chat it came from — a share URL copied short, an address typed by hand,
+ * a route that has since moved — unfurled as a full-bleed
+ * `summary_large_image` promising flashcards in seconds. The preview asserted
+ * the link worked, in the one place where a reader could still have been warned
+ * before clicking it.
+ *
+ * Hence: the words the page is about, in the head and on the card alike, and
+ * **no image**. `images: []` rather than an omitted key, because
+ * `mergeStaticMetadata` tests `hasOwnProperty` — an absent key is how the root
+ * segment's `opengraph-image.tsx` got onto these two pages in the first place.
+ * And `summary` rather than `summary_large_image`, because a large card with no
+ * image behind it is an empty rectangle the width of the message; a failure
+ * has no picture, so it should not claim the space for one. See
+ * tests/share-card.test.ts for the other half of that rule.
+ *
+ * No `url`, deliberately, and unlike `shareMeta`. These pages render at
+ * whatever address failed, not at an address of their own — `/offline` answers
+ * every navigation the service worker could not, and a 404 is by definition at
+ * a URL that is not a page. There is no one address either of them *is*, so
+ * neither claims one.
+ *
+ * `robots` is not set here. Next already emits `noindex` on the not-found page
+ * itself, and `/offline` states its own in its page so that the text-reading
+ * guard in tests/crawl-contract.test.ts can find it where it finds every other
+ * one.
+ */
+export function failureMeta(page: { title: string; description: string }): {
+  title: string;
+  description: string;
+  openGraph: {
+    type: "website";
+    siteName: string;
+    title: string;
+    description: string;
+    images: [];
+  };
+  twitter: {
+    card: "summary";
+    title: string;
+    description: string;
+    images: [];
+  };
+} {
+  return {
+    title: page.title,
+    description: page.description,
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      title: page.title,
+      description: page.description,
+      images: [],
+    },
+    twitter: {
+      card: "summary",
+      title: page.title,
+      description: page.description,
+      images: [],
+    },
+  };
+}

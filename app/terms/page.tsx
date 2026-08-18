@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { CopyEmail } from "@/components/CopyEmail";
-import { PLAN_CONTRACT } from "@/lib/plan";
+import { FAIR_USE_SCOPE, PLAN_CONTRACT } from "@/lib/plan";
 import { S } from "@/lib/theme-tokens";
 import { shareMeta } from "@/lib/public-pages";
 
@@ -103,7 +103,7 @@ export default function TermsPage() {
                 />
               ))}
             </div>
-            <p><strong style={{ color: S.text }}>Fair use:</strong> &ldquo;Unlimited&rdquo; plans are subject to reasonable fair-use limits that protect the Service from automated or abusive use. These limits are set well above normal study activity, and ordinary use will not reach them. If you do hit one, you will see a clear message and the limit resets at the start of the next month — contact us if you genuinely need more.</p>
+            <p><strong style={{ color: S.text }}>Fair use:</strong> Reasonable fair-use limits protect the Service from automated or abusive use. They apply to {FAIR_USE_SCOPE}, including any plan described above as unlimited, and they cover features beyond the allowances listed above. They are set well above normal study activity, and ordinary use will not reach them. If you do hit one, you will see a clear message and the limit resets at the start of the next month — contact us if you genuinely need more.</p>
             <p>Payments are processed securely by <strong style={{ color: S.accent }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>
             <p><strong style={{ color: S.text }}>Billing:</strong> Subscriptions are billed monthly on a recurring basis starting from the date of purchase.</p>
             <p><strong style={{ color: S.text }}>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period. You will continue to have access to paid features until the period ends.</p>
