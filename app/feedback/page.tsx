@@ -29,6 +29,34 @@ const MAX_MESSAGE = 5_000;
 /** PostgREST and Postgres for "that table isn't there". */
 const MISSING_TABLE = new Set(["PGRST205", "42P01"]);
 
+/**
+ * Which sentence a failed send has earned.
+ *
+ * `status` is the only thing on this page that can tell a dead connection from
+ * a server that answered, and it is 0 in exactly one case: nothing came back at
+ * all. supabase-js does not throw when the fetch never resolves — it returns an
+ * error with no status and no code — so the catch below is not that case, and
+ * for a long time nothing here was.
+ *
+ * Everything else is an answer: a 403 from a row policy, a 400 from a column,
+ * a 500 out of PostgREST, a captive portal's 200 of HTML. Every one of those is
+ * proof the request reached something and came back, which makes "check your
+ * connection" a claim about the reader's own network that the round trip has
+ * just disproved. They are on the app's one support channel, usually because
+ * something else is already broken; sending them off to restart a router that
+ * is demonstrably working is the worst answer available, and it is the one they
+ * got for every failure this form has.
+ *
+ * `code` is optional against its type on purpose. PostgrestError declares it a
+ * string, but a body that isn't PostgREST's JSON — the HTML error page, the
+ * empty 503 — arrives as a bare message with no code on it at all.
+ */
+function failureKey(status: number, code?: string): string {
+  if (MISSING_TABLE.has(code ?? "")) return "feedback.notSetUp";
+  if (status === 0) return "feedback.couldntSend";
+  return "errors.failed";
+}
+
 export default function FeedbackPage() {
   const { t, locale } = useI18n();
   const [type, setType] = useState<string>("idea");
@@ -90,7 +118,7 @@ export default function FeedbackPage() {
         setAuthChecked(true);
       }
 
-      const { error: insertError } = await supabase.from("feedback").insert({
+      const { error: insertError, status } = await supabase.from("feedback").insert({
         user_id: uid,
         email: contact || null,
         type,
@@ -98,23 +126,27 @@ export default function FeedbackPage() {
       });
 
       if (insertError) {
-        console.error("[feedback] insert failed:", insertError);
-        // On the code, not on the English text of the message: PostgREST's
-        // wording is not a stable interface, and the old regex went looking
-        // for the word "feedback" in it. Nothing else here shows the raw
+        console.error("[feedback] insert failed:", status, insertError);
+        // On the code and the status, not on the English text of the message:
+        // PostgREST's wording is not a stable interface, and the old regex went
+        // looking for the word "feedback" in it. Nothing else here shows the raw
         // error — it names our columns and policies, and it is English on a
         // page that ships in nine languages.
-        setError(MISSING_TABLE.has(insertError.code) ? t("feedback.notSetUp") : t("feedback.couldntSend"));
+        setError(t(failureKey(status, insertError.code)));
         return;
       }
       setSent(true);
     } catch (e) {
-      // supabase-js normally reports failures in `error`, but a dropped
-      // connection mid-request throws. Without this the button stayed on
+      // Not the dropped-connection case, whatever this used to say: a fetch
+      // that never resolves comes back through `error` with status 0, which is
+      // why failureKey reads the status rather than the reach of this block.
+      // What lands here is a throw from somewhere unnamed, and a throw is no
+      // evidence about the reader's network, so it gets the sentence that
+      // claims nothing. The block stays because without it the button stayed on
       // "Sending…" for good and the only way out was to reload — losing what
       // they had written.
       console.error("[feedback] insert threw:", e);
-      setError(t("feedback.couldntSend"));
+      setError(t("errors.failed"));
     } finally {
       setSending(false);
     }
