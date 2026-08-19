@@ -24,6 +24,7 @@
  * Pure, and separate from the page, so the rules can be checked without a
  * database or a browser: see tests/friend-request.test.ts.
  */
+import { strongestPairRow, type PairRow } from "./friend-pairs";
 
 /** The four columns app/friends/page.tsx reads off the `friends` table. */
 export type FriendRow = {
@@ -77,13 +78,7 @@ export function planFriendRequest(me: string, them: string, rows: FriendRow[]): 
 }
 
 /** One line of the friends list, as app/friends/page.tsx keeps it. */
-export type FriendListing = {
-  /** The other person's user id. */
-  id: string;
-  status: string;
-  direction: "sent" | "received";
-  friend_row_id: number;
-};
+export type FriendListing = PairRow;
 
 /** What a search result may put beside the name it found. */
 export type SearchRowControl =
@@ -123,7 +118,11 @@ export type SearchRowControl =
 export function planSearchRow(friends: FriendListing[] | null, userId: string): SearchRowControl {
   if (friends === null) return { kind: "unknown" };
 
-  const existing = friends.find((f) => f.id === userId);
+  // Not `friends.find(...)`. A pair can own more than one row — see
+  // lib/friend-pairs.ts — and the list is ordered by row id, so `find` drew this
+  // control off the oldest of them: the row that says least about where the pair
+  // got to, while the tabs beside this one describe the pair from all of them.
+  const existing = strongestPairRow(friends, userId);
   if (!existing) return { kind: "add" };
 
   // Their request, waiting. Saying "Pending" for this reads as "you asked, sit
