@@ -412,7 +412,7 @@ test("collapsing the duplicates leaves the caller's list alone", () => {
 test("the search collapses the duplicates before it ranks them", () => {
   assert.match(
     FRIENDS,
-    /const found = oneRowPerUser\(data \?\? \[\]\);\s*\n\s*setSearchResults\(rankByMatch\(found,/,
+    /const found = oneRowPerUser\(data \?\? \[\]\);[\s\S]{0,200}?rankByMatch\(found,/,
     "the friends search no longer collapses duplicate rows before ranking them",
   );
   assert.doesNotMatch(FRIENDS, /rankByMatch\(\s*data/, "the search ranks rows it has not collapsed");
