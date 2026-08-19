@@ -166,15 +166,17 @@ test("a summary is reached, never opened on", () => {
 /**
  * Anything the app moves focus to, anywhere in the tree.
  *
- * Three ways a ref becomes a focus target in a file: the arrival hook, the
- * full-screen dialog hook, and a plain `ref.current?.focus()` — which is what
- * /feedback and /reset-password use, and what the four summaries above should
- * have been doing all along. Derived per file, so a sixth mechanism written
- * tomorrow is covered by the second of those the moment it calls `.focus()`.
+ * Four ways a ref becomes a focus target in a file: the arrival hook, its
+ * rescue sibling (the quiz hands focus to Next when answering disables the
+ * four options), the full-screen dialog hook, and a plain `ref.current?.focus()`
+ * — which is what /feedback and /reset-password use, and what the four
+ * summaries above should have been doing all along. Derived per file, so a
+ * sixth mechanism written tomorrow is covered by the last of those the moment
+ * it calls `.focus()`.
  */
 function focusTargets(code: string): string[] {
   const refs = new Set<string>();
-  for (const m of code.matchAll(/const (\w+) = use(?:FocusOnArrival|FullscreenDialog)</g)) refs.add(m[1]);
+  for (const m of code.matchAll(/const (\w+) = use(?:FocusOnArrival|FocusRescue|FullscreenDialog)</g)) refs.add(m[1]);
   for (const m of code.matchAll(/(\w+)\.current\??\.focus\??\.?\(\)/g)) refs.add(m[1]);
   return [...refs];
 }
