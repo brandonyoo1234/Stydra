@@ -7,6 +7,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { packIdFrom } from "@/lib/pack-id";
 import { hereNow, signInHref } from "@/lib/safe-path";
+import { authCheckResult } from "@/lib/auth-screen";
 import { NavLogo } from "@/components/NavLogo";
 import { speak as speakText, stopSpeaking } from "@/lib/speech";
 import { classifyBargeIn } from "@/lib/barge-in";
@@ -381,12 +382,39 @@ function VoiceTutorInner() {
     // a screen that has already loaded. Nothing this run read reaches the
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
-    supabase.auth.getUser().then(async ({ data }) => {
+    supabase.auth.getUser().then(async ({ data, error: sessionError }) => {
       if (!alive) return;
-      // With the pack they were asking about — this screen reads `?pack=` for
-      // which subject the tutor is on, and a bare /auth drops it. See
-      // `signInHref`: the session lapsing mid-visit is what this branch is.
-      if (!data.user) { router.replace(signInHref(hereNow())); return; }
+      if (!data.user) {
+        // No user is two facts in one slot. `getUser()` is a network round
+        // trip, so it answers "nobody" both when the session is genuinely over
+        // and when the question never reached the auth server at all — a
+        // dropped connection, a 502 from the platform, a reply it could not
+        // parse. Every one of those resolves with `user: null` and something
+        // in `error`, so the error slot is the only thing that tells them
+        // apart, and this branch used to destructure it away.
+        //
+        // Acted on as a session that ended, it takes a student who is signed
+        // in and drops them on a sign-in form for the account they are already
+        // in — and on this screen that also stops a lecture that was about to
+        // start and kills the microphone. `authCheckResult` is the same
+        // three-way /auth and /settings decide by: a verdict on the token
+        // (400/401/403, or no error at all) is an answer; everything else is
+        // silence. Silence leaves the reader here, with a retry.
+        //
+        // `plan` is still null at this point, so the retry surface is the one
+        // the failed plan read below already uses — `PlanUnknown`, whose Retry
+        // bumps `planKey` and runs this whole effect again.
+        if (authCheckResult(false, sessionError) === "failed") {
+          console.error("[voice-tutor] couldn't read the session:", sessionError);
+          setPlanFailed(true);
+          return;
+        }
+        // With the pack they were asking about — this screen reads `?pack=` for
+        // which subject the tutor is on, and a bare /auth drops it. See
+        // `signInHref`: the session lapsing mid-visit is what this branch is.
+        router.replace(signInHref(hereNow()));
+        return;
+      }
       setUserId(data.user.id);
       // Null is "the read failed", not "this account is free" — see the state
       // above. The pitch this screen shows a free account is the wrong answer
