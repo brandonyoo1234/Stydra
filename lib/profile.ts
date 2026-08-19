@@ -200,31 +200,54 @@ export async function readProfiles<T extends Record<string, unknown>>(
 }
 
 /**
- * One row per user, in the order they arrived.
+ * One row per person, in the order the people were first seen.
  *
- * `readProfiles` is keyed by a list of ids and ranks duplicates by plan. A read
- * that finds rows by something else has neither half of that: the username
- * search on app/friends/page.tsx matches with `ilike`, so it doesn't know which
- * ids it will get back, and it must not ask for `plan` — another student's tier
- * is not this browser's business.
+ * The friends search matches on the name, not the id: `ilike` on `username`,
+ * so it doesn't know which ids it will get back and it cannot key the read by
+ * them. What it gets back for a student with duplicate profile rows is two
+ * rows for one person — two cards, two Add buttons of which the second appears
+ * to do nothing, and two of the ten result slots — so something has to collapse
+ * them, and this is it.
  *
- * What it can still do is not draw the same person twice. Both rows matched the
- * same username, so they are the same person under both, and the second card
- * for them carries a second Add button of which one appears to do nothing.
+ * Which of the two survives is the part that used to be left to chance. This
+ * kept the first row it walked, and its reasoning was that the search must not
+ * ask for `plan` — another student's tier is not this browser's business — so
+ * there was nothing to rank by. That was true of the plan-only ranking it was
+ * written beside, and `compareProfileRows` exists because it was the same bug
+ * wearing a fix: it ranks by plan *and then* by which row actually says
+ * something, by age, and finally by the rows' own contents, so a read that
+ * never asked for `plan` still gets a decision made out of what it did ask for.
+ *
+ * So the search now draws a person from the same row `readProfiles` draws them
+ * from on the friends list two panels away, and the same row
+ * db/profiles-unique.sql keeps when the duplicates are collapsed. Before, it
+ * drew them from whichever row PostgREST returned first — and PostgREST
+ * promises no order without an ORDER BY, while an UPDATE writes the new tuple
+ * at the end of the heap. So the person a student was looking for came up as
+ * "ana" with her avatar in the search and "No username set" with the
+ * mortarboard on the friends list in the same minute, and swapped over on the
+ * next search of the same name. The card's position moved with it: the list is
+ * ranked by how well the drawn row's name answers the query and then cut to
+ * ten, so an exact match surviving as the other row's partial one is the
+ * student being told nobody has the username they just typed.
+ *
+ * The output order is left alone — first seen, first drawn — because the caller
+ * ranks this list afterwards and must still be handed the list it read.
  *
  * Rows with no usable `user_id` are dropped rather than kept: that field is the
  * React key, and it is what the Add button sends back.
  */
 export function oneRowPerUser<T extends Record<string, unknown>>(rows: readonly T[]): T[] {
-  const seen = new Set<string>();
-  const out: T[] = [];
+  const best = new Map<string, T>();
   for (const row of rows) {
     const id = row.user_id;
-    if (typeof id !== "string" || !id || seen.has(id)) continue;
-    seen.add(id);
-    out.push(row);
+    if (typeof id !== "string" || !id) continue;
+    const held = best.get(id);
+    // set() on a key the map already holds keeps its position, so the people
+    // still come back in the order they were first seen in.
+    if (!held || compareProfileRows(row, held) < 0) best.set(id, row);
   }
-  return out;
+  return [...best.values()];
 }
 
 /**

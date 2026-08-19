@@ -249,6 +249,13 @@ export default function FriendsPage() {
         // same person twice, two identical cards with an Add button each, of
         // which the second appears to do nothing. It also spends two of the ten
         // result slots on one person.
+        //
+        // It collapses them to the row the friends list below and the
+        // leaderboard already draw that person from, not to whichever one came
+        // back first — this read has no ORDER BY, and the row that survives is
+        // both the name and avatar on the card and the name this next line
+        // ranks by, so arrival order decided who the student was looking at and
+        // whether the person they typed the name of made the top ten at all.
         const found = oneRowPerUser(data ?? []);
         setSearchAnswer({ query, failed: false, rows: rankByMatch(found, query, (row) => row.username ?? "").slice(0, 10) });
       }

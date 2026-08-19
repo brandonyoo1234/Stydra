@@ -349,15 +349,29 @@ test("a person matched twice is drawn once", () => {
   ]);
 });
 
-test("the first row for a person is the one kept, and the order is left alone", () => {
-  // Nothing here ranks: these rows carry no `plan` to rank by, deliberately —
-  // another student's tier is not this browser's business. Whatever the caller
-  // sorts by afterwards has to still see the list it handed over.
+test("a person is drawn from the row the rest of the app draws them from", () => {
+  // Not "the first one". This read has no ORDER BY, so first is whichever row
+  // PostgREST reached first, and the row that survives is the name and the
+  // avatar on the card. These rows carry no `plan` to rank by, deliberately —
+  // another student's tier is not this browser's business — and there is still
+  // a decision to make out of them: the row that says something beats the blank
+  // one beside it, which is also the row db/profiles-unique.sql keeps.
+  const named = { user_id: "a", username: "ana", avatar_url: "https://cdn/a.png" };
+  const blank = { user_id: "a", username: "ana", avatar_url: null };
+  assert.deepEqual(oneRowPerUser([blank, named]), [named], "drew a friend without her avatar");
+  assert.deepEqual(oneRowPerUser([named, blank]), [named], "the answer moved with the arrival order");
+});
+
+test("the people come back in the order they were first seen", () => {
+  // Whatever the caller sorts by afterwards has to still see the list it handed
+  // over, and nobody's place in it may move because a duplicate row of theirs
+  // arrived before or after another.
   const rows = [
-    { user_id: "a", username: "first" },
-    { user_id: "a", username: "second" },
+    { user_id: "b", username: "bo", avatar_url: null },
+    { user_id: "a", username: "ana", avatar_url: null },
+    { user_id: "a", username: "ana", avatar_url: "https://cdn/a.png" },
   ];
-  assert.deepEqual(oneRowPerUser(rows), [{ user_id: "a", username: "first" }]);
+  assert.deepEqual(oneRowPerUser(rows).map((r) => r.user_id), ["b", "a"]);
 });
 
 test("a row with no usable user_id is dropped rather than drawn", () => {
