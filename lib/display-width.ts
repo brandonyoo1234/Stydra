@@ -126,6 +126,39 @@ export function displayWidth(text: string): number {
   return total;
 }
 
+/**
+ * The longest prefix of `text` that fits `max` UTF-16 code units, cut between
+ * graphemes.
+ *
+ * The mismatched units are the point, and they are why this is not
+ * `clampToWidth` with a different number. A budget spent on a screen is
+ * counted in columns, because somebody is looking at it. A budget spent on a
+ * filename is counted in code units, because nothing is: NTFS measures a name
+ * in UTF-16 units and APFS and ext4 measure it in UTF-8 bytes, so a cap
+ * written in characters is 80 of them on a Latin title and 240 bytes on a
+ * Sinhala one — which is how a cap chosen to sit "well under any filesystem's
+ * limit" quietly stops sitting under it.
+ *
+ * So how much room there is stays the machine's question in the machine's
+ * unit, and only where the line falls is the reader's: whatever fits, fits in
+ * whole characters. This cannot hand back the leading half of an emoji, or a
+ * consonant that has lost the vowel sign it was written with.
+ *
+ * A first cluster that is already over budget yields "" rather than a piece of
+ * it. Every caller of this has a fallback name, and a fallback beats half a
+ * character.
+ */
+export function clipToUnits(text: string, max: number): string {
+  if (max <= 0) return "";
+  if (text.length <= max) return text;
+  let kept = "";
+  for (const cluster of graphemes(text)) {
+    if (kept.length + cluster.length > max) break;
+    kept += cluster;
+  }
+  return kept;
+}
+
 /** One column, and the reason `clampToWidth` can't spend the whole budget. */
 const ELLIPSIS = "…";
 
