@@ -312,21 +312,36 @@ function ComparisonTable() {
 
 type TFn = (key: string, vars?: Record<string, string | number>) => string;
 
+/**
+ * The pricing table, in the reader's language — including the number on it.
+ *
+ * The price was two English literals here, so the one screen that asks for the
+ * money was the one screen that would not say it in the reader's notation. A
+ * German reader read "$7.99" on the card and "7,99 $" on the upgrade button one
+ * click later; a Portuguese reader read "$7.99" and then "US$ 7,99". Every
+ * other price in the app is a translated string and had been for as long as the
+ * translations existed — this was the copy nobody translated because it did not
+ * look like words.
+ *
+ * The amount is not the translator's to choose. It lives in PRICE_USD in
+ * lib/plan.ts, and tests/price-truth.test.ts holds each of these keys, in each
+ * of the ten languages, to it.
+ */
 const buildPlans = (t: TFn) => [
   {
-    name: t("landing.pricing.freeName"), price: "$0", period: t("landing.pricing.forever"), desc: t("landing.pricing.freeDesc"), href: signupPath(),
+    name: t("landing.pricing.freeName"), price: t("landing.pricing.priceFree"), period: t("landing.pricing.forever"), desc: t("landing.pricing.freeDesc"), href: signupPath(),
     features: [t("landing.pricing.freeF1"), t("landing.pricing.freeF2"), t("landing.pricing.freeF3"), t("landing.pricing.freeF4"), t("landing.pricing.freeF5"), t("landing.pricing.freeF6")],
     cta: t("landing.pricing.freeCta"), highlight: false, trial: null as string | null,
   },
   {
     // Signup first — upgrades happen in-app so the purchase is tied to the
     // account and the webhook can set the plan automatically.
-    name: t("landing.pricing.proName"), price: "$7.99", period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"), href: signupPath(),
+    name: t("landing.pricing.proName"), price: t("landing.pricing.pricePro"), period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"), href: signupPath(),
     features: [t("landing.pricing.proF1"), t("landing.pricing.proF2"), t("landing.pricing.proF3"), t("landing.pricing.proF4"), t("landing.pricing.proF5"), t("landing.pricing.proF6")],
     cta: t("landing.pricing.proCta"), highlight: true, trial: t("landing.pricing.proTrial") as string | null,
   },
   {
-    name: t("landing.pricing.maxName"), price: "$24.99", period: t("landing.pricing.perMonth"), desc: t("landing.pricing.maxDesc"), href: signupPath(),
+    name: t("landing.pricing.maxName"), price: t("landing.pricing.priceMax"), period: t("landing.pricing.perMonth"), desc: t("landing.pricing.maxDesc"), href: signupPath(),
     features: [t("landing.pricing.maxF1"), t("landing.pricing.maxF2"), t("landing.pricing.maxF3"), t("landing.pricing.maxF4"), t("landing.pricing.maxF5"), t("landing.pricing.maxF6"), t("landing.pricing.maxF7")],
     cta: t("landing.pricing.maxCta"), highlight: false, trial: t("landing.pricing.maxTrial") as string | null,
   },

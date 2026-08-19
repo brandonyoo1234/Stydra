@@ -84,6 +84,17 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "dashboard.greetingName": "de es fr hi pt si", // "{greeting}, {name} 👋"
   "dashboard.greetingPlain": "*", // "{greeting} 👋"
   "landing.scrollStory.c3a": "*", // "ATP + NADPH"
+
+  // ── A price, written the way that language writes one. ──
+  // The amount is lib/plan.ts's PRICE_USD and never a translator's to change;
+  // the notation is entirely theirs. These five write it exactly as English
+  // does — "$" in front, "." before the cents — so the string coming out
+  // byte-identical is the translation, not the absence of one. de, es and fr
+  // write "7,99 $" and pt "US$ 7,99", which is why they are not on this line.
+  // tests/price-truth.test.ts holds all ten to the amount either way.
+  "landing.pricing.priceFree": "hi ja ko si zh", // "$0"
+  "landing.pricing.priceMax": "hi ja ko si zh", // "$24.99"
+  "landing.pricing.pricePro": "hi ja ko si zh", // "$7.99"
   "onboarding.usernamePlaceholder": "ja ko si zh", // "yourusername" — usernames are ASCII
   "podcast.minRange": "es fr pt", // "~2-3 min"
   "upload.youtubeLabel": "hi ja si", // "YouTube URL"
