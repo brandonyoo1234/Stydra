@@ -356,7 +356,7 @@ export default function SignedInHome({
   ];
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
-      <nav className="sticky top-0 z-40"
+      <nav className="sticky top-0 z-40 safe-top"
         style={{
           backdropFilter: scrolled ? "blur(16px)" : "none",
           WebkitBackdropFilter: scrolled ? "blur(16px)" : "none",
