@@ -10,6 +10,7 @@ import { formatNumber } from "@/lib/i18n/format";
 import { useSingleFlight } from "@/lib/single-flight";
 import { backToAppHref } from "@/lib/protected-routes";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
+import { authCheckResult } from "@/lib/auth-screen";
 
 
 const TYPES = [
@@ -57,6 +58,42 @@ function failureKey(status: number, code?: string): string {
   return "errors.failed";
 }
 
+/**
+ * Who is using this browser — with an unanswered question left unanswered
+ * rather than written down as "nobody".
+ *
+ * `getUser()` hands back `{ user: null }` for two different facts. One is a
+ * session that has genuinely ended. The other is that the question never
+ * reached the auth server at all: a connection that never opened, a 502 out of
+ * the platform, a rate limit, a captive portal answering with HTML. Neither
+ * one throws — supabase-js resolves both, with the same empty `user`, and the
+ * difference kept only in `error`. Reading the user slot alone is therefore a
+ * decision made on evidence that was discarded.
+ *
+ * On this page that decision decides who a bug report is from. Written down as
+ * signed out, a signed-in student's report is filed with `user_id: null` and
+ * `email: null` — no account to look up, no address to reply to, and no way to
+ * ask them anything. The row keeps the message and loses the person. And the
+ * failure lines up exactly with the reason people write in: this is the app's
+ * one support channel, so the reports that most need an author are the ones
+ * sent while something is already flaky, which is when this read comes back
+ * empty.
+ *
+ * So silence goes to `getSession()`, which reads the session out of this
+ * browser's own storage and needs no network to answer — the same fallback
+ * app/onboarding and app/upload use for their writes. A token the auth server
+ * looked at and refused is *not* silence: `authCheckResult` calls that signed
+ * out, and it is filed anonymously like any other signed-out report.
+ */
+async function whoIsSignedIn() {
+  const { data, error } = await supabase.auth.getUser();
+  if (data.user) return data.user;
+  if (authCheckResult(false, error) !== "failed") return null;
+  console.error("[feedback] session lookup never got an answer:", error);
+  const { data: local } = await supabase.auth.getSession();
+  return local.session?.user ?? null;
+}
+
 export default function FeedbackPage() {
   const { t, locale } = useI18n();
   const [type, setType] = useState<string>("idea");
@@ -74,19 +111,20 @@ export default function FeedbackPage() {
 
   useEffect(() => {
     let cancelled = false;
-    supabase.auth
-      .getUser()
-      .then(({ data }) => {
+    whoIsSignedIn()
+      .then((user) => {
         if (cancelled) return;
-        if (data.user) {
-          setUserId(data.user.id);
-          setEmail((current) => current || data.user!.email || "");
+        if (user) {
+          setUserId(user.id);
+          setEmail((current) => current || user.email || "");
         }
         setAuthChecked(true);
       })
       .catch((e) => {
-        // Offline, or the auth host is down. Not knowing who they are is no
-        // reason to refuse the message — it just goes in anonymously.
+        // Not where a lost round-trip lands — that resolves, and is read above.
+        // This is storage the browser refuses to open, which is also the one
+        // place the fallback has nothing left to read. Not knowing who they are
+        // is no reason to refuse the message — it just goes in anonymously.
         console.error("[feedback] auth lookup failed:", e);
         if (!cancelled) setAuthChecked(true);
       });
@@ -111,9 +149,9 @@ export default function FeedbackPage() {
       let uid = userId;
       let contact = email.trim();
       if (!authChecked) {
-        const { data } = await supabase.auth.getUser();
-        uid = data.user?.id ?? null;
-        contact = contact || data.user?.email || "";
+        const user = await whoIsSignedIn();
+        uid = user?.id ?? null;
+        contact = contact || user?.email || "";
         setUserId(uid);
         setAuthChecked(true);
       }

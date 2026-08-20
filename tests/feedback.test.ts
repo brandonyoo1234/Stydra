@@ -102,8 +102,16 @@ test("a fast send waits for the auth lookup instead of filing anonymously", () =
   const code = src(PAGE);
   assert.match(code, /const \[authChecked, setAuthChecked\] = useState\(false\)/);
   const body = code.slice(code.indexOf("async function runSubmit"), code.indexOf("const submit ="));
-  assert.match(body, /if \(!authChecked\) \{[\s\S]*?getUser\(\)/, "a send before the lookup lands goes in with no user");
+  assert.match(body, /if \(!authChecked\) \{[\s\S]*?whoIsSignedIn\(\)/, "a send before the lookup lands goes in with no user");
   assert.match(body, /user_id: uid/, "the insert still uses the state that may not be set yet");
+  // And the lookup it waits on is still a lookup: see
+  // tests/feedback-author-survives-silence.test.ts for what it does with the
+  // answer.
+  assert.match(
+    code.slice(code.indexOf("async function whoIsSignedIn")),
+    /auth\.getUser\(\)/,
+    "the resolution no longer asks the auth server anything",
+  );
 });
 
 test("the auth lookup failing doesn't wedge the form", () => {

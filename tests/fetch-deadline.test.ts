@@ -673,7 +673,7 @@ test("every request in the app is on a budget somebody chose", async () => {
     ["app/pack/[id]/page.tsx", "`/api/pack/${packId}/members`", PLAIN],
     ["app/pack/[id]/page.tsx", "`/api/pack/${packId}/members`", PLAIN],
     ["app/settings/page.tsx", '"/api/delete-account"', PLAIN],
-    ["app/share/[share_id]/SharePackView.tsx", "`/api/share/${share_id}`", PLAIN],
+    ["app/share/[share_id]/SharePackView.tsx", "`/api/share/${encodeURIComponent(share_id)}`", PLAIN],
   ];
 
   const found: [string, string, string][] = [];

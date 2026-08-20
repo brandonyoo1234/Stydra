@@ -209,8 +209,12 @@ test("every model-written string a screen renders has a translated fallback", ()
 test("the grader's fallback is the sentence the screen already had in nine languages", () => {
   // Not a tenth translation of the same idea: pack.gradeFailed is what the
   // network-failure and error-response branches on that screen already use.
+  // Only the key is named here. Whether the read reaches for it at all is a
+  // question about what was graded, and tests/grade-says-one-thing.test.ts owns
+  // that: a sentence about the grading may only be shown where there is no
+  // grade, so this fallback is conditional and its condition belongs there.
   const pack = read("app/pack/[id]/page.tsx");
-  assert.match(pack, /apiTextOr\(r\.data\.feedback, t\("pack\.gradeFailed"\)\)/);
+  assert.match(pack, /apiTextOr\(r\.data\.feedback,[^;]*t\("pack\.gradeFailed"\)/);
   assert.equal(
     (pack.match(/pack\.gradeFailed/g) ?? []).length,
     3,

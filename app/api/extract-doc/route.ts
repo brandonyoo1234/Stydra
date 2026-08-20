@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth-api";
 import { extractDocx, extractPptx, officeKind, ArchiveTooLargeError } from "@/lib/office-text";
 import { checkExtracted } from "@/lib/input-limits";
 import { megabytes } from "@/lib/upload-limits";
+import { materialChars } from "@/lib/i18n/format";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 // Purely local parsing (ZIP + XML), no model call — so the cap here is about
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
     const tooMuch = checkExtracted(text);
     if (tooMuch) return tooMuch;
 
-    if (text.trim().length < 40) {
+    if (materialChars(text.trim()) < 40) {
       return NextResponse.json(
         {
           error:

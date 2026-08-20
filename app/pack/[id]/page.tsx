@@ -484,11 +484,24 @@ function RecallMode({
         const r = await readApi<{ verdict?: string | null; feedback?: string }>(res);
         if (r.ok) {
           verdict = VERDICTS.find((v) => v === r.data.verdict) ?? null;
-          // A graded answer with no words is the auto-grader stepping aside —
-          // an upstream failure it turned into a self-check, or a model reply
-          // missing the field. Same sentence as the two branches below, so the
-          // student reads their own language whichever way grading falls over.
-          feedback = apiTextOr(r.data.feedback, t("pack.gradeFailed"));
+          // "Couldn't grade that" is a claim about the grading, so only an
+          // answer that wasn't graded may carry it. The line this replaces
+          // reached for it whenever the words were missing, and read a graded
+          // answer with no words as the grader standing aside — which is not
+          // what the route means by one. lib/grade-answer.ts hands back a
+          // verdict with `feedback: ""` whenever the model wrote the word and
+          // no sentence, or wrote the sentence as an object, which it drops
+          // rather than let React refuse to render it. The screen then said
+          // both things about one answer: a green ✓ "Correct", the card
+          // counted into the tally and rescheduled as `easy` — and between
+          // them, "Couldn't grade that". With a verdict on screen the
+          // self-grade buttons are gone too, so the student could not even
+          // answer the sentence that was asking them to.
+          //
+          // A verdict with no sentence behind it is a graded answer whose
+          // grader was terse. The badge is the answer, and the model answer
+          // below is the comparison the fallback was inviting anyway.
+          feedback = apiTextOr(r.data.feedback, verdict ? "" : t("pack.gradeFailed"));
         } else {
           feedback = apiErrorMessage(r, t, "pack.gradeFailed");
         }
@@ -637,7 +650,12 @@ function RecallMode({
                       <span className="text-sm font-semibold" style={{ color: vs.color }}>{vs.label}</span>
                     </div>
                   )}
-                  <p className={`${vs.label ? "mt-2 " : ""}text-sm leading-relaxed`} style={{ color: S.text }}>{result.feedback}</p>
+                  {/* Guarded, because a graded answer can now arrive with no
+                      sentence at all: an empty paragraph is a margin below a
+                      badge and nothing else. */}
+                  {result.feedback && (
+                    <p className={`${vs.label ? "mt-2 " : ""}text-sm leading-relaxed`} style={{ color: S.text }}>{result.feedback}</p>
+                  )}
                   <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${S.border}` }}>
                     <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>{t("pack.modelAnswer")}</span>
                     <p className="mt-1 text-sm leading-relaxed" style={{ color: S.muted }}>{card.answer}</p>

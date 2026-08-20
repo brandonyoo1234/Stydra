@@ -221,6 +221,54 @@ export function graphemes(text: string): readonly string[] {
   );
 }
 
+const HAN = /\p{Script=Han}/u;
+const KANA = /\p{Script=Hiragana}|\p{Script=Katakana}/u;
+const HANGUL = /\p{Script=Hangul}/u;
+
+/**
+ * How much material a string holds, in units where one unit is about one
+ * English character — the measure for "is there enough here to study from".
+ *
+ * `String.length` answers that question only in alphabetic script. The same
+ * study pack in lib/demo-packs — one title, seven steps, ten concepts, sixteen
+ * cards, written out in all ten locales — measures 5,065 code units in English
+ * and 1,664 in Chinese, 2,301 in Japanese, 2,522 in Korean, while Hindi and
+ * Sinhala sit at 4,981 and 4,983 and French runs long at 6,070. A threshold
+ * written in code units therefore asks a Chinese student for about three times
+ * the material it asks an English one for, and answers the shortfall with a
+ * sentence stating the page was unreadable.
+ *
+ * The weights are fitted against that corpus, in tenths so the arithmetic is
+ * integer until the end — the same reason lib/i18n/content-language.ts keeps
+ * its per-script table in tenths. Han 3.8, Hangul 2.5, Kana 1.8; the pack then
+ * lands at 0.98x-1.20x of English in every locale the app ships.
+ *
+ * Graphemes were measured and rejected: they read Hindi at 0.65x and Sinhala at
+ * 0.71x, which would tighten the gate on two audiences the app actually has
+ * while doing nothing for CJK.
+ *
+ * Below U+1100 the loop skips the script tests entirely, and that fast path is
+ * exact rather than approximate: Hangul Jamo starts at U+1100, so every
+ * alphabetic script this app ships in — Latin, Devanagari (U+0900), Sinhala
+ * (U+0D80) — lies underneath it. Pure-ASCII input returns its code-point count
+ * unchanged, which is what every caller measuring English already assumed.
+ *
+ * Here rather than in the routes because it is the same kind of fact as
+ * `graphemes` above it, and for the same reason: the locale is deliberately not
+ * a parameter. How much material a page holds is a property of the page, not of
+ * who is reading it — an English student pasting a Chinese source deserves the
+ * same verdict as a Chinese one.
+ */
+export function materialChars(text: string): number {
+  let tenths = 0;
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    tenths +=
+      cp < 0x1100 ? 10 : HAN.test(ch) ? 38 : KANA.test(ch) ? 18 : HANGUL.test(ch) ? 25 : 10;
+  }
+  return Math.round(tenths / 10);
+}
+
 /** The short month name alone — the column headings on the study heatmap. */
 export function formatMonthShort(locale: Locale, date: Date): string {
   return formatDate(locale, date, { month: "short" });
