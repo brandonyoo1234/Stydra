@@ -13,6 +13,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { managePlanUrl } from "@/lib/checkout";
 import { isPlan } from "@/lib/plan";
+import { billingOutlivesDeletion } from "@/lib/cancel-first";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { authCheckResult } from "@/lib/auth-screen";
 import { CheckoutLink } from "@/components/CheckoutLink";
@@ -937,6 +938,30 @@ export default function SettingsPage() {
             {t("settings.dangerBlurb")}
           </p>
 
+          {/* The one thing on this card that deleting the account does not
+              delete. See lib/cancel-first.ts: there is no Lemon Squeezy API key
+              in this app, so nothing here can end a subscription — and the only
+              way a student can is the signed portal link on the profile row
+              this button destroys, reached through the auth user it destroys
+              too. So the last screen that can hand it over is this one, and it
+              has to hand it over before the press rather than after.
+
+              Above the delete button and outside the confirm step, so it is
+              read while the student is still deciding — the confirm step is
+              where somebody types DELETE, not where they weigh anything.
+
+              `loadFailed ? null` rather than `plan`: `plan` holds its initial
+              "free" when the profile read failed, which is the one value that
+              would send this away silently. */}
+          {billingOutlivesDeletion(loadFailed ? null : plan) && (
+            <p className="text-sm mb-4" style={{ color: S.text }}>
+              {t("settings.cancelBillingFirst")}{" "}
+              <NewTabLink href={managePlanUrl(portalUrl)} style={{ color: S.accent, fontWeight: 600 }}>
+                {t("settings.manageBilling")}
+              </NewTabLink>
+            </p>
+          )}
+
           {!showDeleteConfirm ? (
             <button onClick={() => setShowDeleteConfirm(true)}
               className="rounded-full px-5 py-2.5 text-sm font-medium transition"
@@ -948,12 +973,18 @@ export default function SettingsPage() {
               <p id="settings-leave-reason" className="text-sm" style={{ color: S.muted }}>
                 {t("settings.leaveReasonPrompt")} <span style={{ color: S.muted }}>{t("settings.optional")}</span>
               </p>
+              {/* Also off once the request is away. The reason was read out of
+                  this box and sent before the first await, so anything typed
+                  into it after that is a box taking words nothing will ever
+                  read — and this is the last thing a leaving student says to
+                  us. */}
               <textarea value={deleteReason}
                 aria-labelledby="settings-leave-reason"
+                disabled={deletingAccount}
                 onChange={(e) => setDeleteReason(e.target.value)}
                 placeholder={t("settings.leaveReasonPlaceholder")}
                 rows={2}
-                className="w-full rounded-xl px-3 py-2.5 text-sm outline-none resize-none"
+                className="w-full rounded-xl px-3 py-2.5 text-sm outline-none resize-none disabled:opacity-60"
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
               <p id="settings-delete-confirm" className="text-sm font-medium pt-1" style={{ color: "#F87171" }}>
                 {t("settings.typeDeletePrompt")
@@ -967,9 +998,10 @@ export default function SettingsPage() {
               <input type="text" value={deleteInput}
                 aria-labelledby="settings-delete-confirm"
                 {...SHOUTED}
+                disabled={deletingAccount}
                 onChange={(e) => setDeleteInput(e.target.value)}
                 placeholder={t("settings.typeDeletePlaceholder")}
-                className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+                className="w-full rounded-xl px-3 py-2.5 text-sm outline-none disabled:opacity-60"
                 style={{ background: S.bg, border: "1px solid #F87171", color: S.text }} />
               <div className="flex gap-3">
                 <button onClick={deleteAccount}
@@ -978,8 +1010,23 @@ export default function SettingsPage() {
                   style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
                   {deletingAccount ? t("settings.deleting") : t("settings.confirmDelete")}
                 </button>
+                {/* Off once the request is away, like everything else in here.
+                    It was the one control the deletion left live, and the only
+                    thing it can still do by then is take the confirmation off
+                    the screen: `runDeleteAccount` is already past its first
+                    await, nothing aborts it, and the account goes whether this
+                    was pressed or not. So the student who panicked and pressed
+                    Cancel watched the block fold away and then got signed out
+                    of an account that no longer existed — and on the other
+                    ending, the failure this collapse had already unmounted
+                    wrote `deleteMsg` to a paragraph that lives inside this very
+                    block, so "we couldn't delete your account" was rendered
+                    nowhere and the deletion looked like it had gone through.
+                    A control that cannot call the request off must not be
+                    offering to. */}
                 <button onClick={() => { setShowDeleteConfirm(false); setDeleteInput(""); setDeleteMsg(null); }}
-                  className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+                  disabled={deletingAccount}
+                  className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-40 transition"
                   style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                   {t("common.cancel")}
                 </button>

@@ -24,6 +24,7 @@ import type { QuizQuestion as Question } from "@/lib/quiz-shape";
 import { packIdFrom } from "@/lib/pack-id";
 import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
 import { clearQuizRun, readQuizRun, saveQuizRun } from "@/lib/quiz-run-store";
+import { quizSource } from "@/lib/quiz-source";
 
 type Pack = {
   id: number;
@@ -131,6 +132,13 @@ function QuizScreen({ id }: { id: string }) {
   // written out in both places, because the two drifting apart is a failure
   // nothing on the screen would show.
   const asking = !finished && questions.length > 0 && !generating;
+
+  // The material a quiz would be written from — the exact string the request
+  // sends, named once so the button that offers a quiz and the call that buys
+  // one are drawn from the same value. See lib/quiz-source.ts: a count is not
+  // the same question, because `coerceStoredCards` leaves a malformed row as a
+  // blank card and a deck of blanks counts.
+  const source = quizSource(pack?.flashcards);
 
   // The four options stop being controls the moment one is picked. Three of
   // them were never going to do anything and the fourth has already done it —
@@ -246,13 +254,13 @@ function QuizScreen({ id }: { id: string }) {
   const startQuiz = useSingleFlight(runStartQuiz);
 
   async function runStartQuiz() {
-    if (!pack) return;
+    // `source` empty is a pack there is nothing to ask about. The button is
+    // not drawn in that state, so this only catches a click already in flight
+    // when the pack changed under it — but it is the guard that stops a paid
+    // generation, so it is checked here rather than trusted to the render.
+    if (!pack || !source) return;
     setGenError(null);
     setGenerating(true);
-
-    const flashcardText = pack.flashcards
-      .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
-      .join("\n\n");
 
     // try/catch/finally is load-bearing: `generating` hides the start screen,
     // so anything thrown past setGenerating(false) leaves a spinner with no
@@ -264,7 +272,7 @@ function QuizScreen({ id }: { id: string }) {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ flashcards: flashcardText, title: pack.title, language: locale }),
+        body: JSON.stringify({ flashcards: source, title: pack.title, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ questions?: Question[] }>(response);
       if (!r.ok) {
@@ -465,8 +473,27 @@ function QuizScreen({ id }: { id: string }) {
           </div>
         )}
 
+        {/* Nothing to write a quiz from. Both links to this screen already
+            hide themselves on a pack with no cards, so arriving here means a
+            typed URL, a bookmark, a back button, or the case neither of those
+            guards can see: a pack whose cards are all blank. It counts, so it
+            passes every `flashcards.length > 0` in the app, and the prompt it
+            joins to is a page of `Q:`/`A:` with nothing after either — which
+            `checkText` accepts, the limiter charges for, and the model cannot
+            write a question from. Say so instead of offering the button. */}
+        {!loading && pack && !source && questions.length === 0 && !generating && (
+          <div className="text-center mt-16">
+            <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
+            <p className="mt-3 text-sm" style={{ color: S.muted }}>{t("quiz.noCards")}</p>
+            <Link href={`/pack/${id}`} className="mt-6 inline-flex rounded-full px-6 py-2.5 text-sm"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              {t("quiz.backToPackBtn")}
+            </Link>
+          </div>
+        )}
+
         {/* Start screen */}
-        {!loading && pack && questions.length === 0 && !generating && (
+        {!loading && pack && source && questions.length === 0 && !generating && (
           <div className="text-center mt-16">
             <div className="text-5xl mb-6" aria-hidden>🧠</div>
             <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>

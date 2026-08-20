@@ -10,9 +10,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { src, sources, tag } from "./source-scan";
+import { src, sources, tag, block } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
-import { edgesPinned, insetsSpent, unspentEdges, EDGES, type Edge } from "./edge-chrome";
+import { edgesPinned, insetsSpent, unspentEdges, ruleFor, EDGES, type Edge } from "./edge-chrome";
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -23,8 +23,8 @@ function rng(seed: number) {
 const PAYMENT: Record<Edge, string[]> = {
   top: ["safe-top", "safe-top-offset"],
   bottom: ["bottom-nav"],
-  left: ["safe-sides", "bottom-nav", "safe-left-offset"],
-  right: ["safe-sides", "bottom-nav", "safe-right-offset"],
+  left: ["safe-sides", "bottom-nav"],
+  right: ["safe-sides", "bottom-nav", "safe-right"],
 };
 const NOISE = ["z-30", "z-[60]", "md:hidden", "hidden md:flex", "flex flex-col", "h-14", "px-4 pt-4", "origin-left", "overflow-hidden"];
 
@@ -175,6 +175,41 @@ test("the exemption is an answer rather than an absence", () => {
   // And the list stays short by being counted: exempt everything and the guard
   // above passes on an app with no safe-area handling at all.
   assert.ok(EDGE_TO_EDGE.length <= 3, "the exemption list is becoming the rule");
+});
+
+/**
+ * The class tokens this module treats as payment, read out of the module
+ * itself rather than restated here — a token added to `insetsSpent` with no
+ * rule behind it in the stylesheet is a receipt for a payment nobody made, and
+ * every tag carrying it would pass the sweep above while still pinning to the
+ * clock.
+ */
+function creditedTokens(): string[] {
+  const mod = withoutComments(src("tests/edge-chrome.ts"));
+  const body = block(mod, mod.indexOf("{", mod.indexOf("export function insetsSpent")));
+  return [...new Set([...body.matchAll(/has\(tag,\s*`?"?([a-z-]+)"?`?\)/g)].map((m) => m[1]))];
+}
+
+test("a class token credited with an inset is one the stylesheet actually spends", () => {
+  const css = withoutCssComments(src("app/globals.css"));
+  const tokens = creditedTokens();
+  assert.ok(tokens.length >= 4, `only ${tokens.length} payment tokens found — the lift stopped working`);
+  for (const token of tokens) {
+    const paid = insetsSpent(`<div className="${token}" />`);
+    assert.ok(paid.length > 0, `${token} is matched by insetsSpent and pays for nothing`);
+    const rule = ruleFor(css, token);
+    assert.notEqual(rule, null, `.${token} pays for ${paid.join("+")} and is not a class app/globals.css defines`);
+    for (const e of paid) {
+      assert.ok(
+        rule!.includes(`var(--safe-${e})`),
+        `.${token} is credited with the ${e} inset, and its rule never reads var(--safe-${e}): ${rule}`,
+      );
+    }
+  }
+  // The lift has to be able to come back empty-handed, or the loop above is
+  // vacuous on a stylesheet that defines none of these.
+  assert.equal(ruleFor(css, "safe-nothing-at-all"), null);
+  assert.notEqual(ruleFor(css, "safe-top"), ruleFor(css, "safe-top-offset"));
 });
 
 test("all four insets are defined from env, and all four are spent", () => {
