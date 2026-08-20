@@ -24,12 +24,22 @@
  * the repo where identical content exists in all ten languages, and the floors
  * are read out of the route sources so this file cannot drift from them.
  *
+ * The floors students stand in front of — TRY_MIN_CHARS on /try, and
+ * NOTES_MIN_CHARS behind /upload's paste box and /notes's live transcript —
+ * were the same defect with a second half: each of them also prints "add N more
+ * characters" while you type. A shortfall is in material units and that
+ * sentence is an instruction to type characters, so moving the floor without
+ * moving the count trades a wrong refusal for a number that cannot be acted on.
+ * `charsToGo` is that conversion and the tests at the foot of this file are
+ * that rule: the count quoted is the count it actually takes, the sentence and
+ * the button never disagree about who is short, and the minimum an empty box
+ * states is a promise the countdown never breaks.
+ *
  * Ceilings are deliberately not covered. `checkExtracted` in lib/input-limits
  * is an agreement with a payload cap about a string the server measures, and it
  * tells the student the count — a different question, correctly in code units.
- * The floors on /upload and /try (NOTES_MIN_CHARS, TRY_MIN_CHARS) have the same
- * defect but also show a "add N more characters" countdown, so fixing them
- * means keeping that number countable by the student; that is its own unit.
+ * MAX_NOTES_CHARS and TRY_MAX_CHARS are the same kind of agreement, with a
+ * route's 413 and with a `slice`.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -37,6 +47,7 @@ import { LOCALES, DEFAULT_LOCALE, type Locale } from "../lib/i18n/config";
 import type { StudyPack } from "../lib/pack-shape";
 import { materialChars, charsToGo } from "../lib/i18n/format";
 import { TRY_MIN_CHARS, demoTooShort, demoCharsToGo, demoNotesHint } from "../lib/demo-limits";
+import { NOTES_MIN_CHARS, notesHint, canGenerate } from "../lib/notes-limits";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -61,6 +72,7 @@ const ROUTES = [
   "app/api/extract-pdf/route.ts",
   "app/api/try/route.ts",
   "lib/demo-limits.ts",
+  "lib/notes-limits.ts",
 ] as const;
 
 /** Every string in a pack, in a fixed order, so two packs line up position by
@@ -392,13 +404,25 @@ function trueCharsToGo(text: string, floor: number, chars: string[], start: numb
   return k;
 }
 
-/** Every countdown in the app that would be quoted about this text at this
- *  floor. The demo's is only asked where its own floor is the one in play and
- *  where trimming would not change the string it is given. */
+/**
+ * Every countdown in the app that would be quoted about this text at this
+ * floor.
+ *
+ * The screens' own are asked where their floor is the one in play, and only
+ * for a string trimming would not change — both trim before they count, and a
+ * sample that happens to end on a space is not the text they would be counting.
+ * Going through the real exported functions rather than through `charsToGo`
+ * twice is the point: what the student reads is what `demoNotesHint` and
+ * `notesHint` return, and either one is free to do its own arithmetic on the
+ * way, which is exactly how they came to be wrong.
+ */
 function countdowns(text: string, floor: number): [string, number][] {
   const all: [string, number][] = [["charsToGo", charsToGo(text, floor)]];
-  if (floor === TRY_MIN_CHARS && text === text.trim()) {
-    all.push(["the demo's countdown", demoCharsToGo(text)]);
+  if (text !== text.trim()) return all;
+  if (floor === TRY_MIN_CHARS) all.push(["the demo's countdown", demoCharsToGo(text)]);
+  if (floor === NOTES_MIN_CHARS) {
+    const hint = notesHint(text);
+    all.push(["the paste box's countdown", hint?.kind === "short" ? hint.needed : 0]);
   }
   return all;
 }
@@ -511,5 +535,109 @@ test("the demo's live hint and its press quote the same number", () => {
   }
   // Both arms are reached in every locale's pack, or one of them is asserting
   // about nothing.
+  assert.ok(short > 0 && enough > 0, `the corpus only exercises one arm: ${short} short, ${enough} enough`);
+});
+
+// ── The two screens people have paid to use ────────────────────────────────
+/**
+ * /upload's paste box and /notes's live transcript share `notesHint`, and
+ * shared it with the same defect: `notes.trim().length < NOTES_MIN_CHARS`.
+ *
+ * Two hundred code units of Chinese is a lecture. `canGenerate` is derived from
+ * the same hint, so this was not a sentence a student could press past — the
+ * button was disabled underneath it, on the screen the product is built around
+ * and on the one that records a lecture that happened once.
+ */
+
+test("the paste box's floor is the same floor for everyone", () => {
+  const english = prefixes(PACKS[DEFAULT_LOCALE]);
+  for (const locale of OTHERS) {
+    const theirs = prefixes(PACKS[locale]);
+    for (let i = 0; i < english.length; i++) {
+      assert.equal(
+        notesHint(theirs[i])?.kind === "short",
+        notesHint(english[i])?.kind === "short",
+        `${locale}: the same page, ${i + 1} strings in, is called too short where English is not`,
+      );
+      // The button is drawn from the hint, so it has to move with it — that
+      // agreement is the whole reason notesHint exists and it is what a floor
+      // written a second time beside the button would break.
+      assert.equal(
+        canGenerate(theirs[i]),
+        canGenerate(english[i]),
+        `${locale}: the same page, ${i + 1} strings in, cannot be generated from where English can`,
+      );
+    }
+  }
+});
+
+test("the stated minimum is a promise the countdown never breaks", () => {
+  // The empty box says "Minimum {min} characters" and quotes NOTES_MIN_CHARS —
+  // it has no text yet, so it has no evidence of which script it is about to be
+  // handed. That figure is honest only if it is an upper bound: whatever the
+  // student then types, the characters behind them plus the characters still
+  // being asked for must never come to more than the number they were shown.
+  //
+  // It holds because no character is worth less than one unit, and it is exact
+  // in alphabetic script, which is where the sentence's number came from.
+  for (const [name, sample] of Object.entries(SCRIPTS)) {
+    const chars = Array.from(sample);
+    for (let n = 1; n < NOTES_MIN_CHARS; n += 3) {
+      const text = Array.from({ length: n }, (_, i) => chars[i % chars.length]).join("");
+      if (text !== text.trim()) continue;
+      const hint = notesHint(text);
+      if (hint?.kind !== "short") continue;
+      assert.ok(
+        n + hint.needed <= NOTES_MIN_CHARS,
+        `${name}: shown a minimum of ${NOTES_MIN_CHARS}, then asked for ${hint.needed} more ` +
+          `on top of the ${n} already typed`,
+      );
+    }
+    const weight = materialChars(chars[0]);
+    if (weight === 1) {
+      const ascii = "a".repeat(50);
+      const hint = notesHint(ascii);
+      assert.equal(
+        hint?.kind === "short" ? 50 + hint.needed : 0,
+        NOTES_MIN_CHARS,
+        "the English count is no longer the stated minimum",
+      );
+    }
+  }
+});
+
+test("the paste box's hint and its button agree about who is short", () => {
+  // Two claims about one string, on one screen: a sentence asking for more
+  // characters, and a Generate button. `canGenerate` is derived from the hint
+  // rather than checked again beside it — this is that derivation asserted as
+  // a rule, over ten translations of one page, so a floor written out a second
+  // time next to the button fails here rather than in front of a student.
+  let short = 0;
+  let enough = 0;
+  for (const locale of LOCALES) {
+    for (const text of prefixes(PACKS[locale])) {
+      const hint = notesHint(text);
+      if (hint?.kind === "short") {
+        short++;
+        assert.equal(canGenerate(text), false, `${locale}: asked for more, and the button took it`);
+        assert.ok(hint.needed > 0, `${locale}: told to add nothing, and refused anyway`);
+      } else {
+        enough++;
+        assert.equal(canGenerate(text), true, `${locale}: nothing to add, and the button refused`);
+      }
+      // The floor is measured on the string the count is taken from. Measure
+      // one untrimmed and count the other trimmed and a couple of spaces round
+      // a 199-character paste clear a floor of 200 — the screen's own number
+      // enforced on a string nobody typed. (The ceiling is deliberately the
+      // other way: it is an agreement with what the browser actually sends,
+      // which is why this only asks about the short arm.)
+      const padded = notesHint(`  \n ${text} \t  `);
+      assert.equal(
+        padded?.kind === "short" ? padded.needed : null,
+        hint?.kind === "short" ? hint.needed : null,
+        `${locale}: whitespace round the paste changed how short it is`,
+      );
+    }
+  }
   assert.ok(short > 0 && enough > 0, `the corpus only exercises one arm: ${short} short, ${enough} enough`);
 });
