@@ -56,9 +56,10 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import {
   demoNotesHint,
+  demoCharsToGo,
+  demoTooShort,
   noticeSurvivingEdit,
   PER_IP_PER_DAY,
-  TRY_MIN_CHARS,
   type DemoNotice,
 } from "@/lib/demo-limits";
 import { scrollBehavior } from "@/lib/reduced-motion";
@@ -341,12 +342,12 @@ export default function TryPage() {
   }
 
   async function runGenerate() {
-    if (notes.trim().length < TRY_MIN_CHARS) {
+    if (demoTooShort(notes)) {
       // The number, not "a bit more". `growth.try.tooShort` still exists and is
       // still what /api/try's demo_too_short translates to — that path is for a
       // caller who didn't come through this page, and has no count to quote.
       setError({
-        text: t("growth.try.needMore", { count: TRY_MIN_CHARS - notes.trim().length }),
+        text: t("growth.try.needMore", { count: demoCharsToGo(notes) }),
         // A count of what is in the box right now, and true of nothing else.
         aboutNotes: true,
       });

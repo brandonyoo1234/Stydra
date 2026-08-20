@@ -28,7 +28,7 @@ import {
   refundDemo,
   PER_IP_PER_DAY,
 } from "@/lib/anon-quota";
-import { TRY_MAX_CHARS, TRY_MIN_CHARS } from "@/lib/demo-limits";
+import { TRY_MAX_CHARS, demoTooShort } from "@/lib/demo-limits";
 import { relayTextDeltas } from "@/lib/sse-relay";
 
 const DEMO_SYSTEM = `You are an elite study coach. From the student's source material, produce a SHORT demo study pack: a title and exactly 6 flashcards.
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (raw.trim().length < TRY_MIN_CHARS) {
+    if (demoTooShort(raw)) {
       return Response.json(
         { error: "Add a bit more material — a paragraph or two works best.", code: "demo_too_short" },
         { status: 400 },
