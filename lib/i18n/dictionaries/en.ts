@@ -1037,6 +1037,7 @@ const en = {
     backToSubjects: "← Back to subjects",
     regenerate: "Regenerate",
     failed: "Couldn’t write that deep dive. Please try again in a moment.",
+    noTopics: "There’s nothing readable in that pack to write about. Open it and check its cards.",
     studyFlashcards: "Study flashcards →",
   },
   feedback: {

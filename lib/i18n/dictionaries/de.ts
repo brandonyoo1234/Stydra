@@ -867,6 +867,7 @@ const de: Dictionary = {
     backToSubjects: "← Zurück zu den Themen",
     regenerate: "Neu generieren",
     failed: "Dieser Deep Dive konnte nicht erstellt werden. Versuch es gleich noch einmal.",
+    noTopics: "In diesem Paket steht nichts Lesbares, worüber sich schreiben ließe. Öffne es und sieh dir die Karten an.",
     studyFlashcards: "Karteikarten lernen →",
   },
   feedback: {

@@ -23,6 +23,14 @@
  *    deck — chosen with no reference to which cards are hard or unstudied,
  *    which is the one thing the whole prompt is about. See `studyPlanCards`.
  *
+ * Two more are built from a deck and nothing else — the voice tutor's lecture
+ * and the deep dive both open by naming the first eight questions of the pack
+ * — and there the bug is not which cards were chosen but that a slot was read
+ * as a card. `coerceStoredCards` keeps a card it could not parse in its place
+ * in the deck, as two empty strings, so that `card_progress` still lines up by
+ * index; taking `.slice(0, 8).map(c => c.question)` off the front of that turns
+ * into "Cover these, in order: , , , , , , , ". See `topicsFrom`.
+ *
  * So: score the cards against what was asked, keep the best `limit`, and hand
  * them back **in deck order** rather than in score order — the context reads as
  * an excerpt of their notes, which is what the prompts call it.
@@ -280,6 +288,49 @@ export function studyPlanCards(
     picked.push({ question: card.question, answer: card.answer });
   }
   return picked;
+}
+
+/**
+ * How many of a deck's questions a generated lecture or article is built around.
+ *
+ * One copy, for the reason the counts above are one copy: the voice tutor and
+ * the deep dive ask the same thing of a pack and had written the number down
+ * separately.
+ */
+export const PROMPT_TOPICS = 8;
+
+/**
+ * The first `limit` things this deck actually names, in deck order.
+ *
+ * The other selectors here decide *which* cards; this one decides which of
+ * them name anything at all. A stored deck is not a list of cards, it is a
+ * list of slots: `coerceStoredCards` deliberately keeps a card it could not
+ * read as `{ question: "", answer: "" }` rather than dropping it, because the
+ * ratings in `card_progress` are keyed by position and a shorter array
+ * silently re-points every one of them at the wrong card. Every study surface
+ * in the app already skips those blanks — `studyableCards`, `unseenCards`,
+ * `dueCards`, `buildReviewQueue`, `quizSource` — and the two prompts that
+ * introduce a pack out loud did not.
+ *
+ * So the count is of topics, not of slots: eight blanks at the front of a
+ * forty-card deck used to be the whole lecture, and the thirty-two cards that
+ * could have been taught were never looked at.
+ *
+ * Deck order, and no ranking, because there is no question here to rank
+ * against: a lecture teaches a pack in the order it was written.
+ *
+ * An empty result is the answer to "there is nothing in this pack to teach",
+ * and it is the caller's job to say so rather than to ask for a lecture about
+ * a list of commas.
+ */
+export function topicsFrom(cards: readonly Flashcard[], limit: number): string[] {
+  const topics: string[] = [];
+  for (const card of cards) {
+    if (topics.length >= limit) break;
+    const topic = card.question.trim();
+    if (topic) topics.push(topic);
+  }
+  return topics;
 }
 
 /**

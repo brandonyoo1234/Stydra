@@ -964,6 +964,7 @@ const ko: Dictionary = {
     backToSubjects: "← 주제로 돌아가기",
     regenerate: "다시 만들기",
     failed: "그 심층 해설을 쓰지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    noTopics: "그 팩에는 글로 쓸 만한 내용이 없습니다. 팩을 열어 카드를 확인해 주세요.",
     studyFlashcards: "플래시카드 공부하기 →",
   },
   feedback: {

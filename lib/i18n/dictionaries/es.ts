@@ -864,6 +864,7 @@ const es: Dictionary = {
     backToSubjects: "← Volver a los temas",
     regenerate: "Regenerar",
     failed: "No se pudo escribir ese análisis. Inténtalo de nuevo en un momento.",
+    noTopics: "No hay nada legible en ese pack sobre lo que escribir. Ábrelo y revisa sus tarjetas.",
     studyFlashcards: "Estudiar tarjetas →",
   },
   feedback: {

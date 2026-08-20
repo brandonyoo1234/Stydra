@@ -864,6 +864,7 @@ const pt: Dictionary = {
     backToSubjects: "← Voltar aos temas",
     regenerate: "Regenerar",
     failed: "Não foi possível escrever essa análise. Tenta de novo num instante.",
+    noTopics: "Não há nada legível nesse pacote para escrever. Abra-o e verifique os cartões.",
     studyFlashcards: "Estudar flashcards →",
   },
   feedback: {

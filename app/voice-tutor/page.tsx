@@ -14,7 +14,7 @@ import { classifyBargeIn } from "@/lib/barge-in";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
-import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
+import { cardsFor, topicsFrom, turnQuery, PROMPT_TOPICS, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import {
   freshRecognition,
@@ -823,13 +823,22 @@ function VoiceTutorInner() {
         setIdleKey("voiceTutor.lectureUnavailable");
         return;
       }
+      // The sixth, and the last one the picker cannot see: the pack loaded and
+      // there is nothing in it to teach. A stored deck keeps the cards it
+      // could not parse as blanks so the ratings still line up by index (see
+      // `topicsFrom`), and reading the first eight slots as the first eight
+      // topics used to send "Cover these, in order: , , , , , , , " — a spoken
+      // lecture, charged for, on a pack the tutor was never shown.
+      const topics = topicsFrom(content, PROMPT_TOPICS);
+      if (topics.length === 0) {
+        setIdleKey("voiceTutor.lectureUnavailable");
+        return;
+      }
       // "Starting lecture…" stops being true the moment it does. Without this,
       // ending the session put the screen back on it, waiting for a second
       // lecture that this effect has already refused to start.
       setIdleKey("voiceTutor.tapToStart");
       setActive(true);
-      // Build lecture intro message
-      const topics = content.slice(0, 8).map((c) => c.question).join(", ");
     // How a lecture behaves is `lectureMode` in the system prompt now, not five
     // lines restated in the student's own turn. What is left here is the only
     // part that is about this pack: what to teach, and in what order.
@@ -841,7 +850,7 @@ function VoiceTutorInner() {
     // `languageInstruction` do its job.
       const lecturePrompt = `Give a spoken lecture on "${pack.title}".
 Introduce the topic warmly, then teach the first concept.
-Cover these, in order: ${topics}`;
+Cover these, in order: ${topics.join(", ")}`;
       // `hidden`: the model needs this turn to have a lecture to continue; the
       // student did not say it and should not see it attributed to them.
       sendToAI(lecturePrompt, { hidden: true });

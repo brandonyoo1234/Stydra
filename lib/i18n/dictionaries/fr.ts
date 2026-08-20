@@ -864,6 +864,7 @@ const fr: Dictionary = {
     backToSubjects: "← Retour aux sujets",
     regenerate: "Régénérer",
     failed: "Impossible de rédiger cette analyse. Réessayez dans un instant.",
+    noTopics: "Il n’y a rien de lisible dans ce pack pour rédiger une analyse. Ouvrez-le et vérifiez ses cartes.",
     studyFlashcards: "Réviser les cartes →",
   },
   feedback: {
