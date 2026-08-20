@@ -118,11 +118,16 @@ test("the one destination the four exits share still carries the pack", () => {
   // the account the reader already has. So the check is in three halves: the
   // source still names this pack, and each helper still hands back a link that
   // comes to it.
-  const named = /const backHere = `(\/share\/\$\{share_id\})`;/.exec(code);
+  //
+  // What the destination is built out of is named — `/share/` and this page's
+  // own id — and how, which is one interpolation, is not: the segment is
+  // wrapped in `encodeURIComponent` (tests/link-segment-round-trip.test.ts owns
+  // that rule) and the next thing to wrap it belongs to whoever writes it.
+  const named = /const backHere = `(\/share\/\$\{[^`]*share_id[^`]*\})`;/.exec(code);
   assert.ok(named, "the shared destination stopped naming the pack the reader is looking at");
   assert.match(code, /const signUpHref = signupPath\(backHere\);/, "the signup exits stopped reading it");
   assert.match(code, /const logInHref = signInHref\(backHere\);/, "the log in exits stopped reading it");
-  const here = named[1].replace("${share_id}", "abc123");
+  const here = named[1].replace(/\$\{[^}]*\}/, "abc123");
   for (const built of [signupPath(here), signInHref(here)]) {
     const url = new URL(built, "https://stydra.app");
     assert.equal(url.pathname, "/auth");
