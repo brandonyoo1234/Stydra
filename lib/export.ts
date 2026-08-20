@@ -108,6 +108,15 @@ export function exportFilename(title: string, extension: string, fallback = "sty
   const kept = clipToUnits(
     title
       .normalize("NFC")
+      // A surrogate with no partner is the same half-character this function
+      // takes care not to create, arriving already broken: the title is
+      // whatever was stored, and a pack renamed through an editor that cut on
+      // code units hands one over under the cap, where there is no cut to make
+      // and nothing below would notice. Half a character cannot be encoded as
+      // UTF-8, so the name reaches the browser unwritable however short it is.
+      // Dropped rather than spaced: it is the remains of one character, not a
+      // separator between two.
+      .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
       .replace(/[\u0000-\u001F\u007F<>:"/\\|?*]+/g, " ")
       .replace(/\s+/g, " ")
       .trim()
