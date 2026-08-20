@@ -53,3 +53,48 @@ export function useFocusOnArrival<T extends HTMLElement>(arrived: boolean) {
   }, [arrived]);
   return ref;
 }
+
+/**
+ * Put focus on the control that takes over from one this screen just killed —
+ * and only when this screen really did kill it.
+ *
+ * The hook above moves focus onto something that *arrived*. This is the other
+ * half of the same failure: a control that is still on screen and has stopped
+ * being one. The quiz's four options are the case it was written for. Picking
+ * an answer disables all four — three of them were never going to do anything
+ * and the fourth has already done it — and disabling the button the student
+ * pressed takes focus off it, because a disabled element cannot hold focus. The
+ * browser puts it on `<body>`, so the next Tab starts again at the skip link,
+ * a whole page above the one button left to press.
+ *
+ * So `disabled` on its own trades one defect for another, and this is the rest
+ * of it. Not a substitute for `disabled`: a dead control that still takes focus
+ * is a control making a claim, and the answer to that is to turn it off and
+ * hand focus on, not to leave it reachable.
+ *
+ * `document.activeElement` is checked rather than assumed, and that check is
+ * the whole difference from the hook above. What takes over is not always
+ * available in the frame the control dies in — the quiz's Next button spends a
+ * wrong answer's explanation request disabled, and focus cannot be moved to a
+ * disabled button at all, so `arrived` goes true a second or two later. By then
+ * the student may have Tabbed somewhere themselves or opened the tutor, and
+ * moving focus out from under them is the WCAG 3.2.1 failure this file's other
+ * hook is careful not to cause. Focus still on `<body>` is the evidence that
+ * nobody has taken it, and that is the only state worth rescuing.
+ */
+export function useFocusRescue<T extends HTMLElement>(arrived: boolean) {
+  const ref = useRef<T>(null);
+  // Seeded at mount, exactly as above: a condition already true when the screen
+  // renders is not something this screen took focus away from.
+  const was = useRef(arrived);
+  useEffect(() => {
+    const justArrived = arrived && !was.current;
+    was.current = arrived;
+    if (!justArrived) return;
+    // Not `!document.activeElement`. A disabled element leaves focus on the
+    // body, which is an element, and reads as somebody standing there.
+    if (document.activeElement && document.activeElement !== document.body) return;
+    ref.current?.focus();
+  }, [arrived]);
+  return ref;
+}

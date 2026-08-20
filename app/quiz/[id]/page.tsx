@@ -16,7 +16,7 @@ import { coerceStoredPack } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 import { logStudySession, getStreak } from "@/lib/streak";
 import { quizResult, quizProgress, bandKey } from "@/lib/quiz-progress";
-import { useFocusOnArrival } from "@/lib/focus-on-arrival";
+import { useFocusOnArrival, useFocusRescue } from "@/lib/focus-on-arrival";
 
 
 
@@ -49,6 +49,13 @@ function QuizScreen({ id }: { id: string }) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
+  // Whether the answer on screen was given here, by a press, on this visit.
+  // A resumed run restores `selected` out of storage with nothing having been
+  // pressed — see `loadPack` — and afterwards the two are indistinguishable,
+  // which is the whole difficulty with the focus rescue below: on a resumed run
+  // this screen never took focus off anything, so moving it on load would push
+  // a student straight past the question they came back to read.
+  const [answeredHere, setAnsweredHere] = useState(false);
   const [answers, setAnswers] = useState<(number | null)[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -115,6 +122,29 @@ function QuizScreen({ id }: { id: string }) {
   // `finished` is only ever set by `handleNext`; a resumed run never restores
   // it (the run is cleared at that moment), so this cannot fire on load.
   const scoreRef = useFocusOnArrival<HTMLHeadingElement>(finished);
+
+  // Is a question on screen being asked? The question block, its four options
+  // and the button under them are all drawn behind this, and the focus rescue
+  // below has to ask the same thing: a rescue that fires while the block is
+  // gone spends the one transition it gets on a button that isn't rendered,
+  // and then sits still when the button arrives. Named once rather than
+  // written out in both places, because the two drifting apart is a failure
+  // nothing on the screen would show.
+  const asking = !finished && questions.length > 0 && !generating;
+
+  // The four options stop being controls the moment one is picked. Three of
+  // them were never going to do anything and the fourth has already done it —
+  // `handleAnswer` returns on the spot for all four — but until they carried
+  // `disabled` they said otherwise: a keyboard user could still Tab through
+  // four buttons and press them, and a screen reader still offered four
+  // answers to a question that was already scored and already explained.
+  //
+  // Disabling the one holding focus is what costs the student their place, so
+  // it is handed on rather than dropped. `!loadingExplanation` because a wrong
+  // answer leaves Next disabled for the length of the explanation request, and
+  // `.focus()` on a disabled button does nothing whatever — the rescue would
+  // report itself done from `<body>`. See `useFocusRescue`.
+  const nextRef = useFocusRescue<HTMLButtonElement>(answeredHere && asking && selected !== null && !loadingExplanation);
 
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
@@ -265,6 +295,7 @@ function QuizScreen({ id }: { id: string }) {
   async function runHandleAnswer(optionIndex: number) {
     if (selected !== null) return;
     setSelected(optionIndex);
+    setAnsweredHere(true);
     const newAnswers = [...answers];
     newAnswers[current] = optionIndex;
     setAnswers(newAnswers);
@@ -341,6 +372,9 @@ function QuizScreen({ id }: { id: string }) {
   }
 
   function handleNext() {
+    // The next question has not been answered here, and the results screen has
+    // `scoreRef` for the focus this press destroys.
+    setAnsweredHere(false);
     setExplanation(null);
     setExplanationTruncated(false);
     if (current < questions.length - 1) {
@@ -481,7 +515,7 @@ function QuizScreen({ id }: { id: string }) {
         )}
 
         {/* Quiz */}
-        {!finished && questions.length > 0 && !generating && (
+        {asking && (
           <div>
             {/* Progress */}
             <div className="mb-8">
@@ -528,7 +562,7 @@ function QuizScreen({ id }: { id: string }) {
                 }
 
                 return (
-                  <button key={i} onClick={() => handleAnswer(i)}
+                  <button key={i} onClick={() => handleAnswer(i)} disabled={selected !== null}
                     className="w-full rounded-2xl p-4 text-left transition"
                     style={{ background: bgColor, border: `1px solid ${borderColor}`, color: textColor, cursor: selected !== null ? "default" : "pointer" }}>
                     <div className="flex items-center gap-3">
@@ -616,7 +650,7 @@ function QuizScreen({ id }: { id: string }) {
 
             {/* Next button */}
             {selected !== null && (
-              <button onClick={handleNext} disabled={loadingExplanation}
+              <button ref={nextRef} onClick={handleNext} disabled={loadingExplanation}
                 className="w-full rounded-full py-4 text-base font-medium transition disabled:opacity-50"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
                 {current < questions.length - 1 ? t("quiz.nextQuestion") : t("quiz.seeResults")}

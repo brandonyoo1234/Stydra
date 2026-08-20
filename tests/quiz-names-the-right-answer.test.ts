@@ -195,7 +195,9 @@ test("everything spoken is inside the region that speaks", () => {
   // A `sr-only` paragraph outside the live region is read only by somebody who
   // happens to walk over it, which is not the same as being told.
   const region = QUIZ.indexOf('<div role="status" aria-live="polite">');
-  const next = QUIZ.indexOf("<button onClick={handleNext}");
+  // Located by the handler it calls, not by the props that happen to precede
+  // it: a `ref=` added to hand focus on is not the region moving.
+  const next = QUIZ.search(/<button [^>]*onClick=\{handleNext\}/);
   assert.ok(region > 0 && next > region, "the live region or the Next button has moved");
   for (const s of SPOKEN) {
     assert.ok(s.at > region && s.at < next, `the claim under \`${s.guard}\` sits outside the live region`);
