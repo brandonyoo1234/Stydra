@@ -4,6 +4,7 @@ import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { MAX_IMAGE_BYTES, transcribeImage } from "@/lib/vision-extract";
 import { normalizeImageMime, type ImageMime } from "@/lib/image-mime";
 import { megabytes } from "@/lib/upload-limits";
+import { materialChars } from "@/lib/i18n/format";
 
 /** The photo cap as the message states it — a number, so it reaches the student
  *  in their own digits and decimal mark. See lib/upload-limits.ts. */
@@ -107,7 +108,9 @@ export async function POST(req: Request) {
     }
 
     const text = parts.join("\n\n").trim();
-    if (text.length < 40) {
+    // Counted as material, not as code units: forty code units of Chinese is
+    // most of a paragraph. See materialChars.
+    if (materialChars(text) < 40) {
       return NextResponse.json(
         {
           error:
