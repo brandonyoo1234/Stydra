@@ -12,7 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { src, sources, tag, block } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
-import { edgesPinned, insetsSpent, unspentEdges, EDGES, type Edge } from "./edge-chrome";
+import { edgesPinned, insetsSpent, unspentEdges, ruleFor, EDGES, type Edge } from "./edge-chrome";
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -24,7 +24,7 @@ const PAYMENT: Record<Edge, string[]> = {
   top: ["safe-top", "safe-top-offset"],
   bottom: ["bottom-nav"],
   left: ["safe-sides", "bottom-nav"],
-  right: ["safe-sides", "bottom-nav", "safe-right-offset"],
+  right: ["safe-sides", "bottom-nav", "safe-right"],
 };
 const NOISE = ["z-30", "z-[60]", "md:hidden", "hidden md:flex", "flex flex-col", "h-14", "px-4 pt-4", "origin-left", "overflow-hidden"];
 
@@ -188,12 +188,6 @@ function creditedTokens(): string[] {
   const mod = withoutComments(src("tests/edge-chrome.ts"));
   const body = block(mod, mod.indexOf("{", mod.indexOf("export function insetsSpent")));
   return [...new Set([...body.matchAll(/has\(tag,\s*`?"?([a-z-]+)"?`?\)/g)].map((m) => m[1]))];
-}
-
-/** The body of `.token { … }` in globals.css, or null if the class is not defined. */
-function ruleFor(css: string, token: string): string | null {
-  const m = new RegExp(`(^|[^-\\w.])\\.${token}\\s*\\{`, "m").exec(css);
-  return m === null ? null : block(css, m.index + m[0].length - 1);
 }
 
 test("a class token credited with an inset is one the stylesheet actually spends", () => {
