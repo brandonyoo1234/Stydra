@@ -138,7 +138,11 @@ function planTables(files: [string, string][]): { rel: string; name: string }[] 
     for (const m of withoutComments(code).matchAll(/\b(?:const|let)\s+(\w+)[^=;]*=\s*\{([^{}]*)\}/g)) {
       const pairs = [...m[2].matchAll(/(\w+)\s*:\s*([^,]+)/g)].map((p) => [p[1], p[2].trim()] as const);
       if (pairs.filter(([k]) => (PLANS as readonly string[]).includes(k)).length < 2) continue;
-      if (!pairs.every(([, v]) => /^\d+$/.test(v) || v === "Infinity")) continue;
+      // A decimal counts. `^\d+$` read every per-plan number as a whole one,
+      // which quietly exempted the only per-plan table that isn't: the price.
+      // A second `{ free: 0, pro: 7.99, max: 24.99 }` in a component was
+      // invisible to the check whose entire job is to find one.
+      if (!pairs.every(([, v]) => /^\d+(?:\.\d+)?$/.test(v) || v === "Infinity")) continue;
       out.push({ rel, name: m[1] });
     }
   }
@@ -157,12 +161,14 @@ test("a plan table is recognised by what it holds, not by what it is called", ()
       ["lib/checkout.ts", 'const CHECKOUT_BASE = { pro: "https://a", max: "https://b" };'],
       // One plan key is a fallback, not a table.
       ["x.ts", "const d = { free: 0, other: 1 };"],
+      // The price, retyped: per-plan numbers that are not whole ones.
+      ["components/Card.tsx", "const COST = { free: 0, pro: 7.99, max: 24.99 };"],
       // A number beside a plan name is not enough; the keys have to be plans.
       ["y.ts", "const w = { width: 3, height: 7 };"],
       // And prose describing the bug must not read as the bug.
       ["z.ts", "// const PACK_LIMIT = { free: 3, pro: Infinity, max: Infinity };"],
     ]),
-    ["lib/rate-limit.ts — PACK_LIMIT", `${HOME} — PLAN_CARDS`],
+    ["lib/rate-limit.ts — PACK_LIMIT", `${HOME} — PLAN_CARDS`, "components/Card.tsx — COST"],
   );
 });
 
@@ -194,6 +200,10 @@ test("every table of what a plan gets lives in the one file a screen can read", 
   // the whole idea of a hidden cap — so it is here for the other half of this
   // test's reason, which is that somebody adding a tier has one file to edit.
   //
+  // PRICE_USD is the eighth, and it is the one this check could not see until
+  // now: the values are decimals, and the shape below matched whole numbers
+  // only. The price was in seventy-three places and derived in none of them.
+  //
   // TRIAL_DAYS is the seventh and belongs for the first half: the free week
   // both paid tiers are sold on is a per-plan number the pricing table and the
   // Terms both state, and it was in neither of them — only in ten translated
@@ -201,7 +211,7 @@ test("every table of what a plan gets lives in the one file a screen can read", 
   const found = planTables(sources());
   assert.deepEqual(
     found.map((t) => t.name).sort(),
-    ["FAIR_USE_HEADROOM", "PLAN_CARDS", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_RANK", "PLAN_SOLVE_QUOTA", "TRIAL_DAYS"],
+    ["FAIR_USE_HEADROOM", "PLAN_CARDS", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_RANK", "PLAN_SOLVE_QUOTA", "PRICE_USD", "TRIAL_DAYS"],
     "a table of per-plan numbers appeared or vanished — if it is a new one, it belongs in lib/plan.ts",
   );
   assert.deepEqual(

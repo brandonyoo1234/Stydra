@@ -293,11 +293,49 @@ export const planLimits = (plan: string): string[] =>
 
 const PLAN_NAME: Record<Plan, string> = { free: "Free", pro: "Pro", max: "Max" };
 
-const PLAN_PRICE: Record<Plan, string> = {
-  free: "$0 / month",
-  pro: "$7.99 / month",
-  max: "$24.99 / month",
+/**
+ * What each plan costs a month, in US dollars, as a number.
+ *
+ * The one number in this file that is charged rather than metered, and the only
+ * one that had no home at all. It was written out seventy-three times: once for
+ * the Terms below, twice as English literals in the pricing table on
+ * app/landing-page.tsx, and seventy more across the ten dictionaries — the
+ * heading CTA, and the upgrade buttons on /settings, /profile and every
+ * UpgradeWall. Nothing related any of them, and nothing could: the guard that
+ * catches a second table of per-plan numbers matched `^\d+$` on the values, so
+ * a table of prices was the one per-plan table it was structurally unable to
+ * see. tests/plan-quota.test.ts now reads a decimal, and tests/price-truth.test.ts
+ * holds every sentence that states a price to this.
+ *
+ * Outside the `PLAN_` prefix on purpose, like FAIR_USE_HEADROOM and TRIAL_DAYS:
+ * that prefix means an allowance the app meters, and §5 of the Terms states a
+ * row for each. A price is not an allowance — it is the other side of the deal
+ * — and it already has its own line in every contract row below.
+ *
+ * A number rather than a string because the notation is not one thing. Every
+ * locale writes the same amount its own way — "$7.99", "7,99 $", "US$ 7,99" —
+ * and that is a translator's call, not this file's. What is not a translator's
+ * call is the amount, and that is what lives here.
+ */
+export const PRICE_USD: Record<Plan, number> = {
+  free: 0,
+  pro: 7.99,
+  max: 24.99,
 };
+
+/**
+ * A price the way the Terms state it: US notation, because the Terms are one
+ * document in one language. Cents are dropped when there are none — "$0 / month"
+ * rather than "$0.00 / month" — which is how the row already read.
+ */
+export function statePrice(usd: number): string {
+  const amount = Number.isInteger(usd) ? String(usd) : usd.toFixed(2);
+  return `$${amount} / month`;
+}
+
+const PLAN_PRICE: Record<Plan, string> = Object.fromEntries(
+  PLANS.map((plan) => [plan, statePrice(PRICE_USD[plan])])
+) as Record<Plan, string>;
 
 /**
  * The features a plan includes that no table meters — the ones that are on or
