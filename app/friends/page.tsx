@@ -14,6 +14,7 @@ import { useKeyedSingleFlight, useSingleFlight } from "@/lib/single-flight";
 import { eitherSide, readFriendships } from "@/lib/friendship";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { planFriendRequest, planSearchRow } from "@/lib/friend-request";
+import { onePerPair } from "@/lib/friend-pairs";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { answerFor, type SearchAnswer } from "@/lib/search-answer";
@@ -401,7 +402,14 @@ export default function FriendsPage() {
   const searchOutcome = answerFor(searchAnswer, searchQuery);
   const searchResults = searchOutcome.kind === "results" ? searchOutcome.rows : [];
 
-  const known = friends ?? [];
+  // One row per person before any of the three tabs filters it. A pair can own
+  // more than one row and they rarely agree, so filtering the raw list three
+  // ways drew the same person on two tabs at once — listed as a friend on one
+  // and as a request still waiting on the other, with no way to tell which
+  // saying was stale and nothing on the page ever clearing it. The tab labels
+  // counted them twice too. See lib/friend-pairs.ts, which is also where the
+  // search control one panel down gets its answer, so the four agree.
+  const known = onePerPair(friends ?? []);
   const acceptedFriends = known.filter((f) => f.status === "accepted");
   const pendingReceived = known.filter((f) => f.status === "pending" && f.direction === "received");
   const pendingSent = known.filter((f) => f.status === "pending" && f.direction === "sent");

@@ -9,9 +9,11 @@
  * calls accepting the inbound row "the repair". Repaired or not, the rows stay,
  * and every screen that describes the pair has to describe it from all of them.
  *
- * The three tabs of app/friends/page.tsx do: each one filters the whole list,
- * so a pair holding two rows is drawn on two of them. `planSearchRow` did not.
- * It took `friends.find((f) => f.id === userId)`, and `readFriendships` pages on
+ * Both readers of that list get their answer from here now, and for the same
+ * reason. The three tabs of app/friends/page.tsx each filter the whole list, so
+ * a pair holding two rows was drawn on two of them — see `onePerPair` below.
+ * `planSearchRow` had the mirror of that bug: it took
+ * `friends.find((f) => f.id === userId)`, and `readFriendships` pages on
  * `id`, so the list arrives oldest row first — which makes the row it picked the
  * oldest one about that pair, every load, for good. The oldest row is the one
  * that says least about where the pair actually got to.
@@ -69,6 +71,23 @@ export function pairStrength(row: PairRow): number {
 }
 
 /**
+ * Does `row` settle more about the pair than the row already held?
+ *
+ * One function so that the two things built on it — the answer about one
+ * person, and the list of answers about everybody — cannot rank the same two
+ * rows differently. They did have to agree and had no shared spelling to make
+ * them.
+ */
+function beats(row: PairRow, held: PairRow): boolean {
+  const strength = pairStrength(row);
+  const kept = pairStrength(held);
+  if (strength !== kept) return strength > kept;
+  // Same meaning, so the row with the lower id is the one that has been
+  // waiting longer — and the one planFriendRequest would act on.
+  return row.friend_row_id < held.friend_row_id;
+}
+
+/**
  * The row that decides what a screen may say about this pair, or null if no row
  * is about them.
  *
@@ -76,19 +95,54 @@ export function pairStrength(row: PairRow): number {
  *                here rather than trusted
  * @param userId  the other person
  */
-export function strongestPairRow(rows: PairRow[], userId: string): PairRow | null {
-  let best: PairRow | null = null;
+export function strongestPairRow<T extends PairRow>(rows: readonly T[], userId: string): T | null {
+  let best: T | null = null;
   for (const row of rows) {
     if (row.id !== userId) continue;
-    if (
-      best === null ||
-      pairStrength(row) > pairStrength(best) ||
-      // Same meaning, so the row with the lower id is the one that has been
-      // waiting longer — and the one planFriendRequest would act on.
-      (pairStrength(row) === pairStrength(best) && row.friend_row_id < best.friend_row_id)
-    ) {
-      best = row;
-    }
+    if (best === null || beats(row, best)) best = row;
   }
   return best;
+}
+
+/**
+ * The friends list with one row per person: the strongest row each pair owns.
+ *
+ * app/friends/page.tsx draws its three tabs by filtering one list three ways —
+ * accepted, pending inbound, pending outbound — so a pair holding two rows was
+ * drawn once per row, and the rows of a duplicated pair rarely say the same
+ * thing. The commonest duplicate this app makes is the two-people-press-Add
+ * one at the top of this file, and it puts the same person in two places at
+ * once on a screen small enough to see both:
+ *
+ *   - before either is answered, Alice is under "Pending" on the Friends tab
+ *     — *you asked her* — while the Requests tab beside it says she asked you
+ *     and offers Accept, and the tab strip counts her request;
+ *   - after Bob answers her from the Requests tab, his own older outbound row
+ *     stays pending forever, so Alice is listed as a friend and, eight lines
+ *     below on the same tab, as a request he is still waiting on an answer to.
+ *
+ * Neither saying is wrong about its own row. The screen is wrong, because a
+ * pair is one relationship and it has one state, and a student reading two
+ * answers has no way to tell which is stale — nor any way to clear it, since
+ * nothing on the page ever looks at the losing row again. "Friends (4)" counts
+ * that person twice as well: the tab labels are counts of rows wearing the
+ * word for people.
+ *
+ * So the list is collapsed to one row per person before the tabs filter it,
+ * by the same ranking `planSearchRow` already draws its control from — which
+ * is what makes the search tab and the three tabs agree about a pair rather
+ * than merely both being defensible.
+ *
+ * Order preserved, first row about a person deciding where that person sits:
+ * the caller renders this list, and `readFriendships` pages by row id, so
+ * re-sorting here would move somebody's card for a reason the screen can't
+ * name. `set()` on a key a Map already holds keeps its position.
+ */
+export function onePerPair<T extends PairRow>(rows: readonly T[]): T[] {
+  const best = new Map<string, T>();
+  for (const row of rows) {
+    const held = best.get(row.id);
+    if (!held || beats(row, held)) best.set(row.id, row);
+  }
+  return [...best.values()];
 }
