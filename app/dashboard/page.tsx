@@ -663,7 +663,7 @@ export default function Dashboard() {
       <Confetti fire={confetti} onDone={() => setConfetti(false)} />
 
       {loadError && (
-        <div role="alert" className="fixed inset-x-0 top-0 z-[80] flex items-start justify-center px-4 pt-4">
+        <div role="alert" className="fixed inset-x-0 top-0 z-[80] flex items-start justify-center px-4 pt-4 safe-top">
           <div className="flex max-w-md items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-lg" style={{
             background: "color-mix(in srgb, #F87171 14%, var(--surface))",
             border: "1px solid color-mix(in srgb, #F87171 45%, var(--surface))",

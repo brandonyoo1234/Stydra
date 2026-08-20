@@ -605,7 +605,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
   const bottomRef = useScrollAnchor(messages, !collapsed);
 
   return (
-    <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-300 hidden md:flex"
+    <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-300 hidden md:flex safe-top safe-right-offset"
       style={{ width: collapsed ? "48px" : "320px", background: S.surface, borderLeft: `1px solid ${S.border}` }}>
 
       {/* The triangle is the whole of this button. Without a name it is
@@ -845,13 +845,16 @@ function MobileAISheet({ tutor, open, onClose }: {
         aria-modal="true"
         aria-label={t("tutor.title")}
         inert={!open}
-        className="fixed bottom-0 left-0 right-0 z-50 md:hidden flex flex-col transition-transform duration-300 rounded-t-2xl overflow-hidden"
+        className="fixed bottom-0 left-0 right-0 z-50 md:hidden flex flex-col transition-transform duration-300 rounded-t-2xl overflow-hidden safe-sides"
         style={{
           transform: open ? "translateY(0)" : "translateY(100%)",
           background: S.surface,
           borderTop: `1px solid ${S.border}`,
           height: "70dvh",
-          paddingBottom: "env(safe-area-inset-bottom)",
+          // Through the variable, like every other reader of an inset — a
+          // second spelling of the same measurement is one the app cannot
+          // change in one place, and one a test cannot drive.
+          paddingBottom: "var(--safe-bottom)",
         }}>
 
         {/* Handle + header */}

@@ -507,9 +507,32 @@ select:focus {
   --safe-right: env(safe-area-inset-right, 0px);
 }
 
+/*
+ * Chrome pinned to an edge of the screen.
+ *
+ * Since app/layout.tsx moved the document into viewport-fit=cover, top-0,
+ * left-0 and right-0 mean the physical edge of the display — under the clock,
+ * under the notch, under the rounded corner — and not the edge of the safe
+ * area, which is where they landed while cover was being discarded. Four
+ * variables are defined above and exactly one of them, --safe-bottom, was ever
+ * read. These classes spend the other three.
+ *
+ * Padding rather than offset wherever the element paints a background: the
+ * bar's own colour should reach the physical edge (that is what
+ * `apple-mobile-web-app-status-bar-style: black-translucent` asks for) while
+ * its contents sit clear of the clock. `top`/`right` offsets are for the
+ * elements that paint no background of their own to fill the gap with.
+ */
+.safe-top { padding-top: var(--safe-top); }
+.safe-top-offset { top: var(--safe-top); }
+.safe-sides { padding-left: var(--safe-left); padding-right: var(--safe-right); }
+.safe-right-offset { right: var(--safe-right); }
+
 /* Bottom nav bar — shown only on mobile */
 .bottom-nav {
   padding-bottom: calc(0.5rem + var(--safe-bottom));
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
 }
 
 /* Main content padding when bottom nav is present */

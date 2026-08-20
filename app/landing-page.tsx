@@ -451,13 +451,13 @@ export default function Home() {
       {/* Scroll progress bar */}
       {!reduced && (
         <motion.div
-          className="fixed top-0 left-0 right-0 h-[2px] z-[60] origin-left"
+          className="fixed top-0 left-0 right-0 h-[2px] z-[60] origin-left safe-top-offset"
           style={{ scaleX: scrollYProgress, background: S.primary }}
         />
       )}
 
       {/* Nav */}
-      <nav className="sticky top-0 z-50"
+      <nav className="sticky top-0 z-50 safe-top"
         style={{
           backdropFilter: scrolled ? "blur(16px)" : "none",
           WebkitBackdropFilter: scrolled ? "blur(16px)" : "none",
