@@ -681,6 +681,7 @@ const ja: Dictionary = {
     dataPartial: "一部のデータを読み取れなかったため、このコピーは不完全です。少ししてからもう一度お試しください。",
     dangerZone: "危険ゾーン",
     dangerBlurb: "アカウントとすべてのデータを完全に削除します。これは元に戻せません。",
+    cancelBillingFirst: "アカウントを削除しても Stydra のサブスクリプションは解約されません。削除後はここから請求ページに入れなくなります。契約中の場合は、先に解約してください：",
     deleteMyAccount: "アカウントを削除",
     leaveReasonPrompt: "去る前に——もっとうまくできたことはありますか？",
     optional: "（任意）",

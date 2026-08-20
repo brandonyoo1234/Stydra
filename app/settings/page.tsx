@@ -13,6 +13,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { managePlanUrl } from "@/lib/checkout";
 import { isPlan } from "@/lib/plan";
+import { billingOutlivesDeletion } from "@/lib/cancel-first";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { authCheckResult } from "@/lib/auth-screen";
 import { CheckoutLink } from "@/components/CheckoutLink";
@@ -936,6 +937,30 @@ export default function SettingsPage() {
           <p className="text-sm mb-4" style={{ color: S.muted }}>
             {t("settings.dangerBlurb")}
           </p>
+
+          {/* The one thing on this card that deleting the account does not
+              delete. See lib/cancel-first.ts: there is no Lemon Squeezy API key
+              in this app, so nothing here can end a subscription — and the only
+              way a student can is the signed portal link on the profile row
+              this button destroys, reached through the auth user it destroys
+              too. So the last screen that can hand it over is this one, and it
+              has to hand it over before the press rather than after.
+
+              Above the delete button and outside the confirm step, so it is
+              read while the student is still deciding — the confirm step is
+              where somebody types DELETE, not where they weigh anything.
+
+              `loadFailed ? null` rather than `plan`: `plan` holds its initial
+              "free" when the profile read failed, which is the one value that
+              would send this away silently. */}
+          {billingOutlivesDeletion(loadFailed ? null : plan) && (
+            <p className="text-sm mb-4" style={{ color: S.text }}>
+              {t("settings.cancelBillingFirst")}{" "}
+              <NewTabLink href={managePlanUrl(portalUrl)} style={{ color: S.accent, fontWeight: 600 }}>
+                {t("settings.manageBilling")}
+              </NewTabLink>
+            </p>
+          )}
 
           {!showDeleteConfirm ? (
             <button onClick={() => setShowDeleteConfirm(true)}
