@@ -135,7 +135,7 @@ function assertForm(forms: Forms, expected: string, rendered: string, where: str
 // ------------------------------------- part one: the words are still English
 
 test("the corpus reaches every counted key in every locale", () => {
-  assert.equal(KEYS.length, 40, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 42, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;
