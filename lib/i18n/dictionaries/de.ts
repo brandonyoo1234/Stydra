@@ -700,6 +700,7 @@ const de: Dictionary = {
     dataPartial: "Ein Teil deiner Daten war nicht lesbar, diese Kopie ist also unvollständig. Versuch es gleich noch einmal.",
     dangerZone: "Gefahrenzone",
     dangerBlurb: "Lösche dein Konto und all deine Daten dauerhaft. Das kann nicht rückgängig gemacht werden.",
+    cancelBillingFirst: "Das Löschen deines Kontos kündigt kein Stydra-Abo — und danach kommst du von hier aus nicht mehr zur Abrechnungsseite. Falls du eins hast, kündige es zuerst:",
     deleteMyAccount: "Mein Konto löschen",
     leaveReasonPrompt: "Bevor du gehst — hätten wir etwas besser machen können?",
     optional: "(optional)",
