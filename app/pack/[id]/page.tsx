@@ -1339,7 +1339,11 @@ function PackScreen({ id }: { id: string }) {
   const generateStudyPlan = useSingleFlight(runGenerateStudyPlan);
 
   async function runGenerateStudyPlan() {
-    if (!examDate) return;
+    // `studyPairs` empty is a pack with nothing to plan around, and the button
+    // is not drawn in that state — this catches a press already in flight when
+    // the deck changed under it. It is the guard that stops a paid generation,
+    // so it is checked here rather than trusted to the render.
+    if (!examDate || studyPairs.length === 0) return;
     // On the way in, like every other write on this screen: the refusal below
     // comes down only by its ✕, so without this a student who retried the load,
     // got their history back and pressed Generate again would read their plan
@@ -2431,7 +2435,27 @@ function PackScreen({ id }: { id: string }) {
                       <div className="flex items-center gap-3">
                         <ExamPill daysLeft={daysLeft} />
                       </div>
-                      {!studyPlan && !generatingPlan && (
+                      {/* Guarded on the same deck Study and Recall stand on.
+                          A plan is a metered model call — /api/study-plan
+                          counts it against the student's month before it
+                          spends anything — and on a pack with nothing to
+                          study there is nothing for it to plan around:
+                          `hard` and `unseen` are both empty, the deck behind
+                          them is dropped card by card (see `studyPlanCards`),
+                          and the prompt's "cards to plan around" list arrives
+                          blank. What comes back is a week of generic revision
+                          written from the title, charged, and kept for seven
+                          days by lib/study-plan-store.ts.
+
+                          Withheld rather than explained, unlike
+                          `planNeedsHistory`: that is an outage a student can
+                          retry away, and this is the pack being empty, which
+                          every other offer on this screen already answers by
+                          not being drawn. The four zeros under the pill say
+                          why. A deck of blank cards is the case a
+                          `flashcards.length` guard cannot see — the slots are
+                          kept on purpose, so they count. */}
+                      {studyPairs.length > 0 && !studyPlan && !generatingPlan && (
                         <button onClick={generateStudyPlan}
                           className="rounded-full px-4 py-2 text-sm font-medium transition"
                           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -2480,11 +2504,16 @@ function PackScreen({ id }: { id: string }) {
                         )}
                         <StudyPlanText plan={studyPlan} />
                         {planTruncated && <PartialAnswer />}
-                        <button onClick={generateStudyPlan}
-                          className="relative tap mt-4 text-xs transition"
-                          style={{ color: S.muted }}>
-                          {t("pack.regenerate")}
-                        </button>
+                        {/* The plan itself stays — it was paid for and it is
+                            still readable — but the button that buys another
+                            one goes with the cards it would be about. */}
+                        {studyPairs.length > 0 && (
+                          <button onClick={generateStudyPlan}
+                            className="relative tap mt-4 text-xs transition"
+                            style={{ color: S.muted }}>
+                            {t("pack.regenerate")}
+                          </button>
+                        )}
                       </section>
                     )}
                   </div>
