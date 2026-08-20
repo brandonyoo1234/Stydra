@@ -106,6 +106,8 @@ type Effect = { what: string; from: "tap" | "browser" };
 
 type World = {
   activeRef: Ref<boolean>;
+  /** Which session is live — bumped by the End arm. See tests/tutor-turn-belongs-to-the-session-that-asked.test.ts. */
+  sessionRef: Ref<number>;
   phaseRef: Ref<Phase>;
   micLiveRef: Ref<boolean>;
   spokenTextRef: Ref<string>;
@@ -234,9 +236,9 @@ function bind(world: World, rec: SpeechRecognitionLike) {
   };
 
   const end = compile(BODIES.end, [
-    "activeRef", "recognitionRef", "retireRecognition", "stopSpeaking", "micLiveRef",
-    "spokenTextRef", "bargeInBrokenRef", "setActive", "setPhase", "setStatusText",
-    "setTranscript", "tRef",
+    "activeRef", "sessionRef", "recognitionRef", "retireRecognition", "stopSpeaking",
+    "micLiveRef", "spokenTextRef", "bargeInBrokenRef", "setActive", "setPhase",
+    "setStatusText", "setTranscript", "tRef",
   ]);
   const onstart = compile(BODIES.onstart, [
     "micLiveRef", "activeRef", "setActive", "phaseRef", "setPhase", "setStatusText",
@@ -256,9 +258,9 @@ function bind(world: World, rec: SpeechRecognitionLike) {
 
   return {
     end: () => end(
-      world.activeRef, world.recognitionRef, retireRecognition, stopSpeaking,
-      world.micLiveRef, world.spokenTextRef, world.bargeInBrokenRef, setActive,
-      setPhase, setStatusText, setTranscript, tRef,
+      world.activeRef, world.sessionRef, world.recognitionRef, retireRecognition,
+      stopSpeaking, world.micLiveRef, world.spokenTextRef, world.bargeInBrokenRef,
+      setActive, setPhase, setStatusText, setTranscript, tRef,
     ),
     onstart: () => onstart(
       world.micLiveRef, world.activeRef, setActive, world.phaseRef, setPhase,
@@ -366,6 +368,7 @@ const CASES = corpus();
 function liveSession(c: Case): { world: World; rec: SpeechRecognitionLike; wire: ReturnType<typeof bind> } {
   const world: World = {
     activeRef: { current: true },
+    sessionRef: { current: 0 },
     phaseRef: { current: c.phase },
     micLiveRef: { current: c.micLive },
     spokenTextRef: { current: c.phase === "speaking" ? c.spoken : "" },
