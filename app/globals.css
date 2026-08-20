@@ -543,9 +543,16 @@ select:focus {
   padding-right: var(--safe-right);
 }
 
-/* Main content padding when bottom nav is present */
-.has-bottom-nav {
-  padding-bottom: calc(4.5rem + var(--safe-bottom));
+/* Main content padding when the bottom nav is present.
+ *
+ * Inside the breakpoint, because the bar is `md:hidden`: an unconditional
+ * reserve ends every signed-in desktop screen in 4.5rem of empty scroll under
+ * a bar that was never drawn. 767px is what `md:` means, and it is the same
+ * width the sidebar's margin is cancelled at further down. */
+@media (max-width: 767px) {
+  .has-bottom-nav {
+    padding-bottom: calc(4.5rem + var(--safe-bottom));
+  }
 }
 
 /* Prevent zoom on field focus on iOS.
