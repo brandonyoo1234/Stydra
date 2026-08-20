@@ -16,6 +16,8 @@
  * browser; `downloadFile` is the one piece that touches the DOM.
  */
 
+import { clipToUnits } from "./display-width";
+
 /**
  * Excel and Sheets read a leading `=`, `+`, `-` or `@` as the start of a
  * formula, so a card whose answer begins with one is executed rather than
@@ -70,25 +72,51 @@ export function cardsToCsv(cards: readonly { question: string; answer: string }[
 export const CSV_BOM = "\uFEFF";
 
 /**
+ * How much of a pack title a filename keeps.
+ *
+ * Code units rather than characters because the limit being stayed under is
+ * the filesystem's, and no filesystem counts characters: NTFS allows 255
+ * UTF-16 units, APFS and ext4 allow 255 UTF-8 bytes. Eighty units is 80 bytes
+ * of Latin and 240 of Sinhala or Devanagari — the worst case in the scripts
+ * this app ships in, and still short enough for the extension.
+ */
+const FILENAME_UNITS = 80;
+
+/**
  * A filename built from a pack title the student chose.
  *
  * Path separators and the Windows reserved characters go, because a downloaded
  * file lands in a real directory. Leading dots go too: `.zshrc` is a hidden
  * file on macOS and Linux, and a download that vanishes is worse than one with
- * an ugly name. Length is capped well under any filesystem's limit, and an
- * empty result falls back rather than producing a file called `.csv`.
+ * an ugly name. An empty result falls back rather than producing a file called
+ * `.csv`.
+ *
+ * The cap is spent in code units and the cut is made between characters, which
+ * `.slice(0, 80)` did not do. An emoji is the ordinary way a student names a
+ * deck, and a title long enough to reach the cap with one at the boundary came
+ * back ending in a lone surrogate — not a character at all, and not something
+ * a name on disk can hold, so it is replaced or the name is dropped on the way
+ * to the download. A Sinhala or Hindi title reached the cap two or three times
+ * sooner in units than it looked like it should, landing in the middle of a
+ * cluster, and the file arrived under a consonant with the vowel sign it was
+ * written with sheared off — the one shape no reader of that script would ever
+ * type. Both are the mistake `lib/i18n/format.ts` names on `graphemes`:
+ * `slice` answers a question about storage, and it was being asked one about
+ * writing.
  */
 export function exportFilename(title: string, extension: string, fallback = "stydra"): string {
-  const cleaned = title
-    .normalize("NFC")
-    .replace(/[\u0000-\u001F\u007F<>:"/\\|?*]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^\.+/, "")
-    .slice(0, 80)
-    // Trailing dots and spaces are silently dropped by Windows, which would
-    // leave "notes ." and "notes" as the same file.
-    .replace(/[. ]+$/, "");
+  const kept = clipToUnits(
+    title
+      .normalize("NFC")
+      .replace(/[\u0000-\u001F\u007F<>:"/\\|?*]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^\.+/, ""),
+    FILENAME_UNITS,
+  );
+  // Trailing dots and spaces are silently dropped by Windows, which would
+  // leave "notes ." and "notes" as the same file.
+  const cleaned = kept.replace(/[. ]+$/, "");
   return `${cleaned || fallback}.${extension}`;
 }
 
