@@ -31,6 +31,28 @@ import { withoutComments } from "./strip-comments";
 const NOTES = withoutComments(src("app/notes/page.tsx"));
 
 /**
+ * Whether `body` leaves the state `setter` writes empty.
+ *
+ * Either by calling the setter with nothing, or by calling the function that
+ * owns it with nothing to say: the red box on this screen has its sentence and
+ * its Upgrade offer written through one writer, so that the offer cannot
+ * outlive the sentence that earned it. Resolved from the setter rather than
+ * spelled, so renaming that writer does not turn this into a rule about a name.
+ */
+function clears(body: string, setter: string): boolean {
+  const call = new RegExp(`\\b${setter}\\(\\s*null\\s*\\)`);
+  if (call.test(body)) return true;
+  const found: { name: string; body: string }[] = [];
+  for (const m of NOTES.matchAll(/\bfunction (\w+)\s*\([^)]*\)\s*\{/g)) {
+    const b = block(NOTES, m.index + m[0].length - 1);
+    if (new RegExp(`\\b${setter}\\(`).test(b)) found.push({ name: m[1], body: b });
+  }
+  return found
+    .filter((f) => !found.some((g) => g !== f && f.body.includes(`function ${g.name}(`)))
+    .some((f) => new RegExp(`\\b${f.name}\\(\\s*null\\s*\\)`).test(body));
+}
+
+/**
  * The function that empties the screen, found by what it does.
  *
  * Not by its name: `reset` is the sort of name that gets a second copy called
@@ -152,6 +174,6 @@ test("emptying the screen leaves nothing armed and no message about what is gone
   // The refusal that stopped the last generation was about a transcript this
   // just deleted; left up, it pins a red box and an Upgrade button over an
   // empty recorder.
-  assert.match(body, /setError\(null\)/, "an error about the old transcript outlives it");
-  assert.match(body, /setQuota\(null\)/, "a quota refusal outlives the transcript it refused");
+  assert.ok(clears(body, "setError"), "an error about the old transcript outlives it");
+  assert.ok(clears(body, "setQuota"), "a quota refusal outlives the transcript it refused");
 });

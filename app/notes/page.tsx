@@ -183,6 +183,33 @@ export default function LiveNotesPage() {
   }, []);
 
   /**
+   * Put a sentence in the red box, and settle in the same act whether the
+   * upgrade belongs under it.
+   *
+   * The two states are one claim rendered in two parts: the words, and the
+   * button that says those words can be paid to go away. `quota` is kept out
+   * of `error` on purpose — the buttons must never depend on matching message
+   * text — but that only works if the pair moves together, and it did not.
+   * Seven places wrote `error` and two wrote `quota`, so an offer raised by
+   * one sentence outlived it and attached itself to the next.
+   *
+   * The reachable one was not exotic. A free student out of packs is refused,
+   * with the upgrade under it; the recorder is still on the screen, because
+   * nothing was generated; they press Start recording, which withdrew the
+   * sentence and left the offer standing; the microphone is denied. The box
+   * came back saying "Microphone access denied" with Upgrade to Pro under it —
+   * an offer to sell a subscription that would not open the microphone.
+   *
+   * So there is one way to write into that box, it takes both halves, and the
+   * second half defaults to "no offer". A refusal that can be paid to go away
+   * now has to say so at the call site.
+   */
+  function say(message: string | null, kind: "free" | null = null) {
+    setError(message);
+    setQuota(kind);
+  }
+
+  /**
    * Save the transcript, and remember whether storage took it.
    *
    * Every write to the draft goes through here — including the ones from the
@@ -254,9 +281,9 @@ export default function LiveNotesPage() {
 
   async function runRetrySave() {
     setSavingPack(true);
-    setError(null);
     setSaveFailed(false);
     try {
+      say(null);
       const stored = await savePack({
         title,
         study_guide: studyGuide,
@@ -321,12 +348,12 @@ export default function LiveNotesPage() {
       // restart — treating those as fatal is what used to end the recording
       // silently a minute in.
       if (code === "not-allowed" || code === "service-not-allowed") {
-        setError(t("live.micDenied"));
+        say(t("live.micDenied"));
         stopRecording();
         return;
       }
       if (code === "audio-capture") {
-        setError(t("live.noMic"));
+        say(t("live.noMic"));
         stopRecording();
         return;
       }
@@ -360,7 +387,7 @@ export default function LiveNotesPage() {
     wantRecordingRef.current = true;
     lastResultAtRef.current = Date.now();
     setRecording(true);
-    setError(null);
+    say(null);
     setRestored(false);
     setReconnecting(false);
 
@@ -405,13 +432,12 @@ export default function LiveNotesPage() {
   const generateFromTranscript = useSingleFlight(runGenerateFromTranscript);
 
   async function runGenerateFromTranscript() {
-    if (!transcript.trim()) { setError(t("notes.noTranscript")); return; }
+    if (!transcript.trim()) { say(t("notes.noTranscript")); return; }
     setGenerating(true);
-    setError(null);
     setSaveFailed(false);
-    setQuota(null);
 
     try {
+      say(null);
       // Read again rather than trusting the meter drawn on mount: a lecture is
       // fifty minutes long, and a pack generated in another tab — or on the
       // upload screen — happened inside it.
@@ -438,8 +464,7 @@ export default function LiveNotesPage() {
             // The transcript stays exactly where it is. This branch spends
             // nothing, so there is nothing to clear — and the draft is the
             // only copy of a lecture that happened once.
-            setError(t("upload.errQuotaFree", { quota: allowance.quota }));
-            setQuota("free");
+            say(t("upload.errQuotaFree", { quota: allowance.quota }), "free");
             return;
           }
         }
@@ -479,8 +504,7 @@ export default function LiveNotesPage() {
         // upgrading would not lift it, so offering the upsell there would be a
         // lie — see components/UpgradePrompt.tsx.
         if (r.code === "quota_packs_free") {
-          setError(message);
-          setQuota("free");
+          say(message, "free");
           return;
         }
         throw new UserFacingError(message);
@@ -519,7 +543,7 @@ export default function LiveNotesPage() {
       }
     } catch (err) {
       console.error("[notes] generation failed:", err);
-      setError(userMessage(err, t("common.error")));
+      say(userMessage(err, t("common.error")));
     } finally {
       setGenerating(false);
     }
@@ -551,8 +575,7 @@ export default function LiveNotesPage() {
     // The refusal that stopped the last generation was about a transcript this
     // is deleting. Left up, the red box and its Upgrade button pin themselves
     // over an empty recorder — an error message about nothing on screen.
-    setError(null);
-    setQuota(null);
+    say(null);
     setTranscript("");
     setInterimTranscript("");
     setTitle("");

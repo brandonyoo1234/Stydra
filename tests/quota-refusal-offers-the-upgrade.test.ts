@@ -34,9 +34,9 @@
  * a blanket raise fails as loudly as no raise at all.
  *
  * Nothing here restates the screen's logic. The two conditions are lifted out
- * of app/notes/page.tsx as source text — every `if` head enclosing each
- * `setQuota("free")` — and compiled, so the test asks the shipped expression
- * what it does. The sentences are measured by calling the real
+ * of app/notes/page.tsx as source text — every `if` head enclosing each place
+ * the screen raises the offer — and compiled, so the test asks the shipped
+ * expression what it does. The sentences are measured by calling the real
  * `apiErrorMessage` with an echoing `t`, and the premise by calling the real
  * `readAllowance` and the real `enforceGenerateQuota` against a stub PostgREST.
  */
@@ -121,10 +121,61 @@ const FLOW = (() => {
 
 const FETCH_AT = NOTES.indexOf('"/api/generate"', FLOW.open);
 
+/** `raw` split on its top-level commas, quotes and nesting stepped over. */
+function argList(raw: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(raw, i); continue; }
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (c === "," && depth === 0) { out.push(raw.slice(start, i).trim()); start = i + 1; }
+  }
+  out.push(raw.slice(start).trim());
+  return out;
+}
+
+/**
+ * The one function on this screen that writes the upgrade prompt's state.
+ *
+ * Both halves of the red box — the sentence and whether the upgrade sits under
+ * it — go through a single writer, so that the offer cannot outlive the
+ * sentence that earned it; tests/upgrade-offer-follows-the-sentence.test.ts
+ * holds that rule. Found here by the setter it owns rather than by its name, so
+ * renaming it does not quietly empty this scan instead of failing it.
+ */
+const WRITER = (() => {
+  const found: { name: string; open: number; end: number }[] = [];
+  for (const m of NOTES.matchAll(/\bfunction (\w+)\s*\([^)]*\)\s*\{/g)) {
+    const open = m.index + m[0].length - 1;
+    const end = blockEnd(NOTES, open);
+    if (/\bsetQuota\(/.test(NOTES.slice(open, end))) found.push({ name: m[1], open, end });
+  }
+  // The component itself contains every one of them; what is wanted is the
+  // innermost, the one holding no other candidate.
+  const inner = found.filter((f) => !found.some((g) => g !== f && g.open > f.open && g.end < f.end));
+  assert.equal(inner.length, 1, `functions writing the upgrade state: ${inner.map((f) => f.name).join(", ")}`);
+  return inner[0];
+})();
+
 /** Every place the generation flow raises the upgrade prompt's state. */
-const RAISES = [...NOTES.matchAll(/setQuota\("free"\)/g)]
-  .map((m) => m.index)
-  .filter((i) => i > FLOW.open && i < FLOW.end);
+const RAISES = (() => {
+  const out: number[] = [];
+  // Through the writer, carrying the offer …
+  for (const m of NOTES.matchAll(new RegExp(`\\b${WRITER.name}\\(`, "g"))) {
+    if (m.index <= FLOW.open || m.index >= FLOW.end) continue;
+    const open = m.index + m[0].length - 1;
+    const last = argList(NOTES.slice(open + 1, closeParen(NOTES, open) - 1)).slice(-1)[0];
+    if (last === '"free"') out.push(m.index);
+  }
+  // … or past it, which is the other way this screen could get it wrong.
+  for (const m of NOTES.matchAll(/\bsetQuota\(\s*"free"\s*\)/g)) {
+    if (m.index > FLOW.open && m.index < FLOW.end) out.push(m.index);
+  }
+  return out.sort((a, b) => a - b);
+})();
 
 /**
  * A raise, with the condition that has to hold for it and the sentence set
@@ -133,15 +184,16 @@ const RAISES = [...NOTES.matchAll(/setQuota\("free"\)/g)]
 function raiseAt(at: number) {
   const braces = enclosingBraces(NOTES, FLOW.open, at);
   const conds = braces.map((b) => ifHead(NOTES, b)).filter((h): h is string => h !== null);
-  const innermost = braces[braces.length - 1];
-  const sentence = block(NOTES, innermost).match(/setError\(\s*t\("([\w.]+)"/);
-  return { conds, sentence: sentence?.[1] ?? null };
+  const open = NOTES.indexOf("(", at);
+  const parts = argList(NOTES.slice(open + 1, closeParen(NOTES, open) - 1));
+  const sentence = parts[0].match(/^t\("([\w.]+)"/);
+  return { conds, parts, sentence: sentence?.[1] ?? null };
 }
 
 test("the flow raises the upgrade from both of the places that can refuse it", () => {
   // The defect this file exists for: there used to be one of these, before the
   // fetch. A refusal that arrives from the route is the same refusal.
-  assert.equal(RAISES.length, 2, `setQuota("free") sites in the generation flow`);
+  assert.equal(RAISES.length, 2, "places the generation flow offers the upgrade");
   assert.ok(RAISES[0] < FETCH_AT, "one raise belongs to the local check, before the request");
   assert.ok(RAISES[1] > FETCH_AT, "and one to the answer the route sends back");
 });
@@ -164,15 +216,14 @@ test("the remote refusal shows the words the code table gave it", () => {
   // returned, so the binding is checked here rather than assumed: an upgrade
   // prompt raised beside a different sentence — or beside none — is the same
   // contradiction as a sentence raised beside no upgrade.
-  const body = block(NOTES, enclosingBraces(NOTES, FLOW.open, RAISES[1]).slice(-1)[0]);
-  const shown = body.match(/setError\(\s*([^;]*?)\s*\)\s*;/);
+  const shown = REMOTE.parts[0];
   assert.ok(shown, "the remote branch sets an error message");
   const from = NOTES.slice(FLOW.open, RAISES[1]).match(/\b(?:const|let)\s+(\w+)\s*=\s*apiErrorMessage\(/);
   assert.ok(from, "and that message is read out of the failure by apiErrorMessage");
   assert.equal(
-    shown[1],
+    shown,
     from[1],
-    `the sentence shown is "${shown[1]}", not the one apiErrorMessage returned`
+    `the sentence shown is "${shown}", not the one apiErrorMessage returned`
   );
 });
 
