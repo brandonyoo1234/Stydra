@@ -19,8 +19,16 @@
  * So: an element pinned to an edge spends that edge's inset. This module says
  * which edges a tag pins and which it pays for, and the difference is the bug.
  */
+import { block } from "./source-scan";
+
 export type Edge = "top" | "bottom" | "left" | "right";
 export const EDGES: Edge[] = ["top", "bottom", "left", "right"];
+
+/** The body of `.token { … }` in a stylesheet, or null if the class is not defined. */
+export function ruleFor(css: string, token: string): string | null {
+  const m = new RegExp(`(^|[^-\\w.])\\.${token}\\s*\\{`, "m").exec(css);
+  return m === null ? null : block(css, m.index + m[0].length - 1);
+}
 
 const has = (tag: string, token: string) =>
   new RegExp(`(^|[\\s"'\`])${token.replace(/[-[\]/{}()*+?.\\^$|]/g, "\\$&")}($|[\\s"'\`])`).test(tag);
@@ -48,7 +56,7 @@ export function insetsSpent(tag: string): Edge[] {
   const pay = (e: Edge) => out.add(e);
   if (has(tag, "safe-top") || has(tag, "safe-top-offset") || tag.includes("var(--safe-top)")) pay("top");
   if (has(tag, "safe-sides") || tag.includes("var(--safe-left)")) pay("left");
-  if (has(tag, "safe-sides") || has(tag, "safe-right-offset") || tag.includes("var(--safe-right)")) pay("right");
+  if (has(tag, "safe-sides") || has(tag, "safe-right") || tag.includes("var(--safe-right)")) pay("right");
   if (tag.includes("var(--safe-bottom)")) pay("bottom");
   // The bottom nav's own class carries all three of its edges in globals.css,
   // which is why it names none of them here.
