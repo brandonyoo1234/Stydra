@@ -6,10 +6,13 @@ import { MAX_PDF_BYTES, transcribeScannedPdf } from "@/lib/vision-extract";
 import { type Prose } from "@/lib/model-json";
 import { MAX_PDF_UPLOAD_BYTES, checkExtracted } from "@/lib/input-limits";
 import { megabytes } from "@/lib/upload-limits";
+import { materialChars } from "@/lib/i18n/format";
 
 // A PDF exported from slides can legitimately be text-light, but under this
 // much text across the whole document it's a scan (or an image-only export) and
-// the text layer is useless.
+// the text layer is useless. Measured in material, not code units — otherwise a
+// perfectly good Chinese text layer is called a scan and the student pays for a
+// vision call per page to be told the PDF has no selectable text.
 const MIN_USEFUL_CHARS = 200;
 
 /** The scan cap as the message states it, rounded down, and a number so the
@@ -59,7 +62,7 @@ export async function POST(req: Request) {
       text = "";
     }
 
-    if (text.length >= MIN_USEFUL_CHARS) {
+    if (materialChars(text) >= MIN_USEFUL_CHARS) {
       const tooMuch = checkExtracted(text);
       return tooMuch ?? NextResponse.json({ text });
     }
@@ -100,7 +103,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (vision.text.length < 40) {
+    if (materialChars(vision.text) < 40) {
       // Keep whatever the text layer gave us over nothing at all.
       if (text.length > 0) return NextResponse.json({ text, scanned: true });
       return NextResponse.json(

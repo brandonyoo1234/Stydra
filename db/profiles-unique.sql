@@ -40,16 +40,46 @@ begin;
 --    rows: profiles has grown columns over time (language, reminders_enabled,
 --    last_reminder_sent) and a field-by-field merge would silently drop any
 --    column added after this file was written.
+--
+--    THE ORDER BELOW IS `planRank` AND `compareProfileRows` IN lib/profile.ts.
+--    It has to be, because the app picks a row out of the duplicates on every
+--    read and this file picks one to keep: two spellings of one decision, and
+--    the day they disagree is the day a student's name and avatar change
+--    because somebody ran a file. tests/duplicate-profile-merge.test.ts parses
+--    this clause and holds the app to it.
+--
+--    Two edges the plain `when 'max' then 0 when 'pro' then 1 else 2` got
+--    backwards, and both of them cost the person who paid:
+--
+--      * A plan name this build has never heard of is a tier sold after this
+--        code shipped, not a free account. `else 2` filed it with `free` — so
+--        the row carrying it lost to any row on Pro, and this DELETE was what
+--        took the tier away. A file whose stated job is that "a merge can never
+--        demote someone who paid" demoted exactly the subscribers nobody had
+--        got round to adding to PLAN_RANK yet, permanently and silently.
+--      * A NULL or empty plan is an absence, not a tier. It ranked level with
+--        `free`, so which of the two survived came down to the rungs below —
+--        while the app ranks it strictly under free, and kept the other one.
+--
+--    And `customer_portal_url` is tested for emptiness like the two columns
+--    above it. It was the odd one out at `is not null`, which makes `''` — a
+--    link to nowhere — outrank a row that has real profile data recorded on it.
 with ranked as (
   select
     id,
     row_number() over (
       partition by user_id
       order by
-        case plan when 'max' then 0 when 'pro' then 1 else 2 end,
+        case
+          when plan is null or plan = '' then 4
+          when plan = 'free' then 3
+          when plan = 'pro' then 2
+          when plan = 'max' then 1
+          else 0
+        end,
         (username is not null and username <> '') desc,
         (avatar_url is not null and avatar_url <> '') desc,
-        (customer_portal_url is not null) desc,
+        (customer_portal_url is not null and customer_portal_url <> '') desc,
         created_at asc,
         id asc
     ) as rn

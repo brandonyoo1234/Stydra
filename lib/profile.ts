@@ -24,6 +24,13 @@ const withPlan = (columns: string) =>
  * tests/duplicate-profile-order.test.ts reads the migration to check they still
  * are. The two have to agree: if the app shows one row and the merge keeps the
  * other, a student's name and avatar change on the day somebody runs a SQL file.
+ *
+ * That test reads the migration for these three column *names*. The rest of the
+ * ORDER BY — the plan buckets above them, the emptiness test inside each of
+ * them, the age and the key below them — is read by
+ * tests/duplicate-profile-merge.test.ts, which runs the whole clause against
+ * `compareProfileRows` over a corpus of duplicates. Three rungs had drifted by
+ * the time anybody looked.
  */
 const FILLED_FIRST = ["username", "avatar_url", "customer_portal_url"] as const;
 

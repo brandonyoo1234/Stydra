@@ -455,7 +455,36 @@ export default function LiveNotesPage() {
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
 
       const r = await readApi<GeneratedPack>(res);
-      if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
+      if (!r.ok) {
+        const message = apiErrorMessage(r, t, "errors.failed");
+        // The same refusal the check above makes, arriving from the side that
+        // counts. The check above is a courtesy and it is blind in more ways
+        // than it looks: it is skipped whole when the session read hasn't
+        // handed over an id, it stands down when the plan or the count didn't
+        // come back — both are ordinary supabase failures and there are two
+        // round trips in which to have one — and it cannot see a pack spent in
+        // another tab between its count and the route's. Every one of those
+        // ends here, with `quota_packs_free` and the same sentence the branch
+        // above sells the upgrade under.
+        //
+        // Without this the sentence arrived alone: "You've used all 3 free
+        // packs this month. Upgrade to Pro for unlimited packs" with nothing on
+        // the screen to press — the refusal said twice rather than answered.
+        // /upload has raised this from both sides since it grew the meter; this
+        // screen raised it from one, and it is the worse of the two to leave
+        // half-wired, because a paste is still in the clipboard and a lecture
+        // happened once.
+        //
+        // Only the pack quota. A fair-use refusal reaches the same line and
+        // upgrading would not lift it, so offering the upsell there would be a
+        // lie — see components/UpgradePrompt.tsx.
+        if (r.code === "quota_packs_free") {
+          setError(message);
+          setQuota("free");
+          return;
+        }
+        throw new UserFacingError(message);
+      }
       const data = r.data;
 
       // Metered by the route the moment it accepted this, so the count the
