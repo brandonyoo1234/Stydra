@@ -13,6 +13,10 @@ import { matchingPacks } from "@/lib/pack-search";
 import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
 import { cardCount } from "@/lib/pack-counts";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
+import {
+  NO_EDITOR, openEditor, closeEditor, typeDate, submitEditor, refuseSave, acceptSave,
+  isOpen, showsFailure, type ExamEditor,
+} from "@/lib/exam-editor";
 import { buildReviewQueue, dueCardsByPack, flattenCards, ratedCardsByPack, scheduledToday } from "@/lib/review-queue";
 import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { getReviewedToday, claimMilestoneOnce, dailyGoal, STREAK_MILESTONES } from "@/lib/daily";
@@ -121,9 +125,10 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [examDates, setExamDates] = useState<ExamDate[]>([]);
   const [cardProgress, setCardProgress] = useState<CardProgress[]>([]);
-  const [settingExam, setSettingExam] = useState<number | null>(null);
-  const [examInput, setExamInput] = useState("");
-  const [examError, setExamError] = useState<number | null>(null);
+  // Which pack's exam-date editor is open, what its box holds, and whether it
+  // is admitting a refusal — one value, because the third fact is only ever
+  // true *about* the other two. See lib/exam-editor.ts.
+  const [examEditor, setExamEditor] = useState<ExamEditor>(NO_EDITOR);
   // Set when a read came back incomplete. Rendering a smaller number as if it
   // were the truth is worse than saying the page isn't showing everything.
   // Holds the message KEY, not the message: translating inside the mount effect
@@ -435,24 +440,29 @@ export default function Dashboard() {
   const sharedFiltered = useMemo(() => matchingPacks(sharedPacks, search), [search, sharedPacks]);
 
   async function saveExamDate(packId: number) {
-    if (!examInput || !userId) return;
-    setExamError(null);
+    if (!userId) return;
+    // The token this attempt answers with. `submitEditor` returns the state
+    // untouched when there is nothing to save, and mints a fresh token
+    // otherwise — so every answer below can be checked against what is on
+    // screen when it lands, instead of being applied to whatever is there.
+    const sent = submitEditor(examEditor);
+    if (sent === examEditor) return;
+    setExamEditor(sent);
     // The error was discarded, so the countdown appeared on the card and then
     // vanished on the next load — and the exam-reminder cron never knew about
     // the date at all. Check-then-insert was the other half of that: two rows
     // for one pack make the pack page's .single() read fail exactly as it does
     // for no rows, so the date reads back as never set.
-    const { error } = await storeExamDate(supabase, userId, packId, examInput);
+    const { error } = await storeExamDate(supabase, userId, packId, sent.date);
     if (error) {
-      setExamError(packId);
+      setExamEditor((s) => refuseSave(s, sent.attempt));
       return;
     }
     setExamDates((prev) => {
       const f = prev.filter((e) => e.pack_id !== packId);
-      return [...f, { pack_id: packId, exam_date: examInput }];
+      return [...f, { pack_id: packId, exam_date: sent.date }];
     });
-    setSettingExam(null);
-    setExamInput("");
+    setExamEditor((s) => acceptSave(s, sent.attempt));
   }
 
   function getExamForPack(packId: number) {
@@ -1217,14 +1227,14 @@ export default function Dashboard() {
                 )}
 
                 <div className="pt-2" style={{ borderTop: `1px solid ${S.border}` }}>
-                  {settingExam === pack.id ? (
+                  {isOpen(examEditor, pack.id) ? (
                     <div>
-                    {examError === pack.id && (
+                    {showsFailure(examEditor, pack.id) && (
                       <p role="alert" className="mb-2 text-xs" style={{ color: "#F87171" }}>{t("dashboard.examDateFailed")}</p>
                     )}
                     <div className="flex gap-2">
-                      <input type="date" value={examInput} aria-label={t("common.examDate")}
-                        onChange={(e) => setExamInput(e.target.value)}
+                      <input type="date" value={examEditor.date} aria-label={t("common.examDate")}
+                        onChange={(e) => { const typed = e.target.value; setExamEditor((s) => typeDate(s, typed)); }}
                         className="flex-1 rounded-xl px-3 py-1.5 text-xs outline-none"
                         style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
                       <button onClick={() => saveExamDate(pack.id)}
@@ -1232,7 +1242,7 @@ export default function Dashboard() {
                         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                         {t("common.save")}
                       </button>
-                      <button onClick={() => setSettingExam(null)} aria-label={t("common.cancel")}
+                      <button onClick={() => setExamEditor(closeEditor)} aria-label={t("common.cancel")}
                         className="rounded-xl px-3 py-1.5 text-xs"
                         style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                         <span aria-hidden>✕</span>
@@ -1241,7 +1251,7 @@ export default function Dashboard() {
                     </div>
                   ) : (
                     <button
-                      onClick={() => { setSettingExam(pack.id); setExamInput(dayKey(exam?.exam_date)); }}
+                      onClick={() => setExamEditor((s) => openEditor(s, pack.id, dayKey(exam?.exam_date)))}
                       onMouseEnter={() => setHoveredExam(pack.id)}
                       onMouseLeave={() => setHoveredExam(null)}
                       className="w-full rounded-xl px-3 py-2 text-xs font-medium text-left transition-all"
