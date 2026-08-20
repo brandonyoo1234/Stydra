@@ -47,7 +47,7 @@ export function insetsSpent(tag: string): Edge[] {
   const out = new Set<Edge>();
   const pay = (e: Edge) => out.add(e);
   if (has(tag, "safe-top") || has(tag, "safe-top-offset") || tag.includes("var(--safe-top)")) pay("top");
-  if (has(tag, "safe-sides") || has(tag, "safe-left-offset") || tag.includes("var(--safe-left)")) pay("left");
+  if (has(tag, "safe-sides") || tag.includes("var(--safe-left)")) pay("left");
   if (has(tag, "safe-sides") || has(tag, "safe-right-offset") || tag.includes("var(--safe-right)")) pay("right");
   if (tag.includes("var(--safe-bottom)")) pay("bottom");
   // The bottom nav's own class carries all three of its edges in globals.css,
