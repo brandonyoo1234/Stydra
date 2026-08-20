@@ -520,13 +520,21 @@ select:focus {
  * Padding rather than offset wherever the element paints a background: the
  * bar's own colour should reach the physical edge (that is what
  * `apple-mobile-web-app-status-bar-style: black-translucent` asks for) while
- * its contents sit clear of the clock. `top`/`right` offsets are for the
- * elements that paint no background of their own to fill the gap with.
+ * its contents sit clear of the clock. A `top` offset is for the elements
+ * that paint no background of their own to fill the gap with — the landing
+ * page's 2px scroll hairline is the only one of those.
+ *
+ * A right-edge offset lived here too, on the desktop tutor rail, which paints
+ * S.surface across its whole box. It shifted the panel inward off the display
+ * edge, leaving a strip of --bg beside it, and it shifted the panel out of the
+ * band the page had reserved for it, so the rail sat on top of the page by
+ * exactly the inset. The rail pays with padding like every other bar that
+ * paints, and lib/tutor-rail.ts is now the one place its band is measured.
  */
 .safe-top { padding-top: var(--safe-top); }
 .safe-top-offset { top: var(--safe-top); }
 .safe-sides { padding-left: var(--safe-left); padding-right: var(--safe-right); }
-.safe-right-offset { right: var(--safe-right); }
+.safe-right { padding-right: var(--safe-right); }
 
 /* Bottom nav bar — shown only on mobile */
 .bottom-nav {

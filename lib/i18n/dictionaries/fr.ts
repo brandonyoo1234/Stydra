@@ -700,6 +700,7 @@ const fr: Dictionary = {
     dataPartial: "Une partie de vos données n’a pas pu être lue, cette copie est donc incomplète. Réessayez dans un instant.",
     dangerZone: "Zone dangereuse",
     dangerBlurb: "Supprimez définitivement votre compte et toutes vos données. Cette action est irréversible.",
+    cancelBillingFirst: "Supprimer votre compte n'annule pas un abonnement Stydra, et une fois le compte supprimé vous ne pourrez plus accéder à la page de facturation depuis ici. Si vous en avez un, annulez-le d'abord :",
     deleteMyAccount: "Supprimer mon compte",
     leaveReasonPrompt: "Avant de partir — aurions-nous pu faire mieux ?",
     optional: "(facultatif)",

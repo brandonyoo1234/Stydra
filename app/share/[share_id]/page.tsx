@@ -25,7 +25,14 @@ export async function generateMetadata({
   // as the canonical and as `og:url` — and a preview whose `og:url` names some
   // other page hands that page the engagement, and tells a crawler the link in
   // the group chat was a copy of it.
-  const path = `/share/${share_id}`;
+  //
+  // Encoded, because `share_id` is a path segment Next has already decoded for
+  // us: it is whatever was in the address bar, not whatever `newShareId` mints.
+  // Spelling it back raw is how this address stops being this address — a `#`
+  // or a `?` in the segment ends the URL early, so `og:url` and the canonical
+  // would name `/share/a` for a page that is `/share/a%23b`. See
+  // ./SharePackView.tsx for the same rule on the client's side of this page.
+  const path = `/share/${encodeURIComponent(share_id)}`;
   // Packs are owner-only under RLS, so the anon key can't see them — the read in
   // lib/shared-pack.ts uses the service role (server-only; it never reaches the
   // client).
