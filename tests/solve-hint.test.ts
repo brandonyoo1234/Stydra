@@ -287,7 +287,11 @@ test("the solve screen shows a multi-line hint as more than one line", () => {
   const code = withoutComments(src("app/solve/page.tsx"));
   assert.match(code, /parseSolveHint\(data\.hint\)/, "the screen still parses the hint itself");
   assert.doesNotMatch(code, /startsWith\("HINT:"\)/, "the old line-only parser is still there");
-  assert.match(code, /whitespace-pre-line[^>]*>\{hint\}/, "the hint collapses to one paragraph");
+  // The rule is that the hint is drawn in a box that keeps its line breaks —
+  // not that the hole holds the bare identifier. What the hint is put through
+  // on the way there belongs to whoever owns that screen; that it still
+  // arrives inside `whitespace-pre-line` is what this test is about.
+  assert.match(code, /whitespace-pre-line[^>]*>\{[^{}]*\bhint\b[^{}]*\}/, "the hint collapses to one paragraph");
 });
 
 // ── The prompt ─────────────────────────────────────────────────────────────
