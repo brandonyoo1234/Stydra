@@ -11,7 +11,7 @@ import { oneRowPerUser, readProfiles } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useKeyedSingleFlight, useSingleFlight } from "@/lib/single-flight";
-import { eitherSide, readFriendships } from "@/lib/friendship";
+import { eitherSide, readFriendships, sendFriendRequest } from "@/lib/friendship";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { planFriendRequest, planSearchRow } from "@/lib/friend-request";
 import { onePerPair } from "@/lib/friend-pairs";
@@ -315,7 +315,13 @@ export default function FriendsPage() {
       return;
     }
 
-    const { error } = await supabase.from("friends").insert({ user_id: userId, friend_id: toUserId, status: "pending" });
+    // The row is built in lib/friendship.ts, which names the two sides rather
+    // than taking them as two strings of the same type, and refuses outright
+    // when the sender is not a usable id or is the recipient. Until
+    // db/friends-owner.sql the database would take a `friends` row from anyone
+    // who was on it, either side — so the payload that says which of these two
+    // is doing the asking is the one this screen must not be able to get wrong.
+    const { error } = await sendFriendRequest(supabase, { sender: userId, recipient: toUserId });
     if (error) setActionError("request");
     await loadFriends(userId);
   }
