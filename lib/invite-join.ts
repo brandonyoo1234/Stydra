@@ -25,16 +25,45 @@
  * the link on screen when the revoke fails".
  */
 
-/** A load that failed: the whole screen becomes this sentence. */
+/**
+ * A load that failed: the whole screen becomes this sentence.
+ *
+ * This table was the wrong way up, in exactly the way `loadFailureView` below
+ * was and was fixed for. It named 410 and the 5xx band and let *everything
+ * else* fall through to "This invite link is invalid or has expired" — so
+ * blaming the reader's link was what a status earned by not having been
+ * listed. And the heading and the retry are both read off this sentence, so an
+ * unlisted status did not merely get the wrong words: it got "Invalid invite"
+ * over them and no button under them, on the one screen in this app whose
+ * reader has no account and no other way in.
+ *
+ * The statuses that reach here are not only the ones this route answers with.
+ * `readApi` reports an unparseable success as `ok: false` with the status it
+ * came in on, so a captive portal's sign-in page, a CDN's HTML error body or a
+ * proxy that rewrote the response arrives as a 200, a 407, a 408, a 429 — none
+ * of which the route can send, all of which used to land on the sentence that
+ * says the link is the reader's problem.
+ *
+ * So it is an allow-list of the two answers that are a verdict *about the
+ * link*, and it is the same shape as `joinFailure` below for the same reason:
+ * one link, one story. The press has always defaulted to the blameless,
+ * survivable answer; the load is what disagreed with it at every status
+ * neither of them had been asked about.
+ */
 export function loadFailure(status: number): string {
-  // 410 is an expired link, 404 is a bad one — and a 5xx is neither. Telling
-  // someone their link is invalid when the truth is our service key is missing
-  // sends them back to whoever invited them to argue about a link that's fine.
-  return status === 410
-    ? "invite.expiredLink"
-    : status >= 500
-      ? "common.error"
-      : "invite.invalidLink";
+  // 410 — the route's own answer that this link has run out. The press says
+  // the same word for the same status.
+  if (status === 410) return "invite.expiredLink";
+  // 404 — nothing resolved, so on the *load* the link genuinely is the thing
+  // that is wrong. (The press answers a 404 differently: it had resolved a
+  // moment earlier, so something changed underneath the reader rather than
+  // their link being bad. See `joinFailure`.)
+  if (status === 404) return "invite.invalidLink";
+  // Everything else is ours — a 500 with no service key, a 503, a deadline at
+  // an edge, a status this route grows next, a body an intermediary rewrote.
+  // None of it is evidence about the link, and the sentence that assumes least
+  // is the one that keeps a way forward.
+  return "common.error";
 }
 
 /**
