@@ -30,6 +30,7 @@ import { PartialAnswer } from "@/components/PartialAnswer";
 import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
 import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
 import { stripEmphasis } from "@/lib/markdown-inline";
+import { railBand, railReserve, clearOfRail } from "@/lib/tutor-rail";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -605,8 +606,8 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
   const bottomRef = useScrollAnchor(messages, !collapsed);
 
   return (
-    <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-300 hidden md:flex safe-top safe-right-offset"
-      style={{ width: collapsed ? "48px" : "320px", background: S.surface, borderLeft: `1px solid ${S.border}` }}>
+    <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-300 hidden md:flex safe-top safe-right"
+      style={{ width: railBand(collapsed), background: S.surface, borderLeft: `1px solid ${S.border}` }}>
 
       {/* The triangle is the whole of this button. Without a name it is
           announced as "button", which is a control a screen reader user can
@@ -1292,7 +1293,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
           // Content fades in underneath the splash while it fades out (crossfade)
           opacity: splash === "show" ? 0 : 1,
           transition: "opacity 0.4s ease",
-          marginRight: showSidebar ? (collapsed ? "48px" : "320px") : "0px",
+          marginRight: railReserve(showSidebar, collapsed),
         }}>
         {children}
       </div>
@@ -1313,7 +1314,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {/* Desktop: floating theme picker, top-right */}
       {splash !== "show" && loggedIn && (
         <div className="fixed top-4 z-50 hidden md:block"
-          style={{ right: showSidebar ? (collapsed ? "64px" : "336px") : "16px" }}>
+          style={{ right: clearOfRail(showSidebar, collapsed) }}>
           <ThemePicker />
         </div>
       )}

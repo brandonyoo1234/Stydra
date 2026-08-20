@@ -981,8 +981,33 @@ Cover these, in order: ${topics}`;
   // Toggle session on/off
   const toggleSession = useCallback(() => {
     if (active) {
-      // Stop everything
-      recognitionRef.current?.stop();
+      // Stop everything.
+      //
+      // The ending is made true here, before the recogniser is told, and not
+      // after. `activeRef` is what `rec.onend` reads to decide whether to
+      // reopen the microphone, and `setActive(false)` does not reach it: the
+      // effect that copies state into the ref runs in a later task, and the
+      // `end` event arrives in one too. Whichever lands first is a race, and
+      // the student loses it — `onend` finds a session still marked live in a
+      // phase still marked "listening", starts a fresh recogniser, and that
+      // one's `onstart` sets `active` back to true. "End session" ended
+      // nothing and the microphone stayed open, on the one screen where the
+      // phone is against the student's ear. This is the same ordering
+      // /notes' stop button already keeps by clearing `wantRecordingRef`
+      // before its own `stop()`.
+      activeRef.current = false;
+      // Retired, not stopped — `stop()` is a request, not an ending. The
+      // recogniser goes on to deliver the utterance it was half-way through
+      // and only then fires `onend`, and both handlers are still pointed at
+      // this screen: a final result landing after the tap runs straight into
+      // `sendToAI`, so the question is sent, the answer is paid for, and the
+      // tutor speaks it aloud to somebody who has ended the session.
+      // `retireRecognition` detaches all four handlers before it stops, which
+      // is the only thing that makes the ending true even when a browser
+      // fires `end` synchronously from inside `stop()`. See
+      // lib/speech-recognition.ts, whose docblock is about exactly this line.
+      retireRecognition(recognitionRef.current);
+      recognitionRef.current = null;
       stopSpeaking();
       micLiveRef.current = false;
       spokenTextRef.current = "";

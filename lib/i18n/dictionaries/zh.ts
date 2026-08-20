@@ -680,6 +680,7 @@ const zh: Dictionary = {
     dataPartial: "有一部分数据读不出来，这份副本并不完整。请稍后再试一次。",
     dangerZone: "危险区域",
     dangerBlurb: "永久删除你的账户和所有数据。此操作无法撤销。",
+    cancelBillingFirst: "删除账户不会取消 Stydra 订阅，账户删除后你也无法再从这里进入账单页面。如果你有订阅，请先取消：",
     deleteMyAccount: "删除我的账户",
     leaveReasonPrompt: "在你离开之前——我们有什么可以做得更好的吗？",
     optional: "（可选）",

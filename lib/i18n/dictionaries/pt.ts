@@ -700,6 +700,7 @@ const pt: Dictionary = {
     dataPartial: "Parte dos seus dados não pôde ser lida, então esta cópia está incompleta. Tente de novo em instantes.",
     dangerZone: "Zona de perigo",
     dangerBlurb: "Exclua permanentemente sua conta e todos os seus dados. Isso não pode ser desfeito.",
+    cancelBillingFirst: "Excluir sua conta não cancela uma assinatura do Stydra, e depois disso você não conseguirá acessar a página de cobrança por aqui. Se você tiver uma, cancele antes:",
     deleteMyAccount: "Excluir minha conta",
     leaveReasonPrompt: "Antes de ir — algo que poderíamos ter feito melhor?",
     optional: "(opcional)",
