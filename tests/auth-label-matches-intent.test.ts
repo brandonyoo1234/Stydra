@@ -241,7 +241,7 @@ test("nothing the app decides by itself says which job the reader came for", () 
 // ── that the rule can see ───────────────────────────────────────────────────
 
 const FIXTURE = [
-  'const backHere = `/share/${share_id}`;',
+  'const backHere = `/share/${encodeURIComponent(share_id)}`;',
   "const signUpHref = signupPath(backHere);",
   "const logInHref = signInHref(backHere);",
 ];

@@ -148,10 +148,13 @@ function InviteScreen({ token }: { token: string }) {
 
   async function joinPack() {
     if (!signedIn) {
-      // Send them to auth, come back after. Through `signInHref`, which does
-      // the encoding — the token is a URL segment and pasting it into a query
-      // string as-is is how the way back gets truncated.
-      router.push(signInHref(`/invite/${token}`));
+      // Send them to auth, come back after. `signInHref` encodes the
+      // destination into the query string; the segment inside it is encoded
+      // here, for the same reason the two requests above encode it. The token
+      // is whatever was in the address bar, and a `#` in it survives the query
+      // string only to truncate the path again on the push back — landing the
+      // reader on a different invite, or on none, having done what we asked.
+      router.push(signInHref(`/invite/${encodeURIComponent(token)}`));
       return;
     }
     if (!invite) return;
@@ -171,8 +174,8 @@ function InviteScreen({ token }: { token: string }) {
 
       if (!result.ok) {
         if (result.status === 401) {
-          // The session expired between load and click.
-          router.push(signInHref(`/invite/${token}`));
+          // The session expired between load and click. Encoded, as above.
+          router.push(signInHref(`/invite/${encodeURIComponent(token)}`));
           return;
         }
         // Which of the two states this failure belongs in is not decided here:
@@ -221,7 +224,7 @@ function InviteScreen({ token }: { token: string }) {
           // The redirect, like the two automatic pushes above: signing in from
           // here used to land on the homepage, with the invite they were
           // reading about nowhere in sight.
-          <Link href={signInHref(`/invite/${token}`)} className="relative tap text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
+          <Link href={signInHref(`/invite/${encodeURIComponent(token)}`)} className="relative tap text-sm font-medium" style={{ color: S.accent }}>{t("common.signIn")}</Link>
         )}
       </nav>
 

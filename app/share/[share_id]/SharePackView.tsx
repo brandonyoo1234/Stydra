@@ -114,7 +114,19 @@ export default function SharePackView({ share_id }: { share_id: string }) {
    * own address rejected as taken. Neither does the push below, which no one
    * pressed: nothing there knows which job they want.
    */
-  const backHere = `/share/${share_id}`;
+  // Encoded, and so is the request below. `share_id` reaches this component
+  // already decoded by the router, which makes it whatever was in the address
+  // bar rather than the twelve characters of `[0-9a-z]` that lib/share-link.ts
+  // mints — so a link that arrived mangled out of a chat app is the case that
+  // matters, and there the raw spelling doesn't merely fail, it names something
+  // else. `#` and `?` end a URL early, so `/share/a%23b` becomes `/share/a` on
+  // the way back from signing in: the reader returns to a different pack, or to
+  // nothing, having done what we asked. The request has the same shape and one
+  // worse: the URL parser resolves `..` before anything leaves the browser, so
+  // an address bar holding `%2E%2E%2Finvite%2Fx` would choose which endpoint
+  // this reader's Authorization header goes to. Encoding is the whole of what
+  // makes the request, and the way back, name the pack the address bar named.
+  const backHere = `/share/${encodeURIComponent(share_id)}`;
   const signUpHref = signupPath(backHere);
   const logInHref = signInHref(backHere);
 
@@ -138,7 +150,8 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         // answered — a token can be present and expired, and the route is the
         // only thing that knows.
         setSignedIn(Boolean(headers.Authorization));
-        const res = await fetchWithDeadline(`/api/share/${share_id}`, { headers, signal: leaveSignal() });
+        // Encoded — see `backHere` above for what the raw spelling asks for.
+        const res = await fetchWithDeadline(`/api/share/${encodeURIComponent(share_id)}`, { headers, signal: leaveSignal() });
         const r = await readApi<{ pack?: Pack; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
         if (!alive) return;
         if (r.ok && r.data.pack) {
