@@ -616,10 +616,13 @@ test("nothing calls fetch without a deadline", async () => {
 });
 
 test("every stream in the app is read on a clock", async () => {
-  // Four places read a body a chunk at a time: the two screens that watch a
-  // pack appear, and the two routes that relay it from the provider. All four
-  // had the same forever-pending `read()`, and on the server side that one is
-  // worse — a function that cannot exit is billed until the platform kills it.
+  // Five places read a body a chunk at a time: the three screens that watch a
+  // pack appear — /upload, /try, and /notes since it joined the streaming path
+  // (its non-streaming call sat behind the until-headers deadline and timed
+  // long lectures out; see tests/generate-asks-for-the-stream) — and the two
+  // routes that relay it from the provider. The original four had the same
+  // forever-pending `read()`, and on the server side that one is worse — a
+  // function that cannot exit is billed until the platform kills it.
   const offenders: string[] = [];
   let readers = 0;
 
@@ -635,7 +638,7 @@ test("every stream in the app is read on a clock", async () => {
     offenders, [],
     "these hang on a stream that stopped arriving — use readWithStallDeadline",
   );
-  assert.equal(readers, 4, "a stream reader was added or removed without a decision here");
+  assert.equal(readers, 5, "a stream reader was added or removed without a decision here");
 });
 
 test("every request in the app is on a budget somebody chose", async () => {

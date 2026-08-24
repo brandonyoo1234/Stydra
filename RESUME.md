@@ -62,9 +62,12 @@ leaderboard (wt-knowledge read them end to end and found them clean).
   check, race-safe via the `claimed_by is null` update filter, one
   `api_usage` "generate" row as the charge). `db/anon-try.sql` gained the
   `claimed_by uuid` column — re-run it in Supabase before this works in prod.
-- Notes input: a student pasting ~20k characters reports failure. The server
-  cap is 80k (`lib/notes-limits.ts`), so the bug is elsewhere — client
-  validation, request-size cap in `lib/input-limits.ts`, or the notes page.
+- Notes input: FIXED 2026-08-24 (396b6d0). The ~20k failure was the
+  transport, not a cap — /notes was the only non-streaming caller of
+  /api/generate, so the 120s until-headers deadline covered the whole
+  generation and long lectures came back `ai_timeout`. /notes streams now;
+  tests/generate-asks-for-the-stream pins that every caller asks for the
+  stream.
 
 ## Waiting on a human
 

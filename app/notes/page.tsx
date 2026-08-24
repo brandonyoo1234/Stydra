@@ -7,7 +7,19 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
-import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { fetchWithDeadline, readWithStallDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
+import { createJsonObjectStream } from "@/lib/jsonl-stream";
+import { TRUNCATED_T } from "@/lib/pack-stream";
+import {
+  coerceCard,
+  coerceConcept,
+  coerceStep,
+  coerceTitle,
+  isEmptyPack,
+  type Flashcard,
+  type KeyConcept,
+  type StudyStep,
+} from "@/lib/pack-shape";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -15,7 +27,7 @@ import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
-import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
+import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
@@ -53,6 +65,12 @@ export default function LiveNotesPage() {
   const [studyGuide, setStudyGuide] = useState<{ step: number; heading: string; content: string }[]>([]);
   const [keyConcepts, setKeyConcepts] = useState<{ term: string; definition: string }[]>([]);
   const [flashcards, setFlashcards] = useState<{ question: string; answer: string }[]>([]);
+  /**
+   * The model reached its output ceiling before the end of the pack. What is
+   * on screen arrived whole and is saved; this only says there was meant to
+   * be more. Same rule and same sentence as /upload's notice.
+   */
+  const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /**
    * The pack generated but the insert didn't land.
@@ -472,15 +490,29 @@ export default function LiveNotesPage() {
 
       // /api/generate verifies the JWT — without these headers every request
       // here came back 401 and the whole feature looked broken.
+      //
+      // `stream: true`, because this screen sends the longest notes in the app
+      // — a fifty-minute lecture is tens of thousands of characters — and it
+      // was the only caller that didn't. On the non-streaming path the
+      // provider holds the response headers until the whole generation is
+      // done, so the route's own until-headers deadline (120s in
+      // lib/ai-error.ts) has to cover the entire generation: a ~20k-character
+      // transcript, and any Sinhala output at ~4x the tokens per character,
+      // runs past it and every such press came back `ai_timeout`. Streaming
+      // moves the headers to before the first token and neither deadline
+      // covers generation time any more. The pack is still shown all at once
+      // below — the fix is the transport, not the view.
       const res = await fetchWithDeadline("/api/generate", {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ notes: transcript, language: locale }),
+        body: JSON.stringify({ notes: transcript, stream: true, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
 
-      const r = await readApi<GeneratedPack>(res);
-      if (!r.ok) {
+      // Streaming route, so the success path owns res.body and only the
+      // failure path can read a JSON body.
+      const r = res.ok ? null : await readApi<unknown>(res);
+      if (r && !r.ok) {
         const message = apiErrorMessage(r, t, "errors.failed");
         // The same refusal the check above makes, arriving from the side that
         // counts. The check above is a courtesy and it is blind in more ways
@@ -509,18 +541,98 @@ export default function LiveNotesPage() {
         }
         throw new UserFacingError(message);
       }
-      const data = r.data;
+      // A refusal whose body parsed as a success envelope — nothing our route
+      // sends, but a proxy's error page could. Refuse rather than read a body
+      // that isn't the stream it claims to be.
+      if (!res.ok) throw new UserFacingError(t("errors.failed"));
 
       // Metered by the route the moment it accepted this, so the count the
-      // meter was drawn from is already one behind. Moving it here rather than
-      // re-reading keeps the screen off a round trip it doesn't need — and the
-      // press above re-reads anyway, so a drift can't outlive one attempt.
+      // meter was drawn from is already one behind. Taken back below if the
+      // stream turns out to have carried no pack, which is the one case the
+      // route refunds after having answered 200.
       setUsage(spendOne);
 
+      if (!res.body) throw new Error("200 with no body to read");
+
+      // Accumulate in locals and put the pack in state once, at the end, the
+      // way the non-streaming answer did. Each line is coerced rather than
+      // cast — the stream is model output, and a line that can't be salvaged
+      // is dropped while the other twenty-three cards still land.
+      const acc = {
+        title: "",
+        steps: [] as StudyStep[],
+        concepts: [] as KeyConcept[],
+        cards: [] as Flashcard[],
+        truncated: false,
+      };
+      const handleItem = (parsed: unknown) => {
+        const obj = parsed as { t?: unknown; title?: unknown };
+        if (!obj || typeof obj !== "object") return;
+        if (obj.t === "title") {
+          const title = coerceTitle(obj.title, "");
+          if (title) acc.title = title;
+        } else if (obj.t === "step") {
+          const step = coerceStep(obj, acc.steps.length);
+          if (step) acc.steps.push(step);
+        } else if (obj.t === "concept") {
+          const concept = coerceConcept(obj);
+          if (concept) acc.concepts.push(concept);
+        } else if (obj.t === "card") {
+          const card = coerceCard(obj);
+          if (card) acc.cards.push(card);
+        } else if (obj.t === TRUNCATED_T) {
+          // The route's last line, sent when the model reached its ceiling
+          // rather than the end of the pack. Everything above this arrived
+          // whole and is kept; this only says there was meant to be more.
+          acc.truncated = true;
+        }
+      };
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      const items = createJsonObjectStream(handleItem);
+      for (;;) {
+        const { done, value } = await readWithStallDeadline(
+          reader,
+          undefined,
+          t("common.timedOut"),
+        );
+        if (done) break;
+        items.push(decoder.decode(value, { stream: true }));
+      }
+      // Final decode with stream:false flushes any trailing partial multi-byte
+      // character — a card ending mid-emoji or mid-accent would otherwise be
+      // corrupted into U+FFFD.
+      items.push(decoder.decode());
+      items.flush();
+
+      const data: GeneratedPack = {
+        title: acc.title || t("upload.untitledPack"),
+        study_guide: acc.steps,
+        key_concepts: acc.concepts,
+        flashcards: acc.cards,
+      };
+
+      // Asked with `isEmptyPack`, the same function the route's `isKeptItem`
+      // mirrors, so this screen and the route agree on what "no pack" means —
+      // see tests/billed-when-kept.test.ts.
+      if (isEmptyPack({
+        title: data.title,
+        study_guide: acc.steps,
+        key_concepts: acc.concepts,
+        flashcards: acc.cards,
+      })) {
+        // The route refunded this before it closed the stream — same rule, one
+        // definition — so the pack added to the meter up there was never spent.
+        setUsage(refundOne);
+        throw new UserFacingError(t("upload.errEmpty"));
+      }
+
       setTitle(data.title);
-      setStudyGuide(data.study_guide ?? []);
-      setKeyConcepts(data.key_concepts ?? []);
-      setFlashcards(data.flashcards ?? []);
+      setStudyGuide(acc.steps);
+      setKeyConcepts(acc.concepts);
+      setFlashcards(acc.cards);
+      setTruncated(acc.truncated);
 
       // `savePack` answers false rather than throwing, but its own auth read
       // is a network call and can. By here the pack is on screen, so a throw
@@ -577,6 +689,7 @@ export default function LiveNotesPage() {
     // over an empty recorder — an error message about nothing on screen.
     say(null);
     setTranscript("");
+    setTruncated(false);
     setInterimTranscript("");
     setTitle("");
     setStudyGuide([]);
@@ -880,6 +993,19 @@ export default function LiveNotesPage() {
                 style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>
                   {t("notes.notSaved")}
+                </p>
+              </div>
+            )}
+
+            {/* Cut-short notice. Amber and `status` for the same reason
+                /upload's is: nothing failed, the pack below is real, it just
+                isn't all of one. Same sentence, same rule — TRUNCATED_T is one
+                line and this key already exists in all ten locales. */}
+            {truncated && (
+              <div className="mb-6 rounded-2xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>
+                  {t("upload.noticeTruncated")}
                 </p>
               </div>
             )}
