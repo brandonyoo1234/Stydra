@@ -276,8 +276,11 @@ test("a lecture that can't read its pack says so instead of teaching from nothin
     body.slice(read), /setIdleKey\("voiceTutor\.lectureUnavailable"\)/,
     "a pack whose cards never arrived leaves the student on 'Starting lecture…' forever",
   );
+  // `content.slice(0, 8)` until the blanks in it were noticed: a stored deck
+  // keeps the cards it could not parse, so the first eight *slots* are not the
+  // first eight topics. See tests/topics-a-pack-can-name.test.ts.
   assert.match(
-    body.slice(read), /content\.slice\(0, 8\)/,
+    body.slice(read), /topicsFrom\(content, PROMPT_TOPICS\)/,
     "the lecture plan has to come from what was read, not from a picker row",
   );
 });

@@ -845,6 +845,7 @@ const ja: Dictionary = {
     backToSubjects: "← 科目に戻る",
     regenerate: "再生成",
     failed: "そのディープダイブを作成できませんでした。少し待ってからお試しください。",
+    noTopics: "そのパックには記事にできる内容がありません。開いてカードを確認してください。",
     studyFlashcards: "フラッシュカードを学ぶ →",
   },
   feedback: {

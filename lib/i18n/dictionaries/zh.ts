@@ -844,6 +844,7 @@ const zh: Dictionary = {
     backToSubjects: "← 返回主题",
     regenerate: "重新生成",
     failed: "无法生成这篇深度解读，请稍后重试。",
+    noTopics: "这个学习包里没有可读取的内容可写。打开它看看里面的卡片。",
     studyFlashcards: "学习抽认卡 →",
   },
   feedback: {
