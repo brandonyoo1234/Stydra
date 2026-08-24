@@ -56,6 +56,7 @@
  */
 import type { Flashcard } from "@/lib/pack-shape";
 import { arrayItems, displayText, objectFields } from "@/lib/model-json";
+import { isStudyable } from "@/lib/review-queue";
 
 /**
  * How many cards of each pack the AI tutor is given.
@@ -261,9 +262,20 @@ export const STUDY_PLAN_CARDS = 12;
  * nothing rated and nothing new to show — every card studied and none of them
  * hard — returns the first `limit`, which is exactly what shipped before.
  *
+ * All three lists are dealt through `isStudyable`, which is the line every
+ * screen that offers a card to be studied stands on. Two of them arrive that
+ * way already — `hard` and `unseen` are built by lib/review-queue.ts, which
+ * drops a card edited to nothing — and the deck behind them did not, so such a
+ * card was refused a place as an unstudied card and then let straight back in
+ * as filler. `coerceStoredCards` keeps its slot on purpose, because
+ * `card_progress` addresses a card by index; what it becomes here is a numbered
+ * line with nothing after the number, under the heading "most in need of work
+ * first". The run stops at `limit` either way, so the line it took is a real
+ * topic that did not get planned.
+ *
  * @param hard the cards a progress row calls hard, and `unseen` the cards with
  *   no progress row at all. Both come from lib/review-queue.ts, so both are
- *   already one entry per card and already dropped of cards edited blank.
+ *   already one entry per card.
  */
 export function studyPlanCards(
   hard: readonly Flashcard[],
@@ -275,6 +287,12 @@ export function studyPlanCards(
   const seen = new Set<string>();
   for (const card of [...hard, ...unseen, ...deck]) {
     if (picked.length >= limit) break;
+    // Nothing to plan around. Asked of every list rather than trusted to the
+    // two that arrive filtered, because the third is the raw stored deck and
+    // `coerceStoredCards` keeps a blank card in its slot on purpose — so a card
+    // refused a place as an unstudied card came straight back in here as
+    // filler, and took a line the plan owed a real topic.
+    if (!isStudyable(card)) continue;
     // A card is in `hard` and in `deck` both, so the run below has to collapse
     // them or a hard card is listed twice and crowds out an unstudied one.
     // Keyed on the text rather than on identity because these arrive as three
