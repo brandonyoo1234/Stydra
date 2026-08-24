@@ -29,6 +29,32 @@ import { clearSolve, readSolve, saveSolve } from "@/lib/solve-store";
 const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
 
 /**
+ * A model's own words, as the student should read them.
+ *
+ * `renderText` below draws the worked solution a line at a time through
+ * `stripEmphasis` — see lib/markdown-inline.ts for why deleting an asterisk
+ * and unwrapping a pair of them are not the same operation on this screen. The
+ * hint, the subject chip and the one-line restatement of the problem were
+ * printed exactly as the model wrote them, and they come out of the same
+ * reply as the solution does: /api/solve asks one model for
+ * `SUBJECT: … PROBLEM: … HINT: …` and a second for the working. A model told
+ * to emit those labels reaches for markdown often enough that lib/solve-hint.ts
+ * has to match `**HINT:**` as one — so the text *after* the label arrives
+ * decorated just as often. The student then read `**Think about which forces
+ * act along the incline**`, stars and all, three inches above a solution whose
+ * identical decoration had been unwrapped.
+ *
+ * Line at a time, which is what every other hand-drawn renderer in this app
+ * does. A marker wraps text within a line; letting a pair match across a line
+ * break would unwrap an unclosed star at the end of a cut-off answer
+ * (components/PartialAnswer.tsx) against an unrelated one three lines down and
+ * delete both.
+ */
+function plain(text: string): string {
+  return text.split("\n").map((line) => stripEmphasis(line)).join("\n");
+}
+
+/**
  * Convert any image file to a base64 string and the media type that string
  * actually is, via canvas.
  *
@@ -129,9 +155,17 @@ function renderText(content: string) {
           return <p key={j} className="text-sm pl-2" style={{ color: S.text }}>• {clean(line.replace(/^[-*] /, ""))}</p>;
         if (line.trim() === "")
           return <div key={j} className="h-1" />;
+        // The shape of the line decides how it is drawn; what it *says* comes
+        // from `clean` like every other line here. This branch used to print
+        // the group between the outer markers verbatim, and that group is not
+        // the line unwrapped: the match is greedy, so `**Recall** the **rule**`
+        // hands back `Recall** the **rule` — one bold run made out of two, with
+        // the inner markers left on screen. Anything the line still holds after
+        // an unwrap is the student's arithmetic, which is exactly what `clean`
+        // is for.
         const fullBold = line.match(/^\*\*(.*)\*\*$/);
         if (fullBold)
-          return <p key={j} className="font-semibold text-sm mt-1" style={{ color: S.primary }}>{fullBold[1]}</p>;
+          return <p key={j} className="font-semibold text-sm mt-1" style={{ color: S.primary }}>{clean(line)}</p>;
         return <p key={j} className="text-sm leading-relaxed" style={{ color: S.text }}>{clean(line)}</p>;
       })}
     </div>
@@ -607,9 +641,9 @@ export default function SolvePage() {
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="rounded-full px-3 py-1 text-xs font-medium"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                  {subject}
+                  {plain(subject)}
                 </span>
-                {problem && <p className="text-sm" style={{ color: S.muted }}>{problem}</p>}
+                {problem && <p className="text-sm" style={{ color: S.muted }}>{plain(problem)}</p>}
               </div>
             )}
 
@@ -622,7 +656,7 @@ export default function SolvePage() {
               {/* `whitespace-pre-line`: a hint can be more than one line now
                   that the parser stops throwing the rest away, and a plain <p>
                   would run them together into one paragraph. */}
-              <p className="text-sm leading-relaxed whitespace-pre-line" style={{ color: S.accent }}>{hint}</p>
+              <p className="text-sm leading-relaxed whitespace-pre-line" style={{ color: S.accent }}>{plain(hint)}</p>
               {hintTruncated && <PartialAnswer />}
               <p className="text-xs mt-3" style={{ color: S.muted }}>
                 {t("solve.thinkFirst")}
