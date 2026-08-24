@@ -80,8 +80,10 @@ leaderboard (wt-knowledge read them end to end and found them clean).
 
 ## Waiting on a human
 
-`db/invite-owner.sql` is applied in Supabase. The friends-table owner policy
-was never written (no db/ file for it yet) — wt-friends2 was working on it.
+Nothing. `db/invite-owner.sql` and `db/friends-owner.sql` are both applied in
+Supabase production (friends-owner run 2026-08-24, "Success. No rows
+returned") — the forged-friendship RLS hole is closed live. `db/anon-try.sql`
+is also live (see above). No pending Supabase migrations remain.
 
 ## House rules already learned the hard way
 
