@@ -15,6 +15,7 @@ import { readProfiles } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { levelStanding, levelName, xpFromCards } from "@/lib/gamification";
 import { rankByScore, type Standing } from "@/lib/leaderboard";
+import { Icon } from "@/components/Icon";
 
 type LeaderboardEntry = {
   user_id: string;
@@ -150,12 +151,12 @@ export default function LeaderboardPage() {
     return () => { alive = false; };
   }, [reloadKey, leaveSignal]);
 
-  const getRankEmoji = (rank: number) => {
-    if (rank === 1) return "🥇";
-    if (rank === 2) return "🥈";
-    if (rank === 3) return "🥉";
-    return `#${rank}`;
-  };
+  // Gold, silver and bronze are the only three colours in the app that are not
+  // the theme's hue. That is the point: a podium the same green as every border
+  // around it is not a podium, and three emoji medals were the previous answer
+  // to the same problem — a different font on every machine, at a size no
+  // stylesheet here controls.
+  const MEDAL = ["#E3B341", "#C0C6CE", "#C08457"] as const;
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -186,7 +187,7 @@ export default function LeaderboardPage() {
 
         {!loading && entries.length === 1 && (
           <div className="mt-16 text-center">
-            <p className="text-4xl mb-4" aria-hidden>👥</p>
+            <Icon name="users" size={42} weight={1.35} className="mb-4 mx-auto" style={{ color: S.primary }} />
             <p className="font-medium" style={{ color: S.text }}>{t("leaderboard.noFriends")}</p>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
               {t("leaderboard.noFriendsSub")}
@@ -220,7 +221,9 @@ export default function LeaderboardPage() {
                       "number 4". One spoken form for all of them, and the
                       medal is decoration on top of it. */}
                   <div className="text-2xl w-10 text-center shrink-0">
-                    <span aria-hidden>{getRankEmoji(rank)}</span>
+                    {rank <= 3
+                      ? <Icon name="medal" size={26} weight={1.6} className="mx-auto" style={{ color: MEDAL[rank - 1] }} />
+                      : <span style={{ fontVariantNumeric: "tabular-nums" }}>{`#${rank}`}</span>}
                     <span className="sr-only">
                       {t("leaderboard.rank", { rank })}
                     </span>
@@ -234,7 +237,7 @@ export default function LeaderboardPage() {
                     {entry.avatar_url
                       // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; next/image would need remotePatterns and would hard-fail (400) on any unlisted host, breaking the avatar entirely.
                       ? <img src={entry.avatar_url} alt="" className="h-full w-full object-cover" />
-                      : "🎓"}
+                      : <Icon name="cap" size={22} style={{ color: S.primary }} />}
                   </div>
 
                   {/* Info */}

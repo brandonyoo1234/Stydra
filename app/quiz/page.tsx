@@ -10,6 +10,7 @@ import { useI18n } from "@/app/language-provider";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { readOwnedAndShared } from "@/lib/study-packs";
 import { isSessionOutage } from "@/lib/supabase-errors";
+import { Icon } from "@/components/Icon";
 
 /**
  * Which pack to be quizzed on.
@@ -143,7 +144,7 @@ export default function QuizPickerPage() {
             <div className="absolute inset-0 pointer-events-none"
               style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
             <div className="relative">
-              <div className="text-6xl mb-4" aria-hidden>🧠</div>
+              <Icon name="brain" size={56} weight={1.2} className="mx-auto mb-4" style={{ color: S.primary }} />
               <h2 className="text-xl font-semibold tracking-tight">{t("quiz.noPacks")}</h2>
               <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>{t("quiz.noPacksSub")}</p>
               <Link href="/upload" className="mt-7 inline-flex rounded-full px-6 py-3 text-sm font-semibold"

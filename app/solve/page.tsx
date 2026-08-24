@@ -24,6 +24,7 @@ import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { clearSolve, readSolve, saveSolve } from "@/lib/solve-store";
+import { Icon } from "@/components/Icon";
 
 
 const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
@@ -516,7 +517,7 @@ export default function SolvePage() {
               }}
               onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
               onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-              <div className="text-5xl mb-4" aria-hidden>📸</div>
+              <Icon name="camera" size={48} weight={1.3} className="mx-auto mb-4" style={{ color: S.primary }} />
               <p className="font-medium text-lg" style={{ color: S.text }}>{t("solve.dropPhoto")}</p>
               <p className="text-sm mt-1" style={{ color: S.muted }}>{t("solve.orBrowse")}</p>
               <p className="text-xs mt-3" style={{ color: S.muted }}>{t("solve.supports", { formats: imageFormats(locale) })}</p>
@@ -544,7 +545,7 @@ export default function SolvePage() {
               <div className="grid grid-cols-2 gap-2">
                 {[t("solve.w1"), t("solve.w2"), t("solve.w3"), t("solve.w4"), t("solve.w5"), t("solve.w6"), t("solve.w7"), t("solve.w8")].map((s) => (
                   <div key={s} className="flex items-center gap-2 text-sm" style={{ color: S.muted }}>
-                    <span style={{ color: S.primary }} aria-hidden>✓</span> {s}
+                    <Icon name="check" size={16} weight={2.25} style={{ color: S.primary }} /> {s}
                   </div>
                 ))}
               </div>
@@ -574,7 +575,7 @@ export default function SolvePage() {
               <button onClick={reset}
                 className="rounded-full px-5 py-3.5 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                <span aria-hidden>✕</span> {t("solve.clear")}
+                <Icon name="x" size={16} weight={2} /> {t("solve.clear")}
               </button>
             </div>
           </div>
@@ -616,7 +617,7 @@ export default function SolvePage() {
             {/* Hint */}
             <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
               <div className="flex items-center gap-2 mb-3">
-                <span className="text-xl" aria-hidden>💡</span>
+                <Icon name="bulb" size={20} style={{ color: S.primary }} />
                 <h2 id="solve-hint-title" className="font-semibold" style={{ color: S.text }}>{t("solve.yourHint")}</h2>
               </div>
               {/* `whitespace-pre-line`: a hint can be more than one line now
@@ -643,7 +644,7 @@ export default function SolvePage() {
               <section ref={solutionRef} tabIndex={-1} aria-labelledby="solve-solution-title"
                 className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center gap-2 mb-4">
-                  <span className="text-xl" aria-hidden>✅</span>
+                  <Icon name="check" size={20} weight={2.25} style={{ color: S.primary }} />
                   <h2 id="solve-solution-title" className="font-semibold" style={{ color: S.text }}>{t("solve.fullSolution")}</h2>
                 </div>
                 {renderText(solution ?? "")}

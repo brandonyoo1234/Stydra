@@ -3,6 +3,7 @@ import { SITE_ORIGIN, canonicalUrl, shareMeta } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
 import { MarketingNav, SiblingLinks } from "@/components/UseCasePage";
 import { TURBO_PARITY } from "@/lib/comparison";
+import { Icon } from "@/components/Icon";
 
 /**
  * Deliberately English-only and hardcoded — this page exists to catch English
@@ -169,13 +170,7 @@ export default function VsTurbolearnPage() {
           <ul className="mt-6 space-y-3">
             {SAME.map((item) => (
               <li key={item} className="flex items-start gap-3 text-sm leading-relaxed" style={{ color: S.text }}>
-                <span
-                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
-                  style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}
-                  aria-hidden
-                >
-                  ✓
-                </span>
+                <Icon name="check" size={16} weight={2.25} className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold" />
                 {item}
               </li>
             ))}

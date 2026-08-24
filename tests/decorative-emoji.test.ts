@@ -69,6 +69,13 @@ const EMOJI = new RegExp(`\\p{Extended_Pictographic}|${VERDICT.source}`, "u");
  * Read from the import rather than a hardcoded list, so an icon nobody here
  * has heard of is covered the day it is imported.
  *
+ * Two modules, because the icons moved. `components/Icon.tsx` is the app's own
+ * set now and Phosphor is gone from the source; reading only the Phosphor
+ * import would have left this regex matching nothing anywhere — a file full of
+ * rules with no sites to apply them to, green on an app it had stopped
+ * reading. The Phosphor spelling stays because a dependency that is still in
+ * package.json is a dependency somebody can import again tomorrow.
+ *
  * Plus the locals an icon gets re-bound to on the way to being rendered. A row
  * of a `{ icon: Lightning, title, desc }` array is drawn by `const Icon = s.icon`
  * and then `<Icon …/>`, and `Icon` appears in no import statement — reading the
@@ -78,8 +85,16 @@ const EMOJI = new RegExp(`\\p{Extended_Pictographic}|${VERDICT.source}`, "u");
  * lowercase tag as a DOM element and `<icon>` is not this.
  */
 function iconTags(source: string): Set<string> {
-  const m = /import\s*\{([^}]*)\}\s*from\s*"@phosphor-icons\/react"/.exec(source);
-  const names = new Set(m ? m[1].split(",").map((n) => n.trim()).filter(Boolean) : []);
+  const names = new Set<string>();
+  for (const m of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*"(?:@phosphor-icons\/react|@\/components\/Icon)"/g)) {
+    for (const raw of m[1].split(",")) {
+      const n = raw.trim().replace(/^type\s+/, "");
+      // `import { Icon, type IconName }` brings in one tag and one type. A
+      // type is never a JSX tag, and a tag that is never written is a site
+      // this file would look for and never find.
+      if (n && /^[A-Z]/.test(n) && !/Name$/.test(n)) names.add(n);
+    }
+  }
   for (const b of source.matchAll(/\b(?:const|let|var)\s+([A-Z]\w*)\s*=[^=]/g)) {
     if (ICON_NAME.test(b[1])) names.add(b[1]);
   }
@@ -107,6 +122,28 @@ function iconTags(source: string): Set<string> {
  * not a name, and `ANNOTATED` is the wrong question to ask it.
  */
 const GRAPHIC = new Set(["svg", "img", "canvas"]);
+
+/**
+ * The one picture that annotates itself.
+ *
+ * Every other tag in `icons` renders a bare `<svg>` and leaves the naming to
+ * the call site, which is why the rule below reads the call site. This app's
+ * own `components/Icon.tsx` does not: it is `aria-hidden` unless it is handed
+ * a `label`, and handed one it is `role="img"` with that label as its name.
+ * There is no third outcome, so the failure the rule exists to catch — a
+ * picture reaching a screen reader unnamed — cannot be spelled with it.
+ *
+ * That is an exemption, so it is guarded rather than trusted: the `<svg>` in
+ * that file is itself a site under `GRAPHIC` above, and the test below the
+ * walker checks that its two annotations are the two halves of one condition
+ * rather than two independent props that could drift apart.
+ *
+ * What the exemption does *not* cover is an icon that is the whole of a
+ * control — a button with a mark in it and no words. `aria-hidden` is the
+ * right answer beside a label and the wrong one alone, and the component
+ * cannot tell which it is in. `lone icon` below is that rule.
+ */
+const SELF_NAMING = new Set(["Icon"]);
 
 /** A picture is named, or it is hidden and something else does the talking. */
 const ANNOTATED = /\baria-hidden\b|\baria-label\b|\balt=/;
@@ -201,7 +238,7 @@ function scan(rel: string, raw: string): { sites: Site[]; depth: number; underfl
         }
         sites.push({ where: at(i), kind: "attr", text: squash(t), ok: inHidden() || !EMOJI.test(rest2) });
       }
-      if (icons.has(m[2]) || GRAPHIC.has(m[2])) {
+      if ((icons.has(m[2]) && !SELF_NAMING.has(m[2])) || GRAPHIC.has(m[2])) {
         // Same rule the emoji live under, for a picture with no code point:
         // named, or hidden so the words beside it are what gets read. A
         // picture is a picture whichever way it is spelled — see `GRAPHIC`.
@@ -290,7 +327,31 @@ test("the walker understands the markup it is reading", () => {
     assert.equal(result.depth, 0, `${rel}: ${result.depth} tags left open — the walker lost its place`);
     assert.equal(result.underflow, 0, `${rel}: closed more tags than it opened`);
   }
-  assert.ok(sites.length > 80, `only ${sites.length} emoji sites found — did the scan break?`);
+  // And the population it should have found, counted a second way. `> 80` used
+  // to stand here, which was the app's emoji count at the time and stopped
+  // being one the moment the emoji were replaced by components: the number a
+  // canary is set to has to be derived from the tree, or the first honest
+  // change to the tree turns it into a number somebody edits down.
+  //
+  // The elements in `GRAPHIC` are the graphics that cannot hide from a plain
+  // text search, so they are what the walker is measured against — and the
+  // pattern is built out of that same set rather than spelled again here, so
+  // adding one to it cannot leave this counting the old list. Every one of
+  // them is an `iconName` site by construction, so a walker that has stopped
+  // seeing tags cannot match this count, and a working one cannot miss it.
+  const LITERAL = new RegExp(`<(${[...GRAPHIC].join("|")})\\b`, "g");
+  let literal = 0;
+  for (const [rel, raw] of sources()) {
+    if (rel.startsWith("lib/i18n/dictionaries/")) continue;
+    literal += (withoutComments(raw).match(LITERAL) ?? []).length;
+  }
+  assert.ok(literal > 0, "no graphic elements anywhere — the source list is wrong");
+  assert.equal(
+    sites.filter((s) => s.kind === "iconName").length,
+    literal,
+    "the walker and a plain text search disagree about how many graphics this app draws\n" +
+      sites.filter((s) => s.kind === "iconName").map((s) => `${s.where} ${s.text}`).join("\n"),
+  );
 });
 
 test("every emoji written into the markup is hidden from a screen reader", () => {
@@ -391,6 +452,87 @@ test("a picture is a picture whichever way it is spelled", () => {
     [],
     "an ancestor's aria-hidden still covers what is under it",
   );
+});
+
+test("the icon component is hidden or named, and never neither", () => {
+  // The exemption in `SELF_NAMING` rests entirely on this. `components/Icon.tsx`
+  // is allowed to be drawn with no annotation at its call sites because it
+  // carries its own, and the two halves have to be one decision: a `label`
+  // makes it `role="img"` with that label as the name, and no `label` makes it
+  // `aria-hidden`. Two independent props would let a refactor delete one and
+  // leave a picture that is neither hidden nor named — which is the state this
+  // whole file exists to make unreachable — with every test still green,
+  // because the exemption would have stopped anything from looking.
+  const found = sources().find(([rel]) => rel === "components/Icon.tsx");
+  assert.ok(found, "components/Icon.tsx is not in the scanned sources");
+  const src = withoutComments(found[1]);
+  const svg = /<svg\b[\s\S]*?>/.exec(src);
+  assert.ok(svg, "components/Icon.tsx no longer renders an <svg>");
+  const tag = svg[0];
+  assert.match(
+    tag,
+    /aria-label=\{label\}/,
+    "the label prop is not what names the icon",
+  );
+  assert.match(
+    tag,
+    /aria-hidden=\{label \? undefined : true\}/,
+    "aria-hidden is no longer the other half of the same condition as aria-label",
+  );
+  assert.match(
+    tag,
+    /role=\{label \? "img" : undefined\}/,
+    "a named picture with no role is announced as a graphic with no kind",
+  );
+});
+
+test("a control whose whole content is an icon carries a name", () => {
+  // The one thing `SELF_NAMING` cannot cover. `aria-hidden` is right for a
+  // mark beside a word and wrong for a mark that *is* the control, and the
+  // component has no way to know which it is in — so a button holding one
+  // hidden icon and nothing else announces itself as "button" and stops.
+  // WCAG 4.1.2, Level A.
+  //
+  // Deliberately narrow: only a control whose body, with whitespace and
+  // comments gone, is exactly one self-closing icon. A control with anything
+  // else in it may be getting its words from a variable this file cannot
+  // follow, and a rule that guesses at those is a rule somebody turns off.
+  const CONTROL = /<(button|a|Link)\b([^>]*)>([\s\S]*?)<\/\1>/g;
+  const lone = (src: string) => {
+    const out: string[] = [];
+    for (const m of src.matchAll(CONTROL)) {
+      const body = m[3].trim();
+      if (!/^<Icon\b[^>]*\/>$/.test(body)) continue;
+      // Three ways this control is already named, in the order they cost the
+      // reader nothing: a `label` on the mark itself, a name on the control,
+      // or hidden text inside it — which the body test above has already
+      // ruled out, so it is here for the day that test is widened.
+      if (/\blabel=/.test(body)) continue;
+      if (/aria-label|aria-labelledby|\btitle=/.test(m[2])) continue;
+      out.push(squash(m[0]));
+    }
+    return out;
+  };
+
+  // The population here is all-passing, and an all-passing population cannot
+  // tell "no control is unnamed" from "the pattern matches nothing". Both
+  // spellings, both directions.
+  assert.deepEqual(
+    lone('<button onClick={x}><Icon name="trash" size={16} /></button>'),
+    ['<button onClick={x}><Icon name="trash" size={16} /></button>'],
+    "a nameless icon-only button is being waved through",
+  );
+  assert.deepEqual(lone('<button aria-label={t("a11y.delete")}><Icon name="trash" /></button>'), []);
+  assert.deepEqual(lone('<button><Icon name="trash" label={t("a11y.delete")} /></button>'), []);
+  assert.deepEqual(lone('<button><Icon name="trash" /> {t("pack.delete")}</button>'), []);
+
+  const bad: string[] = [];
+  for (const [rel, raw] of sources()) {
+    if (rel.startsWith("lib/i18n/dictionaries/")) continue;
+    const src = withoutComments(raw);
+    for (const found of lone(src)) bad.push(`${rel}  ${found}`);
+  }
+  assert.deepEqual(bad, [], bad.join("\n"));
 });
 
 test("a table cell whose content is an icon says the same thing in words", () => {

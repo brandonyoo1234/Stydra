@@ -26,6 +26,7 @@ import { readOwnedAndShared } from "@/lib/study-packs";
 import { PLAN_PODCAST_QUOTA, planRank } from "@/lib/plan";
 import { countThisMonth } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
+import { Icon } from "@/components/Icon";
 
 
 
@@ -502,7 +503,7 @@ export default function PodcastPage() {
                     style={{ background: S.surface, border: `1px solid ${S.border}` }}
                     onMouseEnter={(e) => { if (!spent) e.currentTarget.style.borderColor = S.primary; }}
                     onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                    <div className="text-2xl mb-2" aria-hidden>🎧</div>
+                    <Icon name="headphones" size={26} className="mb-2" />
                     <p className="font-semibold" style={{ color: S.text }}>{pack.title}</p>
                     <p className="text-xs mt-1" style={{ color: S.muted }}>
                       {t("podcast.packRecapMeta", { count: cardCount(pack) })}
@@ -518,7 +519,7 @@ export default function PodcastPage() {
               <div className="relative mx-auto mb-6 h-24 w-24">
                 <div className="h-24 w-24 rounded-full flex items-center justify-center text-4xl" aria-hidden
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `2px solid ${S.primary}` }}>
-                  🎙️
+                  <Icon name="mic" size={30} weight={1.4} />
                 </div>
                 <div className="absolute inset-0 rounded-full animate-ping opacity-20"
                   style={{ background: S.primary }} />
@@ -608,7 +609,7 @@ export default function PodcastPage() {
               {!audioBlocked && (
               <div className="rounded-2xl p-4 flex items-start gap-3"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
-                <span className="text-lg shrink-0" aria-hidden>🚧</span>
+                <Icon name="warn" size={19} className="shrink-0" />
                 <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
                   <span style={{ color: S.accent, fontWeight: 600 }}>{t("podcast.betaTitle")}</span> {t("podcast.betaBody")}
                 </p>

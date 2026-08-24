@@ -1,3 +1,4 @@
+import type { IconName } from "@/components/Icon";
 // Achievement definitions. All progress is derived from durable Supabase
 // data (packs, cards, mastery, streak, XP, shared packs) so nothing here
 // requires a new table.
@@ -24,26 +25,26 @@ export type AchievementStats = {
 
 export type Achievement = {
   id: string;
-  icon: string;
+  icon: IconName;
   goal: number;
   value: (s: AchievementStats) => number;
 };
 
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: "first_pack", icon: "🌱", goal: 1, value: (s) => s.packs },
-  { id: "five_packs", icon: "📦", goal: 5, value: (s) => s.packs },
-  { id: "ten_packs", icon: "🗂️", goal: 10, value: (s) => s.packs },
-  { id: "cards_50", icon: "🃏", goal: 50, value: (s) => s.totalCards },
-  { id: "cards_250", icon: "📚", goal: 250, value: (s) => s.totalCards },
-  { id: "cards_1000", icon: "🏛️", goal: 1000, value: (s) => s.totalCards },
-  { id: "master_25", icon: "✅", goal: 25, value: (s) => s.mastered },
-  { id: "master_100", icon: "🧩", goal: 100, value: (s) => s.mastered },
-  { id: "streak_3", icon: "🔥", goal: 3, value: (s) => s.streak },
-  { id: "streak_7", icon: "⚡", goal: 7, value: (s) => s.streak },
-  { id: "streak_30", icon: "🌟", goal: 30, value: (s) => s.streak },
-  { id: "streak_100", icon: "💎", goal: 100, value: (s) => s.streak },
-  { id: "collab", icon: "👥", goal: 1, value: (s) => s.sharedJoined },
-  { id: "scholar", icon: "🎓", goal: 600, value: (s) => s.xp },
+  { id: "first_pack", icon: "seedling", goal: 1, value: (s) => s.packs },
+  { id: "five_packs", icon: "book", goal: 5, value: (s) => s.packs },
+  { id: "ten_packs", icon: "map", goal: 10, value: (s) => s.packs },
+  { id: "cards_50", icon: "cards", goal: 50, value: (s) => s.totalCards },
+  { id: "cards_250", icon: "checklist", goal: 250, value: (s) => s.totalCards },
+  { id: "cards_1000", icon: "crown", goal: 1000, value: (s) => s.totalCards },
+  { id: "master_25", icon: "check", goal: 25, value: (s) => s.mastered },
+  { id: "master_100", icon: "shield", goal: 100, value: (s) => s.mastered },
+  { id: "streak_3", icon: "flame", goal: 3, value: (s) => s.streak },
+  { id: "streak_7", icon: "bolt", goal: 7, value: (s) => s.streak },
+  { id: "streak_30", icon: "star", goal: 30, value: (s) => s.streak },
+  { id: "streak_100", icon: "trophy", goal: 100, value: (s) => s.streak },
+  { id: "collab", icon: "users", goal: 1, value: (s) => s.sharedJoined },
+  { id: "scholar", icon: "cap", goal: 600, value: (s) => s.xp },
 ];
 
 /** Dictionary key for an achievement's name. */

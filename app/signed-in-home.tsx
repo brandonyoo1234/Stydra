@@ -29,24 +29,7 @@ import { fetchAllRows } from "@/lib/paged";
 import { readStudyPacks } from "@/lib/study-packs";
 import { storedCardCount } from "@/lib/pack-shape";
 import { buildReviewQueue, scheduledToday, type QueuePack, type QueueProgress } from "@/lib/review-queue";
-import {
-  ArrowRight,
-  Books,
-  Camera,
-  ChatCircleDots,
-  Flame,
-  Flask,
-  GearSix,
-  Headphones,
-  Lightning,
-  Lock,
-  MapTrifold,
-  Microphone,
-  NotePencil,
-  Target,
-  Trophy,
-  Users,
-} from "@phosphor-icons/react";
+import { Icon } from "@/components/Icon";
 
 // Tinted fills derived from the active theme — keeps every theme coherent
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
@@ -318,14 +301,14 @@ export default function SignedInHome({
   const dateStr = formatDate(locale, new Date(), { weekday: "long", month: "long", day: "numeric" });
 
   const TOOLKIT = [
-    { href: "/dashboard", icon: Books, title: t("home.tkPacksTitle"), desc: t("home.tkPacksDesc"), access: "free" },
-    { href: "/knowledge", icon: MapTrifold, title: t("home.tkKnowledgeTitle"), desc: t("home.tkKnowledgeDesc"), access: "free" },
-    { href: "/notes", icon: Microphone, title: t("home.tkNotesTitle"), desc: t("home.tkNotesDesc"), access: "free" },
-    { href: "#ai-tutor", icon: ChatCircleDots, title: t("home.tkTutorTitle"), desc: t("home.tkTutorDesc"), access: "pro" },
-    { href: "/deepdive", icon: Flask, title: t("home.tkDeepDiveTitle"), desc: t("home.tkDeepDiveDesc"), access: "pro" },
-    { href: "/friends", icon: Users, title: t("home.tkFriendsTitle"), desc: t("home.tkFriendsDesc"), access: "free" },
-    { href: "/leaderboard", icon: Trophy, title: t("home.tkLeaderboardTitle"), desc: t("home.tkLeaderboardDesc"), access: "free" },
-    { href: "/podcast", icon: Headphones, title: t("home.tkPodcastTitle"), desc: t("home.tkPodcastDesc"), access: "max" },
+    { href: "/dashboard", icon: "book" as const, title: t("home.tkPacksTitle"), desc: t("home.tkPacksDesc"), access: "free" },
+    { href: "/knowledge", icon: "map" as const, title: t("home.tkKnowledgeTitle"), desc: t("home.tkKnowledgeDesc"), access: "free" },
+    { href: "/notes", icon: "mic" as const, title: t("home.tkNotesTitle"), desc: t("home.tkNotesDesc"), access: "free" },
+    { href: "#ai-tutor", icon: "chat" as const, title: t("home.tkTutorTitle"), desc: t("home.tkTutorDesc"), access: "pro" },
+    { href: "/deepdive", icon: "flask" as const, title: t("home.tkDeepDiveTitle"), desc: t("home.tkDeepDiveDesc"), access: "pro" },
+    { href: "/friends", icon: "users" as const, title: t("home.tkFriendsTitle"), desc: t("home.tkFriendsDesc"), access: "free" },
+    { href: "/leaderboard", icon: "trophy" as const, title: t("home.tkLeaderboardTitle"), desc: t("home.tkLeaderboardDesc"), access: "free" },
+    { href: "/podcast", icon: "headphones" as const, title: t("home.tkPodcastTitle"), desc: t("home.tkPodcastDesc"), access: "max" },
   ];
 
   function canAccess(access: string) {
@@ -349,10 +332,10 @@ export default function SignedInHome({
   if (!ready) return null;
 
   const quickActions = [
-    { href: "/upload", icon: NotePencil, label: t("home.qaNewPack") },
-    { href: "/review", icon: Lightning, label: t("home.qaDailyReview") },
-    { href: "/weak-spots", icon: Target, label: t("home.qaWeakSpots") },
-    { href: "/solve", icon: Camera, label: t("home.qaPhotoSolver") },
+    { href: "/upload", icon: "pencil" as const, label: t("home.qaNewPack") },
+    { href: "/review", icon: "bolt" as const, label: t("home.qaDailyReview") },
+    { href: "/weak-spots", icon: "target" as const, label: t("home.qaWeakSpots") },
+    { href: "/solve", icon: "camera" as const, label: t("home.qaPhotoSolver") },
   ];
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -385,7 +368,7 @@ export default function SignedInHome({
           <LanguageSelector />
           <Link href="/settings" aria-label={t("nav.settings")} className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            <GearSix aria-hidden size={16} />
+            <Icon name="gear" aria-hidden size={16} />
           </Link>
           {/* Was `signOut()` then `setLoggedIn(false)` in the parent: a state
               change, so a sign-out the server never confirmed left the session
@@ -461,7 +444,7 @@ export default function SignedInHome({
                   <>
                     <Link href="/review" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {t("home.startReview")} <ArrowRight aria-hidden size={15} weight="bold" />
+                      {t("home.startReview")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
                     </Link>
                     <Link href="/upload" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
                       style={{ border: `1px solid ${S.border}`, color: S.accent }}>
@@ -472,7 +455,7 @@ export default function SignedInHome({
                   <>
                     <Link href="/upload" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")} <ArrowRight aria-hidden size={15} weight="bold" />
+                      {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
                     </Link>
                     {/* `packsCount === null` is the failed read, which is the
                         case `loadFailed` already covers — the link stays,
@@ -513,7 +496,7 @@ export default function SignedInHome({
             onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
             <div className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0"
               style={{ background: TINT, border: `1px solid ${S.border}` }}>
-              <Books aria-hidden size={20} weight="duotone" color="var(--primary)" />
+              <Icon name="book" aria-hidden size={20} color="var(--primary)" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("home.newestPack")}</p>
@@ -521,7 +504,7 @@ export default function SignedInHome({
             </div>
             <div className="flex items-center gap-3 shrink-0">
               <span className="hidden sm:block text-xs" style={{ color: S.muted }}>{t("home.cardsLabel", { count: newestPack.cards })}</span>
-              <ArrowRight aria-hidden size={16} color="var(--primary)" className="transition-transform group-hover:translate-x-0.5" />
+              <Icon name="arrowRight" aria-hidden size={16} color="var(--primary)" className="transition-transform group-hover:translate-x-0.5" />
             </div>
           </Link>
         )}
@@ -531,7 +514,6 @@ export default function SignedInHome({
         <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4 mt-1" style={{ color: S.muted }}>{t("home.quickActions")}</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {quickActions.map((q) => {
-            const Icon = q.icon;
             return (
               <Link key={q.href} href={q.href}
                 className="flex items-center gap-3 rounded-2xl p-4 transition-colors"
@@ -540,7 +522,7 @@ export default function SignedInHome({
                 onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
                 <div className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: TINT }}>
-                  <Icon aria-hidden size={17} weight="duotone" color="var(--primary)" />
+                  <Icon name={q.icon} aria-hidden size={17} color="var(--primary)" />
                 </div>
                 <span className="text-sm font-medium" style={{ color: S.text }}>{q.label}</span>
               </Link>
@@ -570,7 +552,7 @@ export default function SignedInHome({
                 {streak === null ? "—" : formatNumber(locale, streak)}
               </span>
               <span className="text-sm font-medium" style={{ color: S.muted }}>
-                {t("home.dayStreak")} {streak !== null && streak > 0 && <Flame aria-hidden size={14} weight="fill" color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
+                {t("home.dayStreak")} {streak !== null && streak > 0 && <Icon name="flame" weight={2.5} aria-hidden size={14} color="var(--primary)" style={{ display: "inline", verticalAlign: "-2px" }} />}
               </span>
             </div>
             <p className="mt-1.5 text-xs" style={{ color: S.muted }}>
@@ -618,7 +600,7 @@ export default function SignedInHome({
                   student saw on the home page said "Scholar" in all ten
                   languages — the only screen showing a level that never asked
                   the dictionary for it. */}
-              <span className="text-sm font-semibold" style={{ color: S.text }}><span aria-hidden>{level.emoji}</span> {levelName(t, level)}</span>
+              <span className="text-sm font-semibold inline-flex items-center gap-1.5" style={{ color: S.text }}><Icon name={level.icon} size={15} /> {levelName(t, level)}</span>
               <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{formatNumber(locale, xpFromCards(totalCards))} XP</span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden" style={{ background: S.border }}>
@@ -641,12 +623,11 @@ export default function SignedInHome({
           {TOOLKIT.map((item) => {
             const accessible = canAccess(item.access);
             const badge = item.access === "pro" ? "Pro" : item.access === "max" ? "Max" : null;
-            const Icon = item.icon;
             const inner = (
               <>
                 <div className="h-10 w-10 rounded-xl flex items-center justify-center mb-3.5"
                   style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                  <Icon aria-hidden size={19} weight="duotone" color="var(--primary)" />
+                  <Icon name={item.icon} aria-hidden size={19} color="var(--primary)" />
                 </div>
                 <h3 className="text-sm font-semibold" style={{ color: accessible ? S.text : S.muted }}>{item.title}</h3>
                 <p className="mt-1 text-xs leading-relaxed" style={{ color: S.muted }}>{item.desc}</p>
@@ -687,7 +668,7 @@ export default function SignedInHome({
               <div key={item.href} className="rounded-2xl p-5 relative" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
                   style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                  <Lock aria-hidden size={10} weight="bold" /> {badge}
+                  <Icon name="lock" weight={2.25} aria-hidden size={10} /> {badge}
                 </div>
                 {/* No dimming. `inner` already says locked — its heading is
                     painted `--muted` instead of `--text` when `accessible` is
@@ -707,13 +688,13 @@ export default function SignedInHome({
                   <NewTabLink href={managePlanUrl(portalUrl)}
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("home.switchToMaxProrated")} <ArrowRight aria-hidden size={11} weight="bold" />
+                    {t("home.switchToMaxProrated")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
                   </NewTabLink>
                 ) : (
                   <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail}
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("home.upgradeTo", { badge: badge ?? "" })} <ArrowRight aria-hidden size={11} weight="bold" />
+                    {t("home.upgradeTo", { badge: badge ?? "" })} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
                   </CheckoutLink>
                 )}
               </div>

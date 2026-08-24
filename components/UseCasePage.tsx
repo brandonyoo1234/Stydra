@@ -4,6 +4,7 @@ import { SITE_ORIGIN, canonicalUrl } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
 import { uploadHref, type UploadMode } from "@/lib/upload-mode";
 import { signupPath } from "@/lib/auth-intent";
+import { Icon } from "@/components/Icon";
 
 /**
  * Shared layout for the non-branded search landing pages (`/pdf-to-flashcards`,
@@ -330,13 +331,7 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
                 className="flex items-start gap-3 text-sm leading-relaxed"
                 style={{ color: S.text }}
               >
-                <span
-                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
-                  style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}
-                  aria-hidden
-                >
-                  ✓
-                </span>
+                <Icon name="check" size={16} weight={2.25} className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold" />
                 <span>
                   {item.text}
                   {item.plan && (

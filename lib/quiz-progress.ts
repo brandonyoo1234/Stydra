@@ -1,3 +1,4 @@
+import type { IconName } from "@/components/Icon";
 /**
  * What a finished quiz is worth.
  *
@@ -34,17 +35,17 @@ export type QuizResult = {
   /** 0–100, rounded. An empty quiz is 0, not NaN. */
   percent: number;
   band: Band;
-  emoji: string;
+  icon: IconName;
 };
 
 /**
  * Highest band first — `bandFor` takes the first rung the percentage clears,
  * so the order here is the order of the ladder.
  */
-const BANDS: readonly { band: Band; min: number; emoji: string }[] = [
-  { band: "excellent", min: 80, emoji: "🏆" },
-  { band: "good", min: 60, emoji: "👍" },
-  { band: "keep", min: 0, emoji: "📚" },
+const BANDS: readonly { band: Band; min: number; icon: IconName }[] = [
+  { band: "excellent", min: 80, icon: "trophy" },
+  { band: "good", min: 60, icon: "check" },
+  { band: "keep", min: 0, icon: "book" },
 ];
 
 /**
@@ -113,8 +114,8 @@ export function quizResult(
   const total = questions.length;
   const score = quizScore(answers, questions);
   const percent = total > 0 ? Math.round((score / total) * 100) : 0;
-  const { band, emoji } = bandFor(percent);
-  return { score, total, percent, band, emoji };
+  const { band, icon } = bandFor(percent);
+  return { score, total, percent, band, icon };
 }
 
 /**

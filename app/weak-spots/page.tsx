@@ -17,6 +17,7 @@ import { useI18n } from "@/app/language-provider";
 
 import { type Flashcard } from "@/lib/pack-shape";
 import { toEase, type Ease } from "@/lib/spaced-repetition";
+import { Icon } from "@/components/Icon";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
 // `ease` is read back as well as filtered on — it is the string "hard" repeated
 // once per weak card, and it buys `ratedCardsByPack` deciding what a weak card
@@ -149,7 +150,7 @@ export default function WeakSpotsPage() {
       <div className="absolute inset-0 pointer-events-none"
         style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
       <div className="relative">
-        <div className="text-6xl mb-4" aria-hidden>🎯</div>
+        <Icon name="target" size={56} weight={1.2} className="mx-auto mb-4" style={{ color: S.primary }} />
         <h1 className="text-2xl font-semibold tracking-tight">{t("weakSpots.noWeakSpots")}</h1>
         <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
           {t("weakSpots.noWeakSpotsSub")
@@ -180,7 +181,7 @@ export default function WeakSpotsPage() {
   const journalBanner = (
     <div className="mb-5 rounded-2xl p-4 flex items-start gap-3"
       style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
-      <span className="text-xl shrink-0" aria-hidden>🎯</span>
+      <Icon name="target" size={20} className="shrink-0" style={{ color: S.primary }} />
       <div>
         <p className="text-sm font-semibold" style={{ color: "#F87171" }}>{t("weakSpots.mistakeJournal")}</p>
         <p className="text-xs mt-0.5" style={{ color: S.muted }}>
@@ -242,7 +243,7 @@ export default function WeakSpotsPage() {
           userId={userId}
           cards={queue}
           title={t("weakSpots.mistakeJournal")}
-          completionEmoji="💪"
+          completionIcon="barbell"
           completionTitle={t("weakSpots.crushed")}
           completionSubtitle={(s) => t("weakSpots.crushedSub", { rated: s.rated, retired: retired(s) })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}

@@ -4,16 +4,7 @@ import { useRef } from "react";
 import { motion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
-import {
-  ClipboardText,
-  Lightning,
-  CalendarCheck,
-  FilePdf,
-  YoutubeLogo,
-  Check,
-  Flame,
-  CaretDown,
-} from "@phosphor-icons/react";
+import { Icon } from "@/components/Icon";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -22,10 +13,10 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 // carried an English copy of them that nothing had read since the rail was
 // translated, which is a second place to edit and only one of them ships.
 const STEPS = [
-  { n: "01", icon: ClipboardText },
-  { n: "02", icon: Lightning },
-  { n: "03", icon: CalendarCheck },
-];
+  { n: "01", icon: "doc" },
+  { n: "02", icon: "bolt" },
+  { n: "03", icon: "calendar" },
+] as const;
 
 /* The highlight behind one step row — full while its phase is on stage, gone
    otherwise. These used to be the row's own opacity, resting at 0.3: on arrival,
@@ -44,7 +35,6 @@ const STEP_RANGES: { at: number[]; opacity: number[] }[] = [
 function StepItem({ progress, index }: { progress: MotionValue<number>; index: number }) {
   const { t } = useI18n();
   const active = useTransform(progress, STEP_RANGES[index].at, STEP_RANGES[index].opacity);
-  const Icon = STEPS[index].icon;
   return (
     <div className="relative flex gap-5 py-6">
       {/* A tint, which is a background every theme's text is already checked
@@ -56,7 +46,7 @@ function StepItem({ progress, index }: { progress: MotionValue<number>; index: n
       </span>
       <div className="relative">
         <div className="flex items-center gap-2 mb-1.5">
-          <Icon aria-hidden size={17} weight="duotone" color="var(--primary)" />
+          <Icon name={STEPS[index].icon} aria-hidden size={17} color="var(--primary)" />
           <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t(`landing.scrollStory.step${index + 1}Title`)}</h3>
         </div>
         <p className="text-sm leading-relaxed max-w-[16rem]" style={{ color: S.muted }}>{t(`landing.scrollStory.step${index + 1}Desc`)}</p>
@@ -206,13 +196,13 @@ export function ScrollStory() {
                   <span className="text-xs font-medium" style={{ color: S.muted }}>stydra</span>
                   <div className="ml-auto relative h-5 w-44">
                     {[
-                      { o: st1, label: t("landing.scrollStory.reading"), glyph: "" },
-                      { o: st2, label: t("landing.scrollStory.building"), glyph: "" },
-                      { o: st3, label: t("landing.scrollStory.scheduled"), glyph: " ✓" },
+                      { o: st1, label: t("landing.scrollStory.reading"), done: false },
+                      { o: st2, label: t("landing.scrollStory.building"), done: false },
+                      { o: st3, label: t("landing.scrollStory.scheduled"), done: true },
                     ].map((s, i) => (
                       <motion.span key={i} style={{ opacity: s.o, color: i === 2 ? S.primary : S.muted }}
                         className="absolute inset-0 text-right text-[11px] font-mono leading-5">
-                        {s.label}<span aria-hidden>{s.glyph}</span>
+                        {s.label}{s.done && <Icon name="check" size={11} weight={2.5} className="ml-1" />}
                       </motion.span>
                     ))}
                   </div>
@@ -232,13 +222,13 @@ export function ScrollStory() {
                   className="absolute left-[12%] top-[30%] flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
                   >
                   <span className="absolute inset-0 rounded-full" style={{ background: S.bg, border: `1px solid ${S.border}` }} />
-                  <FilePdf aria-hidden size={14} color="var(--primary)" className="relative" />
+                  <Icon name="filePdf" aria-hidden size={14} color="var(--primary)" className="relative" />
                   <span className="relative text-xs font-medium" style={{ color: S.text }}>chapter-12.pdf</span>
                 </motion.div>
                 <motion.div style={{ opacity: chipYtO, y: chipYtY }}
                   className="absolute right-[10%] top-[48%] flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl">
                   <span className="absolute inset-0 rounded-full" style={{ background: S.bg, border: `1px solid ${S.border}` }} />
-                  <YoutubeLogo aria-hidden size={14} color="var(--primary)" className="relative" />
+                  <Icon name="youtube" aria-hidden size={14} color="var(--primary)" className="relative" />
                   <span className="relative text-xs font-medium" style={{ color: S.text }}>{t("landing.scrollStory.chipYt")}</span>
                 </motion.div>
 
@@ -285,14 +275,14 @@ export function ScrollStory() {
                 <motion.div style={{ opacity: streakO, y: streakY }}
                   className="absolute right-[12%] bottom-[14%] flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl">
                   <span className="absolute inset-0 rounded-full" style={{ background: S.bg, border: `1px solid ${S.border}` }} />
-                  <Flame aria-hidden size={14} weight="fill" color="var(--primary)" className="relative" />
+                  <Icon name="flame" weight={2.5} aria-hidden size={14} color="var(--primary)" className="relative" />
                   <span className="relative text-xs font-medium" style={{ color: S.text }}>{t("landing.scrollStory.streak12")}</span>
                 </motion.div>
 
                 <motion.div style={{ opacity: doneO, scale: doneScale }}
                   className="absolute left-[10%] bottom-[12%] flex items-center gap-2.5 rounded-2xl px-4 py-3 shadow-2xl">
                   <span className="absolute inset-0 rounded-2xl" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }} />
-                  <Check aria-hidden size={16} weight="bold" color="var(--primary)" className="relative" />
+                  <Icon name="check" weight={2.25} aria-hidden size={16} color="var(--primary)" className="relative" />
                   <span className="relative text-sm font-semibold" style={{ color: S.text }}>{t("landing.scrollStory.examReady")}</span>
                 </motion.div>
               </div>
@@ -302,7 +292,7 @@ export function ScrollStory() {
           {/* Scroll hint */}
           <motion.div style={{ opacity: hintO }}
             className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2">
-            <CaretDown aria-hidden size={14} color="var(--muted)" className="animate-bounce" />
+            <Icon name="chevronDown" aria-hidden size={14} color="var(--muted)" className="animate-bounce" />
             <span className="text-xs" style={{ color: S.muted }}>{t("landing.scrollStory.keepScrolling")}</span>
           </motion.div>
         </div>

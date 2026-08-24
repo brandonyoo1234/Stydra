@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { loadSupabase, loadAuthHeaders } from "@/lib/supabase-lazy";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
+import { Icon, type IconName } from "@/components/Icon";
 import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { speak as speakText, stopSpeaking as stopSpeakingFn } from "@/lib/speech";
@@ -623,8 +624,8 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
       {!collapsed && (
         <>
           <div className="flex items-center gap-2 px-4 py-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
-            <div className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0" aria-hidden
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
+            <div className="h-7 w-7 rounded-full flex items-center justify-center shrink-0" aria-hidden
+              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}><Icon name="cap" size={14} style={{ color: S.primary }} /></div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold truncate" style={{ color: S.text }}>{t("tutor.title")}</p>
               {/* The tutor answering without the student's material is the one
@@ -653,7 +654,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
             <Link href="/voice-tutor" aria-label={t("nav.voiceTutor")} title={t("nav.voiceTutor")}
               className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0 transition"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
-              <span aria-hidden>🎤</span>
+              <Icon name="mic" size={16} />
             </Link>
           </div>
 
@@ -749,7 +750,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                 title={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
                 className="rounded-xl px-2.5 py-2 text-sm transition disabled:opacity-50"
                 style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
-                <span aria-hidden>🎤</span>
+                <Icon name="mic" size={16} />
               </button>
               <button onClick={sendMessage} disabled={loading || !input.trim()} aria-label={t("common.send")}
                 className="rounded-xl px-3 py-2 text-xs font-medium disabled:opacity-50 transition"
@@ -760,7 +761,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
       )}
 
       {collapsed && (
-        <div className="flex flex-col items-center justify-center h-full" aria-hidden><span className="text-lg">🎓</span></div>
+        <div className="flex flex-col items-center justify-center h-full" aria-hidden><Icon name="cap" size={20} style={{ color: S.primary }} /></div>
       )}
     </div>
   );
@@ -861,8 +862,8 @@ function MobileAISheet({ tutor, open, onClose }: {
         {/* Handle + header */}
         <div className="flex items-center gap-3 px-4 pt-3 pb-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
           <div className="mx-auto w-8 h-1 rounded-full absolute top-2 left-1/2 -translate-x-1/2" style={{ background: S.border }} />
-          <div className="h-8 w-8 rounded-full flex items-center justify-center text-base shrink-0 mt-2" aria-hidden
-            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>🎓</div>
+          <div className="h-8 w-8 rounded-full flex items-center justify-center shrink-0 mt-2" aria-hidden
+            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}><Icon name="cap" size={16} style={{ color: S.primary }} /></div>
           <div className="flex-1 min-w-0 mt-2">
             <p className="text-sm font-semibold" style={{ color: S.text }}>{t("tutor.title")}</p>
             <div role="status">
@@ -875,7 +876,7 @@ function MobileAISheet({ tutor, open, onClose }: {
             </div>
           </div>
           <button onClick={onClose} aria-label={t("common.close")} className="mt-2 h-8 w-8 flex items-center justify-center rounded-full text-sm"
-            style={{ background: S.bg, color: S.muted }}><span aria-hidden>✕</span></button>
+            style={{ background: S.bg, color: S.muted }}><Icon name="x" size={16} weight={2} /></button>
         </div>
 
         {/* Messages. See the sidebar's copy for why this is a log. `inert`
@@ -958,7 +959,7 @@ function MobileAISheet({ tutor, open, onClose }: {
               title={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
               className="rounded-xl px-3 py-3 text-base transition disabled:opacity-50"
               style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
-              <span aria-hidden>🎤</span>
+              <Icon name="mic" size={16} />
             </button>
             <button onClick={sendMessage} disabled={loading || !input.trim()} aria-label={t("common.send")}
               className="rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50 transition"
@@ -971,11 +972,11 @@ function MobileAISheet({ tutor, open, onClose }: {
 }
 
 /** Mobile bottom nav bar */
-const NAV_ITEMS = [
-  { href: "/dashboard", icon: "🏠", labelKey: "nav.home" },
-  { href: "/review", icon: "⚡", labelKey: "nav.review" },
-  { href: "/upload", icon: "✨", labelKey: "nav.upload" },
-  { href: "/quiz", icon: "🧠", labelKey: "nav.quiz" },
+const NAV_ITEMS: { href: string; icon: IconName; labelKey: string }[] = [
+  { href: "/dashboard", icon: "home", labelKey: "nav.home" },
+  { href: "/review", icon: "bolt", labelKey: "nav.review" },
+  { href: "/upload", icon: "spark", labelKey: "nav.upload" },
+  { href: "/quiz", icon: "quiz", labelKey: "nav.quiz" },
 ];
 
 /**
@@ -983,7 +984,8 @@ const NAV_ITEMS = [
  * loop as the other four rather than beside it: as a hand-written copy it had
  * drifted to its own inactive opacity, and it was going to keep drifting.
  */
-const TUTOR_ITEM = { href: "/voice-tutor", icon: "🎤", labelKey: "nav.tutor" };
+const TUTOR_ITEM: { href: string; icon: IconName; labelKey: string } =
+  { href: "/voice-tutor", icon: "mic", labelKey: "nav.tutor" };
 
 function BottomNav({
   loggedIn, plan,
@@ -1037,11 +1039,14 @@ function BottomNav({
                 <span aria-hidden className="absolute top-0 h-0.5 w-7 rounded-b-full"
                   style={{ background: S.primary }} />
               )}
-              {/* The icon repeats the label beside it, so it is decoration.
-                  Left audible it made every navigation announce "house Home,
-                  high voltage Review, sparkles Create, brain Quiz" — four words
-                  of Unicode name for four words of label. */}
-              <span className="text-xl leading-none" aria-hidden>{item.icon}</span>
+              {/* Decoration: it repeats the label beside it, so <Icon> leaves
+                  it aria-hidden. These were emoji, which meant the bar was
+                  drawn by the phone's font and not by us — a different weight,
+                  a different palette and a different silhouette per device,
+                  and never the theme colour. The stroke thickens on the open
+                  tab, so the mark carries the state too and not just the
+                  label under it. */}
+              <Icon name={item.icon} size={22} weight={active ? 2 : 1.75} />
               {/* Kept inside its own cell. The tutor tab makes this a six-column
                   grid, and six columns of a 375px phone is 62.5px each — which
                   the longest label in all nine locales clears, but only just

@@ -32,6 +32,7 @@ import { downloadFile, exportFilename } from "@/lib/export";
 import { NOT_A_SENTENCE, SHOUTED } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { forgetAccount } from "@/lib/store-sweep";
+import { Icon } from "@/components/Icon";
 
 
 
@@ -622,7 +623,7 @@ export default function SettingsPage() {
               {avatarUrl
                 ? // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale.
                   <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-                : <span aria-hidden>🎓</span>}
+                : <Icon name="cap" size={16} />}
             </label>
             <div>
               <button onClick={() => fileRef.current?.click()}

@@ -14,6 +14,7 @@ import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { MIN_PASSWORD } from "@/lib/password";
 import { hasRecoveryCredentials, recoveryPhase, type RecoveryPhase } from "@/lib/recovery-link";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
+import { Icon } from "@/components/Icon";
 
 /**
  * Where an emailed password-reset link lands.
@@ -245,7 +246,7 @@ export default function ResetPasswordPage() {
 
         {phase === "done" && (
           <div className="mt-12 rounded-3xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.primary}` }}>
-            <div className="mb-3 text-4xl" aria-hidden>🔓</div>
+            <Icon name="unlock" size={40} weight={1.35} className="mb-3 mx-auto" style={{ color: S.primary }} />
             <h1 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-bold tracking-tight">
               {t("reset.done")}
             </h1>

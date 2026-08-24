@@ -32,6 +32,7 @@ import { useI18n } from "@/app/language-provider";
 import { formatDate, formatNumber } from "@/lib/i18n";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { NOT_MISSPELLED } from "@/lib/field-keyboard";
+import { Icon, type IconName } from "@/components/Icon";
 
 /**
  * Streak milestone celebration.
@@ -64,7 +65,7 @@ function MilestoneModal({ days, onClose }: { days: number; onClose: () => void }
         <div className="absolute inset-0 pointer-events-none"
           style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 25%, transparent), transparent 65%)" }} />
         <div className="relative">
-          <div className="text-6xl mb-3" aria-hidden>🔥</div>
+          <Icon name="flame" size={56} weight={1.2} className="mx-auto mb-3" style={{ color: S.primary }} />
           <h2 className="text-2xl font-bold tracking-tight" style={{ color: S.text }}>
             {t("dashboard.milestoneTitle", { count: days })}
           </h2>
@@ -683,7 +684,7 @@ export default function Dashboard() {
             {/* Full opacity. This is the only way to dismiss the banner, and
                 at `opacity-70` the glyph sat at 3.25:1 on its own tint. */}
             <button onClick={() => setLoadError(null)} aria-label={t("common.close")}
-              className="shrink-0 font-medium"><span aria-hidden>✕</span></button>
+              className="shrink-0 font-medium"><Icon name="x" size={16} weight={2} /></button>
           </div>
         </div>
       )}
@@ -739,7 +740,7 @@ export default function Dashboard() {
               {/* Daily goal ring */}
               <div className="flex items-center gap-5 lg:flex-col lg:items-center lg:justify-center shrink-0">
                 <ProgressRing progress={goalProgress} size={128} stroke={11}>
-                  <span className="text-3xl leading-none" aria-hidden>{goalMet ? "🎉" : "🎯"}</span>
+                  <Icon name={goalMet ? "burst" : "target"} size={28} weight={1.6} style={{ color: goalMet ? S.primary : S.muted }} />
                   <p className="text-lg font-bold leading-tight mt-1" style={{ color: S.text }}>
                     {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
                   </p>
@@ -755,8 +756,9 @@ export default function Dashboard() {
                     : t("dashboard.greetingPlain", { greeting })}
                 </p>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <span className="text-3xl sm:text-4xl leading-none" aria-hidden
-                    style={{ filter: streak !== null && streak > 0 ? "none" : "grayscale(1) opacity(0.5)" }}>🔥</span>
+                  <Icon name="flame" size={32} weight={1.6} className="sm:h-9 sm:w-9"
+                    style={{ color: streak !== null && streak > 0 ? S.primary : S.muted,
+                             opacity: streak !== null && streak > 0 ? 1 : 0.55 }} />
                   <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
                     {/* A dash, not a zero. This is the largest number on the
                         screen, and rendering an unknown streak as `0 days` next
@@ -778,7 +780,7 @@ export default function Dashboard() {
                   {/* The tick is the claim in punctuation, so it goes when the
                       claim does. A ✓ over "today isn't on record yet" is the
                       screen agreeing with itself and disagreeing at once. */}
-                  {goalMet && todayOnRecord !== false && <span aria-hidden>✓ </span>}
+                  {goalMet && todayOnRecord !== false && <Icon name="check" size={16} weight={2.25} />}
                   {goalMet
                     ? todayOnRecord === true
                       ? t("dashboard.goalMet")
@@ -841,7 +843,7 @@ export default function Dashboard() {
                 <div className="lg:w-60 shrink-0 rounded-2xl p-4 self-center w-full" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
-                      <span aria-hidden>{level.emoji}</span> {levelName(t, level)}
+                      <Icon name={level.icon} size={15} /> {levelName(t, level)}
                     </span>
                     <span className="text-xs font-medium" style={{ color: S.primary }}>{formatNumber(locale, xp)} XP</span>
                   </div>
@@ -956,9 +958,8 @@ export default function Dashboard() {
                       background: unlocked ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
                       border: `1px solid ${unlocked ? S.primary : S.border}`,
                     }}>
-                    <span className="text-2xl leading-none" aria-hidden style={{ filter: unlocked ? "none" : "grayscale(1)" }}>
-                      {unlocked ? a.icon : "🔒"}
-                    </span>
+                    <Icon name={unlocked ? a.icon : "lock"} size={24} weight={unlocked ? 1.7 : 1.5}
+                      style={{ color: unlocked ? S.primary : S.muted }} />
                     <span className="text-[9px] leading-tight font-medium" style={{ color: unlocked ? S.accent : S.muted }}>
                       {title}
                     </span>
@@ -1062,7 +1063,7 @@ export default function Dashboard() {
         </div>
 
         <div className="relative mb-8">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg" aria-hidden>🔍</span>
+          <Icon name="search" size={19} className="absolute left-4 top-1/2 -translate-y-1/2" />
           {/* The placeholder is the only thing that says what this box is,
               and a placeholder is not a name: it is gone the moment there is
               anything in the box. Same string, so the name matches what a
@@ -1081,7 +1082,7 @@ export default function Dashboard() {
           {search && (
             <button onClick={() => setSearch("")} aria-label={t("dashboard.clearSearch")}
               className="tap absolute right-4 top-1/2 -translate-y-1/2 text-sm"
-              style={{ color: S.muted }}><span aria-hidden>✕</span></button>
+              style={{ color: S.muted }}><Icon name="x" size={16} weight={2} /></button>
           )}
         </div>
 
@@ -1120,7 +1121,7 @@ export default function Dashboard() {
               <div className="absolute inset-0 pointer-events-none"
                 style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
               <div className="relative">
-                <div className="text-5xl mb-4" aria-hidden>📚</div>
+                <Icon name="book" size={48} weight={1.3} className="mx-auto mb-4" style={{ color: S.primary }} />
                 <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
                   {t("dashboard.emptyTitle")}
                 </h2>
@@ -1130,13 +1131,13 @@ export default function Dashboard() {
                 <div className="mt-6 grid sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left">
                   {/* `label` not `t` — the i18n `t` is in scope and must not be shadowed. */}
                   {[
-                    { icon: "📋", label: t("dashboard.step1") },
-                    { icon: "⚡", label: t("dashboard.step2") },
-                    { icon: "🎯", label: t("dashboard.step3") },
+                    { icon: "doc" as IconName, label: t("dashboard.step1") },
+                    { icon: "bolt" as IconName, label: t("dashboard.step2") },
+                    { icon: "target" as IconName, label: t("dashboard.step3") },
                   ].map((s, i) => (
                     <div key={s.label} className="rounded-2xl p-3 flex items-center gap-2"
                       style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                      <span className="text-lg" aria-hidden>{s.icon}</span>
+                      <Icon name={s.icon} size={18} style={{ color: S.primary }} />
                       <span className="text-xs font-medium" style={{ color: S.accent }}>
                         <span style={{ color: S.muted }}>{i + 1}. </span>{s.label}
                       </span>
@@ -1245,7 +1246,7 @@ export default function Dashboard() {
                       <button onClick={() => setExamEditor(closeEditor)} aria-label={t("common.cancel")}
                         className="rounded-xl px-3 py-1.5 text-xs"
                         style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                        <span aria-hidden>✕</span>
+                        <Icon name="x" size={16} weight={2} />
                       </button>
                     </div>
                     </div>
@@ -1292,7 +1293,7 @@ export default function Dashboard() {
                   onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                   onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
                   <div className="flex items-center gap-2">
-                    <span className="text-lg" aria-hidden>👥</span>
+                    <Icon name="users" size={19} />
                     <span className="text-xs font-medium rounded-full px-2 py-0.5"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", color: S.primary, border: `1px solid ${S.primary}` }}>
                       {t("dashboard.sharedBadge")}

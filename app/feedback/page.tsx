@@ -11,6 +11,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { backToAppHref } from "@/lib/protected-routes";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { authCheckResult } from "@/lib/auth-screen";
+import { Icon } from "@/components/Icon";
 
 
 const TYPES = [
@@ -222,7 +223,7 @@ export default function FeedbackPage() {
             <div className="absolute inset-0 pointer-events-none"
               style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
             <div className="relative">
-              <div className="text-5xl mb-4" aria-hidden>🙌</div>
+              <Icon name="burst" size={48} weight={1.3} className="mb-4 mx-auto" style={{ color: S.primary }} />
               <h1 ref={thanksRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
                 {t("feedback.thankYou")}
               </h1>

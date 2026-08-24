@@ -19,6 +19,7 @@ import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
+import { Icon } from "@/components/Icon";
 import {
   freshRecognition,
   retireRecognition,
@@ -658,7 +659,7 @@ export default function LiveNotesPage() {
               <div className="relative mx-auto mb-6 h-24 w-24">
                 <div className="h-24 w-24 rounded-full flex items-center justify-center text-4xl" aria-hidden
                   style={{ background: recording ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg, border: `2px solid ${recording ? S.primary : S.border}` }}>
-                  🎙️
+                  <Icon name="mic" size={30} weight={1.4} />
                 </div>
                 {recording && (
                   <>
@@ -838,7 +839,7 @@ export default function LiveNotesPage() {
                   style={{ border: `1px solid ${S.border}`, color: S.muted }}>
                   {asking && confirmDiscard
                     ? t("notes.discardConfirm")
-                    : <><span aria-hidden>✕</span> {t("notes.clear")}</>}
+                    : <><Icon name="x" size={16} weight={2} /> {t("notes.clear")}</>}
                 </button>
               </div>
             )}
@@ -865,7 +866,7 @@ export default function LiveNotesPage() {
               <div>
                 <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
                 {saved && (
-                  <p className="text-sm mt-1" style={{ color: S.primary }}><span aria-hidden>✓</span> {t("notes.savedToLibrary")}</p>
+                  <p className="text-sm mt-1" style={{ color: S.primary }}><Icon name="check" size={16} weight={2.25} /> {t("notes.savedToLibrary")}</p>
                 )}
               </div>
               <div className="flex gap-2">
