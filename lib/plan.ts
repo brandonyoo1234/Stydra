@@ -354,16 +354,15 @@ const PLAN_UNMETERED: Record<Plan, readonly string[]> = {
  * Zero is "not sold on a trial", which is what free is: the free plan is not a
  * trial and does not expire, and app/vs/turbolearn/page.tsx says so out loud.
  *
- * The trial is real in the code — lib/subscription.ts counts `on_trial` among
- * the statuses entitled to the paid tier, so a student inside one has the plan
- * they have not paid for yet. It was real on the pricing table too, where both
- * paid tiers carry a "7-day free trial" badge and a button that says "Start
- * free trial", in all ten languages. The one place it was not real was the
- * contract those buttons send a buyer to: the Terms said subscriptions are
- * "billed monthly on a recurring basis starting from the date of purchase" and
- * had no word for a trial anywhere in them.
+ * All zeros since 2026-08-24: the owner removed the 7-day trial from both
+ * paid plans in Lemon Squeezy, so no plan is sold on a trial any more. The
+ * badge, the CTA and the Terms all derive from this table, which is why the
+ * removal is three numbers here and not twenty sentences in ten languages.
+ * lib/subscription.ts still counts `on_trial` among the statuses entitled to
+ * the paid tier — a defensive read of whatever the checkout reports, not a
+ * promise the app makes.
  *
- * So it lives here, with the prices and the quotas, and both screens read it.
+ * It lives here, with the prices and the quotas, and both screens read it.
  * Outside the `PLAN_` prefix, like `FAIR_USE_HEADROOM` and for the same reason:
  * that prefix means a per-plan allowance of something the app meters, and a
  * trial is neither metered nor an allowance. tests/contract-limits.test.ts
@@ -371,8 +370,8 @@ const PLAN_UNMETERED: Record<Plan, readonly string[]> = {
  */
 export const TRIAL_DAYS: Record<Plan, number> = {
   free: 0,
-  pro: 7,
-  max: 7,
+  pro: 0,
+  max: 0,
 };
 
 /**

@@ -17,10 +17,15 @@ test("a new paid subscription sets the plan", () => {
   assert.deepEqual(decide("subscription_created", "active", "Stydra Max"), { kind: "set", plan: "max" });
 });
 
-test("a trial gets the plan it's a trial of", () => {
-  // on_trial is the whole conversion funnel — treating it as unpaid would mean
-  // the trial demonstrated the free tier.
-  assert.deepEqual(decide("subscription_created", "on_trial", "Stydra Pro"), { kind: "set", plan: "pro" });
+test("a trial is not granted now that no plan is sold on one", () => {
+  // TRIAL_DAYS is all zeros: the owner removed the trial from both paid plans
+  // in Lemon Squeezy, so an on_trial payload is not a state our checkout can
+  // produce. Leave the plan alone rather than grant a tier nobody bought —
+  // and rather than downgrade, in case a legacy trial record still exists.
+  assert.deepEqual(decide("subscription_created", "on_trial", "Stydra Pro"), {
+    kind: "keep",
+    reason: "unhandled status on_trial",
+  });
 });
 
 test("a failed payment doesn't lock someone out mid-dunning", () => {

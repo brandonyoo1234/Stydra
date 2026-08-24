@@ -1,13 +1,15 @@
 /**
- * The contract states the trial the checkout sells.
+ * The contract states the trial the checkout sells — today, none.
  *
- * Both paid tiers are sold on a free week. The pricing table carries a
- * "7-day free trial" badge under Pro and Max, the button beneath each one says
- * "Start free trial", and the FAQ promises "you can run a full study week
- * before you pay anything" — in all ten languages. The trial is real in the
- * code too: lib/subscription.ts counts `on_trial` among the statuses entitled
- * to the paid tier, so a student inside one is holding a plan they have not
- * been charged for.
+ * Both paid tiers used to be sold on a free week. The pricing table carried a
+ * "7-day free trial" badge under Pro and Max, the button beneath each one said
+ * "Start free trial", and the FAQ promised "you can run a full study week
+ * before you pay anything" — in all ten languages. The trial was real in the
+ * code too: lib/subscription.ts counted `on_trial` among the statuses entitled
+ * to the paid tier, so a student inside one was holding a plan they had not
+ * been charged for. Since 2026-08-24 `TRIAL_DAYS` is all zeros, and every
+ * check in this file is written over the table rather than the week, so it
+ * holds the no-trial state now and the trial state again if one returns.
  *
  * The Terms did not contain the word. Section 5 said "Subscriptions are billed
  * monthly on a recurring basis starting from the date of purchase" — which is
@@ -293,7 +295,11 @@ test("every locale's trial badge quotes the table's number", async () => {
       checked++;
     }
   }
-  assert.ok(checked >= 20, `badges checked: ${checked}`);
+  // One badge per locale per plan sold a trial — zero today, since no plan is
+  // sold one, in which case the loop's work was proving no file declares a
+  // badge the table does not back.
+  const sold = PLANS.filter((plan) => trialDays(TRIAL_DAYS, plan) > 0).length;
+  assert.equal(checked, sold * LOCALES.length, `badges checked: ${checked}`);
 });
 
 test("a trial we sell is a trial the webhook honours", () => {

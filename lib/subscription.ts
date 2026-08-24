@@ -21,8 +21,16 @@ export type PlanDecision =
   /** Not a subscription event at all. */
   | { kind: "ignore" };
 
-/** Statuses where the customer is entitled to the paid tier right now. */
-const LIVE = ["active", "on_trial", "past_due"];
+/**
+ * Statuses where the customer is entitled to the paid tier right now.
+ *
+ * `on_trial` is deliberately absent: no plan is sold on a trial any more
+ * (TRIAL_DAYS in lib/plan.ts is all zeros), so a payload claiming one is not
+ * a state our checkout can produce. It falls through to the "keep" branch —
+ * the plan is left alone rather than granted — and
+ * tests/trial-contract.test.ts holds this list to that table.
+ */
+const LIVE = ["active", "past_due"];
 /** Statuses where they are not, and the account should sit on free. */
 const DEAD = ["expired", "unpaid"];
 
