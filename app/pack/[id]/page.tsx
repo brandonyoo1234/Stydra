@@ -1364,6 +1364,23 @@ function PackScreen({ id }: { id: string }) {
       setWriteError(t("pack.planNeedsHistory"));
       return;
     }
+    // `examOver` below hides both buttons, so this is here for the press that
+    // lands on a panel drawn before the date went by: this screen reads the
+    // clock when it renders, and a tab left open over midnight keeps offering
+    // yesterday's answer until something else makes it draw again. Answered by
+    // opening the date field rather than by a refusal, because "which exam?"
+    // is the only question left and that is where it gets asked.
+    //
+    // Below the `historyFailed` refusal and not above it, because everything
+    // this screen puts up before a refusal is something the refusal has to take
+    // back again — see tests/failed-read-study.test.ts. Nothing has been
+    // started yet at this line; the panel opens onto a date field and stays
+    // there.
+    if (examUrgency(getDaysUntilExam(examDate)) === "over") {
+      setSettingExamHere(true);
+      setExamInputHere(examDate);
+      return;
+    }
     setGeneratingPlan(true);
     setShowPlan(true);
     // Cleared here rather than only set below, so a throw — or a Regenerate
@@ -1773,6 +1790,22 @@ function PackScreen({ id }: { id: string }) {
   const badge = membersBadge(members);
   const daysLeft = examDate ? getDaysUntilExam(examDate) : null;
   const isUrgent = examUrgency(daysLeft) === "soon";
+  // A study plan is a schedule of the days between now and the exam, so once
+  // the exam has been sat there is nothing left to schedule. The request went
+  // out with a negative `daysLeft` all the same, `studyPlanDays` clamped it to
+  // one, and a model call plus a slice of the month the student is allowed
+  // bought a one-day cram plan for a paper already written. `readStudyPlan`
+  // then threw that plan away the next morning for having run out of days — so
+  // the app already held it worthless while this panel went on offering to buy
+  // it again, under a red pill in the same row saying the exam was over.
+  //
+  // Read off `examUrgency` rather than off the number, so this and the pill
+  // beside it cannot come to different views about whether the exam has been.
+  // Hidden rather than refused out loud, unlike `historyFailed` in
+  // `runGenerateStudyPlan`: the reason there is a banner at the top of a long
+  // page, and the reason here is the pill this button is sitting next to, with
+  // "✏️ Change date" one line above it.
+  const examOver = examUrgency(daysLeft) === "over";
   // Worked out here rather than held in a state, so it is a reading of the
   // clock at the moment the panel is drawn instead of a number that was true
   // when the pack loaded. Null until the owner has a link, and null for a link
@@ -2431,7 +2464,7 @@ function PackScreen({ id }: { id: string }) {
                       <div className="flex items-center gap-3">
                         <ExamPill daysLeft={daysLeft} />
                       </div>
-                      {!studyPlan && !generatingPlan && (
+                      {!studyPlan && !generatingPlan && !examOver && (
                         <button onClick={generateStudyPlan}
                           className="rounded-full px-4 py-2 text-sm font-medium transition"
                           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -2480,11 +2513,13 @@ function PackScreen({ id }: { id: string }) {
                         )}
                         <StudyPlanText plan={studyPlan} />
                         {planTruncated && <PartialAnswer />}
-                        <button onClick={generateStudyPlan}
-                          className="relative tap mt-4 text-xs transition"
-                          style={{ color: S.muted }}>
-                          {t("pack.regenerate")}
-                        </button>
+                        {!examOver && (
+                          <button onClick={generateStudyPlan}
+                            className="relative tap mt-4 text-xs transition"
+                            style={{ color: S.muted }}>
+                            {t("pack.regenerate")}
+                          </button>
+                        )}
                       </section>
                     )}
                   </div>
