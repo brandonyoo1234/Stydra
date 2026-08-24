@@ -30,6 +30,7 @@ import { readStudyPacks } from "@/lib/study-packs";
 import { storedCardCount } from "@/lib/pack-shape";
 import { buildReviewQueue, scheduledToday, type QueuePack, type QueueProgress } from "@/lib/review-queue";
 import { Icon } from "@/components/Icon";
+import { GearSix } from "@phosphor-icons/react";
 
 // Tinted fills derived from the active theme — keeps every theme coherent
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
@@ -368,7 +369,7 @@ export default function SignedInHome({
           <LanguageSelector />
           <Link href="/settings" aria-label={t("nav.settings")} className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            <Icon name="gear" aria-hidden size={16} />
+            <GearSix aria-hidden size={16} />
           </Link>
           {/* Was `signOut()` then `setLoggedIn(false)` in the parent: a state
               change, so a sign-out the server never confirmed left the session
