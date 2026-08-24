@@ -1,5 +1,6 @@
 /**
- * Reading the rows that name you in `friends`.
+ * The rows that name you in `friends` — reading them, and writing the one
+ * kind of row this app creates.
  *
  * A friendship is one row naming two people, and either of them may have sent
  * it, so "my friendships" is `user_id = me OR friend_id = me`. PostgREST spells
@@ -27,7 +28,18 @@
  * filter is applied inside it, on a query the caller hands over unfinished, so
  * there is no way to get the filter without the paging or the paging without
  * the shape check.
+ *
+ * The third rule arrived from the other direction. The policies on this table
+ * were made in the Supabase dashboard and had never been read back; when they
+ * were, the permissive one turned out to accept a row from anyone signed in who
+ * was merely *on* it — so the publishable key that ships in the client bundle
+ * was enough to add yourself to a stranger's friends list, and their
+ * leaderboard. db/friends-owner.sql is what closes that, and `sendFriendRequest`
+ * below is the same rule standing one layer up: it is the only place in the app
+ * that puts a `user_id` into this table, and the only id it will put there is
+ * the one its caller names as the sender.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows, type PagedQuery } from "@/lib/paged";
 import { isUuid } from "@/lib/uuid";
 
@@ -89,4 +101,71 @@ export async function readFriendships<T>(
   const filter = eitherSide(uid);
   if (!filter) return { rows: [], complete: false, error: NOT_A_USER_ID };
   return fetchAllRows<T>(() => build().or(filter), "id");
+}
+
+/**
+ * What a refused write reports.
+ *
+ * Same shape and the same reason as `NOT_A_USER_ID` above: callers log
+ * `{ message }`, and a module-level `Error` would carry the stack of whoever
+ * imported this file first.
+ */
+export const NOT_YOURS = {
+  message: "friends: refusing to write a friendship the signed-in student is not the sender of",
+} as const;
+
+/**
+ * Who a friend request is between. Not two positional strings.
+ *
+ * `user_id` is the sender and `friend_id` is the person asked, and the whole of
+ * db/friends-owner.sql is about which of the two the writer is allowed to be.
+ * Written out at the call site the pair sat side by side as ids of the same
+ * type, so transposing them was a silent edit that produced a request *from*
+ * the person the student was looking at. Named, it is a compile error.
+ */
+export type FriendRequest = {
+  /** The student pressing the button. Lands in `user_id`. */
+  sender: string;
+  /** The person being asked. Lands in `friend_id`. */
+  recipient: string;
+};
+
+/**
+ * Write the one row a friend request is, or refuse to.
+ *
+ * The only place in this app that puts a `user_id` into `friends` — see
+ * tests/friends-owner.test.ts, which fails if a second one appears. Until
+ * db/friends-owner.sql was written the database would take a `friends` row from
+ * anyone signed in as long as they were *on* it, from either side, so the
+ * publishable key in the client bundle was enough to make somebody your friend
+ * without asking them. That file is what actually shuts that door; this
+ * function is the half of it inside the app, so no code path we ship can
+ * produce a row the new policy would refuse.
+ *
+ * Three refusals, none of them reachable from the button today and all three
+ * cheaper than the row they prevent:
+ *
+ *   - a sender who isn't a user id, which is what a signed-out session looks
+ *     like by the time it reaches a payload;
+ *   - a recipient who isn't one, which the search results cannot produce but a
+ *     future caller with a username in hand could; and
+ *   - the two being the same person, which is a row that reads as a request
+ *     sent *and* received on every screen that draws it, and which the only
+ *     guard against it — `planFriendRequest` — cannot see when the read it
+ *     plans from failed, because that path sends unconditionally on purpose.
+ *
+ * `{ error }` and not a throw, so the caller's existing "the write failed"
+ * branch covers the refusal too and the button says so instead of going quiet.
+ */
+export async function sendFriendRequest(
+  client: SupabaseClient,
+  { sender, recipient }: FriendRequest,
+): Promise<{ error: { message: string } | null }> {
+  if (!isUuid(sender) || !isUuid(recipient) || sender === recipient) {
+    return { error: NOT_YOURS };
+  }
+  const { error } = await client
+    .from("friends")
+    .insert({ user_id: sender, friend_id: recipient, status: "pending" });
+  return { error };
 }

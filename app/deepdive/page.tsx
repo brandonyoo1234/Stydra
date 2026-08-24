@@ -17,6 +17,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { readPackCards } from "@/lib/pack-content";
+import { topicsFrom, PROMPT_TOPICS } from "@/lib/card-context";
 import { fetchAllRows } from "@/lib/paged";
 import { readOwnedAndShared } from "@/lib/study-packs";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -213,11 +214,21 @@ export default function DeepDivePage() {
         setError(t("common.loadFailed"));
         return false;
       }
-      const topics = cards.map((f) => f.question).slice(0, 8).join(", ");
+      // A pack whose cards are all unreadable loads without error and counts
+      // as full — `coerceStoredCards` keeps every card it could not parse in
+      // its slot as two empty strings so the ratings in `card_progress` still
+      // line up by index. Reading the first eight slots as the first eight
+      // topics asked the model, and charged a Pro generation, to write an
+      // article "covering these topics: , , , , , , , ". See `topicsFrom`.
+      const topics = topicsFrom(cards, PROMPT_TOPICS);
+      if (topics.length === 0) {
+        setError(t("deepdive.noTopics"));
+        return false;
+      }
       const response = await fetchWithDeadline("/api/deepdive", {
         method: "POST", headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         signal: leaveSignal(),
-        body: JSON.stringify({ title: pack.title, topics, language: locale }),
+        body: JSON.stringify({ title: pack.title, topics: topics.join(", "), language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ title?: string; content?: string }>(response);
       if (!r.ok) {

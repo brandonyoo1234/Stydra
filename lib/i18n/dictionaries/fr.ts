@@ -249,9 +249,9 @@ const fr: Dictionary = {
       riskBody: "Les plans payants démarrent par un essai gratuit et rien ne vous est facturé avant sa fin. Annulez en un clic — pas d'e-mails, pas de boucles « êtes-vous sûr ? ». Aucune carte requise pour le plan Gratuit.",
       freeName: "Gratuit", freeDesc: "Tout ce qu'il faut pour essayer le système.", freeCta: "Commencer",
       freeF1: "3 packs d'étude par mois", freeF2: "10 cartes par pack", freeF3: "Quiz avec explications, guide d'étude et concepts clés", freeF4: "Répétition espacée, XP et séries", freeF5: "Partage de packs, amis et classement", freeF6: "5 problèmes résolus par photo par mois",
-      proName: "Pro", proDesc: "Le système de révision complet, pour une session d'examens ou pour toutes.", proCta: "Démarrer l'essai gratuit", proTrial: "7 jours d'essai gratuit",
+      proName: "Pro", proDesc: "Le système de révision complet, pour une session d'examens ou pour toutes.", proCta: "Démarrer l'essai gratuit", proTrial: { one: "{count} jour d'essai gratuit", other: "{count} jours d'essai gratuit" },
       proF1: "Packs d'étude illimités", proF2: "25 cartes par pack", proF3: "Tuteur IA sur chaque page", proF4: "40 problèmes résolus par photo par mois", proF5: "Articles approfondis", proF6: "Tuteur vocal en direct",
-      maxName: "Max", maxDesc: "Toutes les fonctionnalités et nos limites les plus élevées — dont 7 résumés audio par mois.", maxCta: "Démarrer l'essai gratuit", maxTrial: "7 jours d'essai gratuit",
+      maxName: "Max", maxDesc: "Toutes les fonctionnalités et nos limites les plus élevées — dont 7 résumés audio par mois.", maxCta: "Démarrer l'essai gratuit", maxTrial: { one: "{count} jour d'essai gratuit", other: "{count} jours d'essai gratuit" },
       maxF1: "Tout Pro — illimité", maxF2: "Packs et cartes illimités", maxF3: "Résumés audio (exclusif)", maxF4: "Voix premium, bientôt", maxF5: "Problèmes résolus par photo illimités", maxF6: "Accès anticipé aux nouveautés", maxF7: "Support prioritaire",
     },
     faq: {
@@ -864,6 +864,7 @@ const fr: Dictionary = {
     backToSubjects: "← Retour aux sujets",
     regenerate: "Régénérer",
     failed: "Impossible de rédiger cette analyse. Réessayez dans un instant.",
+    noTopics: "Il n’y a rien de lisible dans ce pack pour rédiger une analyse. Ouvrez-le et vérifiez ses cartes.",
     studyFlashcards: "Réviser les cartes →",
   },
   feedback: {

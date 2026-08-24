@@ -32,6 +32,7 @@ import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
 import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { railBand, railReserve, clearOfRail } from "@/lib/tutor-rail";
+import { showsBottomNav } from "@/lib/bottom-nav";
 
 // ---------------------------------------------------------------------------
 // Voice tutor hook — SpeechRecognition (mic in) + SpeechSynthesis (voice out)
@@ -992,10 +993,10 @@ function BottomNav({
 }: { loggedIn: boolean; plan: string }) {
   const pathname = usePathname();
   const { t } = useI18n();
-  if (!loggedIn) return null;
-
-  // Don't show on auth / onboarding / landing
-  if (!pathname || ["/", "/auth", "/onboarding"].some((p) => pathname === p)) return null;
+  // Not signed in, and not on the landing page or the two flows that own the
+  // whole screen. app/loading-wrapper.tsx's content wrapper asks the same
+  // question to decide whether to reserve the room this bar needs.
+  if (!showsBottomNav(loggedIn, pathname)) return null;
 
   const showTutor = plan !== "free";
   const items = showTutor ? [...NAV_ITEMS, TUTOR_ITEM] : NAV_ITEMS;
@@ -1293,7 +1294,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
           English until the dictionary chunk lands and re-renders this. */}
       <div
         lang={pageLanguage(pathname, locale)}
-        className={`main-content${loggedIn ? " has-bottom-nav" : ""}`}
+        className={`main-content${showsBottomNav(loggedIn, pathname) ? " has-bottom-nav" : ""}`}
         style={{
           // Content fades in underneath the splash while it fades out (crossfade)
           opacity: splash === "show" ? 0 : 1,

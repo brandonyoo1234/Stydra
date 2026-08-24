@@ -17,6 +17,7 @@ import { useScrolled } from "@/lib/use-scrolled";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
 import { LANDING_FAQ } from "@/lib/faq";
+import { TRIAL_DAYS, trialDays } from "@/lib/plan";
 import { playReel, REEL_BEATS, type ReelFrame } from "@/lib/preview-reel";
 import { Icon, type IconName } from "@/components/Icon";
 
@@ -311,25 +312,39 @@ type TFn = (key: string, vars?: Record<string, string | number>) => string;
  * lib/plan.ts, and tests/price-truth.test.ts holds each of these keys, in each
  * of the ten languages, to it.
  */
-const buildPlans = (t: TFn) => [
-  {
-    name: t("landing.pricing.freeName"), price: t("landing.pricing.priceFree"), period: t("landing.pricing.forever"), desc: t("landing.pricing.freeDesc"), href: signupPath(),
-    features: [t("landing.pricing.freeF1"), t("landing.pricing.freeF2"), t("landing.pricing.freeF3"), t("landing.pricing.freeF4"), t("landing.pricing.freeF5"), t("landing.pricing.freeF6")],
-    cta: t("landing.pricing.freeCta"), highlight: false, trial: null as string | null,
-  },
-  {
-    // Signup first — upgrades happen in-app so the purchase is tied to the
-    // account and the webhook can set the plan automatically.
-    name: t("landing.pricing.proName"), price: t("landing.pricing.pricePro"), period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"), href: signupPath(),
-    features: [t("landing.pricing.proF1"), t("landing.pricing.proF2"), t("landing.pricing.proF3"), t("landing.pricing.proF4"), t("landing.pricing.proF5"), t("landing.pricing.proF6")],
-    cta: t("landing.pricing.proCta"), highlight: true, trial: t("landing.pricing.proTrial") as string | null,
-  },
-  {
-    name: t("landing.pricing.maxName"), price: t("landing.pricing.priceMax"), period: t("landing.pricing.perMonth"), desc: t("landing.pricing.maxDesc"), href: signupPath(),
-    features: [t("landing.pricing.maxF1"), t("landing.pricing.maxF2"), t("landing.pricing.maxF3"), t("landing.pricing.maxF4"), t("landing.pricing.maxF5"), t("landing.pricing.maxF6"), t("landing.pricing.maxF7")],
-    cta: t("landing.pricing.maxCta"), highlight: false, trial: t("landing.pricing.maxTrial") as string | null,
-  },
-];
+const buildPlans = (t: TFn) => {
+  // The badge under the price and the Terms the button links to are two
+  // statements of one number, so the number is stated once — in TRIAL_DAYS,
+  // which `stateBilling` already derives section 5 from — and the badge is a
+  // sentence with a hole in it rather than twenty translated sevens.
+  //
+  // Zero days is no badge at all rather than a badge reading zero: `trialDays`
+  // answers 0 for absent, negative and infinite too, and a card that is not
+  // sold on a trial should say nothing about one.
+  const proTrialDays = trialDays(TRIAL_DAYS, "pro");
+  const maxTrialDays = trialDays(TRIAL_DAYS, "max");
+  return [
+    {
+      name: t("landing.pricing.freeName"), price: t("landing.pricing.priceFree"), period: t("landing.pricing.forever"), desc: t("landing.pricing.freeDesc"), href: signupPath(),
+      features: [t("landing.pricing.freeF1"), t("landing.pricing.freeF2"), t("landing.pricing.freeF3"), t("landing.pricing.freeF4"), t("landing.pricing.freeF5"), t("landing.pricing.freeF6")],
+      cta: t("landing.pricing.freeCta"), highlight: false, trial: null as string | null,
+    },
+    {
+      // Signup first — upgrades happen in-app so the purchase is tied to the
+      // account and the webhook can set the plan automatically.
+      name: t("landing.pricing.proName"), price: t("landing.pricing.pricePro"), period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"), href: signupPath(),
+      features: [t("landing.pricing.proF1"), t("landing.pricing.proF2"), t("landing.pricing.proF3"), t("landing.pricing.proF4"), t("landing.pricing.proF5"), t("landing.pricing.proF6")],
+      cta: t("landing.pricing.proCta"), highlight: true,
+      trial: proTrialDays > 0 ? t("landing.pricing.proTrial", { count: proTrialDays }) : null,
+    },
+    {
+      name: t("landing.pricing.maxName"), price: t("landing.pricing.priceMax"), period: t("landing.pricing.perMonth"), desc: t("landing.pricing.maxDesc"), href: signupPath(),
+      features: [t("landing.pricing.maxF1"), t("landing.pricing.maxF2"), t("landing.pricing.maxF3"), t("landing.pricing.maxF4"), t("landing.pricing.maxF5"), t("landing.pricing.maxF6"), t("landing.pricing.maxF7")],
+      cta: t("landing.pricing.maxCta"), highlight: false,
+      trial: maxTrialDays > 0 ? t("landing.pricing.maxTrial", { count: maxTrialDays }) : null,
+    },
+  ];
+};
 
 /**
  * The same list `app/page.tsx` hands to Google, in the reader's language.

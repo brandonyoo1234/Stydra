@@ -249,9 +249,9 @@ const de: Dictionary = {
       riskBody: "Bezahlpläne starten mit einer kostenlosen Testphase, und dir wird nichts berechnet, bis sie endet. Kündige mit einem Klick — keine E-Mails, keine „Bist du sicher?“-Schleifen. Für den kostenlosen Plan ist keine Karte nötig.",
       freeName: "Kostenlos", freeDesc: "Alles, um das System auszuprobieren.", freeCta: "Loslegen",
       freeF1: "3 Lernpakete pro Monat", freeF2: "10 Karteikarten pro Paket", freeF3: "Quiz mit Erklärungen, Lernleitfaden & Schlüsselbegriffe", freeF4: "Verteilte Wiederholung, XP & Serien", freeF5: "Pakete teilen, Freunde & Rangliste", freeF6: "5 Foto-Aufgabenlösungen pro Monat",
-      proName: "Pro", proDesc: "Das komplette Lernsystem, für eine Prüfungsphase oder für alle.", proCta: "Kostenlose Testphase starten", proTrial: "7 Tage kostenlos testen",
+      proName: "Pro", proDesc: "Das komplette Lernsystem, für eine Prüfungsphase oder für alle.", proCta: "Kostenlose Testphase starten", proTrial: { one: "{count} Tag kostenlos testen", other: "{count} Tage kostenlos testen" },
       proF1: "Unbegrenzte Lernpakete", proF2: "25 Karteikarten pro Paket", proF3: "KI-Tutor auf jeder Seite", proF4: "40 Foto-Aufgabenlösungen pro Monat", proF5: "Vertiefungsartikel", proF6: "Live-Sprachtutor",
-      maxName: "Max", maxDesc: "Alle Funktionen und unsere höchsten Limits — einschließlich 7 Audio-Zusammenfassungen pro Monat.", maxCta: "Kostenlose Testphase starten", maxTrial: "7 Tage kostenlos testen",
+      maxName: "Max", maxDesc: "Alle Funktionen und unsere höchsten Limits — einschließlich 7 Audio-Zusammenfassungen pro Monat.", maxCta: "Kostenlose Testphase starten", maxTrial: { one: "{count} Tag kostenlos testen", other: "{count} Tage kostenlos testen" },
       maxF1: "Alles von Pro — unbegrenzt", maxF2: "Unbegrenzte Pakete & Karteikarten", maxF3: "Audio-Zusammenfassungen (exklusiv)", maxF4: "Premium-Stimme, bald", maxF5: "Unbegrenzte Foto-Aufgabenlösungen", maxF6: "Früher Zugang zu Neuerungen", maxF7: "Priorisierter Support",
     },
     faq: {
@@ -867,6 +867,7 @@ const de: Dictionary = {
     backToSubjects: "← Zurück zu den Themen",
     regenerate: "Neu generieren",
     failed: "Dieser Deep Dive konnte nicht erstellt werden. Versuch es gleich noch einmal.",
+    noTopics: "In diesem Paket steht nichts Lesbares, worüber sich schreiben ließe. Öffne es und sieh dir die Karten an.",
     studyFlashcards: "Karteikarten lernen →",
   },
   feedback: {

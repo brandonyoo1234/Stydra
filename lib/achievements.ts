@@ -61,8 +61,35 @@ export function isUnlocked(a: Achievement, s: AchievementStats): boolean {
   return a.value(s) >= a.goal;
 }
 
+/**
+ * How far along a badge is, as a whole percentage — and a hundred only when it
+ * has actually unlocked.
+ *
+ * /profile draws the bar and prints this number *only on a locked badge*: the
+ * `{!done && …}` arm under a padlock, a greyed icon and an `sr-only` "Locked".
+ * So a percentage that reaches a hundred without the badge unlocking is one
+ * card saying both things at once — a full bar captioned "100%" beside a lock.
+ *
+ * `Math.round` did exactly that. It only needs `value / goal >= 0.995`, which
+ * is a student one flashcard short of the 250-card badge, and anyone between
+ * 995 and 999 cards for the 1000-card one. Neither is a freak number to own.
+ *
+ * So `isUnlocked` decides the hundred — the same call, on the same stats, that
+ * the padlock beside it is drawn from, so the two cannot come apart — and
+ * everything below it is floored rather than rounded. Flooring is what makes
+ * the rule general rather than a patch on two goals: at any goal of 200 or
+ * more there is a value one short that rounds up, so a badge added later would
+ * bring the contradiction back with it.
+ *
+ * The hundred is multiplied in before the divide, not after. `(348 / 600) * 100`
+ * is 57.99999999999999 in binary floating point, and flooring that reports 57%
+ * for a bar that is exactly 58% along; `(348 * 100) / 600` is 58. Both operands
+ * are whole counts, so the numerator is exact and the quotient is never within
+ * a rounding error of the integer above it.
+ */
 export function achievementProgress(a: Achievement, s: AchievementStats): number {
-  return Math.min(100, Math.round((a.value(s) / a.goal) * 100));
+  if (isUnlocked(a, s)) return 100;
+  return Math.floor((a.value(s) * 100) / a.goal);
 }
 
 export function unlockedCount(s: AchievementStats): number {

@@ -73,9 +73,9 @@ test("the demo's two length rules are written once", () => {
   // let the press through and the route answered 400.
   const route = withoutComments(src("app/api/try/route.ts"));
   const page = withoutComments(src("app/try/page.tsx"));
-  assert.match(route, /raw\.trim\(\)\.length < TRY_MIN_CHARS/, "the route has its own minimum again");
+  assert.match(route, /demoTooShort\(raw\)/, "the route has its own minimum again");
   assert.match(route, /raw\.slice\(0, TRY_MAX_CHARS\)/, "the route has its own ceiling again");
-  assert.match(page, /notes\.trim\(\)\.length < TRY_MIN_CHARS/, "the page has its own minimum again");
+  assert.match(page, /demoTooShort\(notes\)/, "the page has its own minimum again");
   for (const [name, code] of [["route", route], ["page", page]] as const) {
     assert.doesNotMatch(code, /\b80\b/, `${name} spells the minimum out rather than importing it`);
     assert.doesNotMatch(code, /\b6000\b/, `${name} spells the ceiling out rather than importing it`);
@@ -103,7 +103,7 @@ test("pressing anyway quotes the count too", () => {
   // trimmed box against the shared minimum.
   assert.match(
     page,
-    /setError\(\{[\s\S]{0,400}?t\("growth\.try\.needMore", \{ count: TRY_MIN_CHARS - notes\.trim\(\)\.length \}\)/,
+    /setError\(\{[\s\S]{0,400}?t\("growth\.try\.needMore", \{ count: demoCharsToGo\(notes\) \}\)/,
   );
   assert.doesNotMatch(page, /growth\.try\.tooShort/, "the page still answers a press without the number");
 });

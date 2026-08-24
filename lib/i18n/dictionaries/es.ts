@@ -249,9 +249,9 @@ const es: Dictionary = {
       riskBody: "Los planes de pago empiezan con una prueba gratis y no se te cobra hasta que termine. Cancela en un clic — sin correos, sin bucles de «¿estás seguro?». No hace falta tarjeta para el plan Gratis.",
       freeName: "Gratis", freeDesc: "Todo lo necesario para probar el sistema.", freeCta: "Empezar",
       freeF1: "3 packs de estudio al mes", freeF2: "10 tarjetas por pack", freeF3: "Cuestionarios con explicaciones, guía de estudio y conceptos clave", freeF4: "Repetición espaciada, XP y rachas", freeF5: "Comparte packs, amigos y clasificación", freeF6: "5 problemas resueltos por foto al mes",
-      proName: "Pro", proDesc: "El sistema de estudio completo, para una temporada de exámenes o para todas.", proCta: "Empezar prueba gratis", proTrial: "7 días de prueba gratis",
+      proName: "Pro", proDesc: "El sistema de estudio completo, para una temporada de exámenes o para todas.", proCta: "Empezar prueba gratis", proTrial: { one: "{count} día de prueba gratis", other: "{count} días de prueba gratis" },
       proF1: "Packs de estudio ilimitados", proF2: "25 tarjetas por pack", proF3: "Tutor IA en cada página", proF4: "40 problemas resueltos por foto al mes", proF5: "Artículos en profundidad", proF6: "Tutor de voz en directo",
-      maxName: "Max", maxDesc: "Todas las funciones y nuestros límites más altos — incluidos 7 resúmenes de audio al mes.", maxCta: "Empezar prueba gratis", maxTrial: "7 días de prueba gratis",
+      maxName: "Max", maxDesc: "Todas las funciones y nuestros límites más altos — incluidos 7 resúmenes de audio al mes.", maxCta: "Empezar prueba gratis", maxTrial: { one: "{count} día de prueba gratis", other: "{count} días de prueba gratis" },
       maxF1: "Todo lo de Pro — ilimitado", maxF2: "Packs y tarjetas ilimitados", maxF3: "Resúmenes en audio (exclusivo)", maxF4: "Voz premium, próximamente", maxF5: "Problemas resueltos por foto ilimitados", maxF6: "Acceso anticipado a novedades", maxF7: "Soporte prioritario",
     },
     faq: {
@@ -864,6 +864,7 @@ const es: Dictionary = {
     backToSubjects: "← Volver a los temas",
     regenerate: "Regenerar",
     failed: "No se pudo escribir ese análisis. Inténtalo de nuevo en un momento.",
+    noTopics: "No hay nada legible en ese pack sobre lo que escribir. Ábrelo y revisa sus tarjetas.",
     studyFlashcards: "Estudiar tarjetas →",
   },
   feedback: {

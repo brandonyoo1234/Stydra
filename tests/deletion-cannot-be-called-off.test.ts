@@ -322,8 +322,10 @@ test("the flag comes back down only where the account is still there", () => {
   // message the student cannot act on.
   const refused = body.indexOf("if (!res.ok) {");
   assert.notEqual(refused, -1, "the route's refusal is no longer handled here");
+  const refusalOpen = body.indexOf("{", refused + "if (!res.ok)".length);
+  const refusal = block(body, refusalOpen);
   assert.match(
-    block(body, body.indexOf("{", refused + "if (!res.ok)".length)),
+    refusal,
     /setDeletingAccount\(false\)/,
     "a refused deletion leaves the confirmation inert",
   );
@@ -335,11 +337,18 @@ test("the flag comes back down only where the account is still there", () => {
     "a deletion that never got an answer leaves the confirmation inert",
   );
 
-  // And the success ending does not: the account is gone by `forgetAccount`,
-  // so handing the controls back would be offering to delete it again.
-  const gone = body.indexOf("forgetAccount(userId)");
-  assert.notEqual(gone, -1, "the local sweep after a successful deletion moved");
-  const tail = body.slice(gone, thrown === -1 ? body.length : thrown);
+  // And the success ending does not. The window is the whole stretch the route
+  // has already answered in — from the close of the `!res.ok` arm to the catch
+  // — not "from `forgetAccount` onwards": the account is gone the moment that
+  // arm did not return, so a re-enable placed one line above the local sweep is
+  // exactly as false as one placed below it, and a tail anchored on the sweep
+  // reads the line above as absent.
+  const deleted = refusalOpen + refusal.length;
+  const tail = body.slice(deleted, thrown === -1 ? body.length : thrown);
+  assert.ok(
+    tail.includes("forgetAccount(userId)"),
+    "the local sweep after a successful deletion moved out of the deleted-account window",
+  );
   assert.doesNotMatch(
     tail,
     /setDeletingAccount\(false\)/,

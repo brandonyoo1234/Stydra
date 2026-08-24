@@ -418,8 +418,25 @@ export default function PodcastPage() {
    * once, here, because there are two buttons and the one nobody thinks about
    * is the one that gets it wrong; it cannot live in the effect, which is where
    * it belongs, because react-hooks/set-state-in-effect forbids that.
+   *
+   * The failure flags come down in the same click that raises the loading one,
+   * and that is the half that was missing. "We couldn't load this" is a verdict
+   * on a read that this click has just replaced, and neither flag is lowered
+   * again until the *new* read answers — two round trips away when it is the
+   * session read that failed. So pressing Retry changed nothing on screen: the
+   * red banner stayed, the button stayed, and nothing anywhere said a second
+   * attempt was under way. Both failure banners on this screen are drawn from
+   * these flags and both hide the only pending line there is — the picker's
+   * "Loading…" lives inside `!loadFailed`, and PlanUnknown draws its loading
+   * text only when `failed` is false — so a stale flag isn't merely untrue, it
+   * is what keeps the screen from saying it is trying.
+   *
+   * On the network where this button exists at all, that is a student tapping
+   * a dead-looking control over and over on a screen they have paid for.
    */
   const retry = () => {
+    setLoadFailed(false);
+    setPlanFailed(false);
     setLoadingPacks(true);
     setReloadKey((k) => k + 1);
   };

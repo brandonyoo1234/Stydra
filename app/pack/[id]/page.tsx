@@ -1340,7 +1340,11 @@ function PackScreen({ id }: { id: string }) {
   const generateStudyPlan = useSingleFlight(runGenerateStudyPlan);
 
   async function runGenerateStudyPlan() {
-    if (!examDate) return;
+    // `studyPairs` empty is a pack with nothing to plan around, and the button
+    // is not drawn in that state — this catches a press already in flight when
+    // the deck changed under it. It is the guard that stops a paid generation,
+    // so it is checked here rather than trusted to the render.
+    if (!examDate || studyPairs.length === 0) return;
     // On the way in, like every other write on this screen: the refusal below
     // comes down only by its ✕, so without this a student who retried the load,
     // got their history back and pressed Generate again would read their plan
@@ -1363,6 +1367,23 @@ function PackScreen({ id }: { id: string }) {
     // the answer arrives where the student is looking.
     if (historyFailed) {
       setWriteError(t("pack.planNeedsHistory"));
+      return;
+    }
+    // `examOver` below hides both buttons, so this is here for the press that
+    // lands on a panel drawn before the date went by: this screen reads the
+    // clock when it renders, and a tab left open over midnight keeps offering
+    // yesterday's answer until something else makes it draw again. Answered by
+    // opening the date field rather than by a refusal, because "which exam?"
+    // is the only question left and that is where it gets asked.
+    //
+    // Below the `historyFailed` refusal and not above it, because everything
+    // this screen puts up before a refusal is something the refusal has to take
+    // back again — see tests/failed-read-study.test.ts. Nothing has been
+    // started yet at this line; the panel opens onto a date field and stays
+    // there.
+    if (examUrgency(getDaysUntilExam(examDate)) === "over") {
+      setSettingExamHere(true);
+      setExamInputHere(examDate);
       return;
     }
     setGeneratingPlan(true);
@@ -1774,6 +1795,22 @@ function PackScreen({ id }: { id: string }) {
   const badge = membersBadge(members);
   const daysLeft = examDate ? getDaysUntilExam(examDate) : null;
   const isUrgent = examUrgency(daysLeft) === "soon";
+  // A study plan is a schedule of the days between now and the exam, so once
+  // the exam has been sat there is nothing left to schedule. The request went
+  // out with a negative `daysLeft` all the same, `studyPlanDays` clamped it to
+  // one, and a model call plus a slice of the month the student is allowed
+  // bought a one-day cram plan for a paper already written. `readStudyPlan`
+  // then threw that plan away the next morning for having run out of days — so
+  // the app already held it worthless while this panel went on offering to buy
+  // it again, under a red pill in the same row saying the exam was over.
+  //
+  // Read off `examUrgency` rather than off the number, so this and the pill
+  // beside it cannot come to different views about whether the exam has been.
+  // Hidden rather than refused out loud, unlike `historyFailed` in
+  // `runGenerateStudyPlan`: the reason there is a banner at the top of a long
+  // page, and the reason here is the pill this button is sitting next to, with
+  // "✏️ Change date" one line above it.
+  const examOver = examUrgency(daysLeft) === "over";
   // Worked out here rather than held in a state, so it is a reading of the
   // clock at the moment the panel is drawn instead of a number that was true
   // when the pack loaded. Null until the owner has a link, and null for a link
@@ -2432,7 +2469,27 @@ function PackScreen({ id }: { id: string }) {
                       <div className="flex items-center gap-3">
                         <ExamPill daysLeft={daysLeft} />
                       </div>
-                      {!studyPlan && !generatingPlan && (
+                      {/* Guarded on the same deck Study and Recall stand on.
+                          A plan is a metered model call — /api/study-plan
+                          counts it against the student's month before it
+                          spends anything — and on a pack with nothing to
+                          study there is nothing for it to plan around:
+                          `hard` and `unseen` are both empty, the deck behind
+                          them is dropped card by card (see `studyPlanCards`),
+                          and the prompt's "cards to plan around" list arrives
+                          blank. What comes back is a week of generic revision
+                          written from the title, charged, and kept for seven
+                          days by lib/study-plan-store.ts.
+
+                          Withheld rather than explained, unlike
+                          `planNeedsHistory`: that is an outage a student can
+                          retry away, and this is the pack being empty, which
+                          every other offer on this screen already answers by
+                          not being drawn. The four zeros under the pill say
+                          why. A deck of blank cards is the case a
+                          `flashcards.length` guard cannot see — the slots are
+                          kept on purpose, so they count. */}
+                      {studyPairs.length > 0 && !studyPlan && !generatingPlan && !examOver && (
                         <button onClick={generateStudyPlan}
                           className="rounded-full px-4 py-2 text-sm font-medium transition"
                           style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
@@ -2481,11 +2538,16 @@ function PackScreen({ id }: { id: string }) {
                         )}
                         <StudyPlanText plan={studyPlan} />
                         {planTruncated && <PartialAnswer />}
-                        <button onClick={generateStudyPlan}
-                          className="relative tap mt-4 text-xs transition"
-                          style={{ color: S.muted }}>
-                          {t("pack.regenerate")}
-                        </button>
+                        {/* The plan itself stays — it was paid for and it is
+                            still readable — but the button that buys another
+                            one goes with the cards it would be about. */}
+                        {studyPairs.length > 0 && !examOver && (
+                          <button onClick={generateStudyPlan}
+                            className="relative tap mt-4 text-xs transition"
+                            style={{ color: S.muted }}>
+                            {t("pack.regenerate")}
+                          </button>
+                        )}
                       </section>
                     )}
                   </div>

@@ -14,7 +14,7 @@ import { classifyBargeIn } from "@/lib/barge-in";
 import { useI18n } from "@/app/language-provider";
 import { speechLang } from "@/lib/i18n/config";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
-import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
+import { cardsFor, topicsFrom, turnQuery, PROMPT_TOPICS, TUTOR_CARDS_PER_PACK } from "@/lib/card-context";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import {
   freshRecognition,
@@ -309,6 +309,25 @@ function VoiceTutorInner() {
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const activeRef = useRef(false);
+  /**
+   * Which session is the live one, counted up every time one ends.
+   *
+   * A turn is asked for by a session and answered a long time later — a model
+   * call on mobile data, which is the whole of the wait the "Thinking…" status
+   * covers. "End session" cannot reach into that: the request is already gone,
+   * and when it lands the reply is appended and read out loud, so a student who
+   * ended the session and put the phone down heard the tutor start talking to
+   * the room. The orb went with it — `speak` sets the phase to "speaking" — and
+   * because nothing resumes a session that is over, it stayed there, under a
+   * button that now reads "Start talking".
+   *
+   * `activeRef` is not enough to decide this. Ending and starting again is one
+   * tap each, and it leaves `activeRef` true with the abandoned turn still in
+   * flight — so the answer to a question from the session before arrives in the
+   * middle of the new one, spoken over whatever is happening there. A counter
+   * says which session asked, which is the thing that has to match.
+   */
+  const sessionRef = useRef(0);
   const phaseRef = useRef<Phase>("idle");
   /**
    * Whether a microphone is open right now.
@@ -696,6 +715,11 @@ function VoiceTutorInner() {
 
   // Send message to AI
   const sendToAI = useCallback(async (userText: string, { hidden }: { hidden?: true } = {}) => {
+    // The session this turn is being asked for, read before the first await.
+    // Everything below that touches the screen or the speaker is a claim on
+    // behalf of *this* session, so every one of them is guarded by it.
+    const askedIn = sessionRef.current;
+    const stillAsking = () => sessionRef.current === askedIn;
     setPhase("thinking");
     setStatusText(tRef.current("voiceTutor.thinking"));
     // Read before the optimistic append below, so the turn being sent isn't
@@ -738,6 +762,12 @@ function VoiceTutorInner() {
         cards = got.content;
       }
       const headers = await getAuthHeaders();
+      // Before the model call, not only after it. Reading the pack and minting
+      // auth headers are two round trips of their own, and a session ended
+      // inside them is a generation nobody is waiting for — billed to the
+      // account and thrown away on arrival. The cheapest turn is the one that
+      // is never sent.
+      if (!stillAsking()) return;
       const res = await fetchWithDeadline("/api/chat", {
         method: "POST",
         signal: leaveSignal(),
@@ -755,6 +785,10 @@ function VoiceTutorInner() {
       // orb, not a console, and "the tutor went quiet" is indistinguishable
       // from a hit rate limit unless we say so out loud.
       const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
+      // The answer came back to a session that is over. It is not appended and
+      // it is not spoken: a tutor turn on the transcript is a turn the student
+      // stayed for, and this one they did not.
+      if (!stillAsking()) return;
       // apiTextOr, not `??`: a blank reply is spoken as silence on a screen
       // whose only output is speech, and `??` lets an empty string through.
       const answer = r.ok ? apiTextOr(r.data.reply, "") : "";
@@ -784,6 +818,11 @@ function VoiceTutorInner() {
       // indistinguishable from a tutor still thinking, and this catch left it
       // quiet — the student waits, then asks again, and pays for both.
       console.error("[voice-tutor] the answer never arrived:", err);
+      // Same rule, and this is the arm where breaking it is loudest: the
+      // failure is *spoken*, so a turn that fell over after the student ended
+      // the session would say "something went wrong" out loud to an empty room,
+      // about a question they had already walked away from.
+      if (!stillAsking()) return;
       const failed = userMessage(err, tRef.current("voiceTutor.wentWrong"));
       setPhase("idle");
       setStatusText(failed);
@@ -824,13 +863,22 @@ function VoiceTutorInner() {
         setIdleKey("voiceTutor.lectureUnavailable");
         return;
       }
+      // The sixth, and the last one the picker cannot see: the pack loaded and
+      // there is nothing in it to teach. A stored deck keeps the cards it
+      // could not parse as blanks so the ratings still line up by index (see
+      // `topicsFrom`), and reading the first eight slots as the first eight
+      // topics used to send "Cover these, in order: , , , , , , , " — a spoken
+      // lecture, charged for, on a pack the tutor was never shown.
+      const topics = topicsFrom(content, PROMPT_TOPICS);
+      if (topics.length === 0) {
+        setIdleKey("voiceTutor.lectureUnavailable");
+        return;
+      }
       // "Starting lecture…" stops being true the moment it does. Without this,
       // ending the session put the screen back on it, waiting for a second
       // lecture that this effect has already refused to start.
       setIdleKey("voiceTutor.tapToStart");
       setActive(true);
-      // Build lecture intro message
-      const topics = content.slice(0, 8).map((c) => c.question).join(", ");
     // How a lecture behaves is `lectureMode` in the system prompt now, not five
     // lines restated in the student's own turn. What is left here is the only
     // part that is about this pack: what to teach, and in what order.
@@ -842,7 +890,7 @@ function VoiceTutorInner() {
     // `languageInstruction` do its job.
       const lecturePrompt = `Give a spoken lecture on "${pack.title}".
 Introduce the topic warmly, then teach the first concept.
-Cover these, in order: ${topics}`;
+Cover these, in order: ${topics.join(", ")}`;
       // `hidden`: the model needs this turn to have a lecture to continue; the
       // student did not say it and should not see it attributed to them.
       sendToAI(lecturePrompt, { hidden: true });
@@ -997,6 +1045,9 @@ Cover these, in order: ${topics}`;
       // /notes' stop button already keeps by clearing `wantRecordingRef`
       // before its own `stop()`.
       activeRef.current = false;
+      // Every turn still in flight belonged to the session that just ended, and
+      // none of them may speak. See `sessionRef`.
+      sessionRef.current += 1;
       // Retired, not stopped — `stop()` is a request, not an ending. The
       // recogniser goes on to deliver the utterance it was half-way through
       // and only then fires `onend`, and both handlers are still pointed at

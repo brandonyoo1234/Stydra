@@ -56,24 +56,32 @@ function fakeClient(result: { data: Row[] | null; error: PostgrestError | null }
 
 const ok = (data: Row[]) => fakeClient({ data, error: null });
 
+const OWNER = "22222222-2222-4222-8222-222222222222";
+
 const CARDS = [
   { question: "What is 2+2?", answer: "4" },
   { question: "Capital of Peru?", answer: "Lima" },
 ];
 
 test("one row is the pack, scoped to the share id", async () => {
-  const { client, seen } = ok([{ id: 7, title: "Cell Biology", flashcards: CARDS }]);
+  const { client, seen } = ok([{ id: 7, user_id: OWNER, title: "Cell Biology", flashcards: CARDS }]);
   const result = await readSharedPack("test", "abc123", client);
 
   assert.equal(result.status, "ok");
   assert.equal(seen.table, "packs");
   assert.deepEqual(seen.filters, [["share_id", "abc123"]]);
   if (result.status !== "ok") return;
+  // Whole, not field by field: a shape that grows a field nobody meant to send
+  // is the thing this catches. `ownerId` is the pack's author, kept for the one
+  // caller that compares it against a verified reader — see
+  // tests/own-pack-is-not-offered-back.test.ts for where it goes and where it
+  // may not.
   assert.deepEqual(result.pack, {
     id: 7,
     title: "Cell Biology",
     cardCount: 2,
     flashcards: CARDS,
+    ownerId: OWNER,
   });
 });
 

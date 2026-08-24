@@ -83,6 +83,27 @@ export default function SettingsPage() {
   // Separate from usernameMsg so the message renders next to the avatar the
   // user just picked, not under the username field further down.
   const [avatarMsg, setAvatarMsg] = useState<KeyedMsg | null>(null);
+  /**
+   * Whether a picture is on its way up.
+   *
+   * The avatar was the one write on this page with no flag behind it. Every
+   * other control here goes grey and says "Saving…" for the length of its round
+   * trip; picking a photo re-encoded it, pushed up to five megabytes, and wrote
+   * the profile row with the screen in exactly the state it was in before the
+   * tap — same button, same old picture. On a phone that is several seconds of
+   * a screen that says nothing happened.
+   *
+   * And it is not only silence. Both ways into the picker stayed live, so the
+   * student who concluded it hadn't worked picked a second photo, and the
+   * second upload is not a repeat of the first: `prepareAvatar` keys the object
+   * by what the file turns out to be — `<uid>.webp` for anything it shrinks,
+   * `<uid>.png`/`.jpg` for what it leaves alone — so two picks are two
+   * different objects and two independent writes of `avatar_url`, settling in
+   * whatever order the network hands back. The picture they chose second could
+   * lose to the one they chose first, in the friends list and on the
+   * leaderboard as well as here, with the loser left in a public bucket.
+   */
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [plan, setPlan] = useState("free");
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
@@ -398,15 +419,21 @@ export default function SettingsPage() {
   }
 
   async function uploadAvatar(file: File) {
-    // The `accept` on the input below is a filter for the file picker, not a
-    // check — see lib/avatar.ts for what used to get through it.
-    const ready = await prepareAvatar(file, userId);
-    if (!ready.ok) {
-      setAvatarMsg({ key: avatarProblemKey(ready.problem, "settings"), vars: { mb: MAX_AVATAR_MB } });
-      return;
-    }
-    const { body, path, contentType } = ready;
+    // Up before the first await, and the whole run inside the try. The re-encode
+    // is part of the wait the student is looking at, so a flag raised after it
+    // would leave both ways into the picker live for the slowest part of this
+    // on the phones it is slowest on; and a throw out of `prepareAvatar` with
+    // the flag already up would wedge the picker shut for good.
+    setSavingAvatar(true);
     try {
+      // The `accept` on the input below is a filter for the file picker, not a
+      // check — see lib/avatar.ts for what used to get through it.
+      const ready = await prepareAvatar(file, userId);
+      if (!ready.ok) {
+        setAvatarMsg({ key: avatarProblemKey(ready.problem, "settings"), vars: { mb: MAX_AVATAR_MB } });
+        return;
+      }
+      const { body, path, contentType } = ready;
       // getPublicUrl builds a URL from the path whether or not the object
       // exists, so skipping this check saved a link to a file that isn't there
       // and left the avatar permanently broken.
@@ -430,8 +457,11 @@ export default function SettingsPage() {
       }
       setAvatarMsg(null);
       setAvatarUrl(url);
-    } catch {
+    } catch (e) {
+      console.error("[settings] avatar upload failed:", e);
       setAvatarMsg({ key: "settings.avatarFailed" });
+    } finally {
+      setSavingAvatar(false);
     }
   }
 
@@ -615,8 +645,13 @@ export default function SettingsPage() {
                 and the input can stay out of the tab order — but a label gets
                 the picture the same click for free, and there is then no
                 element in the app that fakes a button badly. */}
+            {/* The pointer goes with the input's `disabled` below. A label
+                whose control is disabled activates nothing — the browser will
+                not open the picker from here while one is uploading — so the
+                hand cursor would be the last thing on this row still claiming
+                otherwise. */}
             <label htmlFor="settings-avatar"
-              className="h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl cursor-pointer"
+              className={`h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl ${savingAvatar ? "cursor-default opacity-60" : "cursor-pointer"}`}
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
               {/* Hidden on the fallback rather than on the <label>, which
                   names the file input — see /profile for the same shape. */}
@@ -626,15 +661,25 @@ export default function SettingsPage() {
                 : <Icon name="cap" size={16} />}
             </label>
             <div>
-              <button onClick={() => fileRef.current?.click()}
-                className="rounded-full px-4 py-2 text-sm font-medium transition"
+              {/* Says which of the two it is doing, like every other control on
+                  this page. Disabled as well as relabelled: this button reaches
+                  the picker through the input's own `click()`, so leaving it
+                  live would be a control that opens nothing — and until the
+                  flag existed it opened a second upload instead. */}
+              <button onClick={() => fileRef.current?.click()} disabled={savingAvatar}
+                className="rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-50"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                {t("settings.changePhoto")}
+                {savingAvatar ? t("settings.saving") : t("settings.changePhoto")}
               </button>
               <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint", { mb: MAX_AVATAR_MB })}</p>
               {avatarMsg && <p role="alert" className="text-xs mt-1" style={{ color: "#F87171" }}>{t(avatarMsg.key, avatarMsg.vars)}</p>}
             </div>
+            {/* The control that actually starts the upload, and so the one the
+                flag has to be on: the button above and the picture beside it
+                both reach the picker through this input, and a disabled input
+                answers neither of them. */}
             <input id="settings-avatar" ref={fileRef} type="file" accept={AVATAR_ACCEPT} className="hidden"
+              disabled={savingAvatar}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 // Cleared so choosing the same file again after a refusal still

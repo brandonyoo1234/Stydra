@@ -23,6 +23,14 @@
  *    deck — chosen with no reference to which cards are hard or unstudied,
  *    which is the one thing the whole prompt is about. See `studyPlanCards`.
  *
+ * Two more are built from a deck and nothing else — the voice tutor's lecture
+ * and the deep dive both open by naming the first eight questions of the pack
+ * — and there the bug is not which cards were chosen but that a slot was read
+ * as a card. `coerceStoredCards` keeps a card it could not parse in its place
+ * in the deck, as two empty strings, so that `card_progress` still lines up by
+ * index; taking `.slice(0, 8).map(c => c.question)` off the front of that turns
+ * into "Cover these, in order: , , , , , , , ". See `topicsFrom`.
+ *
  * So: score the cards against what was asked, keep the best `limit`, and hand
  * them back **in deck order** rather than in score order — the context reads as
  * an excerpt of their notes, which is what the prompts call it.
@@ -48,6 +56,7 @@
  */
 import type { Flashcard } from "@/lib/pack-shape";
 import { arrayItems, displayText, objectFields } from "@/lib/model-json";
+import { isStudyable } from "@/lib/review-queue";
 
 /**
  * How many cards of each pack the AI tutor is given.
@@ -253,9 +262,20 @@ export const STUDY_PLAN_CARDS = 12;
  * nothing rated and nothing new to show — every card studied and none of them
  * hard — returns the first `limit`, which is exactly what shipped before.
  *
+ * All three lists are dealt through `isStudyable`, which is the line every
+ * screen that offers a card to be studied stands on. Two of them arrive that
+ * way already — `hard` and `unseen` are built by lib/review-queue.ts, which
+ * drops a card edited to nothing — and the deck behind them did not, so such a
+ * card was refused a place as an unstudied card and then let straight back in
+ * as filler. `coerceStoredCards` keeps its slot on purpose, because
+ * `card_progress` addresses a card by index; what it becomes here is a numbered
+ * line with nothing after the number, under the heading "most in need of work
+ * first". The run stops at `limit` either way, so the line it took is a real
+ * topic that did not get planned.
+ *
  * @param hard the cards a progress row calls hard, and `unseen` the cards with
  *   no progress row at all. Both come from lib/review-queue.ts, so both are
- *   already one entry per card and already dropped of cards edited blank.
+ *   already one entry per card.
  */
 export function studyPlanCards(
   hard: readonly Flashcard[],
@@ -267,6 +287,12 @@ export function studyPlanCards(
   const seen = new Set<string>();
   for (const card of [...hard, ...unseen, ...deck]) {
     if (picked.length >= limit) break;
+    // Nothing to plan around. Asked of every list rather than trusted to the
+    // two that arrive filtered, because the third is the raw stored deck and
+    // `coerceStoredCards` keeps a blank card in its slot on purpose — so a card
+    // refused a place as an unstudied card came straight back in here as
+    // filler, and took a line the plan owed a real topic.
+    if (!isStudyable(card)) continue;
     // A card is in `hard` and in `deck` both, so the run below has to collapse
     // them or a hard card is listed twice and crowds out an unstudied one.
     // Keyed on the text rather than on identity because these arrive as three
@@ -280,6 +306,49 @@ export function studyPlanCards(
     picked.push({ question: card.question, answer: card.answer });
   }
   return picked;
+}
+
+/**
+ * How many of a deck's questions a generated lecture or article is built around.
+ *
+ * One copy, for the reason the counts above are one copy: the voice tutor and
+ * the deep dive ask the same thing of a pack and had written the number down
+ * separately.
+ */
+export const PROMPT_TOPICS = 8;
+
+/**
+ * The first `limit` things this deck actually names, in deck order.
+ *
+ * The other selectors here decide *which* cards; this one decides which of
+ * them name anything at all. A stored deck is not a list of cards, it is a
+ * list of slots: `coerceStoredCards` deliberately keeps a card it could not
+ * read as `{ question: "", answer: "" }` rather than dropping it, because the
+ * ratings in `card_progress` are keyed by position and a shorter array
+ * silently re-points every one of them at the wrong card. Every study surface
+ * in the app already skips those blanks — `studyableCards`, `unseenCards`,
+ * `dueCards`, `buildReviewQueue`, `quizSource` — and the two prompts that
+ * introduce a pack out loud did not.
+ *
+ * So the count is of topics, not of slots: eight blanks at the front of a
+ * forty-card deck used to be the whole lecture, and the thirty-two cards that
+ * could have been taught were never looked at.
+ *
+ * Deck order, and no ranking, because there is no question here to rank
+ * against: a lecture teaches a pack in the order it was written.
+ *
+ * An empty result is the answer to "there is nothing in this pack to teach",
+ * and it is the caller's job to say so rather than to ask for a lecture about
+ * a list of commas.
+ */
+export function topicsFrom(cards: readonly Flashcard[], limit: number): string[] {
+  const topics: string[] = [];
+  for (const card of cards) {
+    if (topics.length >= limit) break;
+    const topic = card.question.trim();
+    if (topic) topics.push(topic);
+  }
+  return topics;
 }
 
 /**
