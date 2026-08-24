@@ -6,6 +6,7 @@ import { readProfile, saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
+import { bySoonestDeadline } from "@/lib/library-order";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPacks } from "@/lib/pack-shape";
@@ -659,14 +660,15 @@ export default function Dashboard() {
     return t("dashboard.goodEvening");
   })();
 
-  const sortedFiltered = [...filtered].sort((a, b) => {
-    const examA = getExamForPack(a.id);
-    const examB = getExamForPack(b.id);
-    if (examA && !examB) return -1;
-    if (!examA && examB) return 1;
-    if (examA && examB) return dayKey(examA.exam_date).localeCompare(dayKey(examB.exam_date));
-    return 0;
-  });
+  // The one reading of a pack's deadline on this screen. The grid is ordered on
+  // it and every card's pill is drawn from it, so the queue cannot put a card at
+  // the front for a deadline the pill on that same card calls over.
+  function daysLeftFor(packId: number) {
+    const exam = getExamForPack(packId);
+    return exam ? getDaysUntilExam(exam.exam_date) : null;
+  }
+
+  const sortedFiltered = [...filtered].sort(bySoonestDeadline((pack) => daysLeftFor(pack.id)));
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -1175,7 +1177,7 @@ export default function Dashboard() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sortedFiltered.map((pack) => {
             const exam = getExamForPack(pack.id);
-            const daysLeft = exam ? getDaysUntilExam(exam.exam_date) : null;
+            const daysLeft = daysLeftFor(pack.id);
             const readiness = getReadiness(pack);
             const isUrgent = examUrgency(daysLeft) === "soon";
 
