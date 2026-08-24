@@ -37,8 +37,13 @@ const en = {
     locked: "Locked",
     unlocked: "Unlocked",
     skipToContent: "Skip to content",
-    upgradePro: "Upgrade to Pro",
-    upgradeMax: "Upgrade to Max",
+    // The buttons under a quota refusal (components/UpgradePrompt). The price
+    // is on the button on purpose: this is the highest-intent moment in the
+    // app, and every other upgrade button already states what it costs —
+    // hiding it only here read as having something to hide. Amounts are held
+    // to PRICE_USD by tests/price-truth.test.ts in every locale.
+    upgradePro: "Upgrade to Pro — $7.99/mo",
+    upgradeMax: "Upgrade to Max — $24.99/mo",
     send: "Send",
     examDate: "Exam date",
     packTitle: "Pack title",
