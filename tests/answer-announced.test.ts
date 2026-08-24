@@ -215,17 +215,30 @@ test("no tick or cross on the quiz is left carrying the verdict", () => {
   // A ✓ is read out as "check mark", which is not a word anyone said. Every
   // one of them on this screen is either decoration, or a verdict — and a
   // verdict has to be in words, because the tinted border next to it isn't.
+  // The mark has two spellings now: the literal glyph, and <Icon name="check">
+  // — which is aria-hidden unless somebody passes `label`, at which point a
+  // screen reader hears whatever the label says instead of the words below.
   const quiz = withoutComments(src("app/quiz/[id]/page.tsx"));
   const glyphs = [...quiz.matchAll(/[✓✗]/g)];
-  assert.ok(glyphs.length >= 4, "the quiz should still be drawing these");
+  const icons = [
+    ...quiz.matchAll(/<Icon\b[^>]*name=(?:"(?:check|x)"|\{[^}]*"(?:check|x)"[^}]*\})[^>]*\/?>/g),
+  ];
+  assert.ok(glyphs.length + icons.length >= 4, "the quiz should still be drawing these");
   for (const m of glyphs) {
     const open = tag(quiz, quiz.lastIndexOf("<span", m.index));
     assert.match(open, /aria-hidden/, `a bare ${m[0]} at index ${m.index}`);
   }
-  // The results list is the one place the glyph was the only marking, so the
+  for (const m of icons) {
+    assert.equal(
+      /\blabel=/.test(m[0]),
+      false,
+      `a labelled verdict icon at index ${m.index} — the icon must stay decorative so the words carry the verdict`,
+    );
+  }
+  // The results list is the one place the mark was the only marking, so the
   // verdict has to be spelled out beside it.
   assert.match(
     quiz,
-    /aria-hidden>\{isCorrect \? "✓" : "✗"\}<\/span>\s*<span className="sr-only">\{isCorrect \? t\("quiz\.answerCorrect"\) : t\("quiz\.answerWrong"\)\}<\/span>/
+    /<Icon name=\{isCorrect \? "check" : "x"\}[^>]*\/>\s*<span className="sr-only">\{isCorrect \? t\("quiz\.answerCorrect"\) : t\("quiz\.answerWrong"\)\}<\/span>/
   );
 });

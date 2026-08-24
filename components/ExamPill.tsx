@@ -3,6 +3,7 @@
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { examUrgency } from "@/lib/spaced-repetition";
+import { Icon } from "@/components/Icon";
 
 /**
  * The exam-date pill: on every dashboard card that has a date set, and again at
@@ -48,7 +49,7 @@ export function ExamPill({ daysLeft }: { daysLeft: number | null }) {
         color: accent,
       }}
     >
-      <span aria-hidden>{urgency === "soon" ? "⚠️" : "📅"}</span>
+      <Icon name={urgency === "soon" ? "warn" : "calendar"} size={14} />
       {urgency === "over"
         ? t("exam.over")
         : daysLeft === 0

@@ -82,14 +82,26 @@ const lookOf = new Function(
   `${STYLE_SRC} return { borderColor, bgColor, showResult, isCorrect, isSelected };`,
 ) as (selected: number | null, i: number, questions: Q[], current: number, s: typeof S) => Look;
 
-/** The `{guard && <span aria-hidden>✓</span>}` marks, as compiled guards. */
+/**
+ * The `{guard && <span aria-hidden>✓</span>}` marks, as compiled guards.
+ *
+ * The mark has two spellings — the literal glyph in a hidden span, and the
+ * drawn `<Icon name="check">` / `<Icon name="x">` — and the rule is about the
+ * mark, not the spelling, so both are lifted and the icon names normalise to
+ * the glyph they replaced.
+ */
 const GLYPHS = (() => {
   const out: { glyph: string; on: (showResult: boolean, isCorrect: boolean, isSelected: boolean) => boolean }[] = [];
-  for (const m of QUIZ.matchAll(/\{([^\n{}]*?) && <span className="[^"]*" aria-hidden>([✓✗])<\/span>\}/g)) {
+  const lift = (guard: string, glyph: string) =>
     out.push({
-      glyph: m[2],
-      on: new Function("showResult", "isCorrect", "isSelected", `return !!(${m[1]});`) as (a: boolean, b: boolean, c: boolean) => boolean,
+      glyph,
+      on: new Function("showResult", "isCorrect", "isSelected", `return !!(${guard});`) as (a: boolean, b: boolean, c: boolean) => boolean,
     });
+  for (const m of QUIZ.matchAll(/\{([^\n{}]*?) && <span className="[^"]*" aria-hidden>([✓✗])<\/span>\}/g)) {
+    lift(m[1], m[2]);
+  }
+  for (const m of QUIZ.matchAll(/\{([^\n{}]*?) && <Icon name="(check|x)"[^\n>]*\/>\}/g)) {
+    lift(m[1], m[2] === "check" ? "✓" : "✗");
   }
   return out;
 })();

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
+import { Icon } from "@/components/Icon";
 import {
   canOfferInstall,
   clearStashedInstallEvent,
@@ -123,7 +124,7 @@ export function InstallPrompt() {
         className="shrink-0 h-7 w-7 rounded-full flex items-center justify-center text-sm"
         style={{ color: S.muted, border: `1px solid ${S.border}` }}
       >
-        <span aria-hidden>✕</span>
+        <Icon name="x" size={16} weight={2} />
       </button>
     </div>
   );

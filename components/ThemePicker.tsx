@@ -5,6 +5,7 @@ import { THEMES, type ThemeName } from "@/lib/themes";
 import { useTheme } from "@/app/theme-provider";
 import { useI18n } from "@/app/language-provider";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
+import { Icon } from "@/components/Icon";
 
 export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
   const { theme, setTheme, ready } = useTheme();
@@ -21,14 +22,13 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
   // first paint. So a student who chose Ocean opens a blue app, and this pill
   // spent the whole of hydration — the first frame through however many
   // seconds a phone takes to run the bundle, on every single page load — being
-  // a green dot with a leaf on it, named "Switch theme: Forest".
+  // a green dot named "Switch theme: Forest".
   //
   // `shown` is null while React is still guessing, and everything below that
   // names, marks or ticks a theme comes from it: nothing named beats the wrong
   // name. What does not wait is the colour, which is read from CSS off the
   // attribute the script set — the one copy of the theme that was never wrong.
   const shown = ready ? theme : null;
-  const current = shown ? THEMES[shown] : null;
 
   // Arrow keys, Home/End, Escape-back-to-the-trigger. Shared with
   // LanguageSelector, the sibling dropdown in the same nav, because the two
@@ -65,11 +65,13 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
             the head script settled before the first paint, so this dot is the
             page's own colour from the first frame and never has to wait. */}
         <span
-          className="h-3 w-3 rounded-full shrink-0 transition-all"
+          className="h-3 w-3 rounded-full shrink-0 transition-colors duration-200"
           style={{ background: "var(--primary)" }}
         />
+        {/* The label is hidden on a phone, where the dot is the whole control.
+            It used to be the dot plus the theme's emoji, which is two marks for
+            one thing and the second was drawn by the phone rather than by us. */}
         <span className="hidden sm:inline">{t("themes.label")}</span>
-        {current && <span className="sm:hidden" aria-hidden>{current.emoji}</span>}
       </button>
 
       {/* Backdrop — mouse dismissal only; the keyboard is handled by the hook. */}
@@ -120,15 +122,12 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
                         : "none",
                     }}
                   />
-                  <span className="font-medium">
-                    <span aria-hidden>{def.emoji}</span> {t(`themes.${key}`)}
-                  </span>
+                  <span className="font-medium">{t(`themes.${key}`)}</span>
                   {active && (
                     // Decorative — aria-selected already announces the state,
                     // so leaving this readable would just say "tick" twice.
-                    <span className="ml-auto text-xs" style={{ color: def.primary }} aria-hidden>
-                      ✓
-                    </span>
+                    <Icon name="check" size={15} weight={2.25}
+                      className="ml-auto" style={{ color: def.primary }} />
                   )}
                 </button>
               );

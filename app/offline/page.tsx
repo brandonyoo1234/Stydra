@@ -6,6 +6,7 @@
 // No value as a search result either — it only renders after a navigation
 // request fails before producing a response.
 import { failureMeta } from "@/lib/public-pages";
+import { Icon } from "@/components/Icon";
 
 // A title and nothing else is how this page came to carry the homepage's
 // description and the homepage's preview card — see `failureMeta`. `robots`
@@ -32,7 +33,7 @@ export default function OfflinePage() {
         style={{ background: "color-mix(in srgb, var(--primary) 10%, transparent)", border: "1px solid var(--border)" }}
         aria-hidden
       >
-        📡
+        <Icon name="offline" size={36} weight={1.4} />
       </div>
       <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: "var(--text)" }}>
         Stydra couldn&rsquo;t load this page.

@@ -14,6 +14,7 @@ import { useI18n } from "@/app/language-provider";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { START, flipCard, rateCard, sessionProgress, type SessionState } from "@/lib/review-session";
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
+import { Icon, type IconName } from "@/components/Icon";
 
 
 /** Named here because this is the component that consumes it. */
@@ -54,7 +55,7 @@ export function ReviewSession({
   cards,
   title,
   completionTitle = "Session complete",
-  completionEmoji = "✅",
+  completionIcon = "check",
   completionSubtitle,
   empty,
   banner,
@@ -71,7 +72,7 @@ export function ReviewSession({
    */
   warnings: SessionWarningsControl;
   completionTitle?: string;
-  completionEmoji?: string;
+  completionIcon?: IconName;
   /**
    * The session's own counters, not a pair of numbers picked out here: the
    * weak-spots screen needs how many cards *left* its list, which is every
@@ -323,7 +324,7 @@ export function ReviewSession({
           <div className="absolute inset-0 pointer-events-none"
             style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
           <div className="relative">
-            <div className="text-6xl mb-4" aria-hidden>{completionEmoji}</div>
+            <Icon name={completionIcon} size={56} weight={1.5} className="mx-auto mb-4" style={{ color: S.primary }} />
             <h1 ref={doneRef} tabIndex={-1} className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>{completionTitle}</h1>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>
               {completionSubtitle

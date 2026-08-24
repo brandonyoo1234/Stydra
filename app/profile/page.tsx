@@ -29,6 +29,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { type KeyedMsg, type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
+import { Icon } from "@/components/Icon";
 
 export default function ProfilePage() {
   const { t, locale } = useI18n();
@@ -408,7 +409,7 @@ export default function ProfilePage() {
                 {avatarUrl
                   ? // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale.
                     <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-                  : <span aria-hidden>🎓</span>}
+                  : <Icon name="cap" size={16} />}
               </label>
               <label htmlFor="profile-avatar" className="block text-xs mb-3 cursor-pointer peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
                 style={{ color: S.muted }}>{t("profile.clickToChangePhoto")}</label>
@@ -477,7 +478,7 @@ export default function ProfilePage() {
                     border: `1px solid ${plan === "max" ? "#6366F1" : plan === "pro" ? S.primary : S.border}`,
                     color: plan === "max" ? "#A5B4FC" : plan === "pro" ? S.primary : S.muted,
                   }}>
-                  {plan === "pro" && <span aria-hidden>✓ </span>}
+                  {plan === "pro" && <Icon name="check" size={16} weight={2.25} />}
                   {plan === "max" ? t("profile.max") : plan === "pro" ? t("profile.pro") : t("profile.free")}
                 </div>
                 )}
@@ -512,7 +513,7 @@ export default function ProfilePage() {
                 // The flame used to be inside the string — `${streak}🔥` —
                 // where there is no element to mark as decoration and the
                 // number came out as "12 fire".
-                { value: streak === null ? "—" : formatNumber(locale, streak), icon: "🔥", label: t("profile.dayStreak") },
+                { value: streak === null ? "—" : formatNumber(locale, streak), icon: "flame" as const, label: t("profile.dayStreak") },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl p-6 text-center"
                   style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -576,15 +577,14 @@ export default function ProfilePage() {
                             border: `1px solid ${done ? S.primary : S.border}`,
                           }}>
                           <div className="flex items-center gap-2">
-                            <span className="text-2xl leading-none" aria-hidden style={{ filter: done ? "none" : "grayscale(1)" }}>
-                              {done ? a.icon : "🔒"}
-                            </span>
+                            <Icon name={done ? a.icon : "lock"} size={22} weight={done ? 1.7 : 1.5}
+                              style={{ color: done ? S.primary : S.muted }} />
                             {/* See the dashboard's strip: the padlock, the grey
                                 and the tick are three visual cues and no words. */}
                             <span className="sr-only">
                               {done ? t("common.unlocked") : t("common.locked")}
                             </span>
-                            {done && <span aria-hidden className="ml-auto text-xs font-medium" style={{ color: S.primary }}>✓</span>}
+                            {done && <Icon name="check" size={14} weight={2.25} className="ml-auto font-medium" style={{ color: S.primary }} />}
                           </div>
                           <div>
                             <p className="text-sm font-semibold leading-tight" style={{ color: done ? S.text : S.muted }}>{title}</p>

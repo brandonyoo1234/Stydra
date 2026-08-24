@@ -127,8 +127,8 @@ test("the trophy and the sentence under it come off the same ladder", () => {
     const expected =
       r.percent >= 80 ? "excellent" : r.percent >= 60 ? "good" : "keep";
     assert.equal(r.band, expected, `${right}%`);
-    const emoji = { excellent: "🏆", good: "👍", keep: "📚" }[r.band];
-    assert.equal(r.emoji, emoji, `${right}%`);
+    const icon = { excellent: "trophy", good: "check", keep: "book" }[r.band];
+    assert.equal(r.icon, icon, `${right}%`);
   }
 });
 
@@ -137,7 +137,7 @@ test("80% earns the trophy and 79% does not", () => {
   assert.equal(quizResult(answers(100, 79), questions(100)).band, "good");
 });
 
-test("60% earns the thumbs up and 59% does not", () => {
+test("60% earns the middle band and 59% does not", () => {
   assert.equal(quizResult(answers(100, 60), questions(100)).band, "good");
   assert.equal(quizResult(answers(100, 59), questions(100)).band, "keep");
 });
@@ -145,7 +145,7 @@ test("60% earns the thumbs up and 59% does not", () => {
 test("a quiz nobody answered lands in the bottom band rather than off the end", () => {
   const r = quizResult(answers(10, 0), questions(10));
   assert.equal(r.band, "keep");
-  assert.equal(r.emoji, "📚");
+  assert.equal(r.icon, "book");
 });
 
 test("every band has a sentence in every language the app ships", () => {

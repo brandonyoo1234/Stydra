@@ -35,6 +35,7 @@ import { wroteNothing } from "@/lib/wrote";
 import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
+import { Icon } from "@/components/Icon";
 import {
   coerceCard,
   coerceConcept,
@@ -966,7 +967,7 @@ function UploadForm() {
                       was a third spelling of it, and it answers yes for formats
                       the vision route will not take and no for the `image/jpg`
                       a great many phones report. */}
-                  <div className="text-4xl mb-3" aria-hidden>{uploadFileKind(docFiles) === "photos" ? "🖼️" : "📄"}</div>
+                  <Icon name={uploadFileKind(docFiles) === "photos" ? "image" : "doc"} size={38} weight={1.4} className="mb-3 mx-auto" style={{ color: S.primary }} />
                   {docFiles.length === 1 ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{docFiles[0].name}</p>
@@ -1133,7 +1134,7 @@ function UploadForm() {
 
                 <div className="relative">
                   <div className="flex items-center gap-3 mb-1">
-                    <span className="text-2xl" aria-hidden>🎉</span>
+                    <Icon name="burst" size={25} />
                     <h2 className="text-lg font-semibold" style={{ color: S.text }}>
                       {t("upload.readyTitle")}
                     </h2>

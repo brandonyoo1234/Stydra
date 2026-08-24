@@ -15,6 +15,7 @@ import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
+import { Icon, type IconName } from "@/components/Icon";
 
 
 function Onboarding() {
@@ -269,12 +270,12 @@ function Onboarding() {
           <div className="relative flex justify-center mb-8">
             <div className="absolute h-32 w-32 rounded-full"
               style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 25%, transparent), transparent 70%)", filter: "blur(20px)" }} />
-            <div className="relative text-5xl" aria-hidden>🎓</div>
+            <Icon name="cap" size={48} weight={1.3} className="relative" style={{ color: S.primary }} />
           </div>
 
           <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 mb-4 text-xs font-medium"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-            <span aria-hidden>✓</span> {t("onboarding.accountCreated")}
+            <Icon name="check" size={16} weight={2.25} /> {t("onboarding.accountCreated")}
           </div>
 
           <h1 className="text-3xl font-semibold tracking-tight mb-2" style={{ color: S.text }}>
@@ -293,13 +294,13 @@ function Onboarding() {
             </p>
             <div className="space-y-4">
               {[
-                { icon: "🃏", title: t("onboarding.feat1Title"), desc: t("onboarding.feat1Desc") },
-                { icon: "📖", title: t("onboarding.feat2Title"), desc: t("onboarding.feat2Desc") },
-                { icon: "🧠", title: t("onboarding.feat3Title"), desc: t("onboarding.feat3Desc") },
-                { icon: "🎯", title: t("onboarding.feat4Title"), desc: t("onboarding.feat4Desc") },
+                { icon: "cards" as IconName, title: t("onboarding.feat1Title"), desc: t("onboarding.feat1Desc") },
+                { icon: "book" as IconName, title: t("onboarding.feat2Title"), desc: t("onboarding.feat2Desc") },
+                { icon: "brain" as IconName, title: t("onboarding.feat3Title"), desc: t("onboarding.feat3Desc") },
+                { icon: "target" as IconName, title: t("onboarding.feat4Title"), desc: t("onboarding.feat4Desc") },
               ].map((item) => (
                 <div key={item.title} className="flex items-start gap-3">
-                  <span className="text-xl shrink-0 mt-0.5" aria-hidden>{item.icon}</span>
+                  <Icon name={item.icon} size={20} className="mt-0.5" style={{ color: S.primary }} />
                   <div>
                     <p className="text-sm font-medium" style={{ color: S.text }}>{item.title}</p>
                     <p className="text-xs mt-0.5" style={{ color: S.muted }}>{item.desc}</p>

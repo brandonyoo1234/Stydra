@@ -26,6 +26,7 @@ import hi from "../lib/i18n/dictionaries/hi";
 import zh from "../lib/i18n/dictionaries/zh";
 import ja from "../lib/i18n/dictionaries/ja";
 import ko from "../lib/i18n/dictionaries/ko";
+import { ICON_NAMES } from "../components/Icon";
 import {
   LEVELS,
   xpFromCards,
@@ -51,12 +52,13 @@ test("the ladder starts at zero and only goes up", () => {
   }
 });
 
-test("every rung has a name, an emoji and a translation in every language", () => {
+test("every rung has a name, an icon and a translation in every language", () => {
   // The drift guard. A seventh rung with no `lvlWhatever` key would have
   // rendered as "Curious" on four screens, in nine languages, silently.
   for (const level of LEVELS) {
     assert.ok(level.name, "a rung with no name has no key either");
-    assert.ok(level.emoji, `${level.name} has no emoji`);
+    assert.ok(level.icon, `${level.name} has no icon`);
+    assert.ok(ICON_NAMES.includes(level.icon), `${level.name} draws ${level.icon}, which is not in the set`);
     for (const [code, dict] of Object.entries(LOCALES)) {
       const profile = dict.profile as Record<string, string>;
       const name = profile[levelKey(level)];
@@ -124,7 +126,7 @@ test("the top rung shows a full bar rather than an empty one", () => {
 test("a standing carries the rung, its index, the next one and the progress", () => {
   const standing = levelStanding(LEVELS[2].min);
   assert.equal(standing.name, LEVELS[2].name);
-  assert.equal(standing.emoji, LEVELS[2].emoji);
+  assert.equal(standing.icon, LEVELS[2].icon);
   assert.equal(standing.index, 2, "the badge shows index + 1");
   assert.equal(standing.next, LEVELS[3]);
   assert.equal(standing.progress, 0);

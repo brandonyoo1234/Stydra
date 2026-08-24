@@ -25,6 +25,7 @@ import { packIdFrom } from "@/lib/pack-id";
 import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
 import { clearQuizRun, readQuizRun, saveQuizRun } from "@/lib/quiz-run-store";
 import { quizSource } from "@/lib/quiz-source";
+import { Icon } from "@/components/Icon";
 
 type Pack = {
   id: number;
@@ -495,7 +496,7 @@ function QuizScreen({ id }: { id: string }) {
         {/* Start screen */}
         {!loading && pack && source && questions.length === 0 && !generating && (
           <div className="text-center mt-16">
-            <div className="text-5xl mb-6" aria-hidden>🧠</div>
+            <Icon name="brain" size={48} weight={1.3} className="mx-auto mb-6" style={{ color: S.primary }} />
             <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
             <p className="mt-3 text-lg" style={{ color: S.muted }}>
               {t("quiz.subtitle")}
@@ -510,7 +511,7 @@ function QuizScreen({ id }: { id: string }) {
                   t("quiz.hiw4"),
                 ].map((item) => (
                   <li key={item} className="flex items-center gap-2 text-sm" style={{ color: S.accent }}>
-                    <span style={{ color: S.primary }} aria-hidden>✓</span> {item}
+                    <Icon name="check" size={16} weight={2.25} style={{ color: S.primary }} /> {item}
                   </li>
                 ))}
               </ul>
@@ -601,8 +602,8 @@ function QuizScreen({ id }: { id: string }) {
                         {String.fromCharCode(65 + i)}
                       </div>
                       <span className="text-sm font-medium">{option}</span>
-                      {showResult && isCorrect && <span className="ml-auto text-lg" aria-hidden>✓</span>}
-                      {showResult && isSelected && !isCorrect && <span className="ml-auto text-lg" aria-hidden>✗</span>}
+                      {showResult && isCorrect && <Icon name="check" size={19} weight={2.25} className="ml-auto" />}
+                      {showResult && isSelected && !isCorrect && <Icon name="x" size={19} weight={2.25} className="ml-auto" />}
                     </div>
                   </button>
                 );
@@ -664,7 +665,7 @@ function QuizScreen({ id }: { id: string }) {
                   </div>
                 ) : explanation ? (
                   <div className="flex gap-3">
-                    <span className="text-base shrink-0" aria-hidden>💡</span>
+                    <Icon name="bulb" size={17} className="shrink-0" style={{ color: S.primary }} />
                     <div>
                       <p className="text-sm leading-relaxed" style={{ color: S.accent }}>{explanation}</p>
                       {explanationTruncated && <PartialAnswer />}
@@ -689,7 +690,7 @@ function QuizScreen({ id }: { id: string }) {
         {/* Results */}
         {finished && (
           <div className="text-center mt-8">
-            <div className="text-6xl mb-4" aria-hidden>{result.emoji}</div>
+            <Icon name={result.icon} size={56} weight={1.5} className="mx-auto mb-4" style={{ color: S.primary }} />
             <h1 ref={scoreRef} tabIndex={-1} className="text-4xl font-semibold tracking-tight" style={{ color: S.primary }}>
               {result.score}/{result.total}
             </h1>
@@ -764,7 +765,7 @@ function QuizScreen({ id }: { id: string }) {
                           doesn't say which it was, and the border colour and
                           this glyph — read aloud as "check mark" — were the
                           only other things that did. */}
-                      <span className="text-lg shrink-0" aria-hidden>{isCorrect ? "✓" : "✗"}</span>
+                      <Icon name={isCorrect ? "check" : "x"} size={18} weight={2.25} />
                       <span className="sr-only">{isCorrect ? t("quiz.answerCorrect") : t("quiz.answerWrong")}</span>
                       <div className="flex-1">
                         <p className="text-sm font-medium mb-2" style={{ color: S.text }}>{q.question}</p>

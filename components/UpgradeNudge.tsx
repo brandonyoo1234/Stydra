@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, X, Sparkle } from "@phosphor-icons/react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { scopedKey } from "@/lib/user-scope";
 import { writtenWithin } from "@/lib/dates";
 import { nudgeApplies, nudgeShows } from "@/lib/upgrade-nudge";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { Icon } from "@/components/Icon";
 
 const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
 // Re-surface at most once every 7 days after a dismiss, so it nudges without nagging.
@@ -110,13 +110,13 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
       <button onClick={dismiss} aria-label={t("common.dismiss")}
         className="absolute top-3 right-3 rounded-full p-1.5"
         style={{ color: S.muted }}>
-        <X aria-hidden size={15} weight="bold" />
+        <Icon name="x" weight={2.25} aria-hidden size={15} />
       </button>
 
       <div className="relative flex items-start gap-4">
         <div className="hidden sm:flex h-11 w-11 rounded-xl items-center justify-center shrink-0"
           style={{ background: "color-mix(in srgb, var(--primary) 14%, transparent)", border: `1px solid color-mix(in srgb, var(--primary) 35%, transparent)` }}>
-          <Sparkle aria-hidden size={20} weight="fill" color="var(--primary)" />
+          <Icon name="spark" weight={2.5} aria-hidden size={20} color="var(--primary)" />
         </div>
         <div className="flex-1 min-w-0 pr-6">
           <h3 className="font-display text-lg font-bold tracking-tight" style={{ color: S.text }}>
@@ -129,7 +129,7 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
             <CheckoutLink plan="pro" userId={userId}
               className="btn-glow inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-              {t("nudge.cta")} <ArrowRight aria-hidden size={14} weight="bold" />
+              {t("nudge.cta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={14} />
             </CheckoutLink>
             <button onClick={dismiss} className="relative tap text-sm font-medium transition hover:underline"
               style={{ color: S.muted }}>

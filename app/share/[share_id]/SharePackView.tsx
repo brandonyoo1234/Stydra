@@ -17,6 +17,7 @@ import { coerceStoredCards, type Flashcard } from "@/lib/pack-shape";
 import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 import { packName } from "@/lib/pack-name";
+import { Icon } from "@/components/Icon";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
 type Gate = { title: string; cardCount: number };
 
@@ -346,7 +347,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
             <div className="relative">
               <div className="mx-auto h-12 w-12 rounded-2xl flex items-center justify-center text-xl mb-5"
                 style={{ background: "color-mix(in srgb, var(--primary) 10%, transparent)", border: `1px solid ${S.border}` }} aria-hidden>
-                🔒
+                <Icon name="lock" size={40} weight={1.3} className="mx-auto" />
               </div>
               <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>{t("share.sharedPack")}</p>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-balance" style={{ color: S.text }}>

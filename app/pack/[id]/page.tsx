@@ -39,6 +39,7 @@ import { packIdFrom } from "@/lib/pack-id";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { stripEmphasis } from "@/lib/markdown-inline";
+import { Icon } from "@/components/Icon";
 import {
   coerceConcepts,
   coerceSteps,
@@ -283,7 +284,7 @@ function StudyMode({
         {allDone ? (
           /* ── Session complete summary ───────────────────────────── */
           <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
-            <div className="text-5xl mb-3" aria-hidden>🎉</div>
+            <Icon name="burst" size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
             <h2 ref={doneRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.sessionComplete")}</h2>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.reviewedAll", { total })}</p>
             <div className="mt-6 grid grid-cols-3 gap-3">
@@ -437,11 +438,11 @@ function RecallMode({
 
   const verdictStyle = (v: Verdict | null) =>
     v === "correct"
-      ? { color: S.primary, label: t("pack.correct"), icon: "✓", tint: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: S.primary }
+      ? { color: S.primary, label: t("pack.correct"), icon: "check" as const, tint: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: S.primary }
       : v === "partial"
-        ? { color: "#F59E0B", label: t("pack.almostThere"), icon: "≈", tint: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "#F59E0B" }
+        ? { color: "#F59E0B", label: t("pack.almostThere"), icon: "minus" as const, tint: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "#F59E0B" }
         : v === "incorrect"
-          ? { color: "#F87171", label: t("pack.notQuite"), icon: "✗", tint: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "#F87171" }
+          ? { color: "#F87171", label: t("pack.notQuite"), icon: "x" as const, tint: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "#F87171" }
           : UNGRADED;
 
   // The one place a verdict is spent, and it spends it twice over: into the
@@ -544,11 +545,11 @@ function RecallMode({
         <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
           style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
-          <span className="text-xs font-medium" style={{ color: S.primary }}><span aria-hidden>✍️</span> {t("pack.recallMode")}</span>
+          <span className="text-xs font-medium" style={{ color: S.primary }}><Icon name="pencil" size={16} /> {t("pack.recallMode")}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{Math.min(current + 1, total)} / {total}</span>
         </div>
         <span className="text-xs font-medium" style={{ color: S.primary }}>
-          {tally.correct} <span aria-hidden>✓</span>
+          {tally.correct} <Icon name="check" size={16} weight={2.25} />
           {/* The tick is the only thing saying what the number counts. */}
           <span className="sr-only">{t("pack.correct")}</span>
         </span>
@@ -563,7 +564,7 @@ function RecallMode({
         {done ? (
           /* ── Recall summary ── */
           <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
-            <div className="text-5xl mb-3" aria-hidden>🧠</div>
+            <Icon name="brain" size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
             <h2 ref={doneRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.recallComplete")}</h2>
             <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.recalledFromMemory", { correct: tally.correct, total })}</p>
             <div className="mt-6 grid grid-cols-3 gap-3">
@@ -646,7 +647,7 @@ function RecallMode({
                 <div className="mt-4 rounded-2xl p-5" style={{ background: vs.tint, border: `1px solid ${vs.border}`, animation: "splashRise 0.3s ease both" }}>
                   {vs.label && (
                     <div className="flex items-center gap-2">
-                      <span className="text-lg font-bold" aria-hidden style={{ color: vs.color }}>{vs.icon}</span>
+                      <Icon name={vs.icon} size={17} weight={2.25} style={{ color: vs.color }} />
                       <span className="text-sm font-semibold" style={{ color: vs.color }}>{vs.label}</span>
                     </div>
                   )}
@@ -1831,7 +1832,7 @@ function PackScreen({ id }: { id: string }) {
             <span className="flex-1">{writeError}</span>
             {/* Full opacity — see the matching banner on the dashboard. */}
             <button onClick={() => setWriteError(null)} aria-label={t("common.close")}
-              className="shrink-0 font-medium"><span aria-hidden>✕</span></button>
+              className="shrink-0 font-medium"><Icon name="x" size={16} weight={2} /></button>
           </div>
         </div>
       )}
@@ -1971,14 +1972,14 @@ function PackScreen({ id }: { id: string }) {
                       <button onClick={() => setRecallMode(true)}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
                         style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
-                        <span aria-hidden>✍️</span> {t("pack.recall")}
+                        <Icon name="pencil" size={16} /> {t("pack.recall")}
                       </button>
                     )}
                     {flashcards.length > 0 && (
                       <Link href={`/voice-tutor?pack=${id}&mode=lecture`}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition flex items-center gap-1.5"
                         style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
-                        <span aria-hidden>🎤</span> {t("pack.studyWithTutor")}
+                        <Icon name="mic" size={16} /> {t("pack.studyWithTutor")}
                       </Link>
                     )}
                     {/* Guarded like Recall and the tutor above it. The quiz is
@@ -2029,7 +2030,7 @@ function PackScreen({ id }: { id: string }) {
                           aria-expanded={showInvite}
                           className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                          <span aria-hidden>👥</span> {badge.kind === "count"
+                          <Icon name="users" size={16} /> {badge.kind === "count"
                             ? badge.count
                             : badge.kind === "none" ? t("pack.invite") : "—"}
                         </button>
@@ -2100,7 +2101,7 @@ function PackScreen({ id }: { id: string }) {
                   <button onClick={() => { setWeakSpotsPairs([...hardCardPairs]); setWeakSpotsMode(true); }}
                     className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
                     style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
-                    <span aria-hidden>🎯</span> {t("pack.weakSpotsCount", { count: hardCardPairs.length })}
+                    <Icon name="target" size={16} /> {t("pack.weakSpotsCount", { count: hardCardPairs.length })}
                   </button>
                 )}
               </div>
@@ -2150,7 +2151,7 @@ function PackScreen({ id }: { id: string }) {
                   {badge.kind === "count" && (
                     <div className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
                       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                      <span aria-hidden>👥</span> {t("pack.joinedCount", { count: badge.count })}
+                      <Icon name="users" size={16} /> {t("pack.joinedCount", { count: badge.count })}
                     </div>
                   )}
                 </div>
@@ -2248,7 +2249,7 @@ function PackScreen({ id }: { id: string }) {
                       <button onClick={() => void copyInviteLink()}
                         className="flex-1 rounded-xl py-2.5 text-sm font-medium transition"
                         style={{ background: inviteCopied === "ok" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.primary, color: inviteCopied === "ok" ? S.primary : S.primaryDark, border: inviteCopied === "ok" ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
-                        {inviteCopied === "ok" && <span aria-hidden>✓ </span>}
+                        {inviteCopied === "ok" && <Icon name="check" size={16} weight={2.25} />}
                         {inviteCopied === "ok" ? t("pack.copied") : inviteCopied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
                       </button>
                       <button onClick={generateInviteLink} disabled={inviteLoading || revoking}
@@ -2285,7 +2286,7 @@ function PackScreen({ id }: { id: string }) {
             {/* ── Study Guide ────────────────────────────────────── */}
             {studyGuide.length > 0 && (
               <section className="mb-10">
-                <h2 className="text-xl font-semibold mb-4"><span aria-hidden>📖</span> {t("pack.stepByStep")}</h2>
+                <h2 className="text-xl font-semibold mb-4 flex items-center gap-2.5"><span className="inline-grid h-7 w-7 place-items-center rounded-lg align-[-0.45em]" style={{ background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--primary) 28%, transparent)", color: S.primary }}><Icon name="book" size={16} /></span>{t("pack.stepByStep")}</h2>
                 <div className="space-y-3">
                   {studyGuide.map((step, i) => (
                     <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -2316,7 +2317,7 @@ function PackScreen({ id }: { id: string }) {
             {/* ── Key Concepts ───────────────────────────────────── */}
             {keyConcepts.length > 0 && (
               <section className="mb-10">
-                <h2 className="text-xl font-semibold mb-4"><span aria-hidden>🔑</span> {t("pack.concepts")}</h2>
+                <h2 className="text-xl font-semibold mb-4 flex items-center gap-2.5"><span className="inline-grid h-7 w-7 place-items-center rounded-lg align-[-0.45em]" style={{ background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--primary) 28%, transparent)", color: S.primary }}><Icon name="key" size={16} /></span>{t("pack.concepts")}</h2>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {keyConcepts.map((concept, i) => (
                     <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -2374,7 +2375,7 @@ function PackScreen({ id }: { id: string }) {
                         <button onClick={() => setRecallMode(true)}
                           className="rounded-full px-4 py-1.5 text-xs font-medium transition"
                           style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
-                          <span aria-hidden>✍️</span> {t("pack.recall")}
+                          <Icon name="pencil" size={16} /> {t("pack.recall")}
                         </button>
                         <button onClick={() => setStudyMode(true)}
                           className="rounded-full px-4 py-1.5 text-xs font-medium transition"
@@ -2424,7 +2425,7 @@ function PackScreen({ id }: { id: string }) {
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h2 id="pack-study-plan-title" className="text-xl font-semibold"><span aria-hidden>📋</span> {t("pack.studyPlan")}</h2>
+                    <h2 id="pack-study-plan-title" className="text-xl font-semibold flex items-center gap-2.5"><span className="inline-grid h-7 w-7 place-items-center rounded-lg align-[-0.45em]" style={{ background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--primary) 28%, transparent)", color: S.primary }}><Icon name="doc" size={16} /></span>{t("pack.studyPlan")}</h2>
                     <p className="text-sm mt-0.5" style={{ color: S.muted }}>
                       {t("pack.studyPlanBlurb")}
                     </p>
@@ -2433,7 +2434,7 @@ function PackScreen({ id }: { id: string }) {
                     <button onClick={() => { setSettingExamHere(true); setExamInputHere(examDate); }}
                       className="relative tap text-xs transition"
                       style={{ color: S.muted }}>
-                      <span aria-hidden>✏️</span> {t("pack.changeDate")}
+                      <Icon name="pencil" size={16} /> {t("pack.changeDate")}
                     </button>
                   )}
                 </div>
@@ -2443,7 +2444,7 @@ function PackScreen({ id }: { id: string }) {
                   <button onClick={() => setSettingExamHere(true)}
                     className="flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-medium transition"
                     style={{ border: `1px solid ${S.border}`, color: S.muted }}>
-                    <span aria-hidden>📅</span> {t("pack.setExamPrompt")}
+                    <Icon name="calendar" size={16} /> {t("pack.setExamPrompt")}
                   </button>
                 )}
 
@@ -2457,7 +2458,7 @@ function PackScreen({ id }: { id: string }) {
                       style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>{t("common.save")}</button>
                     <button onClick={() => setSettingExamHere(false)} aria-label={t("common.cancel")}
                       className="rounded-xl px-3 py-2 text-sm"
-                      style={{ border: `1px solid ${S.border}`, color: S.muted }}><span aria-hidden>✕</span></button>
+                      style={{ border: `1px solid ${S.border}`, color: S.muted }}><Icon name="x" size={16} weight={2} /></button>
                   </div>
                 )}
 

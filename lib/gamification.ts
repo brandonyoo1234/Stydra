@@ -1,13 +1,14 @@
+import type { IconName } from "@/components/Icon";
 // Shared level / XP logic used by dashboard, leaderboard and profile.
 
 export const LEVELS = [
-  { name: "Curious", min: 0, emoji: "🌱" },
-  { name: "Beginner", min: 100, emoji: "📗" },
-  { name: "Student", min: 300, emoji: "📘" },
-  { name: "Scholar", min: 600, emoji: "🎓" },
-  { name: "Expert", min: 1000, emoji: "🧠" },
-  { name: "Master", min: 1500, emoji: "👑" },
-] as const;
+  { name: "Curious", min: 0, icon: "seedling" },
+  { name: "Beginner", min: 100, icon: "book" },
+  { name: "Student", min: 300, icon: "cards" },
+  { name: "Scholar", min: 600, icon: "cap" },
+  { name: "Expert", min: 1000, icon: "brain" },
+  { name: "Master", min: 1500, icon: "crown" },
+] as const satisfies readonly { name: string; min: number; icon: IconName }[];
 
 export type Level = (typeof LEVELS)[number];
 

@@ -53,8 +53,15 @@ test("the full claim is printed only where it's known to be true", () => {
 
 test("the tick belongs to the claim and goes with it", () => {
   // ✓ is the sentence in punctuation. Over "today isn't on record yet" it is
-  // the screen contradicting itself in the same line.
-  assert.match(DASH, /\{goalMet && todayOnRecord !== false && <span aria-hidden>✓ <\/span>\}/);
+  // the screen contradicting itself in the same line. Two spellings of the
+  // same mark: the hidden glyph, or the drawn <Icon name="check"> — which is
+  // aria-hidden unless it is handed a `label`, so it must not be handed one.
+  const m =
+    /\{goalMet && todayOnRecord !== false && (?:<span aria-hidden>✓ <\/span>|<Icon name="check"([^\n>]*)\/>)\}/.exec(DASH);
+  assert.ok(m, "the tick no longer sits under the same guard as the claim");
+  if (m[1] !== undefined) {
+    assert.doesNotMatch(m[1], /\blabel=/, "a labelled tick speaks the claim twice");
+  }
 });
 
 test("a warning looks like one", () => {

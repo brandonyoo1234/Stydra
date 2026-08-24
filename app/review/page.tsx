@@ -15,6 +15,7 @@ import { useI18n } from "@/app/language-provider";
 
 import { buildReviewQueue, type QueueProgress } from "@/lib/review-queue";
 import { readStudyPacks } from "@/lib/study-packs";
+import { Icon } from "@/components/Icon";
 
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
@@ -156,7 +157,7 @@ export default function ReviewPage() {
       <div className="absolute inset-0 pointer-events-none"
         style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
       <div className="relative">
-        <div className="text-6xl mb-4" aria-hidden>🎉</div>
+        <Icon name="burst" size={56} weight={1.2} className="mx-auto mb-4" style={{ color: S.primary }} />
         <h1 className="text-2xl font-semibold tracking-tight">{t("review.allCaughtUp")}</h1>
         <p className="mt-2 text-sm" style={{ color: S.muted }}>
           {t("review.allCaughtUpSub")}
@@ -215,7 +216,7 @@ export default function ReviewPage() {
           userId={userId}
           cards={queue}
           title={t("review.dailyReview")}
-          completionEmoji="✅"
+          completionIcon="check"
           completionTitle={t("review.complete")}
           completionSubtitle={(s) => t("review.completeSub", { rated: s.rated, easy: s.easy })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}

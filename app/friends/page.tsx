@@ -19,6 +19,7 @@ import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { answerFor, type SearchAnswer } from "@/lib/search-answer";
 import { planUserSearch } from "@/lib/user-search";
+import { Icon } from "@/components/Icon";
 
 
 
@@ -427,7 +428,7 @@ export default function FriendsPage() {
     <div className="h-10 w-10 rounded-full flex items-center justify-center overflow-hidden text-lg shrink-0" aria-hidden
       style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
-      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : "🎓"}
+      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <Icon name="cap" size={18} />}
     </div>
   );
 

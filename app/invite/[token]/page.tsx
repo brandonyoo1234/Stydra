@@ -15,6 +15,7 @@ import { signInHref } from "@/lib/safe-path";
 import { loadFailure, loadFailureView, routeJoinFailure } from "@/lib/invite-join";
 import { type Standing } from "@/lib/invite-standing";
 import { packName } from "@/lib/pack-name";
+import { Icon } from "@/components/Icon";
 
 /**
  * What /api/invite/[token] answers with.
@@ -231,7 +232,7 @@ function InviteScreen({ token }: { token: string }) {
       <main id="main" tabIndex={-1} className="mx-auto max-w-lg px-6 pb-24 pt-8">
         {errorKey && failure ? (
           <div className="text-center mt-16">
-            <div className="text-5xl mb-5" aria-hidden>🔗</div>
+            <Icon name="link" size={46} weight={1.35} className="mb-5 mx-auto" style={{ color: S.primary }} />
             <h1 className="text-2xl font-semibold" style={{ color: S.text }}>
               {/* "Invalid invite" over "something went wrong" sends someone
                   back to whoever invited them to argue about a link that's
@@ -274,7 +275,7 @@ function InviteScreen({ token }: { token: string }) {
           </div>
         ) : invite ? (
           <div className="text-center mt-8">
-            <div className="text-5xl mb-5" aria-hidden>📚</div>
+            <Icon name="book" size={46} weight={1.35} className="mb-5 mx-auto" style={{ color: S.primary }} />
             <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>{t("invite.invitedToStudy")}</p>
             <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
               {packName(invite.title, t("upload.untitledPack"))}
@@ -289,7 +290,7 @@ function InviteScreen({ token }: { token: string }) {
               {["perkAccess", "perkProgress", "perkQuiz", "perkSync"].map((key) => (
                 // `key` not `t` — the i18n `t` is in scope here and must not be shadowed.
                 <div key={key} className="flex items-start gap-3 text-sm" style={{ color: S.accent }}>
-                  <span style={{ color: S.primary, marginTop: 1 }} aria-hidden>✓</span>
+                  <Icon name="check" size={16} weight={2.25} style={{ color: S.primary, marginTop: 1 }} />
                   {t(`invite.${key}`)}
                 </div>
               ))}

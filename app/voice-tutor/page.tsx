@@ -37,6 +37,7 @@ import { subjectMenu } from "@/lib/subject-menu";
 import { mayAnswerGenerally, tutorSubject } from "@/lib/tutor-subject";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 import PlanUnknown from "@/components/PlanUnknown";
+import { Icon } from "@/components/Icon";
 
 /**
  * A pack as the subject menu draws it: a name, and the id to read it by. The
@@ -127,9 +128,9 @@ function TutorOrb({ phase }: { phase: Phase }) {
         {/* Inner icon */}
         {/* The phase this glyph stands for is announced by the status text
             under the orb, which is a live region. This is the picture of it. */}
-        <span aria-hidden style={{ fontSize: 36, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.4))" }}>
-          {phase === "idle" ? "🎓" : phase === "listening" ? "👂" : phase === "thinking" ? "💭" : "🔊"}
-        </span>
+        <Icon size={36} weight={1.5}
+          style={{ filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.4))" }}
+          name={phase === "idle" ? "cap" : phase === "listening" ? "mic" : phase === "thinking" ? "chat" : "volume"} />
       </div>
     </div>
   );
@@ -1146,7 +1147,7 @@ Cover these, in order: ${topics.join(", ")}`;
       <main id="main" tabIndex={-1} className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
         <AuroraBackground />
         <div className="relative z-10 text-center space-y-4 px-6">
-          <div style={{ fontSize: 48 }} aria-hidden>🎓</div>
+          <Icon name="cap" size={48} weight={1.35} style={{ color: S.primary }} />
           <h1 className="text-2xl font-bold font-display" style={{ color: S.text }}>{t("voiceTutor.title")}</h1>
           <p style={{ color: S.muted }}>{t("voiceTutor.proFeature")}</p>
           <Link href="/settings" className="inline-block rounded-full px-6 py-2.5 text-sm font-semibold btn-glow">{t("voiceTutor.upgradePro")}</Link>
@@ -1245,7 +1246,7 @@ Cover these, in order: ${topics.join(", ")}`;
               backdropFilter: "blur(8px)",
             }}>
             <span className="flex items-center gap-1.5 min-w-0">
-              <span style={{ fontSize: 13 }} aria-hidden>{selectedPack ? "📚" : "💬"}</span>
+              <Icon name={selectedPack ? "book" : "chat"} size={14} />
               <span className="truncate" style={{ color: selectedPack ? S.text : S.muted }}>
                 {subjectLabel}
               </span>
@@ -1281,7 +1282,7 @@ Cover these, in order: ${topics.join(", ")}`;
                     background: selectedPackId === null ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
                     color: selectedPackId === null ? S.primary : S.text,
                   }}>
-                  <span aria-hidden>💬</span> {t("voiceTutor.generalNoPack")}
+                  <Icon name="chat" size={16} /> {t("voiceTutor.generalNoPack")}
                 </button>
                 {/* The rows a read actually handed over. Drawn under a failure
                     as well as under a clean list: a pack the student can see is
@@ -1299,7 +1300,7 @@ Cover these, in order: ${topics.join(", ")}`;
                       color: selectedPackId === p.id ? S.primary : S.text,
                       borderTop: `1px solid ${S.border}`,
                     }}>
-                    <span aria-hidden>📚</span>
+                    <Icon name="book" size={16} />
                     <span className="truncate">{p.title}</span>
                   </button>
                 ))}
