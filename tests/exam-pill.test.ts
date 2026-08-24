@@ -33,6 +33,7 @@ import { src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { LOCALES } from "../lib/i18n/config";
 import { examUrgency, getDaysUntilExam } from "../lib/spaced-repetition";
+import { ICON_NAMES } from "../components/Icon";
 
 const PILL = "components/ExamPill.tsx";
 
@@ -139,7 +140,15 @@ test("a date that has gone by is not congratulated", () => {
   // the dingbats and the misc symbols together. `️?` because ⚠️ is a warning
   // sign plus a variation selector and the property is only its first half.
   const glyphs = [...pill.matchAll(/\p{Extended_Pictographic}️?|[\u2190-\u2BFF]/gu)].map((m) => m[0]);
-  assert.deepEqual([...new Set(glyphs)].sort(), ["⚠️", "📅"].sort());
+  // The vocabulary is drawn now — <Icon name="…"> instead of the emoji — so the
+  // marks to account for are every name an Icon on the pill can take, literal
+  // or picked by a ternary, plus any glyph that sneaks back in as text.
+  const names = [...pill.matchAll(/<Icon\b[^\n>]*name=("[a-zA-Z]+"|\{[^\n}]*\})/g)]
+    .flatMap((m) => [...m[1].matchAll(/"([a-zA-Z]+)"/g)].map((x) => x[1]))
+    // A ternary's comparison operands are strings too; only the ones the set
+    // answers to are marks the pill can draw.
+    .filter((n) => (ICON_NAMES as string[]).includes(n));
+  assert.deepEqual([...new Set([...glyphs, ...names])].sort(), ["calendar", "warn"]);
 });
 
 test("the three states say three different things, in all nine languages", async () => {

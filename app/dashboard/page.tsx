@@ -759,8 +759,7 @@ export default function Dashboard() {
                 </p>
                 <div className="mt-1.5 flex items-center gap-2">
                   <Icon name="flame" size={32} weight={1.6} className="sm:h-9 sm:w-9"
-                    style={{ color: streak !== null && streak > 0 ? S.primary : S.muted,
-                             opacity: streak !== null && streak > 0 ? 1 : 0.55 }} />
+                    style={{ color: streak !== null && streak > 0 ? S.primary : S.muted }} />
                   <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
                     {/* A dash, not a zero. This is the largest number on the
                         screen, and rendering an unknown streak as `0 days` next

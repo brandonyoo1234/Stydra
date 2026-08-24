@@ -399,7 +399,7 @@ function StudyMode({
  * ≈" sitting directly above a sentence explaining that nobody had read the
  * answer, on every timeout and every 500.
  */
-const UNGRADED = { color: S.muted, label: null, icon: "info" as const, tint: S.surface, border: S.border };
+const UNGRADED = { color: S.muted, label: null, icon: null, tint: S.surface, border: S.border };
 
 function RecallMode({
   flashcards: initialFlashcards,
