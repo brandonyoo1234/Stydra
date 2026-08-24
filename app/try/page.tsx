@@ -59,7 +59,6 @@ import {
   demoCharsToGo,
   demoTooShort,
   noticeSurvivingEdit,
-  PER_IP_PER_DAY,
   type DemoNotice,
 } from "@/lib/demo-limits";
 import { scrollBehavior } from "@/lib/reduced-motion";
@@ -628,7 +627,7 @@ export default function TryPage() {
                   the 429 that turns a fourth request away are the same claim,
                   and the sentence used to write "3" into all ten dictionaries
                   while the refusal took `{limit}` from the constant. */}
-              {t("growth.try.noAccount", { limit: PER_IP_PER_DAY })}
+              {t("growth.try.noAccount")}
             </p>
           </div>
         </div>

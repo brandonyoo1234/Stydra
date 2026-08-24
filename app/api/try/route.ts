@@ -5,8 +5,9 @@
  * signed-in user, so it is deliberately the most constrained one:
  *   - Haiku (not Sonnet) — the paid product still generates better packs.
  *   - Title + 6 flashcards only, small max_tokens, input truncated.
- *   - Per-IP daily cap AND a global daily ceiling, so a script can't drain the
- *     API budget. Requires db/anon-try.sql.
+ *   - ONE demo per IP ever, AND a global daily ceiling, so a script can't
+ *     drain the API budget. Requires db/anon-try.sql. After signup the demo
+ *     pack counts toward the free plan's quota — see claimAnonPack.
  *   - It FAILS CLOSED. Every other route in this app fails open so a limiter
  *     hiccup never blocks a paying customer; here the opposite is correct —
  *     an unmetered public AI endpoint is a billing incident waiting to happen.
@@ -15,19 +16,13 @@
  * counts — otherwise the cap is trivially bypassed by hanging up early. But it
  * is refunded on the paths where we know for certain nothing was spent: a
  * rejected body, a missing key, an upstream that refused the request. Those
- * cost Anthropic nothing, so charging a visitor's 1-of-3 for them only ever
+ * cost Anthropic nothing, so charging a visitor's one demo for them only ever
  * burns a real person's demo. There's no exploit in it either — to move the
  * counter back you have to make requests that cost us nothing to begin with.
  */
 import { anthropicFetch, AI_DEADLINE_MS, AI_MODEL } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
-import {
-  claimDemo,
-  clientIp,
-  hashIp,
-  refundDemo,
-  PER_IP_PER_DAY,
-} from "@/lib/anon-quota";
+import { claimDemo, clientIp, hashIp, refundDemo } from "@/lib/anon-quota";
 import { TRY_MAX_CHARS, demoTooShort } from "@/lib/demo-limits";
 import { relayTextDeltas } from "@/lib/sse-relay";
 
@@ -70,13 +65,12 @@ function refuse(claim: Exclude<Awaited<ReturnType<typeof claimDemo>>, { status: 
     );
   }
   if (claim.status === "ip_limit") {
+    // No `vars`: the cap is exactly one and the sentence is built on the
+    // singular, in all ten languages. See ANON_PACKS_PER_IP.
     return Response.json(
       {
-        error: `You've used all ${PER_IP_PER_DAY} free demo packs for today. Create a free account to build more — no card needed.`,
-        code: "demo_day_ip",
-        // The number is in the English sentence above and has to survive
-        // translation, so it travels separately for the other eight locales.
-        vars: { limit: PER_IP_PER_DAY },
+        error: "You've already used your free demo pack. Create a free account to keep building — it's still free, no card needed.",
+        code: "demo_ip_used",
       },
       { status: 429 },
     );

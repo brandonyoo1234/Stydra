@@ -52,8 +52,12 @@ export const OTHERWISE_SCOPED: Readonly<Record<string, string>> = {
  */
 export const KEPT_TABLES: Readonly<Record<string, string>> = {
   // Its rows belong to a visitor with no account, which is the whole point of
-  // the free demo — there is no user id in them to delete by.
-  anon_try_usage: "belongs to a visitor with no account",
+  // the free demo. `claimed_by` is deliberately not a foreign key and is
+  // deliberately not cleared here either: freed, the row would be claimed by —
+  // and charged to — the next signup from the same NAT, and deleted, the IP
+  // would get a fresh demo for the price of a delete. A uuid whose account no
+  // longer exists identifies nobody. See db/anon-try.sql.
+  anon_try_usage: "belongs to a visitor with no account; a claim outlives the account it fed",
   // Deliberate, and documented in db/feedback.sql: the row's `user_id` is set
   // to null rather than deleted, so a bug report survives the account that
   // sent it without naming who sent it. `user_id` is not the only column that

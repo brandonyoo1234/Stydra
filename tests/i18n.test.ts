@@ -417,10 +417,11 @@ const SENT_VARS: Record<string, string[]> = {
   answer_truncated: [],
   ai_timeout: [],
   server_error: [],
-  // /api/try — the public demo. Only the per-visitor cap names a number.
+  // /api/try — the public demo. No numbers: the per-visitor cap is exactly
+  // one and every language says so in words, singular.
   demo_empty: [],
   demo_too_short: [],
-  demo_day_ip: ["limit"],
+  demo_ip_used: [],
   demo_day_global: [],
   demo_unavailable: [],
 };

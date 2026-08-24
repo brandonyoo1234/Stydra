@@ -7,6 +7,7 @@ import {
 } from "@/lib/rate-limit";
 import { cardTarget } from "@/lib/plan";
 import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
+import { claimAnonPack, clientIp, hashIp } from "@/lib/anon-quota";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
   aiUpstreamFailure,
@@ -136,6 +137,13 @@ export async function POST(request: Request) {
   // above it, and how many cards the pack is built with are all plan policy,
   // and this is the only profiles read.
   const plan = await callerPlan(request, user.id);
+
+  // The one anonymous /try pack follows its visitor into their account: the
+  // first generation after signup folds it into api_usage, so the free plan's
+  // monthly packs include the demo they already made rather than stacking on
+  // top of it. Before the quota check, so the check counts it. Best effort —
+  // it fails open inside and must never block a generation.
+  await claimAnonPack(user.id, hashIp(clientIp(request)));
 
   // Plan quota (free 3, Pro and Max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.

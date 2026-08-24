@@ -14,10 +14,11 @@ import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import {
   claimDemo,
+  claimAnonPack,
   refundDemo,
   clientIp,
   hashIp,
-  PER_IP_PER_DAY,
+  ANON_PACKS_PER_IP,
   GLOBAL_PER_DAY,
 } from "../lib/anon-quota";
 
@@ -51,6 +52,8 @@ function fakeDb(o: Opts = {}) {
     table: undefined as string | undefined,
     inserted: [] as unknown[],
     deletedIds: [] as unknown[],
+    ipCountWindowed: undefined as boolean | undefined,
+    globalCountWindowed: undefined as boolean | undefined,
   };
 
   const client = {
@@ -60,16 +63,22 @@ function fakeDb(o: Opts = {}) {
         select() {
           // Only the per-IP count filters on ip_hash; the global one doesn't.
           let scopedToIp = false;
+          let windowed = false;
           const chain = {
             eq(col: string) {
               if (col === "ip_hash") scopedToIp = true;
               return chain;
             },
-            gte: () => chain,
+            gte(col: string) {
+              if (col === "created_at") windowed = true;
+              return chain;
+            },
             then: (res: (v: { count: number | null; error: PostgrestError | null }) => unknown) => {
               // `??` would fold an explicit null back into 0 and quietly undo
               // whatever the caller asked for.
               const asked = scopedToIp ? o.ipCount : o.globalCount;
+              if (scopedToIp) seen.ipCountWindowed = windowed;
+              else seen.globalCountWindowed = windowed;
               return Promise.resolve(
                 o.countError
                   ? { count: null, error: o.countError }
@@ -111,21 +120,32 @@ test("a visitor under both caps gets an attempt, logged against their hash", asy
 test("the attempt is logged before the model runs, so hanging up still counts", async () => {
   // claimDemo returning ok IS the log. If the insert ever moved after
   // generation, the cap would be bypassed by aborting the request early.
-  const { client, seen } = fakeDb({ ipCount: 1, globalCount: 5 });
+  const { client, seen } = fakeDb({ ipCount: 0, globalCount: 5 });
   await claimDemo("hash-abc", client);
   assert.equal(seen.inserted.length, 1);
 });
 
 // ── the caps ──────────────────────────────────────────────────────────────
 test("one demo below the per-IP cap still passes", async () => {
-  const { client } = fakeDb({ ipCount: PER_IP_PER_DAY - 1, globalCount: 0 });
+  const { client } = fakeDb({ ipCount: ANON_PACKS_PER_IP - 1, globalCount: 0 });
   assert.equal((await claimDemo("hash-abc", client)).status, "ok");
 });
 
 test("at the per-IP cap it refuses, and spends nothing", async () => {
-  const { client, seen } = fakeDb({ ipCount: PER_IP_PER_DAY, globalCount: 0 });
+  const { client, seen } = fakeDb({ ipCount: ANON_PACKS_PER_IP, globalCount: 0 });
   assert.deepEqual(await claimDemo("hash-abc", client), { status: "ip_limit" });
   assert.deepEqual(seen.inserted, [], "a refused visitor must not be logged");
+});
+
+test("the per-IP cap is lifetime; only the global one rolls over", async () => {
+  // One demo per visitor, EVER. A date filter on the ip_hash count would
+  // re-open the demo every midnight and turn "more requires signup" into a
+  // sentence with a 24-hour hole in it. The global daily ceiling, meanwhile,
+  // must stay windowed or the demo dies for good the day row 200 lands.
+  const { client, seen } = fakeDb({ ipCount: 0, globalCount: 0 });
+  await claimDemo("hash-abc", client);
+  assert.equal(seen.ipCountWindowed, false, "the per-IP count must not be limited to a window");
+  assert.equal(seen.globalCountWindowed, true, "the global count must stay a daily window");
 });
 
 test("at the global cap it refuses even for an IP that has used nothing", async () => {
@@ -137,14 +157,14 @@ test("at the global cap it refuses even for an IP that has used nothing", async 
 test("over the cap counts as at it — the check is >=, not ===", async () => {
   // A row inserted by a race would otherwise slip past an equality check and
   // leave the endpoint uncapped from then on.
-  const { client } = fakeDb({ ipCount: PER_IP_PER_DAY + 9, globalCount: 0 });
+  const { client } = fakeDb({ ipCount: ANON_PACKS_PER_IP + 9, globalCount: 0 });
   assert.deepEqual(await claimDemo("hash-abc", client), { status: "ip_limit" });
 });
 
 test("when both caps are blown, the global one is the answer", async () => {
   // Whose IP it is stops mattering once the day's budget is gone, and "come
   // back tomorrow" is the more useful sentence than "you personally are done".
-  const { client } = fakeDb({ ipCount: PER_IP_PER_DAY, globalCount: GLOBAL_PER_DAY });
+  const { client } = fakeDb({ ipCount: ANON_PACKS_PER_IP, globalCount: GLOBAL_PER_DAY });
   assert.deepEqual(await claimDemo("hash-abc", client), { status: "global_limit" });
 });
 
@@ -174,7 +194,7 @@ test("a failed count refuses rather than spending", async () => {
  * must still be served, because a guard that refuses everyone closes the funnel
  * just as thoroughly as one that refuses no one. Both counts, separately, since
  * a fix aimed only at the one it was reported against leaves the other cap
- * spending: one is the day's entire budget, the other is every visitor's three.
+ * spending: one is the day's entire budget, the other is every visitor's one.
  */
 const COUNT_ANSWERS = [
   ["a number", 0],
@@ -261,7 +281,7 @@ test("a refund that fails is swallowed — the visitor still gets their error", 
 // ── who the visitor is ────────────────────────────────────────────────────
 test("the first hop of x-forwarded-for is the client", async () => {
   // Vercel appends proxies to the right; taking the last would bucket the whole
-  // internet behind one edge node and cap everyone at three demos a day.
+  // internet behind one edge node and cap everyone at its one shared demo.
   const req = new Request("https://x/", {
     headers: { "x-forwarded-for": "203.0.113.5, 70.41.3.18, 150.172.238.178" },
   });
@@ -279,4 +299,159 @@ test("the stored hash is stable, per-IP, and not the IP", () => {
   assert.notEqual(a, hashIp("203.0.113.6"));
   assert.ok(!a.includes("203.0.113.5"), "the table must never hold a readable IP");
   assert.match(a, /^[0-9a-f]{64}$/);
+});
+
+// ── folding the demo into the account it became ───────────────────────────
+/**
+ * claimAnonPack is the other temperament: everyone here has an account, so it
+ * fails OPEN — bookkeeping must never block a generation. What's pinned instead
+ * is the exactly-once shape: the `claimed_by is null` filter is the whole race,
+ * and the api_usage charge only follows a claim that stuck.
+ */
+type ClaimOpts = {
+  mine?: { id: unknown }[];
+  mineError?: PostgrestError;
+  unclaimed?: { id: unknown }[];
+  findError?: PostgrestError;
+  claimed?: { id: unknown }[];
+  claimError?: PostgrestError;
+  chargeError?: PostgrestError;
+};
+
+function fakeClaimDb(o: ClaimOpts = {}) {
+  const seen = {
+    updates: [] as { row: unknown; filters: [string, unknown][] }[],
+    charges: [] as unknown[],
+    lookedForUnclaimed: false,
+  };
+
+  const client = {
+    from(table: string) {
+      if (table === "api_usage") {
+        return {
+          insert(row: unknown) {
+            seen.charges.push(row);
+            return Promise.resolve({ error: o.chargeError ?? null });
+          },
+        };
+      }
+      return {
+        select() {
+          // The two reads are told apart by what they filter on: "have I
+          // already folded this user" filters on claimed_by, "is there a row
+          // to claim" on ip_hash.
+          let asked: "mine" | "unclaimed" = "mine";
+          const chain = {
+            eq(col: string) {
+              if (col === "ip_hash") asked = "unclaimed";
+              return chain;
+            },
+            is: () => chain,
+            order: () => chain,
+            limit: () => chain,
+            then: (res: (v: { data: unknown; error: PostgrestError | null }) => unknown) => {
+              if (asked === "unclaimed") seen.lookedForUnclaimed = true;
+              const answer =
+                asked === "mine"
+                  ? { data: o.mine ?? [], error: o.mineError ?? null }
+                  : { data: o.unclaimed ?? [], error: o.findError ?? null };
+              return Promise.resolve(answer.error ? { data: null, error: answer.error } : answer).then(res);
+            },
+          };
+          return chain;
+        },
+        update(row: unknown) {
+          const filters: [string, unknown][] = [];
+          seen.updates.push({ row, filters });
+          const chain = {
+            eq(col: string, val: unknown) {
+              filters.push([col, val]);
+              return chain;
+            },
+            is(col: string, val: unknown) {
+              filters.push([col, val]);
+              return chain;
+            },
+            select: () =>
+              Promise.resolve(
+                o.claimError
+                  ? { data: null, error: o.claimError }
+                  : { data: o.claimed ?? [], error: null },
+              ),
+          };
+          return chain;
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+
+  return { client, seen };
+}
+
+test("a fresh signup claims the row and is charged one generate", async () => {
+  const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimed: [{ id: 7 }] });
+  await claimAnonPack("user-1", "hash-abc", client);
+
+  assert.equal(seen.updates.length, 1);
+  assert.deepEqual(seen.updates[0].row, { claimed_by: "user-1" });
+  assert.deepEqual(
+    seen.updates[0].filters,
+    [["id", 7], ["claimed_by", null]],
+    "the update must only match the still-unclaimed row — that filter IS the race",
+  );
+  assert.deepEqual(seen.charges, [{ user_id: "user-1", route: "generate" }]);
+});
+
+test("a user who already claimed is charged nothing more", async () => {
+  // This is the path every generation after the first takes; it must stop at
+  // one indexed read, or signing up would cost a pack per pack.
+  const { client, seen } = fakeClaimDb({ mine: [{ id: 7 }], unclaimed: [{ id: 7 }] });
+  await claimAnonPack("user-1", "hash-abc", client);
+
+  assert.equal(seen.lookedForUnclaimed, false);
+  assert.deepEqual(seen.updates, []);
+  assert.deepEqual(seen.charges, []);
+});
+
+test("no anon row behind this IP means nothing to fold, and no charge", async () => {
+  // The hotel-wifi case: tried on one network, signed up on another. The demo
+  // goes uncounted, which is the direction we lose in.
+  const { client, seen } = fakeClaimDb({ unclaimed: [] });
+  await claimAnonPack("user-1", "hash-abc", client);
+  assert.deepEqual(seen.updates, []);
+  assert.deepEqual(seen.charges, []);
+});
+
+test("losing the race charges nothing — the winner's account carries the demo", async () => {
+  // Two signups behind one NAT reach for the same row; the second's update
+  // matches nothing because claimed_by is no longer null. Charging the loser
+  // anyway would bill two students for one demo.
+  const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimed: [] });
+  await claimAnonPack("user-1", "hash-abc", client);
+  assert.equal(seen.updates.length, 1, "the losing update itself is fine to attempt");
+  assert.deepEqual(seen.charges, []);
+});
+
+test("every failure is swallowed — an account holder is never blocked by bookkeeping", async () => {
+  for (const broken of [
+    { mineError: ERR },
+    { findError: ERR },
+    { unclaimed: [{ id: 7 }], claimError: ERR },
+    { unclaimed: [{ id: 7 }], claimed: [{ id: 7 }], chargeError: ERR },
+  ] satisfies ClaimOpts[]) {
+    const { client } = fakeClaimDb(broken);
+    await quiet(() => claimAnonPack("user-1", "hash-abc", client));
+  }
+});
+
+test("a failed claim never reaches the charge — claim first, charge second", async () => {
+  // The ordering is the fairness property: a charge that lands without a claim
+  // bills a student for a pack somebody else made.
+  const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimError: ERR });
+  await quiet(() => claimAnonPack("user-1", "hash-abc", client));
+  assert.deepEqual(seen.charges, []);
+});
+
+test("folding without credentials is a no-op", async () => {
+  await claimAnonPack("user-1", "hash-abc", null);
 });

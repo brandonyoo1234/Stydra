@@ -304,6 +304,22 @@ export async function meterRequest(
 }
 
 /**
+ * One usage row with no request behind it — how `claimAnonPack` in
+ * lib/anon-quota.ts charges a folded demo pack to the account that claimed it.
+ * Lives here rather than there so this file and lib/usage-month.ts stay the
+ * only ones that touch `api_usage` (tests/usage-month.test.ts holds that line).
+ * The caller decides what a failure means; this just says whether the row landed.
+ */
+export async function chargeUsage(
+  client: SupabaseClient,
+  userId: string,
+  route: RouteName,
+): Promise<{ error: { message: string } | null }> {
+  const { error } = await client.from("api_usage").insert({ user_id: userId, route });
+  return { error };
+}
+
+/**
  * `knownPlan` is the plan when the route has already read it — same contract as
  * `enforcePlanQuota`: `undefined` means nobody has looked, `null` means somebody
  * looked and the read failed, and looking again won't help.

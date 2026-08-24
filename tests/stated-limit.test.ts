@@ -171,8 +171,15 @@ function topFields(literal: string): Map<string, string> {
   return out;
 }
 
-/** One sentence, one hole, one constant behind it. */
-type Spoken = { file: string; key: string; hole: string; constant: string; value: number };
+/** One sentence, one hole, one constant behind it — and which dialect said it. */
+type Spoken = {
+  file: string;
+  key: string;
+  hole: string;
+  constant: string;
+  value: number;
+  dialect: "t" | "vars";
+};
 
 /**
  * Every sentence the app hands a named constant to, in both dialects.
@@ -184,10 +191,10 @@ type Spoken = { file: string; key: string; hole: string; constant: string; value
  */
 function spokenConstants(): Spoken[] {
   const out: Spoken[] = [];
-  const take = (file: string, key: string, vars: string) => {
+  const take = (file: string, key: string, vars: string, dialect: "t" | "vars") => {
     for (const [hole, expr] of topFields(vars)) {
       const value = CONSTANTS.get(expr);
-      if (value !== undefined) out.push({ file, key, hole, constant: expr, value });
+      if (value !== undefined) out.push({ file, key, hole, constant: expr, value, dialect });
     }
   };
 
@@ -199,7 +206,7 @@ function spokenConstants(): Spoken[] {
     for (const m of code.matchAll(
       /(?:(?<![\w$.])t|tRef\.current)\(\s*"([\w.]+)"\s*,\s*(?=\{)/g,
     )) {
-      take(file, m[1], block(code, m.index + m[0].length));
+      take(file, m[1], block(code, m.index + m[0].length), "t");
     }
 
     // Chosen here, printed elsewhere: a `{ key, vars }` put away in state, and
@@ -217,7 +224,7 @@ function spokenConstants(): Spoken[] {
         keyExpr && /^"[\w.]+"$/.test(keyExpr) ? keyExpr.slice(1, -1)
           : codeExpr && /^"\w+"$/.test(codeExpr) ? CODES.get(codeExpr.slice(1, -1))
             : undefined;
-      if (key) take(file, key, vars);
+      if (key) take(file, key, vars, "vars");
     }
   }
   return out;
@@ -369,11 +376,16 @@ test("the scans still see the app, and can still see a frozen number", () => {
   assert.equal(CONSTANTS.get("TRY_MIN_CHARS"), TRY_MIN_CHARS, "TRY_MIN_CHARS misread out of the source");
   assert.equal(CONSTANTS.get("TRY_MAX_CHARS"), TRY_MAX_CHARS, "TRY_MAX_CHARS misread out of the source");
 
-  assert.ok(SPOKEN.length >= 4, `only ${SPOKEN.length} sentences are handed a constant`);
+  // Three, since the demo cap stopped being interpolated: the copy says "one
+  // free demo pack" in words, in ten grammars, so no sentence is handed
+  // ANON_PACKS_PER_IP any more — by design, see lib/anon-quota.ts.
+  assert.ok(SPOKEN.length >= 3, `only ${SPOKEN.length} sentences are handed a constant`);
   // Both dialects, because they break separately: renaming `t` kills one and
-  // leaves the routes' `{ code, vars }` reading fine, and vice versa.
-  assert.ok(SPOKEN.some((s) => s.file.startsWith("app/api/")), "no route's vars are read");
-  assert.ok(SPOKEN.some((s) => !s.file.startsWith("app/api/")), "no screen's t() call is read");
+  // leaves the `{ code, vars }` literals reading fine, and vice versa. Asked by
+  // dialect rather than by directory — which dialect a file speaks is the thing
+  // that has to stay readable, wherever the file lives.
+  assert.ok(SPOKEN.some((s) => s.dialect === "vars"), "no { code, vars } literal is read");
+  assert.ok(SPOKEN.some((s) => s.dialect === "t"), "no screen's t() call is read");
 
   // Ten dictionaries, each with a screen's worth of copy in it. An import that
   // resolved to an empty object would make every rule below vacuous.

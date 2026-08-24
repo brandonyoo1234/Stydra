@@ -1,8 +1,8 @@
 import { createHash } from "crypto";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
-import { PER_IP_PER_DAY } from "@/lib/demo-limits";
 import { countedRows } from "@/lib/supabase-errors";
+import { chargeUsage } from "@/lib/rate-limit";
 
 /**
  * The spending cap on the free demo — the only place in this app that calls a
@@ -22,20 +22,22 @@ import { countedRows } from "@/lib/supabase-errors";
  */
 
 /**
- * The per-visitor cap is defined in lib/demo-limits.ts and re-exported here, so
- * every caller that already reads it from this module keeps working.
+ * One demo pack per visitor, ever — not per day.
  *
- * It moved because it is the one cap the page says out loud — "no account
- * needed, N free demos a day", under the button — so /try has to be able to
- * read it, and /try is a client component. This module cannot be imported from
- * one: it reaches the service-role Supabase client. Copying the number into a
- * client-safe file would be two rules again, which is the whole thing
- * lib/demo-limits.ts exists to stop.
+ * It used to be three a rolling day, which quietly made the demo an unlimited
+ * free tier: nothing stopped a visitor generating three packs every day forever
+ * and never signing up. One is a product decision the copy leans on — every
+ * dictionary says "one free demo pack" in words, singular, so this is not a
+ * knob to turn without rewriting ten languages of grammar. That is also why no
+ * sentence interpolates it any more, and why it lives here rather than in
+ * lib/demo-limits.ts: no client component needs the number, only the enforcer
+ * does. `claimAnonPack` below also leans on it being one — a visitor has at
+ * most one row to carry into their account.
  *
- * The global ceiling stays here. Nothing tells a visitor what it is — "the free
- * demo has hit today's limit" names no number — so no screen depends on it.
+ * The global ceiling is still daily. Nothing tells a visitor what it is — "the
+ * free demo has hit today's limit" names no number — so no screen depends on it.
  */
-export { PER_IP_PER_DAY };
+export const ANON_PACKS_PER_IP = 1;
 export const GLOBAL_PER_DAY = 200;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -85,13 +87,17 @@ export async function claimDemo(
   const dayAgo = new Date(Date.now() - DAY_MS).toISOString();
 
   try {
+    // The per-IP count is deliberately NOT windowed: one demo per visitor,
+    // ever. A rolling day here would re-open the demo every midnight, and
+    // "more requires signup" would be a sentence with a 24-hour hole in it.
+    // A claimed row (see claimAnonPack) still counts — carrying the demo into
+    // an account is not the IP getting a fresh one.
     const [{ count: ipCount, error: ipErr }, { count: globalCount, error: globalErr }] =
       await Promise.all([
         supabase
           .from("anon_try_usage")
           .select("id", { count: "exact", head: true })
-          .eq("ip_hash", ipHash)
-          .gte("created_at", dayAgo),
+          .eq("ip_hash", ipHash),
         supabase
           .from("anon_try_usage")
           .select("id", { count: "exact", head: true })
@@ -101,7 +107,7 @@ export async function claimDemo(
     if (ipErr || globalErr) throw ipErr ?? globalErr;
 
     // A count nobody could read is not a count of zero. Read as zero, the caps
-    // below became "0 >= 200" and "0 >= 3" — false, and false — so every
+    // below became "0 >= 200" and "0 >= 1" — false, and false — so every
     // visitor passed, on the one endpoint in this app that spends money with no
     // account behind it, for as long as the header stayed unreadable. That is
     // the fail-open this file exists not to be.
@@ -122,7 +128,7 @@ export async function claimDemo(
     // Global first: when the whole day's budget is gone it doesn't matter whose
     // IP this is, and the message that says so is the more useful one.
     if (globalCount >= GLOBAL_PER_DAY) return { status: "global_limit" };
-    if (ipCount >= PER_IP_PER_DAY) return { status: "ip_limit" };
+    if (ipCount >= ANON_PACKS_PER_IP) return { status: "ip_limit" };
 
     // This row is the only thing that moves either counter, and supabase-js
     // returns { error } rather than throwing — an unchecked insert that failed
@@ -162,4 +168,79 @@ export async function refundDemo(
   // their error message, just with one demo fewer. Worth knowing about, though:
   // silently, it would look like the cap counting attempts nobody made.
   if (error) console.error("[try] couldn't refund attempt", attemptId, error);
+}
+
+/**
+ * Fold a visitor's one anonymous demo pack into the account they went on to
+ * make, so the free plan's monthly quota includes it.
+ *
+ * Without this, "try one free, then sign up" is quietly "try one free, then
+ * sign up for three more" — the demo becomes a fourth free pack instead of a
+ * preview of the first. The link is the IP: the anon table deliberately holds
+ * nothing else a signup could be matched on. The generate route calls this
+ * before its quota check, so the first pack after signup is when the demo
+ * starts counting.
+ *
+ * How it settles, in order, each step a reason to stop quietly:
+ *   1. A row already claimed by this user means the folding has happened —
+ *      this is the every-request path, one indexed read.
+ *   2. Otherwise the oldest unclaimed row for this IP is claimed, with the
+ *      `claimed_by is null` filter doing the racing: two accounts signing up
+ *      behind one NAT can both reach for the same row, and the second's update
+ *      matches nothing. Matching nothing is losing, not an error.
+ *   3. Only a claim that stuck writes the `api_usage` row — a "generate" like
+ *      any other, which is what every quota and meter in the app reads. Claim
+ *      first, charge second: if the charge fails the demo goes uncounted and
+ *      the margin is ours to lose, where the other order can charge a student
+ *      for a pack somebody else made.
+ *
+ * Fails OPEN top to bottom, unlike claimDemo above: everyone here has an
+ * account, and bookkeeping must never block a generation. Same IP caveat as
+ * any IP link — a visitor who tried on hotel wifi and signed up at home is
+ * never matched, and their demo goes uncounted. That direction is fine.
+ */
+export async function claimAnonPack(
+  userId: string,
+  ipHash: string,
+  db?: SupabaseClient | null,
+): Promise<void> {
+  const supabase = db === undefined ? adminClient("try-claim") : db;
+  if (!supabase) return;
+
+  try {
+    const { data: mine, error: mineErr } = await supabase
+      .from("anon_try_usage")
+      .select("id")
+      .eq("claimed_by", userId)
+      .limit(1);
+    if (mineErr) throw mineErr;
+    if (mine && mine.length > 0) return;
+
+    const { data: unclaimed, error: findErr } = await supabase
+      .from("anon_try_usage")
+      .select("id")
+      .eq("ip_hash", ipHash)
+      .is("claimed_by", null)
+      .order("created_at", { ascending: true })
+      .limit(1);
+    if (findErr) throw findErr;
+    const id = unclaimed?.[0]?.id;
+    if (id === undefined || id === null) return;
+
+    const { data: claimed, error: claimErr } = await supabase
+      .from("anon_try_usage")
+      .update({ claimed_by: userId })
+      .eq("id", id)
+      .is("claimed_by", null)
+      .select("id");
+    if (claimErr) throw claimErr;
+    if (!claimed || claimed.length === 0) return;
+
+    const { error: chargeErr } = await chargeUsage(supabase, userId, "generate");
+    if (chargeErr) throw chargeErr;
+  } catch (error) {
+    // Open, and out loud: a claim that silently stopped working is the demo
+    // silently becoming a free extra pack again.
+    console.error("[try] couldn't fold the anon demo into", userId, error);
+  }
 }

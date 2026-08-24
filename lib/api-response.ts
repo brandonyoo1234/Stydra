@@ -176,7 +176,7 @@ const CODE_KEYS: Record<string, string> = {
   // the page already had for the same sentence.
   demo_empty: "growth.try.errEmpty",
   demo_too_short: "growth.try.tooShort",
-  demo_day_ip: "growth.try.errDayIp",
+  demo_ip_used: "growth.try.errIpUsed",
   demo_day_global: "growth.try.errDayGlobal",
   demo_unavailable: "growth.try.errUnavailable",
 };

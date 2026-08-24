@@ -55,9 +55,13 @@ leaderboard (wt-knowledge read them end to end and found them clean).
   Lemon Squeezy no longer grants is a lie at the checkout.
 - ~100 users, zero paying. The next arc of work is conversion and revenue,
   not more defect sweeps.
-- Anonymous try (`app/api/try/route.ts`, `db/anon-try.sql`) must allow ONE
-  free pack generation without an account; more requires signup, and the
-  anonymous one counts toward the free plan's quota after signup.
+- Anonymous try (`app/api/try/route.ts`, `db/anon-try.sql`) allows ONE free
+  pack generation without an account, ever — DONE 2026-08-24. `claimDemo`'s
+  per-IP count is lifetime; `claimAnonPack` in `lib/anon-quota.ts` folds the
+  demo into the account (called from the generate route before its quota
+  check, race-safe via the `claimed_by is null` update filter, one
+  `api_usage` "generate" row as the charge). `db/anon-try.sql` gained the
+  `claimed_by uuid` column — re-run it in Supabase before this works in prod.
 - Notes input: a student pasting ~20k characters reports failure. The server
   cap is 80k (`lib/notes-limits.ts`), so the bug is elsewhere — client
   validation, request-size cap in `lib/input-limits.ts`, or the notes page.

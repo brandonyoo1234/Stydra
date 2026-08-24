@@ -1,6 +1,5 @@
 /**
- * How much material the free demo needs, how much of it it will read, and how
- * many demos a day one visitor gets.
+ * How much material the free demo needs and how much of it it will read.
  *
  * Both length numbers used to live twice. `80` was written into app/api/try/route.ts
  * and again into app/try/page.tsx, and `6000` was a private const in the route
@@ -68,24 +67,6 @@ export function demoCharsToGo(notes: string): number {
 export const TRY_MAX_CHARS = 6000;
 
 /**
- * How many demo packs one IP gets in a rolling day.
- *
- * Enforced in lib/anon-quota.ts, which re-exports this so every server caller
- * keeps reading it from there. It lives here because it is the one cap the
- * product *invites* somebody with rather than only refusing them with: the line
- * under the button on /try says how many free demos a day there are, and /try
- * is a client component that cannot import the enforcer — that module reaches
- * the service-role Supabase client.
- *
- * The invitation and the refusal are the same number by construction now. They
- * were not: the sentence under the button wrote "3" into all ten dictionaries
- * while the refusal took `{limit}` from this constant, so moving the cap would
- * have left ten languages promising three demos to a visitor the fourth request
- * turns away — and the first person to find out would have been a student.
- */
-export const PER_IP_PER_DAY = 3;
-
-/**
  * What to tell someone about what they have pasted, or null when there is
  * nothing to say.
  *
@@ -118,7 +99,7 @@ export function demoNotesHint(notes: string): DemoNotesHint {
  * `aboutNotes` is true for a message that judges the contents of the textarea —
  * the press that came back "add 50 more characters", and the route's own 400s,
  * which are the same verdict reached a round trip later. It is false for
- * everything the visitor did not cause: both daily caps, an outage, a stream
+ * everything the visitor did not cause: both demo caps, an outage, a stream
  * that stopped. That distinction already exists on the page under another name
  * — a 400 is the one failure it does not answer with a signup button, because
  * pushing an account at somebody who was told to write more is noise — so this
@@ -141,10 +122,10 @@ export type DemoNotice = { text: string; aboutNotes: boolean };
  *
  * The rule is about what the sentence is *about*, not about which sentence it
  * is: a verdict on the notes is only ever true of the notes it was passed on.
- * Everything else survives, and has to — the daily cap is not something an edit
+ * Everything else survives, and has to — a spent demo cap is not something an edit
  * can fix, and the account offer that converts this funnel is drawn inside that
  * same alert. Clearing the box's message by clearing the box's message is how
- * "you've used all 3 free demo packs for today" and the one signup button under
+ * "you've already used your free demo pack" and the one signup button under
  * it disappear on a keystroke.
  *
  * Written here rather than inline in the handler so the rule is a thing that

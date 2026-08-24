@@ -77,7 +77,7 @@ export const NOT_EXPORTED: Record<string, string> = {
   pack_invites:
     "A share link is a door, not a possession: it expires, and the pack screen makes a fresh one on demand. Handing over a live token in a file that gets emailed around is a way to lose a pack, not a way to keep one.",
   api_usage: "Metering. How many generations a plan has spent is our accounting, not the student's work.",
-  anon_try_usage: "Metering, and for signed-out visitors — there is no account for these rows to belong to.",
+  anon_try_usage: "Metering, made by a signed-out visitor — how the demo was spent is our accounting, like api_usage.",
 };
 
 export type AccountExport = {
