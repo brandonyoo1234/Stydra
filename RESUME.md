@@ -1,8 +1,19 @@
 # Resume — Stydra autonomous run
 
-State as of 2026-08-24 evening, written for a fresh session. Trunk is
-`feat/conversion-funnel` in /Users/brandon/memora and its committed history is
-gate-green under all four checks in AGENTS.md. Nobody pushes.
+State as of 2026-08-24 (conversion-polish session), written for a fresh
+session. Trunk is `feat/conversion-funnel` in /Users/brandon/memora and its
+committed history is gate-green under all four checks in AGENTS.md (4257
+tests). Nobody pushes. The conversion-polish queue is EMPTY — the last unit
+(0ba7a59) put each locale's price on the quota wall's upgrade buttons
+(`common.upgradePro`/`upgradeMax`, used only by components/UpgradePrompt on
+/notes and /upload). The rest of the conversion surface was surveyed and is
+already honest: no trial claims anywhere (ee3bc6e purged them; grep for
+"trial" hits only code comments and TRIAL_DAYS), every quota refusal's claim
+matches lib/plan.ts (Pro unlimited packs, 40 solves; Max unlimited solves,
+7 recaps), both /notes and /upload raise the upgrade on both channels
+(guarded by tests/quota-refusal-offers-the-upgrade.test.ts and
+tests/upgrade-offer-follows-the-sentence.test.ts), and every stated price is
+held to PRICE_USD by tests/price-truth.test.ts.
 
 ## The working model
 
@@ -20,7 +31,7 @@ not `npx tsx`, always `--test-timeout=60000`.
 
 ## Branches ahead of trunk, to merge and gate one at a time
 
-`wt/icon-system` (WIP — see below), `wt/wt-knowledge` (2 incl. the
+`wt/wt-knowledge` (2 incl. the
 locked-badge fix), `wt/wt-seo` (1: dead bottom-nav scroll reserve), plus
 whatever the killed hunters committed before the weekly limit ended them:
 survey every worktree with `git -C <wt> status` and `git log trunk..` —
@@ -30,15 +41,12 @@ a survived mutant; wt-friends2, wt-hunt-b, wt-notes2, wt-cards, wt-onb,
 wt-study, wt-share2 were mid-flight). Uncommitted worktree changes are
 half-done units: finish or discard on their own branch, never merge them raw.
 
-## wt/icon-system — parked WIP, closest to done
+## wt/icon-system — MERGED 2026-08-24
 
-A custom geometric icon component (square caps, miter joins, 24px grid)
-replacing every emoji-as-icon and the Phosphor dependency. On that branch
-tsc/eslint/build are green but a handful of hunter tests fail — hunter tests that premise-lift
-the old spellings (literal tick/cross glyphs in the quiz page, `icon: null`
-on the ungraded verdict in the pack page, faded-contrast and doc-path scans).
-The branch's commit message lists the failing files and which two are real product
-rules to honour rather than respell. Reconcile the rules, gate, mutate, merge.
+Merged to trunk at 3d9ad47 (reconcile in 6d0f7a3), all four gates green.
+Emoji-as-icon is gone; components/Icon is the icon system (aria-hidden unless
+given `label`). The reconciled tests accept both the glyph and the
+`<Icon name="check">` spellings without loosening their rules.
 
 ## Swept surfaces — do NOT send anyone back
 
