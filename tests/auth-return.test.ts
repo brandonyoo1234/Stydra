@@ -89,10 +89,6 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     count: 1,
     why: "the expired-link card's loginPath(). /auth is where 'forgot password' lives, and the stale link is the thing being left behind, not carried",
   },
-  "app/loading-wrapper.tsx": {
-    count: 1,
-    why: "a pathname compared against, not a link: the install banner sits out on /, /auth and /onboarding",
-  },
   "app/auth/layout.tsx": {
     count: 1,
     why: "the canonical URL in the route's own metadata",
@@ -130,7 +126,13 @@ test("the scan for those links actually finds them", () => {
   // The counts on the day this was written, minus nothing. A bare link turning
   // into a carrying one moves both numbers by one and is meant to be edited
   // here — what neither may do is fall away without anybody saying so.
-  assert.ok(total(bare) >= 14, `only ${total(bare)} bare links found — the scan stopped resolving`);
+  // Thirteen, down from fourteen, and the one that left was never a link:
+  // app/loading-wrapper.tsx compared `pathname` against a literal list of the
+  // screens the mobile bottom nav stays off, and that list is now
+  // lib/bottom-nav.ts — a .ts module, which publicModules() does not walk,
+  // because it walks .tsx. Nothing a reader can click moved. Saying so here is
+  // the price of the count going down.
+  assert.ok(total(bare) >= 13, `only ${total(bare)} bare links found — the scan stopped resolving`);
   // Ten, and ten again the long way round. This floor was dropped to eight once,
   // when `signInHref` took over building the string in app/loading-wrapper.tsx
   // and the signed-out branch of components/CheckoutLink.tsx and a scan that
