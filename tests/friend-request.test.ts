@@ -116,7 +116,10 @@ function body(name: string): string {
 test("the request is planned against the server before a row is written", () => {
   const fn = body("runSendRequest");
   const plan = fn.indexOf("planFriendRequest(");
-  const insert = fn.indexOf(".insert(");
+  // The insert itself moved into lib/friendship.ts, which is the only place
+  // allowed to name a sender — see tests/friends-owner.test.ts. What stays here
+  // is the order: the pair is asked about before the row is asked for.
+  const insert = fn.indexOf("sendFriendRequest(");
   assert.ok(plan !== -1, "runSendRequest inserts on nothing but what the screen remembers");
   assert.ok(insert !== -1, "runSendRequest no longer sends a request at all");
   assert.ok(plan < insert, "the plan is made after the row it was supposed to prevent");
@@ -152,7 +155,13 @@ test("the only insert into friends is the one that planned for it", () => {
       if (s.slice(m.index, end === -1 ? s.length : end).includes(".insert(")) inserts.push(file);
     }
   }
-  assert.deepEqual(inserts, [PAGE], "a second place writes friend rows without planning the pair");
+  // In lib/friendship.ts rather than in the page since db/friends-owner.sql: a
+  // row naming a sender is the thing that file's policy is about, so the app
+  // writes one from one module. The page still plans the pair before calling
+  // it — the test above is that half, and it is why this is one sweep and not
+  // two rules.
+  assert.deepEqual(inserts, ["lib/friendship.ts"], "a second place writes friend rows without planning the pair");
+  assert.match(page, /sendFriendRequest\(supabase, \{ sender: userId,/, "the page names somebody else as the sender");
 });
 
 test("the search results offer Accept to somebody who has already asked you", () => {

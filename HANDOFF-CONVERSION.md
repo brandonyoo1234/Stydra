@@ -15,11 +15,12 @@ Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 `npx eslint app components lib tests` clean, `npm test` green, and `npm run
 build` compiling all 55 static pages.
 
-## One thing is waiting on you
+## Two things are waiting on you
 
 | # | What | Why now |
 | --- | --- | --- |
 | **1** | [Run `db/invite-owner.sql`](#invite-owner) — one paste in the Supabase SQL editor | The database will currently accept an invite link to a pack you don't own. The code that answers those links now refuses them, and it is the only way into a shared pack, so nothing is exposed while you wait. This is the second lock on a door that is already shut. |
+| **2** | [Run `db/friends-owner.sql`](#friends-owner) — one paste in the Supabase SQL editor | The database will currently let anyone signed in add themselves to somebody else's friends list, using the key that ships inside the app's own JavaScript. That gets them onto that person's leaderboard, which carries their XP, their pack count, their username and their avatar. This one is not a second lock — it is the only lock, and until it is run the door is open. |
 
 Nothing is broken in the meantime and there is no rush on it. Do it next time
 you have the SQL editor open.
@@ -735,6 +736,56 @@ safe to run twice.
 **Where else it lives.** `db/invite-tokens.sql` — the file a brand new database
 would be set up from — now carries the same rule, so this one is only for the
 project that already ran the old version. That is yours.
+
+---
+
+<a id="friends-owner"></a>
+
+## 2. Run `db/friends-owner.sql`
+
+**What it is for.** The friends list works by a row naming two people: the one
+who sent the request and the one who was asked. The rules the database was given
+for writing those rows were made in the Supabase dashboard and had never been
+copied into this repo, so nothing here could check them. Read back off the live
+project, one of them turned out to say "you may write this row as long as you
+are *on* it" — either side.
+
+Being on a row you are writing yourself is not much of a test. The key the app
+signs in with is public by design; it sits in the JavaScript any visitor can
+read. So anyone signed in could have written a row naming themselves as the
+person *asked* and anybody at all as the person asking, and come out the other
+side as that person's friend, already accepted, without them ever seeing a
+request. Afterwards it is invisible: a row in that shape is exactly what a
+genuine request they accepted leaves behind, so nothing on the friends screen
+could tell the difference, and there is no button to undo something you were
+never told about.
+
+What that is worth is the leaderboard, which is friends-only: their XP, how many
+packs they have, their username and their avatar — and their name on the
+stranger's own board. The same rule also let the sender of a pending request
+accept it themselves, and let either person on a row quietly point it at
+somebody else.
+
+**This one is not a second lock.** The invite migration above is a spare for a
+door the code already shuts. This one isn't: friend rows are written straight
+from the browser, so the database's own rule is the only thing standing there.
+Until it runs, the hole is open.
+
+**What to do.** Open the Supabase SQL editor, paste the whole contents of
+[db/friends-owner.sql](db/friends-owner.sql), and press Run. It should say
+`Success. No rows returned`. Safe to run twice, and the rules it replaces are
+quoted at the top of the file if it ever has to be put back.
+
+**What to check afterwards.** Open `/friends` as yourself. The list should look
+exactly as it did — reading your friendships and removing one are both untouched
+on purpose — and adding a friend and accepting a request should both still work.
+Those four are what the migration is careful *not* to change, and they are the
+only way to tell it apart from one that shut too much.
+
+**Where else it lives.** Nowhere. `db/` has never held a policy file for this
+table, which is the whole reason a weak rule sat unread for as long as it did.
+This file is now the record of what the rules are, and `tests/friends-owner.test.ts`
+reads it and fails if a second file starts disagreeing with it.
 
 ---
 
