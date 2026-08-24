@@ -68,8 +68,9 @@ leaderboard (wt-knowledge read them end to end and found them clean).
   per-IP count is lifetime; `claimAnonPack` in `lib/anon-quota.ts` folds the
   demo into the account (called from the generate route before its quota
   check, race-safe via the `claimed_by is null` update filter, one
-  `api_usage` "generate" row as the charge). `db/anon-try.sql` gained the
-  `claimed_by uuid` column — re-run it in Supabase before this works in prod.
+  `api_usage` "generate" row as the charge). `db/anon-try.sql` was RE-RUN IN
+  SUPABASE PRODUCTION 2026-08-24 (table + 3 indexes + RLS, "Success. No rows
+  returned") — this is live in prod now, nothing left to apply.
 - Notes input: FIXED 2026-08-24 (396b6d0). The ~20k failure was the
   transport, not a cap — /notes was the only non-streaming caller of
   /api/generate, so the 120s until-headers deadline covered the whole
