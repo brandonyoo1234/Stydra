@@ -260,13 +260,52 @@ const HANGUL = /\p{Script=Hangul}/u;
  * same verdict as a Chinese one.
  */
 export function materialChars(text: string): number {
+  return Math.round(materialTenths(text) / 10);
+}
+
+/**
+ * The same measure before the rounding, which is what arithmetic on it needs.
+ *
+ * `charsToGo` divides by "what one character has been worth so far", and a
+ * single Han character rounds from 3.8 to 4 — a 5% error, upwards, in a
+ * denominator. Ten of them then landed a character short of the floor, so the
+ * app asked for nine more characters and still said no. Round once, at the end,
+ * where a number is being shown to somebody.
+ */
+function materialTenths(text: string): number {
   let tenths = 0;
   for (const ch of text) {
     const cp = ch.codePointAt(0) ?? 0;
     tenths +=
       cp < 0x1100 ? 10 : HAN.test(ch) ? 38 : KANA.test(ch) ? 18 : HANGUL.test(ch) ? 25 : 10;
   }
-  return Math.round(tenths / 10);
+  return tenths;
+}
+
+/**
+ * How many more characters of the same kind of text it takes to reach `floor`
+ * material units — the number an "add N more" sentence has to quote.
+ *
+ * `floor - materialChars(text)` is the shortfall, but it is a shortfall in
+ * material, and material is not what the reader is about to type. A Chinese
+ * student a hundred units short is about twenty-six characters short, and a
+ * sentence telling them to add a hundred is a sentence they can act on and
+ * still be told no. So the shortfall is divided by what a character of their
+ * own writing has been worth so far.
+ *
+ * In alphabetic script every character is worth one, so this is exactly
+ * `floor - text.length` and every English number the app already showed is
+ * unchanged. An empty string has no evidence to go on and falls back to one,
+ * which is the same answer.
+ */
+export function charsToGo(text: string, floor: number): number {
+  // Nothing to add exactly when the gate would let them through, so the
+  // sentence and the button can never disagree about whether they are short.
+  if (materialChars(text) >= floor) return 0;
+  const tenths = materialTenths(text);
+  const chars = Array.from(text).length;
+  const perChar = chars > 0 ? tenths / chars : 10;
+  return Math.ceil((floor * 10 - tenths) / perChar);
 }
 
 /** The short month name alone — the column headings on the study heatmap. */

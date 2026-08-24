@@ -28,6 +28,7 @@
  * is one number and the browser can read it without pulling a server runtime
  * into the bundle.
  */
+import { charsToGo, materialChars } from "./i18n/format";
 
 /**
  * The floor, and now the only floor.
@@ -42,6 +43,13 @@
  * body and nothing else, which is the right call for a route curl can reach:
  * refusing a short-but-dense paste at the API is a rule nobody asked for. This
  * is guidance about quality, so it belongs where the person is.
+ *
+ * Two hundred units of material, not two hundred code units. It is a claim
+ * about how much there is to make cards out of, and `String.length` only
+ * measures that in alphabetic script — see `materialChars`. Two hundred is
+ * still exactly two hundred characters of English, Hindi or Sinhala, which is
+ * every number this screen has ever printed; it is about fifty-three of
+ * Chinese, which is the same lecture.
  */
 export const NOTES_MIN_CHARS = 200;
 
@@ -78,9 +86,21 @@ export function notesHint(notes: string): NotesHint {
   // Trimmed for the floor, because the button's own gate is trimmed and
   // whitespace that doesn't count towards passing must not count towards the
   // number that says how far off you are.
-  const typed = notes.trim().length;
-  if (typed === 0) return null;
-  if (typed < NOTES_MIN_CHARS) return { kind: "short", needed: NOTES_MIN_CHARS - typed };
+  const typed = notes.trim();
+  if (typed.length === 0) return null;
+  // Material, not code units. This is the same defect a141353 fixed in the
+  // three extraction routes and 5f1179f fixed on /try, on the two screens
+  // people have paid to use: a Chinese paste or a Japanese transcript with
+  // plenty to build a pack from sat under a disabled button being told to
+  // write more.
+  //
+  // And the count is in the student's own characters rather than in the units
+  // the floor is kept in, because "add {count} more characters" is an
+  // instruction to type that many — see `charsToGo`. Forty Han characters is
+  // 152 units; the old sentence asked for 160 more where 13 would do.
+  if (materialChars(typed) < NOTES_MIN_CHARS) {
+    return { kind: "short", needed: charsToGo(typed, NOTES_MIN_CHARS) };
+  }
   // Raw for the ceiling, because `checkText` on the server measures the string
   // it was sent and the browser sends this one untrimmed. Measuring the trimmed
   // length here would clear a paste the route then refuses.

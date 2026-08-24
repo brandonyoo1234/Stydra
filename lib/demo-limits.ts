@@ -14,6 +14,7 @@
  * component. The caps there also guard routes only a signed-in student can
  * reach; these three are the ones a visitor is standing in front of.
  */
+import { charsToGo, materialChars } from "./i18n/format";
 
 /**
  * Below this there is nothing to build six distinct cards out of, and the model
@@ -25,6 +26,32 @@
  * rather than after it.
  */
 export const TRY_MIN_CHARS = 80;
+
+/**
+ * Whether there is too little here to build a demo pack from — the one place
+ * that question is answered.
+ *
+ * Both callers used to write `notes.trim().length < TRY_MIN_CHARS` out for
+ * themselves, which is one number in two expressions, and the expressions were
+ * the part that was wrong. `String.length` counts code units, and eighty code
+ * units of Chinese is a couple of paragraphs: the visitor whose paste is long
+ * enough to build six cards from was told to write more, on the one page in
+ * this product a stranger reaches before they trust it. See materialChars in
+ * lib/i18n/format.ts for the measurement and what it is fitted against.
+ */
+export function demoTooShort(notes: string): boolean {
+  // Trimmed, because the number below is trimmed: whitespace that doesn't
+  // count towards passing must not count towards how far off you are.
+  return materialChars(notes.trim()) < TRY_MIN_CHARS;
+}
+
+/**
+ * How many more characters to ask for, counted in the visitor's own writing
+ * rather than in the units the floor is kept in. `charsToGo` says why.
+ */
+export function demoCharsToGo(notes: string): number {
+  return charsToGo(notes.trim(), TRY_MIN_CHARS);
+}
 
 /**
  * The demo reads this much and no more. Haiku, six cards: past here the pack
@@ -73,12 +100,8 @@ export type DemoNotesHint =
   | null;
 
 export function demoNotesHint(notes: string): DemoNotesHint {
-  // Trimmed, because the server's minimum is trimmed — whitespace that doesn't
-  // count towards passing must not count towards the number that says how far
-  // off you are.
-  const length = notes.trim().length;
-  if (length === 0) return null;
-  if (length < TRY_MIN_CHARS) return { kind: "short", needed: TRY_MIN_CHARS - length };
+  if (notes.trim().length === 0) return null;
+  if (demoTooShort(notes)) return { kind: "short", needed: demoCharsToGo(notes) };
   // Against the raw string: `slice` in the route runs on what was sent, so this
   // is the same threshold the truncation actually applies.
   if (notes.length > TRY_MAX_CHARS) return { kind: "long", limit: TRY_MAX_CHARS };
