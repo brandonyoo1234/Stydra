@@ -88,6 +88,10 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // on the page strangers meet this app through is worse than showing none.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [savedId, setSavedId] = useState<number | null>(null);
+  // Whether the reader wrote this pack. Answered by the route, which is the
+  // only place that has both the owner column and a verified reader id; see
+  // the panel at the bottom of this file for what it changes and why.
+  const [ownPack, setOwnPack] = useState(false);
   const [savingPack, setSavingPack] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -152,13 +156,22 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         setSignedIn(Boolean(headers.Authorization));
         // Encoded — see `backHere` above for what the raw spelling asks for.
         const res = await fetchWithDeadline(`/api/share/${encodeURIComponent(share_id)}`, { headers, signal: leaveSignal() });
-        const r = await readApi<{ pack?: Pack; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
+        const r = await readApi<{ pack?: Pack; owner?: unknown; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
         if (!alive) return;
         if (r.ok && r.data.pack) {
           const p = r.data.pack;
           // The route only hands the pack over to a verified user, so this is
           // the answer settling what the request only guessed.
           setSignedIn(true);
+          // `=== true`, not truthiness: the panel this decides claims the
+          // reader already owns the pack, and the only value allowed to make
+          // that claim is the route saying so. A body without the field — an
+          // older deployment answering a newly-loaded page — falls to false
+          // and the reader gets the Save button, which is where this page has
+          // always been. Wrong in the safe direction: an offer of a duplicate
+          // the docblock above already accepts, rather than a screen telling a
+          // stranger the pack in front of them is theirs.
+          setOwnPack(r.data.owner === true);
           // `coerceStoredCards`, the same reader lib/shared-pack.ts counted the
           // deck with on the way out — not `coerceCards`, which is for a pack a
           // model has just written and drops anything it can't salvage. This is
@@ -375,6 +388,48 @@ export default function SharePackView({ share_id }: { share_id: string }) {
               </button>
             </div>
 
+            {/* The one panel that is about the reader rather than the pack,
+                so which of the two it is depends on who the reader is.
+
+                "Save this pack to your account" is a sentence addressed to
+                somebody who doesn't have it, and the button under it is a
+                claim in the same direction. Said to the person who wrote the
+                pack — who reaches this page constantly, because checking your
+                own link is what you do after pasting it into the group chat —
+                it offers them a copy of their own notes, and pressing it takes
+                it: a second row in their library, and `runSavePack` lands them
+                on the fork rather than the original. The fork is not the pack
+                they have been studying. Its `card_progress` is empty, the
+                study guide and key concepts are deliberately dropped on the
+                way through, and nothing on either screen afterwards says which
+                of the two identical titles in their library is the real one.
+                Every later share, every review streak and every quiz they
+                start from the wrong one is spent on an empty copy.
+
+                The invite screen already answers this exact question — see
+                `invite.standing === "owner"` in app/invite/[token]/page.tsx —
+                and it is answered with the two strings reused below, so a
+                classmate and an owner reading their own link get the same
+                words on both of this app's sharing surfaces.
+
+                A duplicate saved twice by a *reader* is still allowed, on
+                purpose: telling those apart needs a column recording where a
+                pack came from, and the docblock on `runSavePack` weighs that.
+                Ownership needs no migration — the row is already there. */}
+            {ownPack ? (
+              <div className="mt-4 rounded-2xl p-4"
+                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.ownPack")}</p>
+                  {/* The original, by its own id — the point of the panel is
+                      that there is nothing here to create. */}
+                  <Link href={`/pack/${pack.id}`} className="rounded-full px-4 py-2 text-sm shrink-0"
+                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    {t("invite.openPack")}
+                  </Link>
+                </div>
+              </div>
+            ) : (
             <div className="mt-4 rounded-2xl p-4"
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -403,6 +458,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 </p>
               )}
             </div>
+            )}
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {pack.flashcards.map((card, index) => (

@@ -10,7 +10,9 @@ import { readSharedPack } from "@/lib/shared-pack";
  * with the visitor's credentials. The read lives in lib/shared-pack.ts, shared
  * with the page metadata and the OG image so one link can't have three
  * different answers. This route decides what the visitor gets:
- *   - any signed-in user (valid bearer token) → the full pack
+ *   - any signed-in user (valid bearer token) → the full pack, plus whether
+ *     that reader is the pack's owner, because "Save to my packs" is a claim
+ *     that they are not
  *   - anonymous visitor → 401 with a teaser (title + card count) so the page
  *     can render a "sign in to view" gate
  *   - unknown share_id → 404
@@ -37,7 +39,7 @@ export async function GET(
   if (result.status === "missing") {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
-  const { id, title, cardCount, flashcards } = result.pack;
+  const { id, title, cardCount, flashcards, ownerId } = result.pack;
 
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (token) {
@@ -47,7 +49,22 @@ export async function GET(
     // second client of its own on every request to say so.
     const { data: userData, error } = await authClient().auth.getUser(token);
     if (userData?.user) {
-      return NextResponse.json({ pack: { id, title, flashcards } });
+      // Whether this reader is the person who wrote the pack, decided here
+      // because here is the only place that knows both halves: the owner
+      // column never leaves the server, and the reader's id has just been
+      // verified rather than claimed. A boolean, not the uuid — the page only
+      // needs to know which of two screens to draw, and handing a stranger's
+      // account id to every visitor of a link pasted into a group chat would
+      // be the wrong way to answer that.
+      //
+      // Nothing below it is ever "we don't know": this line is inside the
+      // branch where GoTrue answered, and a GoTrue we never reached leaves by
+      // `unavailable()` further down instead. So false here means "not the
+      // owner", never "we couldn't find out" — which is what lets the page
+      // treat it as a fact. See lib/invite-standing.ts for the shape of the
+      // same question on the invite side, where a membership read can fail and
+      // the answer really does have a fourth value.
+      return NextResponse.json({ pack: { id, title, flashcards }, owner: userData.user.id === ownerId });
     }
     // The error this used to drop. A token GoTrue read and refused means the
     // visitor needs to sign in, which is the gate below. A GoTrue we never

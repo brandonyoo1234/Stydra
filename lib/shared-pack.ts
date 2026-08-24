@@ -24,6 +24,15 @@ export type SharedPack = {
   title: string;
   cardCount: number;
   flashcards: Flashcard[];
+  /**
+   * `packs.user_id`, as the column gave it — never rendered, never sent to a
+   * browser, and only ever compared for identity against a user id GoTrue has
+   * just verified. `unknown` for the reason lib/invite-standing.ts types
+   * `packOwner` that way: a column is not a promise, and the one thing this
+   * value is allowed to do is fail to match. A null or a number can then only
+   * make the answer "not the owner", which is the answer that claims nothing.
+   */
+  ownerId: unknown;
 };
 
 /**
@@ -74,7 +83,7 @@ export async function readSharedPack(
   // all it takes to tell them apart.
   const { data, error } = await client
     .from("packs")
-    .select("id, title, flashcards")
+    .select("id, user_id, title, flashcards")
     .eq("share_id", shareId)
     .limit(2);
 
@@ -93,6 +102,7 @@ export async function readSharedPack(
       title: displayText(row.title) ?? "",
       cardCount: cards.length,
       flashcards: cards,
+      ownerId: row.user_id,
     },
   };
 }
