@@ -45,6 +45,7 @@ import {
   stateTrial,
   trialDays,
 } from "../lib/plan";
+import { LOCALES, loadDictionary, translate, type Locale } from "../lib/i18n";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -260,26 +261,34 @@ test("the contract derives each row's trial rather than typing one", () => {
   }
 });
 
-test("every locale's trial badge quotes the table's number", () => {
+test("every locale's trial badge quotes the table's number", async () => {
+  // Checked in the rendering, not in the file. The badge used to be twenty
+  // translated literals with the number written into each — sentences that
+  // could not follow this table, only be held to it from here — and it is now
+  // a counted sentence with a hole, filled where the pricing card is built.
+  // So what this reads is what a reader of each language sees under the price
+  // at the length the table actually sells, which is the claim that was ever
+  // worth making.
   const locales = readdirSync("lib/i18n/dictionaries").filter((f) => f.endsWith(".ts"));
   assert.equal(locales.length, 10, `dictionaries found: ${locales.length}`);
+  await Promise.all(LOCALES.map((locale) => loadDictionary(locale)));
   let checked = 0;
   for (const file of locales) {
     const dict = withoutComments(src(`lib/i18n/dictionaries/${file}`));
     for (const plan of PLANS) {
       const key = `${plan}Trial`;
-      const m = dict.match(new RegExp(`\\b${key}:\\s*("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')`));
+      const declared = new RegExp(`\\b${key}:`).test(dict);
       const days = trialDays(TRIAL_DAYS, plan);
       if (days === 0) {
-        assert.equal(m, null, `${file} sells ${plan} a trial the table does not`);
+        assert.ok(!declared, `${file} sells ${plan} a trial the table does not`);
         continue;
       }
-      assert.ok(m, `${file} has no ${key} for a plan sold a ${days}-day trial`);
-      const said = m[1].slice(1, -1);
+      assert.ok(declared, `${file} has no ${key} for a plan sold a ${days}-day trial`);
+      const said = translate(file.slice(0, -3) as Locale, `landing.pricing.${key}`, { count: days });
       assert.deepEqual(
         numbersIn(said),
         [days],
-        `${file} ${key} says "${said}" for a ${days}-day trial`
+        `${file} ${key} reads "${said}" for a ${days}-day trial`
       );
       checked++;
     }
