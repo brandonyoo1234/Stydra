@@ -20,6 +20,8 @@ import {
   hashIp,
   ANON_PACKS_PER_IP,
   GLOBAL_PER_DAY,
+  DEFAULT_GLOBAL_PER_DAY,
+  globalPerDay,
 } from "../lib/anon-quota";
 
 const ERR = { message: "boom", details: "", hint: "", code: "57014" } as PostgrestError;
@@ -123,6 +125,73 @@ test("the attempt is logged before the model runs, so hanging up still counts", 
   const { client, seen } = fakeDb({ ipCount: 0, globalCount: 5 });
   await claimDemo("hash-abc", client);
   assert.equal(seen.inserted.length, 1);
+});
+
+// ── the ceiling the environment sets ───────────────────────────
+/**
+ * `GLOBAL_PER_DAY` is read once, at import, so it cannot be varied per test —
+ * which is exactly why the reading is a function. The matrix goes to the
+ * function.
+ *
+ * The direction that matters is one-way. Every unreadable value has to land on
+ * the default and never above it, because this is the only limiter in the app
+ * that fails closed and the only endpoint that spends money with no account
+ * behind it. A parser that answered `Infinity` to a typo would not look like a
+ * bug in any log; it would look like a demo nobody was capping.
+ */
+test("an unset variable is the number that was hardcoded here before it existed", () => {
+  assert.equal(globalPerDay(undefined), DEFAULT_GLOBAL_PER_DAY);
+  assert.equal(DEFAULT_GLOBAL_PER_DAY, 200, "the pre-variable default was 200");
+});
+
+test("a plain number is the ceiling, above and below the default", () => {
+  assert.equal(globalPerDay("500"), 500);
+  assert.equal(globalPerDay("50"), 50);
+  assert.equal(globalPerDay("1"), 1);
+  assert.equal(globalPerDay("  500  "), 500, "a variable pasted with whitespace still reads");
+});
+
+test("zero is an instruction, not a mistake — it closes the demo", () => {
+  // The one value a fail-closed parser can take at face value: it errs in the
+  // direction the whole file errs in, and it is the kill switch the owner can
+  // reach without a deploy of code.
+  assert.equal(globalPerDay("0"), 0);
+});
+
+test("nothing the parser cannot read lifts the cap", () => {
+  // Named one at a time rather than in a loop, because the failure message
+  // should say WHICH input opened the endpoint.
+  for (const raw of [
+    "", "   ", "abc", "two hundred", "20 0",
+    // Number("Infinity") is Infinity, and this is the input that would end the
+    // ceiling outright: `globalCount >= Infinity` is false for every count
+    // there will ever be.
+    "Infinity", "-Infinity", "NaN",
+    // parseInt reads each of these as a number the owner did not type.
+    "200abc", "500/day", "1_000", "5,000",
+    // Not integers, or not positive.
+    "-1", "-500", "1.5", "2e3", "0x10", "+500",
+    // Past the point digits round-trip.
+    "9007199254740993", "99999999999999999999",
+  ]) {
+    assert.equal(globalPerDay(raw), DEFAULT_GLOBAL_PER_DAY, `"${raw}" must not change the ceiling`);
+  }
+});
+
+test("whatever it answers is a finite integer that is not negative", () => {
+  // The property, rather than the list: the caps compare with `>=`, and any
+  // answer that is not a real count is an answer no count can ever reach.
+  for (const raw of [undefined, "", "500", "0", "Infinity", "-1", "1.5", "abc", "9e99"]) {
+    const n = globalPerDay(raw);
+    assert.ok(Number.isSafeInteger(n), `${raw} gave ${n}`);
+    assert.ok(n >= 0, `${raw} gave ${n}`);
+  }
+});
+
+test("the exported constant is what the parser makes of the environment", () => {
+  // The wiring itself: without this, the const could drift back to a literal
+  // and every test above would still pass while the variable did nothing.
+  assert.equal(GLOBAL_PER_DAY, globalPerDay(process.env.ANON_TRY_GLOBAL_PER_DAY));
 });
 
 // ── the caps ──────────────────────────────────────────────────────────────

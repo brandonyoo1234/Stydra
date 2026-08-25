@@ -34,11 +34,57 @@ import { chargeUsage } from "@/lib/rate-limit";
  * does. `claimAnonPack` below also leans on it being one — a visitor has at
  * most one row to carry into their account.
  *
- * The global ceiling is still daily. Nothing tells a visitor what it is — "the
- * free demo has hit today's limit" names no number — so no screen depends on it.
+ * The global ceiling is still daily, and unlike this one it IS a knob: nothing
+ * tells a visitor what it is — "the free demo has hit today's limit" names no
+ * number — so no screen and no dictionary depends on it, and it can be raised
+ * from the environment when a day's ad budget needs more headroom. See
+ * `globalPerDay` below.
  */
 export const ANON_PACKS_PER_IP = 1;
-export const GLOBAL_PER_DAY = 200;
+
+/** The ceiling used when nothing in the environment says otherwise. */
+export const DEFAULT_GLOBAL_PER_DAY = 200;
+
+/**
+ * Read the global daily ceiling out of `ANON_TRY_GLOBAL_PER_DAY`.
+ *
+ * Split out as a pure function for one reason that is not style:
+ * `tests/anon-quota.test.ts` imports `GLOBAL_PER_DAY` at module level, so the
+ * const is fixed the moment the module is first loaded and no test can vary
+ * the environment around it. The parser can be given every input directly, so
+ * that is where the matrix lives.
+ *
+ * It reads plain digits and nothing else. Not `Number()`, which answers
+ * `Infinity` to the string "Infinity" and turns the one limiter in this app
+ * that fails closed into the one that spends without a ceiling; not
+ * `parseInt`, which reads "200abc" as 200 and a stray unit as a number the
+ * owner did not type. A value this cannot make sense of is not a reason to
+ * lift the cap, so every one of them lands back on the default — the same
+ * number that was hardcoded here before the variable existed, which is what
+ * makes an unset (or fat-fingered) variable byte-identical to yesterday.
+ *
+ * Zero is accepted, and is the one value that reads as an instruction rather
+ * than a mistake: it closes the demo entirely, which is the safe direction and
+ * a kill switch the owner can reach without a code change.
+ *
+ * Budget math for whoever sets it: the ceiling times the cost of one demo
+ * generation is the worst-case daily AI spend on the unauthenticated route.
+ * At roughly a cent or two per pack, 200 is a few dollars a day and 500 is
+ * under ten — pick the number the ad budget can survive losing, and keep it
+ * finite. It is the circuit breaker, not a formality.
+ */
+export function globalPerDay(raw: string | undefined): number {
+  if (raw === undefined) return DEFAULT_GLOBAL_PER_DAY;
+  const digits = raw.trim();
+  if (!/^\d+$/.test(digits)) return DEFAULT_GLOBAL_PER_DAY;
+  const n = Number(digits);
+  // Past 2^53 the digits stop round-tripping, so the number would no longer be
+  // the one that was typed. Refusing is the closed direction.
+  if (!Number.isSafeInteger(n)) return DEFAULT_GLOBAL_PER_DAY;
+  return n;
+}
+
+export const GLOBAL_PER_DAY = globalPerDay(process.env.ANON_TRY_GLOBAL_PER_DAY);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
