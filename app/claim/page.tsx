@@ -55,6 +55,7 @@ import { useI18n } from "@/app/language-provider";
 import { readPendingPack, clearPendingPack } from "@/lib/pending-pack";
 import { readProfile } from "@/lib/profile";
 import { landingFor, signInHref } from "@/lib/safe-path";
+import { trackFirstPack } from "@/lib/first-pack";
 
 export default function ClaimPage() {
   const router = useRouter();
@@ -191,6 +192,11 @@ export default function ClaimPage() {
       }
 
       clearPendingPack();
+
+      // The insert came back, so this account now has something in it. Fired
+      // here and not on the sign-up: `complete_registration` already counts
+      // accounts, and the whole use of this event is the gap between the two.
+      trackFirstPack(userId);
 
       // New accounts still need a username before the social features work, so
       // route them through onboarding — but hand it the destination so they end

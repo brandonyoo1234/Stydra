@@ -5,7 +5,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
-import { demoPack } from "@/lib/demo-pack";
+import { DemoPackOffer } from "@/components/DemoPackOffer";
 import { useI18n } from "@/app/language-provider";
 import {
   isUsernameTaken,
@@ -43,20 +43,6 @@ function Onboarding() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<KeyedFieldMsg | null>(null);
   const [step, setStep] = useState(1);
-  const [openingDemo, setOpeningDemo] = useState(false);
-  /**
-   * The demo pack's own failure, kept apart from `error`.
-   *
-   * `error` is attached to the username box with `soleFieldError`, which
-   * describes that input by whatever the state holds — so anything written into
-   * it is, to a screen reader, a statement about the name the student typed.
-   * "We couldn't open the sample pack" is not that. It does not reach the box
-   * today, because step 2 is only entered through a save that cleared `error`
-   * on its way in and nothing goes back to step 1; the same line on /settings
-   * did reach the box it did not belong to, and this is the shape that got it
-   * there. One slot, one thing it is about.
-   */
-  const [demoError, setDemoError] = useState<KeyedFieldMsg | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data, error: userError }) => {
@@ -253,50 +239,6 @@ function Onboarding() {
     }
   }
 
-  // Instant activation: create a complete, ready-made pack and drop the user
-  // straight into it — flipping real flashcards in ~1s, no generation wait.
-  async function runOpenDemoPack() {
-    if (!userId) return;
-    setOpeningDemo(true);
-    setDemoError(null);
-    try {
-      // In their language, and awaited before the insert rather than after it:
-      // this row is the account's library from here on, and a pack written in
-      // English is written in English for good.
-      const pack = await demoPack(locale);
-      const { data, error: insErr } = await supabase
-        .from("packs")
-        .insert({
-          user_id: userId,
-          title: pack.title,
-          study_guide: pack.study_guide,
-          key_concepts: pack.key_concepts,
-          flashcards: pack.flashcards,
-        })
-        // The id, which is the whole of what the push below needs. A bare
-        // select asks for the row, so the demo pack this line just wrote was
-        // sent back down again — on the last screen of signup, where the
-        // student is waiting on a button that says "Opening…".
-        .select("id")
-        .single();
-      if (insErr || !data) {
-        setDemoError({ type: "error", key: "onboarding.demoFailed" });
-        return;
-      }
-      router.push(`/pack/${data.id}`);
-    } catch (e) {
-      // A throw left the button disabled with "Opening…" on it — and this is
-      // the only thing to press on the last screen of signup, so the account
-      // was finished before it started.
-      console.error("[onboarding] demo pack insert failed:", e);
-      setDemoError({ type: "error", key: "onboarding.demoFailed" });
-    } finally {
-      // Cleared even on the path that navigates away: the push is a promise
-      // this doesn't wait on, and the screen is still here until it lands.
-      setOpeningDemo(false);
-    }
-  }
-
   // Both of these write a row, and both used to be guarded by state that reads
   // false for a frame after the first call. `saving` never guarded the keyboard
   // at all: the Enter handler called straight through, and a held Enter key
@@ -312,7 +254,6 @@ function Onboarding() {
   // packs is milder and still wrong: a brand-new library opening with the same pack
   // twice, on the screen whose whole job is the first good impression.
   const saveUsername = useSingleFlight(runSaveUsername);
-  const openDemoPack = useSingleFlight(runOpenDemoPack);
 
   if (step === 2) {
     return (
@@ -381,16 +322,7 @@ function Onboarding() {
             <div className="h-px flex-1" style={{ background: S.border }} />
           </div>
 
-          <button
-            onClick={() => void openDemoPack()}
-            disabled={openingDemo || !userId}
-            className="w-full rounded-full py-3.5 text-sm font-medium transition flex items-center justify-center gap-2 disabled:opacity-50"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-            {openingDemo ? t("onboarding.openingSample") : t("onboarding.studyReadyMade")}
-          </button>
-          {demoError && (
-            <p role="alert" className="mt-3 text-xs" style={{ color: "#F87171" }}>{t(demoError.key, demoError.vars)}</p>
-          )}
+          <DemoPackOffer userId={userId} />
           <p className="mt-3 text-xs" style={{ color: S.muted }}>
             {t("onboarding.noNotesHint")}
           </p>

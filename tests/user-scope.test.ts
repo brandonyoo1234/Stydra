@@ -76,6 +76,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   "stydra-quiz-run-": "PER_USER",
   "stydra-last-solve": "PER_USER",
   stydra_upgrade_nudge_dismissed_at: "PER_USER",
+  // Whether this account's first pack has already been counted. One student's
+  // own history, and scoped for the ordinary reason: on a shared computer the
+  // second person's first pack is still their first, and an unscoped mark
+  // would swallow the one event that says whether an advert ever reached a
+  // real pack.
+  "stydra-first-pack": "PER_USER",
 
   // The browser's, the tab's, or the not-yet-signed-up visitor's.
   "stydra-theme": "DEVICE",

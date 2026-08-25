@@ -180,12 +180,19 @@ test("the sample pack still says when it couldn't be opened", () => {
   // it: move the writes, forget the render, and the button goes back to
   // re-enabling itself in silence. Both failure paths write the new state, and
   // the screen the button is on draws it.
-  const onboarding = withoutComments(src("app/onboarding/page.tsx"));
-  const demo = functions(onboarding).find(([n]) => n === "runOpenDemoPack")?.[1] ?? "";
+  //
+  // The button moved into components/DemoPackOffer.tsx, because /upload's
+  // carry-lost notice makes the same offer and a second copy would drift. That
+  // move is also the end of the hazard this test was written for: the offer
+  // now owns a slot that nothing else on any screen can write, so the
+  // username box's `aria-describedby` has nothing of the demo's to point at.
+  const offer = withoutComments(src("components/DemoPackOffer.tsx"));
+  const demo = functions(offer).find(([n]) => n === "runOpenDemoPack")?.[1] ?? "";
   assert.notEqual(demo, "", "runOpenDemoPack is gone; this test is not watching anything");
-  assert.equal((demo.match(/setDemoError\(\s*\{/g) ?? []).length, 2, "a failure path stopped saying anything");
-  assert.doesNotMatch(demo, /\bsetError\(\s*\{/, "the demo is writing the username box's sentence again");
-  assert.match(onboarding, /\{demoError && \(/, "the demo failure is written and never drawn");
+  assert.equal((demo.match(/setFailed\(true\)/g) ?? []).length, 2, "a failure path stopped saying anything");
+  assert.match(offer, /\{failed && \(/, "the demo failure is written and never drawn");
+  const onboarding = withoutComments(src("app/onboarding/page.tsx"));
+  assert.doesNotMatch(onboarding, /setDemoError|demoError/, "the signup screen holds a demo message again");
 });
 
 test("the confirm box is never marked wrong by a failure that isn't about it", () => {

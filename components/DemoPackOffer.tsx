@@ -1,0 +1,106 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+import { S } from "@/lib/theme-tokens";
+import { useI18n } from "@/app/language-provider";
+import { demoPack } from "@/lib/demo-pack";
+import { useSingleFlight } from "@/lib/single-flight";
+import { trackFirstPack } from "@/lib/first-pack";
+
+/**
+ * "Study a ready-made pack" — one tap from nothing to flipping real cards.
+ *
+ * Instant activation: about half of the accounts this app creates never make a
+ * pack, so they never feel the product at all. Everything else on offer ends
+ * in a wait and a generation that can fail; this ends in a complete pack, in
+ * the reader's own language, in about a second, with no API call and no
+ * failure mode but the insert itself.
+ *
+ * A component rather than a function each screen calls because there are two
+ * screens now and they have to be the same offer. The second is /upload with
+ * `?carry=lost` — the visitor who watched the demo build a pack, made an
+ * account to keep it, and arrived without it, which is the ordinary outcome of
+ * signing up inside Instagram's browser. They are looking at an empty form
+ * having just been promised the opposite, and the honest thing to put in front
+ * of them is a pack they can have right now. A copy of this button over there
+ * would drift from this one within a release: a different label, a different
+ * locale story, an insert that forgets `first_pack`.
+ *
+ * `useSingleFlight`, not a state guard: state reads false for a frame after
+ * the first call, and two taps is a brand-new library that opens with the same
+ * pack in it twice — on the screen whose entire job is the first impression.
+ */
+export function DemoPackOffer({ userId }: { userId: string | null }) {
+  const router = useRouter();
+  const { t, locale } = useI18n();
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function runOpenDemoPack() {
+    if (!userId) return;
+    setOpening(true);
+    setFailed(false);
+    try {
+      // In their language, and awaited before the insert rather than resolved
+      // into it: this row is the account's library from here on, and a pack
+      // written in English is written in English for good. Resolving it inside
+      // the insert object would also fetch the chunk once per field.
+      const pack = await demoPack(locale);
+      const { data, error: insErr } = await supabase
+        .from("packs")
+        .insert({
+          user_id: userId,
+          title: pack.title,
+          study_guide: pack.study_guide,
+          key_concepts: pack.key_concepts,
+          flashcards: pack.flashcards,
+        })
+        // The id, which is the whole of what the push below needs. A bare
+        // select asks for the row, so the pack this line just wrote comes
+        // straight back down again — usually to a phone.
+        .select("id")
+        .single();
+      if (insErr || !data) {
+        // Not insErr.message: PostgREST's text is English whatever the reader
+        // speaks, and it names our columns and our policies.
+        console.error("[demo-pack] insert failed:", insErr);
+        setFailed(true);
+        return;
+      }
+      // After the insert came back, never before it and never on an auth
+      // event: this event's whole meaning is that something is actually in
+      // there.
+      trackFirstPack(userId);
+      router.push(`/pack/${data.id}`);
+    } catch (e) {
+      // A throw used to leave the button disabled with "Opening…" on it — and
+      // on the last screen of signup that is the only thing to press, so the
+      // account was finished before it started.
+      console.error("[demo-pack] insert threw:", e);
+      setFailed(true);
+    } finally {
+      // Cleared even on the path that navigates away: the push is a promise
+      // this doesn't wait on, and the screen is still here until it lands.
+      setOpening(false);
+    }
+  }
+
+  const openDemoPack = useSingleFlight(runOpenDemoPack);
+
+  return (
+    <>
+      <button
+        onClick={() => void openDemoPack()}
+        disabled={opening || !userId}
+        className="w-full rounded-full py-3.5 text-sm font-medium transition flex items-center justify-center gap-2 disabled:opacity-50"
+        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        {opening ? t("onboarding.openingSample") : t("onboarding.studyReadyMade")}
+      </button>
+      {failed && (
+        <p role="alert" className="mt-3 text-xs" style={{ color: "#F87171" }}>{t("onboarding.demoFailed")}</p>
+      )}
+    </>
+  );
+}

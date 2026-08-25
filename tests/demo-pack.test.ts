@@ -167,13 +167,18 @@ test("the chemistry survives being translated", () => {
 // ── How the app reaches them ──
 
 test("signup writes the pack in the language it was asked in", () => {
-  const page = withoutComments(src("app/onboarding/page.tsx"));
+  // The offer is a component now — the last screen of signup and /upload's
+  // carry-lost notice both make it, and one of the two would have gone back to
+  // English the first time somebody edited the other.
+  const page = withoutComments(src("components/DemoPackOffer.tsx"));
   assert.match(page, /const pack = await demoPack\(locale\);/, "the pack is chosen by locale");
   // Awaited before the insert, not resolved into it: `insert({ title: (await
   // demoPack(locale)).title, … })` would fetch the chunk four times.
   const insert = page.slice(page.indexOf("const pack = await demoPack"));
   assert.match(insert, /title: pack\.title/, "the insert writes the pack that was resolved");
   assert.doesNotMatch(page, /DEMO_PACK/, "a fixed pack is still named on the signup screen");
+  const onboarding = withoutComments(src("app/onboarding/page.tsx"));
+  assert.match(onboarding, /<DemoPackOffer userId=\{userId\} \/>/, "signup stopped offering it");
 });
 
 test("the loaders are written the way the bundler can read", () => {

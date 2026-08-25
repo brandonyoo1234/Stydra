@@ -7,6 +7,7 @@ import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
+import { DemoPackOffer } from "@/components/DemoPackOffer";
 import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { TRUNCATED_T } from "@/lib/pack-stream";
@@ -28,6 +29,8 @@ import {
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
+import { track } from "@/lib/pixel-boot";
+import { trackFirstPack } from "@/lib/first-pack";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
@@ -192,6 +195,30 @@ function UploadForm() {
    * frame they decide this didn't work.
    */
   const [carryLost] = useState(() => searchParams.get("carry") === "lost");
+  /**
+   * The lost carry-over, counted.
+   *
+   * `claim_lost` is first-party only — it has no Meta name and never will,
+   * because it is the opposite of a conversion. It is the size of the leak:
+   * how many of the people who watched /try build a pack, and cared enough to
+   * make an account for it, arrived here without it. There is no way to read
+   * that off any other event, and it is the number that decides whether the
+   * carry-over is worth engineering further or whether the answer is to stop
+   * relying on it.
+   *
+   * Fired here rather than in /claim because there are two ways in and only
+   * one goes through a claim: `CARRY_LOST_SIGNUP` in app/try/page.tsx sends
+   * the visitor straight here when the demo can already see the pack is gone.
+   * This screen is where both arrive.
+   */
+  const claimLostLogged = useRef(false);
+  useEffect(() => {
+    if (!carryLost || claimLostLogged.current) return;
+    // A ref, because React runs effects twice in development and the log
+    // should not be counting how the app was built.
+    claimLostLogged.current = true;
+    track("claim_lost");
+  }, [carryLost]);
   const [notes, setNotes] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
@@ -662,6 +689,11 @@ function UploadForm() {
         } else if (savedData) {
           setPackId(savedData.id);
           setSaved(true);
+          // On the insert coming back, not on the generation finishing: a pack
+          // that streamed and then failed to save is not a pack this account
+          // has. `trackFirstPack` is the once-per-account guard, so the two
+          // save paths on this screen can both call it.
+          trackFirstPack(uid);
           // The row and the screen agree, so nothing is owed yet. Without this
           // the first render after a generation finds content that matches no
           // stamp at all and writes the pack straight back over itself.
@@ -793,6 +825,7 @@ function UploadForm() {
       } else if (savedData) {
         setPackId(savedData.id);
         setSaved(true);
+        trackFirstPack(uid);
         written.current = stamp(row);
       }
     } catch (e) {
@@ -878,6 +911,15 @@ function UploadForm() {
               <div className="mb-6 rounded-2xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{t("upload.carryLost")}</p>
+                {/* The same offer as the last screen of signup, and the same
+                    component so it stays the same offer. They came here for a
+                    pack and there isn't one; "make another" is a wait and a
+                    generation that can fail, and this is a real pack in a
+                    second. It sits inside the notice because it is the second
+                    half of the sentence above it, not a separate suggestion. */}
+                <div className="mt-3">
+                  <DemoPackOffer userId={userId} />
+                </div>
               </div>
             )}
 

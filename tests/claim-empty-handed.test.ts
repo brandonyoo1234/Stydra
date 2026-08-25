@@ -154,3 +154,17 @@ test("the pack that did save still lands on the pack", () => {
     "the saved pack is no longer where the claim ends up",
   );
 });
+
+test("the empty form they land on is not the whole of what they're offered", () => {
+  // Being told why the box is empty was the first half. They made an account
+  // to keep a pack and there isn't one, and everything else on this screen
+  // ends in a wait and a generation that can fail — so the notice carries the
+  // same one-tap ready-made pack the last screen of signup offers, from the
+  // same component, so the two cannot drift apart.
+  const notice = /\{carryLost && \(([\s\S]{0,900}?)\n {12}\)\}/.exec(UPLOAD);
+  assert.ok(notice, "the carry-lost notice is gone");
+  assert.match(notice[1], /<DemoPackOffer /, "the notice explains and offers nothing");
+  const offer = withoutComments(src("components/DemoPackOffer.tsx"));
+  assert.match(offer, /from\("packs"\)\s*\.insert\(/, "the offer no longer writes a pack");
+  assert.match(offer, /router\.push\(`\/pack\/\$\{data\.id\}`\)/, "the pack it writes is never opened");
+});

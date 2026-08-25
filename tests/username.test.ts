@@ -214,12 +214,17 @@ test("the Enter key goes through the same guard as the button", () => {
 });
 
 test("the demo pack insert is guarded the same way", () => {
-  assert.match(ONBOARDING, /const openDemoPack = useSingleFlight\(runOpenDemoPack\);/);
-  assert.match(ONBOARDING, /async function runOpenDemoPack\(\)/);
-  assert.match(ONBOARDING, /onClick=\{\(\) => void openDemoPack\(\)\}/);
-  // The state guard is gone from the function; `openingDemo` stays on the
-  // button for the label and the disabled attribute.
-  assert.doesNotMatch(ONBOARDING, /if \(!userId \|\| openingDemo\) return;/);
+  // In components/DemoPackOffer.tsx now, where both screens that make the
+  // offer share it. Same hazard as the username save above: `opening` reads
+  // false for a frame after the first press, so two taps on a phone is a new
+  // library that opens with the same pack in it twice.
+  const OFFER = read("components/DemoPackOffer.tsx");
+  assert.match(OFFER, /const openDemoPack = useSingleFlight\(runOpenDemoPack\);/);
+  assert.match(OFFER, /async function runOpenDemoPack\(\)/);
+  assert.match(OFFER, /onClick=\{\(\) => void openDemoPack\(\)\}/);
+  // The state guard is gone from the function; `opening` stays on the button
+  // for the label and the disabled attribute.
+  assert.doesNotMatch(OFFER, /if \(!userId \|\| opening\) return;/);
 });
 
 test("onboarding writes the profile through the one sanctioned path", () => {

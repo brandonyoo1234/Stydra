@@ -1,0 +1,210 @@
+/**
+ * The one event that says whether a paid click ever reached a real pack.
+ *
+ * `complete_registration` counts accounts, and an account is not the product.
+ * About half of the accounts this app has ever created never made a pack, so a
+ * campaign optimised on signups can look healthy while nobody is studying —
+ * and at £10–20 a day that difference is the whole decision about whether to
+ * keep spending. `first_pack` is the denominator that separates the two, which
+ * is why it fires on an insert coming back and never on an auth event.
+ *
+ * `claim_lost` is its companion and the same kind of number: how many people
+ * watched /try build a pack, cared enough to make an account for it, and
+ * arrived without it. Neither has a Meta name — an ad account cannot optimise
+ * on either, and would only learn to buy clicks that press a free button.
+ */
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { FIRST_PACK_KEY, trackFirstPack } from "../lib/first-pack";
+import { CAPI_EVENTS } from "../lib/capi";
+import { FUNNEL_EVENTS } from "../lib/funnel";
+import { landingFor, signupDestination, safeInternalPath } from "../lib/safe-path";
+import { scopedKey } from "../lib/user-scope";
+import { src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+
+const ALICE = "11111111-1111-4111-8111-111111111111";
+const BOB = "22222222-2222-4222-8222-222222222222";
+
+// ── the once-per-account guard ────────────────────────────────────────────
+
+/** A localStorage that behaves, plus the switch that makes it a private mode. */
+function fakeStorage() {
+  const map = new Map<string, string>();
+  let blocked = false;
+  return {
+    map,
+    block: (on: boolean) => { blocked = on; },
+    store: {
+      getItem(k: string) { if (blocked) throw new Error("SecurityError"); return map.get(k) ?? null; },
+      setItem(k: string, v: string) { if (blocked) throw new Error("QuotaExceededError"); map.set(k, v); },
+      removeItem(k: string) { if (blocked) throw new Error("SecurityError"); map.delete(k); },
+      key(i: number) { if (blocked) throw new Error("SecurityError"); return [...map.keys()][i] ?? null; },
+      get length() { if (blocked) throw new Error("SecurityError"); return map.size; },
+    },
+  };
+}
+
+let storage: ReturnType<typeof fakeStorage>;
+let sent: string[];
+
+beforeEach(() => {
+  storage = fakeStorage();
+  sent = [];
+  const g = globalThis as Record<string, unknown>;
+  g.localStorage = storage.store;
+  g.document = { cookie: "" };
+  g.window = { location: { pathname: "/upload", search: "", href: "https://x/upload" } };
+  // Defined rather than assigned: node's own `navigator` is a getter-only
+  // property, and this needs to be the browser's for the length of a test.
+  Object.defineProperty(g, "navigator", { configurable: true, value: {
+    sendBeacon: (_url: string, blob: Blob) => {
+      // Recorded synchronously as the JSON it is: the browser's beacon is
+      // fire-and-forget, so nothing here can await the body later.
+      sent.push((blob as unknown as { __body?: string }).__body ?? "");
+      return true;
+    },
+  } });
+  // Blob doesn't expose its bytes synchronously, and the event name is the
+  // whole of what these tests read. The stamp survives the constructor.
+  const RealBlob = globalThis.Blob;
+  g.Blob = class extends RealBlob {
+    __body: string;
+    constructor(parts: BlobPart[], options?: BlobPropertyBag) {
+      super(parts, options);
+      this.__body = String(parts[0]);
+    }
+  };
+});
+
+function events(): string[] {
+  return sent.map((body) => (JSON.parse(body) as { event: string }).event);
+}
+
+test("a first pack is counted once, however many times it is announced", () => {
+  trackFirstPack(ALICE);
+  trackFirstPack(ALICE);
+  trackFirstPack(ALICE);
+  assert.deepEqual(events(), ["first_pack"]);
+});
+
+test("the mark is one account's, not the browser's", () => {
+  // A school computer. The second student's first pack is still their first,
+  // and an unscoped mark would swallow the only event that says an advert
+  // reached one.
+  trackFirstPack(ALICE);
+  trackFirstPack(BOB);
+  assert.deepEqual(events(), ["first_pack", "first_pack"]);
+  assert.ok(storage.map.has(scopedKey(FIRST_PACK_KEY, ALICE)!));
+  assert.ok(storage.map.has(scopedKey(FIRST_PACK_KEY, BOB)!));
+});
+
+test("no account is no event, rather than an event about nobody", () => {
+  for (const nobody of [null, undefined, ""]) trackFirstPack(nobody);
+  assert.deepEqual(events(), []);
+  assert.equal(storage.map.size, 0);
+});
+
+test("a browser that refuses storage still reports the pack", () => {
+  // Both directions fail soft. A private mode that can't remember costs a
+  // duplicate row, which the readout drops; a private mode that made this
+  // return early would cost the event, which nothing gets back.
+  storage.block(true);
+  trackFirstPack(ALICE);
+  trackFirstPack(ALICE);
+  assert.deepEqual(events(), ["first_pack", "first_pack"]);
+});
+
+// ── what the two events are, and are not ──────────────────────────────────
+
+test("neither event is something an ad account can optimise on", () => {
+  for (const event of ["first_pack", "claim_lost"]) {
+    assert.ok((FUNNEL_EVENTS as readonly string[]).includes(event), `${event} is not in the taxonomy`);
+    assert.equal(CAPI_EVENTS[event], undefined, `${event} has a Meta name`);
+  }
+});
+
+// ── where they fire ───────────────────────────────────────────────────────
+
+test("every place a first pack lands says so, on the insert and not before", () => {
+  // Three writes create a first pack: the ready-made pack, the /try pack a new
+  // account claims, and a generation from /upload. All three have to fire it,
+  // because a funnel that counts only one of them reads as a product two
+  // thirds of its users never reached.
+  const sites: [string, string][] = [
+    ["components/DemoPackOffer.tsx", "trackFirstPack(userId);"],
+    ["app/claim/page.tsx", "trackFirstPack(userId);"],
+    ["app/upload/page.tsx", "trackFirstPack(uid);"],
+  ];
+  for (const [file, call] of sites) {
+    const body = withoutComments(src(file));
+    assert.ok(body.includes(call), `${file} never counts the pack it just wrote`);
+    // After the row came back. A pack that streamed and then failed to save is
+    // not a pack this account has.
+    const fired = body.indexOf(call);
+    const insert = body.indexOf(".insert(");
+    assert.ok(insert > 0 && fired > insert, `${file} counts the pack before the insert answers`);
+  }
+  // /upload writes a pack twice — the save after a generation and the retry
+  // after that save failed — and both are somebody's first.
+  assert.equal(
+    (withoutComments(src("app/upload/page.tsx")).match(/trackFirstPack\(uid\);/g) ?? []).length,
+    2,
+    "one of /upload's two save paths doesn't count",
+  );
+  // Not on an auth event anywhere. That is the number this event exists to be
+  // different from.
+  for (const file of ["app/auth/page.tsx", "app/onboarding/page.tsx"]) {
+    assert.doesNotMatch(withoutComments(src(file)), /trackFirstPack/, `${file} counts a signup as a pack`);
+  }
+});
+
+test("the lost carry-over is counted where both routes to it arrive", () => {
+  // Two ways in and only one goes through /claim: CARRY_LOST_SIGNUP in
+  // app/try/page.tsx sends the visitor straight to /upload when the demo can
+  // already see the pack is gone. /upload is where both land.
+  const upload = withoutComments(src("app/upload/page.tsx"));
+  assert.match(upload, /track\("claim_lost"\)/, "nothing counts the visitors who arrive empty-handed");
+  const fire = upload.indexOf('track("claim_lost")');
+  const guarded = upload.slice(upload.indexOf("claimLostLogged"), fire);
+  assert.match(guarded, /if \(!carryLost \|\| claimLostLogged\.current\) return;/, "it fires for everyone");
+  // A ref, because React runs effects twice in development and the log should
+  // not be counting how the app was built.
+  assert.match(guarded, /claimLostLogged\.current = true;/);
+  assert.doesNotMatch(withoutComments(src("app/claim/page.tsx")), /claim_lost/, "counted twice for one visitor");
+});
+
+// ── the offer they get instead ────────────────────────────────────────────
+
+test("the empty-handed visitor is offered the same pack signup offers", () => {
+  // Not a copy of the button: the same component. A second copy drifts within
+  // a release — a different label, a locale story that only one of them keeps,
+  // an insert that forgets to count.
+  const upload = withoutComments(src("app/upload/page.tsx"));
+  const notice = /\{carryLost && \(([\s\S]{0,900}?)\n {12}\)\}/.exec(upload);
+  assert.ok(notice, "the carry-lost notice is gone");
+  assert.match(notice[1], /<DemoPackOffer userId=\{userId\} \/>/, "they are told what happened and offered nothing");
+  assert.match(withoutComments(src("app/onboarding/page.tsx")), /<DemoPackOffer/, "signup makes a different offer now");
+});
+
+// ── the advert survives the detour ────────────────────────────────────────
+
+test("the advert's own parameters survive the walk through signup", () => {
+  // The attribution this app keeps is captured at first touch and held in
+  // storage, so none of this is load-bearing for the readout. It is
+  // load-bearing for the pixel: `_fbc` is rebuilt from an fbclid that is still
+  // in the URL, and a redirect that drops the query is a click Meta cannot
+  // match to the conversion it paid for.
+  const landed = "/upload?carry=lost&fbclid=abc123&utm_campaign=launch";
+  assert.equal(signupDestination("/claim"), "/claim");
+  const viaOnboarding = new URL(`https://x${landingFor(null, landed)}`);
+  assert.equal(viaOnboarding.pathname, "/onboarding");
+  assert.equal(safeInternalPath(viaOnboarding.searchParams.get("next")), landed);
+  // And the account that already has a username goes straight there with the
+  // query intact rather than to a bare path.
+  assert.equal(landingFor("hana", landed), landed);
+  // signupDestination hands anything that isn't /claim to the same builder, so
+  // an ad click that signs in from a deep link keeps its parameters too.
+  const direct = new URL(`https://x${signupDestination(landed)}`);
+  assert.equal(safeInternalPath(direct.searchParams.get("next")), landed);
+});
