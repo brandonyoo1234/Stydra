@@ -29,6 +29,14 @@ export const USER_SCOPED_TABLES = [
   // Deep dives are full AI-written articles tied to the user; they were
   // missing here, so they outlived every account that had one.
   "deepdives",
+  // The funnel log. Most of its rows have no `user_id` at all — they were
+  // written before there was an account, and they name a random visitor id and
+  // nothing else — so this statement clears only the tail of rows written
+  // after this person signed in. That tail is small and it is the only part
+  // that points at them, which makes deleting it both cheap and the entire
+  // job. The anonymous rows are not "kept about them"; there is nobody in them
+  // to keep. See db/funnel-events.sql.
+  "funnel_events",
 ] as const;
 
 /**

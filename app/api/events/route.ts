@@ -1,0 +1,260 @@
+import { NextResponse } from "next/server";
+import { adminClient } from "@/lib/supabase-admin";
+import { FUNNEL_EVENTS, redactPath, type FunnelEvent } from "@/lib/funnel";
+import { capiConfigured, metaEventName, relayToMeta } from "@/lib/capi";
+import { clientIp } from "@/lib/anon-quota";
+import { isUuid } from "@/lib/uuid";
+
+/**
+ * The funnel log's ingest, and the browser's only way into `funnel_events`.
+ *
+ * **This route fails soft, and it is the one place in this app that does.**
+ * Its neighbour /api/try fails CLOSED on purpose — it spends money with no
+ * account behind it, so a limiter it cannot read is a reason to refuse. This
+ * one spends nothing and can refuse nobody: it is told what already happened.
+ * A missing row costs a slightly wrong denominator in a readout; anything this
+ * route did to the student to avoid that would cost more. So every outcome
+ * here — a body that won't parse, an event name nobody recognises, a database
+ * that is down, a table that was never created — is the same 204, and the
+ * differences live in the server log where they belong.
+ *
+ * That also means it never returns an `error` sentence, which is why it needs
+ * no entry in the CODE_KEYS table: there is nothing for a student to read,
+ * because the caller is `navigator.sendBeacon` and sendBeacon cannot read a
+ * response at all. A route that answered it with a translated message would be
+ * writing for nobody.
+ *
+ * Unauthenticated by necessity: most of these events happen before there is an
+ * account, and the first one happens before the visitor has decided whether
+ * there will be. What stands in for a credential is that there is nothing to
+ * steal — the table is service-role-only, this route only ever inserts, and
+ * the worst a stranger can do with it is put wrong numbers in our own readout.
+ * The caps below are sized against that: they exist to stop a loop filling the
+ * table, not to stop a determined liar, because the prize for lying is a graph.
+ */
+
+/**
+ * The body cap, in bytes.
+ *
+ * Small on purpose. Every legitimate body is a few hundred bytes of short
+ * strings, so this is roughly an order of magnitude of headroom and still far
+ * below anything worth parsing twice. Checked before `JSON.parse` runs, so an
+ * oversized body costs a read and a length, not a parse.
+ */
+const MAX_BODY_BYTES = 4_000;
+
+/** Per-field ceiling. A campaign name is short; anything longer is noise. */
+const MAX_FIELD_CHARS = 500;
+
+/**
+ * How many events one browser may log in a window, and how many the whole
+ * deployment may log in a day.
+ *
+ * Both are held in memory, and both are therefore per-instance and reset when
+ * a serverless instance is recycled. That is a real limitation and it is the
+ * right trade here: a shared counter would mean a database round trip on every
+ * event — doubling the cost of the cheapest thing this app does — to defend a
+ * table whose worst case is a large table. What these actually stop is the
+ * thing that actually happens: a client stuck in a render loop, or a crawler
+ * walking the site with JavaScript on, filling the log with thousands of
+ * identical rows a minute. A distributed flood gets through, and the answer to
+ * that is the periodic delete of old rows in the runbook, not a limiter that
+ * taxes every honest event.
+ */
+const PER_ANON_WINDOW_MS = 60_000;
+const PER_ANON_PER_WINDOW = 60;
+const EVENTS_PER_DAY = 200_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Past this many live windows it is not a population of browsers. */
+const MAX_TRACKED_BROWSERS = 5_000;
+
+type Window = { count: number; resetAt: number };
+const perAnon = new Map<string, Window>();
+let globalWindow: Window = { count: 0, resetAt: 0 };
+
+/**
+ * Whether this event is within both ceilings, counting it if so.
+ *
+ * Exported for the test, because the interesting property is not any single
+ * answer but that the map cannot grow without bound: someone sending a fresh
+ * anon_id per request would otherwise turn a rate limiter into a memory leak,
+ * which is a worse outcome than the rows it was defending against.
+ */
+export function withinCaps(anon: string | null, now: number): boolean {
+  if (now >= globalWindow.resetAt) globalWindow = { count: 0, resetAt: now + DAY_MS };
+  if (globalWindow.count >= EVENTS_PER_DAY) return false;
+
+  if (anon) {
+    // Swept before the insert rather than on a timer: every expired entry is
+    // one whose window has passed, so a sweep bounded by the map's own size
+    // keeps it proportional to the browsers actually sending right now.
+    const tracked = perAnon.size;
+    if (tracked > MAX_TRACKED_BROWSERS) {
+      for (const [key, seen] of perAnon) if (now >= seen.resetAt) perAnon.delete(key);
+      // Still full of live windows: stop counting them individually and let
+      // the global ceiling be the only one that applies.
+      const live = perAnon.size;
+      if (live > MAX_TRACKED_BROWSERS) perAnon.clear();
+    }
+    const seen = perAnon.get(anon);
+    if (!seen || now >= seen.resetAt) {
+      perAnon.set(anon, { count: 1, resetAt: now + PER_ANON_WINDOW_MS });
+    } else {
+      if (seen.count >= PER_ANON_PER_WINDOW) return false;
+      seen.count += 1;
+    }
+  }
+
+  globalWindow.count += 1;
+  return true;
+}
+
+/** Reset the in-memory counters. Tests only; the runtime never calls it. */
+export function resetCaps(): void {
+  perAnon.clear();
+  globalWindow = { count: 0, resetAt: 0 };
+}
+
+function text(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, MAX_FIELD_CHARS);
+}
+
+function isFunnelEvent(value: unknown): value is FunnelEvent {
+  return typeof value === "string" && (FUNNEL_EVENTS as readonly string[]).includes(value);
+}
+
+/**
+ * The row to insert, from a parsed body.
+ *
+ * Pure, and exported, because this is where the allowlist is enforced and an
+ * allowlist exercised only through a live route is one nobody can put the
+ * interesting inputs to. Everything the client sends that is not a column —
+ * the `_fbp`/`_fbc` cookies, the address for hashing — is dropped here: the
+ * relay reads those from the body directly, and none of them belongs in a
+ * table this app queries by hand.
+ */
+export function rowFrom(body: unknown): Record<string, unknown> | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  if (!isFunnelEvent(b.event)) return null;
+
+  const row: Record<string, unknown> = { event: b.event };
+  const put = (column: string, value: string | null) => {
+    if (value !== null) row[column] = value;
+  };
+  // event_id and user_id are uuid columns: a malformed one fails the whole
+  // insert, so a value that isn't one is dropped rather than sent. The row is
+  // worth more than the id.
+  const eventId = text(b.event_id);
+  if (isUuid(eventId)) row.event_id = eventId;
+  const userId = text(b.user_id);
+  if (isUuid(userId)) row.user_id = userId;
+
+  put("anon_id", text(b.anon_id));
+  // Redacted again here even though `currentPath` already did it: the client
+  // is not a trusted narrator, and this is the last point before an id could
+  // reach either our table or, through the relay below, Meta.
+  const path = text(b.path);
+  put("path", path === null ? null : redactPath(path));
+  put("locale", text(b.locale));
+  put("utm_source", text(b.utm_source));
+  put("utm_medium", text(b.utm_medium));
+  put("utm_campaign", text(b.utm_campaign));
+  put("utm_content", text(b.utm_content));
+  put("utm_term", text(b.utm_term));
+  put("fbclid", text(b.fbclid));
+  put("refusal_code", text(b.refusal_code));
+  if (typeof b.webview === "boolean") row.webview = b.webview;
+  return row;
+}
+
+/** Always 204, for every outcome. See the note at the top of this file. */
+const NOTED = () => new NextResponse(null, { status: 204 });
+
+export async function POST(request: Request) {
+  let raw: string;
+  try {
+    raw = await request.text();
+  } catch {
+    return NOTED();
+  }
+  // Measured in bytes rather than characters: a string's `.length` counts
+  // UTF-16 units, and a body of astral-plane characters weighs up to four
+  // times what that number claims. The count is taken first and compared
+  // second so the comparison reads in the unit the cap is named in.
+  const bytes = new TextEncoder().encode(raw).length;
+  if (bytes > MAX_BODY_BYTES) {
+    console.error("[events] body over the cap, dropped");
+    return NOTED();
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return NOTED();
+  }
+
+  const row = rowFrom(body);
+  if (!row) return NOTED();
+  if (!withinCaps(typeof row.anon_id === "string" ? row.anon_id : null, Date.now())) return NOTED();
+
+  // The relay is started before the insert and awaited after it: telling Meta
+  // and writing our own row are independent, and neither is a reason to wait
+  // on the other. Both are best-effort, and neither can fail the response.
+  const relay = relayEvent(request, body as Record<string, unknown>, row);
+
+  const db = adminClient("events");
+  if (db) {
+    const { error } = await db.from("funnel_events").insert(row);
+    // Named rather than swallowed: the two failures that matter are the table
+    // not existing (db/funnel-events.sql never run — 42P01) and a value the
+    // check constraint refuses, and both are silent forever otherwise.
+    if (error) console.error("[events] row dropped:", error.code, error.message);
+  }
+
+  await relay;
+  return NOTED();
+}
+
+/**
+ * Forward to Meta, when this event is one of the three that go and the
+ * environment has the keys. Resolves either way.
+ *
+ * The identity is assembled from the request the browser just made — its IP
+ * and user agent are the real ones, which is the whole reason this relay runs
+ * on the beacon rather than on a sweep over the table afterwards.
+ */
+async function relayEvent(
+  request: Request,
+  body: Record<string, unknown>,
+  row: Record<string, unknown>,
+): Promise<void> {
+  if (!capiConfigured()) return;
+  if (!metaEventName(String(row.event))) return;
+  try {
+    await relayToMeta({
+      event: String(row.event),
+      eventId: typeof row.event_id === "string" ? row.event_id : null,
+      value: typeof body.value === "number" ? body.value : null,
+      currency: typeof body.currency === "string" ? body.currency : null,
+      sourceUrl: typeof row.path === "string" ? row.path : null,
+      identity: {
+        ip: clientIp(request),
+        userAgent: request.headers.get("user-agent"),
+        fbp: typeof body.fbp === "string" ? body.fbp : null,
+        fbc: typeof body.fbc === "string" ? body.fbc : null,
+        fbclid: typeof row.fbclid === "string" ? row.fbclid : null,
+        email: typeof body.email === "string" ? body.email : null,
+        userId: typeof row.user_id === "string" ? row.user_id : null,
+      },
+    });
+  } catch (error) {
+    // relayToMeta already resolves rather than rejecting; this is the belt for
+    // the braces, because the one thing this route must never do is throw.
+    console.error("[events] relay threw", error);
+  }
+}

@@ -78,6 +78,8 @@ export const NOT_EXPORTED: Record<string, string> = {
     "A share link is a door, not a possession: it expires, and the pack screen makes a fresh one on demand. Handing over a live token in a file that gets emailed around is a way to lose a pack, not a way to keep one.",
   api_usage: "Metering. How many generations a plan has spent is our accounting, not the student's work.",
   anon_try_usage: "Metering, made by a signed-out visitor — how the demo was spent is our accounting, like api_usage.",
+  funnel_events:
+    "Analytics about the site, not work the student did. Its rows are which page loaded, in which order, and which advert the visit came from — our own measurement of whether this app is worth advertising, written mostly before the account existed and belonging to it only by accident of timing. There is nothing in it a student would recognise as theirs, and the rows that do carry their id are deleted with the account rather than handed back. See db/funnel-events.sql.",
 };
 
 export type AccountExport = {

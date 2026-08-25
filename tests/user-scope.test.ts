@@ -84,9 +84,18 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   "stydra-pending-pack": "DEVICE",
   "stydra-sample-notes": "DEVICE",
   "stydra-upgrade-started": "DEVICE",
+  // The funnel log's visitor id. The browser's by definition: it exists to
+  // join a page view to the sign-up that may follow it, so scoping it to an
+  // account would key it to the thing it was invented to observe the creation
+  // of. It is a random uuid and names nobody.
+  "stydra-anon-id": "DEVICE",
 
   // Not a key at all: the fallback salt for hashing an anonymous visitor's IP.
   "stydra-anon-try": "NOT_STORAGE",
+  // Nor this: the cookie the visitor id is mirrored into, so the server sees
+  // the same id the browser is using. A cookie, not storage — and it holds the
+  // same random uuid as `stydra-anon-id` above.
+  stydra_anon: "NOT_STORAGE",
   // Nor these: the name a downloaded file lands under, and the tag inside it
   // that says what kind of file it is. Nothing is stored in this browser.
   "stydra-cards": "NOT_STORAGE",

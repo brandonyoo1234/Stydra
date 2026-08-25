@@ -1,0 +1,97 @@
+-- First-party funnel log (/api/events → funnel_events), and the source the
+-- Meta Conversions API relay reads its match data from.
+-- Safe to run more than once (idempotent). Reversible: drop the table.
+--
+-- Why this table exists: there is no analytics of any kind on this site, so
+-- nothing can answer "how many people who saw the demo went on to sign up".
+-- Meta's own reporting cannot answer it either — it only ever sees the events
+-- an ad account is allowed to attribute, it deduplicates and models on top of
+-- them, and it goes dark on the visitors who arrived from anywhere else. This
+-- table is the copy nobody else owns: one row per event, queryable in the SQL
+-- editor, and the denominator for every rate the ad spend gets judged on.
+--
+-- Modelled on db/anon-try.sql: RLS on with no policies, so the publishable key
+-- that ships inside the app's own JavaScript can neither read nor write it.
+-- Only the service role touches it, from app/api/events/route.ts.
+--
+-- Deliberately NOT `references auth.users`. The overwhelming majority of rows
+-- are written before there is an account at all, and a foreign key would make
+-- the log's survival depend on the account outliving it — a deleted account
+-- would take its own funnel history with it and quietly move every historical
+-- rate. The uuid left behind identifies nobody once the account is gone, which
+-- is the same trade db/anon-try.sql already makes for `claimed_by`.
+create table if not exists funnel_events (
+  id bigserial primary key,
+
+  -- The taxonomy, closed. A check constraint rather than an enum type because
+  -- adding a value to an enum is a migration with a lock and adding one here
+  -- is a one-line replace — and because the constraint is the thing that makes
+  -- a typo in the client a write that fails loudly in a log rather than a
+  -- category nobody notices is missing from the readout for a fortnight.
+  --
+  -- Five of these are Meta's names lowercased (view_content, lead,
+  -- complete_registration, initiate_checkout, purchase) and five exist only
+  -- here (page_view, upgrade_shown, demo_refused, claim_lost, first_pack).
+  -- The first-party-only five are the ones that carry the denominators: a
+  -- landing→demo rate needs the landing views, and Meta is never told about
+  -- those because volume costs money and answers nothing it optimises on.
+  event text not null check (event in (
+    'page_view', 'view_content', 'lead', 'complete_registration',
+    'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
+    'claim_lost', 'first_pack'
+  )),
+
+  -- The same uuid the browser's pixel call used, so Meta can fold the two
+  -- reports of one event into one event. It is also what makes a retried
+  -- beacon or a replayed webhook identifiable here rather than counted twice.
+  event_id uuid,
+
+  -- The browser, and the account if there is one. Most rows have only the
+  -- first; the join between them is what turns "someone tried the demo" and
+  -- "someone signed up" into one funnel instead of two counts.
+  anon_id text,
+  user_id uuid,
+
+  path text,
+  locale text,
+
+  -- Where the visit came from, captured first-touch. utm_campaign is the
+  -- column every rate query groups by.
+  utm_source text,
+  utm_medium text,
+  utm_campaign text,
+  utm_content text,
+  utm_term text,
+  fbclid text,
+
+  -- True inside Instagram's or Facebook's in-app browser. This is a column
+  -- rather than something to be dug out of a user-agent later because it is
+  -- the split that decides what to fix next: a funnel that converts in Safari
+  -- and dies in the webview is a different problem from one that is simply
+  -- badly targeted, and the two are indistinguishable in an aggregate.
+  webview boolean,
+
+  -- Which refusal, on demo_refused rows: demo_ip_used, demo_day_global,
+  -- demo_unavailable. The cap dashboard is a group-by on this column, and
+  -- it is the canary for the demo cap turning paid clicks away.
+  refusal_code text,
+
+  created_at timestamptz not null default now()
+);
+
+-- Idempotent upgrades for a table created before a column existed.
+alter table funnel_events add column if not exists refusal_code text;
+alter table funnel_events add column if not exists webview boolean;
+
+-- Every rate query is "count of event X in a window", and every drill-down
+-- starts from one browser's rows in order.
+create index if not exists funnel_events_event_created_idx
+  on funnel_events (event, created_at);
+create index if not exists funnel_events_anon_idx
+  on funnel_events (anon_id);
+
+-- RLS on with NO policies: the anon/publishable key can neither read nor
+-- write. Only the service role (which bypasses RLS) touches this table, from
+-- the server. Deliberate — a table anyone could read is a list of who visited
+-- what and when, and a table anyone could write is a table of made-up rates.
+alter table funnel_events enable row level security;

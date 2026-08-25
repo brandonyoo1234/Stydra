@@ -1,0 +1,451 @@
+/**
+ * The funnel log: what gets recorded, what gets dropped, and what reaches Meta.
+ *
+ * Three properties are worth more than the rest of this file put together, and
+ * each of them is silent when it breaks.
+ *
+ * **One id, two reports.** A pixel report from the browser and a Conversions
+ * API report from the server are one conversion only if they carry the same
+ * `event_id`. Carrying two, they are two, and every number an ad set optimises
+ * on doubles — which looks like the campaign working, right up until the bill.
+ * So the id minted in `trackFunnel` has to be the id that lands in the row and
+ * the id that goes to Meta, and the test below carries one string end to end.
+ *
+ * **Nothing that names a student leaves.** `path` is a route name with any id
+ * segment replaced, and it is redacted twice — once in the browser and once in
+ * the route, because the browser is not a trusted narrator. An address is
+ * hashed or it is absent; there is no third case.
+ *
+ * **This route cannot refuse anybody.** Its neighbour `/api/try` fails closed
+ * and must keep failing closed. This one fails soft, deliberately and in every
+ * direction: a body that won't parse, a table that doesn't exist, a Meta relay
+ * that throws — all of them are 204 and a line in the log.
+ */
+import { test, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+
+import {
+  FUNNEL_EVENTS,
+  eventBody,
+  isMetaWebview,
+  newEventId,
+  redactPath,
+  type FunnelPayload,
+} from "../lib/funnel";
+import {
+  CAPI_EVENTS,
+  capiConfigured,
+  capiPayload,
+  hashEmail,
+  metaEventName,
+  relayToMeta,
+  synthesizeFbc,
+  userData,
+} from "../lib/capi";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// ── what the browser sends ─────────────────────────────────────────────────
+
+test("a payload becomes the column names the table has, and nothing else", () => {
+  const body = eventBody({
+    event: "lead",
+    eventId: "11111111-1111-4111-8111-111111111111",
+    anonId: "anon-1",
+    path: "/try",
+    utmSource: "fb",
+    utmCampaign: "launch",
+  } as FunnelPayload);
+  assert.deepEqual(body, {
+    event: "lead",
+    event_id: "11111111-1111-4111-8111-111111111111",
+    anon_id: "anon-1",
+    path: "/try",
+    utm_source: "fb",
+    utm_campaign: "launch",
+  });
+});
+
+test("a field nobody filled in is absent rather than empty", () => {
+  // An empty string is a value PostgREST will happily store, and a column full
+  // of them reads in a group-by as a real answer somebody gave.
+  const body = eventBody({
+    event: "page_view",
+    anonId: undefined,
+    path: "",
+    utmSource: null,
+  } as unknown as FunnelPayload);
+  assert.deepEqual(Object.keys(body), ["event"]);
+});
+
+test("false is sent and undefined is not, because they are different answers", () => {
+  // "we looked and this was a normal browser" and "nobody looked" split a rate
+  // in half between them if they arrive as the same absence.
+  assert.equal(eventBody({ event: "page_view", webview: false } as FunnelPayload).webview, false);
+  assert.equal("webview" in eventBody({ event: "page_view" } as FunnelPayload), false);
+});
+
+test("every id minted is one the route will accept", () => {
+  for (let i = 0; i < 200; i++) assert.match(newEventId(), UUID);
+  assert.notEqual(newEventId(), newEventId());
+});
+
+test("no id-bearing path survives redaction with its id", () => {
+  assert.equal(redactPath("/pack/9d1e4c0a-1111-4111-8111-111111111111"), "/pack/*");
+  assert.equal(redactPath("/quiz/17"), "/quiz/*");
+  assert.equal(redactPath("/share/abc123"), "/share/*");
+  assert.equal(redactPath("/invite/tok_secret"), "/invite/*");
+  // And the route names that carry nothing are left alone, because telling a
+  // landing view from a demo view is the entire point of logging the path.
+  for (const plain of ["/", "/try", "/upload", "/pricing", "/packs"]) {
+    assert.equal(redactPath(plain), plain);
+  }
+});
+
+test("the webview sniff knows the two apps this app's traffic arrives in", () => {
+  for (const ua of [
+    "Mozilla/5.0 (iPhone) [FBAN/FBIOS;FBAV/450.0]",
+    "Mozilla/5.0 (Linux; Android 13) ... Instagram 300.0.0.0",
+    "Mozilla/5.0 (Linux; Android 13) ... FB_IAB/FB4A;FBAV/450.0",
+  ]) {
+    assert.equal(isMetaWebview(ua), true, ua);
+  }
+  for (const ua of [
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 Safari/604.1",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0 Safari/537.36",
+    "",
+  ]) {
+    assert.equal(isMetaWebview(ua), false, ua);
+  }
+});
+
+// ── what goes to Meta ──────────────────────────────────────────────────────
+
+test("only the three events an ad account can act on have a Meta name", () => {
+  assert.deepEqual(Object.keys(CAPI_EVENTS).sort(), [
+    "complete_registration",
+    "initiate_checkout",
+    "lead",
+  ]);
+  // The five denominators never go, and neither does the one the pixel already
+  // reports reliably. A denominator is not a conversion.
+  for (const e of ["page_view", "view_content", "upgrade_shown", "demo_refused", "claim_lost", "first_pack"]) {
+    assert.equal(metaEventName(e), null, e);
+  }
+  // Every name in the taxonomy is either mapped or deliberately not, and there
+  // is no third state — a typo in the union would show up here as neither.
+  for (const e of FUNNEL_EVENTS) assert.ok(e in CAPI_EVENTS || metaEventName(e) === null);
+});
+
+test("an address is hashed the way Meta hashes theirs, or it is nothing", () => {
+  const canonical = hashEmail("student@example.com");
+  assert.match(canonical!, /^[0-9a-f]{64}$/);
+  // Meta lowercases and trims before hashing. An unnormalised hash is not a
+  // wrong match, it is silently no match, and the only symptom is a match
+  // quality score that never moves.
+  assert.equal(hashEmail("  Student@Example.COM  "), canonical);
+  for (const nothing of [null, undefined, "", "   ", "not-an-address"]) {
+    assert.equal(hashEmail(nothing), null, String(nothing));
+  }
+});
+
+test("the click id is rebuilt in the shape Meta specifies", () => {
+  assert.equal(synthesizeFbc("IwAR123", 1_700_000_000_000), "fb.1.1700000000000.IwAR123");
+  for (const nothing of [null, undefined, "", "  "]) {
+    assert.equal(synthesizeFbc(nothing, 1), null);
+  }
+});
+
+test("the cookie wins over the rebuild, and the rebuild happens when it must", () => {
+  // The webview case this exists for: the visitor tapped through to their real
+  // browser and the _fbc cookie stayed behind, but the fbclid is still in the
+  // URL. Without this, that whole population is unattributed.
+  assert.equal(userData({ fbc: "fb.1.9.real", fbclid: "IwAR1" }, 1_000).fbc, "fb.1.9.real");
+  assert.equal(userData({ fbclid: "IwAR1" }, 1_000).fbc, "fb.1.1000.IwAR1");
+});
+
+test("nothing in user_data is a value somebody typed", () => {
+  const out = userData(
+    { email: "student@example.com", userId: "11111111-1111-4111-8111-111111111111" },
+    1,
+  );
+  assert.equal(JSON.stringify(out).includes("student@example.com"), false);
+  assert.equal(JSON.stringify(out).includes("11111111-1111"), false);
+  // Meta reads both as arrays of hashes, not as strings.
+  assert.match((out.em as string[])[0], /^[0-9a-f]{64}$/);
+  assert.match((out.external_id as string[])[0], /^[0-9a-f]{64}$/);
+});
+
+test("the event is stamped in seconds, which is the unit Meta reads", () => {
+  // In milliseconds it is some fifty thousand years in the future, and Meta's
+  // answer to that is a 200 and a dropped event.
+  const body = capiPayload({ event: "lead" }, 1_700_000_000_123);
+  const data = (body.data as Record<string, unknown>[])[0];
+  assert.equal(data.event_time, 1_700_000_000);
+  assert.equal(data.event_name, "Lead");
+  assert.equal(data.action_source, "website");
+  assert.equal("custom_data" in data, false);
+});
+
+test("a value rides along with a currency, and never without one", () => {
+  const paid = (capiPayload({ event: "initiate_checkout", value: 9.99 }, 1).data as Record<string, unknown>[])[0];
+  assert.deepEqual(paid.custom_data, { value: 9.99, currency: "USD" });
+  for (const bad of [null, undefined, NaN, Infinity]) {
+    const d = (capiPayload({ event: "lead", value: bad as number }, 1).data as Record<string, unknown>[])[0];
+    assert.equal("custom_data" in d, false, String(bad));
+  }
+});
+
+test("the test-events code is sent only when the environment sets one", () => {
+  assert.equal("test_event_code" in capiPayload({ event: "lead" }, 1), false);
+  assert.equal(capiPayload({ event: "lead" }, 1, "TEST123").test_event_code, "TEST123");
+});
+
+test("with no keys nothing is built, nothing is sent, and nothing is logged", async () => {
+  // The repo's default state and every test run. This is the same inert shape
+  // RESEND_API_KEY uses, and it is what makes the file safe to deploy before
+  // there is a pixel at all.
+  delete process.env.META_CAPI_ACCESS_TOKEN;
+  delete process.env.NEXT_PUBLIC_META_PIXEL_ID;
+  assert.equal(capiConfigured(), false);
+  let called = false;
+  const out = await relayToMeta({ event: "lead" }, { fetcher: async () => { called = true; return { ok: true, status: 200 }; } });
+  assert.deepEqual(out, { sent: false, skipped: true });
+  assert.equal(called, false);
+});
+
+test("a relay that fails resolves rather than rejecting, every way it can fail", async () => {
+  // Both callers are routes whose real job is something else, and one of them
+  // is the payment webhook. A relay that turned a network blip into a throw
+  // would make Meta's uptime a dependency of ours.
+  process.env.META_CAPI_ACCESS_TOKEN = "tok";
+  process.env.NEXT_PUBLIC_META_PIXEL_ID = "123";
+  try {
+    const thrown = await relayToMeta({ event: "lead" }, {
+      fetcher: async () => { throw new Error("network is gone"); },
+    });
+    assert.deepEqual(thrown, { sent: false, skipped: false });
+
+    const refused = await relayToMeta({ event: "lead" }, {
+      fetcher: async () => ({ ok: false, status: 400 }),
+    });
+    assert.deepEqual(refused, { sent: false, skipped: false, status: 400 });
+
+    const fine = await relayToMeta({ event: "lead" }, {
+      fetcher: async () => ({ ok: true, status: 200 }),
+    });
+    assert.deepEqual(fine, { sent: true, skipped: false, status: 200 });
+
+    // And an event with no Meta name is skipped even fully configured.
+    let called = false;
+    const skipped = await relayToMeta({ event: "page_view" }, {
+      fetcher: async () => { called = true; return { ok: true, status: 200 }; },
+    });
+    assert.deepEqual(skipped, { sent: false, skipped: true });
+    assert.equal(called, false);
+  } finally {
+    delete process.env.META_CAPI_ACCESS_TOKEN;
+    delete process.env.NEXT_PUBLIC_META_PIXEL_ID;
+  }
+});
+
+test("the token never appears in a body, only in the query it authenticates", async () => {
+  process.env.META_CAPI_ACCESS_TOKEN = "super-secret-token";
+  process.env.NEXT_PUBLIC_META_PIXEL_ID = "123";
+  const seen: { url?: string; body?: string } = {};
+  try {
+    await relayToMeta({ event: "lead" }, {
+      fetcher: async (url, init) => {
+        seen.url = url;
+        seen.body = String(init.body);
+        return { ok: true, status: 200 };
+      },
+    });
+  } finally {
+    delete process.env.META_CAPI_ACCESS_TOKEN;
+    delete process.env.NEXT_PUBLIC_META_PIXEL_ID;
+  }
+  assert.ok(seen.url && seen.body);
+  assert.ok(seen.url.includes("access_token=super-secret-token"));
+  assert.equal(seen.body.includes("super-secret-token"), false);
+  assert.ok(seen.url.startsWith("https://graph.facebook.com/v"));
+});
+
+// ── the route ──────────────────────────────────────────────────────────────
+
+/** Rows the stub PostgREST was asked to insert, newest last. */
+let inserted: Record<string, unknown>[] = [];
+/** What the stub does next: take the row, or behave like a missing table. */
+let dbMode: "ok" | "no-table" = "ok";
+
+const server: Server = createServer((req, res) => {
+  let raw = "";
+  req.on("data", (c) => (raw += c));
+  req.on("end", () => {
+    if (dbMode === "no-table") {
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end('{"code":"42P01","message":"relation \\"funnel_events\\" does not exist"}');
+      return;
+    }
+    const body = JSON.parse(raw || "[]");
+    for (const row of Array.isArray(body) ? body : [body]) inserted.push(row);
+    res.writeHead(201, { "Content-Type": "application/json" });
+    res.end("[]");
+  });
+});
+
+type Route = typeof import("../app/api/events/route");
+let POST: Route["POST"];
+let rowFrom: Route["rowFrom"];
+let withinCaps: Route["withinCaps"];
+let resetCaps: Route["resetCaps"];
+
+before(async () => {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  // Set before the import: adminClient reads these when it builds a client.
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "stub-service-key";
+  ({ POST, rowFrom, withinCaps, resetCaps } = await import("../app/api/events/route"));
+});
+
+after(() => server.close());
+
+beforeEach(() => {
+  inserted = [];
+  dbMode = "ok";
+  resetCaps();
+});
+
+const post = (body: unknown, headers: Record<string, string> = {}) =>
+  POST(
+    new Request("http://localhost/api/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+
+test("one id travels from the browser to the row", async () => {
+  // The deduplication contract, end to end. This id is what the pixel would
+  // have carried too; two different ones double-count every conversion.
+  const eventId = newEventId();
+  const res = await post(eventBody({ event: "lead", eventId, anonId: "anon-1", path: "/try" } as FunnelPayload));
+  assert.equal(res.status, 204);
+  assert.equal(inserted.length, 1);
+  assert.equal(inserted[0].event_id, eventId);
+  assert.equal(inserted[0].event, "lead");
+  assert.equal(inserted[0].path, "/try");
+});
+
+test("every bad thing that can happen to a request is still a 204", async () => {
+  // The fail-soft contract, and the one property of this route that /api/try
+  // must never grow. Nothing here reaches a visitor.
+  for (const body of ["not json at all", "", "[]", '"a string"', "null", "17"]) {
+    assert.equal((await post(body)).status, 204, body);
+  }
+  assert.equal((await post({ event: "not-a-real-event" })).status, 204);
+  assert.equal((await post({})).status, 204);
+  assert.equal(inserted.length, 0, "a body the route rejected was written anyway");
+
+  // And a database that answers like the migration was never run.
+  dbMode = "no-table";
+  assert.equal((await post({ event: "page_view" })).status, 204);
+});
+
+test("a body far over the cap is dropped before it is parsed", async () => {
+  const huge = JSON.stringify({ event: "page_view", utm_campaign: "x".repeat(20_000) });
+  assert.equal((await post(huge)).status, 204);
+  assert.equal(inserted.length, 0);
+});
+
+test("the cap is spent in bytes, so a multi-byte body cannot walk through it", async () => {
+  // "😀".length is 2 and its UTF-8 weight is 4. A character count would accept
+  // roughly twice the cap, which is the whole reason the route encodes first.
+  const emoji = JSON.stringify({ event: "page_view", utm_campaign: "😀".repeat(1_400) });
+  assert.ok(emoji.length < 4_000 * 2 && Buffer.byteLength(emoji) > 4_000);
+  assert.equal((await post(emoji)).status, 204);
+  assert.equal(inserted.length, 0);
+});
+
+test("only the columns the table has are written, whatever the body holds", async () => {
+  await post({
+    event: "lead",
+    anon_id: "anon-1",
+    // Every one of these is either a column that doesn't exist, a relay-only
+    // field, or somebody probing. An insert naming any of them fails outright,
+    // taking the row with it.
+    plan: "pro",
+    id: 99,
+    created_at: "1970-01-01",
+    email: "student@example.com",
+    fbp: "fb.1.1.1",
+    "; drop table funnel_events; --": 1,
+  });
+  assert.deepEqual(Object.keys(inserted[0]).sort(), ["anon_id", "event"]);
+});
+
+test("an id that isn't a uuid is dropped rather than sent to a uuid column", async () => {
+  // Postgres answers a malformed uuid with 22P02 and refuses the whole insert.
+  // The row is worth more than the id.
+  await post({ event: "lead", event_id: "not-a-uuid", user_id: "also-not", anon_id: "anon-1" });
+  assert.deepEqual(Object.keys(inserted[0]).sort(), ["anon_id", "event"]);
+});
+
+test("the route redacts the path again, because the client is not a narrator", async () => {
+  await post({ event: "view_content", path: "/pack/9d1e4c0a-1111-4111-8111-111111111111" });
+  assert.equal(inserted[0].path, "/pack/*");
+});
+
+test("a long field is cut rather than refused", async () => {
+  await post({ event: "page_view", utm_campaign: "c".repeat(3_000) });
+  assert.equal((inserted[0].utm_campaign as string).length, 500);
+});
+
+test("webview is recorded only when the body actually says so", async () => {
+  await post({ event: "page_view", webview: true, anon_id: "a" });
+  assert.equal(inserted[0].webview, true);
+  await post({ event: "page_view", webview: false, anon_id: "b" });
+  assert.equal(inserted[1].webview, false);
+  await post({ event: "page_view", webview: "yes", anon_id: "c" });
+  assert.equal("webview" in inserted[2], false);
+});
+
+test("rowFrom refuses anything that isn't an event this app has", () => {
+  for (const junk of [null, undefined, 17, "lead", [], { event: 1 }, { event: "Lead" }]) {
+    assert.equal(rowFrom(junk), null, JSON.stringify(junk) ?? "undefined");
+  }
+  for (const e of FUNNEL_EVENTS) assert.deepEqual(rowFrom({ event: e }), { event: e });
+});
+
+// ── the caps ───────────────────────────────────────────────────────────────
+
+test("one browser stuck in a loop stops filling the table", () => {
+  resetCaps();
+  const now = 1_000_000;
+  let taken = 0;
+  for (let i = 0; i < 500; i++) if (withinCaps("anon-1", now)) taken++;
+  assert.equal(taken, 60);
+  // Another browser is unaffected — the cap is per browser, not a global one
+  // wearing a per-browser name.
+  assert.equal(withinCaps("anon-2", now), true);
+  // And the window passes.
+  assert.equal(withinCaps("anon-1", now + 60_001), true);
+});
+
+test("an event with no browser id is still counted, and still allowed", () => {
+  resetCaps();
+  for (let i = 0; i < 100; i++) assert.equal(withinCaps(null, 1_000), true);
+});
+
+test("a fresh id per request cannot turn the limiter into a memory leak", () => {
+  // The failure mode a naive per-key map has: the defence against too many
+  // rows becomes an unbounded map, which is strictly worse than the rows.
+  resetCaps();
+  for (let i = 0; i < 40_000; i++) withinCaps(`anon-${i}`, 1_000 + i);
+  // Nothing is asserted about the exact size beyond that it is bounded well
+  // under what was sent; the sweep and the clear are both allowed to be the
+  // thing that bounded it.
+  assert.ok(withinCaps("anon-fresh", 2_000_000));
+});

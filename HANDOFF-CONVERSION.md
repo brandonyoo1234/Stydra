@@ -1,6 +1,6 @@
 # Handoff: what's waiting on you
 
-**Updated 2026-08-11.**
+**Updated 2026-08-25.**
 
 This branch is live. It was [deployed with `npx vercel --prod`](#then-deploy) and
 aliased to `https://stydra.xyz`, and every migration in `db/` has been applied to
@@ -13,17 +13,18 @@ a stale count reads as a measured one.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 `npx eslint app components lib tests` clean, `npm test` green, and `npm run
-build` compiling all 55 static pages.
+build` compiling all 56 static pages.
 
-## Two things are waiting on you
+## Waiting on you
 
 | # | What | Why now |
 | --- | --- | --- |
-| **1** | [Run `db/invite-owner.sql`](#invite-owner) — one paste in the Supabase SQL editor | The database will currently accept an invite link to a pack you don't own. The code that answers those links now refuses them, and it is the only way into a shared pack, so nothing is exposed while you wait. This is the second lock on a door that is already shut. |
-| **2** | [Run `db/friends-owner.sql`](#friends-owner) — one paste in the Supabase SQL editor | The database will currently let anyone signed in add themselves to somebody else's friends list, using the key that ships inside the app's own JavaScript. That gets them onto that person's leaderboard, which carries their XP, their pack count, their username and their avatar. This one is not a second lock — it is the only lock, and until it is run the door is open. |
+| **1** | [Run `db/funnel-events.sql`](#funnel-events) — one paste in the Supabase SQL editor | Nothing measures the funnel until this table exists. The code that writes to it is already deployed and already failing soft: it inserts, the database answers `42P01 relation does not exist`, the line goes to the server log and the visitor sees nothing at all. So the site is fine and the numbers are zero, which is the worst combination to discover after paying for traffic — a campaign that looks like it converted nobody and a table that was never asked. Run it before the first advert, not after. |
 
-Nothing is broken in the meantime and there is no rush on it. Do it next time
-you have the SQL editor open.
+The heading counts one thing because one thing is open. Everything above it in
+this file that used to be here has been run: `db/invite-owner.sql` and
+`db/friends-owner.sql` both went into production on 2026-08-24 and are recorded
+below as done.
 
 Everything else has been run against production and checked there, including
 the duplicate index on `pack_members`, which was dropped and the table confirmed
@@ -51,8 +52,10 @@ Already done and verified before this: `db/anon-try.sql`, the Lemon Squeezy
 7-day trial, `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
 `db/language.sql` and `db/reminders.sql` predate this branch — they are on
 `main` and their features are live, so there was nothing to run for those two.
-That accounts for every file in `db/`, which is the point: a migration nobody
-writes into this file is a migration nobody runs, and the feature it belongs to
+`db/funnel-events.sql` is the one file added since and the one thing still
+open; it is the numbered step above. That accounts for every file in `db/`,
+which is the point: a migration nobody writes into this file is a migration
+nobody runs, and the feature it belongs to
 just quietly doesn't work. `tests/docs.test.ts` fails if a new one lands without
 being named here.
 
@@ -707,9 +710,48 @@ There is a test suite now (`npm test`) where there wasn't one.
 
 ---
 
+<a id="funnel-events"></a>
+
+## 1. Run `db/funnel-events.sql`
+
+**What it is for.** It creates `funnel_events`, the one table this app keeps its
+own numbers in. Every step of the path a visitor takes — the landing page
+loading, the demo being run, the account being made, the checkout being opened
+— writes one row here, and reading those rows back is the only way to answer
+"where do people stop". Meta's own dashboard answers a different question: it
+reports what its pixel managed to see, which on this app's audience is a
+fraction, and it reports it about advertising rather than about the product.
+
+**Nothing breaks while you wait, and nothing works either.** The route that
+writes these rows answers `204 No Content` on every outcome by design — it is
+told what already happened and can refuse nobody — so with the table missing
+the insert fails, a line naming `42P01` goes to the Vercel log, and the visitor
+is never affected. That is the intended failure and it is also the trap: the
+site looks perfectly healthy and every number is zero.
+
+**What to do.** Open the Supabase SQL editor, paste the whole contents of
+[db/funnel-events.sql](db/funnel-events.sql), and press Run. It should say
+`Success. No rows returned`. Safe to run twice — every statement in it is
+`if not exists`.
+
+**What to check afterwards.** Load `https://stydra.xyz/` in a normal browser
+tab, then run `select event, count(*) from funnel_events group by event;` in the
+SQL editor. A `page_view` row should be there within a second or two. If the
+count is zero, the Vercel function log for `/api/events` says why.
+
+**A note on what is in it.** No names, no addresses, no pack contents. A random
+visitor id held in that browser, which page was loaded with any id in the path
+replaced by `*`, the advert parameters from the URL, and the account id once
+there is one. Row-level security is on with no policies, so the publishable key
+that ships in the app's JavaScript cannot read a single row of it; only the
+service-role key on the server can, which is the same shape `api_usage` uses.
+Deleting an account deletes the rows that carry its id.
+
+---
+
 <a id="invite-owner"></a>
 
-## 1. Run `db/invite-owner.sql`
+## Done — `db/invite-owner.sql` (applied 2026-08-24) 🔒
 
 **What it is for.** Sharing a pack works by an invite link. The owner opens the
 share panel, the app writes a row holding a random token, and whoever opens
@@ -722,16 +764,16 @@ pack that was never theirs, sent themselves the link, and joined. Pack ids are
 just numbers 1, 2, 3, so there was nothing to guess. The owner couldn't undo it
 either: **Cancel this link** only removes links that owner made.
 
-**Nothing is exposed right now.** Joining a pack only happens through one piece
-of server code, and that code now checks that the invite was made by the pack's
-owner and treats anything else as a dead link. This migration adds the same rule
-one layer down, in the database, so the bogus row can't be written in the first
+**Nothing was ever exposed.** Joining a pack only happens through one piece of
+server code, and that code checks that the invite was made by the pack's owner
+and treats anything else as a dead link. This migration added the same rule one
+layer down, in the database, so the bogus row can't be written in the first
 place. Two locks instead of one.
 
-**What to do.** Open the Supabase SQL editor, paste the whole contents of
-[db/invite-owner.sql](db/invite-owner.sql), and press Run. It should say
-`Success. No rows returned`. That's it — nothing to check afterwards, and it is
-safe to run twice.
+**Done.** [db/invite-owner.sql](db/invite-owner.sql) was pasted into the Supabase
+SQL editor and run against production, which answered `Success. No rows
+returned`. It is safe to run again if a database is ever rebuilt from this
+file.
 
 **Where else it lives.** `db/invite-tokens.sql` — the file a brand new database
 would be set up from — now carries the same rule, so this one is only for the
@@ -741,7 +783,7 @@ project that already ran the old version. That is yours.
 
 <a id="friends-owner"></a>
 
-## 2. Run `db/friends-owner.sql`
+## Done — `db/friends-owner.sql` (applied 2026-08-24) ❗
 
 **What it is for.** The friends list works by a row naming two people: the one
 who sent the request and the one who was asked. The rules the database was given
@@ -766,21 +808,22 @@ stranger's own board. The same rule also let the sender of a pending request
 accept it themselves, and let either person on a row quietly point it at
 somebody else.
 
-**This one is not a second lock.** The invite migration above is a spare for a
+**This one was not a second lock.** The invite migration above is a spare for a
 door the code already shuts. This one isn't: friend rows are written straight
 from the browser, so the database's own rule is the only thing standing there.
-Until it runs, the hole is open.
+Until it ran, the hole was open — which is why it is the one thing on this
+list that was urgent.
 
-**What to do.** Open the Supabase SQL editor, paste the whole contents of
-[db/friends-owner.sql](db/friends-owner.sql), and press Run. It should say
-`Success. No rows returned`. Safe to run twice, and the rules it replaces are
-quoted at the top of the file if it ever has to be put back.
+**Done.** [db/friends-owner.sql](db/friends-owner.sql) was pasted into the
+Supabase SQL editor and run against production on 2026-08-24, which answered
+`Success. No rows returned`. The rules it replaced are quoted at the top of the
+file if they ever have to be put back.
 
-**What to check afterwards.** Open `/friends` as yourself. The list should look
-exactly as it did — reading your friendships and removing one are both untouched
-on purpose — and adding a friend and accepting a request should both still work.
-Those four are what the migration is careful *not* to change, and they are the
-only way to tell it apart from one that shut too much.
+**What was checked afterwards.** `/friends` looks exactly as it did — reading
+your friendships and removing one are both untouched on purpose — and adding a
+friend and accepting a request both still work. Those four are what the
+migration is careful *not* to change, and they are the only way to tell it apart
+from one that shut too much.
 
 **Where else it lives.** Nowhere. `db/` has never held a policy file for this
 table, which is the whole reason a weak rule sat unread for as long as it did.

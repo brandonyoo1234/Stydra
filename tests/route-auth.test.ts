@@ -1,10 +1,12 @@
 /**
  * Every API handler names the credential it runs on.
  *
- * Seventeen of this app's twenty-three routes are `requireAuth` and nothing
- * else: a verified Supabase JWT, or a 401. The other six are reachable without
- * one on purpose — a cron secret, a webhook signature, two opaque URL tokens,
- * and the free demo — and each of those is a different, hand-rolled credential.
+ * Seventeen of this app's twenty-four routes are `requireAuth` and nothing
+ * else: a verified Supabase JWT, or a 401. The other seven are reachable
+ * without one on purpose — a cron secret, a webhook signature, two opaque URL
+ * tokens, the free demo, and the funnel log — and each of those is a
+ * different, hand-rolled credential, or in the log's case an argument for why
+ * it needs none.
  *
  * That asymmetry is the risk. The authenticated routes look identical to each
  * other, so a new one written by copying a neighbour inherits the check for
@@ -71,6 +73,19 @@ const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
     credential: "the opaque share id",
     proof: /readSharedPack\(/,
   },
+  "app/api/events/route.ts": {
+    // The funnel log, and the one entry here that names no credential, because
+    // it has none and should not: the first event it records happens before
+    // the visitor has an account and often before they want one, so a check
+    // would only mean logging nothing about the part of the funnel we are
+    // trying to measure. What replaces the credential is that the route is
+    // write-only into a service-role-only table and answers 204 to everything,
+    // so a stranger's reward for forging events is wrong numbers in our own
+    // readout. The proof is that it is still write-only: the moment this file
+    // learns to `select`, this entry stops being true and this test says so.
+    credential: "no credential — an insert-only sink for a table nobody reads back",
+    proof: /^(?![\s\S]*\.select\()[\s\S]*\.from\(\"funnel_events\"\)\.insert\(/,
+  },
   "app/api/try/route.ts": {
     // The free demo: the only route in the app that spends Anthropic tokens
     // with no account behind it, which is why it is metered per browser before
@@ -115,7 +130,7 @@ test("the scan is reading the routes it thinks it is", () => {
   // this one is still working: it found handlers in every route file, and it
   // found the ones we know are there.
   const files = apiRoutes().map(([rel]) => rel);
-  assert.ok(files.length >= 23, `only ${files.length} route files found`);
+  assert.ok(files.length >= 24, `only ${files.length} route files found`);
   const seen = new Set(all.map((h) => h.rel));
   assert.deepEqual(
     files.filter((f) => !seen.has(f)),
