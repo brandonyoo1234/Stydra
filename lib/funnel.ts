@@ -22,6 +22,7 @@
  */
 import type { Locale } from "@/lib/i18n/config";
 import { fetchWithDeadline } from "./fetch-deadline";
+import { attributionPayload, firstTouch } from "./attribution";
 
 /**
  * The taxonomy, closed, and identical to the check constraint in
@@ -319,7 +320,15 @@ export function trackFunnel(
   // other way round: a caller that passes `webview: undefined` explicitly must
   // get the sniffed answer, not undefined, and a spread placed last would hand
   // back the undefined it was given.
+  // The first touch, captured here because this is the first line every entry
+  // page reaches: the page view fires on load, while the advert's parameters
+  // are still in the URL. Every event after it carries the same campaign, so a
+  // conversion in the log can be counted against the advert that bought it
+  // without a join to anything.
+  const attribution = attributionPayload(firstTouch());
+
   logEvent({
+    ...attribution,
     ...extra,
     event,
     eventId,

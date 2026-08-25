@@ -89,6 +89,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // account would key it to the thing it was invented to observe the creation
   // of. It is a random uuid and names nobody.
   "stydra-anon-id": "DEVICE",
+  // The advert that brought this visitor, kept until there is an account to
+  // write it onto. The browser's for the same reason as the id above, and more
+  // so: it is captured before the account exists and its whole job is to
+  // survive until one does. Nobody's name is in it — the utm_* parameters we
+  // put on our own links, Meta's click id, and which page the click landed on.
+  "stydra-attribution": "DEVICE",
 
   // Not a key at all: the fallback salt for hashing an anonymous visitor's IP.
   "stydra-anon-try": "NOT_STORAGE",

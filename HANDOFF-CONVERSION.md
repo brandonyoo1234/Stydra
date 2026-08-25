@@ -21,8 +21,9 @@ build` compiling all 56 static pages.
 | --- | --- | --- |
 | **1** | [Run `db/funnel-events.sql`](#funnel-events) — one paste in the Supabase SQL editor | Nothing measures the funnel until this table exists. The code that writes to it is already deployed and already failing soft: it inserts, the database answers `42P01 relation does not exist`, the line goes to the server log and the visitor sees nothing at all. So the site is fine and the numbers are zero, which is the worst combination to discover after paying for traffic — a campaign that looks like it converted nobody and a table that was never asked. Run it before the first advert, not after. |
 | **2** | [Run `db/anon-try-cookie.sql`](#anon-try-cookie) — one paste, and set `ANON_COOKIE_SECRET` | The free demo is capped one-per-visitor, and until this runs "visitor" means "IP address". A mobile carrier puts thousands of phones behind one address, so on paid mobile traffic the second person to tap the advert that day is told they have already used a demo they have never seen. That is the most expensive sentence in the funnel and it is shown to someone whose click was paid for. The column this adds lets the cap count a signed cookie instead, with the address demoted to an hourly ceiling. Nothing changes until both this and the secret are in place; with either missing the route runs today's IP-only cap unchanged. |
+| **3** | [Run `db/profile-attribution.sql`](#profile-attribution) — one paste | This is the only thing in the system that can answer "which campaign produced revenue". The purchase arrives from the Lemon Squeezy webhook with no browser attached, so there is nothing in it to join back to the advert click; the account is the join, and these columns are where the campaign is written at sign-up. Without them the app saves the account, logs a line naming this file, and loses the attribution for good — it is a first touch, and it does not come round again. Run it before the first advert. |
 
-Both steps are new since this branch started; everything above them in
+All three steps are new since this branch started; everything above them in
 this file that used to be here has been run: `db/invite-owner.sql` and
 `db/friends-owner.sql` both went into production on 2026-08-24 and are recorded
 below as done.
@@ -53,8 +54,8 @@ Already done and verified before this: `db/anon-try.sql`, the Lemon Squeezy
 7-day trial, `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
 `db/language.sql` and `db/reminders.sql` predate this branch — they are on
 `main` and their features are live, so there was nothing to run for those two.
-`db/funnel-events.sql` and `db/anon-try-cookie.sql` are the two files added
-since, and they are the two numbered steps above. That accounts for every file in `db/`,
+`db/funnel-events.sql`, `db/anon-try-cookie.sql` and `db/profile-attribution.sql`
+are the three files added since, and they are the three numbered steps above. That accounts for every file in `db/`,
 which is the point: a migration nobody writes into this file is a migration
 nobody runs, and the feature it belongs to
 just quietly doesn't work. `tests/docs.test.ts` fails if a new one lands without
@@ -811,6 +812,54 @@ signs. It is not the visitor id used for the funnel log — that one is readable
 by the page and this one deliberately is not, because a limit decided on a value
 a page can rewrite is not a limit. It carries no name, no address, and nothing
 about what was generated. Row-level security on `anon_try_usage` is unchanged.
+
+---
+
+<a id="profile-attribution"></a>
+
+## 3. Run `db/profile-attribution.sql`
+
+**What it is for.** It adds eight nullable columns to `profiles` recording the
+advert that brought each account: the `utm_*` parameters, Meta's click id, the
+page the click landed on, and when it happened.
+
+**Why it cannot be worked out later.** `funnel_events` measures the path —
+landed, ran the demo, signed up. It cannot measure the money. The row that
+proves revenue is the Lemon Squeezy webhook, which arrives days or weeks later,
+from a server, with no browser and no visitor id attached to it. There is
+nothing in that request to join back to the click. The account is the only
+thing present at both ends, so the campaign is written onto the account at
+sign-up and stays there. Then the report is one query:
+
+```
+select signup_utm_campaign, plan, count(*)
+from profiles group by 1, 2 order by 1;
+```
+
+**Why the order matters.** This is a *first touch* — the visit that introduced
+someone to the product, captured once and never overwritten. An account that
+signs up while these columns are missing has no second chance to be attributed:
+the app saves the username, logs a line naming this file, and the campaign is
+gone. So this goes in before the first advert, not after the first purchase.
+
+**What to do.** Open the Supabase SQL editor, paste the whole contents of
+[db/profile-attribution.sql](db/profile-attribution.sql), and press Run. It
+should say `Success. No rows returned`. Safe to run twice — every statement is
+`if not exists`.
+
+**What to check afterwards.** Run `select signup_utm_campaign, count(*) from
+profiles group by 1;` — it should answer, with every existing row under `null`.
+Then open `https://stydra.xyz/?utm_source=test&utm_campaign=check-me` in a
+fresh private window, make an account, finish the username screen, and run it
+again: the new account should be sitting under `check-me`.
+
+**A note on what is in it.** Only what was in the URL of a link we published —
+parameters we set ourselves and Meta's click id. No names, no addresses,
+nothing typed. The landing path has any id segment replaced with `*` before it
+is stored, so a pack id cannot reach a marketing report. All null is the
+ordinary state of an organic sign-up, and an untagged visit deliberately stores
+nothing at all: a first touch recorded for an organic reader is the record that
+would refuse the advert click a week later.
 
 ---
 

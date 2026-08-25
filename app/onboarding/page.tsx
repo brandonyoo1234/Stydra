@@ -7,7 +7,19 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { demoPack } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
-import { isUsernameTaken, readProfile, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
+import {
+  isUsernameTaken,
+  readProfile,
+  saveProfileWithOptional,
+  DUPLICATE_KEY,
+} from "@/lib/profile";
+import {
+  attributionFields,
+  attributionFromMetadata,
+  attributionPayload,
+  mergeAttribution,
+  readAttribution,
+} from "@/lib/attribution";
 import { track } from "@/lib/pixel-boot";
 import { authCheckResult } from "@/lib/auth-screen";
 import { hereNow, safeInternalPath, signInHref } from "@/lib/safe-path";
@@ -168,7 +180,29 @@ function Onboarding() {
       // The error used to be discarded too, so a failed write still advanced the
       // user out of onboarding — and they arrived with no username, which is what
       // the leaderboard and friend search look you up by.
-      const { error: saveError } = await saveProfile(supabase, uid, { username: name });
+      // The advert that produced this account, resolved from the two stores
+      // it can be in: this browser's own first touch, and the copy carried in
+      // user metadata for the accounts whose confirmation email was opened
+      // somewhere else. Written in the SAME call as the username — a second
+      // write to `profiles` is how the duplicate rows that void subscriptions
+      // got there — and dropped without complaint on a database that has not
+      // had db/profile-attribution.sql run on it yet.
+      const attribution = mergeAttribution(
+        readAttribution(),
+        attributionFromMetadata(session?.user?.user_metadata),
+      );
+      const { error: saveError, degraded } = await saveProfileWithOptional(
+        supabase,
+        uid,
+        { username: name },
+        attributionFields(attribution),
+      );
+      if (degraded) {
+        console.warn(
+          "[onboarding] attribution columns are missing — run db/profile-attribution.sql; " +
+            "until then the username is saved and the campaign is not",
+        );
+      }
       if (saveError) {
         // Someone claimed the name between the check and the write.
         setError({
@@ -194,6 +228,12 @@ function Onboarding() {
         locale,
         userId: uid,
         email: session?.user?.email ?? undefined,
+        // Explicitly, rather than leaving it to the default in `trackFunnel`:
+        // on the cross-device confirmation path this browser has no first
+        // touch of its own, and the metadata copy is the only place the click
+        // id exists. It is what lets Meta match this registration to the
+        // advert — an unmatched CompleteRegistration teaches an ad set nothing.
+        ...attributionPayload(attribution),
       });
 
       if (next) {

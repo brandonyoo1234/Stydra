@@ -95,7 +95,7 @@ test("no purchase-intent event is fired from the refusal branch", () => {
 // ── Registration ───────────────────────────────────────────────────────────
 
 test("complete_registration fires after the username write, and only if it worked", () => {
-  const save = ONBOARDING.indexOf("const { error: saveError } = await saveProfile(");
+  const save = ONBOARDING.indexOf("error: saveError, degraded } = await saveProfileWithOptional(");
   const failed = ONBOARDING.indexOf("if (saveError) {", save);
   const closed = ONBOARDING.indexOf("\n      }", failed);
   const event = ONBOARDING.indexOf('track("complete_registration"');

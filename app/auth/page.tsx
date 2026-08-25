@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState, Suspense } from "react";
 import { supabase } from "@/lib/supabase";
+import { attributionFields, firstTouch } from "@/lib/attribution";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
@@ -239,7 +240,17 @@ function AuthForm() {
         // up by email came back to a blank homepage: /claim never ran, and the
         // pack they came for sat unclaimed in localStorage until it expired.
         // The one place in the funnel where we had already spent the tokens.
-        options: { emailRedirectTo: `${window.location.origin}${signupDestination(redirect)}` },
+        options: {
+          emailRedirectTo: `${window.location.origin}${signupDestination(redirect)}`,
+          // The advert that brought them, carried in Supabase user metadata.
+          // This is the one store that survives the hop this funnel has in the
+          // middle of it: the confirmation email can be opened on a different
+          // device, where localStorage holds nothing and the campaign that paid
+          // for this account would otherwise be lost between the click and the
+          // profile row. Written at sign-up, read back at onboarding. Empty
+          // object when the visit was untagged, which is most of them.
+          data: attributionFields(firstTouch()),
+        },
       });
       if (signUpError) throw signUpError;
       if (signUpData.user && !signUpData.user.email_confirmed_at) {

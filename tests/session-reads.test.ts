@@ -70,7 +70,7 @@ test("the username save asks storage who is signed in rather than waiting to be 
     "getSession reads local storage; getUser is the round-trip that loses the race");
   assert.ok(body.indexOf("getSession") < body.indexOf("isUsernameTaken"),
     "resolving after the availability check would leave the write with nothing to write to");
-  assert.match(body, /saveProfile\(supabase,\s*uid,/,
+  assert.match(body, /saveProfile(?:WithOptional)?\(\s*supabase,\s*uid,/,
     "the resolved id, not the state that may not have arrived");
 });
 

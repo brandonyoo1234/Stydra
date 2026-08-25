@@ -224,7 +224,9 @@ test("the demo pack insert is guarded the same way", () => {
 
 test("onboarding writes the profile through the one sanctioned path", () => {
   // A bare upsert with no conflict target is the other way to get a second row.
-  assert.match(ONBOARDING, /saveProfile\(/);
+  // `saveProfileWithOptional` is the same sanctioned path with the attribution
+  // columns attached — it calls `saveProfile` for both of its writes.
+  assert.match(ONBOARDING, /saveProfile(?:WithOptional)?\(/);
   assert.doesNotMatch(ONBOARDING, /from\("profiles"\)/);
 });
 
@@ -272,7 +274,11 @@ test("every screen saves the name the rules handed back", () => {
     // the exact bug two of these were fixed for once already. The id in the
     // middle is deliberately loose — /onboarding resolves its own rather than
     // reading the state, and tests/session-reads.test.ts is where that lives.
-    assert.match(source, /saveProfile\(supabase, \w+, \{ username: name \}\)/, screen);
+    assert.match(
+      source,
+      /saveProfile(?:WithOptional)?\(\s*supabase,\s*\w+,\s*\{ username: name \}/,
+      screen,
+    );
     assert.doesNotMatch(source, /\.trim\(\)\.toLowerCase\(\)/, screen);
     // The raw input, saved. This is what /profile did, and the shape is short
     // enough to reappear in a hurry.

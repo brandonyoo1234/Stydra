@@ -340,19 +340,53 @@ export async function saveProfile(
   return updateOrInsert(client, "profiles", { user_id: userId }, fields);
 }
 
+/**
+ * PostgREST for a column that isn't there — 42703 from Postgres when it's named
+ * in a filter, PGRST204 from the client's schema cache when it's in the payload.
+ * Either one means a migration this deployment expects hasn't been run yet.
+ */
+const NO_SUCH_COLUMN = new Set(["42703", "PGRST204"]);
+
+/**
+ * Write a profile with some columns that may not exist yet.
+ *
+ * `fields` is what the caller came to write; `optional` is what it would like
+ * to write alongside — today, the attribution columns db/profile-attribution.sql
+ * adds. One call when the columns are there, which is the point: the username
+ * and the campaign that produced it land in the same write, so onboarding never
+ * touches `profiles` twice and never races itself into a duplicate row.
+ *
+ * When the migration has not been run, PostgREST refuses the whole payload
+ * (`PGRST204` from the schema cache, `42703` from Postgres) and the write that
+ * mattered would fail with it — a deploy that reached production before the SQL
+ * did would refuse every new account a username. So that one error, and only
+ * that one, is retried with the optional half dropped. Every other failure is
+ * the caller's to handle exactly as before.
+ *
+ * `degraded` says the retry happened, so the caller can say which file to run.
+ */
+export async function saveProfileWithOptional(
+  client: SupabaseClient,
+  userId: string,
+  fields: Record<string, unknown>,
+  optional: Record<string, unknown>,
+): Promise<{ error: ReadFailure | null; created: boolean; degraded: boolean }> {
+  if (Object.keys(optional).length === 0) {
+    return { ...(await saveProfile(client, userId, fields)), degraded: false };
+  }
+  const first = await saveProfile(client, userId, { ...fields, ...optional });
+  if (!first.error || !NO_SUCH_COLUMN.has(first.error.code ?? "")) {
+    return { ...first, degraded: false };
+  }
+  return { ...(await saveProfile(client, userId, fields)), degraded: true };
+}
+
 /** The column db/plan-updated-at.sql adds. Named once: the filter and the
  *  payload below have to agree, and a typo in either is silent. */
 export const PLAN_UPDATED_AT = "plan_updated_at";
 
 /** The column db/plan-subscription.sql adds, for the same reason. */
 export const PLAN_SUBSCRIPTION_ID = "plan_subscription_id";
-
-/**
- * PostgREST for a column that isn't there — 42703 from Postgres when it's named
- * in a filter, PGRST204 from the client's schema cache when it's in the payload.
- * Either one means one of the two migrations above hasn't been run yet.
- */
-const NO_SUCH_COLUMN = new Set(["42703", "PGRST204"]);
 
 /**
  * "This event still owns the plan, or it isn't taking anything away."
