@@ -108,11 +108,10 @@ has an "Open Stydra" button pointing at https://stydra.xyz, and `LAUNCH30`
 
 Waiting on the owner, and nothing measures until they land:
 
-- The three secrets pasted into Vercel Production as **Secret**:
-  `ANON_COOKIE_SECRET`, `META_CAPI_ACCESS_TOKEN`, `RESEND_API_KEY`.
-  `RESEND_API_KEY` already exists in Production and Preview (updated Jul 9) —
-  its value cannot be read back from the dashboard, so the owner confirms it is
-  a live key rather than a placeholder, which is all checklist item 11 needs.
+- Two secrets pasted into Vercel Production as **Secret**:
+  `ANON_COOKIE_SECRET` and `META_CAPI_ACCESS_TOKEN`. `RESEND_API_KEY` is
+  **done** — checked in the Resend dashboard 2026-08-25, the key is live and
+  the cron really sent reminders 22h earlier, so the emails are out of dry-run.
 - `NEXT_PUBLIC_META_PIXEL_ID`, never supplied, so left unset. The pixel and
   `lib/capi.ts` are inert without it.
 - A Production redeploy after the secrets are in. `NEXT_PUBLIC_` values are
@@ -120,6 +119,30 @@ Waiting on the owner, and nothing measures until they land:
   until a rebuild.
 - The whole Meta side: Business Manager, the pixel, Test Events QA, the
   $10–20/day test and the readout.
+
+## The reminder emails send, and Gmail blocks them
+
+Found 2026-08-25 while confirming `RESEND_API_KEY`. The cron is live and sends;
+almost nothing arrives. Of the seven reminders sent 2026-08-25 01:54, one was
+delivered, one was suppressed, and every other one bounced with the same
+Gmail reply:
+
+    550-5.7.1 Gmail has detected that this message is likely suspicious due to
+    the very low reputation of the sending domain.
+
+It is not a misconfiguration. stydra.xyz is Verified in Resend, and DNS has
+DKIM (`resend._domainkey`), SPF (`send.stydra.xyz`, amazonses) and a DMARC
+record (`p=none`) — all checked. It is a cold domain being asked to deliver a
+daily batch of emoji-loaded subject lines ("Your brain called—41 Stydra cards
+are evaporating 🧠") to Gmail addresses, one of which is a dead tester account
+Resend already suppresses. Gmail reads that as bulk mail from a stranger.
+
+Nothing in this repository fixes it. It is warm-up and engagement: send to a
+handful of people who actually open, over weeks, before the whole list; drop
+the dead addresses; tighten DMARC once traffic is real. Worth doing before the
+traffic test values these emails as retention, because today they are not
+retaining anybody — and worth knowing that the ad readout will show reminders
+having no effect for a reason that has nothing to do with the ads.
 
 ## House rules already learned the hard way
 
