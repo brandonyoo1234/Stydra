@@ -537,7 +537,9 @@ export default function SignedInHome({
             limit, so an uncounted library is not evidence for it either way:
             below the threshold it would be silent about a real limit, above it
             it would sell a plan on a number nobody read. */}
-        {plan && packsCount !== null && <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} />}
+        {plan && packsCount !== null && (
+          <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} email={userEmail} />
+        )}
 
         </div>{/* end left column */}
 

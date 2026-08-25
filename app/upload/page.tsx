@@ -266,6 +266,8 @@ function UploadForm() {
   const [saved, setSaved] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  // For the checkout URL under a quota refusal — see components/UpgradePrompt.
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const [packId, setPackId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [studyGuide, setStudyGuide] = useState<StudyStep[]>([]);
@@ -294,6 +296,7 @@ function UploadForm() {
     supabase.auth.getUser().then(async ({ data }) => {
       const uid = data.user?.id ?? null;
       setUserId(uid);
+      setUserEmail(data.user?.email ?? null);
       if (!uid) return;
       // What the student has left, before they paste a lecture in rather than
       // after. The cap used to be introduced by the refusal — three packs of
@@ -474,6 +477,7 @@ function UploadForm() {
     // upgrade buttons it renders had no buyer to attach — the one click in the
     // app most likely to be a purchase was the one least able to be credited.
     if (uid && uid !== userId) setUserId(uid);
+    if (session?.user?.email) setUserEmail(session.user.email);
     if (uid) {
       // Read again rather than trusting the meter drawn on mount: a pack
       // generated in another tab, or half an hour of pasting, and the number
@@ -1068,7 +1072,7 @@ function UploadForm() {
               <div className="mt-4 rounded-2xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
-                {quota && <UpgradePrompt kind={quota} userId={userId} />}
+                {quota && <UpgradePrompt kind={quota} userId={userId} email={userEmail} />}
               </div>
             )}
 

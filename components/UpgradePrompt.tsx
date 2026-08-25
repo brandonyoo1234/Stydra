@@ -24,11 +24,21 @@ import { useFunnelOnce } from "@/lib/use-funnel";
 export function UpgradePrompt({
   kind,
   userId,
+  email,
   portalUrl,
 }: {
   /** "free" — out of a free allowance. "plan" — a paid plan's own cap. */
   kind: "free" | "plan";
   userId: string | null;
+  /**
+   * The viewer's address, for the checkout form. Same rules as `userId`: the
+   * screen passes it when it has it, null is not a broken state, and the URL
+   * is built without it. It is worth threading because of where these buttons
+   * are — under a refusal, at the one moment in the app where somebody has
+   * work in front of them they cannot finish, and every field of a payment
+   * form standing between them and finishing it is a chance to give up.
+   */
+  email?: string | null;
   /**
    * The viewer's own `profiles.customer_portal_url`. Only the "plan" branch
    * uses it — /upload only ever reaches the free one and passes nothing. See
@@ -70,6 +80,7 @@ export function UpgradePrompt({
       <CheckoutLink
         plan="pro"
         userId={userId}
+        email={email}
         className="rounded-full px-4 py-2 text-xs"
         style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
       >
@@ -78,6 +89,7 @@ export function UpgradePrompt({
       <CheckoutLink
         plan="max"
         userId={userId}
+        email={email}
         className="rounded-full px-4 py-2 text-xs font-medium"
         style={{ border: `1px solid ${S.border}`, color: S.accent }}
       >

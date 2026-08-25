@@ -200,6 +200,11 @@ export default function SolvePage() {
   // Pro for 40 a month" on a screen with nothing to click.
   const [upsell, setUpsell] = useState<"free" | "plan" | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  // Kept beside the id and read only by the upgrade prompt below: it goes into
+  // the Lemon Squeezy URL so the form is prefilled at the refusal. Resolved
+  // from the same session read as the id, because a second read on the click
+  // is a round-trip in front of a purchase.
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   // Read in the same branch as the id below, for the same reason.
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   /**
@@ -243,6 +248,7 @@ export default function SolvePage() {
       // key the last answer is stored under (lib/solve-store.ts), and the
       // checkout branch below reads the same value from the same place.
       setUserId(uid);
+      setUserEmail(data.session?.user?.email ?? null);
 
       // Restored before the count, and without an await between the two calls,
       // so this lands in the same render as the id it was keyed on. The panel
@@ -416,6 +422,7 @@ export default function SolvePage() {
           if (!mine()) return;
           const uid = data.session?.user?.id ?? null;
           setUserId(uid);
+          setUserEmail(data.session?.user?.email ?? null);
           setUpsell(r.code === "quota_solve_free" ? "free" : "plan");
           // Only the paid-cap prompt sends anyone to billing, and only
           // somebody already subscribed has a portal to be sent to. `plan`
@@ -619,7 +626,7 @@ export default function SolvePage() {
           <div className="mt-4 rounded-2xl px-4 py-3"
             style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
-            {upsell && <UpgradePrompt kind={upsell} userId={userId} portalUrl={portalUrl} />}
+            {upsell && <UpgradePrompt kind={upsell} userId={userId} email={userEmail} portalUrl={portalUrl} />}
           </div>
         )}
 

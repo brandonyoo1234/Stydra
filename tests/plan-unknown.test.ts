@@ -270,7 +270,7 @@ test("nothing on the home screen reads an unknown plan as a plan it isn't", () =
   // is the library count standing down for the same reason from the other
   // side: the nudge argues from a number of packs, and a library nobody could
   // read is not a number of packs. See tests/counts-from-a-read.test.ts.
-  assert.match(s, /\{plan && packsCount !== null && <UpgradeNudge/, "the upgrade nudge is offered before the plan is known");
+  assert.match(s, /\{plan && packsCount !== null && \(?\s*<UpgradeNudge/, "the upgrade nudge is offered before the plan is known");
 });
 
 // ── stubs ──────────────────────────────────────────────────────────────────

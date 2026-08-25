@@ -10,6 +10,7 @@ import { NewTabLink } from "@/components/NewTabLink";
 import { PRICE_USD } from "@/lib/plan";
 import { track } from "@/lib/pixel-boot";
 import { readCookie } from "@/lib/funnel";
+import { useInAppBrowser } from "@/lib/webview";
 
 /**
  * Meta's own cookies, read here because here is where they still exist.
@@ -115,6 +116,7 @@ export function CheckoutLink({
   children: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
+  const inApp = useInAppBrowser();
 
   // The cookies, read the way a render is allowed to read something outside
   // React.
@@ -166,13 +168,50 @@ export function CheckoutLink({
   });
 
   if (userId) {
+    const href = checkoutUrl(plan, userId, email, meta);
+    /**
+     * Both marks, on the press, on either branch.
+     *
+     * `markUpgradeStarted` is what tells the plan poll in
+     * lib/use-plan-refresh.ts that the next return to this tab is a return
+     * from a checkout. That hook does already catch this anchor by its href,
+     * from a capture-phase listener on the document — but that listener is a
+     * safety net for links written anywhere in the app, and it is mounted by
+     * the root layout, which is a lot of distance between a press and the
+     * thing that has to notice it. The mark is idempotent and consumed once,
+     * so saying it here as well costs nothing and removes the distance.
+     */
+    const press = () => {
+      markUpgradeStarted();
+      recordCheckout(plan, userId, email);
+    };
+
+    /**
+     * In a webview the checkout replaces this page instead of opening beside
+     * it.
+     *
+     * `target="_blank"` inside Instagram's browser does not do what it does in
+     * a browser. Depending on the app and the version it opens a second
+     * webview with no address bar and no way back to this one, or it is
+     * ignored outright, or it hands the visitor to the system browser where
+     * there is no session — and the last of those is a payment that cannot be
+     * matched to an account. Same-tab is the boring path and the one that
+     * survives: the visitor comes back to this page, the poll above notices,
+     * and the plan updates in front of them.
+     *
+     * The disclosure goes with the new tab, because there is no longer one to
+     * disclose. It is the only reason this branch is not a NewTabLink.
+     */
+    if (inApp) {
+      return (
+        <a href={href} onClick={press} className={className} style={style}>
+          {children}
+        </a>
+      );
+    }
+
     return (
-      <NewTabLink
-        href={checkoutUrl(plan, userId, email, meta)}
-        onClick={() => recordCheckout(plan, userId, email)}
-        className={className}
-        style={style}
-      >
+      <NewTabLink href={href} onClick={press} className={className} style={style}>
         {children}
       </NewTabLink>
     );

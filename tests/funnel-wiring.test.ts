@@ -122,8 +122,12 @@ test("both checkout branches report, and neither invents a price", () => {
   // has two branches: the anchor a screen that knows its viewer renders, and
   // the button /upload and the walls render. Half the instrumentation is a
   // conversion rate over a self-selected half of the buyers.
-  assert.match(CHECKOUT, /onClick=\{\(\) => recordCheckout\(plan, userId, email\)\}/,
+  // Both anchor branches — the new tab and the webview's same-tab — share one
+  // `press`, which is the point of it being one.
+  assert.match(CHECKOUT, /const press = \(\) => \{\s*markUpgradeStarted\(\);\s*recordCheckout\(plan, userId, email\);\s*\};/,
     "the anchor branch opens a checkout nobody counted");
+  assert.equal(CHECKOUT.match(/onClick=\{press\}/g)?.length, 2,
+    "one of the two anchor branches opens a checkout nobody counted");
   assert.match(CHECKOUT, /markUpgradeStarted\(\);\s*recordCheckout\(plan, user\.id, user\.email\);/,
     "the click-resolve branch opens a checkout nobody counted");
   assert.match(CHECKOUT, /value: PRICE_USD\[plan\]/,

@@ -330,3 +330,101 @@ test("the cookies are read after the render, not during it", () => {
   const render = code.slice(code.indexOf("if (userId) {"));
   assert.doesNotMatch(render, /readCookie\(/, "a cookie is read during the render that ships to the server");
 });
+
+// ── The address, on every surface that has one ─────────────────────────────
+
+/**
+ * Lemon Squeezy prefills its form from `checkout[email]`, and the address is
+ * the longest thing anybody types into it.
+ *
+ * Two of the ten entries did not pass one. Both are the same moment — a quota
+ * refusal, with work on screen that cannot be finished — which is the press
+ * most likely to be somebody's first, and it was arriving at an empty form. The
+ * screens all knew the address; it was read out of the session for the id and
+ * then dropped.
+ *
+ * The prop is optional and null is not a broken state, so this cannot be
+ * pinned by a type. It is pinned by reading the screens.
+ */
+test("every screen that knows the buyer passes their address to the checkout", () => {
+  const screens: [string, RegExp][] = [
+    ["app/signed-in-home.tsx", /<UpgradeNudge[^>]*email=\{userEmail\}/],
+    ["app/solve/page.tsx", /<UpgradePrompt[^>]*email=\{userEmail\}/],
+    ["app/upload/page.tsx", /<UpgradePrompt[^>]*email=\{userEmail\}/],
+    ["app/notes/page.tsx", /<UpgradePrompt[^>]*email=\{userEmailRef\.current\}/],
+  ];
+  for (const [file, shape] of screens) {
+    assert.match(src(file).replace(/\s+/g, " "), shape, `${file} sends a buyer to an empty form`);
+  }
+});
+
+test("the address comes from the read the screen already does", () => {
+  // Out of the session object the id came from, in the same handler. The
+  // alternative — a lookup on the click — is a round-trip standing in front of
+  // a purchase, which is the round-trip `getSession` was chosen over in the
+  // first place.
+  const shapes: [string, RegExp][] = [
+    ["app/solve/page.tsx", /setUserId\(uid\);\s*setUserEmail\(data\.session\?\.user\?\.email \?\? null\);/],
+    ["app/upload/page.tsx", /setUserId\(uid\);\s*setUserEmail\(data\.user\?\.email \?\? null\);/],
+    ["app/notes/page.tsx", /userIdRef\.current = id;\s*userEmailRef\.current = data\.session\?\.user\?\.email \?\? null;/],
+  ];
+  for (const [file, shape] of shapes) {
+    assert.match(src(file), shape, `${file} does not resolve the address beside the id`);
+  }
+});
+
+test("the two prompts hand the address on rather than holding it", () => {
+  for (const file of ["components/UpgradePrompt.tsx", "components/UpgradeNudge.tsx"]) {
+    const code = src(file).replace(/\s+/g, " ");
+    assert.match(code, /email\?: string \| null;/, `${file} has no address to pass`);
+    assert.match(code, /<CheckoutLink[^>]*email=\{email\}/, `${file} takes an address and drops it`);
+  }
+});
+
+// ── The webview branch ─────────────────────────────────────────────────────
+
+/**
+ * Inside Instagram's browser the checkout replaces the page instead of opening
+ * beside it.
+ *
+ * `target="_blank"` in a webview is not the thing it is in a browser: depending
+ * on the app it opens a second webview with no address bar and no way back, it
+ * is ignored, or it hands the visitor to the system browser — where there is no
+ * session, which is a payment that cannot be matched to an account. Same-tab is
+ * the boring path and the one that survives, and lib/plan-refresh.ts already
+ * has the return covered.
+ */
+test("a webview gets a same-tab checkout, and no disclosure of a tab that isn't opening", () => {
+  const code = src("components/CheckoutLink.tsx").replace(/\s+/g, " ");
+  assert.match(code, /if \(inApp\) \{ return \( <a href=\{href\} onClick=\{press\}/);
+  assert.match(code, /const inApp = useInAppBrowser\(\);/);
+  // And the ordinary path is untouched: everywhere that is not a webview still
+  // opens beside the app, which is what keeps an abandoned purchase from
+  // costing the page it was abandoned from.
+  assert.match(code, /return \( <NewTabLink href=\{href\} onClick=\{press\}/);
+});
+
+test("the plan poll is told a purchase started on every branch that starts one", () => {
+  // Three presses reach Lemon Squeezy: the new tab, the webview's same tab, and
+  // the click-resolve button. All three mark, and the mark is what turns the
+  // next return to this tab into a plan re-read instead of a stale Free badge.
+  const code = src("components/CheckoutLink.tsx");
+  assert.equal(code.match(/markUpgradeStarted\(\)/g)?.length, 2,
+    "one mark for the shared anchor press, one for the click-resolve path");
+  assert.equal(code.match(/onClick=\{press\}/g)?.length, 2);
+  // The document-level listener in lib/use-plan-refresh.ts is the safety net
+  // behind all of this, and it recognises the anchor by its href.
+  assert.equal(isBillingHref(checkoutUrl("pro", "user-1", "a@b.co", { fbp: null, fbc: null })), true);
+});
+
+test("the overlay is not introduced", () => {
+  // lemon.js opens the checkout in an iframe over the page. It is the worse
+  // shape here for the same reason the redirect is the better one: an iframe
+  // inside a webview inherits that webview's storage partitioning, and it adds
+  // a second way to reach checkout beside the one choke point every one of
+  // these tests is written against.
+  for (const f of APP_FILES) {
+    assert.ok(!src(f).includes("lemon.js"), `${f} loads the Lemon Squeezy overlay`);
+    assert.ok(!src(f).includes("LemonSqueezy.Url.Open"), `${f} opens an overlay checkout`);
+  }
+});

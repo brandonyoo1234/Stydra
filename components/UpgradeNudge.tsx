@@ -25,6 +25,14 @@ type Props = {
    * everyone who signed in on that machine for the next week.
    */
   userId: string | null;
+  /**
+   * The viewer's address, forwarded to the checkout so Lemon Squeezy's form
+   * arrives with it filled in. Optional, and null is not a broken state — the
+   * URL is simply built without it, which is what this component did until
+   * now. Typing an address is the single largest step in that form, and this
+   * panel is shown to someone who was not trying to buy anything a moment ago.
+   */
+  email?: string | null;
   /** Free users who've built at least this many packs are engaged upgrade candidates. */
   threshold?: number;
 };
@@ -56,7 +64,7 @@ type Props = {
  * So the question is asked of the props on every render (`nudgeShows`) rather
  * than answered once and remembered.
  */
-export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }: Props) {
+export default function UpgradeNudge({ plan, packsCount, userId, email, threshold = 3 }: Props) {
   const { t } = useI18n();
   /** Recently dismissed? `null` until the read below has answered. */
   const [dismissed, setDismissed] = useState<boolean | null>(null);
@@ -139,7 +147,7 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
             {t("nudge.body")}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <CheckoutLink plan="pro" userId={userId}
+            <CheckoutLink plan="pro" userId={userId} email={email}
               className="btn-glow inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
               style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
               {t("nudge.cta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={14} />

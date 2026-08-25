@@ -140,6 +140,10 @@ export default function LiveNotesPage() {
   // Whose draft this is. A ref rather than state because the autosave runs from
   // recognition event handlers, which close over the render that made them.
   const userIdRef = useRef<string | null>(null);
+  // Beside it, for the checkout URL under a quota refusal. A ref for the same
+  // reason the id is one: this screen holds a live transcription and a render
+  // per session field is a render it does not need.
+  const userEmailRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!speechRecognitionSupported()) {
@@ -156,6 +160,7 @@ export default function LiveNotesPage() {
       const id = data.session?.user?.id;
       if (cancelled || !id) return;
       userIdRef.current = id;
+      userEmailRef.current = data.session?.user?.email ?? null;
       const saved = readDraft(id);
       // Nothing typed or spoken in the moment this took to resolve — the
       // restore must never overwrite live audio.
@@ -953,7 +958,7 @@ export default function LiveNotesPage() {
                 {/* Only when a quota is what refused. A sentence that ends in
                     "upgrade to Pro" and has nothing to press is the refusal
                     twice. See components/UpgradePrompt.tsx. */}
-                {quota && <UpgradePrompt kind={quota} userId={userIdRef.current} />}
+                {quota && <UpgradePrompt kind={quota} userId={userIdRef.current} email={userEmailRef.current} />}
               </div>
             )}
 
