@@ -50,6 +50,7 @@ const fr: Dictionary = {
     body: "Pro débloque le tuteur IA sur chaque page, des articles approfondis, le tuteur vocal en direct, 25 cartes par paquet et des packs illimités — tout pour réviser plus vite.",
     cta: "Passer à Pro — 7,99 $/mois",
     later: "Peut-être plus tard",
+    lastFreePack: "C’est votre dernier paquet gratuit ce mois-ci.",
   },
   pwa: {
     installStydra: "Installer Stydra",

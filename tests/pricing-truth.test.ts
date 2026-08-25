@@ -245,6 +245,9 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   { file: "app/settings/page.tsx", withholds: null },
   { file: "app/profile/page.tsx", withholds: null },
   { file: "components/UpgradeNudge.tsx", withholds: null },
+  // One line under the packs meter on the last free pack of the month, and
+  // only where a deployment has configured upgrade timing at all.
+  { file: "components/LastFreePack.tsx", withholds: null },
 ];
 
 const COMPARES_PLAN = /\bplan\w*\s*[!=]==\s*"(free|pro|max)"/;
@@ -260,19 +263,34 @@ const COMPARES_PLAN = /\bplan\w*\s*[!=]==\s*"(free|pro|max)"/;
  * The reason lib/ is skipped still holds: lib/plan.ts is the shared vocabulary
  * and lib/rate-limit.ts is the authority the next test checks against, so
  * neither may sit in the list of things it judges. But a module that compares
- * the plan and has exactly one client reading it is not shared policy — it is
- * that one screen's decision, parked where it can be tested. It belongs to the
- * screen, and the screen has to be declared. If a second screen starts reading
- * it, it has become policy and this stops attributing it, which fails below
- * rather than passing quietly.
+ * the plan and is not one of those is not shared policy — it is a screen's own
+ * decision, parked where it can be tested. It belongs to every screen that
+ * reads it, and each of those has to be declared.
+ *
+ * Attributed to all of its readers rather than to a sole reader. It used to
+ * count only a module with exactly one, on the reasoning that a second reader
+ * made it policy — and the day a second component started asking
+ * lib/upgrade-nudge.ts about the plan, both of them stopped being plan-aware
+ * here at once. That failed loudly, which is the only reason it is being
+ * written down rather than found later; a rule that attributes more the more
+ * screens delegate is the version that cannot spring that leak again.
  */
+/**
+ * The two modules that compare a plan on everyone's behalf rather than one
+ * screen's: the vocabulary and the server's own quota rules. Importing either
+ * is not a paywall, and attributing them would declare half the app.
+ */
+const SHARED_POLICY = ["lib/plan.ts", "lib/rate-limit.ts"];
+
 function screensDelegatingPlan(all: [string, string][]): Set<string> {
   const out = new Set<string>();
   for (const [rel, raw] of all) {
-    if (!rel.startsWith("lib/") || !COMPARES_PLAN.test(withoutComments(raw))) continue;
+    if (!rel.startsWith("lib/") || SHARED_POLICY.includes(rel)) continue;
+    if (!COMPARES_PLAN.test(withoutComments(raw))) continue;
     const spec = new RegExp(`from "@/${rel.replace(/\.tsx?$/, "")}"`);
-    const readers = all.filter(([r, s]) => !r.startsWith("lib/") && spec.test(withoutComments(s)));
-    if (readers.length === 1) out.add(readers[0][0]);
+    for (const [r, s] of all) {
+      if (!r.startsWith("lib/") && spec.test(withoutComments(s))) out.add(r);
+    }
   }
   return out;
 }

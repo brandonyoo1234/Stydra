@@ -81,10 +81,11 @@ against, which is the reason it is not "do nothing" but "do nothing on purpose".
 
 ### B. Ask earlier — nudge at two packs instead of three
 
-**Mechanism.** The threshold is already a prop and already an argument; R16
-wires `NEXT_PUBLIC_UPGRADE_NUDGE_AT` into the call sites with a default of
-three, so this option is an environment variable and a redeploy, not a code
-change. The wall does not move — only the soft nudge does.
+**Mechanism.** `NEXT_PUBLIC_UPGRADE_NUDGE_AT` is wired: unset it defaults to
+three, which is today's product, so this option is an environment variable and
+a redeploy rather than a code change. Setting it also turns on one line under
+the packs meter on the two screens that draw one, on the last free pack of the
+month — the wall does not move, only the asks in front of it.
 
 **Expected effect.** More accounts see a price, sooner, which is worth more as a
 measurement than as revenue: it converts the pricing question from one that

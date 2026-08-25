@@ -90,6 +90,7 @@ const en = {
     body: "Pro unlocks the AI tutor on every page, deep-dive articles, the live voice tutor, 25 flashcards per pack, and unlimited packs — everything to study faster.",
     cta: "Upgrade to Pro — $7.99/mo",
     later: "Maybe later",
+    lastFreePack: "This is your last free pack this month.",
   },
   // Add-to-home-screen banner (components/InstallPrompt).
   pwa: {

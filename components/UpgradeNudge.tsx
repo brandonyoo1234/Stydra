@@ -5,7 +5,7 @@ import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { scopedKey } from "@/lib/user-scope";
 import { writtenWithin } from "@/lib/dates";
-import { nudgeApplies, nudgeShows } from "@/lib/upgrade-nudge";
+import { nudgeApplies, nudgeShows, nudgeThreshold } from "@/lib/upgrade-nudge";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
@@ -33,7 +33,13 @@ type Props = {
    * panel is shown to someone who was not trying to buy anything a moment ago.
    */
   email?: string | null;
-  /** Free users who've built at least this many packs are engaged upgrade candidates. */
+  /**
+   * Free users who've built at least this many packs are engaged upgrade
+   * candidates. Left to the default at the one call site, which is how the
+   * deployment's own `NEXT_PUBLIC_UPGRADE_NUDGE_AT` reaches this — a prop is
+   * still what the tests pass, because the environment is fixed at build time
+   * and a threshold that could only be read from it could only be tested at 3.
+   */
   threshold?: number;
 };
 
@@ -64,7 +70,17 @@ type Props = {
  * So the question is asked of the props on every render (`nudgeShows`) rather
  * than answered once and remembered.
  */
-export default function UpgradeNudge({ plan, packsCount, userId, email, threshold = 3 }: Props) {
+// The default is `nudgeThreshold()` rather than the literal 3 it returns when
+// nothing is configured: an owner deciding to ask a pack earlier or later sets
+// one variable and redeploys, and nothing here changes. See
+// MONETIZATION-DECISION.md for what that decision is between.
+export default function UpgradeNudge({
+  plan,
+  packsCount,
+  userId,
+  email,
+  threshold = nudgeThreshold(),
+}: Props) {
   const { t } = useI18n();
   /** Recently dismissed? `null` until the read below has answered. */
   const [dismissed, setDismissed] = useState<boolean | null>(null);

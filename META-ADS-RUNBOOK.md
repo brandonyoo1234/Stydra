@@ -47,13 +47,12 @@ rollout.
 | `ANON_TRY_GLOBAL_PER_DAY` | start around five hundred | The AI-billing circuit breaker for the no-account demo. Keep it finite. |
 | `ANON_TRY_IP_PER_HOUR` | leave unset unless needed | The default is sane; this is the velocity ceiling, not the lifetime cap. |
 | `ANON_COOKIE_SECRET` | a long random string | Unset, the demo's lifetime cap is one per IP ever, which refuses everybody behind one mobile carrier's NAT. Set, the cap follows the browser and the IP becomes a velocity ceiling. Set it before spending. |
+| `NEXT_PUBLIC_UPGRADE_NUDGE_AT` | leave unset for today's product, or the pack number MONETIZATION-DECISION.md chose | Unset is the product exactly as it is now: the upgrade panel asks at three packs and no line appears under the packs meter. Set, it moves the panel and turns on the one-line "last free pack" ask. |
 
-The timing of the upgrade ask has an environment variable of its own once
-that wiring lands, and MONETIZATION-DECISION.md is where its value is
-decided. Whatever it ends up being, set it before launch and leave it alone
-until the readout: it is inlined at build time, so changing it means a
-redeploy, and changing it mid-test means two halves of data that cannot be
-compared.
+Set the upgrade-timing variable before launch and then leave it alone until
+the readout. It is inlined at build time, so changing it means a redeploy —
+and changing it mid-test means two halves of data that cannot be compared to
+each other or to anything else.
 
 **Then QA, on a real phone, before a single dollar.** With
 `META_TEST_EVENT_CODE` set, open `/try` twice — once in a normal browser, once

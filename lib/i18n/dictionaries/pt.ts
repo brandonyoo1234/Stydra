@@ -50,6 +50,7 @@ const pt: Dictionary = {
     body: "O Pro libera o tutor de IA em todas as páginas, artigos aprofundados, o tutor de voz ao vivo, 25 cartões por baralho e packs ilimitados — tudo para estudar mais rápido.",
     cta: "Assinar o Pro — US$ 7,99/mês",
     later: "Talvez depois",
+    lastFreePack: "Este é o seu último baralho grátis deste mês.",
   },
   pwa: {
     installStydra: "Instalar o Stydra",

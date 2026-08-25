@@ -50,6 +50,7 @@ const es: Dictionary = {
     body: "Pro desbloquea el tutor de IA en todas las páginas, artículos a fondo, el tutor de voz en directo, 25 tarjetas por mazo y packs ilimitados — todo para estudiar más rápido.",
     cta: "Pasar a Pro — 7,99 $/mes",
     later: "Quizá más tarde",
+    lastFreePack: "Este es tu último mazo gratis de este mes.",
   },
   pwa: {
     installStydra: "Instalar Stydra",

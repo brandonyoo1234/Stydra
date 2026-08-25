@@ -44,6 +44,7 @@ const zh: Dictionary = {
     body: "Pro 解锁每个页面的 AI 导师、深度文章、实时语音导师、每个卡包 25 张闪卡以及无限学习包 — 让你学得更快。",
     cta: "升级到 Pro — $7.99/月",
     later: "以后再说",
+    lastFreePack: "这是你本月最后一个免费卡包。",
   },
   pwa: {
     installStydra: "安装 Stydra",

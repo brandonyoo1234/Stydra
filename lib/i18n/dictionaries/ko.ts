@@ -52,6 +52,7 @@ const ko: Dictionary = {
     body: "Pro를 쓰면 모든 페이지에서 AI 튜터, 심층 해설 글, 실시간 음성 튜터, 팩당 25장의 플래시카드, 무제한 팩까지 — 더 빠르게 공부하는 데 필요한 모든 것이 열립니다.",
     cta: "Pro로 업그레이드 — 월 $7.99",
     later: "나중에",
+    lastFreePack: "이번 달 무료 팩은 이게 마지막이에요.",
   },
   // Add-to-home-screen banner (components/InstallPrompt).
   pwa: {

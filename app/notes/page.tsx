@@ -29,7 +29,9 @@ import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
+import LastFreePack from "@/components/LastFreePack";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { Icon } from "@/components/Icon";
 import {
@@ -104,6 +106,10 @@ export default function LiveNotesPage() {
    * clipboard when the refusal lands, and a spoken one happened once.
    */
   const [usage, setUsage] = useState<Allowance | null>(null);
+  /** What the profile row says the plan is, held for the same read the meter
+   *  is drawn from. Null means nobody has answered yet, which is not "free" —
+   *  see components/LastFreePack. */
+  const [plan, setPlan] = useState<string | null>(null);
   /**
    * Which quota the last error was about — only ever "free", because Pro and
    * Max have no finite pack quota for the server to refuse. Kept apart from
@@ -144,6 +150,19 @@ export default function LiveNotesPage() {
   // reason the id is one: this screen holds a live transcription and a render
   // per session field is a render it does not need.
   const userEmailRef = useRef<string | null>(null);
+  /**
+   * The same id as the ref above, in state.
+   *
+   * The ref is what the autosave handlers read, for the reason written over it.
+   * `usePlanRefresh` is an effect, and an effect cannot be woken by a ref being
+   * filled in — so the one screen-level thing that has to notice a purchase
+   * made in another tab needs the id as a value that renders. Written on the
+   * same line the ref is, from the same session read.
+   */
+  const [userId, setUserId] = useState<string | null>(null);
+  /** Someone who paid in the tab this screen's own upgrade line opened comes
+   *  back to this one, with a lecture still in the editor. */
+  usePlanRefresh(userId, plan, setPlan);
 
   useEffect(() => {
     if (!speechRecognitionSupported()) {
@@ -161,6 +180,7 @@ export default function LiveNotesPage() {
       if (cancelled || !id) return;
       userIdRef.current = id;
       userEmailRef.current = data.session?.user?.email ?? null;
+      setUserId(id);
       const saved = readDraft(id);
       // Nothing typed or spoken in the moment this took to resolve — the
       // restore must never overwrite live audio.
@@ -174,13 +194,14 @@ export default function LiveNotesPage() {
       // getSession here would be a round trip for a number, and this one has
       // already answered. See lib/usage-month.ts for the three ways this comes
       // back null and why all three draw nothing.
-      return readAllowance(supabase, id, "generate", PLAN_PACK_QUOTA).then(({ allowance, error }) => {
+      return readAllowance(supabase, id, "generate", PLAN_PACK_QUOTA).then(({ allowance, plan: userPlan, error }) => {
         if (cancelled) return;
         if (error) {
           console.error("[notes] couldn't read this month's usage:", error);
           return;
         }
         setUsage(allowance);
+        setPlan(userPlan);
       });
     }).catch((e) => {
       // A draft that can't be restored is bad enough without an unhandled
@@ -479,6 +500,7 @@ export default function LiveNotesPage() {
         // count. Otherwise the server can refuse a spent quota underneath a
         // meter still claiming that this lecture has room.
         setUsage(allowance);
+        setPlan(userPlan);
         if (usageError) {
           console.error("[notes] couldn't count this month's packs:", usageError);
         } else if (allowance) {
@@ -777,6 +799,8 @@ export default function LiveNotesPage() {
           {usage && (
             <div className="mt-3">
               <UsageMeter used={usage.used} quota={usage.quota} label={t("upload.packsMeter")} />
+              <LastFreePack plan={plan} used={usage.used} quota={usage.quota}
+                userId={userId} email={userEmailRef.current} />
             </div>
           )}
         </div>

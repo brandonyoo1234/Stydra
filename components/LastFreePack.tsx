@@ -1,0 +1,60 @@
+"use client";
+
+import { S } from "@/lib/theme-tokens";
+import { useI18n } from "@/app/language-provider";
+import { CheckoutLink } from "@/components/CheckoutLink";
+import { useFunnelOnce } from "@/lib/use-funnel";
+import { lastFreePackShows, nudgeTimingConfigured } from "@/lib/upgrade-nudge";
+
+type Props = {
+  /**
+   * Whatever the profile row says, which is not necessarily a plan this build
+   * knows — the `=== "free"` inside `lastFreePackShows` is what makes that safe.
+   * Null while the read that answers it is still out.
+   */
+  plan: string | null;
+  /** This month's spend and this month's ceiling, as the meter above draws them. */
+  used: number;
+  quota: number;
+  /** The buyer, when the screen already knows them. */
+  userId: string | null;
+  email?: string | null;
+};
+
+/**
+ * One line under the packs meter, on the last pack the free month has.
+ *
+ * The wall is not the first mention of the price for the same reason the meter
+ * is not the first mention of the limit (tests/quota-visible.test.ts): by the
+ * time a 403 arrives the student has already done the work. This says the same
+ * thing one pack earlier, in a sentence rather than a panel — the ask that
+ * belongs beside a number is a line of text, and the panel version of it is
+ * components/UpgradeNudge, which lives on a screen nobody is mid-task on.
+ *
+ * Off unless this deployment configured upgrade timing at all, which is the
+ * whole of its default behaviour: no environment variable, no sentence, and
+ * the screens below are byte-identical to what they were.
+ */
+export default function LastFreePack({ plan, used, quota, userId, email }: Props) {
+  const { t } = useI18n();
+  const shows = lastFreePackShows(plan, used, quota, nudgeTimingConfigured());
+
+  // Before the early return, as every price-offering surface in this app fires
+  // it — tests/funnel-wiring.test.ts is what keeps that true. `shows` is the
+  // same condition the sentence is drawn on, so the denominator counts the
+  // renders that showed a price and not the mounts that might have.
+  useFunnelOnce("upgrade_shown", shows, { userId: userId ?? undefined });
+
+  if (!shows) return null;
+
+  return (
+    <p className="mt-2 text-xs leading-relaxed" style={{ color: S.muted }}>
+      {t("nudge.lastFreePack")}{" "}
+      <CheckoutLink plan="pro" userId={userId} email={email}
+        className="relative tap font-medium underline underline-offset-2"
+        style={{ color: S.primary }}>
+        {t("nudge.cta")}
+      </CheckoutLink>
+    </p>
+  );
+}

@@ -50,6 +50,7 @@ const de: Dictionary = {
     body: "Pro schaltet den KI-Tutor auf jeder Seite frei, dazu Deep-Dive-Artikel, den Live-Sprachtutor, 25 Karten pro Set und unbegrenzte Lernpakete — alles, um schneller zu lernen.",
     cta: "Auf Pro upgraden — 7,99 $/Monat",
     later: "Vielleicht später",
+    lastFreePack: "Das ist dein letztes kostenloses Set in diesem Monat.",
   },
   pwa: {
     installStydra: "Stydra installieren",

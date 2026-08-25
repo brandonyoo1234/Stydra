@@ -33,7 +33,9 @@ import { track } from "@/lib/pixel-boot";
 import { trackFirstPack } from "@/lib/first-pack";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
+import LastFreePack from "@/components/LastFreePack";
 import { wroteNothing } from "@/lib/wrote";
 import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
@@ -290,9 +292,16 @@ function UploadForm() {
    * honest to draw: signed out, unlimited, or a count that didn't come back.
    */
   const [usage, setUsage] = useState<Allowance | null>(null);
+  /** What the profile row says the plan is, held for the same read the meter
+   *  is drawn from. Null means nobody has answered yet, which is not "free" —
+   *  see components/LastFreePack. */
+  const [plan, setPlan] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  // Someone who paid in the tab this screen's own upgrade line opened comes
+  // back to this one, mid-paste, with the line still under the meter.
+  usePlanRefresh(userId, plan, setPlan);
   // For the checkout URL under a quota refusal — see components/UpgradePrompt.
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [packId, setPackId] = useState<number | null>(null);
@@ -332,12 +341,13 @@ function UploadForm() {
       // No meter rather than a wrong one: an unknown plan, an unlimited one and
       // a count that didn't come back all arrive as a null allowance, and all
       // three mean draw nothing. See lib/usage-month.ts.
-      const { allowance, error } = await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
+      const { allowance, plan: userPlan, error } = await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
       if (error) {
         console.error("[upload] couldn't read this month's usage:", error);
         return;
       }
       setUsage(allowance);
+      setPlan(userPlan);
     }).catch((e) => {
       // Only a cache: the generate path re-resolves the session for itself
       // before it writes anything (see the note further down about getSession
@@ -517,6 +527,7 @@ function UploadForm() {
       // mount-time count after this refresh failed would leave a stale meter
       // beside any quota refusal the server returns below.
       setUsage(allowance);
+      setPlan(userPlan);
       // A count that failed is not a month with nothing used. This branch is a
       // courtesy that saves a round trip; when it can't be answered the request
       // goes to the server, which has the service role and the last word.
@@ -897,6 +908,8 @@ function UploadForm() {
               {usage && (
                 <div className="mt-3">
                   <UsageMeter used={usage.used} quota={usage.quota} label={t("upload.packsMeter")} />
+                  <LastFreePack plan={plan} used={usage.used} quota={usage.quota}
+                    userId={userId} email={userEmail} />
                 </div>
               )}
             </div>
