@@ -22,6 +22,9 @@ import {
   GLOBAL_PER_DAY,
   DEFAULT_GLOBAL_PER_DAY,
   globalPerDay,
+  DEFAULT_IP_PER_HOUR,
+  IP_PER_HOUR,
+  ipPerHour,
 } from "../lib/anon-quota";
 
 const ERR = { message: "boom", details: "", hint: "", code: "57014" } as PostgrestError;
@@ -44,8 +47,16 @@ type Opts = {
   // only say a number could only ever ask half the question.
   ipCount?: number | null;
   globalCount?: number | null;
+  /** The lifetime count for a cap cookie, when one is in play. */
+  anonCount?: number | null;
+  /** The hourly count on the IP. Falls back to `ipCount` when unset. */
+  burstCount?: number | null;
+  /** The error the anon_id-keyed read answers with, for the pre-migration path. */
+  anonError?: PostgrestError;
   countError?: PostgrestError;
   insert?: { data: { id: unknown }[] | null; error: PostgrestError | null };
+  /** The error a row carrying anon_id comes back with, as a stale schema does. */
+  anonInsertError?: PostgrestError;
   deleteError?: PostgrestError;
 };
 
@@ -56,6 +67,10 @@ function fakeDb(o: Opts = {}) {
     deletedIds: [] as unknown[],
     ipCountWindowed: undefined as boolean | undefined,
     globalCountWindowed: undefined as boolean | undefined,
+    // Every count query, in order, as (column it was scoped to, was it
+    // windowed). This is what makes "the no-cookie path is the old path" a
+    // thing a test can assert rather than a thing a reader has to believe.
+    queries: [] as { column: string | null; windowed: boolean }[],
   };
 
   const client = {
@@ -63,12 +78,14 @@ function fakeDb(o: Opts = {}) {
       seen.table = table;
       return {
         select() {
-          // Only the per-IP count filters on ip_hash; the global one doesn't.
-          let scopedToIp = false;
+          // Three shapes of count, told apart by what they filter on: the
+          // lifetime one is scoped to ip_hash or to anon_id, the velocity one
+          // is ip_hash *and* windowed, and the global one is neither.
+          let scopedTo: string | null = null;
           let windowed = false;
           const chain = {
             eq(col: string) {
-              if (col === "ip_hash") scopedToIp = true;
+              if (col === "ip_hash" || col === "anon_id") scopedTo = col;
               return chain;
             },
             gte(col: string) {
@@ -76,11 +93,22 @@ function fakeDb(o: Opts = {}) {
               return chain;
             },
             then: (res: (v: { count: number | null; error: PostgrestError | null }) => unknown) => {
+              seen.queries.push({ column: scopedTo, windowed });
               // `??` would fold an explicit null back into 0 and quietly undo
               // whatever the caller asked for.
-              const asked = scopedToIp ? o.ipCount : o.globalCount;
-              if (scopedToIp) seen.ipCountWindowed = windowed;
-              else seen.globalCountWindowed = windowed;
+              let asked: number | null | undefined;
+              if (scopedTo === "anon_id") {
+                asked = o.anonCount;
+                if (o.anonError) {
+                  return Promise.resolve({ count: null, error: o.anonError }).then(res);
+                }
+              } else if (scopedTo === "ip_hash") {
+                asked = windowed ? (o.burstCount === undefined ? o.ipCount : o.burstCount) : o.ipCount;
+                seen.ipCountWindowed = windowed;
+              } else {
+                asked = o.globalCount;
+                seen.globalCountWindowed = windowed;
+              }
               return Promise.resolve(
                 o.countError
                   ? { count: null, error: o.countError }
@@ -92,8 +120,18 @@ function fakeDb(o: Opts = {}) {
         },
         insert(row: unknown) {
           seen.inserted.push(row);
+          const carriesAnon =
+            o.anonInsertError !== undefined &&
+            typeof row === "object" &&
+            row !== null &&
+            "anon_id" in row;
           return {
-            select: () => Promise.resolve(o.insert ?? { data: [{ id: 42 }], error: null }),
+            select: () =>
+              Promise.resolve(
+                carriesAnon
+                  ? { data: null, error: o.anonInsertError as PostgrestError }
+                  : (o.insert ?? { data: [{ id: 42 }], error: null }),
+              ),
           };
         },
         delete: () => ({
@@ -112,7 +150,7 @@ function fakeDb(o: Opts = {}) {
 // ── the happy path ────────────────────────────────────────────────────────
 test("a visitor under both caps gets an attempt, logged against their hash", async () => {
   const { client, seen } = fakeDb({ ipCount: 0, globalCount: 0 });
-  const claim = await claimDemo("hash-abc", client);
+  const claim = await claimDemo("hash-abc", null, client);
 
   assert.deepEqual(claim, { status: "ok", attemptId: 42 });
   assert.equal(seen.table, "anon_try_usage");
@@ -123,7 +161,7 @@ test("the attempt is logged before the model runs, so hanging up still counts", 
   // claimDemo returning ok IS the log. If the insert ever moved after
   // generation, the cap would be bypassed by aborting the request early.
   const { client, seen } = fakeDb({ ipCount: 0, globalCount: 5 });
-  await claimDemo("hash-abc", client);
+  await claimDemo("hash-abc", null, client);
   assert.equal(seen.inserted.length, 1);
 });
 
@@ -197,12 +235,12 @@ test("the exported constant is what the parser makes of the environment", () => 
 // ── the caps ──────────────────────────────────────────────────────────────
 test("one demo below the per-IP cap still passes", async () => {
   const { client } = fakeDb({ ipCount: ANON_PACKS_PER_IP - 1, globalCount: 0 });
-  assert.equal((await claimDemo("hash-abc", client)).status, "ok");
+  assert.equal((await claimDemo("hash-abc", null, client)).status, "ok");
 });
 
 test("at the per-IP cap it refuses, and spends nothing", async () => {
   const { client, seen } = fakeDb({ ipCount: ANON_PACKS_PER_IP, globalCount: 0 });
-  assert.deepEqual(await claimDemo("hash-abc", client), { status: "ip_limit" });
+  assert.deepEqual(await claimDemo("hash-abc", null, client), { status: "ip_limit" });
   assert.deepEqual(seen.inserted, [], "a refused visitor must not be logged");
 });
 
@@ -212,14 +250,14 @@ test("the per-IP cap is lifetime; only the global one rolls over", async () => {
   // sentence with a 24-hour hole in it. The global daily ceiling, meanwhile,
   // must stay windowed or the demo dies for good the day row 200 lands.
   const { client, seen } = fakeDb({ ipCount: 0, globalCount: 0 });
-  await claimDemo("hash-abc", client);
+  await claimDemo("hash-abc", null, client);
   assert.equal(seen.ipCountWindowed, false, "the per-IP count must not be limited to a window");
   assert.equal(seen.globalCountWindowed, true, "the global count must stay a daily window");
 });
 
 test("at the global cap it refuses even for an IP that has used nothing", async () => {
   const { client, seen } = fakeDb({ ipCount: 0, globalCount: GLOBAL_PER_DAY });
-  assert.deepEqual(await claimDemo("fresh-visitor", client), { status: "global_limit" });
+  assert.deepEqual(await claimDemo("fresh-visitor", null, client), { status: "global_limit" });
   assert.deepEqual(seen.inserted, []);
 });
 
@@ -227,20 +265,20 @@ test("over the cap counts as at it — the check is >=, not ===", async () => {
   // A row inserted by a race would otherwise slip past an equality check and
   // leave the endpoint uncapped from then on.
   const { client } = fakeDb({ ipCount: ANON_PACKS_PER_IP + 9, globalCount: 0 });
-  assert.deepEqual(await claimDemo("hash-abc", client), { status: "ip_limit" });
+  assert.deepEqual(await claimDemo("hash-abc", null, client), { status: "ip_limit" });
 });
 
 test("when both caps are blown, the global one is the answer", async () => {
   // Whose IP it is stops mattering once the day's budget is gone, and "come
   // back tomorrow" is the more useful sentence than "you personally are done".
   const { client } = fakeDb({ ipCount: ANON_PACKS_PER_IP, globalCount: GLOBAL_PER_DAY });
-  assert.deepEqual(await claimDemo("hash-abc", client), { status: "global_limit" });
+  assert.deepEqual(await claimDemo("hash-abc", null, client), { status: "global_limit" });
 });
 
 // ── every way it can fail closed ──────────────────────────────────────────
 test("a failed count refuses rather than spending", async () => {
   const { client, seen } = fakeDb({ countError: ERR });
-  assert.deepEqual(await quiet(() => claimDemo("hash-abc", client)), { status: "unavailable" });
+  assert.deepEqual(await quiet(() => claimDemo("hash-abc", null, client)), { status: "unavailable" });
   assert.deepEqual(seen.inserted, []);
 });
 
@@ -278,7 +316,7 @@ for (const [ipWord, ipCount] of COUNT_ANSWERS) {
     const metered = readable(ipCount) && readable(globalCount);
     test(`per-IP count ${ipWord}, global count ${globalWord}: ${metered ? "metered" : "nothing is spent"}`, async () => {
       const { client, seen } = fakeDb({ ipCount, globalCount });
-      const claim = await quiet(() => claimDemo("hash-abc", client));
+      const claim = await quiet(() => claimDemo("hash-abc", null, client));
 
       if (metered) {
         assert.deepEqual(
@@ -303,17 +341,17 @@ test("a failed insert refuses — otherwise the demo runs uncapped", async () =>
   // supabase-js returns { error } instead of throwing, so an unchecked insert
   // would count nothing and let this IP, and everyone, generate for free.
   const { client } = fakeDb({ ipCount: 0, globalCount: 0, insert: { data: null, error: ERR } });
-  assert.deepEqual(await quiet(() => claimDemo("hash-abc", client)), { status: "unavailable" });
+  assert.deepEqual(await quiet(() => claimDemo("hash-abc", null, client)), { status: "unavailable" });
 });
 
 test("no service credentials refuses without querying anything", async () => {
-  const claim = await claimDemo("hash-abc", null);
+  const claim = await claimDemo("hash-abc", null, null);
   assert.deepEqual(claim, { status: "unavailable" });
 });
 
 test("an insert with no id still counts, it just can't be refunded", async () => {
   const { client } = fakeDb({ ipCount: 0, globalCount: 0, insert: { data: [], error: null } });
-  assert.deepEqual(await claimDemo("hash-abc", client), { status: "ok", attemptId: null });
+  assert.deepEqual(await claimDemo("hash-abc", null, client), { status: "ok", attemptId: null });
 });
 
 test("a non-numeric id is treated as no id rather than passed on", async () => {
@@ -322,7 +360,7 @@ test("a non-numeric id is treated as no id rather than passed on", async () => {
     globalCount: 0,
     insert: { data: [{ id: "42" }], error: null },
   });
-  assert.deepEqual(await claimDemo("hash-abc", client), { status: "ok", attemptId: null });
+  assert.deepEqual(await claimDemo("hash-abc", null, client), { status: "ok", attemptId: null });
 });
 
 // ── refunds ───────────────────────────────────────────────────────────────
@@ -382,6 +420,9 @@ type ClaimOpts = {
   mineError?: PostgrestError;
   unclaimed?: { id: unknown }[];
   findError?: PostgrestError;
+  /** The row found by cap cookie, when the fold is asked to look by one. */
+  anonUnclaimed?: { id: unknown }[];
+  anonFindError?: PostgrestError;
   claimed?: { id: unknown }[];
   claimError?: PostgrestError;
   chargeError?: PostgrestError;
@@ -392,6 +433,8 @@ function fakeClaimDb(o: ClaimOpts = {}) {
     updates: [] as { row: unknown; filters: [string, unknown][] }[],
     charges: [] as unknown[],
     lookedForUnclaimed: false,
+    /** Which columns the unclaimed lookup was tried on, in order. */
+    lookedBy: [] as string[],
   };
 
   const client = {
@@ -409,21 +452,27 @@ function fakeClaimDb(o: ClaimOpts = {}) {
           // The two reads are told apart by what they filter on: "have I
           // already folded this user" filters on claimed_by, "is there a row
           // to claim" on ip_hash.
-          let asked: "mine" | "unclaimed" = "mine";
+          let asked: "mine" | "unclaimed" | "unclaimedAnon" = "mine";
           const chain = {
             eq(col: string) {
               if (col === "ip_hash") asked = "unclaimed";
+              if (col === "anon_id") asked = "unclaimedAnon";
               return chain;
             },
             is: () => chain,
             order: () => chain,
             limit: () => chain,
             then: (res: (v: { data: unknown; error: PostgrestError | null }) => unknown) => {
-              if (asked === "unclaimed") seen.lookedForUnclaimed = true;
+              if (asked !== "mine") {
+                seen.lookedForUnclaimed = true;
+                seen.lookedBy.push(asked === "unclaimedAnon" ? "anon_id" : "ip_hash");
+              }
               const answer =
                 asked === "mine"
                   ? { data: o.mine ?? [], error: o.mineError ?? null }
-                  : { data: o.unclaimed ?? [], error: o.findError ?? null };
+                  : asked === "unclaimedAnon"
+                    ? { data: o.anonUnclaimed ?? [], error: o.anonFindError ?? null }
+                    : { data: o.unclaimed ?? [], error: o.findError ?? null };
               return Promise.resolve(answer.error ? { data: null, error: answer.error } : answer).then(res);
             },
           };
@@ -459,7 +508,7 @@ function fakeClaimDb(o: ClaimOpts = {}) {
 
 test("a fresh signup claims the row and is charged one generate", async () => {
   const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimed: [{ id: 7 }] });
-  await claimAnonPack("user-1", "hash-abc", client);
+  await claimAnonPack("user-1", "hash-abc", null, client);
 
   assert.equal(seen.updates.length, 1);
   assert.deepEqual(seen.updates[0].row, { claimed_by: "user-1" });
@@ -475,7 +524,7 @@ test("a user who already claimed is charged nothing more", async () => {
   // This is the path every generation after the first takes; it must stop at
   // one indexed read, or signing up would cost a pack per pack.
   const { client, seen } = fakeClaimDb({ mine: [{ id: 7 }], unclaimed: [{ id: 7 }] });
-  await claimAnonPack("user-1", "hash-abc", client);
+  await claimAnonPack("user-1", "hash-abc", null, client);
 
   assert.equal(seen.lookedForUnclaimed, false);
   assert.deepEqual(seen.updates, []);
@@ -486,7 +535,7 @@ test("no anon row behind this IP means nothing to fold, and no charge", async ()
   // The hotel-wifi case: tried on one network, signed up on another. The demo
   // goes uncounted, which is the direction we lose in.
   const { client, seen } = fakeClaimDb({ unclaimed: [] });
-  await claimAnonPack("user-1", "hash-abc", client);
+  await claimAnonPack("user-1", "hash-abc", null, client);
   assert.deepEqual(seen.updates, []);
   assert.deepEqual(seen.charges, []);
 });
@@ -496,7 +545,7 @@ test("losing the race charges nothing — the winner's account carries the demo"
   // matches nothing because claimed_by is no longer null. Charging the loser
   // anyway would bill two students for one demo.
   const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimed: [] });
-  await claimAnonPack("user-1", "hash-abc", client);
+  await claimAnonPack("user-1", "hash-abc", null, client);
   assert.equal(seen.updates.length, 1, "the losing update itself is fine to attempt");
   assert.deepEqual(seen.charges, []);
 });
@@ -509,7 +558,7 @@ test("every failure is swallowed — an account holder is never blocked by bookk
     { unclaimed: [{ id: 7 }], claimed: [{ id: 7 }], chargeError: ERR },
   ] satisfies ClaimOpts[]) {
     const { client } = fakeClaimDb(broken);
-    await quiet(() => claimAnonPack("user-1", "hash-abc", client));
+    await quiet(() => claimAnonPack("user-1", "hash-abc", null, client));
   }
 });
 
@@ -517,10 +566,198 @@ test("a failed claim never reaches the charge — claim first, charge second", a
   // The ordering is the fairness property: a charge that lands without a claim
   // bills a student for a pack somebody else made.
   const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimError: ERR });
-  await quiet(() => claimAnonPack("user-1", "hash-abc", client));
+  await quiet(() => claimAnonPack("user-1", "hash-abc", null, client));
   assert.deepEqual(seen.charges, []);
 });
 
 test("folding without credentials is a no-op", async () => {
-  await claimAnonPack("user-1", "hash-abc", null);
+  await claimAnonPack("user-1", "hash-abc", null, null);
+});
+
+// ── the cap cookie ─────────────────────────────────────────────────────────
+/**
+ * What the cookie is for, in one sentence: a mobile carrier gives thousands of
+ * people one egress IP, so "one demo per IP, ever" refuses the second paid
+ * click of the day and tells that person they have already used something they
+ * have never seen. The cookie moves the lifetime cap onto the visitor and
+ * leaves the IP holding an hourly ceiling, which is the job it can actually do.
+ *
+ * The branch that matters most here is the one where none of that is switched
+ * on. With `ANON_COOKIE_SECRET` unset the route passes `null` and every
+ * assertion below about query shape and inserted row has to come out as the
+ * IP-only path did before any of this existed.
+ */
+const MISSING_COLUMN = {
+  message: 'column anon_try_usage.anon_id does not exist',
+  details: "",
+  hint: "",
+  code: "42703",
+} as PostgrestError;
+
+/** The count queries claimDemo made, as (column, windowed) pairs. */
+const IP_ONLY_QUERIES = [
+  { column: "ip_hash", windowed: false },
+  { column: null, windowed: true },
+];
+
+test("without a cookie the queries and the row are the ones from before", async () => {
+  const { client, seen } = fakeDb({ ipCount: 0, globalCount: 0 });
+  const claim = await claimDemo("hash-abc", null, client);
+
+  assert.deepEqual(claim, { status: "ok", attemptId: 42 });
+  assert.deepEqual(
+    seen.queries,
+    IP_ONLY_QUERIES,
+    "the no-cookie path must ask exactly what it always asked: a lifetime count " +
+      "on ip_hash and the unscoped day window, and nothing else",
+  );
+  assert.deepEqual(seen.inserted, [{ ip_hash: "hash-abc" }], "no anon_id column in the row");
+});
+
+test("an absent cookie and an empty one are the same thing", async () => {
+  for (const anon of [null, undefined, ""]) {
+    const { client, seen } = fakeDb({ ipCount: 0, globalCount: 0 });
+    await claimDemo("hash-abc", anon, client);
+    assert.deepEqual(seen.queries, IP_ONLY_QUERIES, `${JSON.stringify(anon)} is not a cookie`);
+    assert.deepEqual(seen.inserted, [{ ip_hash: "hash-abc" }]);
+  }
+});
+
+test("two visitors behind one carrier IP each get their one demo", async () => {
+  // The IP already has five demos on it, lifetime — which under the old cap
+  // was the end of the conversation for everyone behind that carrier.
+  for (const visitor of ["visitor-a", "visitor-b"]) {
+    const { client, seen } = fakeDb({ ipCount: 5, globalCount: 0, anonCount: 0, burstCount: 5 });
+    assert.deepEqual(
+      await claimDemo("carrier-hash", visitor, client),
+      { status: "ok", attemptId: 42 },
+      `${visitor} is a different person from whoever else is behind this NAT`,
+    );
+    assert.deepEqual(seen.inserted, [{ ip_hash: "carrier-hash", anon_id: visitor }]);
+  }
+});
+
+test("the same cookie never gets a second demo", async () => {
+  const { client } = fakeDb({ ipCount: 0, globalCount: 0, anonCount: 1 });
+  assert.deepEqual(await claimDemo("hash-abc", "visitor-a", client), { status: "ip_limit" });
+});
+
+test("the cookie path counts the lifetime on anon_id and the hour on the IP", async () => {
+  const { client, seen } = fakeDb({ ipCount: 0, globalCount: 0, anonCount: 0, burstCount: 0 });
+  await claimDemo("hash-abc", "visitor-a", client);
+  assert.deepEqual(seen.queries, [
+    { column: "anon_id", windowed: false },
+    { column: null, windowed: true },
+    { column: "ip_hash", windowed: true },
+  ]);
+});
+
+test("an IP bursting past the hourly ceiling is refused", async () => {
+  const { client } = fakeDb({
+    globalCount: 0,
+    anonCount: 0,
+    burstCount: IP_PER_HOUR,
+  });
+  assert.deepEqual(await claimDemo("hash-abc", "visitor-a", client), { status: "ip_velocity" });
+});
+
+test("one under the hourly ceiling still runs", async () => {
+  const { client } = fakeDb({ globalCount: 0, anonCount: 0, burstCount: IP_PER_HOUR - 1 });
+  assert.equal((await claimDemo("hash-abc", "visitor-a", client)).status, "ok");
+});
+
+test("a velocity count nobody can read refuses, like every other count here", async () => {
+  // countError answers every count, so this also covers the two above it; what
+  // it pins is that the new query joined the fail-closed matrix rather than
+  // being the one read whose failure is shrugged off.
+  const { client } = fakeDb({ countError: ERR, anonCount: 0 });
+  assert.deepEqual(
+    await quiet(() => claimDemo("hash-abc", "visitor-a", client)),
+    { status: "unavailable" },
+  );
+});
+
+test("before the migration the cookie is ignored, not fatal", async () => {
+  const { client, seen } = fakeDb({ ipCount: 0, globalCount: 0, anonError: MISSING_COLUMN });
+  const claim = await quiet(() => claimDemo("hash-abc", "visitor-a", client));
+
+  assert.deepEqual(claim, { status: "ok", attemptId: 42 });
+  assert.deepEqual(
+    seen.queries.slice(-2),
+    IP_ONLY_QUERIES,
+    "a deployment whose database has not had db/anon-try-cookie.sql run on it " +
+      "falls back to the old cap rather than turning the demo off",
+  );
+  assert.deepEqual(seen.inserted, [{ ip_hash: "hash-abc" }], "and writes the old row");
+});
+
+test("a write that refuses the column falls back the same way", async () => {
+  // The read can succeed against a stale schema cache and the write still be
+  // refused — PGRST204 is PostgREST's own version of the same news.
+  const { client, seen } = fakeDb({
+    ipCount: 0,
+    globalCount: 0,
+    anonCount: 0,
+    burstCount: 0,
+    anonInsertError: { ...MISSING_COLUMN, code: "PGRST204" } as PostgrestError,
+  });
+  const claim = await quiet(() => claimDemo("hash-abc", "visitor-a", client));
+  assert.equal(claim.status, "ok", "a missing column is a migration, not an outage");
+  assert.deepEqual(
+    seen.inserted[seen.inserted.length - 1],
+    { ip_hash: "hash-abc" },
+    "the retry writes the row the old schema has room for",
+  );
+});
+
+test("a real insert failure on the cookie path still refuses", async () => {
+  const { client } = fakeDb({
+    globalCount: 0,
+    anonCount: 0,
+    burstCount: 0,
+    insert: { data: null, error: ERR },
+  });
+  assert.deepEqual(
+    await quiet(() => claimDemo("hash-abc", "visitor-a", client)),
+    { status: "unavailable" },
+    "only a missing column is forgiven; everything else is the fail-closed path",
+  );
+});
+
+test("the hourly ceiling reads its env like every other number here", () => {
+  assert.equal(ipPerHour(undefined), DEFAULT_IP_PER_HOUR);
+  for (const raw of ["", " ", "-1", "1e3", "twelve", "12.5", "9007199254740993"]) {
+    assert.equal(ipPerHour(raw), DEFAULT_IP_PER_HOUR, `"${raw}" must not change the ceiling`);
+  }
+  assert.equal(ipPerHour("50"), 50);
+});
+
+test("the fold looks by cookie first and by IP only if that finds nothing", async () => {
+  const { client, seen } = fakeClaimDb({ anonUnclaimed: [{ id: 7 }], claimed: [{ id: 7 }] });
+  await claimAnonPack("user-1", "hash-abc", "visitor-a", client);
+  assert.deepEqual(seen.lookedBy, ["anon_id"], "the cookie found it; the IP is not consulted");
+  assert.deepEqual(seen.charges.length, 1);
+});
+
+test("a cookie with no row of its own falls back to the IP", async () => {
+  const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimed: [{ id: 7 }] });
+  await claimAnonPack("user-1", "hash-abc", "visitor-a", client);
+  assert.deepEqual(seen.lookedBy, ["anon_id", "ip_hash"]);
+});
+
+test("the fold without a cookie asks only the IP", async () => {
+  const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimed: [{ id: 7 }] });
+  await claimAnonPack("user-1", "hash-abc", null, client);
+  assert.deepEqual(seen.lookedBy, ["ip_hash"]);
+});
+
+test("the fold survives a database that has no anon_id column yet", async () => {
+  const { client, seen } = fakeClaimDb({
+    anonFindError: MISSING_COLUMN,
+    unclaimed: [{ id: 7 }],
+    claimed: [{ id: 7 }],
+  });
+  await quiet(() => claimAnonPack("user-1", "hash-abc", "visitor-a", client));
+  assert.deepEqual(seen.lookedBy, ["anon_id", "ip_hash"]);
+  assert.equal(seen.charges.length, 1, "the pack is still folded in");
 });

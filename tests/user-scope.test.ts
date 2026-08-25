@@ -96,6 +96,11 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // the same id the browser is using. A cookie, not storage — and it holds the
   // same random uuid as `stydra-anon-id` above.
   stydra_anon: "NOT_STORAGE",
+  // Nor this: the HttpOnly cookie the free demo's cap is counted on. It never
+  // touches storage and the page could not read it if it tried — that is the
+  // point of it, and the difference between it and `stydra_anon` above. It
+  // holds a random uuid signed by the server and names nobody.
+  stydra_try: "NOT_STORAGE",
   // Nor these: the name a downloaded file lands under, and the tag inside it
   // that says what kind of file it is. Nothing is stored in this browser.
   "stydra-cards": "NOT_STORAGE",

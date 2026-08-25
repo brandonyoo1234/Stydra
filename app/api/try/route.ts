@@ -23,6 +23,8 @@
 import { anthropicFetch, AI_DEADLINE_MS, AI_MODEL } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { claimDemo, clientIp, hashIp, refundDemo } from "@/lib/anon-quota";
+import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
+import { adminClient } from "@/lib/supabase-admin";
 import { TRY_MAX_CHARS, demoTooShort } from "@/lib/demo-limits";
 import { relayTextDeltas } from "@/lib/sse-relay";
 
@@ -55,7 +57,14 @@ Do not pretty-print. Start streaming immediately with the title line.`;
  * callers that aren't our UI. See CODE_KEYS in lib/api-response.ts.
  */
 function refuse(claim: Exclude<Awaited<ReturnType<typeof claimDemo>>, { status: "ok" }>): Response {
-  if (claim.status === "global_limit") {
+  // The hourly ceiling on one address wears the global sentence, not the
+  // per-visitor one. The person it catches is usually behind the same carrier
+  // NAT as whoever is bursting, and telling them they have already used a demo
+  // they have never seen is the sentence this whole change exists to stop
+  // showing. "A limit was reached" is true and does not accuse them of
+  // anything. Which limit it actually was is in funnel_events; see
+  // `logRefusal` below.
+  if (claim.status === "global_limit" || claim.status === "ip_velocity") {
     return Response.json(
       {
         error: "The free demo has hit today's limit. Create a free account to keep going — it's still free.",
@@ -84,6 +93,50 @@ function refuse(claim: Exclude<Awaited<ReturnType<typeof claimDemo>>, { status: 
     },
     { status: 503 },
   );
+}
+
+/**
+ * The refusal, in our own table, with which refusal it was.
+ *
+ * The browser logs its own `demo_refused` event from /try, and that row
+ * carries the JS-readable `stydra_anon` id. This one carries a hash of the
+ * HttpOnly cap cookie, which is the identity the refusal was actually decided
+ * on — the two are deliberately different ids (lib/anon-cookie.ts), and the
+ * reason both rows exist is that only this one can answer "is the cap turning
+ * paid clicks away, and whose?".
+ *
+ * **Fail-soft, inside a route that fails closed.** That inversion is on
+ * purpose and it is narrow: this runs after the refusal has already been
+ * decided and it cannot change it. Nothing here is allowed to throw, take
+ * long, or stand between a visitor and the sentence they are about to read.
+ */
+const REFUSAL_CODE: Record<string, string> = {
+  global_limit: "demo_day_global",
+  ip_limit: "demo_ip_used",
+  ip_velocity: "demo_ip_velocity",
+  unavailable: "demo_unavailable",
+};
+
+async function logRefusal(status: string, capId: string | null): Promise<void> {
+  try {
+    const db = adminClient("try-refusal");
+    if (!db) return;
+    const { error } = await db.from("funnel_events").insert({
+      event: "demo_refused",
+      path: "/try",
+      anon_id: capIdForLog(capId),
+      refusal_code: REFUSAL_CODE[status] ?? status,
+    });
+    if (error) console.error("[try] refusal not logged:", error.code, error.message);
+  } catch (error) {
+    console.error("[try] refusal not logged:", error);
+  }
+}
+
+/** Attach the freshly minted cap cookie, when there is one to attach. */
+function withCookie(response: Response, setCookie: string | null): Response {
+  if (setCookie) response.headers.append("set-cookie", setCookie);
+  return response;
 }
 
 export async function POST(request: Request) {
@@ -116,8 +169,22 @@ export async function POST(request: Request) {
     );
   }
 
-  const claim = await claimDemo(hashIp(clientIp(request)));
-  if (claim.status !== "ok") return refuse(claim);
+  // The cap's identity, minted here if the visitor arrived without one. With
+  // ANON_COOKIE_SECRET unset this is `{ id: null, setCookie: null }`, nothing
+  // below it changes, and no Set-Cookie is written — the same route as before.
+  const identity = anonIdentity(request);
+
+  const claim = await claimDemo(hashIp(clientIp(request)), identity.id);
+  if (claim.status !== "ok") {
+    // Awaited, because the alternative on this runtime is a write that never
+    // happens: the instance can be frozen the moment the response is returned.
+    // It cannot fail the request — see logRefusal.
+    await logRefusal(claim.status, identity.id);
+    // The cookie rides even on a refusal. A visitor refused by the global
+    // ceiling who comes back an hour later should be the same visitor, not a
+    // new one holding a fresh lifetime allowance.
+    return withCookie(refuse(claim), identity.setCookie);
+  }
 
   try {
     const langInstruction = languageInstruction(language);
@@ -125,10 +192,10 @@ export async function POST(request: Request) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
       await refundDemo(claim.attemptId);
-      return Response.json(
+      return withCookie(Response.json(
         { error: "The demo is temporarily unavailable.", code: "demo_unavailable" },
         { status: 503 },
-      );
+      ), identity.setCookie);
     }
 
     const anthropicRes = await anthropicFetch("try", {
@@ -167,10 +234,10 @@ export async function POST(request: Request) {
     if (!anthropicRes.ok || !anthropicRes.body) {
       console.error("[try] anthropic refused:", anthropicRes.status);
       await refundDemo(claim.attemptId);
-      return Response.json(
+      return withCookie(Response.json(
         { error: "Generation failed — please try again.", code: "ai_unavailable" },
         { status: 502 },
-      );
+      ), identity.setCookie);
     }
 
     // Re-emit the model's JSONL text deltas as a plain stream, mirroring
@@ -191,20 +258,20 @@ export async function POST(request: Request) {
       },
     });
 
-    return new Response(stream, {
+    return withCookie(new Response(stream, {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         "X-Accel-Buffering": "no",
       },
-    });
+    }), identity.setCookie);
   } catch (error) {
     // Reached before the stream is handed back, so nothing was generated.
     console.error("[try]", error);
     await refundDemo(claim.attemptId);
-    return Response.json(
+    return withCookie(Response.json(
       { error: "Something went wrong — please try again.", code: "server_error" },
       { status: 500 }
-    );
+    ), identity.setCookie);
   }
 }

@@ -8,6 +8,7 @@ import {
 import { cardTarget } from "@/lib/plan";
 import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
 import { claimAnonPack, clientIp, hashIp } from "@/lib/anon-quota";
+import { existingAnonId } from "@/lib/anon-cookie";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
   aiUpstreamFailure,
@@ -143,7 +144,11 @@ export async function POST(request: Request) {
   // monthly packs include the demo they already made rather than stacking on
   // top of it. Before the quota check, so the check counts it. Best effort —
   // it fails open inside and must never block a generation.
-  await claimAnonPack(user.id, hashIp(clientIp(request)));
+  // The cap cookie first, the IP second: the visitor who made the demo is the
+  // one holding the cookie, and behind a carrier NAT the IP alone would fold
+  // someone else's pack into this account. With ANON_COOKIE_SECRET unset this
+  // is null and the lookup is the IP-only one it has always been.
+  await claimAnonPack(user.id, hashIp(clientIp(request)), existingAnonId(request));
 
   // Plan quota (free 3, Pro and Max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.

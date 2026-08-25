@@ -20,8 +20,9 @@ build` compiling all 56 static pages.
 | # | What | Why now |
 | --- | --- | --- |
 | **1** | [Run `db/funnel-events.sql`](#funnel-events) — one paste in the Supabase SQL editor | Nothing measures the funnel until this table exists. The code that writes to it is already deployed and already failing soft: it inserts, the database answers `42P01 relation does not exist`, the line goes to the server log and the visitor sees nothing at all. So the site is fine and the numbers are zero, which is the worst combination to discover after paying for traffic — a campaign that looks like it converted nobody and a table that was never asked. Run it before the first advert, not after. |
+| **2** | [Run `db/anon-try-cookie.sql`](#anon-try-cookie) — one paste, and set `ANON_COOKIE_SECRET` | The free demo is capped one-per-visitor, and until this runs "visitor" means "IP address". A mobile carrier puts thousands of phones behind one address, so on paid mobile traffic the second person to tap the advert that day is told they have already used a demo they have never seen. That is the most expensive sentence in the funnel and it is shown to someone whose click was paid for. The column this adds lets the cap count a signed cookie instead, with the address demoted to an hourly ceiling. Nothing changes until both this and the secret are in place; with either missing the route runs today's IP-only cap unchanged. |
 
-The heading counts one thing because one thing is open. Everything above it in
+Both steps are new since this branch started; everything above them in
 this file that used to be here has been run: `db/invite-owner.sql` and
 `db/friends-owner.sql` both went into production on 2026-08-24 and are recorded
 below as done.
@@ -52,8 +53,8 @@ Already done and verified before this: `db/anon-try.sql`, the Lemon Squeezy
 7-day trial, `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
 `db/language.sql` and `db/reminders.sql` predate this branch — they are on
 `main` and their features are live, so there was nothing to run for those two.
-`db/funnel-events.sql` is the one file added since and the one thing still
-open; it is the numbered step above. That accounts for every file in `db/`,
+`db/funnel-events.sql` and `db/anon-try-cookie.sql` are the two files added
+since, and they are the two numbered steps above. That accounts for every file in `db/`,
 which is the point: a migration nobody writes into this file is a migration
 nobody runs, and the feature it belongs to
 just quietly doesn't work. `tests/docs.test.ts` fails if a new one lands without
@@ -746,6 +747,70 @@ there is one. Row-level security is on with no policies, so the publishable key
 that ships in the app's JavaScript cannot read a single row of it; only the
 service-role key on the server can, which is the same shape `api_usage` uses.
 Deleting an account deletes the rows that carry its id.
+
+---
+
+<a id="anon-try-cookie"></a>
+
+## 2. Run `db/anon-try-cookie.sql` and set `ANON_COOKIE_SECRET`
+
+**What it is for.** The free demo at `/try` calls a paid model with no account
+behind it, so it is capped: one demo per visitor, ever. Until this runs,
+"visitor" is a salted hash of the IP address — which is a fair identity for
+home broadband and the wrong one for the traffic an advert buys. Mobile
+carriers put thousands of phones behind a single egress address, so the first
+person through spends the address's one demo and everyone after them reads
+"You've already used the free demo." They haven't. They just tapped the same
+advert from the same network.
+
+This adds an `anon_id` column to `anon_try_usage` and an index for it. With it,
+the lifetime cap counts a signed HttpOnly cookie the route sets on the visitor's
+own browser, and the IP is demoted to what it can actually do honestly: an
+hourly ceiling that stops one address running the demo hundreds of times.
+
+**Two things, and neither works alone.** The column is one; the signing secret
+is the other. With the secret unset the route never mints or reads a cookie and
+counts on the IP exactly as it does today, and with the column missing it says
+so once in the log and falls back to the same path. So the order does not
+matter and neither half can break the site on its own — but neither half does
+anything until both are there.
+
+**What to do.**
+
+1. Open the Supabase SQL editor, paste the whole contents of
+   [db/anon-try-cookie.sql](db/anon-try-cookie.sql), and press Run. It should
+   say `Success. No rows returned`. Safe to run twice; both statements are
+   `if not exists`.
+2. Generate a secret and add it to Vercel Production without it passing through
+   a browser field:
+
+   ```
+   openssl rand -hex 32 | npx vercel env add ANON_COOKIE_SECRET production
+   ```
+
+3. Redeploy, because an environment variable added after a build is not in it.
+
+**What to check afterwards.** Open `https://stydra.xyz/try` in a fresh private
+window and run one demo. In the browser's devtools, Application → Cookies should
+show `stydra_try`, marked HttpOnly, with a value ending in a dot and a hash. In
+the SQL editor, `select anon_id, created_at from anon_try_usage order by
+created_at desc limit 5;` should show that row carrying an id rather than a
+null. Then run a second demo in the same window: it should be refused, which is
+the cap still doing its job. A second private window is a second visitor and
+should get its own demo — that is the whole change, and it is the thing to
+verify before spending anything on mobile traffic.
+
+**If you want to change the hourly ceiling.** `ANON_TRY_IP_PER_HOUR` sets how
+many demos one address may run in an hour once the cookie cap is on; unset, it
+is 25. Raise it only if a campaign is genuinely big enough to put more than
+that many real people through one carrier in an hour — which at the spend in
+`META-ADS-PLAN.md` it is not.
+
+**A note on what is in it.** `anon_id` is a random UUID this app generates and
+signs. It is not the visitor id used for the funnel log — that one is readable
+by the page and this one deliberately is not, because a limit decided on a value
+a page can rewrite is not a limit. It carries no name, no address, and nothing
+about what was generated. Row-level security on `anon_try_usage` is unchanged.
 
 ---
 
