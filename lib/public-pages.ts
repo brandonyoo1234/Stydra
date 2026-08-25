@@ -77,7 +77,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/pdf-to-flashcards", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
   { path: "/youtube-to-notes", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
   { path: "/vs/turbolearn", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.7 },
-  { path: "/privacy", updated: "2026-07-28", changeFrequency: "yearly", priority: 0.2 },
+  { path: "/privacy", updated: "2026-08-25", changeFrequency: "yearly", priority: 0.2 },
   { path: "/terms", updated: "2026-07-28", changeFrequency: "yearly", priority: 0.2 },
 ];
 

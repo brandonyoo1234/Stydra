@@ -130,7 +130,7 @@ export default function PrivacyPage() {
 const PRIVACY_HTML = `
 <div data-custom-class="body">
 <div><strong><span style="font-size: 26px;"><span data-custom-class="title"><h1>PRIVACY POLICY</h1></span></span></strong></div>
-<div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated July 28, 2026</span></span></strong></span></div>
+<div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated August 25, 2026</span></span></strong></span></div>
 <div style="line-height: 1.5;"><span data-custom-class="body_text">This Privacy Notice for Stydra ("we," "us," or "our"), describes how and why we might access, collect, store, use, and/or share ("process") your personal information when you use our services ("Services"), including when you:</span></div>
 <ul>
 <li data-custom-class="body_text">Visit our website at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz">https://stydra.xyz<span class="sr-only"> (opens in a new tab)</span></a> or any website of ours that links to this Privacy Notice</li>
@@ -207,7 +207,10 @@ const PRIVACY_HTML = `
 <ul>
 <li data-custom-class="body_text"><strong>Business Transfers.</strong> We may share or transfer your information in connection with any merger, sale of company assets, financing, or acquisition of all or a portion of our business.</li>
 <li data-custom-class="body_text"><strong>Other Users.</strong> When you share personal information or otherwise interact with public areas of the Services, such personal information may be viewed by all users.</li>
+<li data-custom-class="body_text"><strong>Advertising and Measurement Partners.</strong> When we advertise Stydra, we share limited measurement data with <strong>Meta Platforms</strong> (Facebook and Instagram) so that we can tell which adverts brought people here.</li>
 </ul>
+<p data-custom-class="body_text"><strong>What the advertising measurement covers.</strong> On our public pages — the homepage, our marketing pages, the free demo, sign-up, and the page where a demo pack is claimed — a Meta measurement tool (the "Meta pixel") may load in your browser, and our servers may send Meta a matching report of the same moment. What is reported is that a page was viewed, that a demo pack was produced, that an account was created, or that someone continued to our checkout. Those reports carry the address of the public page, your IP address and browser user agent, Meta cookies (_fbp and _fbc) if your browser holds them, and — when you are signed in — a one-way SHA-256 hash of your email address together with your account identifier. A hash is not reversible into your address, and it is sent so that Meta can match an advert to a result without us handing over the address itself.</p>
+<p data-custom-class="body_text">These reports never contain your notes, your uploads, your study packs, your flashcards, your quiz answers, or anything you say to the tutor, and they are never sent from a page whose address identifies one of your packs: those pages are excluded from this reporting by design, and we redact any identifier out of an address before it is stored or shared. Meta processes what it receives as an independent controller under its own terms; you can read those, and change what Meta does with it, in your Meta account settings. Where we advertise is limited, and where advertising is switched off no such tool loads and nothing is sent.</p>
 </div>
 
 <div id="ai"><strong><span data-custom-class="heading_1"><h2>5. DO WE OFFER ARTIFICIAL INTELLIGENCE-BASED PRODUCTS?</h2></span></strong>
