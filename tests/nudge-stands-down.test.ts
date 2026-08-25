@@ -100,12 +100,21 @@ test("the gate that removes the nudge reads the reader, not a remembered answer"
   assert.ok(open > at && open < gone, "the removal is not behind a condition");
   const condition = code.slice(open, closeParen(code, open));
 
+  // Every plain name in the condition, replaced by what the same render bound
+  // it to. `if (!shows)` where `shows` is a const holding the call is the same
+  // question asked once and used twice; `if (hidden)` where `hidden` came out
+  // of a useState is not, and still fails below.
+  const resolved = condition.replace(/[A-Za-z_$][\w$]*/g, (name) => {
+    const bound = new RegExp(`\\bconst ${name}\\s*=([^;]*);`).exec(code.slice(at));
+    return bound ? `${name} ${bound[1]}` : name;
+  });
+
   // A condition over state — `if (hidden)` — is an answer worked out once. A
   // condition over the props is the question, and React re-asks it for free
   // every time one of them changes.
   for (const prop of ["plan", "packsCount"]) {
     assert.ok(
-      new RegExp(`\\b${prop}\\b`).test(condition),
+      new RegExp(`\\b${prop}\\b`).test(resolved),
       `the nudge is drawn or not without consulting ${prop}: "${condition}" — ` +
       `so it outlives the change to ${prop} that should have removed it`,
     );

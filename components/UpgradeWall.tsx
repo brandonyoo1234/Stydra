@@ -8,6 +8,7 @@ import { planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { NewTabLink } from "@/components/NewTabLink";
 import { Icon } from "@/components/Icon";
+import { useFunnelOnce } from "@/lib/use-funnel";
 
 type Props = {
   feature: string;
@@ -40,6 +41,14 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
   // sent a subscriber on a tier this build hasn't heard of to a fresh Max
   // checkout, which charges for overlapping months instead of prorating.
   const alreadyPaying = requiredPlan === "max" && planRank(currentPlan) > planRank("free");
+
+  // The denominator for wall→checkout. Fired from the branch that actually
+  // draws an offer: an existing subscriber sent to their billing portal is not
+  // an upgrade nobody took.
+  //
+  // First-party only. `upgrade_shown` has no Meta name, because seeing a price
+  // is not an interest signal an ad account should be optimising towards.
+  useFunnelOnce("upgrade_shown", !alreadyPaying);
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-6">

@@ -8,6 +8,7 @@ import { writtenWithin } from "@/lib/dates";
 import { nudgeApplies, nudgeShows } from "@/lib/upgrade-nudge";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { Icon } from "@/components/Icon";
+import { useFunnelOnce } from "@/lib/use-funnel";
 
 const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
 // Re-surface at most once every 7 days after a dismiss, so it nudges without nagging.
@@ -95,7 +96,19 @@ export default function UpgradeNudge({ plan, packsCount, userId, threshold = 3 }
     }
   }
 
-  if (!nudgeShows(plan, packsCount, threshold, dismissed)) return null;
+  const shows = nudgeShows(plan, packsCount, threshold, dismissed);
+
+  // The denominator for nudge→checkout. Fired on the render that shows the
+  // card, which is not the mount: `dismissed` is null until a storage read has
+  // answered, and this component draws nothing until it has.
+  //
+  // Nothing reports the dismissal. The taxonomy in lib/funnel.ts is closed and
+  // matches a check constraint in db/funnel-events.sql, and inventing an
+  // eleventh name for it is a migration, not an instrumentation call. The rate
+  // this surface is judged by is shown→checkout either way.
+  useFunnelOnce("upgrade_shown", shows, { userId: userId ?? undefined });
+
+  if (!shows) return null;
 
   return (
     <div className="relative rounded-2xl p-5 sm:p-6 overflow-hidden"

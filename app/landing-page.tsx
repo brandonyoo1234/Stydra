@@ -14,6 +14,7 @@ import { useI18n } from "@/app/language-provider";
 import { NavLogo } from "@/components/NavLogo";
 import { ScrollStory } from "@/components/ScrollStory";
 import { useScrolled } from "@/lib/use-scrolled";
+import { useFunnelOnce } from "@/lib/use-funnel";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
 import { LANDING_FAQ } from "@/lib/faq";
@@ -371,6 +372,16 @@ export default function Home() {
   const [user, setUser] = useState<{ id: string; email: string | null; createdAt: string | null } | null>(null);
   const isMobile = useIsMobile();
   const scrolled = useScrolled();
+
+  // The denominator for everything downstream, and only for the visitors it is
+  // a denominator of: `loggedIn === false` is this page rendering as the
+  // marketing page rather than as the signed-in home below. A returning
+  // student's visit is not a landing, and counting it as one deflates every
+  // rate measured against it. Null — auth not yet settled — is not false.
+  //
+  // First-party only. `page_view` has no Meta name; the pixel reports its own
+  // PageView from the head script, on its own list of routes.
+  useFunnelOnce("page_view", loggedIn === false, { locale });
 
   // Scroll-linked motion (marketing page): top progress bar + hero parallax
   const reduced = useReducedMotion();

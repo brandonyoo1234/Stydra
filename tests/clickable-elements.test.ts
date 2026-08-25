@@ -140,10 +140,14 @@ test("everything with a click handler can also be reached from a keyboard", () =
     const defined = FILES.find(([, s]) => new RegExp(`(?:function|const)\\s+${name}\\b`).test(s));
     assert.ok(defined, `<${name} onClick> is imported from outside app/ and components/ — check it by hand`);
     const from = defined[1].search(new RegExp(`(?:function|const)\\s+${name}\\b`));
+    // A <button>, or an anchor with somewhere to go: both take focus in
+    // sequence and both fire their onClick from Enter, which is the whole
+    // property this scan is defending. A bare <a> with no href does neither,
+    // and still fails here.
     assert.match(
-      defined[1].slice(from, from + 1500), /<button/,
-      `<${name}> is handed an onClick but doesn't render a <button> — same mouse-only ` +
-      `control, one indirection further away`,
+      defined[1].slice(from, from + 1500), /<button|<a href=/,
+      `<${name}> is handed an onClick but renders neither a <button> nor an <a href> — ` +
+      `same mouse-only control, one indirection further away`,
     );
   }
 

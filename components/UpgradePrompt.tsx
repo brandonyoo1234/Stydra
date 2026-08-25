@@ -5,6 +5,7 @@ import { CheckoutLink } from "@/components/CheckoutLink";
 import { NewTabLink } from "@/components/NewTabLink";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
+import { useFunnelOnce } from "@/lib/use-funnel";
 
 /**
  * The buttons that go under a "you've used all your free X" message.
@@ -36,6 +37,14 @@ export function UpgradePrompt({
   portalUrl?: string | null;
 }) {
   const { t } = useI18n();
+
+  // The denominator for wall→checkout. Fired only for the branch that offers
+  // a price: the "plan" branch sends an existing subscriber to their billing
+  // portal, which is not an upgrade being shown to anybody.
+  //
+  // First-party only. `upgrade_shown` has no Meta name, because seeing a price
+  // is not an interest signal an ad account should be optimising towards.
+  useFunnelOnce("upgrade_shown", kind === "free", { userId: userId ?? undefined });
 
   // A paid subscriber switching tiers goes through the customer portal, which
   // prorates. Sending them to a second checkout would charge them twice.

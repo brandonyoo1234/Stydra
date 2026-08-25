@@ -36,6 +36,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { useFunnelOnce } from "@/lib/use-funnel";
+import { track } from "@/lib/pixel-boot";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import { NavLogo } from "@/components/NavLogo";
@@ -218,6 +220,14 @@ export default function TryPage() {
       alive = false;
     };
   }, []);
+
+  // Two events for one arrival, and they are not the same claim. `page_view`
+  // is first-party only and exists so the landing→demo rate has a denominator
+  // on this side of the click. `view_content` is Meta's, and it is the last
+  // thing an ad account hears about a visitor who reads this page and leaves —
+  // the step before `lead`, which only a finished pack earns.
+  useFunnelOnce("page_view", true, { locale });
+  useFunnelOnce("view_content", true, { locale });
 
   /**
    * A pack worth keeping: cards on screen and nothing still arriving.
@@ -421,6 +431,20 @@ export default function TryPage() {
         const failure = await readApi(res);
         if (!failure.ok) {
           ours = failure.status !== 400;
+          // First-party only, and tagged with the code rather than the
+          // sentence: `demo_ip_used`, `demo_day_global` and `demo_unavailable`
+          // are three different things to be told, and telling them apart is
+          // the whole point of the row — one is a cap working, one is a cap
+          // that ran out for everybody, and one is an outage. A shared address
+          // behind carrier-grade NAT shows up here as `demo_ip_used` at a rate
+          // no honest visitor produces, which is the reading the runbook wants
+          // before any money is spent on traffic that lands here.
+          //
+          // Nothing about this event goes to Meta. A refusal is not an
+          // interest signal, and the fair-use codes in particular
+          // (`rate_burst`, `rate_month`) are refusals this product
+          // deliberately never sells an upgrade against.
+          track("demo_refused", { locale, refusalCode: failure.code ?? undefined });
           throw new UserFacingError(apiErrorMessage(failure, t, "growth.try.failed"));
         }
         throw new Error(`${res.status} with a body that read as success`);
@@ -448,6 +472,13 @@ export default function TryPage() {
       // A stream that arrived and carried no usable card is our failure, not
       // theirs — same as any 5xx, and it gets the same way forward.
       if (acc.cards.length === 0) throw new Error("stream carried no usable card");
+      // The optimisation event, and the one moment it is true: a stranger
+      // pasted their own notes and has a finished pack on the screen. It fires
+      // here rather than around the fetch above because `readApi` consumes the
+      // failure body and this stream parser owns the success one — there is no
+      // wrapper that could hold both. Once per completed pack: the demo is
+      // capped at one per address, and the button is disabled while it runs.
+      track("lead", { locale, userId: accountId ?? undefined });
       requestAnimationFrame(() =>
         resultRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
       );

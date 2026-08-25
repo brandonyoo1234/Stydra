@@ -7,6 +7,8 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { markUpgradeStarted } from "@/lib/plan-refresh";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { NewTabLink } from "@/components/NewTabLink";
+import { PRICE_USD } from "@/lib/plan";
+import { track } from "@/lib/pixel-boot";
 
 /**
  * The only way to send someone to Lemon Squeezy.
@@ -32,6 +34,33 @@ import { NewTabLink } from "@/components/NewTabLink";
  * were. There is nothing to attach a payment to yet, and taking their money
  * before there's an account to put the plan on is the exact bug this fixes.
  */
+/**
+ * Report the checkout, from whichever of the two branches was pressed.
+ *
+ * Both of them, and not one: the anchor branch is what every screen that knows
+ * its viewer renders, and the button branch is what /upload and the walls
+ * render, which are the presses most likely to be the first one somebody makes.
+ * Instrumenting one branch would measure a self-selected half of the buyers and
+ * read as a conversion rate.
+ *
+ * The value is `PRICE_USD[plan]`, from lib/plan.ts, and never a number written
+ * here. A price typed into an analytics call is a price that goes on drifting
+ * from the one being charged, and the number it puts into an ad account's
+ * return-on-spend is a number nobody can trace.
+ *
+ * This is intent, not revenue. The Purchase that settles is sent by the Lemon
+ * Squeezy webhook, which is the only thing in this system that knows a payment
+ * went through.
+ */
+function recordCheckout(plan: PaidPlan, userId: string, email?: string | null): void {
+  track("initiate_checkout", {
+    userId,
+    email: email ?? undefined,
+    value: PRICE_USD[plan],
+    currency: "USD",
+  });
+}
+
 export function CheckoutLink({
   plan,
   userId,
@@ -68,6 +97,7 @@ export function CheckoutLink({
         // restored from the back/forward cache still gets the post-checkout
         // poll instead of a stale Free badge.
         markUpgradeStarted();
+        recordCheckout(plan, user.id, user.email);
         window.location.href = checkoutUrl(plan, user.id, user.email);
         return;
       }
@@ -84,6 +114,7 @@ export function CheckoutLink({
     return (
       <NewTabLink
         href={checkoutUrl(plan, userId, email)}
+        onClick={() => recordCheckout(plan, userId, email)}
         className={className}
         style={style}
       >

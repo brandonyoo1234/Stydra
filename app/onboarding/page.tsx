@@ -8,6 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { demoPack } from "@/lib/demo-pack";
 import { useI18n } from "@/app/language-provider";
 import { isUsernameTaken, readProfile, saveProfile, DUPLICATE_KEY } from "@/lib/profile";
+import { track } from "@/lib/pixel-boot";
 import { authCheckResult } from "@/lib/auth-screen";
 import { hereNow, safeInternalPath, signInHref } from "@/lib/safe-path";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -177,6 +178,23 @@ function Onboarding() {
         });
         return;
       }
+
+      // One account, one registration. This is the only line in the app that
+      // every new account passes through exactly once: the email-confirm hop,
+      // the instant-email path and Google OAuth all land on this form, and the
+      // effect above sends anyone who already has a username away before they
+      // can reach it. Firing at sign-up instead would count a confirmation
+      // that never happened, and firing on first sign-in would count returns.
+      //
+      // The address and the id go with it. They are hashed — by
+      // `lib/capi.ts` on the server's copy, by `crypto.subtle` before the
+      // pixel's — and they are what carries attribution across the browser
+      // switch that email confirmation puts in the middle of this funnel.
+      track("complete_registration", {
+        locale,
+        userId: uid,
+        email: session?.user?.email ?? undefined,
+      });
 
       if (next) {
         router.replace(next);

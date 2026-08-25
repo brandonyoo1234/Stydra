@@ -35,18 +35,29 @@ import { useI18n } from "@/app/language-provider";
  */
 export function NewTabLink({
   href,
+  onClick,
   className,
   style,
   children,
 }: {
   href: string;
+  /**
+   * Fired on the press, before the browser opens the tab.
+   *
+   * Only for work that has to happen at the moment of the click and cannot be
+   * done from the page being opened — components/CheckoutLink.tsx records the
+   * checkout here, because the tab that opens is Lemon Squeezy's and nothing
+   * of ours runs in it. It must not do anything a slow or failed call could
+   * delay: the navigation is the browser's and it does not wait.
+   */
+  onClick?: () => void;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }) {
   const { t } = useI18n();
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style}>
+    <a href={href} onClick={onClick} target="_blank" rel="noopener noreferrer" className={className} style={style}>
       {children}
       {/* Leading space: an accessible name is the text nodes run together, and
           without it the label and the disclosure arrive as one word. */}
