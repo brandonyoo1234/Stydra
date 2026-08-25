@@ -1,7 +1,3 @@
-"use client";
-
-import { useEffect, useState } from "react";
-
 /**
  * Whether this page is running inside another app's browser, and what to do
  * about it.
@@ -89,24 +85,4 @@ export function rememberBrowserHintDismissed(): void {
   } catch {
     /* private mode — it comes back next load, which is the harmless way to be wrong */
   }
-}
-
-/**
- * Whether the browser this component is rendering in is a webview.
- *
- * False on the first render, always, and resolved in an effect — `navigator`
- * does not exist while the server renders this page, and a component that
- * answered differently on the server and on the client would be a hydration
- * mismatch on the two screens in this app that a paid click lands on. False
- * first is also the safe direction to be briefly wrong in: the Google button
- * appears for a frame and then leaves, rather than the banner appearing for a
- * frame on a browser that never needed it.
- */
-export function useInAppBrowser(): boolean {
-  const [inApp, setInApp] = useState(false);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot user-agent check; navigator does not exist on the server
-    setInApp(isInAppBrowser(navigator.userAgent));
-  }, []);
-  return inApp;
 }

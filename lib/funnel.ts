@@ -23,6 +23,7 @@
 import type { Locale } from "@/lib/i18n/config";
 import { fetchWithDeadline } from "./fetch-deadline";
 import { attributionPayload, firstTouch } from "./attribution";
+import { isInAppBrowser } from "./webview";
 
 /**
  * The taxonomy, closed, and identical to the check constraint in
@@ -116,24 +117,17 @@ export function newEventId(): string {
 }
 
 /**
- * The tokens that mean "this page is inside Facebook's or Instagram's own
- * browser", and nothing else.
+ * Whether a user agent is one of Meta's in-app browsers.
  *
- * Conservative by construction: these four strings appear in the user agent
- * Meta's webviews send and in essentially nothing else. `FBAN`/`FBAV` are the
- * Facebook app's own build tokens, `FB_IAB` is the in-app-browser marker, and
- * `Instagram` is sent verbatim. Notably absent is anything matching on
- * "WebView" or "wv" in general — Samsung Internet, Chrome Custom Tabs and
- * every Android app that embeds a browser would match those, and a false
- * positive here is worse than a false negative in both places this is used: it
- * would hide a working Google button and show a banner telling somebody
- * already in their browser to open their browser.
+ * The rule itself is `isInAppBrowser` in lib/webview.ts, and this is a name
+ * for it in the funnel's own vocabulary. There was a second token list here
+ * once. Two lists that can disagree about the same question is the whole of
+ * the bug: /auth hides the Google button on one of them, the banner on /try
+ * shows on one of them, and the `webview` column that says how many people
+ * this funnel loses in there is written from the other.
  */
-const WEBVIEW_TOKENS = ["FBAN", "FBAV", "FB_IAB", "Instagram"];
-
 export function isMetaWebview(userAgent: string | undefined | null): boolean {
-  if (!userAgent) return false;
-  return WEBVIEW_TOKENS.some((token) => userAgent.includes(token));
+  return isInAppBrowser(userAgent);
 }
 
 /** Whether this browser is one of Meta's in-app ones. False on the server. */

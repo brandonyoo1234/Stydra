@@ -10,7 +10,7 @@ import { NewTabLink } from "@/components/NewTabLink";
 import { PRICE_USD } from "@/lib/plan";
 import { track } from "@/lib/pixel-boot";
 import { readCookie } from "@/lib/funnel";
-import { useInAppBrowser } from "@/lib/webview";
+import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
 /**
  * Meta's own cookies, read here because here is where they still exist.

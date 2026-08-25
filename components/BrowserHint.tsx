@@ -5,11 +5,8 @@ import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
-import {
-  browserHintDismissed,
-  rememberBrowserHintDismissed,
-  useInAppBrowser,
-} from "@/lib/webview";
+import { browserHintDismissed, rememberBrowserHintDismissed } from "@/lib/webview";
+import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
 /**
  * "Open this in your browser", shown only inside Instagram's and Facebook's

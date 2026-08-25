@@ -25,6 +25,7 @@ import {
   isInAppBrowser,
   rememberBrowserHintDismissed,
 } from "../lib/webview";
+import { isMetaWebview } from "../lib/funnel";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -194,4 +195,31 @@ test("the copied link carries no campaign tag", () => {
   // friend's visit as an advert click.
   assert.match(HINT, /window\.location\.origin\}\$\{window\.location\.pathname\}/);
   assert.doesNotMatch(HINT, /location\.search|location\.href/);
+});
+
+test("the funnel log and the two screens ask one detector, not two", () => {
+  // The funnel keeps its own name for the question — the `webview` column is
+  // written in the funnel's vocabulary — but the answer has to be the same
+  // answer. Two token lists is how /auth comes to hide the Google button on a
+  // browser the readout counts as a normal one.
+  for (const [name, ua] of [...IN_APP, ...REAL_BROWSER]) {
+    assert.equal(isMetaWebview(ua), isInAppBrowser(ua), name);
+  }
+  const funnel = withoutComments(src("lib/funnel.ts"));
+  assert.match(funnel, /return isInAppBrowser\(userAgent\);/);
+  assert.doesNotMatch(funnel, /WEBVIEW_TOKENS|FBAN|Instagram"/);
+});
+
+test("the rule is importable from the server, and the hook is not in it", () => {
+  // lib/webview.ts has no "use client" on purpose: lib/funnel.ts imports it,
+  // and lib/funnel.ts is imported by app/api/events/route.ts. One directive
+  // here would make the ingest route hold a client reference. The React shape
+  // lives next door in lib/use-in-app-browser.ts, which is a client module.
+  const rule = src("lib/webview.ts");
+  assert.doesNotMatch(rule, /"use client"/);
+  assert.doesNotMatch(rule, /from "react"/);
+  assert.match(src("lib/use-in-app-browser.ts"), /^"use client";/);
+  for (const screen of ["app/auth/page.tsx", "components/BrowserHint.tsx", "components/CheckoutLink.tsx"]) {
+    assert.match(src(screen), /from "@\/lib\/use-in-app-browser"/, screen);
+  }
 });

@@ -16,7 +16,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { MIN_PASSWORD } from "@/lib/password";
 import { authCheckResult, showsAuthForm, type AuthScreenState } from "@/lib/auth-screen";
-import { useInAppBrowser } from "@/lib/webview";
+import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { BrowserHint } from "@/components/BrowserHint";
 
 /**
