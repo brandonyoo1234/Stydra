@@ -1,14 +1,51 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
-import { checkoutUrl, type PaidPlan } from "@/lib/checkout";
+import { checkoutUrl, type CheckoutMeta, type PaidPlan } from "@/lib/checkout";
 import { useSingleFlight } from "@/lib/single-flight";
 import { markUpgradeStarted } from "@/lib/plan-refresh";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { NewTabLink } from "@/components/NewTabLink";
 import { PRICE_USD } from "@/lib/plan";
 import { track } from "@/lib/pixel-boot";
+import { readCookie } from "@/lib/funnel";
+
+/**
+ * Meta's own cookies, read here because here is where they still exist.
+ *
+ * `_fbp` and `_fbc` are written by the pixel — `_fbc` the moment an ad click
+ * lands, `_fbp` on the first page view — and they are what lets Meta join a
+ * payment to the ad that produced it. The Purchase is reported by the webhook,
+ * from a request that has neither, so they ride through the checkout as custom
+ * data and come back on the other side (lib/purchase.ts).
+ *
+ * Both are null with no pixel configured, and `checkoutUrl` then builds the
+ * URL it has always built.
+ */
+function metaCookies(): CheckoutMeta {
+  return { fbp: readCookie("_fbp"), fbc: readCookie("_fbc") };
+}
+
+/** The two values as one string, so React can compare snapshots by identity. */
+function readMetaCookies(): string {
+  return `${readCookie("_fbp") ?? ""}|${readCookie("_fbc") ?? ""}`;
+}
+
+/** The server has no cookies, and says so with a constant. */
+function serverMetaCookies(): string {
+  return "|";
+}
+
+/** Cookies do not announce themselves, and these two never change under us. */
+function noSubscription(): () => void {
+  return () => {};
+}
+
+function parseMetaCookies(snapshot: string): CheckoutMeta {
+  const [fbp, fbc] = snapshot.split("|");
+  return { fbp: fbp || null, fbc: fbc || null };
+}
 
 /**
  * The only way to send someone to Lemon Squeezy.
@@ -79,6 +116,24 @@ export function CheckoutLink({
 }) {
   const [pending, setPending] = useState(false);
 
+  // The cookies, read the way a render is allowed to read something outside
+  // React.
+  //
+  // The anchor below carries its href in the markup, and this component is
+  // rendered on the server too. Reading a cookie during render answers null
+  // there and a value here — a hydration mismatch, on an attribute, and the
+  // attribute is the URL somebody is about to be charged through.
+  // `useSyncExternalStore` is the shape for exactly this: React renders the
+  // server snapshot, hydrates against it, and then re-reads on the client, so
+  // the markup agrees and the href still ends up with the cookies in it.
+  //
+  // The snapshot is a string rather than the object, because React compares
+  // snapshots by identity and a fresh object every call is an infinite loop.
+  // Nothing subscribes: these two cookies are written by the pixel before this
+  // component ever renders and do not change under it.
+  const cookieSnapshot = useSyncExternalStore(noSubscription, readMetaCookies, serverMetaCookies);
+  const meta = parseMetaCookies(cookieSnapshot);
+
   // The click resolves a session and then navigates. Without the guard a
   // double-tap starts two lookups and the second one wins the navigation —
   // harmless, but the flag is also what puts the button in its pending state.
@@ -98,7 +153,7 @@ export function CheckoutLink({
         // poll instead of a stale Free badge.
         markUpgradeStarted();
         recordCheckout(plan, user.id, user.email);
-        window.location.href = checkoutUrl(plan, user.id, user.email);
+        window.location.href = checkoutUrl(plan, user.id, user.email, metaCookies());
         return;
       }
       window.location.href = signInHref(hereNow());
@@ -113,7 +168,7 @@ export function CheckoutLink({
   if (userId) {
     return (
       <NewTabLink
-        href={checkoutUrl(plan, userId, email)}
+        href={checkoutUrl(plan, userId, email, meta)}
         onClick={() => recordCheckout(plan, userId, email)}
         className={className}
         style={style}

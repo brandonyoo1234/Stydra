@@ -4,6 +4,7 @@ import { adminClient } from "@/lib/supabase-admin";
 import { saveProfile, saveProfileIfNewer } from "@/lib/profile";
 import { planForSubscriptionEvent, subscriptionRef, subscriptionUpdatedAt, type Plan } from "@/lib/subscription";
 import { isUuid, forLog } from "@/lib/uuid";
+import { metaCookies, reportPurchase, reportsPurchase } from "@/lib/purchase";
 
 /**
  * Lemon Squeezy webhook — keeps profiles.plan in sync with subscriptions.
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
   }
 
   let payload: {
-    meta?: { event_name?: string; custom_data?: { user_id?: string } };
+    meta?: { event_name?: string; custom_data?: { user_id?: string; fbp?: string; fbc?: string } };
     data?: { id?: string; attributes?: { variant_name?: string; status?: string; user_email?: string; updated_at?: string; urls?: { customer_portal?: string } } };
   };
   try {
@@ -196,6 +197,37 @@ export async function POST(req: Request) {
   }
   if (!subscription) {
     console.warn(`[ls-webhook] ${event}: no subscription id in the payload — applied without an ownership check`);
+  }
+
+  // The purchase, reported once, from the only place that knows there was one.
+  //
+  // Everything above had to succeed first: this runs after the plan is written
+  // and only when the write was actually applied, so a stale or refused
+  // delivery reports nothing. `subscription_created` only — see the note in
+  // lib/purchase.ts about what reporting renewals would do to the numbers.
+  //
+  // The address is the raw one out of the payload, not `buyerEmail`. That
+  // variable has been through forLog(), which collapses whitespace and cuts
+  // the tail at sixty characters — fine for a log line, and a silent
+  // corruption here, because Meta matches on the sha256 of the address and the
+  // hash of a truncated address matches nobody. It does not fail; it scores
+  // zero forever.
+  //
+  // Awaited, and unable to reject. See lib/purchase.ts.
+  if (reportsPurchase(event) && newPlan !== "free") {
+    const cookies = metaCookies(payload.meta?.custom_data);
+    await reportPurchase(
+      {
+        userId,
+        email: payload.data?.attributes?.user_email ?? null,
+        plan: newPlan,
+        subscriptionId: subscription ?? userId,
+        eventName: event,
+        fbp: cookies.fbp,
+        fbc: cookies.fbc,
+      },
+      admin,
+    );
   }
 
   console.log(`[ls-webhook] ${event}: user ${userId} → ${newPlan} (${created ? "created" : "updated"})`);

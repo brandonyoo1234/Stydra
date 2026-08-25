@@ -288,3 +288,45 @@ test("a column list asking for the portal URL asks for the plan too", () => {
     }
   }
 });
+
+// ── Meta's cookies, riding through the checkout ────────────────────────────
+
+test("a checkout with no cookies is the URL this app has always built", () => {
+  // The property that makes the whole pixel arc safe to deploy before the
+  // owner has a pixel: with none configured neither cookie exists, both reads
+  // answer null, and the string below is byte-identical to the one from before
+  // any of this was written.
+  const plain = checkoutUrl("pro", "u", "a@b.co");
+  for (const meta of [undefined, {}, { fbp: null, fbc: null }, { fbp: "", fbc: "" }]) {
+    assert.equal(checkoutUrl("pro", "u", "a@b.co", meta), plain, JSON.stringify(meta));
+  }
+});
+
+test("the cookies travel as custom data, which is what comes back", () => {
+  // Lemon Squeezy returns `checkout[custom][…]` in the webhook's
+  // meta.custom_data and returns nothing else. A parameter put anywhere else
+  // in this URL is one the webhook never sees.
+  const url = new URL(checkoutUrl("max", "u", null, { fbp: "fb.1.700.abc", fbc: "fb.1.700.xyz" }));
+  assert.equal(url.searchParams.get("checkout[custom][fbp]"), "fb.1.700.abc");
+  assert.equal(url.searchParams.get("checkout[custom][fbc]"), "fb.1.700.xyz");
+  // And the one thing that was always load-bearing is still there.
+  assert.equal(url.searchParams.get("checkout[custom][user_id]"), "u");
+});
+
+test("one cookie present is not both cookies present", () => {
+  const url = new URL(checkoutUrl("pro", "u", null, { fbp: "fb.1.700.abc" }));
+  assert.equal(url.searchParams.get("checkout[custom][fbp]"), "fb.1.700.abc");
+  assert.equal(url.searchParams.has("checkout[custom][fbc]"), false);
+});
+
+test("the cookies are read after the render, not during it", () => {
+  // The anchor carries its href in server-rendered markup. A cookie read while
+  // rendering answers null there and a value in the browser, and React
+  // resolves that mismatch by throwing the server's markup away — for the one
+  // attribute in this app that is a URL somebody is about to be charged
+  // through.
+  const code = src("components/CheckoutLink.tsx");
+  assert.match(code, /useSyncExternalStore\(/, "the cookies are read outside React with no snapshot");
+  const render = code.slice(code.indexOf("if (userId) {"));
+  assert.doesNotMatch(render, /readCookie\(/, "a cookie is read during the render that ships to the server");
+});

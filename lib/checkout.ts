@@ -62,9 +62,33 @@ export type PaidPlan = "pro" | "max";
  * email is a convenience — it prefills the form — and is the only optional
  * part, because a purchase can still be matched without it.
  */
-export function checkoutUrl(plan: PaidPlan, userId: string, email?: string | null): string {
+/**
+ * Meta's two browser cookies, carried through the checkout.
+ *
+ * Optional, and absent by default: with no pixel configured neither cookie
+ * exists, `metaCookies` below reads nothing, and the URL this builds is the
+ * same string it has always built. That is the property the test pins.
+ *
+ * Why they travel at all: the Purchase is reported by the Lemon Squeezy
+ * webhook (lib/purchase.ts), which is a request from a payments company's
+ * servers. It has no cookies, no user agent worth sending and an IP address
+ * that belongs to Lemon Squeezy — so without these, the one event that carries
+ * actual revenue is the one event Meta cannot attribute to the ad that caused
+ * it. Reading them at click time and letting them ride through the checkout is
+ * the only moment they are available to us.
+ */
+export type CheckoutMeta = { fbp?: string | null; fbc?: string | null };
+
+export function checkoutUrl(
+  plan: PaidPlan,
+  userId: string,
+  email?: string | null,
+  meta?: CheckoutMeta,
+): string {
   const params = new URLSearchParams();
   params.set("checkout[custom][user_id]", userId);
   if (email) params.set("checkout[email]", email);
+  if (meta?.fbp) params.set("checkout[custom][fbp]", meta.fbp);
+  if (meta?.fbc) params.set("checkout[custom][fbc]", meta.fbc);
   return `${CHECKOUT_BASE[plan]}?${params.toString()}`;
 }
