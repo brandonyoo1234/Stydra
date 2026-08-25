@@ -1367,7 +1367,7 @@ const zh: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "🔥 别断了 {streak} 天连续记录 —— 还有 {due} 张卡片",
+    subjectStreak: "别断了 {streak} 天连续记录 —— 还有 {due} 张卡片",
     subjectStreakNext: "只差 {due} 张卡片，就是 {next} 天连续记录",
     subjectStreakShort: "{streak} 天连续记录就差今天这 {due} 张卡片",
     subjectDue: "{due} 张卡片到期了 —— 五分钟就能记牢",

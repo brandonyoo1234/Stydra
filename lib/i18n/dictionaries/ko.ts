@@ -1506,7 +1506,7 @@ const ko: Dictionary = {
    * doesn't land in the same inbox every morning.
    */
   email: {
-    subjectStreak: "🔥 {streak}일 연속 기록을 놓치지 마세요 — 복습할 카드 {due}장",
+    subjectStreak: "{streak}일 연속 기록을 놓치지 마세요 — 복습할 카드 {due}장",
     subjectStreakNext: "{next}일 연속까지 카드 {due}장 남았습니다",
     subjectStreakShort: "{streak}일 연속 기록에 오늘 {due}장의 짧은 복습이 필요합니다",
     subjectDue: "복습할 카드 {due}장 — 5분이면 확실히 익힐 수 있어요",

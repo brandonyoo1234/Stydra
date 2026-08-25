@@ -60,6 +60,59 @@ test("cleanSubject collapses runs of whitespace", () => {
   assert.equal(cleanSubject("12   cards    due"), "12 cards due");
 });
 
+test("cleanSubject takes the emoji out of the header", () => {
+  // The prompt asks for none; this is the header itself. Gmail refused 65 of
+  // the 66 reminders this app sent in fifteen days on the sending domain's
+  // reputation, and a daily glyph in the subject is part of what it reads.
+  assert.equal(cleanSubject("Your brain called—41 cards are evaporating 🧠"), "Your brain called—41 cards are evaporating");
+  assert.equal(cleanSubject("🔥 Don't break your 6-day streak"), "Don't break your 6-day streak");
+  // Two-part emoji: the joiner and the skin tone have to go with the glyph,
+  // or what is left is a stray box rather than a clean sentence.
+  assert.equal(cleanSubject("Review time 👩🏽‍🎓 today"), "Review time today");
+  assert.equal(cleanSubject("Ready ❤️"), "Ready");
+});
+
+test("cleanSubject leaves the words and the punctuation of a sentence alone", () => {
+  // The discrimination that matters: an em dash, an accent and a non-Latin
+  // script are not decoration, and a rule that reached them would empty the
+  // subject line of every locale this app ships in.
+  assert.equal(cleanSubject("41 cards are due — five minutes"), "41 cards are due — five minutes");
+  assert.equal(cleanSubject("Révisez vos 4 cartes aujourd'hui"), "Révisez vos 4 cartes aujourd'hui");
+  assert.equal(cleanSubject("කාඩ්පත් 4ක් ඉතිරියි"), "කාඩ්පත් 4ක් ඉතිරියි");
+  assert.equal(cleanSubject("{streak}日連続 — カードが4枚"), "{streak}日連続 — カードが4枚");
+});
+
+test("the model is told not to write the mail that got refused", async () => {
+  // Every one of those bounces was the domain's reputation, not a bad
+  // address, and the prompt is where the reputation was being spent: it used
+  // to ask for casual, funny, urgent, with an emoji.
+  const prompt = await promptSentFor({ streak: 6, due: 4 });
+  assert.match(prompt, /No emoji/);
+  assert.doesNotMatch(prompt, /funny/);
+  assert.doesNotMatch(prompt, /urgency/);
+});
+
+test("no templated subject in any locale carries an emoji", async () => {
+  // The other half of the same rule: cleanSubject covers what a model writes,
+  // and these six keys are what the app sends when no model answers. One of
+  // them opened with a flame in all ten locales until Gmail started refusing
+  // them. Every key, not the random pick fallbackSubject makes — a one-in-
+  // three subject line is not a covered one.
+  const keys = ["subjectStreak", "subjectStreakNext", "subjectStreakShort", "subjectDue", "subjectForget", "subjectReady"];
+  for (const locale of LOCALES) {
+    const t = await copyFor(locale);
+    for (const key of keys) {
+      const subject = t(key, { due: 4, streak: 6, next: 7 });
+      assert.ok(subject.length > 0, `email.${key} is missing in ${locale}`);
+      assert.doesNotMatch(
+        subject,
+        /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u,
+        `email.${key} in ${locale} still carries an emoji`,
+      );
+    }
+  }
+});
+
 test("cleanSubject survives an empty answer", () => {
   assert.equal(cleanSubject(""), "");
   assert.equal(cleanSubject('""'), "");
@@ -231,7 +284,7 @@ async function promptSentFor(over: Partial<ReminderCtx>): Promise<string> {
 test("the model is not asked to write about a streak that isn't there", async () => {
   const prompt = await promptSentFor({ streak: 0, due: 4 });
   assert.doesNotMatch(prompt, /\d+-day study streak/, "the prompt states a streak of zero");
-  assert.doesNotMatch(prompt, /losing the streak/, "the model is told to threaten a streak of zero");
+  assert.doesNotMatch(prompt, /which they keep/, "the model is told to defend a streak of zero");
   // Not left to the absence of the word: urgency on a study app is a streak
   // unless the model is told otherwise, and it has the due count to build one.
   assert.match(prompt, /Do not mention a streak/);
@@ -240,7 +293,7 @@ test("the model is not asked to write about a streak that isn't there", async ()
 test("the model is still asked to protect a streak there is one to protect", async () => {
   const prompt = await promptSentFor({ streak: 6, due: 4 });
   assert.match(prompt, /6-day study streak/);
-  assert.match(prompt, /losing the streak/);
+  assert.match(prompt, /which they keep by reviewing today/);
   assert.doesNotMatch(prompt, /Do not mention a streak/);
 });
 

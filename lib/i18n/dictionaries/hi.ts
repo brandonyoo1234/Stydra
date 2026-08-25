@@ -1406,7 +1406,7 @@ const hi: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "🔥 अपनी {streak} दिन की लय मत तोड़िए — {due} कार्ड बाकी हैं",
+    subjectStreak: "अपनी {streak} दिन की लय मत तोड़िए — {due} कार्ड बाकी हैं",
     subjectStreakNext: "{next} दिन की लय से आप बस {due} कार्ड दूर हैं",
     subjectStreakShort: "आपकी {streak} दिन की लय के लिए आज {due} त्वरित रिवीज़न चाहिए",
     subjectDue: "{due} कार्ड बाकी हैं — पाँच मिनट में पक्के कर लीजिए",

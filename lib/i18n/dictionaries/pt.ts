@@ -1409,7 +1409,7 @@ const pt: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "🔥 Não quebre sua sequência de {streak} dias — {due} cartões para revisar",
+    subjectStreak: "Não quebre sua sequência de {streak} dias — {due} cartões para revisar",
     subjectStreakNext: "{due} cartões separam você de uma sequência de {next} dias",
     subjectStreakShort: "Sua sequência de {streak} dias precisa de {due} revisões rápidas hoje",
     subjectDue: "{due} cartões para revisar — cinco minutos para fixar",

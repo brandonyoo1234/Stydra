@@ -1624,7 +1624,7 @@ const en = {
    * doesn't land in the same inbox every morning.
    */
   email: {
-    subjectStreak: "🔥 Don't break your {streak}-day streak — {due} cards due",
+    subjectStreak: "Don't break your {streak}-day streak — {due} cards due",
     subjectStreakNext: "{due} cards between you and a {next}-day streak",
     subjectStreakShort: "Your {streak}-day streak needs {due} quick reviews today",
     subjectDue: "{due} cards are due — five minutes to lock them in",

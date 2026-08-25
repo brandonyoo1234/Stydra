@@ -100,6 +100,14 @@ export function verifyUnsubToken(token: string): string | null {
 export function cleanSubject(raw: string): string {
   return raw
     .replace(/[\r\n\t\u2028\u2029]+/g, " ")
+    // Emoji last, because the prompt asking for none of them is a request and
+    // this is the header itself. Gmail refused 65 of 66 of these emails for
+    // the sending domain's reputation, and a daily 🧠 in the subject line is
+    // part of what a mailbox provider is reading when it decides a new domain
+    // is sending bulk mail. Variation selectors and zero-width joiners go with
+    // the glyph they modify, or removing a two-part emoji leaves its seam
+    // behind as a stray box.
+    .replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]/gu, "")
     .replace(/\s{2,}/g, " ")
     .replace(/^["'\s]+|["'\s]+$/g, "");
 }
@@ -151,17 +159,23 @@ function fallbackSubject(ctx: ReminderCtx, t: (key: string, vars?: Record<string
 export function subjectPrompt(ctx: ReminderCtx, language: string): string {
   const streaked = hasStreak(ctx.streak);
   return (
-    `Write ONE email subject line (max 55 characters) nudging a student to review their spaced-repetition flashcards on a study app called Stydra. ` +
+    `Write ONE email subject line (max 55 characters) telling a student that their spaced-repetition flashcards are ready to review on a study app called Stydra. ` +
     (streaked
-      ? `They have ${ctx.due} cards due today and a ${ctx.streak}-day study streak. ` +
-        `Casual, a little funny, create urgency about forgetting or losing the streak. `
+      ? `They have ${ctx.due} cards due today and a ${ctx.streak}-day study streak, which they keep by reviewing today. `
       : `They have ${ctx.due} cards due today. ` +
-        `Casual, a little funny, create urgency about forgetting what they learned. ` +
-        // Spelled out rather than left to the absence of the word. The model is
-        // being asked for urgency on a study app, and a streak is the first
-        // thing it reaches for — the one this student does not have.
+        // Spelled out rather than left to the absence of the word. A streak is
+        // the first thing a model reaches for on a study app — the one this
+        // student does not have.
         `Do not mention a streak. `) +
-    `At most one emoji. Return ONLY the subject line, on one line, no quotes. ` +
+    // This used to ask for casual, funny, and urgent, with an emoji, and it
+    // got what it asked for: "Your brain called—41 Stydra cards are
+    // evaporating 🧠". Gmail refused 65 of the 66 reminders this app sent in
+    // fifteen days, every one of them for the sending domain's reputation
+    // rather than a bad address. A new domain writing like that to a list of
+    // strangers is indistinguishable from the thing spam filters exist to
+    // stop, and an undelivered subject line is not funny to anybody.
+    `Plain and factual, the way one person writes to another. No emoji, no exclamation marks, no capitalised words, no marketing phrases, and nothing that manufactures alarm about forgetting. ` +
+    `Return ONLY the subject line, on one line, no quotes. ` +
     // The student picked this language in the app. A perfect English
     // subject on a Sinhala account is worse than the template.
     `Write it in ${language}.`

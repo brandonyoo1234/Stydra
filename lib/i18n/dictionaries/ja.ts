@@ -1368,7 +1368,7 @@ const ja: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "🔥 {streak}日連続を切らさないで — カードが{due}枚",
+    subjectStreak: "{streak}日連続を切らさないで — カードが{due}枚",
     subjectStreakNext: "あと{due}枚で{next}日連続です",
     subjectStreakShort: "{streak}日連続の記録は、今日の{due}枚次第です",
     subjectDue: "カードが{due}枚たまっています — 5分で覚え直せます",
