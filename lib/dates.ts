@@ -148,7 +148,8 @@ function shiftDays(from: Date, n: number): Date {
   return d;
 }
 
-function daysBefore(from: Date, n: number): string {
+/** The local date key `n` days before `from`. */
+export function daysBefore(from: Date, n: number): string {
   return localDateKey(shiftDays(from, -n));
 }
 
@@ -207,4 +208,32 @@ export function streakFromDays(days: string[], today: Date = new Date()): number
     streak++;
   }
   return streak;
+}
+
+/**
+ * Whether any of these study days falls inside the last `window` days.
+ *
+ * `days` are local date keys in any order — the same rows `streakFromDays`
+ * walks, asked a coarser question: has this student been here lately at all.
+ *
+ * The reminder cron uses it to hold back mail to students who stopped studying
+ * weeks ago. That is a deliverability decision rather than a product one, and
+ * the reasoning is in `activeWindowDays` in lib/reminder-queue.ts.
+ *
+ * A window of 1 means today. Nothing is subtle about the arithmetic except the
+ * two ends: `> daysBefore(today, window)` rather than `>=`, so 14 means the
+ * fourteen days ending today and not fifteen of them; and tomorrow's key still
+ * counts, because a browser east of this process writes one and
+ * `streakFromDays` explains at length why refusing it is a bug rather than a
+ * safeguard.
+ */
+export function studiedWithin(
+  days: readonly string[],
+  window: number,
+  today: Date = new Date(),
+): boolean {
+  if (window <= 0) return false;
+  const tomorrow = localDateKey(shiftDays(today, 1));
+  const floor = daysBefore(today, window);
+  return days.some((d) => d > floor && d <= tomorrow);
 }

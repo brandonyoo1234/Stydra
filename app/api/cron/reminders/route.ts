@@ -1,11 +1,11 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
-import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
+import { dayKey, localDateKey, streakFromDays, studiedWithin } from "@/lib/dates";
 import { chunkIds, fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } from "@/lib/paged";
 import { buildSubject, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
-import { dueByUser, outOfTime, prefsVerdict, profilesByUser, sendOrder, type DueRow, type ReminderProfile } from "@/lib/reminder-queue";
+import { activeWindowDays, dueByUser, outOfTime, prefsVerdict, profilesByUser, sendOrder, type DueRow, type ReminderProfile } from "@/lib/reminder-queue";
 
 /**
  * Daily re-engagement cron.
@@ -97,7 +97,7 @@ async function dueCounts(
 }
 
 /**
- * Streaks for the given users, using the same walk the app shows them.
+ * The days each of these students has studied on.
  *
  * The hand-rolled walk this replaces compared the newest session against
  * today, so anyone who hadn't studied *yet* today scored 0 — and then got an
@@ -105,15 +105,19 @@ async function dueCounts(
  * decided they didn't have. lib/dates.streakFromDays anchors on yesterday and
  * is covered by tests/streak.test.ts.
  *
- * No clock is passed, on purpose, and this is the one caller where that is a
- * decision rather than a default. `new Date()` here is the server's, which is
- * UTC on Vercel, while every key in `days` was written by a student's browser
+ * Returned raw rather than as a streak, because two questions are asked of the
+ * same rows: how long the run is, and whether it reached this fortnight at all.
+ * One read, both answers, and neither of them a second walk of the table.
+ *
+ * No clock is passed to either, on purpose, and this is the one caller where
+ * that is a decision rather than a default. `new Date()` in the two walks that
+ * read this map is the server's, which is UTC on Vercel, while every key in `days` was written by a student's browser
  * — and this job runs at 16:00 UTC, an hour at which half the world is already
  * on tomorrow. `streakFromDays` takes the day ahead as the anchor for exactly
  * that reason; without it this read, and only this read, scored a Tokyo
  * student who had just finished studying at zero.
  */
-async function streaksFor(admin: SupabaseClient, userIds: string[]): Promise<Map<string, number>> {
+async function studyDaysFor(admin: SupabaseClient, userIds: string[]): Promise<Map<string, string[]>> {
   const days = new Map<string, string[]>();
   // Chunked so the id list can't outgrow the request URL. The loop and the
   // number used to be written out here, a second copy of a rule `pack-delete`
@@ -129,7 +133,7 @@ async function streaksFor(admin: SupabaseClient, userIds: string[]): Promise<Map
       days.set(r.user_id, list);
     }
   }
-  return new Map([...days].map(([id, list]) => [id, streakFromDays(list)]));
+  return days;
 }
 
 export async function GET(req: Request) {
@@ -246,7 +250,12 @@ export async function GET(req: Request) {
     return Response.json({ error: "could not read the pack list" }, { status: 500 });
   }
   const due = dueRead.counts;
-  const streaks = await streaksFor(admin, [...due.keys()]);
+  const studyDays = await studyDaysFor(admin, [...due.keys()]);
+  // Null unless a deployment set it. See activeWindowDays: this is the warm-up
+  // dial, and what it holds back is mail to students who stopped studying —
+  // the sends least likely to be opened, on a domain whose whole problem is
+  // that nobody opens its mail.
+  const activeWithin = activeWindowDays(process.env.REMINDER_ACTIVE_WITHIN_DAYS);
 
   const stats = {
     dryRun,
@@ -269,6 +278,13 @@ export async function GET(req: Request) {
     // isn't, this is the number of people who were held back rather than
     // emailed on an assumption.
     skippedPrefsUnknown: 0,
+    // Students with cards due who haven't studied inside `activeWithin` days.
+    // Always 0 while the gate is off, which is how the response tells a quiet
+    // list apart from a gate set too tight.
+    skippedDormant: 0,
+    // The window in force, so a run says which rule it applied rather than
+    // leaving that to be reconstructed from the dashboard.
+    activeWithin,
     truncated: false,
     // Whether `users` above is everyone or just the front of the list. Kept
     // apart from `truncated`, which is about the clock: these fail differently
@@ -329,6 +345,15 @@ export async function GET(req: Request) {
     }
     stats.withDue++;
 
+    // The engagement gate, above the clock check because it costs a map lookup
+    // and saves a model call and a send. A student held back here isn't marked
+    // as reminded, so they keep their place at the front of tomorrow's queue
+    // and hear from us again the day they come back.
+    if (activeWithin !== null && !studiedWithin(studyDays.get(u.id) ?? [], activeWithin)) {
+      stats.skippedDormant++;
+      continue;
+    }
+
     // Before the paid work, never during it: stopping cleanly is the whole
     // point. Everyone past here is counted and skipped, which costs a map
     // lookup each and gives an exact tally of who is still waiting.
@@ -338,7 +363,7 @@ export async function GET(req: Request) {
       continue;
     }
 
-    const streak = streaks.get(u.id) ?? 0;
+    const streak = streakFromDays(studyDays.get(u.id) ?? []);
     // The one message that leaves the product, in the language the student
     // chose inside it. profiles.language is free-form text, so anything we
     // don't have a dictionary for falls back to English rather than throwing.

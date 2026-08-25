@@ -24,6 +24,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  activeWindowDays,
   outOfTime,
   profilesByUser,
   sendOrder,
@@ -31,6 +32,7 @@ import {
   REMINDER_HEADROOM_MS,
   REMINDER_MAX_DURATION_S,
 } from "../lib/reminder-queue";
+import { studiedWithin } from "../lib/dates";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -334,4 +336,89 @@ test("the cron resolves its duplicate profile rows instead of keeping the last o
   // map, not what the rows are named on the way in.
   assert.match(CRON, /const pmap = profilesByUser\(/);
   assert.doesNotMatch(CRON, /new Map\(\s*profile/i);
+});
+
+// ── the warm-up gate ──────────────────────────────────────────────────
+//
+// Gmail refused 65 of the 66 reminders this domain has sent: 550-5.7.1, every
+// one transient, no spam complaints. A new domain earns delivery by sending
+// mail that gets opened, and a reminder to somebody who last studied in June
+// is volume without signal. REMINDER_ACTIVE_WITHIN_DAYS holds those back
+// during a warm-up. Unset is the behaviour the job has always had, because a
+// gate that arrives switched on is a deploy that silently stops most of the
+// retention mail.
+
+test("with the window unset, nothing is held back", () => {
+  assert.equal(activeWindowDays(undefined), null);
+});
+
+test("a window that isn't a positive whole number leaves the gate off", () => {
+  // The direction matters more than the parse. Every one of these is an
+  // environment typo, and falling back to some small default would read a typo
+  // as an instruction to stop emailing most of the list — from a run that
+  // still answers 200.
+  for (const raw of ["", "  ", "0", "-7", "14d", "two weeks", "1.5", "NaN", "1e3"]) {
+    assert.equal(activeWindowDays(raw), null, `"${raw}" should not switch the gate on`);
+  }
+});
+
+test("a window is read as days, spaces and all", () => {
+  assert.equal(activeWindowDays("14"), 14);
+  assert.equal(activeWindowDays(" 14 \n"), 14);
+  assert.equal(activeWindowDays("1"), 1);
+  // Unbounded above on purpose: "everyone" is a legitimate thing to say with a
+  // number, and it must not round down to a fortnight.
+  assert.equal(activeWindowDays("3650"), 3650);
+});
+
+test("a window of 14 counts the fourteen days ending today, not fifteen", () => {
+  const today = new Date("2026-08-26T12:00:00Z");
+  assert.equal(studiedWithin(["2026-08-26"], 14, today), true);
+  assert.equal(studiedWithin(["2026-08-13"], 14, today), true, "the fourteenth day back is inside");
+  assert.equal(studiedWithin(["2026-08-12"], 14, today), false, "the fifteenth is not");
+  // Order is whatever the rows came back in, and one recent day is enough.
+  assert.equal(studiedWithin(["2026-06-01", "2026-08-20", "2026-07-04"], 14, today), true);
+});
+
+test("a student who has never studied is never inside the window", () => {
+  const today = new Date("2026-08-26T12:00:00Z");
+  assert.equal(studiedWithin([], 14, today), false);
+  assert.equal(studiedWithin([], 3650, today), false);
+});
+
+test("tomorrow's key counts, because a browser east of us writes one", () => {
+  // The same correction streakFromDays makes and for the same reason: this job
+  // runs at 16:00 UTC, by which hour Tokyo has turned the page. Refusing the
+  // key would file the student who just finished studying as dormant.
+  const today = new Date("2026-08-26T12:00:00Z");
+  assert.equal(studiedWithin(["2026-08-27"], 14, today), true);
+  // A device with a badly wrong date is still not a study session.
+  assert.equal(studiedWithin(["2027-01-01"], 14, today), false);
+});
+
+test("the cron asks the gate before it pays for a subject line", () => {
+  // A student held back should cost a map lookup, not a Haiku call and a send.
+  assert.match(CRON, /activeWindowDays\(process\.env\.REMINDER_ACTIVE_WITHIN_DAYS\)/);
+  const gate = CRON.indexOf("stats.skippedDormant++");
+  const spend = CRON.indexOf("await buildSubject(");
+  assert.ok(gate > 0 && spend > gate, "the gate must come before the model call");
+});
+
+test("holding a student back is not the same as reminding them", () => {
+  // The skip is a `continue`, so nothing writes last_reminder_sent — which is
+  // what keeps them at the front of tomorrow's queue and gets them an email on
+  // the day they come back. If the gate ever moved below the mark, a dormant
+  // student would be recorded as reminded every day without one being sent.
+  const gate = CRON.indexOf("stats.skippedDormant++");
+  const mark = CRON.indexOf("last_reminder_sent: new Date().toISOString()");
+  assert.ok(gate > 0 && mark > gate, "the gate must come before the once-a-day mark");
+  assert.match(CRON, /skippedDormant: 0,/);
+  assert.match(CRON, /activeWithin,/);
+});
+
+test("the streak and the gate come out of one read of study_sessions", () => {
+  // Two questions of the same rows. A second walk of the table would be a full
+  // extra pass inside an invocation that already has a clock on it.
+  assert.match(CRON, /const studyDays = await studyDaysFor\(/);
+  assert.equal(CRON.split("study_sessions").length - 1, 1);
 });

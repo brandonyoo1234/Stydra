@@ -237,6 +237,41 @@ export function dueByUser(rows: readonly DueRow[], access: PackAccess): Map<stri
 }
 
 /**
+ * How recently a student must have studied to be worth emailing, or null for
+ * everyone with cards due.
+ *
+ * Reads `REMINDER_ACTIVE_WITHIN_DAYS`. Unset is the behaviour this job has
+ * always had, so the gate is something a deployment turns on rather than
+ * something a deploy imposes.
+ *
+ * It exists because of what the mail log says. Gmail refused 65 of the 66
+ * reminders this domain has sent — `550-5.7.1`, every one of them transient,
+ * not a single spam complaint among them. That is not content scoring, it is a
+ * new sending domain with no reputation, and the only thing that builds one is
+ * mail that people open. Every send to somebody who last studied in June is a
+ * send that will not be opened, and during a warm-up those are the expensive
+ * ones: they are most of the volume and none of the signal.
+ *
+ * A daily cap would be the other lever and it would be theatre here — the list
+ * is about seven students a day, already under any cap worth writing. Who is
+ * mailed is the only dial with anything on it.
+ *
+ * Deliberately unbounded above: 3650 is a fine way to say "everyone", and a
+ * number that large is indistinguishable from unset, which is the default. What
+ * is rejected is a value that isn't a positive whole number — a blank, a typo,
+ * a `14d` — and rejection means the gate is off. A parse that fell back to some
+ * small default instead would read an environment mistake as an instruction to
+ * stop emailing most of the list, and nobody would find out from a 200.
+ */
+export function activeWindowDays(raw: string | undefined): number | null {
+  if (raw === undefined) return null;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/**
  * Whether there is still time to start another send.
  *
  * Asked before the paid work, never during it: the point is to stop cleanly

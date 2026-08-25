@@ -54,6 +54,7 @@ variable has to be Config.
 | `ANON_TRY_GLOBAL_PER_DAY` | `500`, applied to Vercel Production 2026-08-25 | The AI-billing circuit breaker for the no-account demo. Keep it finite. |
 | `ANON_TRY_IP_PER_HOUR` | `25`, applied to Vercel Production 2026-08-25 | The default is sane; this is the velocity ceiling, not the lifetime cap. |
 | `ANON_COOKIE_SECRET` | a long random string — generated 2026-08-25, pasted by the owner | Unset, the demo's lifetime cap is one per IP ever, which refuses everybody behind one mobile carrier's NAT. Set, the cap follows the browser and the IP becomes a velocity ceiling. Set it before spending. |
+| `REMINDER_ACTIVE_WITHIN_DAYS` | `14` while the sending domain warms up; unset once Gmail accepts the mail again | The daily reminder skips students who haven't studied inside the window. Unset it and every student with a card due is emailed, which is what earned this domain a 98% Gmail refusal. The run reports the window it used and how many it held back (`activeWithin`, `skippedDormant`). |
 | `NEXT_PUBLIC_UPGRADE_NUDGE_AT` | `2`, applied to Vercel Production 2026-08-25 (option B) | Unset is the product exactly as it is now: the upgrade panel asks at three packs and no line appears under the packs meter. Set, it moves the panel and turns on the one-line "last free pack" ask. |
 
 Set the upgrade-timing variable before launch and then leave it alone until
