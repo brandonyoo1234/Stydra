@@ -346,11 +346,17 @@ test("the walker understands the markup it is reading", () => {
     literal += (withoutComments(raw).match(LITERAL) ?? []).length;
   }
   assert.ok(literal > 0, "no graphic elements anywhere — the source list is wrong");
+  // An imported icon — `<GearSix aria-hidden/>` in the top nav — is an
+  // `iconName` site too, and no global text search can count those: the names
+  // it would need live in each file's imports. So the walker is measured on
+  // the element population alone, which is the half the two countings share.
+  const ELEMENT = new RegExp(`^<(${[...GRAPHIC].join("|")})\\b`);
+  const elements = sites.filter((s) => s.kind === "iconName" && ELEMENT.test(s.text));
   assert.equal(
-    sites.filter((s) => s.kind === "iconName").length,
+    elements.length,
     literal,
     "the walker and a plain text search disagree about how many graphics this app draws\n" +
-      sites.filter((s) => s.kind === "iconName").map((s) => `${s.where} ${s.text}`).join("\n"),
+      elements.map((s) => `${s.where} ${s.text}`).join("\n"),
   );
 });
 
