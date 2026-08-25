@@ -137,12 +137,31 @@ daily batch of emoji-loaded subject lines ("Your brain called—41 Stydra cards
 are evaporating 🧠") to Gmail addresses, one of which is a dead tester account
 Resend already suppresses. Gmail reads that as bulk mail from a stranger.
 
-Nothing in this repository fixes it. It is warm-up and engagement: send to a
-handful of people who actually open, over weeks, before the whole list; drop
-the dead addresses; tighten DMARC once traffic is real. Worth doing before the
-traffic test values these emails as retention, because today they are not
-retaining anybody — and worth knowing that the ad readout will show reminders
-having no effect for a reason that has nothing to do with the ads.
+Reputation itself is earned outside this repository, but the two things that
+feed it are in it, and both are now done.
+
+The content half (commit "Stop writing the reminder email that Gmail refuses to
+deliver"): `subjectPrompt` asked the model for casual, funny lines that create
+urgency about forgetting, with an emoji allowed. It now asks for a plain
+factual sentence with no emoji, no exclamation marks and nothing manufacturing
+alarm. `cleanSubject` strips emoji from the header itself, because the prompt is
+a request and the header is the thing Gmail reads, and the `🔥` came out of
+`subjectStreak` in all ten dictionaries.
+
+The volume half (commit "Send the daily reminder only to students who are still
+studying"): `REMINDER_ACTIVE_WITHIN_DAYS` makes the cron skip students who
+haven't studied inside that window. Set to `14` in Vercel Production on
+2026-08-26; unset it once Gmail accepts the mail again. Unset is the old
+behaviour exactly. A held-back student is not marked as reminded, so they hear
+from us the day they come back, and the run reports `activeWithin` and
+`skippedDormant` so a quiet list can be told apart from a window set too tight.
+A daily cap was considered and skipped: at ~7 recipients a day it would be
+theatre.
+
+What is still outside the repo: dropping the dead tester address Resend
+suppresses, and tightening DMARC past `p=none` once traffic is real. Worth
+knowing that the ad readout will otherwise show reminders having no effect for
+a reason that has nothing to do with the ads.
 
 ## House rules already learned the hard way
 
