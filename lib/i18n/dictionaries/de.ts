@@ -1311,6 +1311,12 @@ const de: Dictionary = {
       google: "Weiter mit Google",
       orEmail: "oder E-Mail verwenden",
     },
+    // Shown only inside Instagram's and Facebook's in-app browsers.
+    webview: {
+      heading: "Öffne das in deinem Browser",
+      body: "Du bist im integrierten Browser einer App. Er kann dein Konto mitten in der Anmeldung verlieren. Kopiere diesen Link und öffne ihn dort, wo du sonst surfst.",
+      copyLink: "Link kopieren",
+    },
     try: {
       eyebrow: "Kostenlose Demo — ohne Konto",
       heading: "Sieh zu, wie deine Notizen zu Karteikarten werden.",

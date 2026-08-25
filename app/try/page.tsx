@@ -47,6 +47,7 @@ import { savePendingPack, clearPendingPack } from "@/lib/pending-pack";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
+import { BrowserHint } from "@/components/BrowserHint";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import {
   fetchWithDeadline,
@@ -554,6 +555,10 @@ export default function TryPage() {
 
       <main id="main" tabIndex={-1} className="relative mx-auto max-w-3xl px-4 sm:px-6 pb-24">
         <div className="pt-4 sm:pt-8">
+          {/* Above the pitch rather than below it, because the visitor it is
+              for is one tap from a signup that will lose them — see
+              lib/webview.ts. It renders nothing at all in a real browser. */}
+          <BrowserHint />
           <p
             className="text-xs font-medium uppercase tracking-[0.2em] mb-3"
             style={{ color: S.primary }}

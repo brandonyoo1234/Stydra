@@ -16,6 +16,8 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { MIN_PASSWORD } from "@/lib/password";
 import { authCheckResult, showsAuthForm, type AuthScreenState } from "@/lib/auth-screen";
+import { useInAppBrowser } from "@/lib/webview";
+import { BrowserHint } from "@/components/BrowserHint";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -35,6 +37,20 @@ const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "tru
 
 function AuthForm() {
   const { t } = useI18n();
+  /**
+   * Google is hidden inside Instagram's and Facebook's browsers, on top of the
+   * env flag above.
+   *
+   * Not a style preference: Google answers an OAuth request from an embedded
+   * browser with `disallowed_useragent` and refuses to render the consent
+   * screen at all. The button works everywhere except the one place a Meta
+   * advert delivers people to, so leaving it there would mean the fast path is
+   * broken for exactly the visitors we paid for — and they would read that
+   * failure as this product being broken. In a webview the email form is the
+   * whole screen, and `components/BrowserHint.tsx` offers the way out.
+   */
+  const inAppBrowser = useInAppBrowser();
+  const showGoogle = GOOGLE_AUTH_ENABLED && !inAppBrowser;
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -332,6 +348,7 @@ function AuthForm() {
       <main id="main" tabIndex={-1} className="relative mx-auto max-w-md px-6 pb-24">
         {showsAuthForm(sessionState) ? (
           <>
+        <BrowserHint />
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
           {/* The first sentence this product ever says to a new student. It
               said "Welcome back" to all of them: the nav's Get started, the
@@ -344,7 +361,7 @@ function AuthForm() {
           {t("auth.subtitle")}
         </p>
 
-        {GOOGLE_AUTH_ENABLED && (
+        {showGoogle && (
           <>
             <button
               type="button"
@@ -373,7 +390,7 @@ function AuthForm() {
           </>
         )}
 
-        <form ref={formRef} className={GOOGLE_AUTH_ENABLED ? "space-y-4" : "mt-8 space-y-4"} onSubmit={handleSubmit}>
+        <form ref={formRef} className={showGoogle ? "space-y-4" : "mt-8 space-y-4"} onSubmit={handleSubmit}>
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
               {t("auth.email")}

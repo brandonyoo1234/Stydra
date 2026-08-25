@@ -1,0 +1,197 @@
+/**
+ * The in-app browser, and the two things this app does differently inside one.
+ *
+ * A Meta advert does not deliver anyone to a browser. It delivers them to
+ * Instagram's or Facebook's embedded webview, and that is a different kind of
+ * place: its own cookie jar, thrown away when the app closes, and — the part
+ * that costs a signup — a user agent Google refuses to authenticate. Google
+ * answers OAuth from an embedded browser with `disallowed_useragent` and never
+ * renders the consent screen, so "Continue with Google" is a button that fails
+ * on click for precisely the audience being bought.
+ *
+ * What is being pinned here is the detection and its two consequences. The
+ * detection matters in both directions and they are not symmetrical: a missed
+ * webview breaks the Google button for a paid visitor, and a false positive
+ * takes a working Google button away from somebody in Samsung Internet. So the
+ * table below carries as many real negatives as positives.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  BROWSER_HINT_DISMISS_KEY,
+  IN_APP_TOKENS,
+  browserHintDismissed,
+  googleSignInBlocked,
+  isInAppBrowser,
+  rememberBrowserHintDismissed,
+} from "../lib/webview";
+import { src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+
+/** Real user agents, as the apps send them. */
+const IN_APP: [string, string][] = [
+  ["Instagram iOS",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 331.0.0.36.90 (iPhone14,5; iOS 17_5; en_US)"],
+  ["Instagram Android",
+    "Mozilla/5.0 (Linux; Android 14; SM-S911B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36 Instagram 331.0.0.36.90 Android"],
+  ["Facebook iOS",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/468.0.0.47.107;FBBV/604613559;FBDV/iPhone14,5]"],
+  ["Facebook Android",
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/468.0.0.35.108;]"],
+];
+
+/**
+ * Browsers that must keep their Google button.
+ *
+ * `SamsungBrowser` is the one this test exists for. It is a real browser with
+ * a real cookie jar and working OAuth, it is the default on a large share of
+ * the Android phones this app's students hold, and its user agent carries the
+ * Android `wv` token — so any check that read `wv` as "webview" would take the
+ * fast signup path away from all of them. The plain Android WebView line below
+ * is the same trap without the brand: genuinely ambiguous, and therefore read
+ * as a browser, because the cost of guessing wrong that way is one banner
+ * nobody needed.
+ */
+const REAL_BROWSER: [string, string][] = [
+  ["Samsung Internet",
+    "Mozilla/5.0 (Linux; Android 14; SAMSUNG SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36"],
+  ["Safari iOS",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"],
+  ["Chrome Android",
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.6478.71 Mobile Safari/537.36"],
+  ["Chrome desktop",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"],
+  ["Firefox Android",
+    "Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0"],
+  ["Edge desktop",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"],
+  ["a bare Android WebView, which is not necessarily Meta's",
+    "Mozilla/5.0 (Linux; Android 14; SM-A536B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36"],
+];
+
+test("Meta's in-app browsers are recognised", () => {
+  for (const [name, ua] of IN_APP) assert.equal(isInAppBrowser(ua), true, name);
+});
+
+test("a real browser is never mistaken for one", () => {
+  for (const [name, ua] of REAL_BROWSER) assert.equal(isInAppBrowser(ua), false, name);
+});
+
+test("an absent or empty user agent reads as a browser", () => {
+  // The conservative direction: nothing is a reason to take the Google button
+  // away from somebody whose Google button works.
+  for (const ua of [null, undefined, ""]) assert.equal(isInAppBrowser(ua), false, String(ua));
+});
+
+test("the tokens match whatever case the app sends them in", () => {
+  for (const token of IN_APP_TOKENS) {
+    assert.equal(isInAppBrowser(`Mozilla/5.0 ${token.toUpperCase()}/1`), true, token);
+    assert.equal(isInAppBrowser(`Mozilla/5.0 ${token.toLowerCase()}/1`), true, token);
+  }
+});
+
+test("the Google question is asked in its own words", () => {
+  // Its own name, because the two questions only agree by coincidence: if
+  // Google relaxes the policy, this is the line that changes and the banner's
+  // is not.
+  for (const [name, ua] of IN_APP) assert.equal(googleSignInBlocked(ua), true, name);
+  for (const [name, ua] of REAL_BROWSER) assert.equal(googleSignInBlocked(ua), false, name);
+});
+
+// ── the dismissal ─────────────────────────────────────────────────────────
+
+test("a browser that refuses storage is not a visitor who dismissed anything", () => {
+  const store = globalThis.localStorage;
+  Object.defineProperty(globalThis, "localStorage", {
+    value: {
+      getItem() { throw new Error("private mode"); },
+      setItem() { throw new Error("private mode"); },
+    },
+    configurable: true,
+  });
+  try {
+    assert.equal(browserHintDismissed(), false);
+    // And the write must not take the page down with it. The banner coming
+    // back next load is the harmless way to be wrong.
+    assert.doesNotThrow(() => rememberBrowserHintDismissed());
+  } finally {
+    if (store === undefined) delete (globalThis as { localStorage?: unknown }).localStorage;
+    else Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true });
+  }
+});
+
+test("the dismissal round-trips through a store that works", () => {
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    value: {
+      getItem: (k: string) => values.get(k) ?? null,
+      setItem: (k: string, v: string) => void values.set(k, v),
+    },
+    configurable: true,
+  });
+  try {
+    assert.equal(browserHintDismissed(), false);
+    rememberBrowserHintDismissed();
+    assert.equal(browserHintDismissed(), true);
+    assert.equal(values.get(BROWSER_HINT_DISMISS_KEY), "1");
+  } finally {
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
+});
+
+// ── the two screens ───────────────────────────────────────────────────────
+
+const AUTH = withoutComments(src("app/auth/page.tsx"));
+const DEMO = withoutComments(src("app/try/page.tsx"));
+const HINT = withoutComments(src("components/BrowserHint.tsx"));
+
+test("the Google button is gated on the webview as well as the env flag", () => {
+  assert.match(AUTH, /const inAppBrowser = useInAppBrowser\(\);/);
+  assert.match(AUTH, /const showGoogle = GOOGLE_AUTH_ENABLED && !inAppBrowser;/);
+  // Both uses moved. The second is the form's top margin, which the divider
+  // above it used to provide — left on the old flag it would render a gap
+  // where the button that isn't there used to be.
+  assert.doesNotMatch(AUTH, /\{GOOGLE_AUTH_ENABLED && \(/);
+  assert.doesNotMatch(AUTH, /GOOGLE_AUTH_ENABLED \? "space-y-4"/);
+  assert.match(AUTH, /\{showGoogle && \(/);
+});
+
+test("the hook is called unconditionally", () => {
+  // `GOOGLE_AUTH_ENABLED && useInAppBrowser()` would short-circuit, which is a
+  // conditional hook call — it passes today only because the flag is a
+  // build-time constant, and stops passing the moment anything else decides it.
+  assert.doesNotMatch(AUTH, /GOOGLE_AUTH_ENABLED && useInAppBrowser\(\)/);
+});
+
+test("both screens a paid click lands on carry the hint", () => {
+  for (const [name, source] of [["auth", AUTH], ["try", DEMO]] as const) {
+    assert.match(source, /import \{ BrowserHint \} from "@\/components\/BrowserHint";/, name);
+    assert.match(source, /<BrowserHint \/>/, name);
+  }
+});
+
+test("the hint renders nothing in a real browser, before anything else it does", () => {
+  // The guard is the whole of its safety: this component is mounted on two
+  // public pages and must be invisible on every browser that isn't Meta's.
+  assert.match(HINT, /if \(!inApp \|\| dismissed\) return null;/);
+});
+
+test("the hint offers the link, and does not pretend to open it", () => {
+  // There is no reliable escape from Instagram's webview on iOS. A button
+  // claiming to be one works until Meta closes the trick, and then it is a
+  // dead button on the one screen we are paying to fill.
+  assert.match(HINT, /copyText\(href\)/);
+  assert.match(HINT, /t\("pack\.copyFailed"\)/, "a copy that failed must not report success");
+  assert.doesNotMatch(HINT, /window\.open|location\.href\s*=|intent:\/\//);
+  // The address is on screen either way, which is what makes an honest
+  // failure survivable — the visitor can read it, or long-press it.
+  assert.match(HINT, /\{href\}/);
+});
+
+test("the copied link carries no campaign tag", () => {
+  // `window.location.search` is where the utm_* parameters and fbclid are. A
+  // link somebody pastes to themselves, or to a friend, should not report the
+  // friend's visit as an advert click.
+  assert.match(HINT, /window\.location\.origin\}\$\{window\.location\.pathname\}/);
+  assert.doesNotMatch(HINT, /location\.search|location\.href/);
+});

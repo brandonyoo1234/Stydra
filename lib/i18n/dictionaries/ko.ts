@@ -1413,6 +1413,12 @@ const ko: Dictionary = {
       google: "Google로 계속하기",
       orEmail: "또는 이메일 사용",
     },
+    // Shown only inside Instagram's and Facebook's in-app browsers.
+    webview: {
+      heading: "브라우저에서 열어 주세요",
+      body: "지금 앱에 내장된 브라우저를 쓰고 있습니다. 가입 도중에 계정이 사라질 수 있어요. 이 링크를 복사해서 평소 쓰는 브라우저에서 열어 주세요.",
+      copyLink: "링크 복사",
+    },
     try: {
       eyebrow: "무료 체험 — 계정 없이",
       heading: "필기가 플래시카드로 바뀌는 걸 직접 보세요.",

@@ -1269,6 +1269,12 @@ const zh: Dictionary = {
       google: "使用 Google 继续",
       orEmail: "或使用邮箱",
     },
+    // Shown only inside Instagram's and Facebook's in-app browsers.
+    webview: {
+      heading: "请在浏览器中打开",
+      body: "你现在用的是应用内置的浏览器。它可能在注册进行到一半时弄丢你的账号。复制这个链接，到你平时用的浏览器里打开。",
+      copyLink: "复制链接",
+    },
     try: {
       eyebrow: "免费试用——无需账号",
       heading: "看它把你的笔记变成抽认卡。",

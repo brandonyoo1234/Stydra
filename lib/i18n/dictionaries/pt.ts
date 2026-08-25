@@ -1305,6 +1305,12 @@ const pt: Dictionary = {
       google: "Continuar com o Google",
       orEmail: "ou usar e-mail",
     },
+    // Shown only inside Instagram's and Facebook's in-app browsers.
+    webview: {
+      heading: "Abra isto no seu navegador",
+      body: "Você está no navegador embutido de um app. Ele pode perder sua conta no meio do cadastro. Copie este link e abra onde você costuma navegar.",
+      copyLink: "Copiar link",
+    },
     try: {
       eyebrow: "Demo grátis — sem conta",
       heading: "Veja suas anotações virarem flashcards.",

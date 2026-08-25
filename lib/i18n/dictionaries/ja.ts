@@ -1270,6 +1270,12 @@ const ja: Dictionary = {
       google: "Google で続ける",
       orEmail: "またはメールを使う",
     },
+    // Shown only inside Instagram's and Facebook's in-app browsers.
+    webview: {
+      heading: "ブラウザで開いてください",
+      body: "いまアプリ内蔵のブラウザを使っています。登録の途中でアカウントが失われることがあります。このリンクをコピーして、いつも使っているブラウザで開いてください。",
+      copyLink: "リンクをコピー",
+    },
     try: {
       eyebrow: "無料デモ——アカウント不要",
       heading: "ノートがフラッシュカードに変わる様子を見てください。",

@@ -1521,6 +1521,14 @@ const en = {
       google: "Continue with Google",
       orEmail: "or use email",
     },
+    // Shown only inside Instagram's and Facebook's in-app browsers — see
+    // lib/webview.ts. It names no browser, because the right one differs by
+    // phone and naming the wrong one is worse than naming none.
+    webview: {
+      heading: "Open this in your browser",
+      body: "You're in an app's built-in browser. It can lose your account halfway through signing up. Copy this link and open it where you normally browse.",
+      copyLink: "Copy link",
+    },
     try: {
       eyebrow: "Free demo — no account",
       heading: "Watch it turn your notes into flashcards.",

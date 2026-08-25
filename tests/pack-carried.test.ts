@@ -24,6 +24,7 @@ import { flashcardsAsText, type Flashcard } from "../lib/pack-shape";
 import { signupPath } from "../lib/auth-intent";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
+import en from "../lib/i18n/dictionaries/en";
 
 const CARDS: Flashcard[] = [
   { question: "What splits water in photosynthesis?", answer: "Photolysis, in the thylakoid." },
@@ -323,4 +324,34 @@ test("only the visitor who lost the pack is sent to be told they lost it", () =>
     DEMO.match(new RegExp(`\\b${name}\\b`, "g"))?.length, 2,
     `${name} is offered somewhere other than the panel that knows the carry failed`,
   );
+});
+
+// ── the sentence at the other end of the signup ────────────────────────────
+
+/**
+ * "Check your email to confirm your account", and what it must not add to
+ * that.
+ *
+ * This is the last thing /auth says to somebody who came from /try, and it is
+ * said after the browser has already been asked to hold the pack — the stash
+ * write happened on the demo, before they got here, and /auth never learns
+ * whether it worked. So this screen is in no position to promise a pack is
+ * waiting: the visitor whose browser refused the write was told on the demo to
+ * copy their cards, and a promise here would withdraw that warning at the exact
+ * moment they are about to close the tab and open a mail app.
+ *
+ * The audience makes it worse rather than better. Confirmation arrives by
+ * email, and an email opened on another device — or, on this app's traffic, in
+ * a webview whose storage is partitioned — has no stash to find whatever
+ * happened on the demo. The honest sentence is the short one.
+ */
+test("the confirm-your-email message promises nothing about the pack", () => {
+  const message = en.auth.checkEmail;
+  for (const word of ["pack", "flashcard", "card", "librar", "wait", "saved"]) {
+    assert.doesNotMatch(message.toLowerCase(), new RegExp(word),
+      `"${message}" tells a visitor the pack is safe, and this screen cannot know that`);
+  }
+  // And the screen says it by that key — a literal sentence here would be
+  // English on a page that ships in ten languages, and outside this check.
+  assert.match(withoutComments(src("app/auth/page.tsx")), /setMessage\(t\("auth\.checkEmail"\)\)/);
 });

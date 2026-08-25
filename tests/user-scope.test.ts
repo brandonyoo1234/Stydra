@@ -81,6 +81,10 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   "stydra-theme": "DEVICE",
   "stydra-lang": "DEVICE",
   "stydra-install-dismissed": "DEVICE",
+  // The "open this in your browser" strip, closed. The browser's, and
+  // pointedly so: it is only ever set inside an in-app browser, which is a
+  // session that is thrown away when the app closes.
+  "stydra-browser-hint-dismissed": "DEVICE",
   "stydra-pending-pack": "DEVICE",
   "stydra-sample-notes": "DEVICE",
   "stydra-upgrade-started": "DEVICE",
