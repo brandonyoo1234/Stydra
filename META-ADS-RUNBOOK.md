@@ -1,0 +1,298 @@
+# The Meta ads runbook
+
+Everything the code needed is built. This is the part only the account owner can
+do: the dashboards, the environment, the QA pass, and the test itself. Follow it
+in order — the ordering is the point, because two of the steps stop being
+possible once money is moving.
+
+Decisions this assumes have been made: MONETIZATION-DECISION.md (where the
+product asks for money) and GDPR-POSTURE.md (which markets, and what happens to
+organic EU visitors). Make both before step 1.
+
+## 1. Pre-flight
+
+**Meta side.** Business Manager, ad account, and a Pixel/Dataset created in
+Events Manager (Connect data → Web). Copy the pixel id. Generate a Conversions
+API access token in the dataset's settings. Note the Test Events code. Verify
+the stydra.xyz domain under Brand Safety → Domains — an unverified domain loses
+aggregated event measurement on iOS, which is a meaningful share of the traffic.
+
+**Lemon Squeezy.** Set or confirm the post-purchase redirect back to
+stydra.xyz. A buyer stranded on lemonsqueezy.com inside the Instagram browser
+has no way back to the product they just paid for. If MONETIZATION-DECISION.md
+chose annual variants, the variant name must contain "pro" or "max" —
+`planFromVariant` in `lib/subscription.ts` maps on that substring and nothing
+else, and a name it cannot read is a paying customer left on the free plan.
+
+**Supabase SQL editor**, in the order `HANDOFF-CONVERSION.md` lists them: the
+funnel log, the anonymous-demo cookie column, and the profile attribution
+columns. Each is idempotent. The code runs inert against a database that has
+not had them, so nothing breaks by running them late — it simply measures
+nothing until they exist.
+
+**Supabase Auth → Email → Confirm email.** Decide it now, per
+MONETIZATION-DECISION.md. Recommendation there is OFF during paid acquisition.
+
+**Vercel environment, then redeploy.** `NEXT_PUBLIC_` values are inlined at
+build time: setting one without a redeploy changes nothing at all, and this is
+the step that has already gone wrong once on this project. Do **not** mark
+`NEXT_PUBLIC_` variables "Sensitive" — that toggle is what broke the Google-auth
+rollout.
+
+| Variable | Value | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_META_PIXEL_ID` | the pixel id | Nothing loads without it; `lib/pixel-boot.ts` returns an empty script. |
+| `META_CAPI_ACCESS_TOKEN` | the dataset token | Server-side only. Without it `lib/capi.ts` is a no-op. |
+| `META_TEST_EVENT_CODE` | the Test Events code | Temporary. Delete it after the QA pass below. |
+| `ANON_TRY_GLOBAL_PER_DAY` | start around five hundred | The AI-billing circuit breaker for the no-account demo. Keep it finite. |
+| `ANON_TRY_IP_PER_HOUR` | leave unset unless needed | The default is sane; this is the velocity ceiling, not the lifetime cap. |
+| `ANON_COOKIE_SECRET` | a long random string | Unset, the demo's lifetime cap is one per IP ever, which refuses everybody behind one mobile carrier's NAT. Set, the cap follows the browser and the IP becomes a velocity ceiling. Set it before spending. |
+
+The timing of the upgrade ask has an environment variable of its own once
+that wiring lands, and MONETIZATION-DECISION.md is where its value is
+decided. Whatever it ends up being, set it before launch and leave it alone
+until the readout: it is inlined at build time, so changing it means a
+redeploy, and changing it mid-test means two halves of data that cannot be
+compared.
+
+**Then QA, on a real phone, before a single dollar.** With
+`META_TEST_EVENT_CODE` set, open `/try` twice — once in a normal browser, once
+by tapping a link inside the Instagram app so it opens in the in-app browser —
+and watch Events Manager → Test Events:
+
+- ViewContent, then Lead when the demo pack appears, then CompleteRegistration
+  on sign-up, then InitiateCheckout on an upgrade click.
+- Lead, CompleteRegistration and InitiateCheckout must each show
+  **"Deduplicated"** — that is the pixel and the server reporting one event
+  under one id.
+- **Purchase will never show a dedup badge.** It arrives only from the Lemon
+  Squeezy webhook, shows as a "Server" connection, and that is correct rather
+  than a failure. A browser twin of it was deliberately not built: the webhook
+  is the only thing that knows money actually settled.
+- **Event Match Quality above 5.0** on Lead and CompleteRegistration. Below
+  that, check that the `_fbp` / `_fbc` cookies are reaching the beacon and that
+  the signed-in events carry the hashed email.
+
+Then one Lemon Squeezy test-mode purchase: exactly one Purchase event, the right
+value and currency. Then one more test purchase attempted end-to-end **inside
+the Instagram webview**, including the return landing — that is the path real
+buyers will take and the one most likely to break.
+
+Delete `META_TEST_EVENT_CODE` when QA is done, and redeploy.
+
+## 2. Campaign shape
+
+One campaign. One or two ad sets. **Optimize on Lead** — it is the only event
+with any chance of reaching Meta's ~50-per-week learning threshold at this
+budget. Purchase stays configured as a value signal and is not optimized on.
+
+Destination, on every advert:
+
+```
+stydra.xyz/try?lang=CODE&utm_source=meta&utm_campaign={{campaign.name}}&utm_content={{ad.name}}
+```
+
+**Ad language = `?lang=` code = ad-set geo. Always, no exceptions.** An advert
+in one language pointing at a page in another is a bounce paid for in advance.
+
+| `?lang=` | Language | Sensible geo |
+| --- | --- | --- |
+| `en` | English | US, LK, IN, PH |
+| `es` | Spanish | MX, CO, AR, CL, PE |
+| `pt` | Portuguese | BR |
+| `hi` | Hindi | IN |
+| `si` | Sinhala | LK |
+| `ja` | Japanese | JP |
+| `ko` | Korean | KR |
+| `zh` | Chinese | TW, SG, MY |
+| `fr` | French | CA (Québec), MA, SN — **not the EEA** under Posture A |
+| `de` | German | **EEA-only in practice — do not run it under Posture A** |
+
+The full list of codes the app accepts is `LOCALES` in `lib/i18n/config.ts`; the
+handoff repeats it for link-building. Two of them are effectively EU-facing, and
+GDPR-POSTURE.md is what decides whether they run at all.
+
+**Never point a locale advert at an English-only route.** `/free-flashcard-maker`,
+`/pdf-to-flashcards`, `/youtube-to-notes`, `/vs/turbolearn`, `/privacy` and
+`/terms` do not read the dictionary — `ENGLISH_ONLY_PATHS` in
+`lib/i18n/config.ts` is the list — so `?lang=si` on one of them is an English
+page carrying a Sinhala language attribute, which is worse than no parameter at
+all.
+
+**The hook rule (this is a creative constraint, not a nicety).** Each advert's
+hook line should be, semantically, the first line the lander shows in that
+language. `/try` opens with its heading and sub — "turn your notes into
+flashcards in seconds", one free pack, no signup, no card — and an advert
+promising something else makes the first second after the click a correction
+instead of a confirmation. `tests/try-message-match.test.ts` holds the page's
+half of that bargain; the advert's half is yours.
+
+**And the words that are never used: no trial framing, anywhere.** No plan is
+sold on a trial — `TRIAL_DAYS` in `lib/plan.ts` is zeros — so an advert
+promising one is contradicted by the landing page it points at.
+
+**CPL math.** $10–20/day is $70–140 a week. To clear the learning threshold, a
+Lead has to cost roughly $1.50–2.80. That is plausible in LK and IN, less so in
+the US. **"Learning limited" is an acceptable outcome for this test.** Do not
+restructure ad sets to escape it — that resets learning and corrupts the only
+data the test exists to produce.
+
+## 3. Day one
+
+Create the three website custom audiences immediately, because they only start
+filling from the moment they exist:
+
+1. Everyone who visited `/try`.
+2. Lead but not CompleteRegistration.
+3. CompleteRegistration but not Purchase.
+
+A retargeting ad set becomes worth running once the first seed clears about a
+thousand people. Before the first advert runs, snapshot a week of organic
+baseline with the queries in section 6 — without it, ad-traffic quality and
+ordinary site behavior are indistinguishable in the readout.
+
+## 4. The test
+
+$10–20/day for seven to fourteen days. **The deliverable is data, not ROAS.**
+
+**Freeze rule: no changes to any funnel surface between launch and readout.**
+Not the landing copy, not the nudge threshold, not the demo caps unless one is
+actively refusing paid clicks. The activation work and the lander rewrite landed
+before launch for exactly this reason.
+
+## 5. Watch daily
+
+Cost per Lead, and this query — the demo's refusal codes, which is where paid
+clicks go to die silently:
+
+```sql
+select coalesce(refusal_code, '(none)') as refusal, count(*) as refusals,
+       max(created_at) as last_seen
+from funnel_events
+where event = 'demo_refused' and created_at > now() - interval '1 day'
+group by 1
+order by 2 desc;
+```
+
+How to read it:
+
+- `demo_day_global` — the deployment-wide daily ceiling has tripped, and every
+  paid click for the rest of that day meets a refusal. **This silently burns the
+  remaining budget.** Raise `ANON_TRY_GLOBAL_PER_DAY` whenever daily spend goes
+  up, and keep it finite: it is the circuit breaker on an AI bill with no
+  account behind it.
+- `demo_ip_used` — with `ANON_COOKIE_SECRET` set, lifetime-per-IP refusals
+  should be near zero. A rising count of these is the carrier-grade-NAT canary:
+  many real people sharing one mobile IP, each refused because of the first.
+- `demo_unavailable` — the demo itself is failing. That is an outage, not a cap.
+
+The funnel log grows without bound. A periodic cleanup is one line, and the repo
+already has the cron plus `CRON_SECRET` pattern if it ever deserves automating:
+
+```sql
+delete from funnel_events where created_at < now() - interval '180 days';
+```
+
+## 6. Readout and go/no-go
+
+Four rate queries. Each groups by campaign and by the webview flag, because a
+funnel that converts in Safari and dies inside Instagram's browser is a
+different problem from one that is badly targeted, and the aggregate hides it.
+Adjust the interval to the window being read.
+
+**Landing → demo.**
+
+```sql
+select coalesce(utm_campaign, '(organic)') as campaign,
+       coalesce(webview, false) as webview,
+       count(*) filter (where event = 'view_content') as landed,
+       count(*) filter (where event = 'lead') as demos,
+       count(*) filter (where event = 'demo_refused') as refused,
+       round(100.0 * count(*) filter (where event = 'lead')
+             / nullif(count(*) filter (where event = 'view_content'), 0), 1) as pct
+from funnel_events
+where created_at > now() - interval '14 days'
+group by 1, 2
+order by landed desc;
+```
+
+**Demo → signup.** Per browser rather than per row, since the two events happen
+on different pages:
+
+```sql
+with visitor as (
+  select anon_id,
+         bool_or(event = 'lead') as demoed,
+         bool_or(event = 'complete_registration') as signed_up,
+         bool_or(coalesce(webview, false)) as webview,
+         min(utm_campaign) as campaign
+  from funnel_events
+  where anon_id is not null and created_at > now() - interval '14 days'
+  group by anon_id
+)
+select coalesce(campaign, '(organic)') as campaign, webview,
+       count(*) filter (where demoed) as demoed,
+       count(*) filter (where demoed and signed_up) as signed_up,
+       round(100.0 * count(*) filter (where demoed and signed_up)
+             / nullif(count(*) filter (where demoed), 0), 1) as pct
+from visitor
+group by 1, 2
+order by demoed desc;
+```
+
+**Signup → checkout.** Per account, and it reports the pricing surface's own
+reach — how many new accounts ever saw a price at all:
+
+```sql
+with account as (
+  select user_id,
+         bool_or(event = 'complete_registration') as registered,
+         bool_or(event = 'first_pack') as activated,
+         bool_or(event = 'upgrade_shown') as saw_price,
+         bool_or(event = 'initiate_checkout') as to_checkout
+  from funnel_events
+  where user_id is not null and created_at > now() - interval '30 days'
+  group by user_id
+)
+select count(*) filter (where registered) as accounts,
+       count(*) filter (where registered and activated) as reached_a_pack,
+       count(*) filter (where saw_price) as saw_a_price,
+       count(*) filter (where to_checkout) as clicked_to_checkout
+from account;
+```
+
+**Checkout → paid.**
+
+```sql
+select coalesce(utm_campaign, '(organic)') as campaign,
+       count(*) filter (where event = 'initiate_checkout') as checkouts,
+       count(*) filter (where event = 'purchase') as purchases,
+       round(100.0 * count(*) filter (where event = 'purchase')
+             / nullif(count(*) filter (where event = 'initiate_checkout'), 0), 1) as pct
+from funnel_events
+where created_at > now() - interval '30 days'
+group by 1
+order by checkouts desc;
+```
+
+Calibrate all four against Events Manager before believing either source. They
+will not match exactly and are not supposed to: ad blockers and webview cookie
+partitioning cost the pixel events the first-party log still has, and Meta
+models and attributes on top of what reaches it. Large divergence in the other
+direction — Meta reporting conversions the log has no rows for — means
+something is firing that this app did not fire.
+
+**Gates:** demo completion rate, demo → signup, and any purchase at all.
+
+**Decision rule.** If ViewContent → Lead on `/try` is under about 15% after five
+or more days with a click-through rate at or above 1%, the next test is a 50/50
+destination split of `/` against `/try` — not another round of copy surgery on
+`/try`. Otherwise the biggest measured drop names the next sprint: activation,
+the timing of the upgrade ask, or the pricing surface itself.
+
+## 7. Deploy days before launch
+
+Everything above ships days before the first advert runs. Retargeting audiences
+accrue only while the pixel is live, so a pixel that goes up the morning of
+launch starts every audience at zero and wastes the cheapest traffic the account
+will ever have.

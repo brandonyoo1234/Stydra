@@ -394,3 +394,36 @@ test("the checks AGENTS.md names are the checks that exist", () => {
     ));
   assert.deepEqual(sourceDirs.filter((d) => !swept.includes(d)), [], "directories of source the lint line skips");
 });
+
+test("the runbook's language matrix names every locale the app has", () => {
+  // The matrix is the instruction "ad language = ?lang= code = ad-set geo",
+  // and it is followed by copying rows out of it. A locale missing from it is
+  // a language nobody buys traffic for, and — worse — the row that is there
+  // for a neighbouring language is the one that gets reused for it, which puts
+  // an advert in one language in front of a page in another.
+  const runbook = readFileSync(join(ROOT, "META-ADS-RUNBOOK.md"), "utf8");
+  const missing = LOCALES.filter((code) => !runbook.includes(`| \`${code}\` |`));
+  assert.deepEqual(missing, [], "locales with no row in the ?lang= matrix");
+});
+
+test("every environment variable the runbook tells the owner to set is one the code reads", () => {
+  // The pre-flight table is pasted into Vercel. A name that has been renamed
+  // in the code — or typed slightly wrong here — is a variable that gets set,
+  // costs a redeploy, and does nothing, with the feature it was supposed to
+  // switch on staying dark and nothing anywhere saying why.
+  const runbook = readFileSync(join(ROOT, "META-ADS-RUNBOOK.md"), "utf8");
+  const table = runbook.match(/^\| Variable \| Value \| Notes \|$\n(?:^\|.*$\n?)+/m)?.[0];
+  assert.ok(table, "the runbook stopped having an environment table");
+  const named = [...table.matchAll(/^\| `([A-Z0-9_]+)` \|/gm)].map((m) => m[1]);
+  assert.ok(named.length >= 5, `only ${named.length} variables were read out of the table`);
+
+  const source = ["app", "lib"]
+    .flatMap((dir) =>
+      (readdirSync(join(ROOT, dir), { recursive: true }) as string[])
+        .filter((rel) => rel.endsWith(".ts") || rel.endsWith(".tsx"))
+        .map((rel) => readFileSync(join(ROOT, dir, rel), "utf8")),
+    )
+    .join("\n");
+  const unread = named.filter((name) => !source.includes(`process.env.${name}`));
+  assert.deepEqual(unread, [], "variables the owner is told to set that nothing reads");
+});
