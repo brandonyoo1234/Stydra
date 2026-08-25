@@ -83,7 +83,13 @@ leaderboard (wt-knowledge read them end to end and found them clean).
 Nothing. `db/invite-owner.sql` and `db/friends-owner.sql` are both applied in
 Supabase production (friends-owner run 2026-08-24, "Success. No rows
 returned") — the forged-friendship RLS hole is closed live. `db/anon-try.sql`
-is also live (see above). No pending Supabase migrations remain.
+is also live (see above). The conversion arc's three migrations —
+`db/funnel-events.sql`, `db/anon-try-cookie.sql` and `db/profile-attribution.sql`
+— were pasted into the Supabase SQL editor and run against production
+2026-08-25, each returning "Success. No rows returned"; a follow-up query
+confirms the `funnel_events` table and its three indexes, `anon_try_usage.anon_id`,
+the eight `profiles.signup_*` columns and `profiles_signup_campaign_idx`. No
+pending Supabase migrations remain.
 
 ## House rules already learned the hard way
 
