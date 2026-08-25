@@ -9,6 +9,7 @@ import { LanguageProvider } from "./language-provider";
 import { preHydrationLanguageScript } from "@/lib/i18n/pre-hydration";
 import { preHydrationThemeScript } from "@/lib/theme-boot";
 import { preHydrationInstallScript } from "@/lib/install-boot";
+import { preHydrationPixelScript } from "@/lib/pixel-boot";
 import { SITE_CARD, SITE_NAME, SITE_ORIGIN } from "@/lib/public-pages";
 
 const geist = Geist({
@@ -162,6 +163,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Empty string with no pixel configured, and the head below renders nothing
+  // for it. Computed once so the two readings cannot differ.
+  const pixelScript = preHydrationPixelScript();
   return (
     <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} ${notoDevanagari.variable} h-full antialiased`} suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
@@ -220,6 +224,26 @@ export default function RootLayout({
             __html: `try{var P=${JSON.stringify(AUTH_TOKEN_PREFIX)},M=${JSON.stringify(AUTH_TOKEN_MARKER)},__a="out";for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(P)===0&&k.indexOf(M)>0){__a="in";break;}}document.documentElement.setAttribute("data-auth",__a);}catch(e){}`,
           }}
         />
+        {/*
+          The Meta pixel, when there is one to load. `preHydrationPixelScript`
+          returns "" with NEXT_PUBLIC_META_PIXEL_ID unset, and the `&&` below
+          renders no element for an empty string — so an unconfigured
+          deployment's head is byte-for-byte the one this app shipped before
+          the pixel existed, which is every deployment until the owner sets
+          that variable.
+
+          It turns Meta's `autoConfig` off before it calls `init`, and that
+          ordering is load-bearing rather than tidy: left on, the library fires
+          its own automatic events — button clicks, form submissions, microdata
+          scraped off the page — from whatever route the student happens to be
+          on, and each of those requests carries that route's full URL. The
+          rules about which pages the pixel may see live in lib/pixel-boot.ts
+          and are worth nothing while a second set of calls is being made by
+          somebody else's code. See the header of that file.
+        */}
+        {pixelScript !== "" && (
+          <script dangerouslySetInnerHTML={{ __html: pixelScript }} />
+        )}
         {/* Home-screen icon on iOS — this one is displayed large, so it
             points at the full mark rather than the favicon. */}
         <link rel="apple-touch-icon" href="/logo.png" />
