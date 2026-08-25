@@ -1316,8 +1316,8 @@ const fr: Dictionary = {
     },
     try: {
       eyebrow: "Démo gratuite — sans compte",
-      heading: "Voyez vos notes se transformer en cartes.",
-      sub: "Collez n'importe quoi que vous révisez et obtenez de vraies cartes en quelques secondes. Sans inscription, sans carte bancaire. Créez un compte gratuit ensuite si vous voulez les garder.",
+      heading: "Transformez vos notes en cartes en quelques secondes.",
+      sub: "Collez n'importe quoi que vous révisez et voyez de vraies cartes apparaître. Un seul pack gratuit, sans inscription, sans carte bancaire. Créez un compte gratuit ensuite si vous voulez les garder.",
       label: "Vos notes",
       useSample: "Utiliser des notes d'exemple",
       placeholder: "Collez quelques paragraphes — notes de cours, un chapitre, un article…",

@@ -1313,8 +1313,8 @@ const es: Dictionary = {
     },
     try: {
       eyebrow: "Demo gratis — sin cuenta",
-      heading: "Mira cómo convierte tus apuntes en tarjetas.",
-      sub: "Pega cualquier cosa que estés estudiando y consigue tarjetas reales en segundos. Sin registro, sin tarjeta. Crea una cuenta gratis después si quieres conservarlas.",
+      heading: "Convierte tus apuntes en tarjetas en segundos.",
+      sub: "Pega cualquier cosa que estés estudiando y mira cómo aparecen tarjetas reales. Un pack gratis, sin registro, sin tarjeta. Crea una cuenta gratis después si quieres conservarlas.",
       label: "Tus apuntes",
       useSample: "Usar apuntes de ejemplo",
       placeholder: "Pega unos párrafos — apuntes de clase, una sección del libro, un artículo…",

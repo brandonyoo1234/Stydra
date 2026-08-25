@@ -1313,8 +1313,8 @@ const pt: Dictionary = {
     },
     try: {
       eyebrow: "Demo grátis — sem conta",
-      heading: "Veja suas anotações virarem flashcards.",
-      sub: "Cole qualquer coisa que você esteja estudando e receba flashcards de verdade em segundos. Sem cadastro, sem cartão. Crie uma conta grátis depois se quiser guardá-los.",
+      heading: "Transforme suas anotações em flashcards em segundos.",
+      sub: "Cole qualquer coisa que você esteja estudando e veja flashcards de verdade aparecerem. Um pack grátis, sem cadastro, sem cartão. Crie uma conta grátis depois se quiser guardá-los.",
       label: "Suas anotações",
       useSample: "Usar anotações de exemplo",
       placeholder: "Cole alguns parágrafos — anotações de aula, um trecho do livro, um artigo…",

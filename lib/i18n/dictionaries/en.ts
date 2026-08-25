@@ -1531,8 +1531,8 @@ const en = {
     },
     try: {
       eyebrow: "Free demo — no account",
-      heading: "Watch it turn your notes into flashcards.",
-      sub: "Paste anything you're studying and get real flashcards in seconds. No signup, no card. Create a free account afterwards if you want to keep them.",
+      heading: "Turn your notes into flashcards in seconds.",
+      sub: "Paste anything you're studying and watch real flashcards appear. One free pack, no signup, no card needed. Create a free account afterwards if you want to keep them.",
       label: "Your notes",
       useSample: "Use sample notes",
       placeholder: "Paste a few paragraphs — lecture notes, a textbook section, an article…",

@@ -1319,8 +1319,8 @@ const de: Dictionary = {
     },
     try: {
       eyebrow: "Kostenlose Demo — ohne Konto",
-      heading: "Sieh zu, wie deine Notizen zu Karteikarten werden.",
-      sub: "Füge ein, was du gerade lernst, und bekomme in Sekunden echte Karteikarten. Keine Anmeldung, keine Kreditkarte. Erstelle danach ein kostenloses Konto, wenn du sie behalten willst.",
+      heading: "Mach deine Notizen in Sekunden zu Karteikarten.",
+      sub: "Füge ein, was du gerade lernst, und sieh zu, wie echte Karteikarten entstehen. Ein kostenloses Paket, keine Anmeldung, keine Kreditkarte. Erstelle danach ein kostenloses Konto, wenn du sie behalten willst.",
       label: "Deine Notizen",
       useSample: "Beispielnotizen verwenden",
       placeholder: "Füge ein paar Absätze ein — Vorlesungsnotizen, ein Buchkapitel, einen Artikel…",
