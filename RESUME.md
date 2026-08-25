@@ -91,6 +91,36 @@ confirms the `funnel_events` table and its three indexes, `anon_try_usage.anon_i
 the eight `profiles.signup_*` columns and `profiles_signup_campaign_idx`. No
 pending Supabase migrations remain.
 
+## The revenue arc — owner checklist, state at 2026-08-25
+
+The decisions are made and written down: MONETIZATION-DECISION.md chose
+**A + B + D**, GDPR-POSTURE.md chose **Posture A with A2** and no EU spend.
+
+Applied already: `ANON_TRY_GLOBAL_PER_DAY=500`, `ANON_TRY_IP_PER_HOUR=25` and
+`NEXT_PUBLIC_UPGRADE_NUDGE_AT=2` are in Vercel Production, all three as
+**Config** and not Secret (Vercel renamed the old "Sensitive" toggle to a
+Secret/Config radio; a `NEXT_PUBLIC_` marked Secret reads as an empty string in
+the bundle, which is the Google-auth failure). Supabase "Confirm email" was
+already OFF and was verified, not changed — it lives in the User Signups panel
+of Authentication → Sign In / Providers now. Lemon Squeezy's confirmation modal
+has an "Open Stydra" button pointing at https://stydra.xyz, and `LAUNCH30`
+(30%, first payment, all products, no expiry, no cap) is active.
+
+Waiting on the owner, and nothing measures until they land:
+
+- The three secrets pasted into Vercel Production as **Secret**:
+  `ANON_COOKIE_SECRET`, `META_CAPI_ACCESS_TOKEN`, `RESEND_API_KEY`.
+  `RESEND_API_KEY` already exists in Production and Preview (updated Jul 9) —
+  its value cannot be read back from the dashboard, so the owner confirms it is
+  a live key rather than a placeholder, which is all checklist item 11 needs.
+- `NEXT_PUBLIC_META_PIXEL_ID`, never supplied, so left unset. The pixel and
+  `lib/capi.ts` are inert without it.
+- A Production redeploy after the secrets are in. `NEXT_PUBLIC_` values are
+  inlined at build time, so the three variables already set change nothing
+  until a rebuild.
+- The whole Meta side: Business Manager, the pixel, Test Events QA, the
+  $10–20/day test and the readout.
+
 ## House rules already learned the hard way
 
 Ten locales must stay in parity with `lib/i18n/dictionaries/en.ts`. New error

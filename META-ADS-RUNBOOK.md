@@ -17,7 +17,10 @@ API access token in the dataset's settings. Note the Test Events code. Verify
 the stydra.xyz domain under Brand Safety → Domains — an unverified domain loses
 aggregated event measurement on iOS, which is a meaningful share of the traffic.
 
-**Lemon Squeezy.** Set or confirm the post-purchase redirect back to
+**Lemon Squeezy.** DONE 2026-08-25: the product's confirmation modal now
+carries the button "Open Stydra" pointing at https://stydra.xyz, and the launch
+code `LAUNCH30` (30%, first payment, all products, no expiry, no redemption
+cap) is active for option D. Set or confirm the post-purchase redirect back to
 stydra.xyz. A buyer stranded on lemonsqueezy.com inside the Instagram browser
 has no way back to the product they just paid for. If MONETIZATION-DECISION.md
 chose annual variants, the variant name must contain "pro" or "max" —
@@ -30,24 +33,28 @@ columns. Each is idempotent. The code runs inert against a database that has
 not had them, so nothing breaks by running them late — it simply measures
 nothing until they exist.
 
-**Supabase Auth → Email → Confirm email.** Decide it now, per
-MONETIZATION-DECISION.md. Recommendation there is OFF during paid acquisition.
+**Supabase Auth → Confirm email.** Decided 2026-08-25: OFF during paid
+acquisition, per MONETIZATION-DECISION.md. It was already off in the project,
+so nothing was changed. In today's dashboard the toggle is in the User Signups
+panel of Authentication → Sign In / Providers, not under the Email provider.
 
 **Vercel environment, then redeploy.** `NEXT_PUBLIC_` values are inlined at
 build time: setting one without a redeploy changes nothing at all, and this is
 the step that has already gone wrong once on this project. Do **not** mark
 `NEXT_PUBLIC_` variables "Sensitive" — that toggle is what broke the Google-auth
-rollout.
+rollout. Vercel now spells that choice as a Type radio pair: **Secret** is the
+old Sensitive, **Config** is the readable one, and every `NEXT_PUBLIC_`
+variable has to be Config.
 
 | Variable | Value | Notes |
 | --- | --- | --- |
-| `NEXT_PUBLIC_META_PIXEL_ID` | the pixel id | Nothing loads without it; `lib/pixel-boot.ts` returns an empty script. |
+| `NEXT_PUBLIC_META_PIXEL_ID` | the pixel id — still unset in Vercel as of 2026-08-25, waiting on the owner | Nothing loads without it; `lib/pixel-boot.ts` returns an empty script. |
 | `META_CAPI_ACCESS_TOKEN` | the dataset token | Server-side only. Without it `lib/capi.ts` is a no-op. |
 | `META_TEST_EVENT_CODE` | the Test Events code | Temporary. Delete it after the QA pass below. |
-| `ANON_TRY_GLOBAL_PER_DAY` | start around five hundred | The AI-billing circuit breaker for the no-account demo. Keep it finite. |
-| `ANON_TRY_IP_PER_HOUR` | leave unset unless needed | The default is sane; this is the velocity ceiling, not the lifetime cap. |
-| `ANON_COOKIE_SECRET` | a long random string | Unset, the demo's lifetime cap is one per IP ever, which refuses everybody behind one mobile carrier's NAT. Set, the cap follows the browser and the IP becomes a velocity ceiling. Set it before spending. |
-| `NEXT_PUBLIC_UPGRADE_NUDGE_AT` | leave unset for today's product, or the pack number MONETIZATION-DECISION.md chose | Unset is the product exactly as it is now: the upgrade panel asks at three packs and no line appears under the packs meter. Set, it moves the panel and turns on the one-line "last free pack" ask. |
+| `ANON_TRY_GLOBAL_PER_DAY` | `500`, applied to Vercel Production 2026-08-25 | The AI-billing circuit breaker for the no-account demo. Keep it finite. |
+| `ANON_TRY_IP_PER_HOUR` | `25`, applied to Vercel Production 2026-08-25 | The default is sane; this is the velocity ceiling, not the lifetime cap. |
+| `ANON_COOKIE_SECRET` | a long random string — generated 2026-08-25, pasted by the owner | Unset, the demo's lifetime cap is one per IP ever, which refuses everybody behind one mobile carrier's NAT. Set, the cap follows the browser and the IP becomes a velocity ceiling. Set it before spending. |
+| `NEXT_PUBLIC_UPGRADE_NUDGE_AT` | `2`, applied to Vercel Production 2026-08-25 (option B) | Unset is the product exactly as it is now: the upgrade panel asks at three packs and no line appears under the packs meter. Set, it moves the panel and turns on the one-line "last free pack" ask. |
 
 Set the upgrade-timing variable before launch and then leave it alone until
 the readout. It is inlined at build time, so changing it means a redeploy —

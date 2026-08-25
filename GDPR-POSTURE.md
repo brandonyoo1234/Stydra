@@ -117,9 +117,18 @@ required regardless of which posture is chosen.
 Fill this in before the traffic test starts. Nothing above changes behavior on
 its own — the pixel is inert until `NEXT_PUBLIC_META_PIXEL_ID` is set.
 
-- Campaign geo: non-EU only (Posture A) — yes / no
-- If yes, the organic-EU gap is closed by: A1 (default-deny heuristic) / A2
-  (accepted, knowingly)
-- EU spend planned: no / yes — if yes, Posture B is built first, and no EU
-  advert runs before it does
-- Date decided: ______________________
+- Campaign geo: non-EU only (Posture A) — **yes**. The markets the ten-locale
+  copy is aimed at are the cheap-CPM ones anyway, so the geo limit costs the
+  test nothing.
+- If yes, the organic-EU gap is closed by: **A2 — accepted, knowingly**. At
+  roughly a hundred users the organic EU arrival is a handful of visits, and A1
+  buys a heuristic that is wrong in both directions in exchange for losing
+  measurement in the markets actually being paid for. This line is what makes
+  it a decision rather than an oversight, and it is revisited the moment
+  organic EU traffic stops being a handful.
+- EU spend planned: **no**. Posture B is built first if that changes, and no EU
+  advert runs before it does.
+- Date decided: **2026-08-25**
+
+The German locale therefore stays out of the campaign entirely, and French runs
+only to CA / MA / SN, exactly as the locale table in META-ADS-RUNBOOK.md says.

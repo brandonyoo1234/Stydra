@@ -268,10 +268,17 @@ do F before product-market fit.
 
 The owner fills this in. Nothing above is built until it is.
 
-- Options chosen: ______________________
-- `NEXT_PUBLIC_UPGRADE_NUDGE_AT` set to: __________ (unset means three, today's
-  behavior; a change requires a redeploy, and must not happen mid-test)
-- Discount code, if any: ______________________ (ad and checkout only, never in
-  the app)
-- Supabase "Confirm email": ON / OFF during the test
-- Date decided: ______________________
+- Options chosen: **A + B + D**, the recommendation above. C is held until the
+  readout names pricing rather than activation as the leak, E until there is
+  retention data to value a year against, and F is not done before
+  product-market fit.
+- `NEXT_PUBLIC_UPGRADE_NUDGE_AT` set to: **2** (unset means three, today's
+  behavior; a change requires a redeploy, and must not happen mid-test).
+  Applied to Vercel Production as a Config — not Secret — variable 2026-08-25.
+- Discount code, if any: **LAUNCH30**, 30% off the first payment, all products,
+  no expiry and no redemption cap, created in Lemon Squeezy 2026-08-25. Ad
+  creative and checkout only; it appears nowhere in the repository and must
+  never be named in `lib/i18n/dictionaries/en.ts` or on any page.
+- Supabase "Confirm email": **OFF** during the test — it was already off, and
+  was verified rather than changed.
+- Date decided: **2026-08-25**
