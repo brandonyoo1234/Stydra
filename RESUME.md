@@ -119,8 +119,16 @@ Nearly all of that landed 2026-08-26. What is true now:
   ways: `var P="774625445745292"` in the served HTML inside `<head>`,
   `signals/config/<id>` 200, and Events Manager **Test events** showing
   PageView and ViewContent as **Processed** from Browser.
-- **`META_CAPI_ACCESS_TOKEN` is still unset**, and this one has a consequence
-  worth naming: `Purchase` has no browser path at all. `lib/pixel-boot.ts`
+- **`META_CAPI_ACCESS_TOKEN` is still unset, and cannot be generated yet.** The
+  pixel was created from a personal Facebook account, so Events Manager →
+  Stydra → Settings → Conversions API lists `Owner: Brandon Yoo ·
+  1325989402493532` — the ad account, not a Business Portfolio — and *Generate
+  access token* is greyed out behind a hover-only tooltip reading "You must be
+  an admin for this business portfolio to manually implement Conversions API."
+  Unmeetable rather than unmet. The fix is the owner's: create a Business
+  Portfolio at business.facebook.com and move the pixel and ad account into it.
+  Domain verification for stydra.xyz is portfolio-only too. This one has a
+  consequence worth naming: `Purchase` has no browser path at all. `lib/pixel-boot.ts`
   never sends it; `reportPurchase` in `lib/purchase.ts` relays it from the
   Lemon Squeezy webhook and nowhere else. With the token unset that relay is a
   no-op, so **Meta never learns a purchase happened** — the `funnel_events`

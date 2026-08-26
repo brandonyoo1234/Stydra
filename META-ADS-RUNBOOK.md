@@ -17,6 +17,41 @@ API access token in the dataset's settings. Note the Test Events code. Verify
 the stydra.xyz domain under Brand Safety → Domains — an unverified domain loses
 aggregated event measurement on iOS, which is a meaningful share of the traffic.
 
+**The Business Portfolio half of that was skipped, and it blocks the token.**
+Found 2026-08-26. The pixel and ad account were created straight from a personal
+Facebook account, with no Business Manager (Meta now calls it a Business
+Portfolio) around them. Events Manager → Stydra → Settings → Conversions API
+therefore shows **Generate access token** greyed out under both Dataset Quality
+API radio options, and the ⓘ beside it — which renders only as a hover tooltip,
+invisible to a screenshot — reads:
+
+> You must be an admin for this business portfolio to manually implement
+> Conversions API.
+
+That prerequisite is not merely unmet, it is unmeetable as things stand: the
+same Settings page lists `Owner: Brandon Yoo · 1325989402493532`, which is the
+**ad account** id, so there is no portfolio to be an admin of. Clicking around
+the Conversions API panel will not fix it.
+
+The fix, owner-only and worth doing fresh rather than late at night: create a
+Business Portfolio at business.facebook.com, then move both the pixel/dataset
+and the ad account into it. The creator is a portfolio admin automatically, at
+which point Generate access token becomes live and `META_CAPI_ACCESS_TOKEN` can
+be pasted into Vercel Production as Type **Secret**, followed by an uncached
+redeploy.
+
+Two other things wait on the same portfolio. Domain verification for stydra.xyz
+(Brand Safety → Domains, above) is portfolio-only — there is no personal-account
+route to it — and it is what preserves aggregated event measurement under iOS
+ATT. And the CompleteRegistration-no-Purchase audience in section 3 cannot be
+built until `Purchase` reaches Meta, which needs the token.
+
+What still works without any of it: the whole browser pixel, meaning
+`ViewContent`, `Lead`, `CompleteRegistration` and `InitiateCheckout`; both
+custom audiences already created; and section 6's SQL readout including revenue,
+because `reportPurchase` writes the `funnel_events` row before and independently
+of the Meta relay. The Lead-optimised test in section 4 can run as written.
+
 **Lemon Squeezy.** DONE 2026-08-25: the product's confirmation modal now
 carries the button "Open Stydra" pointing at https://stydra.xyz, and the launch
 code `LAUNCH30` (30%, first payment, all products, no expiry, no redemption
@@ -49,7 +84,7 @@ variable has to be Config.
 | Variable | Value | Notes |
 | --- | --- | --- |
 | `NEXT_PUBLIC_META_PIXEL_ID` | `774625445745292`, applied to Vercel Production 2026-08-26 and verified firing | Nothing loads without it; `lib/pixel-boot.ts` returns an empty script. |
-| `META_CAPI_ACCESS_TOKEN` | the dataset token — still unset as of 2026-08-26; the owner generates it in Events Manager → dataset → Settings → Conversions API and pastes it (Type Secret). Not a launch blocker for the Lead-optimised test, since `Lead`, `CompleteRegistration` and `InitiateCheckout` all fire from the browser. It **is** a blocker for seeing revenue: `Purchase` has no browser path, so with this unset Events Manager reports zero purchases no matter what settles. The `funnel_events` row still lands, so section 6's SQL stays whole. | Server-side only. Without it `lib/capi.ts` is a no-op. |
+| `META_CAPI_ACCESS_TOKEN` | the dataset token — still unset as of 2026-08-26, and **it cannot be generated yet**: the button is greyed behind a Business Portfolio the pixel does not have (see the Business Portfolio note above). Not a launch blocker for the Lead-optimised test, since `Lead`, `CompleteRegistration` and `InitiateCheckout` all fire from the browser. It **is** a blocker for seeing revenue: `Purchase` has no browser path, so with this unset Events Manager reports zero purchases no matter what settles. The `funnel_events` row still lands, so section 6's SQL stays whole. | Server-side only. Without it `lib/capi.ts` is a no-op. |
 | `META_TEST_EVENT_CODE` | the Test Events code | Temporary. Delete it after the QA pass below. |
 | `ANON_TRY_GLOBAL_PER_DAY` | `500`, applied to Vercel Production 2026-08-25 | The AI-billing circuit breaker for the no-account demo. Keep it finite. |
 | `ANON_TRY_IP_PER_HOUR` | `25`, applied to Vercel Production 2026-08-25 | The default is sane; this is the velocity ceiling, not the lifetime cap. |
