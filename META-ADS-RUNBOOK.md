@@ -48,8 +48,8 @@ variable has to be Config.
 
 | Variable | Value | Notes |
 | --- | --- | --- |
-| `NEXT_PUBLIC_META_PIXEL_ID` | the pixel id — still unset in Vercel as of 2026-08-25, waiting on the owner | Nothing loads without it; `lib/pixel-boot.ts` returns an empty script. |
-| `META_CAPI_ACCESS_TOKEN` | the dataset token | Server-side only. Without it `lib/capi.ts` is a no-op. |
+| `NEXT_PUBLIC_META_PIXEL_ID` | `774625445745292`, applied to Vercel Production 2026-08-26 and verified firing | Nothing loads without it; `lib/pixel-boot.ts` returns an empty script. |
+| `META_CAPI_ACCESS_TOKEN` | the dataset token — still unset as of 2026-08-26; the owner generates it in Events Manager → dataset → Settings → Conversions API and pastes it (Type Secret). Not a launch blocker: the browser pixel measures the funnel on its own. | Server-side only. Without it `lib/capi.ts` is a no-op. |
 | `META_TEST_EVENT_CODE` | the Test Events code | Temporary. Delete it after the QA pass below. |
 | `ANON_TRY_GLOBAL_PER_DAY` | `500`, applied to Vercel Production 2026-08-25 | The AI-billing circuit breaker for the no-account demo. Keep it finite. |
 | `ANON_TRY_IP_PER_HOUR` | `25`, applied to Vercel Production 2026-08-25 | The default is sane; this is the velocity ceiling, not the lifetime cap. |
