@@ -106,19 +106,44 @@ of Authentication → Sign In / Providers now. Lemon Squeezy's confirmation moda
 has an "Open Stydra" button pointing at https://stydra.xyz, and `LAUNCH30`
 (30%, first payment, all products, no expiry, no cap) is active.
 
-Waiting on the owner, and nothing measures until they land:
+Nearly all of that landed 2026-08-26. What is true now:
 
-- Two secrets pasted into Vercel Production as **Secret**:
-  `ANON_COOKIE_SECRET` and `META_CAPI_ACCESS_TOKEN`. `RESEND_API_KEY` is
-  **done** — checked in the Resend dashboard 2026-08-25, the key is live and
-  the cron really sent reminders 22h earlier, so the emails are out of dry-run.
-- `NEXT_PUBLIC_META_PIXEL_ID`, never supplied, so left unset. The pixel and
-  `lib/capi.ts` are inert without it.
-- A Production redeploy after the secrets are in. `NEXT_PUBLIC_` values are
-  inlined at build time, so the three variables already set change nothing
-  until a rebuild.
-- The whole Meta side: Business Manager, the pixel, Test Events QA, the
-  $10–20/day test and the readout.
+- **`ANON_COOKIE_SECRET` is set.** A real `POST /api/try` against production
+  returned 200 and a signed `stydra_try` cookie, which only mints when the
+  secret is present. So the lifetime demo cap keys on the cookie, not the IP —
+  the CGNAT refusal that would have eaten the paid traffic is closed.
+- **`RESEND_API_KEY` is set** — Resend dashboard 2026-08-25, emails out of
+  dry-run. Gmail refuses them for reputation reasons; see below.
+- **`NEXT_PUBLIC_META_PIXEL_ID = 774625445745292`**, applied to Vercel
+  Production as Type **Config** and redeployed 2026-08-26. Verified three
+  ways: `var P="774625445745292"` in the served HTML inside `<head>`,
+  `signals/config/<id>` 200, and Events Manager **Test events** showing
+  PageView and ViewContent as **Processed** from Browser.
+- **`META_CAPI_ACCESS_TOKEN` is still unset**, and this one has a consequence
+  worth naming: `Purchase` has no browser path at all. `lib/pixel-boot.ts`
+  never sends it; `reportPurchase` in `lib/purchase.ts` relays it from the
+  Lemon Squeezy webhook and nowhere else. With the token unset that relay is a
+  no-op, so **Meta never learns a purchase happened** — the `funnel_events`
+  row still lands, so the SQL readout is whole, but Events Manager will show
+  zero revenue however much comes in. `Lead`, `CompleteRegistration` and
+  `InitiateCheckout` do fire from the browser and need no token.
+- Still the owner's: the $10–20/day test and the readout.
+
+**Custom audiences, created 2026-08-26** (both *Populating / Available for
+use*, pixel Stydra):
+
+- `Demo visitors (/try) - 180d` — URL contains `/try`, 180 days.
+- `All site visitors - 180d (lookalike seed)` — all visitors, 180 days.
+
+The plan's other two — Lead-no-CompleteRegistration and
+CompleteRegistration-no-Purchase — **could not be created yet**: Meta's rule
+builder only offers events the dataset has actually received, and so far that
+is PageView and ViewContent alone. Typing `Lead` into the picker returns
+nothing. Build them the day the first real `Lead` fires; website custom
+audiences backfill within their retention window, so nothing is lost by
+waiting as long as the pixel stays live. The third one additionally needs
+`META_CAPI_ACCESS_TOKEN`, since without it no `Purchase` ever reaches Meta to
+exclude on.
 
 ## The reminder emails send, and Gmail blocks them
 

@@ -49,11 +49,11 @@ variable has to be Config.
 | Variable | Value | Notes |
 | --- | --- | --- |
 | `NEXT_PUBLIC_META_PIXEL_ID` | `774625445745292`, applied to Vercel Production 2026-08-26 and verified firing | Nothing loads without it; `lib/pixel-boot.ts` returns an empty script. |
-| `META_CAPI_ACCESS_TOKEN` | the dataset token — still unset as of 2026-08-26; the owner generates it in Events Manager → dataset → Settings → Conversions API and pastes it (Type Secret). Not a launch blocker: the browser pixel measures the funnel on its own. | Server-side only. Without it `lib/capi.ts` is a no-op. |
+| `META_CAPI_ACCESS_TOKEN` | the dataset token — still unset as of 2026-08-26; the owner generates it in Events Manager → dataset → Settings → Conversions API and pastes it (Type Secret). Not a launch blocker for the Lead-optimised test, since `Lead`, `CompleteRegistration` and `InitiateCheckout` all fire from the browser. It **is** a blocker for seeing revenue: `Purchase` has no browser path, so with this unset Events Manager reports zero purchases no matter what settles. The `funnel_events` row still lands, so section 6's SQL stays whole. | Server-side only. Without it `lib/capi.ts` is a no-op. |
 | `META_TEST_EVENT_CODE` | the Test Events code | Temporary. Delete it after the QA pass below. |
 | `ANON_TRY_GLOBAL_PER_DAY` | `500`, applied to Vercel Production 2026-08-25 | The AI-billing circuit breaker for the no-account demo. Keep it finite. |
 | `ANON_TRY_IP_PER_HOUR` | `25`, applied to Vercel Production 2026-08-25 | The default is sane; this is the velocity ceiling, not the lifetime cap. |
-| `ANON_COOKIE_SECRET` | a long random string — generated 2026-08-25, pasted by the owner | Unset, the demo's lifetime cap is one per IP ever, which refuses everybody behind one mobile carrier's NAT. Set, the cap follows the browser and the IP becomes a velocity ceiling. Set it before spending. |
+| `ANON_COOKIE_SECRET` | a long random string — generated 2026-08-25, pasted by the owner, and confirmed live 2026-08-26 by a real `POST /api/try` returning a signed `stydra_try` cookie | Unset, the demo's lifetime cap is one per IP ever, which refuses everybody behind one mobile carrier's NAT. Set, the cap follows the browser and the IP becomes a velocity ceiling. Set it before spending. |
 | `REMINDER_ACTIVE_WITHIN_DAYS` | `14` while the sending domain warms up; unset once Gmail accepts the mail again | The daily reminder skips students who haven't studied inside the window. Unset it and every student with a card due is emailed, which is what earned this domain a 98% Gmail refusal. The run reports the window it used and how many it held back (`activeWithin`, `skippedDormant`). |
 | `NEXT_PUBLIC_UPGRADE_NUDGE_AT` | `2`, applied to Vercel Production 2026-08-25 (option B) | Unset is the product exactly as it is now: the upgrade panel asks at three packs and no line appears under the packs meter. Set, it moves the panel and turns on the one-line "last free pack" ask. |
 
@@ -146,12 +146,32 @@ data the test exists to produce.
 
 ## 3. Day one
 
-Create the three website custom audiences immediately, because they only start
-filling from the moment they exist:
+Two of these exist as of 2026-08-26, created against the Stydra pixel and both
+reading *Populating / Available for use*:
 
-1. Everyone who visited `/try`.
-2. Lead but not CompleteRegistration.
-3. CompleteRegistration but not Purchase.
+1. `Demo visitors (/try) - 180d` — URL contains `/try`. **Created.**
+2. `All site visitors - 180d (lookalike seed)` — all visitors. **Created**, and
+   not originally on this list; it is the broadest seed a lookalike can be
+   built from, and it was the most useful audience actually available on day
+   one.
+
+The two the plan asked for and this account cannot yet build:
+
+3. Lead but not CompleteRegistration.
+4. CompleteRegistration but not Purchase.
+
+**Why not:** Meta's rule builder offers only events the dataset has already
+received. On day one that is PageView and ViewContent; typing `Lead` into the
+event picker matches nothing. Create these the day the first real `Lead`
+lands. Waiting costs nothing — a website custom audience is populated from
+pixel data Meta already holds, back to the retention window, so the binding
+date is when the **pixel** went live (2026-08-26), not when the audience was
+created. What would cost something is the pixel being dark.
+
+Number 4 has a second prerequisite: `META_CAPI_ACCESS_TOKEN`. `Purchase` has
+no browser path — `lib/pixel-boot.ts` never sends it and `reportPurchase` in
+`lib/purchase.ts` relays it from the Lemon Squeezy webhook alone — so with the
+token unset Meta has no `Purchase` to exclude on, and never will.
 
 A retargeting ad set becomes worth running once the first seed clears about a
 thousand people. Before the first advert runs, snapshot a week of organic
