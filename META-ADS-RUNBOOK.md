@@ -17,40 +17,42 @@ API access token in the dataset's settings. Note the Test Events code. Verify
 the stydra.xyz domain under Brand Safety → Domains — an unverified domain loses
 aggregated event measurement on iOS, which is a meaningful share of the traffic.
 
-**The Business Portfolio half of that was skipped, and it blocks the token.**
-Found 2026-08-26. The pixel and ad account were created straight from a personal
-Facebook account, with no Business Manager (Meta now calls it a Business
-Portfolio) around them. Events Manager → Stydra → Settings → Conversions API
-therefore shows **Generate access token** greyed out under both Dataset Quality
-API radio options, and the ⓘ beside it — which renders only as a hover tooltip,
-invisible to a screenshot — reads:
+**The Business Portfolio half of that was skipped, and it cost a rebuild.**
+Done 2026-08-27; recorded because the dead ends are not discoverable from the
+UI. The pixel and ad account were created from a personal Facebook account with
+no Business Manager (now "Business Portfolio") around them, so *Generate access
+token* was greyed out under both Dataset Quality API options, behind a
+hover-only tooltip — invisible to a screenshot — reading:
 
 > You must be an admin for this business portfolio to manually implement
 > Conversions API.
 
-That prerequisite is not merely unmet, it is unmeetable as things stand: the
-same Settings page lists `Owner: Brandon Yoo · 1325989402493532`, which is the
-**ad account** id, so there is no portfolio to be an admin of. Clicking around
-the Conversions API panel will not fix it.
+Unmeetable rather than unmet: the dataset's Owner was `1325989402493532`, an ad
+account id, so there was no portfolio to be an admin of. Both obvious repairs
+are refused by Meta:
 
-The fix, owner-only and worth doing fresh rather than late at night: create a
-Business Portfolio at business.facebook.com, then move both the pixel/dataset
-and the ad account into it. The creator is a portfolio admin automatically, at
-which point Generate access token becomes live and `META_CAPI_ACCESS_TOKEN` can
-be pasted into Vercel Production as Type **Secret**, followed by an uncached
-redeploy.
+- **The personal ad account cannot be moved into a portfolio** until it has
+  spent money — *"This personal ad account can't be added to Business Manager
+  because a payment has not been made."*
+- **An existing pixel cannot be claimed by a portfolio** from Business settings
+  → Data Sources → Datasets → **Add**. That button opens *Create a new dataset*
+  directly; there is no add-existing option in it.
 
-Two other things wait on the same portfolio. Domain verification for stydra.xyz
-(Brand Safety → Domains, above) is portfolio-only — there is no personal-account
-route to it — and it is what preserves aggregated event measurement under iOS
-ATT. And the CompleteRegistration-no-Purchase audience in section 3 cannot be
-built until `Purchase` reaches Meta, which needs the token.
+What worked was rebuilding inside the portfolio: portfolio `Stydra`
+/ `1252428293647578`, a **new ad account `943554044723985`** created in place,
+and a **new dataset `2160446321210235`** with the ad account shared onto it.
+Then the token generated on the first click. Two permanence traps in that flow:
+an ad account can never be removed from a portfolio once added, and its currency
+and time zone can never be changed — pick USD.
 
-What still works without any of it: the whole browser pixel, meaning
-`ViewContent`, `Lead`, `CompleteRegistration` and `InitiateCheckout`; both
-custom audiences already created; and section 6's SQL readout including revenue,
-because `reportPurchase` writes the `funnel_events` row before and independently
-of the Meta relay. The Lead-optimised test in section 4 can run as written.
+The price was one day of pixel history, all of it our own test traffic, and the
+two custom audiences from section 3, which were bound to the old ad account and
+have to be rebuilt. If you are reading this before creating anything, the
+lesson is only this: **make the portfolio first, and create the ad account and
+the dataset inside it.** Everything downstream then works on the first try.
+
+Domain verification for stydra.xyz (Brand Safety → Domains, above) is
+portfolio-only and is still outstanding.
 
 **Lemon Squeezy.** DONE 2026-08-25: the product's confirmation modal now
 carries the button "Open Stydra" pointing at https://stydra.xyz, and the launch
@@ -83,8 +85,8 @@ variable has to be Config.
 
 | Variable | Value | Notes |
 | --- | --- | --- |
-| `NEXT_PUBLIC_META_PIXEL_ID` | `774625445745292`, applied to Vercel Production 2026-08-26 and verified firing | Nothing loads without it; `lib/pixel-boot.ts` returns an empty script. |
-| `META_CAPI_ACCESS_TOKEN` | the dataset token — still unset as of 2026-08-26, and **it cannot be generated yet**: the button is greyed behind a Business Portfolio the pixel does not have (see the Business Portfolio note above). Not a launch blocker for the Lead-optimised test, since `Lead`, `CompleteRegistration` and `InitiateCheckout` all fire from the browser. It **is** a blocker for seeing revenue: `Purchase` has no browser path, so with this unset Events Manager reports zero purchases no matter what settles. The `funnel_events` row still lands, so section 6's SQL stays whole. | Server-side only. Without it `lib/capi.ts` is a no-op. |
+| `NEXT_PUBLIC_META_PIXEL_ID` | `2160446321210235`, applied to Vercel Production as Type **Config** and redeployed uncached 2026-08-27, verified in the served HTML | The id changed on 2026-08-27 when the dataset was rebuilt under the portfolio; `774625445745292` is the dead one. Nothing loads without it; `lib/pixel-boot.ts` returns an empty script. |
+| `META_CAPI_ACCESS_TOKEN` | **set 2026-08-27**, Type Secret, Production. Generated on dataset `2160446321210235` once the portfolio owned it. This is what makes `Purchase` visible at all — it has no browser path, so before this Events Manager showed zero revenue no matter what settled. | Server-side only. Without it `lib/capi.ts` is a no-op. Verify it from the Vercel function trace for a `POST /api/events` — an outbound `POST graph.facebook.com/v21.0/<dataset>` only appears when the token is really in the environment. |
 | `META_TEST_EVENT_CODE` | the Test Events code | Temporary. Delete it after the QA pass below. |
 | `ANON_TRY_GLOBAL_PER_DAY` | `500`, applied to Vercel Production 2026-08-25 | The AI-billing circuit breaker for the no-account demo. Keep it finite. |
 | `ANON_TRY_IP_PER_HOUR` | `25`, applied to Vercel Production 2026-08-25 | The default is sane; this is the velocity ceiling, not the lifetime cap. |
@@ -181,32 +183,29 @@ data the test exists to produce.
 
 ## 3. Day one
 
-Two of these exist as of 2026-08-26, created against the Stydra pixel and both
-reading *Populating / Available for use*:
+**All four have to be built from scratch on dataset `2160446321210235`.** Two
+of them existed on the old pixel and were lost with it on 2026-08-27 — see the
+Business Portfolio note in section 1 — so there is nothing to carry over.
 
-1. `Demo visitors (/try) - 180d` — URL contains `/try`. **Created.**
-2. `All site visitors - 180d (lookalike seed)` — all visitors. **Created**, and
-   not originally on this list; it is the broadest seed a lookalike can be
-   built from, and it was the most useful audience actually available on day
-   one.
+Build these two as soon as any traffic has run:
 
-The two the plan asked for and this account cannot yet build:
+1. `Demo visitors (/try) - 180d` — website visitors, URL contains `/try`.
+2. `All site visitors - 180d (lookalike seed)` — all visitors. Not originally
+   on this list; it is the broadest seed a lookalike can be built from, and it
+   is the most useful audience available before the funnel events exist.
+
+And these two the day their event first fires:
 
 3. Lead but not CompleteRegistration.
 4. CompleteRegistration but not Purchase.
 
-**Why not:** Meta's rule builder offers only events the dataset has already
-received. On day one that is PageView and ViewContent; typing `Lead` into the
-event picker matches nothing. Create these the day the first real `Lead`
-lands. Waiting costs nothing — a website custom audience is populated from
-pixel data Meta already holds, back to the retention window, so the binding
-date is when the **pixel** went live (2026-08-26), not when the audience was
-created. What would cost something is the pixel being dark.
-
-Number 4 has a second prerequisite: `META_CAPI_ACCESS_TOKEN`. `Purchase` has
-no browser path — `lib/pixel-boot.ts` never sends it and `reportPurchase` in
-`lib/purchase.ts` relays it from the Lemon Squeezy webhook alone — so with the
-token unset Meta has no `Purchase` to exclude on, and never will.
+**Why they have to wait:** Meta's rule builder offers only events the dataset
+has already received. On a fresh dataset that is nothing at all, and typing
+`Lead` into the event picker matches nothing. Waiting costs less than it looks
+— a website custom audience is populated from pixel data Meta already holds,
+back to the retention window, so the binding date is when the **pixel** went
+live, not when the audience was created. What would cost something is the pixel
+being dark.
 
 A retargeting ad set becomes worth running once the first seed clears about a
 thousand people. Before the first advert runs, snapshot a week of organic

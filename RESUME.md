@@ -114,44 +114,64 @@ Nearly all of that landed 2026-08-26. What is true now:
   the CGNAT refusal that would have eaten the paid traffic is closed.
 - **`RESEND_API_KEY` is set** — Resend dashboard 2026-08-25, emails out of
   dry-run. Gmail refuses them for reputation reasons; see below.
-- **`NEXT_PUBLIC_META_PIXEL_ID = 774625445745292`**, applied to Vercel
-  Production as Type **Config** and redeployed 2026-08-26. Verified three
-  ways: `var P="774625445745292"` in the served HTML inside `<head>`,
-  `signals/config/<id>` 200, and Events Manager **Test events** showing
-  PageView and ViewContent as **Processed** from Browser.
-- **`META_CAPI_ACCESS_TOKEN` is still unset, and cannot be generated yet.** The
-  pixel was created from a personal Facebook account, so Events Manager →
-  Stydra → Settings → Conversions API lists `Owner: Brandon Yoo ·
-  1325989402493532` — the ad account, not a Business Portfolio — and *Generate
-  access token* is greyed out behind a hover-only tooltip reading "You must be
-  an admin for this business portfolio to manually implement Conversions API."
-  Unmeetable rather than unmet. The fix is the owner's: create a Business
-  Portfolio at business.facebook.com and move the pixel and ad account into it.
-  Domain verification for stydra.xyz is portfolio-only too. This one has a
-  consequence worth naming: `Purchase` has no browser path at all. `lib/pixel-boot.ts`
-  never sends it; `reportPurchase` in `lib/purchase.ts` relays it from the
-  Lemon Squeezy webhook and nowhere else. With the token unset that relay is a
-  no-op, so **Meta never learns a purchase happened** — the `funnel_events`
-  row still lands, so the SQL readout is whole, but Events Manager will show
-  zero revenue however much comes in. `Lead`, `CompleteRegistration` and
-  `InitiateCheckout` do fire from the browser and need no token.
+- **`NEXT_PUBLIC_META_PIXEL_ID = 2160446321210235`**, applied to Vercel
+  Production as Type **Config** and redeployed uncached 2026-08-27. Verified by
+  `var P="2160446321210235"` in the served HTML inside `<head>` with the old id
+  absent, and `signals/config/<id>` 200. **The id changed on 2026-08-27** — see
+  the Business Portfolio note below. The old dataset `774625445745292` still
+  exists and is unreferenced; leave it alone.
+- **`META_CAPI_ACCESS_TOKEN` is SET, 2026-08-27**, Type Secret, Production.
+  This closes the last hole in the funnel: `Purchase` has no browser path at
+  all — `lib/pixel-boot.ts` never sends it and `reportPurchase` in
+  `lib/purchase.ts` relays it from the Lemon Squeezy webhook and nowhere else —
+  so until this landed Meta could not learn a purchase had happened however
+  much settled. Verified not by the dashboard but by the Vercel function trace
+  for a real `POST /api/events`, which shows an outbound
+  `POST graph.facebook.com/v21.0/2160446321210235...` alongside the Supabase
+  insert, with no `[capi] Meta refused` logged. That outbound call only exists
+  when `capiConfigured()` is true, which is what makes it proof the token is in
+  the environment rather than merely saved in the Vercel UI.
 - Still the owner's: the $10–20/day test and the readout.
 
-**Custom audiences, created 2026-08-26** (both *Populating / Available for
-use*, pixel Stydra):
+**The Business Portfolio, and why the pixel id changed (2026-08-27)**
 
-- `Demo visitors (/try) - 180d` — URL contains `/try`, 180 days.
-- `All site visitors - 180d (lookalike seed)` — all visitors, 180 days.
+The whole Meta side was originally built from a personal Facebook account with
+no Business Manager around it, which is what made *Generate access token*
+unclickable — the tooltip, hover-only and invisible to a screenshot, read "You
+must be an admin for this business portfolio to manually implement Conversions
+API," and the dataset's Owner was the ad account `1325989402493532` rather than
+a portfolio. Two dead ends were found before the way through:
+
+- Adding the existing personal ad account to a portfolio is refused outright:
+  *"This personal ad account can't be added to Business Manager because a
+  payment has not been made."* It had never spent, so there was no way to
+  satisfy that.
+- Business settings → Data Sources → Datasets → **Add** offers *only* "Create a
+  new dataset". There is no claim-an-existing-pixel option in that dialog, so
+  the original pixel could not be pulled into the portfolio either.
+
+So the portfolio got a **new ad account `943554044723985`** (created in place —
+note that ad accounts can never be removed from a portfolio once added, and
+currency and time zone are permanent) and a **new dataset `2160446321210235`**,
+owned by portfolio `1252428293647578`, with the ad account shared onto it. The
+cost was one day of pixel history that was entirely our own test traffic — no
+Leads, no purchases — which is why this was the cheap branch rather than the
+lossy one.
+
+**Custom audiences must be rebuilt.** The two that existed
+(`Demo visitors (/try) - 180d`, URL contains `/try`, and
+`All site visitors - 180d (lookalike seed)`) were on the old pixel and under the
+old ad account, so they are gone in practice. Recreate them on the new pixel
+once traffic is flowing; they backfill within their retention window.
+
+**Five synthetic events exist in both Meta and `funnel_events`** from verifying
+the relay on 2026-08-27: one `lead` and four `initiate_checkout`. Subtract them
+from the pre-spend baseline, or treat the baseline as a floor.
 
 The plan's other two — Lead-no-CompleteRegistration and
-CompleteRegistration-no-Purchase — **could not be created yet**: Meta's rule
-builder only offers events the dataset has actually received, and so far that
-is PageView and ViewContent alone. Typing `Lead` into the picker returns
-nothing. Build them the day the first real `Lead` fires; website custom
-audiences backfill within their retention window, so nothing is lost by
-waiting as long as the pixel stays live. The third one additionally needs
-`META_CAPI_ACCESS_TOKEN`, since without it no `Purchase` ever reaches Meta to
-exclude on.
+CompleteRegistration-no-Purchase — wait on events the dataset has actually
+received, because Meta's rule builder only offers those. Build each the day its
+event first fires.
 
 ## The reminder emails send, and Gmail blocks them
 
