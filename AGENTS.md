@@ -11,14 +11,14 @@ Run all four before calling a change done:
 ```
 npx tsc --noEmit               # 0 errors
 npm run build                  # ✓ Compiled, 71/71 static pages
-npx eslint app components lib tests
+npx eslint app components lib scripts tests
 npm test                       # ℹ fail 0
 ```
 
 **ESLint's baseline is silence.** It exits 0 and prints nothing — no errors and
 no warnings. So anything it prints is something this change introduced, warnings
-included; there is no list of known ones to read past. (The `tests` directory is
-in that sweep, and it is source like any other.)
+included; there is no list of known ones to read past. (The `tests` and
+`scripts` directories are in that sweep, and they are source like any other.)
 
 `npm test` is node's own runner via `tsx` — no framework, no config. Its output
 is not TAP: the totals are `ℹ pass` / `ℹ fail`, a failure is a line starting

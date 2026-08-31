@@ -110,9 +110,28 @@ every written count to it.
    `/powerpoint-to-flashcards`, `/handwritten-notes-to-flashcards`,
    `/youtube-to-notes`, `/vs/turbolearn`, `/try` and `/es`. The daily quota is
    ~10–12 requests and it ran out at `/hi`; **still to request: `/hi`,
-   `/vs/anki`, `/vs/solvely`, and the six remaining locale homepages.** Bing is
-   still open and **only you can do it** — it is an OAuth grant.
-2. ~~**Expand `/vs/\*`.**~~ Done 2026-08-31. `/vs/anki` and `/vs/solvely`
+   `/vs/anki`, `/vs/solvely`, and the six remaining locale homepages.** Bing
+   Webmaster Tools is still open and **only you can do it** — it is an OAuth
+   grant — but the half of it that mattered no longer waits on you: see the
+   next item.
+2. ~~**IndexNow.**~~ Done 2026-08-31, and it is the reason the Bing sign-in
+   above is now a nice-to-have rather than a blocker. IndexNow announces a URL
+   to Bing, Yandex, Seznam and Naver with one POST and no account — the only
+   ownership proof is a file at the site root whose name is the key, so it
+   needed nothing from you. Bing's index is not only Bing's: it is what Copilot
+   searches, what DuckDuckGo serves, and one of the indexes behind ChatGPT's
+   browsing, so a page Bing has never fetched cannot be cited by any of them.
+   The key lives in `lib/indexnow.ts`, the file is
+   `public/a75b0c2d8cdd112b64666c5a793d5890.txt`, the URL list is derived from
+   `PUBLIC_PAGES` so it cannot fall behind the sitemap, and
+   `tests/indexnow.test.ts` checks the file's name and contents against the
+   constant — the pairing whose failure is invisible, because the API answers
+   `202 Accepted` before it has looked at the key. **Run `npm run indexnow`
+   after any deploy that adds or changes a public page.** The script verifies
+   the key file over the network first, so a submission that would have been
+   silently discarded fails where someone is watching. Google does not
+   participate, which is what item 1 is for.
+3. ~~**Expand `/vs/\*`.**~~ Done 2026-08-31. `/vs/anki` and `/vs/solvely`
    shipped alongside `/vs/turbolearn`, and the research that blocked them is
    written up in `lib/comparison.ts`'s docblock. Two rows moved **towards the
    competitors**, which is what an honest re-check looks like: Anki gained
@@ -127,16 +146,16 @@ every written count to it.
    rival rather than a Turbo-only const, and the tests check both directions for
    every rival — a capability a competitor has that is missing from their page
    fails the build.
-3. **More use-case pages, one intent each.** The next honest ones are a study
+4. **More use-case pages, one intent each.** The next honest ones are a study
    guide page and a quiz page. Both need a decision first: the demo at `/try`
    returns a title and six flashcards only, so neither page can point its main
    button there without breaking rule 1. Either widen the demo or lead with the
    free account, as the file pages do.
-4. **Translate the use-case pages — but only after one of them ranks.** They are
+5. **Translate the use-case pages — but only after one of them ranks.** They are
    deliberately English-only today: they target English search strings, so
    translating them early is nine locales of maintenance for no traffic. When
    one of them earns clicks, translating that one is a known-value bet.
-5. **A real interactive widget on each landing page.** The strongest version of
+6. **A real interactive widget on each landing page.** The strongest version of
    these pages is one that does the thing on the page rather than describing it
    and linking away. This is a build, not a copy change, and it is the single
    biggest quality lever left.
