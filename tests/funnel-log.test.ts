@@ -354,6 +354,26 @@ test("every bad thing that can happen to a request is still a 204", async () => 
   assert.equal((await post({ event: "page_view" })).status, 204);
 });
 
+test("a robot's event reaches neither the table nor Meta", async () => {
+  // The visit that made this necessary: one tap out of Instagram, and Meta's
+  // own fetcher followed the same URL four times behind it. The row is the
+  // cheap half — the relay below it reports a conversion to the Conversions
+  // API, and a conversion cannot be taken back once an ad set has learnt from
+  // it. See lib/crawler.ts.
+  const ua = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+  const body = { event: "view_content", anon_id: "crawler-1", path: "/try" };
+  assert.equal((await post(body, { "user-agent": ua })).status, 204, "still the same 204");
+  assert.equal(inserted.length, 0);
+
+  // And the same body from the audience the advert actually buys is kept. The
+  // pair is the point: a filter that dropped this one would cost a conversion.
+  const phone =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 329.0.0.41.93";
+  await post({ ...body, anon_id: "person-1" }, { "user-agent": phone });
+  assert.equal(inserted.length, 1);
+  assert.equal(inserted[0].anon_id, "person-1");
+});
+
 test("a body far over the cap is dropped before it is parsed", async () => {
   const huge = JSON.stringify({ event: "page_view", utm_campaign: "x".repeat(20_000) });
   assert.equal((await post(huge)).status, 204);

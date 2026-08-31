@@ -4,6 +4,7 @@ import { FUNNEL_EVENTS, redactPath, type FunnelEvent } from "@/lib/funnel";
 import { capiConfigured, metaEventName, relayToMeta } from "@/lib/capi";
 import { clientIp } from "@/lib/anon-quota";
 import { isUuid } from "@/lib/uuid";
+import { isCrawler } from "@/lib/crawler";
 
 /**
  * The funnel log's ingest, and the browser's only way into `funnel_events`.
@@ -31,6 +32,13 @@ import { isUuid } from "@/lib/uuid";
  * the worst a stranger can do with it is put wrong numbers in our own readout.
  * The caps below are sized against that: they exist to stop a loop filling the
  * table, not to stop a determined liar, because the prize for lying is a graph.
+ *
+ * **The one thing it does refuse is a robot**, and that is not a hole in the
+ * paragraph above but the same reasoning applied to the other direction. A
+ * student's event is worth recording even when something about it is wrong; a
+ * crawler's is worth less than nothing, because `relayEvent` would report it to
+ * Meta and an ad set would learn from it. lib/crawler.ts has the visit that
+ * made the case.
  */
 
 /**
@@ -175,6 +183,13 @@ export function rowFrom(body: unknown): Record<string, unknown> | null {
 const NOTED = () => new NextResponse(null, { status: 204 });
 
 export async function POST(request: Request) {
+  // Before the body is even read. A robot's event is not a small inaccuracy to
+  // be cleaned up later: `relayEvent` below would report it to Meta, and a
+  // conversion sent to the Conversions API cannot be taken back. See the
+  // header of lib/crawler.ts for the visit that produced four phantom
+  // `view_content` rows against one real one.
+  if (isCrawler(request.headers.get("user-agent"))) return NOTED();
+
   let raw: string;
   try {
     raw = await request.text();

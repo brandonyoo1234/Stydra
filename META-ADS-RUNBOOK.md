@@ -271,6 +271,23 @@ delete from funnel_events where created_at < now() - interval '180 days';
 
 ## 6. Readout and go/no-go
 
+**Rows before 2026-08-31 are not comparable to rows after it.** Until that day
+nothing filtered robots out of `/api/events`, and Meta's link fetcher runs
+JavaScript, so it reached the beacon exactly like a student. The measurement
+that showed it: one tap out of Instagram produced two real `/try` events and
+eight more across four invented `anon_id`s in 2.7 seconds, every one of them
+carrying the advert's `fbclid`. That is a five-to-one inflation of
+`view_content`, all of it in the denominator of the first query below, and all
+of it attributed. `lib/crawler.ts` now refuses them at the top of the route —
+before the row and, more to the point, before the Conversions API relay.
+
+So any baseline taken from older rows reads roughly five times pessimistic on
+landing → demo, and the honest thing to do with a pre-launch snapshot is take it
+fresh rather than reach back through the change. Two other subtractions belong
+in the same note: rows 66–70 are synthetic, from the CAPI verification (one
+`lead`, four `initiate_checkout`), and rows 71–81 are the 2026-08-31 phone
+run-through.
+
 Four rate queries. Each groups by campaign and by the webview flag, because a
 funnel that converts in Safari and dies inside Instagram's browser is a
 different problem from one that is badly targeted, and the aggregate hides it.
