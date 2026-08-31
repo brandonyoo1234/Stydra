@@ -111,6 +111,7 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "leaderboard.levelPacks.other": "es fr", // "{level} · {count} packs"
   "nav.quiz": "de fr pt", // "Quiz"
   "nav.tutor": "de es pt", // "Tutor"
+  "nav.upgrade": "de", // "Upgrade" — das Upgrade; "Hochstufen" is nobody's button
   "notes.flashcards": "pt", // "🃏 Flashcards ({count})"
   "pack.flashcards": "pt", // "Flashcards"
   "pack.quiz": "de fr pt", // "Quiz"

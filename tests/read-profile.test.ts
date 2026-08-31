@@ -498,6 +498,7 @@ const TAKES_THE_ERROR = [
   "app/settings/page.tsx",
   "app/signed-in-home.tsx",
   "app/solve/page.tsx",
+  "app/upgrade/page.tsx",
   "lib/pack-members.ts",
 ];
 

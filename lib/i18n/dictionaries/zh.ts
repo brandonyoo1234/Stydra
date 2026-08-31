@@ -56,6 +56,7 @@ const zh: Dictionary = {
   nav: {
     quiz: "测验",
     tutor: "导师",
+    upgrade: "升级",
     sections: "版块",
     home: "主页",
     upload: "创建",
@@ -906,6 +907,11 @@ const zh: Dictionary = {
     upgradePro: "升级到 Pro——$7.99/月",
     upgradeMax: "升级到 Max——$24.99/月",
     backToHome: "返回主页",
+  },
+  upgrade: {
+    title: "解锁完整学习系统",
+    subtitle: "一键升级，一键取消——你创建的一切都会保留。",
+    currentPlan: "当前方案",
   },
   friends: {
     leaderboard: "🏆 排行榜",

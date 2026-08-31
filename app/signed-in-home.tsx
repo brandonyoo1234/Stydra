@@ -147,7 +147,9 @@ export default function SignedInHome({
     if (process.env.NODE_ENV === "development" &&
         typeof window !== "undefined" && new URLSearchParams(window.location.search).has("mockhome")) {
       /* eslint-disable react-hooks/set-state-in-effect -- dev-only preview seed, stripped from prod builds */
-      setUsername("Brandon"); setPlan("pro");
+      // ?mockhome=free previews the upgrade surfaces; any other value is pro.
+      setUsername("Brandon");
+      setPlan(new URLSearchParams(window.location.search).get("mockhome") === "free" ? "free" : "pro");
       setStreak(12); setDueCount(16); setReviewedToday(4); setPacksCount(8); setTotalCards(214);
       setNewestPack({ id: 1, title: "Organic Chemistry — Ch. 4 Substitution", cards: 25 });
       const ds = new Set<string>();
@@ -354,6 +356,17 @@ export default function SignedInHome({
           <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
         </div>
         <div className="flex items-center gap-3">
+          {/* The one always-visible road to the pricing page. Strictly
+              `=== "free"`: plan is null until the profile read answers, and a
+              button drawn on a guess would flash at every subscriber. Desktop
+              only — on a phone this bar has no room left, and the bottom nav's
+              crown tab is the mobile answer. */}
+          {plan === "free" && (
+            <Link href="/upgrade" className="hidden sm:inline-flex btn-glow rounded-full px-4 py-2 text-sm transition"
+              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              {t("nav.upgrade")}
+            </Link>
+          )}
           {/* `isPlan`, not `plan`: the ternary below ends in "Max", so a tier
               this build hasn't heard of wore the Max badge. A badge naming the
               wrong plan is worse than no badge — /settings and /profile draw
@@ -389,6 +402,23 @@ export default function SignedInHome({
             {greeting}{username ? `, ${username}` : ""}
           </h1>
         </div>
+
+        {/* The phone counterpart of the nav's Upgrade button: the plan banner
+            proper sits below the whole toolkit, which on a phone is a lot of
+            thumb before the first mention of paying. Same strict `=== "free"`
+            gate, same keys as the banner so there is one sentence to keep true. */}
+        {plan === "free" && (
+          <Link href="/upgrade"
+            className="sm:hidden mb-6 rounded-2xl p-4 flex items-center gap-3"
+            style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
+            <Icon name="crown" aria-hidden size={20} color="var(--primary)" className="shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold" style={{ color: S.text }}>{t("home.planBannerTitle")}</span>
+              <span className="block text-xs mt-0.5" style={{ color: S.muted }}>{t("home.planBannerSub")}</span>
+            </span>
+            <span aria-hidden className="text-lg" style={{ color: S.primary }}>→</span>
+          </Link>
+        )}
 
         {/* A pack from the /try demo that never made it into the account */}
         <PendingPackBanner accountCreated={accountCreated} />

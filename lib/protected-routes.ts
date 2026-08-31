@@ -32,7 +32,7 @@
 export const PROTECTED_ROUTES = [
   "/dashboard", "/deepdive", "/friends", "/knowledge", "/leaderboard",
   "/notes", "/onboarding", "/pack", "/podcast", "/profile", "/quiz",
-  "/review", "/settings", "/solve", "/upload", "/voice-tutor", "/weak-spots",
+  "/review", "/settings", "/solve", "/upgrade", "/upload", "/voice-tutor", "/weak-spots",
 ];
 
 /** Whether opening `pathname` without a session ends at /auth. */

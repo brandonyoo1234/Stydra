@@ -51,6 +51,7 @@ export default function robots(): MetadataRoute.Robots {
         "/podcast",
         "/voice-tutor",
         "/weak-spots",
+        "/upgrade",
         "/feedback",
         "/onboarding",
         "/claim",

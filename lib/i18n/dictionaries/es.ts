@@ -62,6 +62,7 @@ const es: Dictionary = {
   nav: {
     quiz: "Test",
     tutor: "Tutor",
+    upgrade: "Mejorar",
     sections: "Secciones",
     home: "Inicio",
     upload: "Crear",
@@ -926,6 +927,11 @@ const es: Dictionary = {
     upgradePro: "Mejorar a Pro — 7,99 $/mes",
     upgradeMax: "Mejorar a Max — 24,99 $/mes",
     backToHome: "Volver al inicio",
+  },
+  upgrade: {
+    title: "Desbloquea todo el sistema de estudio",
+    subtitle: "Un clic para mejorar, un clic para cancelar — todo lo que has creado se queda.",
+    currentPlan: "Tu plan actual",
   },
   friends: {
     leaderboard: "🏆 Clasificación",

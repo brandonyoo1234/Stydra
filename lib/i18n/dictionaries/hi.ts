@@ -59,6 +59,7 @@ const hi: Dictionary = {
   nav: {
     quiz: "क्विज़",
     tutor: "ट्यूटर",
+    upgrade: "अपग्रेड",
     sections: "अनुभाग",
     home: "होम",
     upload: "बनाएँ",
@@ -923,6 +924,11 @@ const hi: Dictionary = {
     upgradePro: "Pro में अपग्रेड करें — $7.99/माह",
     upgradeMax: "Max में अपग्रेड करें — $24.99/माह",
     backToHome: "होम पर वापस",
+  },
+  upgrade: {
+    title: "पूरा स्टडी सिस्टम अनलॉक करें",
+    subtitle: "एक क्लिक में अपग्रेड, एक क्लिक में कैंसिल — आपका बनाया सब कुछ सुरक्षित रहता है।",
+    currentPlan: "आपका मौजूदा प्लान",
   },
   friends: {
     leaderboard: "🏆 लीडरबोर्ड",

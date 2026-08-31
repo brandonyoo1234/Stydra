@@ -109,6 +109,7 @@ const en = {
     language: "Language",
     quiz: "Quiz",
     tutor: "Tutor",
+    upgrade: "Upgrade",
     sections: "Sections",
   },
   // The AI tutor chat — desktop sidebar and mobile bottom sheet share this copy.
@@ -1104,6 +1105,14 @@ const en = {
     upgradePro: "Upgrade to Pro — $7.99/mo",
     upgradeMax: "Upgrade to Max — $24.99/mo",
     backToHome: "Back to home",
+  },
+  // The /upgrade page — the in-app pricing screen. The plan cards themselves
+  // reuse landing.pricing.*, so the two tables cannot drift apart; these are
+  // only the strings the signed-in framing needs.
+  upgrade: {
+    title: "Unlock the full study system",
+    subtitle: "One click to upgrade, one click to cancel — everything you've built stays.",
+    currentPlan: "Your current plan",
   },
   friends: {
     leaderboard: "🏆 Leaderboard",

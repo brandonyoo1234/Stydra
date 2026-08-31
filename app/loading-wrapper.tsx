@@ -988,6 +988,16 @@ const NAV_ITEMS: { href: string; icon: IconName; labelKey: string }[] = [
 const TUTOR_ITEM: { href: string; icon: IconName; labelKey: string } =
   { href: "/voice-tutor", icon: "mic", labelKey: "nav.tutor" };
 
+/**
+ * What the free plan gets in that slot instead. The tutor tab is a paid
+ * feature's front door, so on free the same position sells the upgrade — the
+ * bottom bar is the one piece of chrome on every screen of a phone session,
+ * and before this the only paths to checkout were the tail of the home page
+ * and the walls a refusal raises.
+ */
+const UPGRADE_ITEM: { href: string; icon: IconName; labelKey: string } =
+  { href: "/upgrade", icon: "crown", labelKey: "nav.upgrade" };
+
 function BottomNav({
   loggedIn, plan,
 }: { loggedIn: boolean; plan: string }) {
@@ -998,11 +1008,14 @@ function BottomNav({
   // question to decide whether to reserve the room this bar needs.
   if (!showsBottomNav(loggedIn, pathname)) return null;
 
-  const showTutor = plan !== "free";
-  const items = showTutor ? [...NAV_ITEMS, TUTOR_ITEM] : NAV_ITEMS;
+  // `plan` defaults to "free" while the profile read is in flight, so the
+  // fifth tab can flicker from crown to mic on a paid account's first paint —
+  // the same accepted tradeoff as the rest of the chrome.
+  const items = [...NAV_ITEMS, plan !== "free" ? TUTOR_ITEM : UPGRADE_ITEM];
 
-  // One column per tab plus one for the theme picker, which rides in the bar as
-  // a sixth cell rather than a link. Five columns on free, six with the tutor.
+  // One column per tab plus one for the theme picker, which rides in the bar
+  // as a sixth cell rather than a link. Six columns on every plan now that
+  // free has the upgrade tab where paid has the tutor.
   const cols = items.length + 1;
 
   return (
@@ -1048,7 +1061,7 @@ function BottomNav({
                   tab, so the mark carries the state too and not just the
                   label under it. */}
               <Icon name={item.icon} size={22} weight={active ? 2 : 1.75} />
-              {/* Kept inside its own cell. The tutor tab makes this a six-column
+              {/* Kept inside its own cell. The fifth tab makes this a six-column
                   grid, and six columns of a 375px phone is 62.5px each — which
                   the longest label in all nine locales clears, but only just
                   ("Wiederholen", 57.2px). On a 320px screen it doesn't, and an

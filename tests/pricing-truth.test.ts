@@ -245,6 +245,9 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   { file: "app/settings/page.tsx", withholds: null },
   { file: "app/profile/page.tsx", withholds: null },
   { file: "components/UpgradeNudge.tsx", withholds: null },
+  // The in-app pricing page. Nothing is behind it — it is where the buttons
+  // are; the plan read only picks which card wears the "current plan" pill.
+  { file: "app/upgrade/page.tsx", withholds: null },
   // One line under the packs meter on the last free pack of the month, and
   // only where a deployment has configured upgrade timing at all.
   { file: "components/LastFreePack.tsx", withholds: null },

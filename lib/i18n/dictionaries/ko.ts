@@ -71,6 +71,7 @@ const ko: Dictionary = {
     language: "언어",
     quiz: "퀴즈",
     tutor: "튜터",
+    upgrade: "업그레이드",
     sections: "섹션",
   },
   // The AI tutor chat — desktop sidebar and mobile bottom sheet share this copy.
@@ -1026,6 +1027,11 @@ const ko: Dictionary = {
     upgradePro: "Pro로 업그레이드 — 월 $7.99",
     upgradeMax: "Max로 업그레이드 — 월 $24.99",
     backToHome: "홈으로 돌아가기",
+  },
+  upgrade: {
+    title: "전체 학습 시스템 잠금 해제",
+    subtitle: "클릭 한 번으로 업그레이드, 클릭 한 번으로 해지 — 만든 것은 모두 그대로 유지됩니다.",
+    currentPlan: "현재 플랜",
   },
   friends: {
     leaderboard: "🏆 리더보드",

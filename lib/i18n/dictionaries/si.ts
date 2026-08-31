@@ -62,6 +62,7 @@ const si: Dictionary = {
   nav: {
     quiz: "ප්‍රශ්නාවලිය",
     tutor: "උපදේශක",
+    upgrade: "උසස් කරන්න",
     sections: "කොටස්",
     home: "මුල් පිටුව",
     upload: "සාදන්න",
@@ -935,6 +936,11 @@ const si: Dictionary = {
     upgradePro: "Pro වෙත උසස් කරන්න — $7.99/මසකට",
     upgradeMax: "Max වෙත උසස් කරන්න — $24.99/මසකට",
     backToHome: "මුල් පිටුවට ආපසු",
+  },
+  upgrade: {
+    title: "සම්පූර්ණ අධ්‍යයන පද්ධතිය අගුළු හරින්න",
+    subtitle: "එක ක්ලික් එකකින් උසස් කරන්න, එක ක්ලික් එකකින් අවලංගු කරන්න — ඔබ සෑදූ සියල්ල එලෙසම පවතී.",
+    currentPlan: "ඔබගේ වත්මන් සැලැස්ම",
   },
   friends: {
     leaderboard: "🏆 ප්‍රමුඛ ලැයිස්තුව",

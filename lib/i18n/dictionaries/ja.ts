@@ -56,6 +56,7 @@ const ja: Dictionary = {
   nav: {
     quiz: "クイズ",
     tutor: "チューター",
+    upgrade: "アップグレード",
     sections: "セクション",
     home: "ホーム",
     upload: "作成",
@@ -907,6 +908,11 @@ const ja: Dictionary = {
     upgradePro: "Pro にアップグレード——$7.99/月",
     upgradeMax: "Max にアップグレード——$24.99/月",
     backToHome: "ホームに戻る",
+  },
+  upgrade: {
+    title: "学習システムをフル解放",
+    subtitle: "ワンクリックでアップグレード、ワンクリックで解約——作った教材はそのまま残ります。",
+    currentPlan: "現在のプラン",
   },
   friends: {
     leaderboard: "🏆 ランキング",
