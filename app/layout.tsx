@@ -135,6 +135,19 @@ export const metadata: Metadata = {
   // proves control of the domain to a crawler that can read the page, so it is
   // not a secret and does not belong in the environment.
   verification: {
+    // Google Search Console's ownership token for the https://stydra.xyz
+    // URL-prefix property. Until this verified, the site had no property at
+    // all: no sitemap could be submitted, no indexing could be requested, and
+    // the nine locale homepages and the search landing pages were waiting on a
+    // crawler that had never been told they existed.
+    //
+    // The meta tag rather than the offered `googlebf03fe5389296e43.html` file
+    // for the same reason the Facebook token below is a tag: the file is a
+    // second copy of a fact this object already states, dropped in `public/`
+    // where nothing connects it to the property it proves. Google keeps
+    // checking after verification, so removing this un-verifies the property
+    // — it is load-bearing, not a one-time step.
+    google: "rBd4f9OJRhp8TVlDweTbL_4Wj4O_sf1Fad7wYJb7nBw",
     other: { "facebook-domain-verification": "mnbl5ig8g654zx2b68xvwhh834wa36" },
   },
   // Icons are managed manually in <head> so the theme script can swap them safely
