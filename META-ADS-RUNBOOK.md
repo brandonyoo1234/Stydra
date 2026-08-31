@@ -285,8 +285,11 @@ So any baseline taken from older rows reads roughly five times pessimistic on
 landing → demo, and the honest thing to do with a pre-launch snapshot is take it
 fresh rather than reach back through the change. Two other subtractions belong
 in the same note: rows 66–70 are synthetic, from the CAPI verification (one
-`lead`, four `initiate_checkout`), and rows 71–81 are the 2026-08-31 phone
-run-through.
+`lead`, four `initiate_checkout`), rows 71–81 are the 2026-08-31 phone
+run-through, and row 83 (`anon_id` `probe-human-0831`) is the control half of
+the probe that proved the filter live in production — the same body sent a
+second earlier under `facebookexternalhit` wrote nothing, which is the whole
+demonstration. Row 82 is a real visit.
 
 Four rate queries. Each groups by campaign and by the webview flag, because a
 funnel that converts in Safari and dies inside Instagram's browser is a
