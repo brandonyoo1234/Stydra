@@ -29,6 +29,8 @@
  * first place.
  */
 
+import { LOCALES, localeHomePath, type Locale } from "./i18n/config";
+
 /**
  * Where this app lives, written down once.
  *
@@ -76,9 +78,29 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/free-flashcard-maker", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
   { path: "/pdf-to-flashcards", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
   { path: "/youtube-to-notes", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/powerpoint-to-flashcards", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/handwritten-notes-to-flashcards", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.8 },
   { path: "/vs/turbolearn", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.7 },
   { path: "/privacy", updated: "2026-08-25", changeFrequency: "yearly", priority: 0.2 },
   { path: "/terms", updated: "2026-07-28", changeFrequency: "yearly", priority: 0.2 },
+  /**
+   * The translated landing pages.
+   *
+   * Built from `LOCALES` rather than typed out, so a language added to the app
+   * is a language in the sitemap. The alternative is nine lines that have to be
+   * remembered, and the failure when they aren't is silent: the page renders,
+   * the route works, and nothing ever asks Google to look at it.
+   *
+   * `weekly` and 0.8 — the same words as the homepage, so the same freshness,
+   * one step below it because the homepage is the one that should win for a
+   * branded search in any language.
+   */
+  ...LOCALES.filter((l) => l !== "en").map((l) => ({
+    path: localeHomePath(l),
+    updated: "2026-08-31",
+    changeFrequency: "weekly" as const,
+    priority: 0.8,
+  })),
 ];
 
 /**
@@ -91,6 +113,56 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
 export function canonicalUrl(path: string): string {
   const trimmed = path.replace(/\/+$/, "");
   return trimmed ? `${SITE_ORIGIN}${trimmed}` : SITE_ORIGIN;
+}
+
+/**
+ * The hreflang cluster: every language this pitch exists in, and where.
+ *
+ * Ten pages that say the same thing in ten languages are, to a crawler with no
+ * further information, ten pages competing for the same query — and the one it
+ * picks is the one it saw first, for everybody. `alternates.languages` is what
+ * turns that into one page with ten renderings: it tells Google these are the
+ * same content, and which reader each is for.
+ *
+ * **The map has to be reciprocal or it is ignored.** Google drops an hreflang
+ * annotation that the page it points at does not return: `/es` claiming `/fr`
+ * as its French alternate counts for nothing unless `/fr` claims `/es` back.
+ * That is a ten-by-ten grid of claims, and hand-writing it is how nine of the
+ * hundred go missing. So every page in the cluster — including `/` — gets this
+ * same map, whole, and reciprocity is a property of there being one function
+ * rather than something a test has to go and check. (There is a test anyway;
+ * see tests/locale-pages.test.ts.)
+ *
+ * **Bare language codes, not the BCP-47 tags.** `bcp47()` gives `es-ES`,
+ * which is right for Intl — it picks the date format — and wrong here, where it
+ * means *Spanish as read in Spain* and quietly excludes every Spanish speaker
+ * in Latin America, who outnumber them nine to one. hreflang is a targeting
+ * statement; the broad form is the one that matches the audience. Same story
+ * for `pt`, which must not be narrowed to `pt-BR` when it would rather also be
+ * read in Portugal.
+ *
+ * **`x-default` points at the English page**, which is what it is for: the
+ * fallback shown to a reader whose language is none of the ten.
+ *
+ * Absolute URLs, unlike the canonical beside them. Next resolves a relative
+ * alternate against `metadataBase` with `new URL(path, base)`, which renders
+ * `"/"` as `https://stydra.xyz/` — the trailing slash `canonicalUrl` exists to
+ * keep out, reappearing in the annotation that has to match the other pages'
+ * canonicals exactly.
+ */
+export function hreflangAlternates(): Record<string, string> {
+  return {
+    ...Object.fromEntries(LOCALES.map((l) => [l, canonicalUrl(localeHomePath(l))])),
+    "x-default": canonicalUrl("/"),
+  };
+}
+
+/** The `alternates` block for one page of the translated-landing cluster. */
+export function localeAlternates(locale: Locale): {
+  canonical: string;
+  languages: Record<string, string>;
+} {
+  return { canonical: localeHomePath(locale), languages: hreflangAlternates() };
 }
 
 /** The name every preview card signs itself with. Written down once. */
@@ -188,6 +260,8 @@ const GENERATED_CARDS: readonly string[] = [
   "/free-flashcard-maker",
   "/pdf-to-flashcards",
   "/youtube-to-notes",
+  "/powerpoint-to-flashcards",
+  "/handwritten-notes-to-flashcards",
   "/vs/turbolearn",
 ];
 

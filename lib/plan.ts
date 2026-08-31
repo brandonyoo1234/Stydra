@@ -394,6 +394,43 @@ export function stateTrial(trials: Record<string, number>, plan: string): string
 }
 
 /**
+ * The trial badge on a pricing card: what fills the sentence, or nothing.
+ *
+ * The pricing table said "7-day free trial" as twenty translated literals, one
+ * pair per locale, with the number baked into each. So `TRIAL_DAYS.pro` could
+ * be moved to three and the table would go on promising seven, in ten
+ * languages, on the same screen as a button labelled "Start free trial" and a
+ * link to Terms that — being derived from this constant by `stateBilling` —
+ * said three. Two claims about one number, a scroll apart, with nothing
+ * holding them together.
+ *
+ * The number could not be sliced out of those sentences and glued back on: the
+ * ten put it in different places ("7-day free trial", "දින 7 නොමිලේ
+ * අත්හදාබැලීම", "7日間の無料トライアル") and half of them inflect the word after
+ * it. So it is a hole in the sentence instead, filled through `t`, and the
+ * sentence is a counted one — `{ one, other }` — because a table that changes
+ * 7 to 1 in the checkout would otherwise print "1 Tage" and "1 días".
+ *
+ * Returns the vars object rather than a number so a caller cannot forget the
+ * absent case: a plan sold with no trial has no badge at all, which is the
+ * same "" that `stateTrial` answers with, and `null` here is a value a screen
+ * has to decide about rather than a zero it can print.
+ *
+ * What this cannot reach is the third statement of the same number: the trial
+ * length configured on the Lemon Squeezy variant, which is what actually
+ * happens to the card. It is not in this repo. The constant below is now what
+ * every screen in the app states; it still has to be set to match the checkout
+ * by hand.
+ */
+export function trialBadge(
+  trials: Record<string, number>,
+  plan: string,
+): { count: number } | null {
+  const days = trialDays(trials, plan);
+  return days > 0 ? { count: days } : null;
+}
+
+/**
  * When the first charge lands, derived from the trials above.
  *
  * Grouped by length rather than listed per plan, so two tiers sold the same

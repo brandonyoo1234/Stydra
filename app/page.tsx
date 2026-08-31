@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import LandingPage from "./landing-page";
 import en from "@/lib/i18n/dictionaries/en";
 import { LANDING_FAQ } from "@/lib/faq";
-import { canonicalUrl, shareMeta } from "@/lib/public-pages";
+import { canonicalUrl, hreflangAlternates, shareMeta } from "@/lib/public-pages";
 
 /**
  * No `title` or `description`: the homepage's are the root layout's defaults,
@@ -11,15 +11,26 @@ import { canonicalUrl, shareMeta } from "@/lib/public-pages";
  * like any other, and `og:url` belonging to it is exactly why it may not sit in
  * the layout above.
  */
+const share = shareMeta({
+  path: "/",
+  title: "Stydra — Stop re-reading. Start remembering.",
+  description:
+    "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your material, and audio recaps.",
+  tweet:
+    "Turn your notes into flashcards, quizzes and study guides in seconds — and actually remember them on exam day.",
+});
+
 export const metadata: Metadata = {
-  ...shareMeta({
-    path: "/",
-    title: "Stydra — Stop re-reading. Start remembering.",
-    description:
-      "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your material, and audio recaps.",
-    tweet:
-      "Turn your notes into flashcards, quizzes and study guides in seconds — and actually remember them on exam day.",
-  }),
+  ...share,
+  /**
+   * The English page is a member of the translated cluster, not its parent, so
+   * it carries the same `languages` map the other nine do. hreflang is only
+   * honoured when it is reciprocal: `/es` naming `/` as its English alternate
+   * is ignored unless `/` names `/es` back. Missing it here would therefore
+   * void every annotation on all nine — the one page whose omission costs the
+   * whole set.
+   */
+  alternates: { ...share.alternates, languages: hreflangAlternates() },
 };
 
 /**

@@ -186,23 +186,42 @@ export function detectLocale(navLang: string | null | undefined): Locale {
 export const STORAGE_KEY = "stydra-lang";
 
 /**
- * Routes whose words are English whatever language the reader picked.
+ * Routes whose language their URL decides, rather than their reader.
  *
- * The search landing pages and `/vs/turbolearn` are English on purpose — they
- * exist to catch English search strings, and translating them would be one
- * more page of upkeep per locale — a bill that grows every time a language is
- * added — for no extra traffic (see components/UseCasePage.tsx). The
- * legal pages are English because a translated policy is a second policy. And
- * `/offline` is English because it renders when there is no network to fetch a
- * dictionary chunk over. None of the seven page modules calls `t()` once, their
- * own nav included.
+ * This was `ENGLISH_ONLY_PATHS`, a list, because for a long time every path on
+ * it had the same answer. It is a map now because the answer stopped being the
+ * same one — see the locale entries at the bottom, and `localeHomePath` below.
  *
- * They still need naming here, because `lang` is not a preference. It is a
- * claim about the words on the page, and a screen reader acts on it: `lang="es"`
- * over English prose makes VoiceOver read it aloud through a Spanish voice,
- * phoneme by phoneme. That was the live behaviour on all seven — not only for
- * a reader who had chosen a language, but on a first visit, off
- * `navigator.language` alone, which is the visit these pages exist for.
+ * Two kinds of page are on it, for two different reasons.
+ *
+ * **Fixed to English.** The search landing pages and `/vs/turbolearn` are
+ * English on purpose — they exist to catch English search strings, and
+ * translating them would be one more page of upkeep per locale, a bill that
+ * grows every time a language is added, for no extra traffic (see
+ * components/UseCasePage.tsx). The legal pages are English because a translated
+ * policy is a second policy. And `/offline` is English because it renders when
+ * there is no network to fetch a dictionary chunk over.
+ *
+ * **Fixed to their own language.** `/es`, `/fr` and the rest are the translated
+ * landing pages, and they are the reason this stopped being a list. `/es` is
+ * Spanish for everybody who opens it, including a reader whose app is set to
+ * German — that is what makes it a page Google can index as Spanish rather than
+ * one more rendering of the homepage.
+ *
+ * Neither kind calls `t()`: the first has no translations and the second has
+ * exactly one, chosen by the URL. That shared property is what the derivation
+ * in tests/lang-link.test.ts keys on, and it is why both kinds belong on one
+ * map rather than in two constants that would drift.
+ *
+ * They need naming here because `lang` is not a preference. It is a claim about
+ * the words on the page, and a screen reader acts on it: `lang="es"` over
+ * English prose makes VoiceOver read it aloud through a Spanish voice, phoneme
+ * by phoneme. That was the live behaviour on all seven English-only pages — not
+ * only for a reader who had chosen a language, but on a first visit, off
+ * `navigator.language` alone, which is the visit those pages exist for. The
+ * translated pages are the same bug pointed the other way, and would be the
+ * worse half of it: Spanish prose announced in an English voice is what a
+ * Spanish reader would get on the page built for them.
  *
  * What surrounds the page is a separate question and gets a separate answer.
  * The app chrome — the skip link, the install banner, the signed-in nav — is
@@ -213,25 +232,49 @@ export const STORAGE_KEY = "stydra-lang";
  * font stack, and every stack in globals.css starts with the Latin face, so
  * English text is drawn identically under every one of them.
  */
-export const ENGLISH_ONLY_PATHS: readonly string[] = [
-  "/free-flashcard-maker",
-  "/pdf-to-flashcards",
-  "/youtube-to-notes",
-  "/vs/turbolearn",
-  "/privacy",
-  "/terms",
-  "/offline",
-];
+export const FIXED_LANGUAGE_PATHS: Readonly<Record<string, Locale>> = {
+  "/free-flashcard-maker": DEFAULT_LOCALE,
+  "/pdf-to-flashcards": DEFAULT_LOCALE,
+  "/youtube-to-notes": DEFAULT_LOCALE,
+  "/powerpoint-to-flashcards": DEFAULT_LOCALE,
+  "/handwritten-notes-to-flashcards": DEFAULT_LOCALE,
+  "/vs/turbolearn": DEFAULT_LOCALE,
+  "/privacy": DEFAULT_LOCALE,
+  "/terms": DEFAULT_LOCALE,
+  "/offline": DEFAULT_LOCALE,
+  // Each translated landing page states the language it is written in. Built
+  // from the same list the pages are generated from, so a locale cannot get a
+  // page without getting the `lang` that page has to carry.
+  ...Object.fromEntries(
+    LOCALES.filter((l) => l !== DEFAULT_LOCALE).map((l) => [`/${l}`, l] as const),
+  ),
+};
+
+/** Every path whose language its URL decides, for the guards that check them. */
+export const FIXED_LANGUAGE_ROUTES: readonly string[] = Object.keys(FIXED_LANGUAGE_PATHS);
+
+/**
+ * The home of the translated landing page for `locale`.
+ *
+ * `/es`, `/fr`, … and `/` for English, which has no prefix: the English page
+ * is the site root and giving it one would be a second URL for a page that
+ * already has one — the duplicate-canonical failure lib/public-pages.ts is
+ * three docblocks about.
+ */
+export function localeHomePath(locale: Locale): string {
+  return locale === DEFAULT_LOCALE ? "/" : `/${locale}`;
+}
 
 /**
  * The language of the words on `path`, for a reader who chose `locale`.
  *
  * Exact paths rather than prefixes, deliberately: a page added later at
  * `/terms-of-service` or `/privacy/eu` would be silently declared English by a
- * prefix match, and a wrong `lang` is precisely the failure being fixed. A
- * trailing slash is tolerated because a link can carry one.
+ * prefix match, and a wrong `lang` is precisely the failure being fixed. The
+ * same reasoning now covers `/estimates` not being Spanish. A trailing slash is
+ * tolerated because a link can carry one.
  */
 export function pageLanguage(path: string, locale: Locale): Locale {
   const trimmed = path.length > 1 ? path.replace(/\/+$/, "") : path;
-  return ENGLISH_ONLY_PATHS.includes(trimmed) ? DEFAULT_LOCALE : locale;
+  return FIXED_LANGUAGE_PATHS[trimmed] ?? locale;
 }

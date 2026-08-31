@@ -29,12 +29,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { routesOnDisk } from "./source-scan";
+import { routesOnDisk, sources } from "./source-scan";
 import { safeInternalPath, signInHref } from "../lib/safe-path";
 import { uploadModeFrom } from "../lib/upload-mode";
 import { PUBLIC_PAGES } from "../lib/public-pages";
 import { PROTECTED_ROUTES, needsSession } from "../lib/protected-routes";
 import { withoutComments } from "./strip-comments";
+import { DEFAULT_LOCALE, LOCALES, localeHomePath } from "../lib/i18n/config";
 
 const ROOT = join(import.meta.dirname, "..");
 const WRAPPER = "app/loading-wrapper.tsx";
@@ -144,11 +145,19 @@ test("every page we submit to Google opens immediately", () => {
   }
 });
 
-test("the three search landing pages are in the sitemap they are checked against", () => {
-  // The test above is only worth anything if these are in it.
-  const paths = PUBLIC_PAGES.map((p) => p.path);
-  for (const p of ["/free-flashcard-maker", "/pdf-to-flashcards", "/youtube-to-notes"]) {
-    assert.ok(paths.includes(p), `${p} is not submitted for crawling`);
+test("every search landing page is in the sitemap it is checked against", () => {
+  // The test above is only worth anything if these are in it, and this used to
+  // name the three of them. Derived from disk instead, because the list grows:
+  // a page whose whole reason to exist is being found by a stranger, left out
+  // of the sitemap, is the one omission with no symptom — it renders, it works,
+  // and nobody is ever sent to it.
+  const paths = new Set(PUBLIC_PAGES.map((p) => p.path));
+  const landing = sources()
+    .filter(([rel, code]) => /^app\/[^/]+\/page\.tsx$/.test(rel) && code.includes("@/components/UseCasePage"))
+    .map(([rel]) => `/${rel.slice("app/".length, -"/page.tsx".length)}`);
+  assert.ok(landing.length >= 3, `only found ${landing.length} search landing pages — the scan is wrong`);
+  for (const p of landing) {
+    assert.ok(paths.has(p), `${p} is not submitted for crawling`);
   }
 });
 
@@ -205,9 +214,16 @@ test("every screen that isn't deliberately public is behind the gate", () => {
     "/free-flashcard-maker", // search intent
     "/pdf-to-flashcards",
     "/youtube-to-notes",
+    "/powerpoint-to-flashcards",
+    "/handwritten-notes-to-flashcards",
     "/vs/turbolearn", // the comparison page
     "/share/[share_id]", // a shared pack
     "/invite/[token]", // a friend's invite
+    // The translated landing pages. Built from LOCALES rather than typed out:
+    // this list is deliberately the inverse — gated by default — so a locale
+    // added without its line here would be a page the auth gate bounces every
+    // visitor off, and the page exists for visitors who have no account.
+    ...LOCALES.filter((l) => l !== DEFAULT_LOCALE).map(localeHomePath),
   ]);
   for (const route of routesOnDisk()) {
     if (PUBLIC.has(route)) {

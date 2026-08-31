@@ -27,6 +27,7 @@ import {
   headlineFontSize,
 } from "../lib/og-copy";
 import { PUBLIC_PAGES } from "../lib/public-pages";
+import { DEFAULT_LOCALE, LOCALES, localeHomePath } from "../lib/i18n/config";
 
 const cards = Object.entries(OG_CARDS);
 
@@ -44,7 +45,17 @@ test("every public page in the sitemap has a card", () => {
   // The two legal pages are exempt: they fall back to the site-wide card set in
   // app/layout.tsx, and nobody shares a privacy policy into a group chat.
   const LEGAL = ["/privacy", "/terms"];
-  const wantCards = PUBLIC_PAGES.map((p) => p.path).filter((p) => !LEGAL.includes(p));
+  // The translated landing pages are exempt for the reason stated at the top of
+  // this file: no font is loaded for these images, so the built-in face is all
+  // there is, and it has no glyphs for Devanagari, Han, Hangul or Sinhala. A
+  // card generated for `/hi` or `/ja` would be a row of tofu — strictly worse
+  // than the English site card they fall back to, which at least says what the
+  // product is. Shipping fonts for six scripts to draw ten variants of one
+  // image is not a trade worth making; a shared `/es` link unfurls with the
+  // English card and the Spanish `<title>` beside it.
+  const TRANSLATED = LOCALES.filter((l) => l !== DEFAULT_LOCALE).map(localeHomePath);
+  const exempt = new Set([...LEGAL, ...TRANSLATED]);
+  const wantCards = PUBLIC_PAGES.map((p) => p.path).filter((p) => !exempt.has(p));
   assert.ok(wantCards.length >= 6, `only ${wantCards.length} pages want a card`);
   for (const route of wantCards) {
     assert.ok(route in OG_CARDS, `${route} has no entry in OG_CARDS`);

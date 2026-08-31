@@ -1,0 +1,666 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { NavLogo } from "@/components/NavLogo";
+import { Icon } from "@/components/Icon";
+import { S } from "@/lib/theme-tokens";
+import { signupPath } from "@/lib/auth-intent";
+import { SITE_CARD, SITE_NAME, canonicalUrl, localeAlternates } from "@/lib/public-pages";
+import {
+  DEFAULT_LOCALE,
+  LANG_PARAM,
+  LOCALES,
+  LOCALE_NAMES,
+  bcp47,
+  getDictionary,
+  loadDictionary,
+  localeHomePath,
+  type Dictionary,
+  type Locale,
+} from "@/lib/i18n";
+
+/**
+ * The landing page, server-rendered, in one language.
+ *
+ * `app/landing-page.tsx` is already translated into all ten — 127 `t()` calls —
+ * and none of it is visible to a search engine. The locale is chosen in the
+ * browser, from `localStorage` and `navigator.language`, so what leaves the
+ * server is English every time and there is exactly one URL for a crawler to
+ * hold it under. Ten languages of copy, written and paid for, indexed as one
+ * English page.
+ *
+ * That is not a thing hreflang can fix on its own, because hreflang annotates
+ * URLs and there was only ever one. So this component is the other half: the
+ * same pitch, rendered on the server from a named dictionary, at an address
+ * that *is* that language — `/es`, `/fr`, `/ja`. Ten URLs, each one indexable
+ * as itself, cross-declared through `alternates.languages` (see
+ * `localeAlternates` in lib/public-pages.ts).
+ *
+ * **Why this is a separate component and not the landing page with a prop.**
+ * `app/landing-page.tsx` is a client component and has to be: it carries the
+ * scroll story, the animated preview reel, the signed-in dashboard swap and
+ * the auth check. None of that survives a crawl, all of it is heavy, and the
+ * reason it can be client-side is precisely that a visitor who has chosen a
+ * language is not the visitor this page is for. What is needed here is the
+ * opposite: no JavaScript in the critical path, every word in the HTML, one
+ * fixed language. Sharing a component between those two would mean the
+ * animated page constraining what the indexed page can say, which is how the
+ * indexed page ends up empty.
+ *
+ * **The two halves that must not drift** are the words and the numbers, and
+ * neither is written here: the copy is the same `landing.*` dictionary the
+ * client page renders, and the prices come through it from the same table
+ * `PRICE_USD` feeds. This file is layout.
+ *
+ * **Every outbound link carries `?lang=`.** A Spanish reader who lands on `/es`
+ * and clicks "Start free" arrives at an app that reads `navigator.language` —
+ * and in most of the countries these pages are for, the phone is set to
+ * English (the note on `LANG_PARAM` in lib/i18n/config.ts is about exactly
+ * this). Without the parameter the entire funnel after the click is in the
+ * wrong language, which wastes the whole page.
+ */
+
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 25%, transparent)";
+
+/** `href` with this page's language attached, so the click keeps it. */
+function inLang(href: string, locale: Locale): string {
+  if (locale === DEFAULT_LOCALE) return href;
+  const [path, hash = ""] = href.split("#");
+  const join = path.includes("?") ? "&" : "?";
+  return `${path}${join}${LANG_PARAM}=${locale}${hash ? `#${hash}` : ""}`;
+}
+
+/**
+ * A link out of this page, carrying the language with it.
+ *
+ * A component rather than `href={inLang("/try", locale)}` at each of the six
+ * call sites, for two reasons. The first is that forgetting one is silent and
+ * expensive: a Spanish reader who clicks the CTA that lost its parameter lands
+ * in an English app, and the entire page they just read was spent getting them
+ * to that click. Wrapping it means the plain thing to write is the right one.
+ *
+ * The second is that the destination stays a readable literal — `href="/try"`
+ * — rather than disappearing into a call. tests/demo-reachable.test.ts checks
+ * that every public landing page offers the no-signup demo by reading the
+ * markup for that literal, and a page that builds its hrefs out of function
+ * calls is a page that rule silently stops covering. It is a rule worth being
+ * covered by: `/try` is the only door here that doesn't ask for an email.
+ */
+function LangLink({
+  href,
+  locale,
+  className,
+  style,
+  children,
+}: {
+  href: string;
+  locale: Locale;
+  className?: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link href={inLang(href, locale)} className={className} style={style}>
+      {children}
+    </Link>
+  );
+}
+
+/** A section heading and its eyebrow, the shape every band below shares. */
+function Band({
+  eyebrow,
+  title,
+  desc,
+  children,
+  id,
+}: {
+  eyebrow: string;
+  title: string;
+  desc?: string;
+  children: React.ReactNode;
+  id?: string;
+}) {
+  return (
+    <section id={id} className="mx-auto max-w-3xl px-5 py-14 sm:px-6">
+      <p
+        className="mb-2 text-sm font-semibold uppercase tracking-wide"
+        style={{ color: S.primary }}
+      >
+        {eyebrow}
+      </p>
+      <h2 className="text-2xl font-bold sm:text-3xl" style={{ color: S.text }}>
+        {title}
+      </h2>
+      {desc ? (
+        <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
+          {desc}
+        </p>
+      ) : null}
+      <div className="mt-8">{children}</div>
+    </section>
+  );
+}
+
+/** One numbered step. */
+function Step({ n, title, body }: { n: number; title: string; body: string }) {
+  return (
+    <li className="flex gap-4">
+      <span
+        aria-hidden
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+        style={{
+          background: TINT,
+          border: `1px solid ${TINT_BORDER}`,
+          color: S.primary,
+        }}
+      >
+        {n}
+      </span>
+      <div>
+        <h3 className="font-semibold" style={{ color: S.text }}>
+          {title}
+        </h3>
+        <p className="mt-1 text-sm leading-relaxed" style={{ color: S.prose }}>
+          {body}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+/** One plan column. `features` is already filtered of the keys a plan lacks. */
+function Plan({
+  name,
+  desc,
+  price,
+  per,
+  features,
+  cta,
+  href,
+  locale,
+  featured,
+}: {
+  name: string;
+  desc: string;
+  price: string;
+  per: string;
+  features: string[];
+  cta: string;
+  href: string;
+  locale: Locale;
+  featured?: boolean;
+}) {
+  return (
+    <div
+      className="flex flex-col rounded-2xl p-6"
+      style={{
+        background: featured ? TINT : S.surface,
+        border: `1px solid ${featured ? TINT_BORDER : S.border}`,
+      }}
+    >
+      <h3 className="text-lg font-bold" style={{ color: S.text }}>
+        {name}
+      </h3>
+      <p className="mt-1 text-sm" style={{ color: S.muted }}>
+        {desc}
+      </p>
+      <p className="mt-4 text-3xl font-bold" style={{ color: S.text }}>
+        {price}
+        <span className="text-base font-normal" style={{ color: S.muted }}>
+          {" "}
+          {per}
+        </span>
+      </p>
+      <ul className="mt-5 flex flex-col gap-2 text-sm" style={{ color: S.prose }}>
+        {features.map((f) => (
+          <li key={f} className="flex gap-2">
+            <Icon name="check" />
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+      <LangLink
+        href={href}
+        locale={locale}
+        className="mt-6 rounded-xl px-4 py-3 text-center text-sm font-semibold no-underline"
+        style={{ background: S.primary, color: S.bg }}
+      >
+        {cta}
+      </LangLink>
+    </div>
+  );
+}
+
+/**
+ * The `f1…fN` run under a plan, read off the dictionary rather than numbered
+ * here.
+ *
+ * The three plans have six, six and seven features, and a locale is free to be
+ * mid-translation. Mapping `[1,2,3,4,5,6]` would print `undefined` into the
+ * page for the seventh and for anything a translator has not reached; reading
+ * the run stops at whatever is actually there. Same rule as `lib/faq.ts`, and
+ * for the same reason.
+ */
+function planFeatures(pricing: Record<string, string>, prefix: string): string[] {
+  const out: string[] = [];
+  for (let n = 1; ; n++) {
+    const value = pricing[`${prefix}F${n}`];
+    if (typeof value !== "string" || !value) break;
+    out.push(value);
+  }
+  return out;
+}
+
+/** The `q<n>`/`a<n>` pairs, the way lib/faq.ts reads the English ones. */
+function faqEntries(faq: Record<string, string>): { q: string; a: string }[] {
+  const out: { q: string; a: string }[] = [];
+  for (let n = 1; ; n++) {
+    const q = faq[`q${n}`];
+    const a = faq[`a${n}`];
+    if (!q || !a) break;
+    out.push({ q, a });
+  }
+  return out;
+}
+
+/**
+ * Structured data for one translated page.
+ *
+ * `inLanguage` is the field that stops these ten looking like ten copies of one
+ * thing. Without it the graph on `/es` is byte-identical to the graph on `/ja`
+ * apart from the URL, and the FAQ markup — which is the part that earns a rich
+ * result — is the strongest signal on the page that they are duplicates.
+ *
+ * The questions come off the same array the page renders below, for the reason
+ * `lib/faq.ts` exists: Google drops the rich result when FAQPage markup is not
+ * the content of the page, and two lists that have to agree eventually don't.
+ */
+function jsonLdFor(locale: Locale, dict: Dictionary, faqs: { q: string; a: string }[]) {
+  const url = canonicalUrl(localeHomePath(locale));
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        name: "Stydra",
+        url,
+        applicationCategory: "EducationalApplication",
+        operatingSystem: "Web",
+        inLanguage: bcp47(locale),
+        description: dict.landing.hero.subtitle,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+          description: dict.landing.pricing.freeDesc,
+        },
+      },
+      {
+        "@type": "FAQPage",
+        inLanguage: bcp47(locale),
+        mainEntity: faqs.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      },
+    ],
+  };
+}
+
+/**
+ * The `<head>` of one translated landing page.
+ *
+ * Not `shareMeta`, and the difference is the whole point of these pages.
+ * `shareMeta` builds `alternates: { canonical }` — one URL, no siblings — which
+ * is right for a page that exists once. These exist ten times, and a cluster of
+ * near-identical pages with no `languages` map is the duplicate-content shape
+ * that gets nine of them dropped. `localeAlternates` carries both halves; see
+ * its docblock in lib/public-pages.ts for why the map is whole on every page.
+ *
+ * `images` is stated rather than omitted. None of these segments holds an
+ * `opengraph-image.tsx`, and `mergeStaticMetadata` tests the key with
+ * `hasOwnProperty` — so an `openGraph` block that names no images is a page
+ * that unfurls as a blank rectangle, not one that inherits the site card.
+ *
+ * The title is the hero, translated, and goes through the root layout's
+ * `%s · Stydra` template like every other page's. The description is the hero
+ * subtitle: longer than the ~155 characters Google shows, which costs a tail
+ * that gets truncated, and the alternative is a second sentence per language
+ * that nobody would keep translated. A truncated true sentence beats a short
+ * stale one.
+ */
+export async function localeLandingMetadata(locale: Locale): Promise<Metadata> {
+  await loadDictionary(locale);
+  const L = getDictionary(locale).landing;
+  const title = `${L.hero.titleLine1} ${L.hero.titleStart}${L.hero.titleHighlight}`;
+  return {
+    title,
+    description: L.hero.subtitle,
+    alternates: localeAlternates(locale),
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      locale: bcp47(locale).replace("-", "_"),
+      url: canonicalUrl(localeHomePath(locale)),
+      title,
+      description: L.hero.subtitle,
+      images: [SITE_CARD],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: L.hero.subtitle,
+      images: [SITE_CARD],
+    },
+  };
+}
+
+export default async function LocalizedLanding({ locale }: { locale: Locale }) {
+  // Server-side the dictionaries are ordinary modules; the code-splitting this
+  // await exists for is a browser concern. Awaiting it anyway rather than
+  // importing the map directly keeps one loader for both sides — a dictionary
+  // that fails to resolve is then the same failure in both places, rather than
+  // a build that succeeds and a client that silently falls back to English.
+  await loadDictionary(locale);
+  const dict = getDictionary(locale);
+  const L = dict.landing;
+  const faqs = faqEntries(L.faq as unknown as Record<string, string>);
+  const pricing = L.pricing as unknown as Record<string, string>;
+  const tag = bcp47(locale);
+
+  // The demo needs no account and is the honest first click; the account link
+  // is second. Both go through LangLink, which carries the language — see the
+  // note on it above.
+  const signUpHref = signupPath("/upload");
+
+  return (
+    // `lang` on the wrapper as well as on <html>: the document's own attribute
+    // is set before hydration by the script in lib/i18n/pre-hydration.ts, which
+    // is a browser doing it. A crawler that reads the served HTML without
+    // running scripts sees `lang="en"` on <html> and needs to be told here, at
+    // the element, what language these words are (WCAG 3.1.2 covers the same
+    // ground for a screen reader).
+    <div lang={tag}>
+      <script
+        type="application/ld+json"
+        // Escaping `<` for the same reason app/page.tsx does: dictionary copy is
+        // prose from ten translators and none of it is guaranteed markup-free.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLdFor(locale, dict, faqs)).replace(/</g, "\\u003c"),
+        }}
+      />
+
+      <nav style={{ borderBottom: `1px solid ${S.border}` }}>
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3.5 sm:px-6">
+          <LangLink
+            href="/"
+            locale={locale}
+            className="flex items-center gap-2.5 py-1.5 no-underline"
+          >
+            <NavLogo size={32} />
+            <span className="text-lg font-semibold" style={{ color: S.text }}>
+              Stydra
+            </span>
+          </LangLink>
+          <LangLink
+            href="/try"
+            locale={locale}
+            className="-mr-3 px-3 py-3 text-sm font-medium no-underline"
+            style={{ color: S.primary }}
+          >
+            {L.nav.tryFree} →
+          </LangLink>
+        </div>
+      </nav>
+
+      {/*
+        The landmark the skip link lands on. Every screen in this app has one
+        (tests/skip-link.test.ts), and `tabIndex={-1}` is the half that does the
+        work: without it the browser scrolls to the target and leaves focus on
+        the link, so the next Tab resumes at the top of the nav the reader just
+        asked to skip.
+
+        The nav above and the language switcher below sit outside it, which is
+        the point of a landmark — the switcher especially, since a reader who
+        landed on the wrong translation wants the one control that is not part
+        of the page's content.
+      */}
+      <main id="main" tabIndex={-1}>
+        <header className="mx-auto max-w-3xl px-5 pt-14 pb-6 sm:px-6">
+          <p className="text-sm font-semibold uppercase tracking-wide" style={{ color: S.primary }}>
+            {L.hero.eyebrow}
+          </p>
+          <h1
+            className="mt-3 text-3xl font-bold leading-tight sm:text-5xl"
+            style={{ color: S.text }}
+          >
+            {L.hero.titleLine1}{" "}
+            <span style={{ color: S.primary }}>
+              {L.hero.titleStart}
+              {L.hero.titleHighlight}
+            </span>
+          </h1>
+          <p className="mt-5 text-lg leading-relaxed" style={{ color: S.prose }}>
+            {L.hero.subtitle}
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <LangLink
+              href="/try"
+              locale={locale}
+              className="rounded-xl px-5 py-3.5 text-sm font-semibold no-underline"
+              style={{ background: S.primary, color: S.bg }}
+            >
+              {L.hero.ctaSecondary}
+            </LangLink>
+            <LangLink
+              href={signUpHref}
+              locale={locale}
+              className="rounded-xl px-5 py-3.5 text-sm font-semibold no-underline"
+              style={{ border: `1px solid ${S.border}`, color: S.text }}
+            >
+              {L.hero.ctaPrimary}
+            </LangLink>
+          </div>
+          <p className="mt-4 text-sm" style={{ color: S.muted }}>
+            {L.hero.reassurance}
+          </p>
+        </header>
+
+        <Band eyebrow={L.how.eyebrow} title={L.how.title} desc={L.how.desc}>
+          <ol className="flex flex-col gap-6">
+            <Step n={1} title={L.how.step1Title} body={L.how.step1Desc} />
+            <Step n={2} title={L.how.step2Title} body={L.how.step2Desc} />
+            <Step n={3} title={L.how.step3Title} body={L.how.step3Desc} />
+          </ol>
+        </Band>
+
+        <Band eyebrow={L.toolkit.eyebrow} title={L.toolkit.title}>
+          <div className="grid gap-5 sm:grid-cols-2">
+            {[
+              { t: L.toolkit.reviewTitle, d: L.toolkit.reviewDesc },
+              { t: L.toolkit.tutorTitle, d: L.toolkit.tutorDesc },
+              { t: L.toolkit.quizTitle, d: L.toolkit.quizDesc },
+              { t: L.toolkit.solverTitle, d: L.toolkit.solverDesc },
+              { t: L.toolkit.audioTitle, d: L.toolkit.audioDesc },
+              { t: L.toolkit.weakspotsTitle, d: L.toolkit.weakspotsDesc },
+            ].map((tool) => (
+              <div
+                key={tool.t}
+                className="rounded-2xl p-5"
+                style={{
+                  background: S.surface,
+                  border: `1px solid ${S.border}`,
+                }}
+              >
+                <h3 className="font-semibold" style={{ color: S.text }}>
+                  {tool.t}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed" style={{ color: S.prose }}>
+                  {tool.d}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Band>
+
+        <Band eyebrow={L.difference.eyebrow} title={L.difference.title} desc={L.difference.desc}>
+          <div className="flex flex-col gap-6">
+            {[
+              {
+                t: L.difference.row1Title,
+                b: L.difference.row1Body,
+                them: L.difference.row1Them,
+              },
+              {
+                t: L.difference.row2Title,
+                b: L.difference.row2Body,
+                them: L.difference.row2Them,
+              },
+              {
+                t: L.difference.row3Title,
+                b: L.difference.row3Body,
+                them: L.difference.row3Them,
+              },
+            ].map((row) => (
+              <div key={row.t}>
+                <h3 className="font-semibold" style={{ color: S.text }}>
+                  {row.t}
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed" style={{ color: S.prose }}>
+                  {row.b}
+                </p>
+                <p className="mt-1 text-sm italic" style={{ color: S.muted }}>
+                  {row.them}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Band>
+
+        <Band
+          eyebrow={L.pricing.eyebrow}
+          title={L.pricing.title}
+          desc={L.pricing.riskBody}
+          id="pricing"
+        >
+          <div className="grid gap-5 sm:grid-cols-3">
+            <Plan
+              name={L.pricing.freeName}
+              desc={L.pricing.freeDesc}
+              price={L.pricing.priceFree}
+              per={L.pricing.forever}
+              features={planFeatures(pricing, "free")}
+              cta={L.pricing.freeCta}
+              href={signUpHref}
+              locale={locale}
+            />
+            <Plan
+              featured
+              name={L.pricing.proName}
+              desc={L.pricing.proDesc}
+              price={L.pricing.pricePro}
+              per={L.pricing.perMonth}
+              features={planFeatures(pricing, "pro")}
+              cta={L.pricing.proCta}
+              href={signUpHref}
+              locale={locale}
+            />
+            <Plan
+              name={L.pricing.maxName}
+              desc={L.pricing.maxDesc}
+              price={L.pricing.priceMax}
+              per={L.pricing.perMonth}
+              features={planFeatures(pricing, "max")}
+              cta={L.pricing.maxCta}
+              href={signUpHref}
+              locale={locale}
+            />
+          </div>
+        </Band>
+
+        <Band eyebrow={L.faq.eyebrow} title={L.faq.title}>
+          <div className="flex flex-col gap-6">
+            {faqs.map((f) => (
+              <div key={f.q}>
+                <h3 className="font-semibold" style={{ color: S.text }}>
+                  {f.q}
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed" style={{ color: S.prose }}>
+                  {f.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Band>
+
+        <section className="mx-auto max-w-3xl px-5 py-14 sm:px-6">
+          <div
+            className="rounded-2xl p-8 text-center"
+            style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}
+          >
+            <h2 className="text-2xl font-bold sm:text-3xl" style={{ color: S.text }}>
+              {L.finalCta.titleLine1}{" "}
+              <span style={{ color: S.primary }}>{L.finalCta.titleHighlight}</span>
+            </h2>
+            <p
+              className="mx-auto mt-3 max-w-xl text-base leading-relaxed"
+              style={{ color: S.prose }}
+            >
+              {L.finalCta.subtitle}
+            </p>
+            <LangLink
+              href="/try"
+              locale={locale}
+              className="mt-6 inline-block rounded-xl px-6 py-3.5 text-sm font-semibold no-underline"
+              style={{ background: S.primary, color: S.bg }}
+            >
+              {L.finalCta.button}
+            </LangLink>
+          </div>
+        </section>
+      </main>
+
+      {/*
+        The language switcher, as links rather than as the client-side picker.
+
+        Two jobs, and the crawler's is the one that could not be done any other
+        way. `alternates.languages` in the page's metadata declares these ten to
+        Google; a crawler that follows links needs them in the body as well, and
+        a set of pages that only reference each other through `<link>` tags in
+        the head is a set of pages with no internal links at all. The reader's
+        job is the ordinary one: someone who lands on the wrong translation can
+        leave it in one click, without hunting for a control that needs
+        JavaScript to appear.
+
+        `hrefLang` on each anchor because these links are exactly what the
+        attribute is for, and `rel` is left off: these are alternates, not
+        `nofollow` — being followed is the point.
+      */}
+      <nav
+        aria-label={dict.nav.language}
+        className="mx-auto max-w-3xl px-5 pb-10 sm:px-6"
+        style={{ borderTop: `1px solid ${S.border}` }}
+      >
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-6 text-sm">
+          {LOCALES.filter((l) => l !== locale).map((l) => (
+            <li key={l}>
+              <Link
+                href={localeHomePath(l)}
+                hrefLang={bcp47(l)}
+                lang={bcp47(l)}
+                className="py-1.5 no-underline"
+                style={{ color: S.primary }}
+              >
+                {LOCALE_NAMES[l]}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-xs" style={{ color: S.muted }}>
+          {L.footer.copyright}
+        </p>
+      </nav>
+    </div>
+  );
+}

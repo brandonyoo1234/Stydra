@@ -21,6 +21,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { src, sources, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
+import { DEFAULT_LOCALE, LOCALES } from "../lib/i18n/config";
 
 const WRAPPER = "app/loading-wrapper.tsx";
 
@@ -34,7 +35,19 @@ const DELEGATES: Record<string, string> = {
   "app/free-flashcard-maker/page.tsx": "components/UseCasePage.tsx",
   "app/pdf-to-flashcards/page.tsx": "components/UseCasePage.tsx",
   "app/youtube-to-notes/page.tsx": "components/UseCasePage.tsx",
+  "app/powerpoint-to-flashcards/page.tsx": "components/UseCasePage.tsx",
+  "app/handwritten-notes-to-flashcards/page.tsx": "components/UseCasePage.tsx",
   "app/share/[share_id]/page.tsx": "app/share/[share_id]/SharePackView.tsx",
+  // The nine translated landing pages are metadata shells around one component,
+  // the same shape `app/page.tsx` has. Derived from LOCALES so the tenth
+  // language cannot arrive without its entry — which would read here as a route
+  // with no landmark at all rather than as a missing line in this table.
+  ...Object.fromEntries(
+    LOCALES.filter((l) => l !== DEFAULT_LOCALE).map((l) => [
+      `app/${l}/page.tsx`,
+      "components/LocalizedLanding.tsx",
+    ]),
+  ),
 };
 
 /** Every `app/**\/page.tsx`, which is exactly the set of routes. */

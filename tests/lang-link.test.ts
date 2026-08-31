@@ -30,7 +30,8 @@ import { dirname, join } from "node:path";
 
 import {
   DEFAULT_LOCALE,
-  ENGLISH_ONLY_PATHS,
+  FIXED_LANGUAGE_PATHS,
+  FIXED_LANGUAGE_ROUTES,
   LOCALES,
   STORAGE_KEY,
   localeFromParam,
@@ -161,9 +162,9 @@ test("a page in the reader's language says so", () => {
 });
 
 test("a page that is English whatever the reader picked says English", () => {
-  for (const path of ENGLISH_ONLY_PATHS) {
+  for (const [path, fixed] of Object.entries(FIXED_LANGUAGE_PATHS)) {
     for (const l of LOCALES) {
-      assert.equal(pageLanguage(path, l), DEFAULT_LOCALE, `${path} for ${l}`);
+      assert.equal(pageLanguage(path, l), fixed, `${path} for ${l}`);
     }
   }
 });
@@ -242,24 +243,32 @@ function subtree(entry: string): string[] {
 /** Does this file put anything on screen in the reader's language? */
 const speaksTheReadersLanguage = (rel: string) => /\bt\(|\buseI18n\b/.test(code(rel));
 
-test("ENGLISH_ONLY_PATHS is exactly the pages that never speak the reader's language", () => {
-  // The list decides `<html lang>`, and both ways of being wrong are silent. A
-  // page added to the list that does translate gets announced in an English
-  // voice; a new English-only page left off it gets English prose announced in
-  // the reader's. So the list is checked against the pages rather than trusted.
+test("FIXED_LANGUAGE_PATHS is exactly the pages that never speak the reader's language", () => {
+  // The map decides `<html lang>`, and both ways of being wrong are silent. A
+  // page added to it that does translate gets announced in one fixed voice
+  // whatever the reader picked; a page left off it that does not translate gets
+  // its prose announced in the reader's. So the map is checked against the
+  // pages rather than trusted.
+  //
+  // "Never speaks the reader's language" is the property both kinds of entry
+  // share, and it is what makes one derivation able to check them together: an
+  // English-only page has no translation to offer, and `/es` has exactly one,
+  // chosen by the URL rather than by the reader. Neither reaches for `t()`.
+  // What the map then supplies is which language that is — the half a
+  // membership test could not carry.
   //
   // The walk starts at page.tsx, never at the layout, and that is the whole
   // distinction being drawn: the chrome around the page — skip link, bottom
-  // nav, tutor, install banner — is translated on every route including these
-  // seven, which is why it carries the reader's language from <body> instead
-  // (WCAG 3.1.2) and only the page itself claims to be English.
+  // nav, tutor, install banner — is translated on every route including these,
+  // which is why it carries the reader's language from <body> instead
+  // (WCAG 3.1.2) and only the page itself claims a fixed one.
   const derived = routesOnDisk().filter(
     (route) => !subtree(`app${route === "/" ? "" : route}/page.tsx`).some(speaksTheReadersLanguage),
   );
   assert.deepEqual(
     derived,
-    [...ENGLISH_ONLY_PATHS].sort(),
-    "a page started or stopped translating; ENGLISH_ONLY_PATHS in lib/i18n/config.ts is now wrong",
+    [...FIXED_LANGUAGE_ROUTES].sort(),
+    "a page started or stopped translating; FIXED_LANGUAGE_PATHS in lib/i18n/config.ts is now wrong",
   );
 });
 
@@ -368,9 +377,9 @@ test("on an English-only page the first paint already says English", () => {
   // `lang="es"` over an all-English page, and VoiceOver read it out through a
   // Spanish voice, phoneme by phoneme. `navigator.language` did it too, on a
   // first visit — which is the visit these pages exist for.
-  for (const path of ENGLISH_ONLY_PATHS) {
+  for (const [path, fixed] of Object.entries(FIXED_LANGUAGE_PATHS)) {
     const run = runScript({ pathname: path, stored: "es" });
-    assert.equal(run.lang, DEFAULT_LOCALE, `lang on ${path}`);
+    assert.equal(run.lang, fixed, `lang on ${path}`);
     // The font stack still follows the reader, because it is not a claim about
     // the words: every stack in globals.css starts with the Latin face, so the
     // English page is drawn identically under all nine.

@@ -50,6 +50,7 @@ import {
 } from "../lib/public-pages";
 import { block, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
+import { localeHomePath, type Locale } from "../lib/i18n/config";
 
 // ── a corpus of paths, not a list of pages ─────────────────────────────────
 
@@ -215,13 +216,28 @@ test("a card signs itself, whatever the page forgot to say", () => {
 /** `app/try/layout.tsx` → `/try`, `app/page.tsx` → `/`. */
 const routeOf = (rel: string) => rel.replace(/^app/, "").replace(/\/(page|layout)\.tsx$/, "") || "/";
 
-/** Which file states each path, from the one call that states one. */
+/**
+ * Which file states each path, from the calls that state one.
+ *
+ * Two builders, not one. `shareMeta` takes the path directly and is what every
+ * page with a single address uses. The translated landing pages go through
+ * `localeLandingMetadata`, which takes the locale and derives the path from it
+ * — because those pages also have to declare the other nine as alternates, and
+ * a `languages` map is not something `shareMeta` has any business knowing about
+ * (see lib/public-pages.ts). Either way the address is derived from one
+ * argument rather than typed, which is the property this file is about; a page
+ * that spelled its own URL out would appear in neither scan and fail below as a
+ * submitted page that states nothing.
+ */
 function declared(): Map<string, string[]> {
   const out = new Map<string, string[]>();
+  const add = (path: string, rel: string) => out.set(path, [...(out.get(path) ?? []), rel]);
   for (const [rel, raw] of sources()) {
     if (!rel.startsWith("app/")) continue;
-    for (const m of withoutComments(raw).matchAll(/shareMeta\(\{\s*path:\s*"([^"]+)"/g)) {
-      out.set(m[1], [...(out.get(m[1]) ?? []), rel]);
+    const code = withoutComments(raw);
+    for (const m of code.matchAll(/shareMeta\(\{\s*path:\s*"([^"]+)"/g)) add(m[1], rel);
+    for (const m of code.matchAll(/localeLandingMetadata\("([^"]+)"\)/g)) {
+      add(localeHomePath(m[1] as Locale), rel);
     }
   }
   return out;
@@ -320,7 +336,16 @@ test("nothing spells a share URL out by hand", () => {
     assert.match(url, /^canonicalUrl\(/, `${rel}: og:url is written out rather than resolved`);
   }
   const helper = withoutComments(src("lib/public-pages.ts"));
-  const open = helper.indexOf("{", helper.indexOf("openGraph:", helper.indexOf("return {")));
+  // Anchored on the builder by name. Searching from the file's first `return {`
+  // walked into `shareMeta`'s return *type* — `openGraph: { url: string }` — the
+  // moment another exported function above it happened to return an object
+  // literal, and a type annotation contains no `canonicalUrl` call to find. The
+  // failure read as "the builder stopped resolving the path" on a builder that
+  // had not been touched.
+  const builder = helper.indexOf("export function shareMeta");
+  assert.ok(builder > 0, "lib/public-pages.ts no longer exports shareMeta");
+  const body = helper.indexOf("return {", builder);
+  const open = helper.indexOf("{", helper.indexOf("openGraph:", body));
   assert.match(
     block(helper, open).replace(/\s+/g, " "),
     /url: canonicalUrl\(share\.path\)/,

@@ -101,6 +101,23 @@ export const OG_CARDS = {
   // both products do before it says where they differ, and every claim is
   // dated. A comparison card that reads as a hit piece gets the page dismissed
   // before it is opened.
+  // The chip names the thing this page's visitor is actually unsure about.
+  // Somebody searching for how to convert a deck has already assumed a tool can
+  // open the file; what they doubt is that three-word bullets contain anything
+  // worth carding, and "Reads speaker notes" is the answer to that doubt in
+  // three words of its own.
+  "/powerpoint-to-flashcards": {
+    alt: "PowerPoint to flashcards — slides and speaker notes, turned into a deck",
+    eyebrow: "PowerPoint to flashcards",
+    headline: ["Bullets are not", "the lecture."],
+    chips: ["Reads speaker notes", "Presented order", "Free"],
+  },
+  "/handwritten-notes-to-flashcards": {
+    alt: "Handwritten notes to flashcards — photograph a page and get a deck back",
+    eyebrow: "Handwritten notes",
+    headline: ["Photograph a page.", "Get a real deck back."],
+    chips: ["Up to 5 photos", "Read with vision", "Free"],
+  },
   "/vs/turbolearn": {
     alt: "Stydra vs TurboLearn AI — an honest, dated comparison",
     eyebrow: "Comparison",

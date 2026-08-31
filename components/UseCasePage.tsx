@@ -35,6 +35,8 @@ const SIBLINGS = [
   { href: "/free-flashcard-maker", label: "Free flashcard maker" },
   { href: "/pdf-to-flashcards", label: "PDF to flashcards" },
   { href: "/youtube-to-notes", label: "YouTube lecture to notes" },
+  { href: "/powerpoint-to-flashcards", label: "PowerPoint to flashcards" },
+  { href: "/handwritten-notes-to-flashcards", label: "Handwritten notes to flashcards" },
   { href: "/vs/turbolearn", label: "Stydra vs TurboLearn AI" },
 ];
 
@@ -191,6 +193,24 @@ export type UseCaseContent = {
   path: string;
   /** What the headline promises. Picks the buttons — see UseCaseInput. */
   input: UseCaseInput;
+  /**
+   * What the primary button says, when the mode's own label names the wrong
+   * thing.
+   *
+   * `input` answers two questions that had always had the same answer and stop
+   * having it as soon as a fourth page exists: *where does this visitor go*,
+   * and *what are they holding*. `/upload?mode=pdf` is the right destination
+   * for a .pptx, a .docx and a photographed page as well as a PDF — one screen
+   * takes all four — but "Upload a PDF — it's free" is the wrong sentence to
+   * put in front of somebody who searched for how to convert their slides.
+   * That is the same class of miss the docblock above `HERO` describes, one
+   * step earlier: not a button that goes somewhere useless, but a button whose
+   * label reads as "we don't do the thing you came for".
+   *
+   * The href stays derived from `input`, so an override can restate the noun
+   * and cannot invent a destination.
+   */
+  heroLabel?: string;
   /** Small line above the H1. */
   eyebrow: string;
   h1: string;
@@ -253,6 +273,7 @@ export function jsonLdForUseCase(c: UseCaseContent) {
 export default function UseCasePage({ content }: { content: UseCaseContent }) {
   const c = content;
   const hero = HERO[c.input];
+  const primaryLabel = c.heroLabel ?? hero.primary.label;
   return (
     <div style={{ background: S.bg, color: S.text, minHeight: "100vh" }}>
       {/* Escaping `<` guards against HTML injection if copy ever contains
@@ -279,7 +300,7 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
 
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href={hero.primary.href} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
-            {hero.primary.label}
+            {primaryLabel}
           </Link>
           <Link href={hero.secondary.href} className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
             {hero.secondary.label}
@@ -401,7 +422,7 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
               quieter: someone who reads this far wants to start, not compare. */}
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href={hero.primary.href} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
-              {hero.primary.label}
+              {primaryLabel}
             </Link>
             <Link href={hero.secondary.href} className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
               {hero.secondary.label}
