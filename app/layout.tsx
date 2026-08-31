@@ -124,6 +124,19 @@ export const metadata: Metadata = {
   // hand in <head>, which is where it used to sit surrounded by tags this
   // object was already emitting a second copy of.
   other: { "apple-mobile-web-app-capable": "yes" },
+  // Meta's domain verification, which is a portfolio-level claim on stydra.xyz
+  // rather than anything about this page. It gates aggregated event
+  // measurement — without it, iOS traffic is attributed under Meta's own
+  // default priority instead of ours — and it is a prerequisite for the
+  // conversion events in `lib/capi.ts` being usable for optimisation at all.
+  //
+  // Stated here rather than as a DNS TXT record because both are offered and
+  // only one of them lives with the code. It is a public token by design: it
+  // proves control of the domain to a crawler that can read the page, so it is
+  // not a secret and does not belong in the environment.
+  verification: {
+    other: { "facebook-domain-verification": "mnbl5ig8g654zx2b68xvwhh834wa36" },
+  },
   // Icons are managed manually in <head> so the theme script can swap them safely
 };
 
