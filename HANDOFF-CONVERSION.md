@@ -1,6 +1,6 @@
 # Handoff: what's waiting on you
 
-**Updated 2026-08-11.**
+**Updated 2026-08-25.**
 
 This branch is live. It was [deployed with `npx vercel --prod`](#then-deploy) and
 aliased to `https://stydra.xyz`, and every migration in `db/` has been applied to
@@ -13,16 +13,20 @@ a stale count reads as a measured one.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
 `npx eslint app components lib tests` clean, `npm test` green, and `npm run
-build` compiling all 55 static pages.
+build` compiling all 56 static pages.
 
-## One thing is waiting on you
+## Waiting on you
 
 | # | What | Why now |
 | --- | --- | --- |
-| **1** | [Run `db/invite-owner.sql`](#invite-owner) — one paste in the Supabase SQL editor | The database will currently accept an invite link to a pack you don't own. The code that answers those links now refuses them, and it is the only way into a shared pack, so nothing is exposed while you wait. This is the second lock on a door that is already shut. |
+| **1** | [Run `db/funnel-events.sql`](#funnel-events) — one paste in the Supabase SQL editor | Nothing measures the funnel until this table exists. The code that writes to it is already deployed and already failing soft: it inserts, the database answers `42P01 relation does not exist`, the line goes to the server log and the visitor sees nothing at all. So the site is fine and the numbers are zero, which is the worst combination to discover after paying for traffic — a campaign that looks like it converted nobody and a table that was never asked. Run it before the first advert, not after. |
+| **2** | [Run `db/anon-try-cookie.sql`](#anon-try-cookie) — one paste, and set `ANON_COOKIE_SECRET` | The free demo is capped one-per-visitor, and until this runs "visitor" means "IP address". A mobile carrier puts thousands of phones behind one address, so on paid mobile traffic the second person to tap the advert that day is told they have already used a demo they have never seen. That is the most expensive sentence in the funnel and it is shown to someone whose click was paid for. The column this adds lets the cap count a signed cookie instead, with the address demoted to an hourly ceiling. Nothing changes until both this and the secret are in place; with either missing the route runs today's IP-only cap unchanged. |
+| **3** | [Run `db/profile-attribution.sql`](#profile-attribution) — one paste | This is the only thing in the system that can answer "which campaign produced revenue". The purchase arrives from the Lemon Squeezy webhook with no browser attached, so there is nothing in it to join back to the advert click; the account is the join, and these columns are where the campaign is written at sign-up. Without them the app saves the account, logs a line naming this file, and loses the attribution for good — it is a first touch, and it does not come round again. Run it before the first advert. |
 
-Nothing is broken in the meantime and there is no rush on it. Do it next time
-you have the SQL editor open.
+All three steps are new since this branch started; everything above them in
+this file that used to be here has been run: `db/invite-owner.sql` and
+`db/friends-owner.sql` both went into production on 2026-08-24 and are recorded
+below as done.
 
 Everything else has been run against production and checked there, including
 the duplicate index on `pack_members`, which was dropped and the table confirmed
@@ -50,8 +54,10 @@ Already done and verified before this: `db/anon-try.sql`, the Lemon Squeezy
 7-day trial, `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
 `db/language.sql` and `db/reminders.sql` predate this branch — they are on
 `main` and their features are live, so there was nothing to run for those two.
-That accounts for every file in `db/`, which is the point: a migration nobody
-writes into this file is a migration nobody runs, and the feature it belongs to
+`db/funnel-events.sql`, `db/anon-try-cookie.sql` and `db/profile-attribution.sql`
+are the three files added since, and they are the three numbered steps above. That accounts for every file in `db/`,
+which is the point: a migration nobody writes into this file is a migration
+nobody runs, and the feature it belongs to
 just quietly doesn't work. `tests/docs.test.ts` fails if a new one lands without
 being named here.
 
@@ -706,9 +712,160 @@ There is a test suite now (`npm test`) where there wasn't one.
 
 ---
 
+<a id="funnel-events"></a>
+
+## 1. Run `db/funnel-events.sql`
+
+**What it is for.** It creates `funnel_events`, the one table this app keeps its
+own numbers in. Every step of the path a visitor takes — the landing page
+loading, the demo being run, the account being made, the checkout being opened
+— writes one row here, and reading those rows back is the only way to answer
+"where do people stop". Meta's own dashboard answers a different question: it
+reports what its pixel managed to see, which on this app's audience is a
+fraction, and it reports it about advertising rather than about the product.
+
+**Nothing breaks while you wait, and nothing works either.** The route that
+writes these rows answers `204 No Content` on every outcome by design — it is
+told what already happened and can refuse nobody — so with the table missing
+the insert fails, a line naming `42P01` goes to the Vercel log, and the visitor
+is never affected. That is the intended failure and it is also the trap: the
+site looks perfectly healthy and every number is zero.
+
+**What to do.** Open the Supabase SQL editor, paste the whole contents of
+[db/funnel-events.sql](db/funnel-events.sql), and press Run. It should say
+`Success. No rows returned`. Safe to run twice — every statement in it is
+`if not exists`.
+
+**What to check afterwards.** Load `https://stydra.xyz/` in a normal browser
+tab, then run `select event, count(*) from funnel_events group by event;` in the
+SQL editor. A `page_view` row should be there within a second or two. If the
+count is zero, the Vercel function log for `/api/events` says why.
+
+**A note on what is in it.** No names, no addresses, no pack contents. A random
+visitor id held in that browser, which page was loaded with any id in the path
+replaced by `*`, the advert parameters from the URL, and the account id once
+there is one. Row-level security is on with no policies, so the publishable key
+that ships in the app's JavaScript cannot read a single row of it; only the
+service-role key on the server can, which is the same shape `api_usage` uses.
+Deleting an account deletes the rows that carry its id.
+
+---
+
+<a id="anon-try-cookie"></a>
+
+## 2. Run `db/anon-try-cookie.sql` and set `ANON_COOKIE_SECRET`
+
+**What it is for.** The free demo at `/try` calls a paid model with no account
+behind it, so it is capped: one demo per visitor, ever. Until this runs,
+"visitor" is a salted hash of the IP address — which is a fair identity for
+home broadband and the wrong one for the traffic an advert buys. Mobile
+carriers put thousands of phones behind a single egress address, so the first
+person through spends the address's one demo and everyone after them reads
+"You've already used the free demo." They haven't. They just tapped the same
+advert from the same network.
+
+This adds an `anon_id` column to `anon_try_usage` and an index for it. With it,
+the lifetime cap counts a signed HttpOnly cookie the route sets on the visitor's
+own browser, and the IP is demoted to what it can actually do honestly: an
+hourly ceiling that stops one address running the demo hundreds of times.
+
+**Two things, and neither works alone.** The column is one; the signing secret
+is the other. With the secret unset the route never mints or reads a cookie and
+counts on the IP exactly as it does today, and with the column missing it says
+so once in the log and falls back to the same path. So the order does not
+matter and neither half can break the site on its own — but neither half does
+anything until both are there.
+
+**What to do.**
+
+1. Open the Supabase SQL editor, paste the whole contents of
+   [db/anon-try-cookie.sql](db/anon-try-cookie.sql), and press Run. It should
+   say `Success. No rows returned`. Safe to run twice; both statements are
+   `if not exists`.
+2. Generate a secret and add it to Vercel Production without it passing through
+   a browser field:
+
+   ```
+   openssl rand -hex 32 | npx vercel env add ANON_COOKIE_SECRET production
+   ```
+
+3. Redeploy, because an environment variable added after a build is not in it.
+
+**What to check afterwards.** Open `https://stydra.xyz/try` in a fresh private
+window and run one demo. In the browser's devtools, Application → Cookies should
+show `stydra_try`, marked HttpOnly, with a value ending in a dot and a hash. In
+the SQL editor, `select anon_id, created_at from anon_try_usage order by
+created_at desc limit 5;` should show that row carrying an id rather than a
+null. Then run a second demo in the same window: it should be refused, which is
+the cap still doing its job. A second private window is a second visitor and
+should get its own demo — that is the whole change, and it is the thing to
+verify before spending anything on mobile traffic.
+
+**If you want to change the hourly ceiling.** `ANON_TRY_IP_PER_HOUR` sets how
+many demos one address may run in an hour once the cookie cap is on; unset, it
+is 25. Raise it only if a campaign is genuinely big enough to put more than
+that many real people through one carrier in an hour — which at the spend in
+`META-ADS-PLAN.md` it is not.
+
+**A note on what is in it.** `anon_id` is a random UUID this app generates and
+signs. It is not the visitor id used for the funnel log — that one is readable
+by the page and this one deliberately is not, because a limit decided on a value
+a page can rewrite is not a limit. It carries no name, no address, and nothing
+about what was generated. Row-level security on `anon_try_usage` is unchanged.
+
+---
+
+<a id="profile-attribution"></a>
+
+## 3. Run `db/profile-attribution.sql`
+
+**What it is for.** It adds eight nullable columns to `profiles` recording the
+advert that brought each account: the `utm_*` parameters, Meta's click id, the
+page the click landed on, and when it happened.
+
+**Why it cannot be worked out later.** `funnel_events` measures the path —
+landed, ran the demo, signed up. It cannot measure the money. The row that
+proves revenue is the Lemon Squeezy webhook, which arrives days or weeks later,
+from a server, with no browser and no visitor id attached to it. There is
+nothing in that request to join back to the click. The account is the only
+thing present at both ends, so the campaign is written onto the account at
+sign-up and stays there. Then the report is one query:
+
+```
+select signup_utm_campaign, plan, count(*)
+from profiles group by 1, 2 order by 1;
+```
+
+**Why the order matters.** This is a *first touch* — the visit that introduced
+someone to the product, captured once and never overwritten. An account that
+signs up while these columns are missing has no second chance to be attributed:
+the app saves the username, logs a line naming this file, and the campaign is
+gone. So this goes in before the first advert, not after the first purchase.
+
+**What to do.** Open the Supabase SQL editor, paste the whole contents of
+[db/profile-attribution.sql](db/profile-attribution.sql), and press Run. It
+should say `Success. No rows returned`. Safe to run twice — every statement is
+`if not exists`.
+
+**What to check afterwards.** Run `select signup_utm_campaign, count(*) from
+profiles group by 1;` — it should answer, with every existing row under `null`.
+Then open `https://stydra.xyz/?utm_source=test&utm_campaign=check-me` in a
+fresh private window, make an account, finish the username screen, and run it
+again: the new account should be sitting under `check-me`.
+
+**A note on what is in it.** Only what was in the URL of a link we published —
+parameters we set ourselves and Meta's click id. No names, no addresses,
+nothing typed. The landing path has any id segment replaced with `*` before it
+is stored, so a pack id cannot reach a marketing report. All null is the
+ordinary state of an organic sign-up, and an untagged visit deliberately stores
+nothing at all: a first touch recorded for an organic reader is the record that
+would refuse the advert click a week later.
+
+---
+
 <a id="invite-owner"></a>
 
-## 1. Run `db/invite-owner.sql`
+## Done — `db/invite-owner.sql` (applied 2026-08-24) 🔒
 
 **What it is for.** Sharing a pack works by an invite link. The owner opens the
 share panel, the app writes a row holding a random token, and whoever opens
@@ -721,20 +878,71 @@ pack that was never theirs, sent themselves the link, and joined. Pack ids are
 just numbers 1, 2, 3, so there was nothing to guess. The owner couldn't undo it
 either: **Cancel this link** only removes links that owner made.
 
-**Nothing is exposed right now.** Joining a pack only happens through one piece
-of server code, and that code now checks that the invite was made by the pack's
-owner and treats anything else as a dead link. This migration adds the same rule
-one layer down, in the database, so the bogus row can't be written in the first
+**Nothing was ever exposed.** Joining a pack only happens through one piece of
+server code, and that code checks that the invite was made by the pack's owner
+and treats anything else as a dead link. This migration added the same rule one
+layer down, in the database, so the bogus row can't be written in the first
 place. Two locks instead of one.
 
-**What to do.** Open the Supabase SQL editor, paste the whole contents of
-[db/invite-owner.sql](db/invite-owner.sql), and press Run. It should say
-`Success. No rows returned`. That's it — nothing to check afterwards, and it is
-safe to run twice.
+**Done.** [db/invite-owner.sql](db/invite-owner.sql) was pasted into the Supabase
+SQL editor and run against production, which answered `Success. No rows
+returned`. It is safe to run again if a database is ever rebuilt from this
+file.
 
 **Where else it lives.** `db/invite-tokens.sql` — the file a brand new database
 would be set up from — now carries the same rule, so this one is only for the
 project that already ran the old version. That is yours.
+
+---
+
+<a id="friends-owner"></a>
+
+## Done — `db/friends-owner.sql` (applied 2026-08-24) ❗
+
+**What it is for.** The friends list works by a row naming two people: the one
+who sent the request and the one who was asked. The rules the database was given
+for writing those rows were made in the Supabase dashboard and had never been
+copied into this repo, so nothing here could check them. Read back off the live
+project, one of them turned out to say "you may write this row as long as you
+are *on* it" — either side.
+
+Being on a row you are writing yourself is not much of a test. The key the app
+signs in with is public by design; it sits in the JavaScript any visitor can
+read. So anyone signed in could have written a row naming themselves as the
+person *asked* and anybody at all as the person asking, and come out the other
+side as that person's friend, already accepted, without them ever seeing a
+request. Afterwards it is invisible: a row in that shape is exactly what a
+genuine request they accepted leaves behind, so nothing on the friends screen
+could tell the difference, and there is no button to undo something you were
+never told about.
+
+What that is worth is the leaderboard, which is friends-only: their XP, how many
+packs they have, their username and their avatar — and their name on the
+stranger's own board. The same rule also let the sender of a pending request
+accept it themselves, and let either person on a row quietly point it at
+somebody else.
+
+**This one was not a second lock.** The invite migration above is a spare for a
+door the code already shuts. This one isn't: friend rows are written straight
+from the browser, so the database's own rule is the only thing standing there.
+Until it ran, the hole was open — which is why it is the one thing on this
+list that was urgent.
+
+**Done.** [db/friends-owner.sql](db/friends-owner.sql) was pasted into the
+Supabase SQL editor and run against production on 2026-08-24, which answered
+`Success. No rows returned`. The rules it replaced are quoted at the top of the
+file if they ever have to be put back.
+
+**What was checked afterwards.** `/friends` looks exactly as it did — reading
+your friendships and removing one are both untouched on purpose — and adding a
+friend and accepting a request both still work. Those four are what the
+migration is careful *not* to change, and they are the only way to tell it apart
+from one that shut too much.
+
+**Where else it lives.** Nowhere. `db/` has never held a policy file for this
+table, which is the whole reason a weak rule sat unread for as long as it did.
+This file is now the record of what the rules are, and `tests/friends-owner.test.ts`
+reads it and fails if a second file starts disagreeing with it.
 
 ---
 
@@ -1496,7 +1704,7 @@ asked:
 
 Every string in the app is translated in every locale (si, es, fr, pt, de, hi, zh,
 ja, ko), not just falling back to English. Korean was added last and is the tenth.
-A parity check confirms 1,364/1,364 keys present in each, with `{n}`/`{count}`
+A parity check confirms 1,369/1,369 keys present in each, with `{n}`/`{count}`
 placeholders intact — and it runs in `npm test`, so a key added to English in one
 locale and forgotten in the other nine fails the build rather than shipping.
 
