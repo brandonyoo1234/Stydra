@@ -9,8 +9,8 @@ const ko: Dictionary = {
     locked: "미획득",
     unlocked: "획득함",
     skipToContent: "본문으로 건너뛰기",
-    upgradePro: "Pro로 업그레이드 — 월 $7.99",
-    upgradeMax: "Max로 업그레이드 — 월 $24.99",
+    upgradePro: "Pro로 업그레이드",
+    upgradeMax: "Max로 업그레이드",
     send: "보내기",
     examDate: "시험 날짜",
     packTitle: "팩 제목",
@@ -52,7 +52,6 @@ const ko: Dictionary = {
     body: "Pro를 쓰면 모든 페이지에서 AI 튜터, 심층 해설 글, 실시간 음성 튜터, 팩당 25장의 플래시카드, 무제한 팩까지 — 더 빠르게 공부하는 데 필요한 모든 것이 열립니다.",
     cta: "Pro로 업그레이드 — 월 $7.99",
     later: "나중에",
-    lastFreePack: "이번 달 무료 팩은 이게 마지막이에요.",
   },
   // Add-to-home-screen banner (components/InstallPrompt).
   pwa: {
@@ -966,7 +965,6 @@ const ko: Dictionary = {
     backToSubjects: "← 주제로 돌아가기",
     regenerate: "다시 만들기",
     failed: "그 심층 해설을 쓰지 못했습니다. 잠시 후 다시 시도해 주세요.",
-    noTopics: "그 팩에는 글로 쓸 만한 내용이 없습니다. 팩을 열어 카드를 확인해 주세요.",
     studyFlashcards: "플래시카드 공부하기 →",
   },
   feedback: {
@@ -1420,22 +1418,16 @@ const ko: Dictionary = {
       google: "Google로 계속하기",
       orEmail: "또는 이메일 사용",
     },
-    // Shown only inside Instagram's and Facebook's in-app browsers.
-    webview: {
-      heading: "브라우저에서 열어 주세요",
-      body: "지금 앱에 내장된 브라우저를 쓰고 있습니다. 가입 도중에 계정이 사라질 수 있어요. 이 링크를 복사해서 평소 쓰는 브라우저에서 열어 주세요.",
-      copyLink: "링크 복사",
-    },
     try: {
       eyebrow: "무료 체험 — 계정 없이",
-      heading: "필기를 몇 초 만에 플래시카드로.",
-      sub: "공부하는 내용을 붙여 넣고 진짜 플래시카드가 만들어지는 걸 보세요. 무료 팩 한 개, 가입도 카드도 필요 없습니다. 마음에 들면 그때 무료 계정을 만들어 보관하세요.",
+      heading: "필기가 플래시카드로 바뀌는 걸 직접 보세요.",
+      sub: "공부하는 내용을 붙여 넣으면 몇 초 만에 진짜 플래시카드가 나옵니다. 가입도, 카드도 필요 없습니다. 마음에 들면 그때 무료 계정을 만들어 보관하세요.",
       label: "내 필기",
       useSample: "예시 필기 쓰기",
       placeholder: "몇 문단을 붙여 넣어 보세요 — 강의 필기, 교재 한 절, 기사 등…",
       cta: "내 플래시카드 만들기",
       building: "만드는 중…",
-      noAccount: "계정 불필요 · 무료 체험 팩 한 번",
+      noAccount: "계정 불필요 · 하루 {limit}회 무료",
       tapToReveal: "눌러서 답 보기",
       buildingTitle: "팩을 만드는 중…",
       writing: "쓰는 중…",
@@ -1445,7 +1437,7 @@ const ko: Dictionary = {
       },
       willTrim: "체험에서는 앞의 {limit}자만 읽습니다. 무료 계정을 만들면 전부 쓸 수 있어요.",
       errEmpty: "먼저 필기를 붙여 넣어 주세요.",
-      errIpUsed: "무료 체험 팩을 이미 사용했습니다. 무료 계정을 만들면 계속 만들 수 있어요 — 여전히 무료, 카드는 필요 없습니다.",
+      errDayIp: "오늘의 무료 체험 팩 {limit}개를 모두 사용했습니다. 무료 계정을 만들면 더 만들 수 있어요 — 카드는 필요 없습니다.",
       errDayGlobal: "무료 체험이 오늘 한도에 도달했습니다. 무료 계정을 만들면 계속할 수 있어요 — 여전히 무료입니다.",
       errUnavailable: "체험을 일시적으로 쓸 수 없습니다. 무료 계정을 만들어 팩을 만들어 보세요.",
       failed: "실행하지 못했습니다. 잠시 후 다시 시도해 주세요.",
@@ -1512,7 +1504,7 @@ const ko: Dictionary = {
    * doesn't land in the same inbox every morning.
    */
   email: {
-    subjectStreak: "{streak}일 연속 기록을 놓치지 마세요 — 복습할 카드 {due}장",
+    subjectStreak: "🔥 {streak}일 연속 기록을 놓치지 마세요 — 복습할 카드 {due}장",
     subjectStreakNext: "{next}일 연속까지 카드 {due}장 남았습니다",
     subjectStreakShort: "{streak}일 연속 기록에 오늘 {due}장의 짧은 복습이 필요합니다",
     subjectDue: "복습할 카드 {due}장 — 5분이면 확실히 익힐 수 있어요",

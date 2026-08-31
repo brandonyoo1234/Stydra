@@ -37,13 +37,8 @@ const en = {
     locked: "Locked",
     unlocked: "Unlocked",
     skipToContent: "Skip to content",
-    // The buttons under a quota refusal (components/UpgradePrompt). The price
-    // is on the button on purpose: this is the highest-intent moment in the
-    // app, and every other upgrade button already states what it costs —
-    // hiding it only here read as having something to hide. Amounts are held
-    // to PRICE_USD by tests/price-truth.test.ts in every locale.
-    upgradePro: "Upgrade to Pro — $7.99/mo",
-    upgradeMax: "Upgrade to Max — $24.99/mo",
+    upgradePro: "Upgrade to Pro",
+    upgradeMax: "Upgrade to Max",
     send: "Send",
     examDate: "Exam date",
     packTitle: "Pack title",
@@ -90,7 +85,6 @@ const en = {
     body: "Pro unlocks the AI tutor on every page, deep-dive articles, the live voice tutor, 25 flashcards per pack, and unlimited packs — everything to study faster.",
     cta: "Upgrade to Pro — $7.99/mo",
     later: "Maybe later",
-    lastFreePack: "This is your last free pack this month.",
   },
   // Add-to-home-screen banner (components/InstallPrompt).
   pwa: {
@@ -1044,7 +1038,6 @@ const en = {
     backToSubjects: "← Back to subjects",
     regenerate: "Regenerate",
     failed: "Couldn’t write that deep dive. Please try again in a moment.",
-    noTopics: "There’s nothing readable in that pack to write about. Open it and check its cards.",
     studyFlashcards: "Study flashcards →",
   },
   feedback: {
@@ -1531,24 +1524,16 @@ const en = {
       google: "Continue with Google",
       orEmail: "or use email",
     },
-    // Shown only inside Instagram's and Facebook's in-app browsers — see
-    // lib/webview.ts. It names no browser, because the right one differs by
-    // phone and naming the wrong one is worse than naming none.
-    webview: {
-      heading: "Open this in your browser",
-      body: "You're in an app's built-in browser. It can lose your account halfway through signing up. Copy this link and open it where you normally browse.",
-      copyLink: "Copy link",
-    },
     try: {
       eyebrow: "Free demo — no account",
-      heading: "Turn your notes into flashcards in seconds.",
-      sub: "Paste anything you're studying and watch real flashcards appear. One free pack, no signup, no card needed. Create a free account afterwards if you want to keep them.",
+      heading: "Watch it turn your notes into flashcards.",
+      sub: "Paste anything you're studying and get real flashcards in seconds. No signup, no card. Create a free account afterwards if you want to keep them.",
       label: "Your notes",
       useSample: "Use sample notes",
       placeholder: "Paste a few paragraphs — lecture notes, a textbook section, an article…",
       cta: "Build my flashcards",
       building: "Building…",
-      noAccount: "No account needed · one free demo pack",
+      noAccount: "No account needed · {limit} free demos a day",
       tapToReveal: "Tap to reveal the answer",
       buildingTitle: "Building your pack…",
       writing: "writing…",
@@ -1559,7 +1544,7 @@ const en = {
       },
       willTrim: "The demo reads the first {limit} characters. Create a free account to use all of it.",
       errEmpty: "Paste some notes first.",
-      errIpUsed: "You've already used your free demo pack. Create a free account to keep building — it's still free, no card needed.",
+      errDayIp: "You've used all {limit} free demo packs for today. Create a free account to build more — no card needed.",
       errDayGlobal: "The free demo has hit today's limit. Create a free account to keep going — it's still free.",
       errUnavailable: "The demo is temporarily unavailable. Create a free account to build a pack.",
       failed: "That didn't work. Please try again in a moment.",
@@ -1633,7 +1618,7 @@ const en = {
    * doesn't land in the same inbox every morning.
    */
   email: {
-    subjectStreak: "Don't break your {streak}-day streak — {due} cards due",
+    subjectStreak: "🔥 Don't break your {streak}-day streak — {due} cards due",
     subjectStreakNext: "{due} cards between you and a {next}-day streak",
     subjectStreakShort: "Your {streak}-day streak needs {due} quick reviews today",
     subjectDue: "{due} cards are due — five minutes to lock them in",

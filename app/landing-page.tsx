@@ -14,12 +14,27 @@ import { useI18n } from "@/app/language-provider";
 import { NavLogo } from "@/components/NavLogo";
 import { ScrollStory } from "@/components/ScrollStory";
 import { useScrolled } from "@/lib/use-scrolled";
-import { useFunnelOnce } from "@/lib/use-funnel";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
 import { LANDING_FAQ } from "@/lib/faq";
 import { playReel, REEL_BEATS, type ReelFrame } from "@/lib/preview-reel";
-import { Icon, type IconName } from "@/components/Icon";
+import {
+  ArrowRight,
+  Brain,
+  CalendarCheck,
+  Camera,
+  ChatCircleDots,
+  Check,
+  ClipboardText,
+  Flame,
+  Headphones,
+  Lightning,
+  ListChecks,
+  Minus,
+  ShieldCheck,
+  Target,
+  Timer,
+} from "@phosphor-icons/react";
 
 /**
  * The signed-in home is a different page that happens to share a URL. Loading
@@ -169,7 +184,7 @@ function AppPreview() {
           /* Phase 2: study guide steps */
           <motion.div key="guide" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
             <div className="flex items-center gap-2 mb-3">
-              <Icon name="checklist" aria-hidden size={14} color="var(--primary)" />
+              <ListChecks aria-hidden size={14} color="var(--primary)" />
               <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>{t("landing.preview.studyGuide")}</p>
             </div>
             <div className="space-y-2">
@@ -193,7 +208,7 @@ function AppPreview() {
           /* Phase 3: flashcards */
           <motion.div key="cards" className="absolute inset-x-0 px-5 pt-4" {...phaseAnim}>
             <div className="flex items-center gap-2 mb-3">
-              <Icon name="brain" aria-hidden size={14} color="var(--primary)" />
+              <Brain aria-hidden size={14} color="var(--primary)" />
               <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.primary }}>{t("landing.preview.flashcards")} · {cardCount}/4</p>
             </div>
             <div className="grid grid-cols-2 gap-2 mb-2">
@@ -210,7 +225,7 @@ function AppPreview() {
                 style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}
                 initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ type: "spring", stiffness: 280, damping: 22 }}>
-                <Icon name="check" weight={2.25} aria-hidden size={14} color="var(--primary)" />
+                <Check aria-hidden size={14} weight="bold" color="var(--primary)" />
                 <p className="text-xs" style={{ color: S.accent }}>{t("landing.preview.packSaved")}</p>
               </motion.div>
             )}
@@ -234,12 +249,12 @@ function ComparisonTable() {
   const Cell = ({ on, hero }: { on: boolean; hero?: boolean }) => (
     <td className="px-4 py-3.5 text-center" style={hero ? { background: TINT } : undefined}>
       {on ? (
-        <Icon name="check" weight={2.25} aria-hidden size={16} color={hero ? "var(--primary)" : "var(--accent)"} style={{ display: "inline" }} />
+        <Check aria-hidden size={16} weight="bold" color={hero ? "var(--primary)" : "var(--accent)"} style={{ display: "inline" }} />
       ) : (
         // No fade. This mark is the whole content of the cell — it is what
         // says the competitor does not have the row — and at 0.5 it sat at
         // 2.25:1 where WCAG 1.4.11 asks 3:1 of a graphic that carries meaning.
-        <Icon name="minus" aria-hidden size={14} color="var(--muted)" style={{ display: "inline" }} />
+        <Minus aria-hidden size={14} color="var(--muted)" style={{ display: "inline" }} />
       )}
       {/* The mark being the whole content of the cell cuts both ways: it is
           also the whole content for a reader who gets no pixels, and an <svg>
@@ -372,16 +387,6 @@ export default function Home() {
   const [user, setUser] = useState<{ id: string; email: string | null; createdAt: string | null } | null>(null);
   const isMobile = useIsMobile();
   const scrolled = useScrolled();
-
-  // The denominator for everything downstream, and only for the visitors it is
-  // a denominator of: `loggedIn === false` is this page rendering as the
-  // marketing page rather than as the signed-in home below. A returning
-  // student's visit is not a landing, and counting it as one deflates every
-  // rate measured against it. Null — auth not yet settled — is not false.
-  //
-  // First-party only. `page_view` has no Meta name; the pixel reports its own
-  // PageView from the head script, on its own list of routes.
-  useFunnelOnce("page_view", loggedIn === false, { locale });
 
   // Scroll-linked motion (marketing page): top progress bar + hero parallax
   const reduced = useReducedMotion();
@@ -575,7 +580,7 @@ export default function Home() {
                   <Link href={signupPath()}
                     className="btn-glow inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-base"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("landing.hero.ctaPrimary")} <Icon name="arrowRight" weight={2.25} aria-hidden size={17} />
+                    {t("landing.hero.ctaPrimary")} <ArrowRight aria-hidden size={17} weight="bold" />
                   </Link>
                   {/* The demo, not an anchor. This slot is what a visitor who
                       isn't ready to hand over an email presses, and pointing it
@@ -610,12 +615,12 @@ export default function Home() {
                   <>
                     <div className="absolute -top-4 -right-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
                       style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1s both" }}>
-                      <Icon name="clock" aria-hidden size={14} color="var(--primary)" />
+                      <Timer aria-hidden size={14} color="var(--primary)" />
                       <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.generate")}</p>
                     </div>
                     <div className="absolute -bottom-4 -left-3 flex items-center gap-2 rounded-full px-3.5 py-2 shadow-xl"
                       style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "popIn 0.5s ease 1.3s both" }}>
-                      <Icon name="flame" weight={2.5} aria-hidden size={14} color="var(--primary)" />
+                      <Flame aria-hidden size={14} weight="fill" color="var(--primary)" />
                       <p className="text-xs font-medium" style={{ color: S.text }}>{t("landing.badges.streak")}</p>
                     </div>
                   </>
@@ -675,17 +680,18 @@ export default function Home() {
               </div>
               <div className="lg:col-span-8">
                 {[
-                  { n: "01", icon: "doc", title: t("landing.how.step1Title"), desc: t("landing.how.step1Desc") },
-                  { n: "02", icon: "bolt", title: t("landing.how.step2Title"), desc: t("landing.how.step2Desc") },
-                  { n: "03", icon: "calendar", title: t("landing.how.step3Title"), desc: t("landing.how.step3Desc") },
+                  { n: "01", icon: ClipboardText, title: t("landing.how.step1Title"), desc: t("landing.how.step1Desc") },
+                  { n: "02", icon: Lightning, title: t("landing.how.step2Title"), desc: t("landing.how.step2Desc") },
+                  { n: "03", icon: CalendarCheck, title: t("landing.how.step3Title"), desc: t("landing.how.step3Desc") },
                 ].map((s, i) => {
+                  const Icon = s.icon;
                   return (
                     <Reveal key={s.n} delay={i * 100}>
                       <div className="flex gap-6 sm:gap-10 py-8 items-start" style={{ borderTop: i === 0 ? "none" : `1px solid ${S.border}` }}>
                         <span className="font-display text-4xl sm:text-5xl font-bold shrink-0 leading-none" style={{ color: S.border }}>{s.n}</span>
                         <div className="flex-1 pt-1">
                           <div className="flex items-center gap-2.5 mb-2">
-                            <Icon name={s.icon as IconName} aria-hidden size={18} color="var(--primary)" />
+                            <Icon aria-hidden size={18} weight="duotone" color="var(--primary)" />
                             <h3 className="text-lg sm:text-xl font-semibold" style={{ color: S.text }}>{s.title}</h3>
                           </div>
                           <p className="text-sm sm:text-base leading-relaxed max-w-lg" style={{ color: S.muted }}>{s.desc}</p>
@@ -717,7 +723,7 @@ export default function Home() {
                 style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex-1">
                   <div className="flex items-center gap-2.5 mb-3">
-                    <Icon name="target" aria-hidden size={20} color="var(--primary)" />
+                    <Target aria-hidden size={20} weight="duotone" color="var(--primary)" />
                     <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.reviewTitle")}</h3>
                   </div>
                   <p className="text-sm leading-relaxed max-w-sm" style={{ color: S.muted }}>
@@ -753,7 +759,7 @@ export default function Home() {
             <Reveal delay={80} className="md:row-span-2">
               <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center gap-2.5 mb-3">
-                  <Icon name="chat" aria-hidden size={20} color="var(--primary)" />
+                  <ChatCircleDots aria-hidden size={20} weight="duotone" color="var(--primary)" />
                   <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.tutorTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed mb-6" style={{ color: S.muted }}>
@@ -779,7 +785,7 @@ export default function Home() {
             <Reveal delay={120}>
               <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center gap-2.5 mb-3">
-                  <Icon name="brain" aria-hidden size={20} color="var(--primary)" />
+                  <Brain aria-hidden size={20} weight="duotone" color="var(--primary)" />
                   <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.quizTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
@@ -789,7 +795,7 @@ export default function Home() {
                   <div className="rounded-lg px-3 py-2 text-xs flex items-center justify-between"
                     style={{ background: "color-mix(in srgb, #EF4444 10%, var(--bg))", border: "1px solid color-mix(in srgb, #EF4444 30%, transparent)", color: S.text }}>
                     <span>{t("landing.toolkit.demoWrong")}</span>
-                    <Icon name="x" size={16} weight={2} style={{ color: "color-mix(in srgb, #EF4444 75%, var(--text))" }} />
+                    <span aria-hidden style={{ color: "color-mix(in srgb, #EF4444 75%, var(--text))" }}>✕</span>
                     <span className="sr-only">{t("quiz.answerWrong")}</span>
                   </div>
                   <div className="rounded-lg px-3 py-2 text-xs leading-relaxed"
@@ -805,7 +811,7 @@ export default function Home() {
             <Reveal delay={160}>
               <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center gap-2.5 mb-3">
-                  <Icon name="camera" aria-hidden size={20} color="var(--primary)" />
+                  <Camera aria-hidden size={20} weight="duotone" color="var(--primary)" />
                   <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.solverTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
@@ -825,7 +831,7 @@ export default function Home() {
             <Reveal delay={200}>
               <div className="rounded-2xl p-7 h-full flex flex-col" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex items-center gap-2.5 mb-3">
-                  <Icon name="headphones" aria-hidden size={20} color="var(--primary)" />
+                  <Headphones aria-hidden size={20} weight="duotone" color="var(--primary)" />
                   <h3 className="text-base font-semibold" style={{ color: S.text }}>{t("landing.toolkit.audioTitle")}</h3>
                 </div>
                 <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
@@ -857,7 +863,7 @@ export default function Home() {
                 style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 <div className="flex-1">
                   <div className="flex items-center gap-2.5 mb-3">
-                    <Icon name="flame" aria-hidden size={20} color="var(--primary)" />
+                    <Flame aria-hidden size={20} weight="duotone" color="var(--primary)" />
                     <h3 className="text-lg font-semibold" style={{ color: S.text }}>{t("landing.toolkit.weakspotsTitle")}</h3>
                   </div>
                   <p className="text-sm leading-relaxed max-w-md" style={{ color: S.muted }}>
@@ -896,24 +902,25 @@ export default function Home() {
             <div className="lg:col-span-8">
               {[
                 {
-                  icon: "checklist",
+                  icon: ListChecks,
                   title: t("landing.difference.row1Title"),
                   body: t("landing.difference.row1Body"),
                   them: t("landing.difference.row1Them"),
                 },
                 {
-                  icon: "target",
+                  icon: Target,
                   title: t("landing.difference.row2Title"),
                   body: t("landing.difference.row2Body"),
                   them: t("landing.difference.row2Them"),
                 },
                 {
-                  icon: "calendar",
+                  icon: CalendarCheck,
                   title: t("landing.difference.row3Title"),
                   body: t("landing.difference.row3Body"),
                   them: t("landing.difference.row3Them"),
                 },
               ].map((row, i) => {
+                const Icon = row.icon;
                 return (
                   <Reveal key={row.title} delay={i * 100}>
                     <div className="py-7" style={{ borderTop: i === 0 ? "none" : `1px solid ${S.border}` }}>
@@ -924,13 +931,13 @@ export default function Home() {
                               in words. Unlike the table's marks, nothing is
                               lost by hiding it — and it is the only other icon
                               on this page alone in its box. */}
-                          <Icon name={row.icon as IconName} aria-hidden size={20} color="var(--primary)" />
+                          <Icon aria-hidden size={20} weight="duotone" color="var(--primary)" />
                         </div>
                         <div className="flex-1">
                           <h3 className="font-semibold text-base sm:text-lg mb-1.5" style={{ color: S.text }}>{row.title}</h3>
                           <p className="text-sm leading-relaxed max-w-xl" style={{ color: S.muted }}>{row.body}</p>
                           <p className="mt-2.5 text-xs flex items-center gap-1.5" style={{ color: S.muted }}>
-                            <Icon name="minus" aria-hidden size={12} /> {row.them}
+                            <Minus aria-hidden size={12} /> {row.them}
                           </p>
                         </div>
                       </div>
@@ -1063,7 +1070,7 @@ export default function Home() {
                   <ul className="mt-6 space-y-2.5 flex-1">
                     {p.features.map((f) => (
                       <li key={f} className="flex items-start gap-2.5 text-sm" style={{ color: S.accent }}>
-                        <Icon name="check" weight={2.25} aria-hidden size={15} color="var(--primary)" className="mt-0.5 shrink-0" /> {f}
+                        <Check aria-hidden size={15} weight="bold" color="var(--primary)" className="mt-0.5 shrink-0" /> {f}
                       </li>
                     ))}
                   </ul>
@@ -1081,7 +1088,7 @@ export default function Home() {
           <Reveal delay={120}>
             <div className="mt-6 rounded-2xl px-6 py-5 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left"
               style={{ border: `1px solid ${S.border}` }}>
-              <Icon name="shield" aria-hidden size={26} color="var(--primary)" className="shrink-0" />
+              <ShieldCheck aria-hidden size={26} weight="duotone" color="var(--primary)" className="shrink-0" />
               <p className="text-sm leading-relaxed flex-1" style={{ color: S.muted }}>
                 <span style={{ color: S.text, fontWeight: 600 }}>{t("landing.pricing.riskTitle")}</span>{" "}
                 {t("landing.pricing.riskBody")}
@@ -1142,7 +1149,7 @@ export default function Home() {
                 <div className="mt-9 flex flex-col sm:flex-row sm:justify-center items-center gap-4">
                   <Link href={signupPath()} className="btn-glow inline-flex items-center gap-2 rounded-full px-9 py-4 text-base"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("landing.finalCta.button")} <Icon name="arrowRight" weight={2.25} aria-hidden size={17} />
+                    {t("landing.finalCta.button")} <ArrowRight aria-hidden size={17} weight="bold" />
                   </Link>
                   {/* Somebody who read the whole page and still didn't press
                       the button at the top is exactly who this is for. */}
