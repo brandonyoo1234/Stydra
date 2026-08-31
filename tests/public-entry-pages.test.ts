@@ -216,7 +216,9 @@ test("every screen that isn't deliberately public is behind the gate", () => {
     "/youtube-to-notes",
     "/powerpoint-to-flashcards",
     "/handwritten-notes-to-flashcards",
-    "/vs/turbolearn", // the comparison page
+    "/vs/turbolearn", // the comparison pages
+    "/vs/anki",
+    "/vs/solvely",
     "/share/[share_id]", // a shared pack
     "/invite/[token]", // a friend's invite
     // The translated landing pages. Built from LOCALES rather than typed out:

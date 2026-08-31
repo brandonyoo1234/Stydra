@@ -38,6 +38,8 @@ const SIBLINGS = [
   { href: "/powerpoint-to-flashcards", label: "PowerPoint to flashcards" },
   { href: "/handwritten-notes-to-flashcards", label: "Handwritten notes to flashcards" },
   { href: "/vs/turbolearn", label: "Stydra vs TurboLearn AI" },
+  { href: "/vs/anki", label: "Stydra vs Anki" },
+  { href: "/vs/solvely", label: "Stydra vs Solvely" },
 ];
 
 /**

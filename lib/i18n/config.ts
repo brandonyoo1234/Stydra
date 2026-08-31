@@ -239,6 +239,8 @@ export const FIXED_LANGUAGE_PATHS: Readonly<Record<string, Locale>> = {
   "/powerpoint-to-flashcards": DEFAULT_LOCALE,
   "/handwritten-notes-to-flashcards": DEFAULT_LOCALE,
   "/vs/turbolearn": DEFAULT_LOCALE,
+  "/vs/anki": DEFAULT_LOCALE,
+  "/vs/solvely": DEFAULT_LOCALE,
   "/privacy": DEFAULT_LOCALE,
   "/terms": DEFAULT_LOCALE,
   "/offline": DEFAULT_LOCALE,

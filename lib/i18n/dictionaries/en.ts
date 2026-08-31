@@ -277,7 +277,7 @@ const en = {
     },
     comparison: {
       eyebrow: "Side by side", title: "Where Stydra is actually different.",
-      note: "Compared on publicly listed features, July 2026. These tools ship changes constantly — check their own sites for the latest.",
+      note: "Compared on publicly listed features, August 2026. These tools ship changes constantly — check their own sites for the latest.",
       capability: "Capability",
       // What each cell's tick or dash says, for a reader who gets no pixels.
       // The mark is the entire content of the cell, so without these the whole

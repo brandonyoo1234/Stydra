@@ -80,7 +80,9 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/youtube-to-notes", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
   { path: "/powerpoint-to-flashcards", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.8 },
   { path: "/handwritten-notes-to-flashcards", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.8 },
-  { path: "/vs/turbolearn", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/vs/turbolearn", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/vs/anki", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/vs/solvely", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
   { path: "/privacy", updated: "2026-08-25", changeFrequency: "yearly", priority: 0.2 },
   { path: "/terms", updated: "2026-07-28", changeFrequency: "yearly", priority: 0.2 },
   /**
@@ -263,6 +265,8 @@ const GENERATED_CARDS: readonly string[] = [
   "/powerpoint-to-flashcards",
   "/handwritten-notes-to-flashcards",
   "/vs/turbolearn",
+  "/vs/anki",
+  "/vs/solvely",
 ];
 
 /** Whether the segment rendering `path` draws its own preview card. */

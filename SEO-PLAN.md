@@ -101,17 +101,32 @@ every written count to it.
 
 ## What is left, ranked by leverage per hour
 
-1. **Google Search Console, then Bing Webmaster Tools.** Verify the domain,
-   submit `https://stydra.xyz/sitemap.xml`, and request indexing on the eleven
-   new URLs. Nothing above is worth anything until a crawler is told. **Only you
-   can do this** — it needs DNS or a signed-in Google account.
-2. **Expand `/vs/*`.** `lib/comparison.ts` already holds Turbo AI, Anki and
-   Solvely with dated capability matrices, and only Turbo AI has a page.
-   Comparison queries are the highest commercial intent in this category. This
-   is **blocked on research, not code**: the rule in that file has no exception —
-   a `false` requires opening the product's own public pages and failing to find
-   the capability, and `checked` has to move with it, which
-   `tests/comparison.test.ts` ties to the landing page's dated line.
+1. **Bing Webmaster Tools.** ~~Google Search Console~~ — done 2026-08-31: the
+   property is verified by meta tag, `https://stydra.xyz/sitemap.xml` is
+   submitted (its row sat on "가져올 수 없음" for a day, but a live URL test came
+   back "페이지 색인을 생성할 수 있음", so Googlebot can fetch it — that state is the
+   post-submission placeholder, not a defect), and indexing was requested on
+   `/`, `/free-flashcard-maker`, `/pdf-to-flashcards`,
+   `/powerpoint-to-flashcards`, `/handwritten-notes-to-flashcards`,
+   `/youtube-to-notes`, `/vs/turbolearn`, `/try` and `/es`. The daily quota is
+   ~10–12 requests and it ran out at `/hi`; **still to request: `/hi`,
+   `/vs/anki`, `/vs/solvely`, and the six remaining locale homepages.** Bing is
+   still open and **only you can do it** — it is an OAuth grant.
+2. ~~**Expand `/vs/\*`.**~~ Done 2026-08-31. `/vs/anki` and `/vs/solvely`
+   shipped alongside `/vs/turbolearn`, and the research that blocked them is
+   written up in `lib/comparison.ts`'s docblock. Two rows moved **towards the
+   competitors**, which is what an honest re-check looks like: Anki gained
+   `weakSpots` (its manual's Custom Study offers "review forgotten cards"), and
+   Solvely gained `whyWrong` and `weakSpots` (its own home page sells "adaptive
+   quizzes that pinpoint your weak spots and explain exactly why each answer is
+   right or wrong"). Solvely now shows 8 of 10, which makes `/vs/solvely` a
+   deliberately short page — the alternative was a sweep a Solvely user would
+   catch. `checked` moved to `2026-08-31` on all three, so the dated line under
+   the table moved to August in all ten dictionaries, as
+   `tests/comparison.test.ts` requires. The parity list is now a field on each
+   rival rather than a Turbo-only const, and the tests check both directions for
+   every rival — a capability a competitor has that is missing from their page
+   fails the build.
 3. **More use-case pages, one intent each.** The next honest ones are a study
    guide page and a quiz page. Both need a decision first: the demo at `/try`
    returns a title and six flashcards only, so neither page can point its main

@@ -224,7 +224,7 @@ const pt: Dictionary = {
       c4q: "O que é quimiosmose?", c4a: "O gradiente de H+ aciona a ATP sintase",
     },
     comparison: {
-      eyebrow: "Lado a lado", title: "Onde a Stydra é realmente diferente.", note: "Comparado com funcionalidades divulgadas publicamente, julho de 2026. Estas ferramentas mudam constantemente — confira os sites oficiais.",
+      eyebrow: "Lado a lado", title: "Onde a Stydra é realmente diferente.", note: "Comparado com funcionalidades divulgadas publicamente, agosto de 2026. Estas ferramentas mudam constantemente — confira os sites oficiais.",
       capability: "Recurso",
       has: "Sim", lacks: "Não",
       r1: "Resumos, flashcards e quizzes a partir do seu material",

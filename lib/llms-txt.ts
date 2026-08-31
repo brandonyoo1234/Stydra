@@ -82,6 +82,10 @@ const PAGE_NOTES: Record<string, string> = {
     "Turning photographed handwritten pages into flashcards, and what the vision reading does and does not manage.",
   "/vs/turbolearn":
     "A dated, source-linked comparison with Turbo AI, including what both products do equally well.",
+  "/vs/anki":
+    "A dated comparison with Anki that concedes Anki's scheduler is better, and explains the CSV export that puts Stydra's generated cards into an Anki collection.",
+  "/vs/solvely":
+    "A dated comparison with Solvely, which does eight of the ten things compared here; the two that differ are free-recall grading and a live voice tutor.",
   "/privacy": "What is stored, what is not, and how to delete an account and its contents.",
   "/terms": "The subscription terms, the quotas each plan commits to, and the refund position.",
   /**

@@ -31,6 +31,7 @@ import {
   TURBO_PARITY,
   capabilityKey,
   rivalHas,
+  rivalNamed,
   type Capability,
 } from "../lib/comparison";
 import { LOCALES } from "../lib/i18n/config";
@@ -39,6 +40,13 @@ import en from "../lib/i18n/dictionaries/en";
 const ROOT = join(import.meta.dirname, "..");
 const LANDING = readFileSync(join(ROOT, "app/landing-page.tsx"), "utf8");
 const VS = readFileSync(join(ROOT, "app/vs/turbolearn/page.tsx"), "utf8");
+
+/** Every comparison page, by the rival it is about. */
+const VS_PAGES: Record<string, string> = {
+  "Turbo AI": "app/vs/turbolearn/page.tsx",
+  Anki: "app/vs/anki/page.tsx",
+  Solvely: "app/vs/solvely/page.tsx",
+};
 
 const rival = (name: string) => {
   const found = RIVALS.find((r) => r.name === name);
@@ -63,29 +71,46 @@ test("the products' own headline features are not denied", () => {
   assert.equal(rivalHas(rival("Solvely"), "generate"), true);
 });
 
-test("the two pages cannot disagree about what Turbo AI does", () => {
-  // A line on /vs/turbolearn saying both tools do something, two clicks from a
+test("no comparison page can disagree with the table about what a rival does", () => {
+  // A line on a /vs page saying both tools do something, two clicks from a
   // table saying only one of them does, is the contradiction that shipped.
-  for (const item of TURBO_PARITY) {
-    if (!item.capability) continue;
-    assert.equal(
-      rivalHas(rival("Turbo AI"), item.capability),
-      true,
-      `"${item.text}" is listed as something both tools do`,
-    );
+  for (const r of RIVALS) {
+    for (const item of r.parity) {
+      if (!item.capability) continue;
+      assert.equal(
+        rivalHas(r, item.capability),
+        true,
+        `${r.name}: "${item.text}" is listed as something both tools do`,
+      );
+    }
   }
 });
 
-test("nothing Turbo AI does is left off the page comparing us to it", () => {
+test("nothing a rival does is left off the page comparing us to it", () => {
   // The other direction, and the reason `capability` is not decoration: a
   // capability quietly dropped from the parity list reads as us claiming they
-  // don't have it, which is the same lie in a friendlier font.
-  for (const capability of rival("Turbo AI").has) {
-    assert.ok(
-      TURBO_PARITY.some((p) => p.capability === capability),
-      `${capability} is missing from "What both tools do"`,
-    );
+  // don't have it, which is the same lie in a friendlier font. It is also the
+  // check that makes conceding a row expensive to skip — Solvely gained two
+  // capabilities in the August re-check, and this test is what forced them
+  // onto the page that compares us to it.
+  for (const r of RIVALS) {
+    for (const capability of r.has) {
+      assert.ok(
+        r.parity.some((p) => p.capability === capability),
+        `${r.name}: ${capability} is missing from "What both tools do"`,
+      );
+    }
+    assert.ok(r.parity.length > 0, `${r.name} has no parity list`);
   }
+});
+
+test("the parity list a rival is described by is the one on its own page", () => {
+  // TURBO_PARITY is the alias the first comparison page was written against,
+  // kept so that page did not have to be rewritten. It has to keep pointing at
+  // the same array the matrix holds, or /vs/turbolearn silently stops being
+  // covered by the two tests above.
+  assert.equal(TURBO_PARITY, rivalNamed("Turbo AI").parity);
+  assert.throws(() => rivalNamed("Turbolearn"), /no rival named/);
 });
 
 test("every capability the table compares is one Stydra has", () => {
@@ -161,9 +186,24 @@ test("the column headings are the products, not a second list of names", () => {
   assert.match(LANDING, /\{rival\.name\}/);
 });
 
-test("the parity list on the comparison page comes from the same file", () => {
+test("the parity list on every comparison page comes from the same file", () => {
   assert.match(VS, /const SAME = TURBO_PARITY\.map\(/);
-  assert.equal(/const SAME = \[\s*"/.test(VS), false);
+  // Every rival in the matrix has a page, and no page writes its own list: a
+  // literal here is how the landing table and the comparison page drifted the
+  // first time, and it is invisible until a reader who uses the product spots
+  // it.
+  for (const [name, file] of Object.entries(VS_PAGES)) {
+    const src = readFileSync(join(ROOT, file), "utf8");
+    assert.match(
+      src,
+      /\.parity\.map\(|TURBO_PARITY\.map\(/,
+      `${file} does not render ${name}'s parity list from lib/comparison.ts`,
+    );
+    assert.equal(/const SAME = \[\s*"/.test(src), false, `${file} writes its own list`);
+  }
+  for (const r of RIVALS) {
+    assert.ok(VS_PAGES[r.name], `${r.name} is in the table with no page comparing us to it`);
+  }
 });
 
 test("every row of the table has a label in the dictionary", () => {

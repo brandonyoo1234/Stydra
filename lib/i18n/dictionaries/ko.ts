@@ -239,7 +239,7 @@ const ko: Dictionary = {
     },
     comparison: {
       eyebrow: "나란히 비교", title: "Stydra가 실제로 다른 지점.",
-      note: "2026년 7월 기준으로 공개된 기능을 비교했습니다. 각 서비스는 계속 바뀌므로 최신 정보는 해당 사이트에서 확인하세요.",
+      note: "2026년 8월 기준으로 공개된 기능을 비교했습니다. 각 서비스는 계속 바뀌므로 최신 정보는 해당 사이트에서 확인하세요.",
       capability: "기능",
       // What each cell's tick or dash says, for a reader who gets no pixels.
       // The mark is the entire content of the cell, so without these the whole

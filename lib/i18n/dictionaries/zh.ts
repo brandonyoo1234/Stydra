@@ -218,7 +218,7 @@ const zh: Dictionary = {
       c4q: "什么是化学渗透？", c4a: "H+ 梯度驱动 ATP 合酶",
     },
     comparison: {
-      eyebrow: "并排对比", title: "Stydra 真正的不同之处。", note: "基于公开列出的功能对比，2026 年 7 月。这些工具持续更新——最新信息请查看各自官网。",
+      eyebrow: "并排对比", title: "Stydra 真正的不同之处。", note: "基于公开列出的功能对比，2026 年 8 月。这些工具持续更新——最新信息请查看各自官网。",
       capability: "功能",
       // 有/无 rather than 是/否: this is "has the feature", not "yes/no".
       has: "有", lacks: "无",

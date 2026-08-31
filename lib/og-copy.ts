@@ -124,4 +124,24 @@ export const OG_CARDS = {
     headline: ["Stydra vs TurboLearn:", "an honest comparison."],
     chips: ["What both do", "Where they differ", "Checked and dated"],
   },
+  // The Anki card leads with the concession, not the pitch. An Anki user is
+  // the most sceptical reader this site gets, and "we schedule better than
+  // Anki" is a claim they know is false before they tap — whereas "Anki
+  // schedules, Stydra writes the cards" is the actual division of labour and
+  // is why the page converts them without asking them to leave.
+  "/vs/anki": {
+    alt: "Stydra vs Anki — an honest, dated comparison, and how to use both",
+    eyebrow: "Comparison",
+    headline: ["Anki schedules.", "Stydra writes the cards."],
+    chips: ["Exports into Anki", "Grades free recall", "Checked and dated"],
+  },
+  // Solvely does eight of the ten things this site compares on, so the card
+  // cannot promise a sweep. It names the one distinction the page is actually
+  // about and lets the honesty do the work.
+  "/vs/solvely": {
+    alt: "Stydra vs Solvely — an honest, dated comparison of two close tools",
+    eyebrow: "Comparison",
+    headline: ["Solvely gets answers.", "Stydra makes it stick."],
+    chips: ["Free-recall grading", "Voice tutor", "Checked and dated"],
+  },
 } as const satisfies Record<string, OgCardCopy>;
