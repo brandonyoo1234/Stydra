@@ -83,7 +83,9 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     why: "the 'you already have an account' strip above the demo, which renders only once getSession has handed back an id",
   },
   "app/signed-in-home.tsx": {
-    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upload", "/upload"],
+    // /upgrade twice: the desktop nav button and the mobile banner row, both
+    // rendered only when plan === "free" — a plan nobody has without a session.
+    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upgrade", "/upgrade", "/upload", "/upload"],
     why: "the signed-in home, which app/landing-page.tsx renders only when there is a session",
   },
 };
