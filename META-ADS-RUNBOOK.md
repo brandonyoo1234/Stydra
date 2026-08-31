@@ -51,8 +51,21 @@ have to be rebuilt. If you are reading this before creating anything, the
 lesson is only this: **make the portfolio first, and create the ad account and
 the dataset inside it.** Everything downstream then works on the first try.
 
-Domain verification for stydra.xyz (Brand Safety → Domains, above) is
-portfolio-only and is still outstanding.
+**Domain verification: done 2026-08-27**, and by the meta-tag route rather than
+the DNS TXT one. Both are offered and only one of them lives with the code —
+`verification.other` in `app/layout.tsx` puts
+`<meta name="facebook-domain-verification">` in the static head of every page,
+which satisfies Meta's own warning that a tag injected by JavaScript fails.
+Verified on the first click, with none of the 72 hours their note allows for.
+The token there is public by design and is not a secret: it proves control of
+the domain to anything that can fetch the page.
+
+**Both custom audiences were rebuilt 2026-08-27** on dataset
+`2160446321210235` — see section 3. Both read *Populating / Available for use*.
+
+Still outstanding, and owner-only: **a payment method on ad account
+`943554044723985`** (Ads Manager → Billing → Payment settings). Nothing can
+spend until it is there.
 
 **Lemon Squeezy.** DONE 2026-08-25: the product's confirmation modal now
 carries the button "Open Stydra" pointing at https://stydra.xyz, and the launch
@@ -183,16 +196,18 @@ data the test exists to produce.
 
 ## 3. Day one
 
-**All four have to be built from scratch on dataset `2160446321210235`.** Two
-of them existed on the old pixel and were lost with it on 2026-08-27 — see the
-Business Portfolio note in section 1 — so there is nothing to carry over.
+**All four had to be built from scratch on dataset `2160446321210235`.** The
+two that existed on the old pixel were lost with it on 2026-08-27 — see the
+Business Portfolio note in section 1 — so there was nothing to carry over.
 
-Build these two as soon as any traffic has run:
+These two are **rebuilt, 2026-08-27**, both *Populating / Available for use*:
 
-1. `Demo visitors (/try) - 180d` — website visitors, URL contains `/try`.
-2. `All site visitors - 180d (lookalike seed)` — all visitors. Not originally
-   on this list; it is the broadest seed a lookalike can be built from, and it
-   is the most useful audience available before the funnel events exist.
+1. `Demo visitors (/try) - 180d` — people who visited specific web pages, URL
+   contains `/try`, retention 180 days.
+2. `All site visitors - 180d (lookalike seed)` — all website visitors, 180
+   days. Not originally on this list; it is the broadest seed a lookalike can
+   be built from, and the most useful audience available before the funnel
+   events exist.
 
 And these two the day their event first fires:
 

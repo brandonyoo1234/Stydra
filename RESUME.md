@@ -158,11 +158,25 @@ cost was one day of pixel history that was entirely our own test traffic — no
 Leads, no purchases — which is why this was the cheap branch rather than the
 lossy one.
 
-**Custom audiences must be rebuilt.** The two that existed
-(`Demo visitors (/try) - 180d`, URL contains `/try`, and
-`All site visitors - 180d (lookalike seed)`) were on the old pixel and under the
-old ad account, so they are gone in practice. Recreate them on the new pixel
-once traffic is flowing; they backfill within their retention window.
+**Custom audiences: rebuilt 2026-08-27.** The two that existed were on the old
+pixel and under the old ad account, so they were gone in practice. Both now
+exist again on dataset `2160446321210235` and read *Populating / Available for
+use*: `Demo visitors (/try) - 180d` (URL contains `/try`, 180 days) and
+`All site visitors - 180d (lookalike seed)` (all visitors, 180 days). They
+backfill within their retention window, so the pixel-live date binds, not the
+created date. The other two — Lead-no-CompleteRegistration and
+CompleteRegistration-no-Purchase — still cannot be built: Meta's rule builder
+only offers events the dataset has already received.
+
+**stydra.xyz is verified, 2026-08-27.** By meta tag rather than DNS, so it
+lives in the repo: `verification.other` in `app/layout.tsx` puts
+`<meta name="facebook-domain-verification">` in the static head of every page.
+That token is public by design and is not a secret. This is what keeps
+aggregated event measurement on iOS traffic, which is a meaningful share of the
+audience this campaign is aimed at.
+
+**Nothing can spend yet.** Ad account `943554044723985` has no payment method;
+that is the owner's to add, in Ads Manager → Billing → Payment settings.
 
 **Five synthetic events exist in both Meta and `funnel_events`** from verifying
 the relay on 2026-08-27: one `lead` and four `initiate_checkout`. Subtract them
