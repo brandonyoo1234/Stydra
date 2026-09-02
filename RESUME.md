@@ -251,3 +251,24 @@ carried no `_fbc`, and now carries the buyer's user agent
 Next check after deploy: Events Manager → dataset → Event Match Quality per
 event; Purchase has no browser IP (webhook), everything else is there. The
 campaign should optimise for Lead/CompleteRegistration until purchases exist.
+
+**Checked in Meta on 2026-09-02, after fa93751 deployed.** Events Manager
+(dataset 2160446321210235, Aug 5 – Sep 1): PageView 25, InitiateCheckout 4,
+Lead 3, CompleteRegistration 2, ViewContent 1, no Purchase yet.
+CompleteRegistration is the only event with a score, **6.2/10**: email, IP,
+user agent, `_fbp` and external_id at 100% of events; `_fbc` and phone
+absent. `_fbc` is only ever present on an ad-click session and no ad has run,
+so that gap closes on its own once ads deliver (the cookie keeper and the
+fbclid rebuild are exactly for it). Phone we do not collect; not worth a form
+field. Lead and InitiateCheckout show no score because Meta scores the last
+24–48 h of CAPI traffic and there was none.
+
+**Ads Manager: there is no campaign to re-optimise.** Ad account
+943554044723985 has 0 campaigns, ₩0 spent, spending limit ₩145,500. Account
+Overview says the account cannot publish until two owner-only steps are done:
+a **Facebook Page** attached to the portfolio (Business Settings → Pages) and
+a **verified phone number** on the ad account. Payment method and email are
+done. The earlier "no blockers to spend" note was wrong; those two are the
+blockers. When the first campaign is built, optimise the ad set for
+CompleteRegistration (the one event with a match score) — Purchase has no
+history for Meta to learn from.
