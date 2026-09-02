@@ -25,27 +25,41 @@ import { useInAppBrowser } from "@/lib/use-in-app-browser";
  * URL it has always built.
  */
 function metaCookies(): CheckoutMeta {
-  return { fbp: readCookie("_fbp"), fbc: readCookie("_fbc") };
+  return { fbp: readCookie("_fbp"), fbc: readCookie("_fbc"), ua: userAgent() };
 }
 
-/** The two values as one string, so React can compare snapshots by identity. */
+/**
+ * The browser's own description of itself, carried for the same reason as the
+ * cookies: Meta scores a website event without a user agent as barely matched,
+ * and the webhook's request has Lemon Squeezy's, not this one.
+ */
+function userAgent(): string | null {
+  if (typeof navigator === "undefined") return null;
+  return navigator.userAgent || null;
+}
+
+/**
+ * The three values as one string, so React can compare snapshots by identity.
+ * Newline-joined: a cookie value never holds one, and neither does a user
+ * agent, whereas `|` has been seen in the wild in the latter.
+ */
 function readMetaCookies(): string {
-  return `${readCookie("_fbp") ?? ""}|${readCookie("_fbc") ?? ""}`;
+  return `${readCookie("_fbp") ?? ""}\n${readCookie("_fbc") ?? ""}\n${userAgent() ?? ""}`;
 }
 
-/** The server has no cookies, and says so with a constant. */
+/** The server has no cookies and no browser, and says so with a constant. */
 function serverMetaCookies(): string {
-  return "|";
+  return "\n\n";
 }
 
-/** Cookies do not announce themselves, and these two never change under us. */
+/** Cookies do not announce themselves, and these values never change under us. */
 function noSubscription(): () => void {
   return () => {};
 }
 
 function parseMetaCookies(snapshot: string): CheckoutMeta {
-  const [fbp, fbc] = snapshot.split("|");
-  return { fbp: fbp || null, fbc: fbc || null };
+  const [fbp, fbc, ua] = snapshot.split("\n");
+  return { fbp: fbp || null, fbc: fbc || null, ua: ua || null };
 }
 
 /**

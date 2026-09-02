@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { fetchWithDeadline } from "./fetch-deadline";
+import { canonicalUrl } from "./public-pages";
 
 /**
  * The Conversions API relay: the server's copy of the events the browser's
@@ -93,12 +94,26 @@ export type CapiIdentity = {
   userId?: string | null;
   /** From the URL, used to synthesize fbc when the cookie is missing. */
   fbclid?: string | null;
+  /**
+   * When that click was observed, in ms. Only the rebuilt fbc reads it: a
+   * purchase reported weeks after the click should carry the click's time,
+   * not the webhook's. Absent, the rebuild is stamped with now.
+   */
+  fbclidSeenAt?: number | null;
+  /** Raw first and last name, as typed at a checkout. Hashed here; never stored. */
+  firstName?: string | null;
+  lastName?: string | null;
 };
 
 export type CapiEvent = {
   event: string;
   eventId?: string | null;
   eventTime?: number;
+  /**
+   * The absolute address of the page, never a bare path — see
+   * `sourceUrlFromPath`. Anything that is not an http(s) URL is dropped by
+   * `capiPayload` rather than sent.
+   */
   sourceUrl?: string | null;
   value?: number | null;
   currency?: string | null;
@@ -128,6 +143,38 @@ export function hashId(value: string | null | undefined): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   return createHash("sha256").update(trimmed).digest("hex");
+}
+
+/**
+ * sha256 of a name, normalised the way Meta normalises theirs: lowercased,
+ * trimmed, punctuation removed, inner whitespace collapsed to one space.
+ * Letters in any script survive — the `\p{L}` class is what keeps "josé" a
+ * name rather than "jos" — and a value that is nothing but punctuation is
+ * nothing, not a hash of the empty string.
+ */
+export function hashName(name: string | null | undefined): string | null {
+  if (!name) return null;
+  const normalized = name
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!normalized) return null;
+  return createHash("sha256").update(normalized).digest("hex");
+}
+
+/**
+ * A checkout's single "name" field, split the way Meta's match keys are:
+ * first token as the first name, last token as the last name. A one-word
+ * name is a first name only, and a blank one is neither — Meta scores a
+ * missing key as missing, and a hash of "" as a wrong answer.
+ */
+export function splitName(full: string | null | undefined): { firstName: string | null; lastName: string | null } {
+  const parts = (full ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: null, lastName: null };
+  if (parts.length === 1) return { firstName: parts[0], lastName: null };
+  return { firstName: parts[0], lastName: parts[parts.length - 1] };
 }
 
 /**
@@ -171,14 +218,44 @@ export function userData(identity: CapiIdentity, nowMs: number): Record<string, 
   if (identity.ip) out.client_ip_address = identity.ip;
   if (identity.userAgent) out.client_user_agent = identity.userAgent;
   if (identity.fbp) out.fbp = identity.fbp;
-  const fbc = identity.fbc || synthesizeFbc(identity.fbclid, nowMs);
+  const fbc = identity.fbc || synthesizeFbc(identity.fbclid, identity.fbclidSeenAt ?? nowMs);
   if (fbc) out.fbc = fbc;
   const em = hashEmail(identity.email);
-  // Meta reads em and external_id as arrays of hashes.
+  // Meta reads em, external_id, fn and ln as arrays of hashes.
   if (em) out.em = [em];
   const external = hashId(identity.userId);
   if (external) out.external_id = [external];
+  const fn = hashName(identity.firstName);
+  if (fn) out.fn = [fn];
+  const ln = hashName(identity.lastName);
+  if (ln) out.ln = [ln];
   return out;
+}
+
+/**
+ * The page an event happened on, in the one form Meta reads it in.
+ *
+ * `event_source_url` is, for `action_source: "website"`, the URL of the page
+ * the event fired on, and Meta holds it to an absolute http(s) address. The
+ * beacon does not carry one: `redactPath` in lib/funnel.ts strips the
+ * browser's location down to a pathname before it leaves the page, because a
+ * pack id in the URL is a pack id in a request to facebook.com. So the route
+ * arrives here with `/try` or `/pack/*`, and until this existed it passed
+ * that through as-is — a value that is not a URL, in a field whose only
+ * failure mode is being ignored. Nothing errored; Events Manager simply had no
+ * page for anything the server sent.
+ *
+ * The origin is this site's canonical one, added here on the server. The
+ * pathname has already been redacted, so joining the two reveals nothing the
+ * beacon did not already say, and a `/pack/*` stays exactly that. A path that
+ * does not start with a single slash is not one of ours and gets no URL at
+ * all — better a Lead with no page than one that claims to have happened at
+ * an address this site never served.
+ */
+export function sourceUrlFromPath(path: unknown): string | null {
+  if (typeof path !== "string") return null;
+  if (!path.startsWith("/") || path.startsWith("//")) return null;
+  return canonicalUrl(path);
 }
 
 /**
@@ -208,7 +285,12 @@ export function capiPayload(
     user_data: userData(event.identity ?? {}, nowMs),
   };
   if (event.eventId) data.event_id = event.eventId;
-  if (event.sourceUrl) data.event_source_url = event.sourceUrl;
+  // Only an absolute address, because that is the only value the field means
+  // anything as. A bare path here is not rejected by Meta, it is ignored —
+  // which is the quiet failure `sourceUrlFromPath` exists to close.
+  if (event.sourceUrl && /^https?:\/\//.test(event.sourceUrl)) {
+    data.event_source_url = event.sourceUrl;
+  }
   if (Object.keys(custom).length > 0) data.custom_data = custom;
 
   const body: Record<string, unknown> = { data: [data] };

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
 import { FUNNEL_EVENTS, redactPath, type FunnelEvent } from "@/lib/funnel";
-import { capiConfigured, metaEventName, relayToMeta } from "@/lib/capi";
+import { capiConfigured, metaEventName, relayToMeta, sourceUrlFromPath, synthesizeFbc } from "@/lib/capi";
 import { clientIp } from "@/lib/anon-quota";
 import { isUuid } from "@/lib/uuid";
 import { isCrawler } from "@/lib/crawler";
@@ -179,8 +179,69 @@ export function rowFrom(body: unknown): Record<string, unknown> | null {
   return row;
 }
 
+/**
+ * Meta's two cookies, re-issued from the server so they outlive the pixel's.
+ *
+ * The pixel writes `_fbp` and `_fbc` with `document.cookie`, and Safari caps
+ * every cookie written that way at seven days — on iOS, in every browser,
+ * since every iOS browser is Safari underneath. A student who taps an advert,
+ * runs the demo, and pays on the eighth day is, to Meta, a purchase from
+ * nowhere. A cookie set by an HTTP response is not capped, so this route —
+ * which every beacon already reaches, carrying both values in its body — sets
+ * them again with a year to live. The value is the pixel's own, unchanged;
+ * only the expiry is ours.
+ *
+ * `_fbc` is also *created* here when the body has a click id and no cookie:
+ * the pixel never ran (blocked, or a webview that refused it), but the URL
+ * said which advert this was, and the cookie is how that fact survives to the
+ * next page. Meta documents this exact rebuild.
+ *
+ * The values are checked against the shapes Meta specifies before they go
+ * into a header, because a body is something anyone can send and a
+ * `Set-Cookie` is something the browser will obey.
+ */
+const FBP_SHAPE = /^fb\.[0-9]\.[0-9]{1,16}\.[0-9]{1,24}$/;
+const FBC_SHAPE = /^fb\.[0-9]\.[0-9]{1,16}\.[A-Za-z0-9_-]{1,400}$/;
+const FBCLID_SHAPE = /^[A-Za-z0-9_-]{1,400}$/;
+const META_COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60;
+
+export function keepMetaCookies(
+  body: Record<string, unknown>,
+  now: number,
+): { name: string; value: string }[] {
+  const out: { name: string; value: string }[] = [];
+  const fbp = typeof body.fbp === "string" ? body.fbp.trim() : "";
+  if (FBP_SHAPE.test(fbp)) out.push({ name: "_fbp", value: fbp });
+
+  const fbc = typeof body.fbc === "string" ? body.fbc.trim() : "";
+  if (FBC_SHAPE.test(fbc)) {
+    out.push({ name: "_fbc", value: fbc });
+    return out;
+  }
+  const fbclid = typeof body.fbclid === "string" ? body.fbclid.trim() : "";
+  if (FBCLID_SHAPE.test(fbclid)) {
+    const rebuilt = synthesizeFbc(fbclid, now);
+    if (rebuilt) out.push({ name: "_fbc", value: rebuilt });
+  }
+  return out;
+}
+
 /** Always 204, for every outcome. See the note at the top of this file. */
-const NOTED = () => new NextResponse(null, { status: 204 });
+const NOTED = (cookies: { name: string; value: string }[] = [], secure = true) => {
+  const res = new NextResponse(null, { status: 204 });
+  for (const { name, value } of cookies) {
+    // Not HttpOnly: the pixel reads both back with `document.cookie`, and a
+    // cookie it cannot read is one it will overwrite with a seven-day copy.
+    res.cookies.set(name, value, {
+      path: "/",
+      maxAge: META_COOKIE_MAX_AGE_S,
+      sameSite: "lax",
+      secure,
+      httpOnly: false,
+    });
+  }
+  return res;
+};
 
 export async function POST(request: Request) {
   // Before the body is even read. A robot's event is not a small inaccuracy to
@@ -232,7 +293,10 @@ export async function POST(request: Request) {
   }
 
   await relay;
-  return NOTED();
+  // `Secure` everywhere but plain-http development, where the browser would
+  // refuse to store it and the pixel's own copy would be the only one.
+  const secure = new URL(request.url).protocol === "https:";
+  return NOTED(keepMetaCookies(body as Record<string, unknown>, Date.now()), secure);
 }
 
 /**
@@ -256,7 +320,9 @@ async function relayEvent(
       eventId: typeof row.event_id === "string" ? row.event_id : null,
       value: typeof body.value === "number" ? body.value : null,
       currency: typeof body.currency === "string" ? body.currency : null,
-      sourceUrl: typeof row.path === "string" ? row.path : null,
+      // The row holds a redacted pathname; Meta wants the page's absolute
+      // address and reads anything else as no address at all.
+      sourceUrl: sourceUrlFromPath(row.path),
       identity: {
         ip: clientIp(request),
         userAgent: request.headers.get("user-agent"),

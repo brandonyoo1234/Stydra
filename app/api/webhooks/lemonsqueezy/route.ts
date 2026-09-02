@@ -4,7 +4,7 @@ import { adminClient } from "@/lib/supabase-admin";
 import { saveProfile, saveProfileIfNewer } from "@/lib/profile";
 import { planForSubscriptionEvent, subscriptionRef, subscriptionUpdatedAt, type Plan } from "@/lib/subscription";
 import { isUuid, forLog } from "@/lib/uuid";
-import { metaCookies, reportPurchase, reportsPurchase } from "@/lib/purchase";
+import { checkoutUserAgent, metaCookies, reportPurchase, reportsPurchase } from "@/lib/purchase";
 
 /**
  * Lemon Squeezy webhook — keeps profiles.plan in sync with subscriptions.
@@ -55,8 +55,8 @@ export async function POST(req: Request) {
   }
 
   let payload: {
-    meta?: { event_name?: string; custom_data?: { user_id?: string; fbp?: string; fbc?: string } };
-    data?: { id?: string; attributes?: { variant_name?: string; status?: string; user_email?: string; updated_at?: string; urls?: { customer_portal?: string } } };
+    meta?: { event_name?: string; custom_data?: { user_id?: string; fbp?: string; fbc?: string; ua?: string } };
+    data?: { id?: string; attributes?: { variant_name?: string; status?: string; user_email?: string; user_name?: string; updated_at?: string; urls?: { customer_portal?: string } } };
   };
   try {
     payload = JSON.parse(rawBody);
@@ -225,6 +225,11 @@ export async function POST(req: Request) {
         eventName: event,
         fbp: cookies.fbp,
         fbc: cookies.fbc,
+        userAgent: checkoutUserAgent(payload.meta?.custom_data),
+        // The name typed at the checkout, raw for the same reason the address
+        // is: it is hashed before it goes anywhere, and a hash of anything but
+        // the exact value matches nobody.
+        name: payload.data?.attributes?.user_name ?? null,
       },
       admin,
     );

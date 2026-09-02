@@ -54,6 +54,19 @@ test("the email is optional, because a purchase can be matched without it", () =
   }
 });
 
+test("the browser's user agent rides through the checkout, capped, and only when given", () => {
+  const ua = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148";
+  const url = new URL(checkoutUrl("pro", "u", null, { ua }));
+  assert.equal(url.searchParams.get("checkout[custom][ua]"), ua);
+  for (const empty of [null, undefined, "", "  "]) {
+    assert.equal(new URL(checkoutUrl("pro", "u", null, { ua: empty })).searchParams.has("checkout[custom][ua]"), false, String(empty));
+  }
+  const long = new URL(checkoutUrl("pro", "u", null, { ua: "x".repeat(5_000) }));
+  assert.equal(long.searchParams.get("checkout[custom][ua]")!.length, 400);
+  // The bare URL, with no meta at all, is the string it has always been.
+  assert.equal(checkoutUrl("pro", "u"), checkoutUrl("pro", "u", null, {}));
+});
+
 test("an id with URL syntax in it survives the round trip", () => {
   // Supabase ids are UUIDs, but this is the last place a mangled one would be
   // noticed — it would arrive at the webhook as a user that doesn't exist.

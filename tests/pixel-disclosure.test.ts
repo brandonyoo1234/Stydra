@@ -27,7 +27,8 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 const NOTICE = read("app/privacy/page.tsx");
 const PIXEL = read("lib/pixel-boot.ts");
-const CAPI = read("lib/capi.ts");
+const CAPI = read("lib/capi.ts") + read("lib/purchase.ts");
+const EVENTS = read("app/api/events/route.ts");
 
 test("the notice names the party the reports go to", () => {
   assert.match(NOTICE, /Meta Platforms/, "the notice does not name Meta");
@@ -48,6 +49,8 @@ test("every identifier the code attaches is one the notice lists", () => {
     ["the user agent", /out\.client_user_agent = identity\.userAgent/, /user agent/i],
     ["the hashed email", /matching\.em = em/, /SHA-256 hash of your email/i],
     ["the account id", /matching\.external_id = external/, /account identifier/i],
+    ["the hashed name", /out\.fn = \[fn\]/, /hash of the name you gave at checkout/i],
+    ["the stored click id", /fbclid: click\.fbclid/, /click identifier from the advert/i],
   ];
   const undisclosed: string[] = [];
   for (const [what, inCode, inNotice] of keys) {
@@ -62,6 +65,12 @@ test("every identifier the code attaches is one the notice lists", () => {
     if (!inNotice.test(NOTICE)) undisclosed.push(`${what}: sent, and not in the notice`);
   }
   assert.deepEqual(undisclosed, []);
+});
+
+test("re-issuing Meta's cookies from the server is disclosed", () => {
+  const reissues = /res\.cookies\.set\(name, value/.test(EVENTS);
+  assert.ok(reissues, "the events route no longer re-issues the cookies — drop this test with the sentence");
+  assert.match(NOTICE, /re-issue the two Meta cookies/i, "the server sets cookies the notice does not mention");
 });
 
 test("the promise about pack pages is one the code keeps", () => {

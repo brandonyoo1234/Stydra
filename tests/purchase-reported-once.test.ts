@@ -30,7 +30,8 @@ import crypto from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { purchaseEventId, metaCookies, reportsPurchase } from "../lib/purchase";
+import { purchaseEventId, metaCookies, reportsPurchase, checkoutUserAgent } from "../lib/purchase";
+import { hashName } from "../lib/capi";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -90,6 +91,8 @@ let rows: Record<string, unknown>[] = [];
 /** Set when the test wants a Supabase without db/funnel-events.sql run yet. */
 let logTableMissing = false;
 let profileWrites = 0;
+/** What a read of the buyer's profile row answers. The default has no click id. */
+let profileRow: Record<string, unknown> = { id: "p1" };
 let server: Server;
 let realFetch: typeof fetch;
 
@@ -121,7 +124,7 @@ before(async () => {
         profileWrites++;
         return void read(() => json(200, [{ id: "p1" }]));
       }
-      return json(200, [{ id: "p1" }]);
+      return json(200, [profileRow]);
     }
     return json(404, {});
   });
@@ -159,6 +162,7 @@ beforeEach(() => {
   rows = [];
   logTableMissing = false;
   profileWrites = 0;
+  profileRow = { id: "p1" };
 });
 
 /** A signed delivery, the way Lemon Squeezy sends one. */
@@ -171,6 +175,7 @@ function delivery(event: string, extra: Record<string, unknown> = {}): Request {
         variant_name: "Stydra Pro",
         status: "active",
         user_email: "  Buyer@Example.COM  ",
+        user_name: "Jane Q. Buyer",
         updated_at: "2026-08-01T10:00:00.000000Z",
         urls: { customer_portal: "https://app.lemonsqueezy.com/p/abc" },
         ...(extra.attributes as object),
@@ -237,6 +242,63 @@ test("the cookies that came through the checkout are what Meta matches on", asyn
   const user = data.user_data as Record<string, unknown>;
   assert.equal(user.fbp, "fb.1.700.abc");
   assert.equal(user.fbc, "fb.1.700.xyz", "the ad click this payment came from is now unattributable");
+});
+
+test("the name typed at the checkout reaches Meta as two hashes and nothing else", async () => {
+  await post(delivery("subscription_created"));
+  const data = (metaCalls[0].data as Record<string, unknown>[])[0];
+  const user = data.user_data as Record<string, unknown>;
+  assert.deepEqual(user.fn, [hashName("jane")]);
+  assert.deepEqual(user.ln, [hashName("buyer")]);
+  assert.doesNotMatch(JSON.stringify(metaCalls[0]), /Jane|Buyer/, "the name went out in the clear");
+});
+
+test("the browser that started the checkout is the one Meta hears about", async () => {
+  // The webhook's own request is from Lemon Squeezy's servers. Meta treats a
+  // website event without a user agent as barely matched.
+  const ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
+  await post(delivery("subscription_created", { custom: { ua } }));
+  const user = ((metaCalls[0].data as Record<string, unknown>[])[0]).user_data as Record<string, unknown>;
+  assert.equal(user.client_user_agent, ua);
+
+  assert.equal(checkoutUserAgent({ ua: "  Safari  " }), "Safari");
+  assert.equal(checkoutUserAgent({ ua: "" }), null);
+  assert.equal(checkoutUserAgent({ ua: 42 }), null);
+  assert.equal(checkoutUserAgent(undefined), null);
+  assert.equal(checkoutUserAgent({ ua: "x".repeat(5000) }), null);
+});
+
+test("a purchase whose cookie expired is attributed from the click that made the account", async () => {
+  // The seven-day case: the student signed up from the advert, the cookie
+  // was gone by the time they paid, and the profile still holds the click.
+  profileRow = { id: "p1", signup_fbclid: "IwAR9_signup", signup_first_seen: "2026-07-25T09:30:00.000Z" };
+  await post(delivery("subscription_created", { custom: { fbp: "fb.1.700.abc" } }));
+  const user = ((metaCalls[0].data as Record<string, unknown>[])[0]).user_data as Record<string, unknown>;
+  assert.equal(user.fbc, `fb.1.${Date.parse("2026-07-25T09:30:00.000Z")}.IwAR9_signup`);
+  assert.equal(user.fbp, "fb.1.700.abc");
+});
+
+test("the cookie that came through the checkout outranks the stored click", async () => {
+  profileRow = { id: "p1", signup_fbclid: "IwAR9_signup", signup_first_seen: "2026-07-25T09:30:00.000Z" };
+  await post(delivery("subscription_created", { custom: { fbc: "fb.1.700.xyz" } }));
+  const user = ((metaCalls[0].data as Record<string, unknown>[])[0]).user_data as Record<string, unknown>;
+  assert.equal(user.fbc, "fb.1.700.xyz");
+});
+
+test("a stored click with no usable time is stamped with now, not with nothing", async () => {
+  profileRow = { id: "p1", signup_fbclid: "IwAR9_signup", signup_first_seen: "yesterday-ish" };
+  const before = Date.now();
+  await post(delivery("subscription_created"));
+  const user = ((metaCalls[0].data as Record<string, unknown>[])[0]).user_data as Record<string, unknown>;
+  const stamp = Number(String(user.fbc).split(".")[2]);
+  assert.ok(stamp >= before && stamp <= Date.now() + 1, String(user.fbc));
+});
+
+test("an account with no stored click still reports, with what it has", async () => {
+  await post(delivery("subscription_created"));
+  const user = ((metaCalls[0].data as Record<string, unknown>[])[0]).user_data as Record<string, unknown>;
+  assert.equal("fbc" in user, false);
+  assert.ok(Array.isArray(user.em));
 });
 
 test("a renewal is not a sale", async () => {

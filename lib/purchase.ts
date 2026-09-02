@@ -1,7 +1,10 @@
 import { createHash } from "crypto";
+import { readProfile } from "./profile";
+import { splitName } from "./capi";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { relayToMeta, type Fetcher } from "./capi";
 import { PRICE_USD } from "./plan";
+import { canonicalUrl } from "./public-pages";
 import type { PaidPlan } from "./checkout";
 
 /**
@@ -104,6 +107,58 @@ export function metaCookies(custom: unknown): { fbp: string | null; fbc: string 
   return { fbp: one(c.fbp), fbc: one(c.fbc) };
 }
 
+/**
+ * The buyer's browser, out of the same custom data. `CheckoutLink` sets
+ * `checkout[custom][ua]` at click time (lib/checkout.ts); the webhook's own
+ * request carries Lemon Squeezy's user agent, which describes nobody Meta
+ * could match. Null when the checkout URL was built without one.
+ */
+export function checkoutUserAgent(custom: unknown): string | null {
+  if (!custom || typeof custom !== "object") return null;
+  const ua = (custom as Record<string, unknown>).ua;
+  if (typeof ua !== "string") return null;
+  const trimmed = ua.trim();
+  if (!trimmed || trimmed.length > 1_000) return null;
+  return trimmed;
+}
+
+/**
+ * The click id the account was created from, for a purchase whose checkout
+ * carried no `_fbc`.
+ *
+ * The cookie is the ordinary path, and it is missing in the ordinary case: a
+ * student clicks the advert, signs up, and pays a week later from a browser
+ * whose cookie jar has been swept in between (Safari's seven-day cap on
+ * script-set cookies, or a webview that never shared it). Onboarding wrote the
+ * first-touch fbclid onto the profile at sign-up (db/profile-attribution.sql),
+ * and that row is the one thing present at both ends of the gap.
+ *
+ * Resolves to nothing on every failure — no admin client, columns not yet
+ * created, a database that is down. The relay must still go out with what the
+ * webhook did have.
+ */
+export async function signupClick(
+  admin: SupabaseClient | null,
+  userId: string,
+): Promise<{ fbclid: string | null; seenAt: number | null }> {
+  const none = { fbclid: null, seenAt: null };
+  if (!admin) return none;
+  try {
+    const { row } = await readProfile<{ signup_fbclid?: unknown; signup_first_seen?: unknown }>(
+      admin,
+      userId,
+      "signup_fbclid, signup_first_seen",
+    );
+    const fbclid = typeof row?.signup_fbclid === "string" ? row.signup_fbclid.trim() : "";
+    if (!fbclid) return none;
+    const seen = typeof row?.signup_first_seen === "string" ? Date.parse(row.signup_first_seen) : NaN;
+    return { fbclid, seenAt: Number.isFinite(seen) && seen > 0 ? seen : null };
+  } catch (error) {
+    console.error("[purchase] signup click unreadable", error);
+    return none;
+  }
+}
+
 export type PurchaseReport = {
   /** The account the plan was just written to. Sent as external_id. */
   userId: string;
@@ -115,6 +170,10 @@ export type PurchaseReport = {
   eventName: string;
   fbp: string | null;
   fbc: string | null;
+  /** The buyer's browser at click time, via the checkout's custom data. */
+  userAgent?: string | null;
+  /** The name typed at the checkout. Split and hashed in lib/capi.ts; never stored. */
+  name?: string | null;
 };
 
 /**
@@ -152,6 +211,12 @@ export async function reportPurchase(
     }
   }
 
+  // Only when the checkout carried no `_fbc`: a cookie that did arrive is the
+  // click Meta already knows about, and a rebuild would only restate it with a
+  // worse timestamp.
+  const click = report.fbc ? { fbclid: null, seenAt: null } : await signupClick(admin, report.userId);
+  const { firstName, lastName } = splitName(report.name);
+
   try {
     await relayToMeta(
       {
@@ -162,11 +227,22 @@ export async function reportPurchase(
         eventId,
         value: PRICE_USD[report.plan],
         currency: "USD",
+        // A webhook has no page of its own, and the buyer was on
+        // lemonsqueezy.com when the money settled. `event_source_url` has to
+        // be an absolute address for a website event, so this is the one that
+        // is literally true for every purchase — the page in this app that
+        // sent them to the checkout — and it carries nobody's pack id.
+        sourceUrl: canonicalUrl("/upgrade"),
         identity: {
           email: report.email,
           userId: report.userId,
           fbp: report.fbp,
           fbc: report.fbc,
+          fbclid: click.fbclid,
+          fbclidSeenAt: click.seenAt,
+          userAgent: report.userAgent ?? null,
+          firstName,
+          lastName,
         },
       },
       opts,

@@ -38,8 +38,10 @@ import {
   capiConfigured,
   capiPayload,
   hashEmail,
+  hashName,
   metaEventName,
   relayToMeta,
+  splitName,
   synthesizeFbc,
   userData,
 } from "../lib/capi";
@@ -163,6 +165,44 @@ test("the cookie wins over the rebuild, and the rebuild happens when it must", (
   // URL. Without this, that whole population is unattributed.
   assert.equal(userData({ fbc: "fb.1.9.real", fbclid: "IwAR1" }, 1_000).fbc, "fb.1.9.real");
   assert.equal(userData({ fbclid: "IwAR1" }, 1_000).fbc, "fb.1.1000.IwAR1");
+});
+
+test("the rebuilt click id is stamped with the click, not with the report", () => {
+  // A purchase reported a week after the advert: the fbc's timestamp is when
+  // the click was observed, which is what Meta's attribution window reads.
+  assert.equal(userData({ fbclid: "IwAR1", fbclidSeenAt: 500 }, 1_000).fbc, "fb.1.500.IwAR1");
+  assert.equal(userData({ fbclid: "IwAR1", fbclidSeenAt: null }, 1_000).fbc, "fb.1.1000.IwAR1");
+});
+
+test("a name is hashed the way Meta hashes theirs, or it is nothing", () => {
+  const canonical = hashName("jane");
+  assert.match(canonical!, /^[0-9a-f]{64}$/);
+  assert.equal(hashName("  Jane  "), canonical);
+  assert.equal(hashName("Jane."), canonical);
+  // Letters outside ASCII are letters, not punctuation.
+  assert.notEqual(hashName("José"), hashName("Jos"));
+  assert.equal(hashName("josé"), hashName("JOSÉ"));
+  for (const nothing of [null, undefined, "", "   ", "...", "-"]) {
+    assert.equal(hashName(nothing), null, String(nothing));
+  }
+});
+
+test("a checkout's one name field becomes Meta's two", () => {
+  assert.deepEqual(splitName("Jane Q. Doe"), { firstName: "Jane", lastName: "Doe" });
+  assert.deepEqual(splitName("  Jane  "), { firstName: "Jane", lastName: null });
+  for (const nothing of [null, undefined, "", "   "]) {
+    assert.deepEqual(splitName(nothing), { firstName: null, lastName: null }, String(nothing));
+  }
+});
+
+test("a name reaches user_data only as a hash, and only when there is one", () => {
+  const out = userData({ firstName: "Jane", lastName: "Doe" }, 1);
+  assert.deepEqual(out.fn, [hashName("jane")]);
+  assert.deepEqual(out.ln, [hashName("doe")]);
+  assert.equal(JSON.stringify(out).includes("Jane"), false);
+  const only = userData({ firstName: "Jane" }, 1);
+  assert.equal("ln" in only, false, "a missing last name became a hash of nothing");
+  assert.equal("fn" in userData({}, 1), false);
 });
 
 test("nothing in user_data is a value somebody typed", () => {
@@ -300,6 +340,7 @@ let POST: Route["POST"];
 let rowFrom: Route["rowFrom"];
 let withinCaps: Route["withinCaps"];
 let resetCaps: Route["resetCaps"];
+let keepMetaCookies: Route["keepMetaCookies"];
 
 before(async () => {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -307,7 +348,7 @@ before(async () => {
   // Set before the import: adminClient reads these when it builds a client.
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
   process.env.SUPABASE_SERVICE_ROLE_KEY = "stub-service-key";
-  ({ POST, rowFrom, withinCaps, resetCaps } = await import("../app/api/events/route"));
+  ({ POST, rowFrom, withinCaps, resetCaps, keepMetaCookies } = await import("../app/api/events/route"));
 });
 
 after(() => server.close());
@@ -430,6 +471,74 @@ test("webview is recorded only when the body actually says so", async () => {
   assert.equal(inserted[1].webview, false);
   await post({ event: "page_view", webview: "yes", anon_id: "c" });
   assert.equal("webview" in inserted[2], false);
+});
+
+// ── The cookie keeper ──────────────────────────────────────────────────────
+
+test("the pixel's cookies come back from the server with a year to live", async () => {
+  // Safari caps a cookie written by script at seven days. One set by an HTTP
+  // response is not capped, and this route answers every beacon.
+  const res = await post({ event: "page_view", anon_id: "a", fbp: "fb.1.1700000000000.123456", fbc: "fb.1.1700000000000.IwAR1abc_-" });
+  const set = res.headers.getSetCookie();
+  const fbp = set.find((c) => c.startsWith("_fbp="));
+  const fbc = set.find((c) => c.startsWith("_fbc="));
+  assert.ok(fbp, "no _fbp was re-issued");
+  assert.ok(fbc, "no _fbc was re-issued");
+  assert.match(fbp, /^_fbp=fb\.1\.1700000000000\.123456;/, "the value is not the pixel's own");
+  assert.match(fbc, /Max-Age=31536000/i);
+  assert.match(fbc, /Path=\//);
+  assert.match(fbc, /SameSite=lax/i);
+  assert.doesNotMatch(fbc, /HttpOnly/i, "the pixel can no longer read its own cookie");
+});
+
+test("the click id becomes a cookie when the pixel never made one", async () => {
+  // The URL said which advert this was and the pixel was blocked. Meta
+  // documents rebuilding _fbc from the fbclid; this is the rebuild, persisted.
+  const res = await post({ event: "page_view", anon_id: "a", fbclid: "IwAR2_click-id" });
+  const fbc = res.headers.getSetCookie().find((c) => c.startsWith("_fbc="));
+  assert.ok(fbc, "the advert was forgotten the moment the page changed");
+  assert.match(fbc, /^_fbc=fb\.1\.[0-9]{13}\.IwAR2_click-id;/);
+});
+
+test("the cookie the browser holds wins over a rebuild from the URL", () => {
+  const out = keepMetaCookies({ fbc: "fb.1.5.real", fbclid: "IwAR-other" }, 9);
+  assert.deepEqual(out, [{ name: "_fbc", value: "fb.1.5.real" }]);
+});
+
+test("nothing that isn't shaped like Meta's cookie goes into a header", () => {
+  // A body is something anyone can send; Set-Cookie is something the browser
+  // obeys. Everything here is refused, silently, and the beacon is still a 204.
+  const bad = [
+    { fbp: "fb.1.1.1; Domain=evil.example" },
+    { fbp: "not a cookie" },
+    { fbc: "fb.1.1.a\r\nSet-Cookie: session=x" },
+    { fbc: "fb.1.1." + "x".repeat(401) },
+    { fbclid: "IwAR1; Path=/admin" },
+    { fbclid: "" },
+    { fbp: 17, fbc: null, fbclid: ["IwAR1"] },
+  ];
+  for (const body of bad) assert.deepEqual(keepMetaCookies(body, 1), [], JSON.stringify(body));
+  assert.deepEqual(keepMetaCookies({}, 1), []);
+});
+
+test("a beacon without the cookies sets nothing, and a robot's sets nothing either", async () => {
+  const plain = await post({ event: "page_view", anon_id: "a" });
+  assert.deepEqual(plain.headers.getSetCookie(), []);
+  const robot = await post(
+    { event: "page_view", anon_id: "r", fbp: "fb.1.1700000000000.123456" },
+    { "user-agent": "facebookexternalhit/1.1" },
+  );
+  assert.deepEqual(robot.headers.getSetCookie(), [], "a crawler was handed a cookie");
+});
+
+test("the cookie is Secure on https and not on plain-http development", async () => {
+  const body = JSON.stringify({ event: "page_view", anon_id: "a", fbp: "fb.1.1700000000000.123456" });
+  const at = (url: string) =>
+    POST(new Request(url, { method: "POST", headers: { "Content-Type": "application/json" }, body }));
+  const prod = (await at("https://stydra.xyz/api/events")).headers.getSetCookie()[0];
+  const dev = (await at("http://localhost:3000/api/events")).headers.getSetCookie()[0];
+  assert.match(prod, /; Secure/i, "a cookie the pixel wrote over https is re-issued without Secure");
+  assert.doesNotMatch(dev, /; Secure/i, "the development browser refuses to store it");
 });
 
 test("rowFrom refuses anything that isn't an event this app has", () => {

@@ -77,7 +77,14 @@ export type PaidPlan = "pro" | "max";
  * it. Reading them at click time and letting them ride through the checkout is
  * the only moment they are available to us.
  */
-export type CheckoutMeta = { fbp?: string | null; fbc?: string | null };
+export type CheckoutMeta = { fbp?: string | null; fbc?: string | null; ua?: string | null };
+
+/**
+ * The longest user agent worth carrying. Real ones run 100–250 characters;
+ * the cap is there so a hostile or broken browser cannot turn the checkout
+ * URL into something Lemon Squeezy refuses to open.
+ */
+const UA_MAX_CHARS = 400;
 
 export function checkoutUrl(
   plan: PaidPlan,
@@ -90,5 +97,10 @@ export function checkoutUrl(
   if (email) params.set("checkout[email]", email);
   if (meta?.fbp) params.set("checkout[custom][fbp]", meta.fbp);
   if (meta?.fbc) params.set("checkout[custom][fbc]", meta.fbc);
+  // The browser's user agent, for the same reason as the two cookies: Meta
+  // treats it as required on a website event, and the webhook that reports
+  // the Purchase has only Lemon Squeezy's. It rides through with them.
+  const ua = meta?.ua?.trim();
+  if (ua) params.set("checkout[custom][ua]", ua.slice(0, UA_MAX_CHARS));
   return `${CHECKOUT_BASE[plan]}?${params.toString()}`;
 }
