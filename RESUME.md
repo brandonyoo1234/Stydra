@@ -238,3 +238,16 @@ codes go in `CODE_KEYS` in `lib/api-response.ts` and the vars table in
 `saveProfile` in `lib/profile.ts`. ESLint's baseline is silence. All five
 themes are dark; there is no light mode. Read the Next docs in node_modules
 before trusting your priors — this Next differs from training data.
+
+## Meta match quality — 67d4a9e, 2026-09-02
+
+What Trackify / WeTracked sell, built in: `/api/events` re-issues `_fbp`/`_fbc`
+server-side with a year to live (Safari caps script-set cookies at 7 days) and
+builds `_fbc` from a bare fbclid; the Purchase falls back to
+`profiles.signup_fbclid` (stamped with `signup_first_seen`) when the checkout
+carried no `_fbc`, and now carries the buyer's user agent
+(`checkout[custom][ua]`) plus hashed `fn`/`ln` from Lemon Squeezy's
+`user_name`. Privacy notice updated; tests/pixel-disclosure pins each key.
+Next check after deploy: Events Manager → dataset → Event Match Quality per
+event; Purchase has no browser IP (webhook), everything else is there. The
+campaign should optimise for Lead/CompleteRegistration until purchases exist.
