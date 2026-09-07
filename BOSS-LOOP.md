@@ -1114,6 +1114,20 @@ is decided by an advert, and an advert needs a Facebook Page.
    `hidden sm:flex`, and the general rule behind it: a control that is the only
    way to reveal a panel must not be hidden at a width that panel is meant to be
    used at. A guard for the rule, not the instance.
+
+   **Done, in `84a6c8a`.** It was two holes rather than one: `setShowInvite` had
+   exactly one caller and `shareUrl` had exactly one writer, and both callers
+   were width-gated, so under 640px neither panel could be brought into
+   existence. The class was not answering anything about these buttons — it
+   dates from the older header, where they shared a flex row with the title and
+   its stats; they have had a wrapping row of their own since. The header's
+   *copy* button keeps its gate deliberately, because when it exists the share
+   panel is on the page with a copy button every width can see, and a second
+   one in the tightest row is that button said twice. `tests/panel-has-a-way-in.test.ts`
+   is the rule rather than the instance: the named entries assert their own
+   premise, and an unnamed sweep asks the same question of `app/`, `components/`
+   and `lib/` — no control a phone cannot see may be the only one that sets a
+   piece of state.
 2. **Watch the scrub actually run**, then write the sentence into the privacy
    notice — in ten languages — and only then.
 3. **`nudge.body` in `es` and `ja` hardcodes `25`** where the other eight take
