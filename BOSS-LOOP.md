@@ -1129,9 +1129,24 @@ is decided by an advert, and an advert needs a Facebook Page.
    of which is a lie about a different file.
 5. **The first advert's landing sequence, read as a stranger meets it** — from
    the ad click through `/try` to `/auth` to the first pack, on a phone, with
-   the Instagram in-app browser's cookie jar. The one step in it nobody has ever
-   tested is whether `/auth` correctly hides "Continue with Google" inside that
-   webview, and it needs a real device.
+   the Instagram in-app browser's cookie jar.
+
+   One step of it is no longer untested. Whether `/auth` hides "Continue with
+   Google" inside the webview was the last thing in this funnel waiting on a
+   real device, and it was answered against production instead: load the live
+   `/auth`, redefine `navigator.userAgent` to the Instagram iOS string, then
+   navigate away and back *client-side* so nothing reloads and
+   `useInAppBrowser`'s mount effect re-reads it. The Google button and its "or
+   use email" divider are gone, `components/BrowserHint.tsx` renders above the
+   form, and the link it offers to copy carries the path — `/auth` — rather
+   than the bare origin. Google answers OAuth from an embedded browser with
+   `disallowed_useragent`, so that button rendering there would have been the
+   fast path broken for exactly the people we paid for.
+
+   This is not the same as a device. What it does not exercise is Instagram's
+   partitioned cookie jar — already covered by the 2026-08-31 run-through — or
+   the real webview's own chrome. What it does is turn the open question into a
+   confirmation, which is the difference between a risk and an errand.
 
 ## Round 9's rubric, pre-registered before anything runs
 
