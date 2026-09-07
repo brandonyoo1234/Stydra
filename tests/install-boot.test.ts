@@ -38,7 +38,7 @@ import {
   type BeforeInstallPromptEvent,
 } from "../lib/install-boot";
 import { src, sources } from "./source-scan";
-import { withoutComments } from "./strip-comments";
+import { withoutComments, withoutCssComments } from "./strip-comments";
 
 // ── Running the head script ────────────────────────────────────────────────
 
@@ -437,10 +437,115 @@ test("the module exports nothing the two callers do not use", () => {
 });
 
 test("the banner's breakpoint is the one the layout around it uses", () => {
-  // Tailwind's `md`. The banner is parked above the bottom navigation with a
-  // fixed offset, and that navigation only exists below this width — offer it
-  // any wider and it floats over nothing.
+  // Tailwind's `md`. The banner parks above the bottom navigation wherever
+  // there is one, and that navigation only exists below this width — offer the
+  // banner any wider and it is a card floating over a desktop layout.
   assert.equal(MOBILE_MAX_WIDTH, 768);
+});
+
+// ── Where the banner sits ──────────────────────────────────────────────────
+
+/** The z-index a Tailwind class list names — `z-50` and `z-[55]` alike. */
+function zIndex(classes: string): number | null {
+  const m = /(?:^|\s)z-(?:\[(\d+)\]|(\d+))(?:\s|$)/.exec(classes);
+  return m ? Number(m[1] ?? m[2]) : null;
+}
+
+/**
+ * Every fixed layer in the app that covers the screen or is anchored to the
+ * foot of it, as `where → z-index`.
+ *
+ * Discovered rather than listed, because the number this banner has to stay
+ * under is whatever the app grows next: a fifth overlay added at z-50 is
+ * exactly the thing a hand-written list would not know about.
+ *
+ * A fixed layer with no `z-` at all is skipped, and that is not a hole — it
+ * paints at `z-auto`, which is beneath anything positive, so it is already
+ * behind the banner. The two in the tree are decorative backdrops.
+ */
+function fixedLayers(): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [rel, raw] of sources()) {
+    for (const m of withoutComments(raw).matchAll(/className="([^"]*\bfixed\b[^"]*)"/g)) {
+      const classes = m[1];
+      if (!/\binset-0\b/.test(classes) && !/\bbottom-0\b/.test(classes)) continue;
+      const z = zIndex(classes);
+      if (z !== null) out.set(`${rel} — ${classes}`, z);
+    }
+  }
+  return out;
+}
+
+/** The banner's own outer class list, which is the one carrying `fixed`. */
+function bannerClasses(): string | null {
+  const m = /className="([^"]*\bfixed\b[^"]*)"/.exec(withoutComments(src("components/InstallPrompt.tsx")));
+  return m ? m[1] : null;
+}
+
+test("the rule reads a z-index off either spelling, and finds the layers it is about", () => {
+  assert.equal(zIndex("fixed inset-0 z-50 flex"), 50);
+  assert.equal(zIndex("fixed inset-0 z-[100] pointer-events-none"), 100);
+  assert.equal(zIndex("fixed inset-0"), null);
+  assert.equal(zIndex("fixed inset-0 z-auto"), null);
+
+  const layers = fixedLayers();
+  // The navigation, the tutor sheet and its scrim, and the two study overlays
+  // on /pack/[id], at the least. A scan that stopped matching would find none
+  // of them and then agree that the banner is under all of them.
+  assert.ok(layers.size >= 5, `only ${layers.size} fixed layers found — the scan stopped matching`);
+  assert.ok(
+    [...layers.keys()].some((k) => k.startsWith("app/loading-wrapper.tsx") && k.includes("bottom-nav")),
+    "the bottom navigation is not among the layers found",
+  );
+});
+
+test("the install offer is behind every layer it can appear under", () => {
+  // It was `z-[55]`, which is above the two `aria-modal` study overlays on
+  // /pack/[id] and above the tutor sheet, all three of them z-50. Measured at
+  // 375x812 that put an animated card across the Hard/Medium/Easy row a student
+  // presses on every card in a session, and over the theme popover, which opens
+  // upward out of the navigation's z-30 and so paints inside it. An offer is the
+  // thing on a screen with the least claim to be in front of anything.
+  const classes = bannerClasses();
+  assert.ok(classes, "the install banner is no longer a fixed element");
+  const banner = zIndex(classes);
+  assert.ok(banner !== null, "the install banner names no z-index, so it paints wherever it lands");
+  const layers = fixedLayers();
+  const over = [...layers].filter(([, z]) => z <= banner).map(([where]) => where);
+  assert.deepEqual(over, [], `the banner is at z-${banner}, level with or in front of these`);
+});
+
+test("the offer asks whether there is a navigation instead of assuming one", () => {
+  // The old offset was `4.75rem` unconditionally — 4rem of navigation and a
+  // gap. There is no navigation for a signed-out visitor, which is everyone an
+  // advert delivers, nor on /, /auth or /onboarding: lib/bottom-nav.ts decides,
+  // and the banner floated 64px above nothing while covering whatever was
+  // actually at the foot of the page.
+  const code = withoutComments(src("components/InstallPrompt.tsx"));
+  assert.match(code, /from "@\/lib\/bottom-nav"/, "the banner is seated without asking whether a navigation is drawn");
+  assert.match(code, /showsBottomNav\(authHint\(\) === "in", pathname\)/,
+    "the banner asks a different question than app/loading-wrapper.tsx asks before it draws the navigation");
+});
+
+test("the offer parks exactly on top of the navigation", () => {
+  // Two files decide this and neither knows it. The bar is a `h-14` grid with
+  // `.bottom-nav`'s padding under it; a banner seated at less overlaps the tabs
+  // and at more floats above them. `--safe-bottom` is inside the navigation's
+  // own box already, which is why it is added once here and not twice.
+  const wrapper = withoutComments(src("app/loading-wrapper.tsx"));
+  const nav = wrapper.indexOf('className="fixed bottom-0');
+  assert.notEqual(nav, -1, "the bottom navigation stopped being fixed to the bottom");
+  const row = /\bh-(\d+)\b/.exec(wrapper.slice(nav, nav + 400));
+  assert.ok(row, "the navigation's row no longer states its height");
+  const under = /\.bottom-nav\s*\{[^}]*padding-bottom:\s*calc\((\d+(?:\.\d+)?)rem \+ var\(--safe-bottom\)\)/
+    .exec(withoutCssComments(src("app/globals.css")));
+  assert.ok(under, "the navigation's own bottom padding is no longer a rem plus the safe area");
+  const navHeight = Number(row[1]) / 4 + Number(under[1]); // Tailwind's scale is quarter-rems
+
+  const seat = /bottom: overNav \? "calc\((\d+(?:\.\d+)?)rem \+ var\(--safe-bottom\)\)"/
+    .exec(withoutComments(src("components/InstallPrompt.tsx")));
+  assert.ok(seat, "the banner no longer seats itself above the navigation by measurement");
+  assert.equal(Number(seat[1]), navHeight, "the banner sits at a height the navigation stopped being");
 });
 
 // ── The banner is a banner ─────────────────────────────────────────────────

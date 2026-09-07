@@ -1381,6 +1381,7 @@ const ko: Dictionary = {
     joinedCount: "{count}명 참여",
     membersUnavailable: "누가 참여했는지 확인하지 못했습니다. 접근 권한은 그대로입니다.",
     generating: "만드는 중...",
+    inviteLink: "초대 링크",
     generateInviteLink: "초대 링크 만들기",
     inviteUnavailable: "이미 열린 링크가 있는지 확인하지 못했습니다. 새로 만들면 어느 쪽이든 대체됩니다.",
     copyLink: "링크 복사",

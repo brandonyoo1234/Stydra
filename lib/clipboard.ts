@@ -125,6 +125,18 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /**
+ * As much of the focused element as this needs to put it back — every one of
+ * them optional, because `document.activeElement` is an `Element` and only some
+ * of those are fields with a caret.
+ */
+type Focusable = Element & {
+  focus?: () => void;
+  selectionStart?: number | null;
+  selectionEnd?: number | null;
+  setSelectionRange?: (start: number, end: number) => void;
+};
+
+/**
  * The pre-async-clipboard method: put the text in a field, select it, and let
  * the browser copy the selection.
  *
@@ -132,6 +144,14 @@ export async function copyText(text: string): Promise<boolean> {
  * selection, so it can't be `display: none`. Fixed position at the top with
  * zero opacity keeps it off-screen without scrolling the page — a plain
  * off-screen `left: -9999px` scrolls sideways on iOS when it takes focus.
+ *
+ * And it puts back what it took. `select()` moves focus, and the browser does
+ * not give it back: focus lands on `<body>`, a phone's keyboard closes, and the
+ * caret in whatever field somebody was in is gone. That matters most in the one
+ * place this function is the fallback *for* — /pack/[id] and /upgrade draw the
+ * link in a read-only field on a refusal and select it, so the student can copy
+ * it by hand, and pressing the button once more used to clear the selection
+ * they were about to act on.
  */
 function legacyCopy(text: string): boolean {
   if (typeof document === "undefined") return false;
@@ -145,6 +165,14 @@ function legacyCopy(text: string): boolean {
 
   // Whatever the student had selected is theirs; put it back afterwards.
   const previous = document.getSelection()?.rangeCount ? document.getSelection()!.getRangeAt(0) : null;
+  // And whatever had focus, with its caret where they left it. `document.body`
+  // is "nothing was focused", which is not a thing to focus back.
+  const focused = document.activeElement as Focusable | null;
+  const restoreFocus = focused && focused !== document.body ? focused : null;
+  const caret: [number, number] | null =
+    restoreFocus && typeof restoreFocus.selectionStart === "number"
+      ? [restoreFocus.selectionStart, restoreFocus.selectionEnd ?? restoreFocus.selectionStart]
+      : null;
 
   try {
     field.select();
@@ -158,6 +186,18 @@ function legacyCopy(text: string): boolean {
       const sel = document.getSelection();
       sel?.removeAllRanges();
       sel?.addRange(previous);
+    }
+    if (typeof restoreFocus?.focus === "function") {
+      restoreFocus.focus();
+      // `setSelectionRange` throws on an input whose type has no selection —
+      // email, number — but those never reported one above either.
+      if (caret && typeof restoreFocus.setSelectionRange === "function") {
+        try {
+          restoreFocus.setSelectionRange(caret[0], caret[1]);
+        } catch {
+          /* a field with no caret to put back */
+        }
+      }
     }
   }
 }

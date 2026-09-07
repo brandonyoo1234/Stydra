@@ -1241,6 +1241,7 @@ const zh: Dictionary = {
     joinedCount: "{count} 人已加入",
     membersUnavailable: "没能查看谁已加入，任何人的访问权限都没有变化。",
     generating: "生成中...",
+    inviteLink: "邀请链接",
     generateInviteLink: "生成邀请链接",
     inviteUnavailable: "没能确认是否已有一个有效链接。无论如何，生成新链接都会替换掉旧的。",
     copyLink: "复制链接",

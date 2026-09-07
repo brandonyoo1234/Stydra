@@ -1275,6 +1275,7 @@ const hi: Dictionary = {
     joinedCount: "{count} जुड़े",
     membersUnavailable: "कौन-कौन जुड़ा है, यह जाँचा नहीं जा सका। किसी की पहुँच नहीं बदली है।",
     generating: "बन रहा है...",
+    inviteLink: "आमंत्रण लिंक",
     generateInviteLink: "आमंत्रण लिंक बनाएँ",
     inviteUnavailable: "कोई लिंक पहले से खुला है या नहीं, यह जाँचा नहीं जा सका। नया बनाने पर वह वैसे भी बदल जाएगा।",
     copyLink: "लिंक कॉपी करें",

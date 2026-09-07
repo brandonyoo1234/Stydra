@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
+import { authHint } from "@/lib/auth-hint";
+import { showsBottomNav } from "@/lib/bottom-nav";
+import { holdBottomReserve } from "@/lib/bottom-reserve";
 import {
   canOfferInstall,
   clearStashedInstallEvent,
@@ -24,12 +28,36 @@ import {
  * - iOS Safari: shows Share → "Add to Home Screen" instructions (iOS has no
  *   install API).
  * Hidden when already running standalone or after the user dismisses it.
+ *
+ * It is an offer, and an offer is the thing on a screen with the least claim
+ * to be in front of anything. It used to be at z-55, above the two full-screen
+ * `aria-modal` study overlays on /pack/[id] and above the tutor sheet, all
+ * three of which are z-50: measured at 375x812, the banner landed across the
+ * Hard/Medium/Easy row a student presses on every card. It also covered the
+ * theme popover, which opens upward out of the bottom nav's z-30 and so paints
+ * inside it. z-20 is above the page and below every one of them, and it is the
+ * whole fix for all four — the banner is seated clear of the nav rather than
+ * on top of it, so there is nothing it needs to outrank.
+ *
+ * Seated by the same question app/loading-wrapper.tsx asks before it draws
+ * that nav, rather than by assuming the nav is there: `4.75rem` was 4rem of
+ * navigation plus a gap, and on every signed-out phone — which is everyone an
+ * advert delivers — and on /, /auth and /onboarding there is no navigation
+ * under it, so the banner floated 64px above nothing and covered whatever was
+ * at the foot of the page instead.
+ *
+ * And it reserves the room it occupies, through lib/bottom-reserve.ts, for the
+ * reason components/ConsentStrip.tsx does: fixed with nothing reserved under
+ * it is a bar that sits permanently on top of the last control on a short page.
  */
 export function InstallPrompt() {
   const { t } = useI18n();
+  const pathname = usePathname();
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [overNav, setOverNav] = useState(false);
+  const barRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const offerable = canOfferInstall({
@@ -61,6 +89,29 @@ export function InstallPrompt() {
     });
   }, []);
 
+  // The same two questions components/ConsentStrip.tsx asks, for the same
+  // reason: lib/bottom-nav.ts's `showsBottomNav` and the 767px the `md:`
+  // prefix means, so the banner and the navigation it parks above cannot drift
+  // apart. Re-run on a rotation, because a phone turned sideways is often past
+  // 767px and the nav goes with it while this banner stays mounted.
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 767px)");
+    const sync = () => setOverNav(narrow.matches && showsBottomNav(authHint() === "in", pathname));
+    sync();
+    // Guarded: `MediaQueryList` only grew the EventTarget methods in Safari 14.
+    if (typeof narrow.addEventListener !== "function") return;
+    narrow.addEventListener("change", sync);
+    return () => narrow.removeEventListener("change", sync);
+  }, [pathname]);
+
+  // Above the `return null` below, so the hook order is the same on every
+  // render; `barRef.current` is null on the renders that draw nothing.
+  useEffect(() => {
+    const bar = show ? barRef.current : null;
+    if (!bar) return;
+    return holdBottomReserve("install", bar);
+  }, [show]);
+
   function dismiss() {
     setShow(false);
     rememberInstallDismissed();
@@ -85,47 +136,65 @@ export function InstallPrompt() {
   if (!show) return null;
 
   return (
-    // A banner, not a dialog: nothing is behind it, focus is not moved into it
-    // and Escape does not close it. Calling it a dialog told a screen reader to
-    // expect all three.
+    // The outer box is the banner's footprint — the card plus the gap around
+    // it — and it is what gets measured for the reserve, so the 0.75rem is
+    // written once and counted. `pointer-events-none` on it and back on for
+    // the card: it spans the width of the screen, and without that the strip
+    // of gap beside the card swallows taps aimed at whatever is behind it.
     <div
-      className="fixed inset-x-3 z-[55] rounded-2xl p-4 flex items-center gap-3 shadow-xl"
+      ref={barRef}
+      className="fixed left-0 right-0 z-20 pointer-events-none"
       style={{
-        bottom: `calc(4.75rem + var(--safe-bottom))`,
-        background: S.surface,
-        border: `1px solid ${S.border}`,
-        animation: "splashRise 0.4s cubic-bezier(0.22,1,0.36,1) both",
+        // On top of the nav where the nav is drawn, at the foot of the screen
+        // where it is not. `--safe-bottom` is already inside the nav's own box,
+        // so it is added once in each branch and never twice.
+        bottom: overNav ? "calc(4rem + var(--safe-bottom))" : 0,
+        paddingLeft: "calc(0.75rem + var(--safe-left))",
+        paddingRight: "calc(0.75rem + var(--safe-right))",
+        paddingBottom: overNav ? "0.75rem" : "calc(0.75rem + var(--safe-bottom))",
       }}
-      role="region"
-      aria-label={t("pwa.installStydra")}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- fixed 40px local icon in a transient banner; next/image adds no value at this size. */}
-      <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl shrink-0" />
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pwa.getTheApp")}</p>
-        <p className="text-xs leading-snug" style={{ color: S.muted }}>
-          {isIOS
-            ? t("pwa.iosHint")
-            : t("pwa.installHint")}
-        </p>
-      </div>
-      {!isIOS && (
-        <button
-          onClick={install}
-          className="btn-glow rounded-full px-4 py-2 text-xs shrink-0"
-          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
-        >
-          {t("pwa.install")}
-        </button>
-      )}
-      <button
-        onClick={dismiss}
-        aria-label={t("common.dismiss")}
-        className="shrink-0 h-7 w-7 rounded-full flex items-center justify-center text-sm"
-        style={{ color: S.muted, border: `1px solid ${S.border}` }}
+      {/* A banner, not a dialog: nothing is behind it, focus is not moved into it
+          and Escape does not close it. Calling it a dialog told a screen reader to
+          expect all three. */}
+      <div
+        className="pointer-events-auto rounded-2xl p-4 flex items-center gap-3 shadow-xl"
+        style={{
+          background: S.surface,
+          border: `1px solid ${S.border}`,
+          animation: "splashRise 0.4s cubic-bezier(0.22,1,0.36,1) both",
+        }}
+        role="region"
+        aria-label={t("pwa.installStydra")}
       >
-        <Icon name="x" size={16} weight={2} />
-      </button>
+        {/* eslint-disable-next-line @next/next/no-img-element -- fixed 40px local icon in a transient banner; next/image adds no value at this size. */}
+        <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl shrink-0" />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pwa.getTheApp")}</p>
+          <p className="text-xs leading-snug" style={{ color: S.muted }}>
+            {isIOS
+              ? t("pwa.iosHint")
+              : t("pwa.installHint")}
+          </p>
+        </div>
+        {!isIOS && (
+          <button
+            onClick={install}
+            className="btn-glow rounded-full px-4 py-2 text-xs shrink-0"
+            style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
+          >
+            {t("pwa.install")}
+          </button>
+        )}
+        <button
+          onClick={dismiss}
+          aria-label={t("common.dismiss")}
+          className="shrink-0 h-7 w-7 rounded-full flex items-center justify-center text-sm"
+          style={{ color: S.muted, border: `1px solid ${S.border}` }}
+        >
+          <Icon name="x" size={16} weight={2} />
+        </button>
+      </div>
     </div>
   );
 }

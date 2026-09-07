@@ -1278,6 +1278,7 @@ const es: Dictionary = {
     joinedCount: "{count} se han unido",
     membersUnavailable: "No pudimos comprobar quién se ha unido. El acceso de nadie ha cambiado.",
     generating: "Generando...",
+    inviteLink: "Enlace de invitación",
     generateInviteLink: "Generar enlace de invitación",
     inviteUnavailable: "No pudimos comprobar si ya hay un enlace abierto. Generar uno lo reemplaza de todos modos.",
     copyLink: "Copiar enlace",

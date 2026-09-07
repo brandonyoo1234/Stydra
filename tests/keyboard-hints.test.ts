@@ -103,6 +103,12 @@ const FIELDS: Record<string, Kind> = {
   // The demo's photo button on /try. Nothing is typed into it, and the
   // keyboard it would raise is a picker.
   "try-photo": "untyped",
+  // The share and invite links on /pack/[id], for the same reason as
+  // `checkout-link`: both are `readOnly` fields that exist to be selected and
+  // copied by hand when the clipboard refuses, so no keyboard is raised and
+  // there is nothing for a hint to say.
+  "pack-share-link": "untyped",
+  "pack-invite-link": "untyped",
 };
 
 /** The values `enterKeyHint` actually accepts. A typo here is silently ignored. */

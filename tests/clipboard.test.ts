@@ -25,6 +25,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { copyText } from "../lib/clipboard";
+import { tag } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
 
@@ -49,15 +51,21 @@ afterEach(() => {
 });
 
 /** Just enough document for the execCommand fallback to run against. */
-function fakeDocument(execCommandResult: boolean) {
+function fakeDocument(execCommandResult: boolean, activeElement: unknown = undefined) {
   const appended: unknown[] = [];
+  const restored: string[] = [];
   const body = {
     appendChild: (node: unknown) => { appended.push(node); return node; },
+    // Focusing `<body>` is how a browser says nothing is focused. A call here
+    // is the restore having taken that literally.
+    focus: () => restored.push("body"),
   };
   return {
     appended,
+    restored,
     doc: {
       body,
+      activeElement,
       createElement: () => ({
         style: { cssText: "" },
         value: "",
@@ -140,6 +148,129 @@ test("no document either — the server, and any browser with neither path", asy
   stub("navigator", {});
   stub("document", undefined);
   assert.equal(await copyText("text"), false);
+});
+
+// ── And it puts back what it took ──────────────────────────────────────────
+
+test("the field the reader was about to copy from keeps its focus and its caret", async () => {
+  // The fallback's scratch textarea has to take focus to be copied from, and
+  // the browser does not hand it back: focus lands on `<body>`, a phone's
+  // keyboard closes, and any selection is gone. That matters most in the place
+  // this function is the fallback *for* — /pack/[id] and /upgrade draw the link
+  // in a read-only field on a refusal so it can be copied by hand, and pressing
+  // the button once more used to clear the selection being reached for.
+  stub("navigator", {});
+  const seen: string[] = [];
+  const link = {
+    focus: () => seen.push("focus"),
+    selectionStart: 0,
+    selectionEnd: 28,
+    setSelectionRange: (a: number, b: number) => seen.push(`select ${a}-${b}`),
+  };
+  const { doc } = fakeDocument(true, link);
+  stub("document", doc);
+  assert.equal(await copyText("https://stydra.xyz/invite/a"), true);
+  assert.deepEqual(seen, ["focus", "select 0-28"]);
+});
+
+test("nothing was focused, so nothing is focused back", async () => {
+  // `document.activeElement` is `<body>` when nothing has focus, and focusing
+  // the body is not the same as leaving focus alone — on iOS it dismisses the
+  // keyboard and scrolls.
+  stub("navigator", {});
+  const { doc, restored } = fakeDocument(true);
+  doc.activeElement = doc.body;
+  stub("document", doc);
+  assert.equal(await copyText("text"), true);
+  assert.deepEqual(restored, [], "the restore focused the body");
+});
+
+test("an element with no caret is focused back without one", async () => {
+  // `document.activeElement` is an Element, and most of them are not fields.
+  // The copy button itself is the usual one.
+  stub("navigator", {});
+  const seen: string[] = [];
+  const { doc } = fakeDocument(true, { focus: () => seen.push("focus") });
+  stub("document", doc);
+  assert.equal(await copyText("text"), true);
+  assert.deepEqual(seen, ["focus"]);
+});
+
+test("a field that refuses a caret still gets its focus, and the copy still counts", async () => {
+  // `setSelectionRange` throws on an input whose type has no selection — email,
+  // number. Thrown out of the `finally`, it would replace the answer the caller
+  // is waiting on with an exception nobody catches.
+  stub("navigator", {});
+  const seen: string[] = [];
+  const field = {
+    focus: () => seen.push("focus"),
+    selectionStart: 0,
+    selectionEnd: 0,
+    setSelectionRange: () => { throw new DOMException("does not support selection"); },
+  };
+  const { doc } = fakeDocument(true, field);
+  stub("document", doc);
+  assert.equal(await copyText("text"), true);
+  assert.deepEqual(seen, ["focus"]);
+});
+
+// ── Somewhere to fail back to ──────────────────────────────────────────────
+
+/** The whole `<input …>` an attribute sits inside, handlers and all. */
+function fieldWith(code: string, attr: string): string {
+  const at = code.indexOf(attr);
+  assert.notEqual(at, -1, `nothing on the page is written ${attr}`);
+  const open = code.lastIndexOf("<input", at);
+  assert.notEqual(open, -1, `${attr} is not on an input`);
+  return tag(code, open);
+}
+
+test("a copy the clipboard refused leaves the link where it can be taken by hand", () => {
+  // "Copy failed" is only half an answer, and on /pack/[id] it used to be the
+  // whole of one: every owner control in that header row is `hidden sm:*`, so a
+  // phone had no copy button at all and the link was drawn as a paragraph —
+  // a URL a reader can see, cannot select cleanly, and has no other route to.
+  // So each link is a read-only field that selects itself on focus, and the
+  // handler puts focus there when the clipboard says no.
+  const code = withoutComments(src("app/pack/[id]/page.tsx"));
+  const links: [handler: string, ref: string, name: string][] = [
+    ["copyLink", "shareField", "pack-share-link"],
+    ["copyInviteLink", "inviteField", "pack-invite-link"],
+  ];
+  for (const [handler, ref, name] of links) {
+    assert.match(
+      code,
+      new RegExp(`async function ${handler}\\(\\)[\\s\\S]{0,240}?if \\(!ok\\) ${ref}\\.current\\?\\.focus\\(\\);`),
+      `${handler} reports a failure and leaves the reader nothing to do about it`,
+    );
+    const field = fieldWith(code, `name="${name}"`);
+    assert.match(field, new RegExp(`ref=\\{${ref}\\}`), `${name} is not the field ${handler} focuses`);
+    assert.match(field, /\breadOnly\b/, `${name} can be typed over, so the link is one keypress from gone`);
+    assert.match(field, /onFocus=\{\(e\) => e\.currentTarget\.select\(\)\}/,
+      `${name} takes focus without selecting, so there is still nothing to copy`);
+  }
+});
+
+test("each copy is offered by at least one button a phone can see", () => {
+  // The pack header's owner row is `hidden sm:*` throughout — deliberately, and
+  // noted again beside the delete-pack panel, which is in the page body for
+  // exactly this reason. So a copy offered only from that row is a copy a phone
+  // does not have, and the panel below is where the link and its button live.
+  // Per handler rather than per button, because the header keeps its duplicate.
+  const code = withoutComments(src("app/pack/[id]/page.tsx"));
+  for (const handler of ["copyLink", "copyInviteLink"]) {
+    const buttons: string[] = [];
+    for (const m of code.matchAll(new RegExp(`void ${handler}\\(\\)`, "g"))) {
+      const open = code.lastIndexOf("<button", m.index);
+      assert.notEqual(open, -1, `${handler} is wired to something that is not a button`);
+      buttons.push(tag(code, open));
+    }
+    assert.ok(buttons.length > 0, `${handler} is no longer wired to a button`);
+    assert.ok(
+      buttons.some((b) => !/\bhidden\b/.test(b)),
+      `every button wired to ${handler} is hidden below sm:, so a phone cannot copy the link`,
+    );
+  }
 });
 
 // ── Nobody talks to the clipboard directly any more ────────────────────────

@@ -207,7 +207,13 @@ test("the copy state has one way back to idle and it is short", () => {
   // tests/copy-report-window.test.ts owns that rule; what this needs from it is
   // only that the bound exists and is still two seconds.
   const fn = body("copyInviteLink");
-  assert.match(fn, /reportCopy\([\s\S]{0,80}?setInviteCopied,\s*\(await copyText\(inviteLink\.url\)\) \? "ok" : "failed"\)/,
+  // The answer is named rather than inlined into the report because the failure
+  // now does two things with it — focus the field the owner can copy by hand,
+  // and say so — and a second `await copyText` to get the same answer twice
+  // would put the link on the clipboard twice and ask iOS for two gestures.
+  assert.match(fn, /const ok = await copyText\(inviteLink\.url\);/,
+    "the copy button no longer asks the clipboard whether it worked");
+  assert.match(fn, /reportCopy\([\s\S]{0,80}?setInviteCopied,\s*ok \? "ok" : "failed"\)/,
     "the copy button no longer reports what actually happened");
   assert.match(
     withoutComments(src("lib/clipboard.ts")),

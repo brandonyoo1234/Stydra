@@ -966,6 +966,9 @@ function PackScreen({ id }: { id: string }) {
   // See lib/clipboard.ts: the report is withdrawn by the press that raised it,
   // not by whichever earlier press happens to time out first.
   const copyTimer = useRef<number | null>(null);
+  // The field the link is drawn in, so a refused copy can hand the student the
+  // link selected instead of an apology. See `copyLink` below.
+  const shareField = useRef<HTMLInputElement | null>(null);
   const [sharing, setSharing] = useState(false);
   const [unsharing, setUnsharing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1059,6 +1062,7 @@ function PackScreen({ id }: { id: string }) {
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteCopied, setInviteCopied] = useState<CopyState>("idle");
   const inviteCopyTimer = useRef<number | null>(null);
+  const inviteField = useRef<HTMLInputElement | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
 
@@ -1707,9 +1711,21 @@ function PackScreen({ id }: { id: string }) {
     }
   }
 
+  /**
+   * Copy the share link, and when the clipboard refuses, hand it over anyway.
+   *
+   * "Copy failed" on its own is a dead end on the device this matters on. The
+   * clipboard is refused exactly where there is no other route to it — an
+   * insecure origin, a webview, a Safari that did not attribute the write to a
+   * gesture — and the link is then a string on a page, to be got at by
+   * long-pressing text and dragging two handles. Selecting the field is the
+   * manual copy: one press of the phone's own Copy bubble, or ⌘C.
+   */
   async function copyLink() {
     if (!shareUrl) return;
-    reportCopy(copyTimer, setCopied, (await copyText(shareUrl)) ? "ok" : "failed");
+    const ok = await copyText(shareUrl);
+    if (!ok) shareField.current?.focus();
+    reportCopy(copyTimer, setCopied, ok ? "ok" : "failed");
   }
 
   async function generateInviteLink() {
@@ -1887,9 +1903,12 @@ function PackScreen({ id }: { id: string }) {
     }
   }
 
+  // The same refusal, the same answer — see `copyLink` above.
   async function copyInviteLink() {
     if (!inviteLink) return;
-    reportCopy(inviteCopyTimer, setInviteCopied, (await copyText(inviteLink.url)) ? "ok" : "failed");
+    const ok = await copyText(inviteLink.url);
+    if (!ok) inviteField.current?.focus();
+    reportCopy(inviteCopyTimer, setInviteCopied, ok ? "ok" : "failed");
   }
 
   // ── Remap helpers for filtered study modes ───────────────────────
@@ -2314,7 +2333,37 @@ function PackScreen({ id }: { id: string }) {
             {shareUrl && !editMode && (
               <div className="mb-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{t("pack.shareLink")}</p>
-                <p className="text-sm break-all" style={{ color: S.accent }}>{shareUrl}</p>
+                {/* A field rather than a paragraph, and a copy button that a
+                    phone can see.
+
+                    Every owner control in the header row above is
+                    `hidden sm:block` — Edit, Invite and this pack's only copy
+                    button — so on a phone this panel drew the link and offered
+                    nothing to do with it. And the link is the whole of the
+                    panel: read-only, selected on focus, it is one press from
+                    the phone's own Copy bubble, which is also the fallback
+                    `copyLink` reaches for when the clipboard says no.
+
+                    `inputMode="none"` so a phone raises no keyboard for a
+                    field nobody types into. */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={shareField}
+                    readOnly
+                    name="pack-share-link"
+                    inputMode="none"
+                    aria-label={t("pack.shareLink")}
+                    value={shareUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-sm"
+                    style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}
+                  />
+                  <button onClick={() => void copyLink()}
+                    className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition"
+                    style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
+                    {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
+                  </button>
+                </div>
                 {/* Next to the link, because this is where the owner comes to
                     look at it — and the moment they want it back is the moment
                     they are looking at who they gave it to. Owner only: a
@@ -2446,9 +2495,20 @@ function PackScreen({ id }: { id: string }) {
                   </>
                 ) : (
                   <div className="space-y-2">
-                    <div className="rounded-xl px-3 py-2.5 text-sm break-all" style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}>
-                      {inviteLink.url}
-                    </div>
+                    {/* Same field, same reason as the share link above: the
+                        button under it can only say "Copy failed", and this is
+                        what it fails back to. */}
+                    <input
+                      ref={inviteField}
+                      readOnly
+                      name="pack-invite-link"
+                      inputMode="none"
+                      aria-label={t("pack.inviteLink")}
+                      value={inviteLink.url}
+                      onFocus={(e) => e.currentTarget.select()}
+                      className="w-full rounded-xl px-3 py-2.5 text-sm"
+                      style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}
+                    />
                     <div className="flex gap-2">
                       <button onClick={() => void copyInviteLink()}
                         className="flex-1 rounded-xl py-2.5 text-sm font-medium transition"

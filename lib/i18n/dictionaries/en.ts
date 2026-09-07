@@ -1530,6 +1530,10 @@ const en = {
     joinedCount: "{count} joined",
     membersUnavailable: "Couldn’t check who has joined. Nobody’s access has changed.",
     generating: "Generating...",
+    // The accessible name of the read-only field the invite link is drawn
+    // in on /pack/[id]. The heading above it says "Invite collaborators",
+    // which names the panel rather than the thing in the box.
+    inviteLink: "Invite link",
     generateInviteLink: "Generate invite link",
     inviteUnavailable: "Couldn’t check whether a link is already open. Generating one replaces it either way.",
     copyLink: "Copy link",

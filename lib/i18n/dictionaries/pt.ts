@@ -1278,6 +1278,7 @@ const pt: Dictionary = {
     joinedCount: "{count} entraram",
     membersUnavailable: "Não foi possível verificar quem entrou. O acesso de ninguém mudou.",
     generating: "Gerando...",
+    inviteLink: "Link de convite",
     generateInviteLink: "Gerar link de convite",
     inviteUnavailable: "Não foi possível verificar se já existe um link aberto. Gerar um substitui o anterior de qualquer forma.",
     copyLink: "Copiar link",

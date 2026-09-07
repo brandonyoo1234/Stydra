@@ -7,6 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { authHint } from "@/lib/auth-hint";
 import { showsBottomNav } from "@/lib/bottom-nav";
+import { holdBottomReserve } from "@/lib/bottom-reserve";
 import { bootPixel, readConsent, setConsent, type ConsentState } from "@/lib/pixel-boot";
 
 /**
@@ -91,10 +92,15 @@ export default function ConsentStrip() {
    * phone needs — the nav's reserve covers the nav, and this covers the bar
    * sitting on top of it.
    *
-   * Cleared on the way out, in the same effect that set it. An answered
+   * Released on the way out, in the same effect that took it. An answered
    * visitor never sees this component again, and leaving a hundred pixels of
    * dead scroll under every page for the rest of the session would be a worse
    * bug than the one being fixed.
+   *
+   * Through lib/bottom-reserve.ts and not by writing the property here: the
+   * install banner is fixed to the same corner and needs the same reserve, and
+   * two components assigning one style property take turns clearing each
+   * other's.
    *
    * A hook, so it is above the `return null` below and runs in the same order
    * on every render; `barRef.current` is null on the renders that draw
@@ -103,26 +109,7 @@ export default function ConsentStrip() {
   useEffect(() => {
     const bar = state === "pending" ? barRef.current : null;
     if (!bar) return;
-    const body = document.body.style;
-    const apply = () => {
-      body.paddingBottom = `${bar.offsetHeight}px`;
-    };
-    apply();
-    // Guarded the same way the media query above is, and for the same
-    // audience: ResizeObserver landed in Safari 13.1, and the bar has to be
-    // clear of the buttons on the phone that predates it too — it just does
-    // not re-measure itself when that phone is rotated.
-    if (typeof ResizeObserver !== "function") {
-      return () => {
-        body.paddingBottom = "";
-      };
-    }
-    const observer = new ResizeObserver(apply);
-    observer.observe(bar);
-    return () => {
-      observer.disconnect();
-      body.paddingBottom = "";
-    };
+    return holdBottomReserve("consent", bar);
   }, [state]);
 
   // The one gate. "granted" and "denied" are both answers, and an answered
@@ -156,7 +143,7 @@ export default function ConsentStrip() {
   };
 
   // z-60 puts it above components/InstallPrompt.tsx, which is also fixed near
-  // the bottom and sits at z-55. Two transient bars can be on screen at once,
+  // the bottom and sits at z-20. Two transient bars can be on screen at once,
   // and the one that has to stay readable is the question — the install banner
   // is an offer and carries its own dismiss. Still under the splash (z-80) and
   // the skip link (z-100), neither of which it should outrank.
