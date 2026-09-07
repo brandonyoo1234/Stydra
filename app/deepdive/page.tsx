@@ -53,6 +53,11 @@ export default function DeepDivePage() {
   const [error, setError] = useState<string | null>(null);
   const [loadingPacks, setLoadingPacks] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
+  // Read alongside the id and handed to the wall for the same two reasons the
+  // id is: it prefills the Lemon Squeezy checkout so the buyer does not retype
+  // an address we already have, and hashed it is the key Meta matches an
+  // account by. `userId` arrived here on its own, which quietly cost both.
+  const [email, setEmail] = useState<string | null>(null);
   const [tab, setTab] = useState<"explore" | "saved">("explore");
   // The article replaces the subject grid the student pressed a button in, so
   // without this focus is on <body> when a dive that took a minute to write
@@ -105,6 +110,7 @@ export default function DeepDivePage() {
         return;
       }
       setUserId(userData.user.id);
+      setEmail(userData.user.email ?? null);
 
       // Null is "the read failed", not "this account is free" — and this
       // screen's entire body is behind a Pro wall, so writing the failure in
@@ -361,6 +367,8 @@ export default function DeepDivePage() {
         <UpgradeWall
           feature={t("deepdive.wallFeature")}
           requiredPlan="pro"
+          userId={userId}
+          email={email}
           description={t("deepdive.wallDesc")}
         />
       ) : (

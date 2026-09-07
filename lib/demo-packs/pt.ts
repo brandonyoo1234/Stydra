@@ -26,16 +26,16 @@ const pt: StudyPack = {
   flashcards: [
     { question: "Em uma frase, o que a fotossíntese realiza?", answer: "Converte energia luminosa em energia química armazenada na glicose, liberando oxigênio como subproduto." },
     { question: "Em que parte da célula a fotossíntese acontece?", answer: "Nos cloroplastos, mais especificamente nas membranas dos tilacoides e no estroma." },
+    { question: "O que é fotólise?", answer: "A quebra da água provocada pela luz, que libera oxigênio e fornece elétrons energizados." },
+    { question: "Quais são os dois transportadores de energia produzidos pelas reações dependentes de luz?", answer: "ATP e NADPH." },
+    { question: "Por que o ciclo de Calvin é chamado de “independente de luz” e mesmo assim para no escuro?", answer: "Ele não usa luz diretamente, mas depende do ATP e do NADPH fabricados pelas reações luminosas, que param sem luz." },
+    { question: "Cite os três fatores que podem limitar a velocidade da fotossíntese.", answer: "A intensidade luminosa, a concentração de gás carbônico e a temperatura." },
     { question: "Por que as folhas parecem verdes?", answer: "A clorofila absorve principalmente a luz vermelha e a azul e reflete a verde de volta para os nossos olhos." },
     { question: "Escreva a equação global da fotossíntese.", answer: "6CO₂ + 6H₂O + energia luminosa → C₆H₁₂O₆ + 6O₂." },
     { question: "Qual molécula é a fonte do oxigênio liberado?", answer: "A água — o O₂ vem da fotólise (quebra) da H₂O, e não do CO₂." },
-    { question: "Quais são os dois transportadores de energia produzidos pelas reações dependentes de luz?", answer: "ATP e NADPH." },
     { question: "Onde exatamente ocorrem as reações dependentes de luz?", answer: "Nas membranas dos tilacoides do cloroplasto." },
     { question: "Onde acontece o ciclo de Calvin?", answer: "No estroma do cloroplasto." },
-    { question: "Por que o ciclo de Calvin é chamado de “independente de luz” e mesmo assim para no escuro?", answer: "Ele não usa luz diretamente, mas depende do ATP e do NADPH fabricados pelas reações luminosas, que param sem luz." },
-    { question: "O que é fotólise?", answer: "A quebra da água provocada pela luz, que libera oxigênio e fornece elétrons energizados." },
     { question: "Que analogia você usaria para descrever a relação entre as duas etapas?", answer: "As reações luminosas são a usina de energia (produzem ATP e NADPH); o ciclo de Calvin é a fábrica que gasta essa energia para construir glicose." },
-    { question: "Cite os três fatores que podem limitar a velocidade da fotossíntese.", answer: "A intensidade luminosa, a concentração de gás carbônico e a temperatura." },
     { question: "Se há luz de sobra mas pouco CO₂, o que acontece se você aumentar a luz?", answer: "Pouco ou nada — o CO₂ é o fator limitante, então a velocidade não sobe enquanto o CO₂ não aumentar." },
     { question: "Qual é o papel da clorofila?", answer: "Ela absorve a energia luminosa (principalmente os comprimentos de onda vermelho e azul) que alimenta as reações dependentes de luz." },
     { question: "Quais são as entradas e as saídas do ciclo de Calvin?", answer: "Entradas: CO₂ mais ATP e NADPH. Saídas: glicose (e os transportadores regenerados)." },
@@ -44,3 +44,16 @@ const pt: StudyPack = {
 };
 
 export default pt;
+
+/**
+ * The notes /try pastes into the box for this locale, and the text the first
+ * six flashcards above are written out of — the demo's whole claim is that the
+ * product read what is on screen. See lib/demo-packs/sample-notes.ts.
+ */
+export const sampleNotes = `A fotossíntese converte energia luminosa em energia química armazenada na glicose. Acontece em duas etapas ligadas, dentro do cloroplasto.
+
+As reações dependentes de luz ocorrem nas membranas dos tilacoides. A clorofila absorve fótons, que excitam elétrons e os empurram ao longo da cadeia transportadora de elétrons. A água é quebrada (fotólise), liberando oxigênio como subproduto e repondo os elétrons perdidos. A energia carregada por esses elétrons bombeia prótons para o espaço tilacoidal e cria um gradiente. Quando os prótons voltam a sair pela ATP sintase, forma-se ATP — isso é a quimiosmose. O NADP+ é reduzido a NADPH.
+
+O ciclo de Calvin acontece no estroma e não precisa de luz diretamente. A enzima RuBisCO fixa o gás carbônico em um açúcar de cinco carbonos, a RuBP. As moléculas resultantes são reduzidas com o ATP e o NADPH das reações luminosas para formar G3P; parte dele vira glicose e o restante regenera a RuBP para que o ciclo possa continuar.
+
+Três fatores podem se tornar o fator limitante: a intensidade da luz, a concentração de gás carbônico e a temperatura. O que estiver em menor quantidade limita a velocidade geral — aumentar os outros não adianta enquanto o fator limitante não for resolvido.`;

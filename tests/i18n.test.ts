@@ -477,3 +477,75 @@ test("and every var a route sends has a hole waiting for it", () => {
   });
   assert.deepEqual(unused, []);
 });
+
+// ── French speaks to the reader in one voice ────────────────────────────────
+
+/**
+ * `fr` addressed the same reader two different ways, sometimes in the same
+ * sentence written twice: `errors.loadFailed` was "Vérifiez votre connexion et
+ * réessayez" and `errors.offline` was "Vérifie ta connexion et réessaie", and
+ * both of the screens that ask for money disagreed the same way — `upgrade`
+ * was vous, the Pro prompt on /solve was tu. Roughly seventy strings against
+ * two hundred and forty, split by namespace rather than by surface, which is
+ * what a file edited by more than one hand looks like. No other locale does
+ * it: `de` is `du` throughout and `es` is `tú` throughout.
+ *
+ * Vous, and the file was rewritten to it rather than the other way, for three
+ * reasons: it was already the register of every surface the advertising money
+ * touches — the landing page, `growth`, the pricing table and /upgrade — so
+ * the funnel needed no edits at all; it was seventy strings to change instead
+ * of two hundred and forty, and every one of those is a chance to break a
+ * placeholder; and vous is never *wrong* with a stranger, where tu can be.
+ *
+ * What this catches and what it doesn't, said plainly. The pronouns below are
+ * the reliable half: a tu-register sentence in French almost always reaches
+ * for `tu`, `ton`, `ta`, `tes`, `te` or `toi`. A bare imperative — "Réessaie"
+ * for "Réessayez" — carries no pronoun at all, so the second list is the
+ * verbs this file actually had, which catches a revert of this change exactly
+ * and a brand-new verb not at all. Add to it when you meet one.
+ */
+const FR_TU_PRONOUNS = /(?<![\wÀ-ÿ'’-])(tu|ton|ta|tes|te|toi)(?![\wÀ-ÿ'’-])/i;
+
+const FR_TU_IMPERATIVES = new RegExp(
+  "(?<![\\wÀ-ÿ'’-])(" +
+    [
+      "[Rr]éessaie", "[Vv]érifie", "[Cc]olle", "[Cc]hoisis", "[Aa]ppuie", "[Aa]joute",
+      "[Cc]rée[sz]?-", "[Dd]écoupe", "[Rr]eprends", "[Ee]ssaie", "[Aa]ctualise", "[Ii]ndique",
+      "[Rr]elance", "[Ss]aisis", "[Aa]ttends", "[Ee]nvoie-", "[Éé]cris", "[Pp]ose-",
+      "[Rr]éfléchis", "[Pp]rends", "[Dd]emandes-en", "[Cc]onnecte-toi", "[Rr]econnecte-toi",
+      "[Rr]ejoins", "[Uu]tilise", "[Rr]éduis", "[Rr]approche-toi", "[Ss]alut",
+    ].join("|") +
+    ")(?![\\wÀ-ÿ'’-])",
+);
+
+/** Every string a French reader can be shown, plural forms included. */
+function frenchStrings(): [string, string][] {
+  const out: [string, string][] = [];
+  const walk = (node: Nested, prefix: string): void => {
+    for (const [k, v] of Object.entries(node)) {
+      const here = `${prefix}${k}`;
+      if (typeof v === "string") out.push([here, v]);
+      else if (isPlural(v)) for (const [form, text] of Object.entries(v)) out.push([`${here}.${form}`, text]);
+      else walk(v as Nested, `${here}.`);
+    }
+  };
+  walk(fr as unknown as Nested, "");
+  return out;
+}
+
+test("French says vous to the reader, on every screen and in every string", () => {
+  const flips = frenchStrings()
+    .filter(([, text]) => FR_TU_PRONOUNS.test(text) || FR_TU_IMPERATIVES.test(text))
+    .map(([key, text]) => `fr.${key}: ${text}`);
+  assert.deepEqual(flips, [], "French flips between vous and tu — see the note above");
+});
+
+test("French does address the reader at all, so the check above is checking something", () => {
+  // The other direction. A file with no second person in it would pass the tu
+  // scan trivially, and the register would have gone missing rather than
+  // become consistent.
+  const vous = frenchStrings().filter(([, t]) =>
+    /(?<![\wÀ-ÿ'’-])(vous|votre|vos)(?![\wÀ-ÿ'’-])/i.test(t),
+  );
+  assert.ok(vous.length > 100, `French addresses the reader in only ${vous.length} strings`);
+});

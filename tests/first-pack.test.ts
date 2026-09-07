@@ -15,7 +15,7 @@
  */
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { FIRST_PACK_KEY, trackFirstPack } from "../lib/first-pack";
+import { FIRST_PACK_KEY, REGISTERED_KEY, markRegistered, trackFirstPack } from "../lib/first-pack";
 import { CAPI_EVENTS } from "../lib/capi";
 import { FUNNEL_EVENTS } from "../lib/funnel";
 import { landingFor, signupDestination, safeInternalPath } from "../lib/safe-path";
@@ -113,6 +113,72 @@ test("a browser that refuses storage still reports the pack", () => {
   trackFirstPack(ALICE);
   trackFirstPack(ALICE);
   assert.deepEqual(events(), ["first_pack", "first_pack"]);
+});
+
+// ── the other once-per-account mark, the one that costs money ─────────────
+//
+// `complete_registration` used to fire in one place, the username save at the
+// end of /onboarding, which counts the accounts that *finish* rather than the
+// accounts that exist — so a stranger who signed up, claimed their pack and
+// closed the tab was a registration the ad account never learned it bought.
+// /claim reports it too now, and two reporters seconds apart is exactly how a
+// CompleteRegistration gets counted twice and teaches an ad set that half the
+// audience converts at double the rate it does.
+//
+// The ids below are fresh per test on purpose: the latch's first guard is a
+// module-level set, which is the whole point of it and does not reset between
+// tests in one file any more than it resets between two screens in one
+// document.
+
+test("an account is one registration, whichever screen reports it first", () => {
+  const claimSaw = "aaaaaaaa-0000-4000-8000-000000000001";
+  assert.equal(markRegistered(claimSaw), true, "the first reporter is silenced");
+  assert.equal(markRegistered(claimSaw), false, "onboarding reports the same account again");
+  assert.ok(storage.map.has(scopedKey(REGISTERED_KEY, claimSaw)!));
+});
+
+test("the registration mark is one account's, not the browser's", () => {
+  // Same school computer as above. The second student's signup is a real
+  // registration and an unscoped mark would eat it.
+  assert.equal(markRegistered("aaaaaaaa-0000-4000-8000-000000000002"), true);
+  assert.equal(markRegistered("aaaaaaaa-0000-4000-8000-000000000003"), true);
+});
+
+test("a browser that already knows this account doesn't report it again", () => {
+  // The visit after the one that signed up: the module set is empty, and
+  // storage is the half of the latch that outlives the document.
+  const returning = "aaaaaaaa-0000-4000-8000-000000000004";
+  storage.map.set(scopedKey(REGISTERED_KEY, returning)!, "1");
+  assert.equal(markRegistered(returning), false);
+});
+
+test("a webview with no storage still reports the account exactly once", () => {
+  // This is the browser the funnel actually runs in — an in-app webview with
+  // storage partitioned or refused — and it is where the second guard earns
+  // its place: /claim replaces to /onboarding client-side, without a reload,
+  // so the set is still holding when the second reporter asks.
+  const inWebview = "aaaaaaaa-0000-4000-8000-000000000005";
+  storage.block(true);
+  assert.equal(markRegistered(inWebview), true);
+  assert.equal(markRegistered(inWebview), false);
+});
+
+test("no account is not one account everybody shares", () => {
+  // Unlike first_pack, this fails towards sending: an id-less caller gets a
+  // yes every time rather than a latch that swallows the next real signup.
+  for (const nobody of [null, undefined, ""]) assert.equal(markRegistered(nobody), true);
+  assert.equal(storage.map.size, 0);
+});
+
+test("both reporters go through the latch, and neither invents its own", () => {
+  for (const file of ["app/claim/page.tsx", "app/onboarding/page.tsx"]) {
+    const body = withoutComments(src(file));
+    const fires = body.match(/track\("complete_registration"/g) ?? [];
+    assert.equal(fires.length, 1, `${file} reports the registration ${fires.length} times`);
+    const guard = body.indexOf("markRegistered(");
+    assert.ok(guard > 0, `${file} reports a registration nothing counts`);
+    assert.ok(guard < body.indexOf('track("complete_registration"'), `${file} fires before it checks`);
+  }
 });
 
 // ── what the two events are, and are not ──────────────────────────────────

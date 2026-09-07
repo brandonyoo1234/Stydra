@@ -28,19 +28,28 @@ const en: StudyPack = {
     { term: "NADPH", definition: "An electron/energy carrier made in the light reactions and used to build glucose." },
     { term: "Limiting factor", definition: "The factor in shortest supply (light, CO₂, or temperature) that caps the rate of photosynthesis." },
   ],
+  // The first six are the ones /try's sample reveal shows — `DEMO_CARDS` in
+  // app/try/page.tsx — while the notes they were supposedly written from sit in
+  // the box above them. So each of those six has to be answerable from `SAMPLE`
+  // on that page, and from each locale's translation of it in `sampleNotes`.
+  // Two cards further down are why the order is deliberate rather than
+  // historical: the green leaves and the overall equation are true, and the
+  // sample notes say neither, so a visitor reading both would have caught the
+  // demo inventing the thing it claims to have read. Same sixteen cards in
+  // every language, in the same order — reorder one file and reorder all ten.
   flashcards: [
     { question: "In one sentence, what does photosynthesis accomplish?", answer: "It converts light energy into chemical energy stored in glucose, releasing oxygen as a by-product." },
     { question: "Where in the cell does photosynthesis take place?", answer: "In the chloroplasts, specifically the thylakoid membranes and the stroma." },
+    { question: "What is photolysis?", answer: "The light-driven splitting of water that releases oxygen and supplies energised electrons." },
+    { question: "What two energy carriers do the light-dependent reactions produce?", answer: "ATP and NADPH." },
+    { question: "Why is the Calvin cycle called 'light-independent' yet still stops in the dark?", answer: "It doesn't use light directly, but it depends on the ATP and NADPH made by the light reactions, which stop without light." },
+    { question: "Name the three factors that can limit the rate of photosynthesis.", answer: "Light intensity, carbon dioxide concentration, and temperature." },
     { question: "Why do leaves appear green?", answer: "Chlorophyll absorbs mostly red and blue light and reflects green light back to our eyes." },
     { question: "Write the overall equation for photosynthesis.", answer: "6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂." },
     { question: "Which molecule is the source of the oxygen released?", answer: "Water — the O₂ comes from the photolysis (splitting) of H₂O, not from CO₂." },
-    { question: "What two energy carriers do the light-dependent reactions produce?", answer: "ATP and NADPH." },
     { question: "Where exactly do the light-dependent reactions occur?", answer: "In the thylakoid membranes of the chloroplast." },
     { question: "Where does the Calvin cycle take place?", answer: "In the stroma of the chloroplast." },
-    { question: "Why is the Calvin cycle called 'light-independent' yet still stops in the dark?", answer: "It doesn't use light directly, but it depends on the ATP and NADPH made by the light reactions, which stop without light." },
-    { question: "What is photolysis?", answer: "The light-driven splitting of water that releases oxygen and supplies energised electrons." },
     { question: "How would you describe the relationship between the two stages using an analogy?", answer: "The light reactions are the power plant (making ATP/NADPH); the Calvin cycle is the factory that spends that energy to build glucose." },
-    { question: "Name the three factors that can limit the rate of photosynthesis.", answer: "Light intensity, carbon dioxide concentration, and temperature." },
     { question: "If light is abundant but CO₂ is scarce, what happens when you add more light?", answer: "Little to nothing — CO₂ is the limiting factor, so the rate won't rise until CO₂ is increased." },
     { question: "What role does chlorophyll play?", answer: "It absorbs light energy (mainly red and blue wavelengths) that powers the light-dependent reactions." },
     { question: "What is the input and output of the Calvin cycle?", answer: "Input: CO₂ plus ATP and NADPH. Output: glucose (and regenerated carriers)." },

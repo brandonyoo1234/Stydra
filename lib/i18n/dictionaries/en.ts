@@ -80,6 +80,10 @@ const en = {
     // beside the app instead of navigating it. Every billing and checkout link
     // is one, and none of their labels said so.
     opensNewTab: "(opens in a new tab)",
+    // The ad-measurement opt-out on /privacy#choices. Linked from the
+    // landing footer and from the one-row footer under /try, which is
+    // where the advert's own traffic lands.
+    privacyChoices: "Your privacy choices",
   },
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {
@@ -304,20 +308,20 @@ const en = {
     pricing: {
       eyebrow: "Pricing",
       title: "Start free. Upgrade when it earns it.",
-      mostPopular: "Most popular",
+      mostPopular: "Recommended",
       forever: "forever",
       perMonth: "/ month",
       priceFree: "$0",
       pricePro: "$7.99",
       priceMax: "$24.99",
       riskTitle: "Try it risk-free.",
-      riskBody: "Start on the Free plan — no card needed. Upgrade when you're ready, and cancel in one click — no emails, no “are you sure” loops.",
+      riskBody: "Not for you? Email us within 7 days of your first payment for a full refund. Cancel any time from your account — your plan runs to the end of the period you've paid for.",
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
-      freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition, XP & streaks", freeF5: "Share packs, friends & the leaderboard", freeF6: "5 photo problem solves a month",
-      proName: "Pro", proDesc: "The full study system, for one exam season or all of them.", proCta: "Get Pro",
-      proF1: "Unlimited study packs", proF2: "25 flashcards per pack", proF3: "AI tutor on every page", proF4: "40 photo problem solves a month", proF5: "Deep-dive articles", proF6: "Live voice tutor",
+      freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition & recall practice — type it from memory, graded on meaning", freeF5: "Share packs, friends & the leaderboard", freeF6: "5 photo problem solves a month",
+      proName: "Pro", proDesc: "A tutor that knows your own packs — ask it anything by text, in any browser; out loud in Safari or Chrome.", proCta: "Get Pro",
+      proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "AI tutor on every page — answers from your own packs; text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you've studied",
       maxName: "Max", maxDesc: "Every feature, with our highest limits — including 7 audio recaps a month.", maxCta: "Get Max",
-      maxF1: "Everything in Pro — unlimited", maxF2: "Unlimited packs & flashcards", maxF3: "Audio recaps (exclusive)", maxF4: "Premium voice, coming soon", maxF5: "Unlimited photo problem solves", maxF6: "First access to new features", maxF7: "Priority support",
+      maxF1: "Everything in Pro", maxF2: "Unlimited flashcards per pack", maxF3: "Audio recaps (exclusive) — read aloud by your device’s built-in voice", maxF4: "Highest usage limits on every AI feature", maxF5: "Unlimited photo problem solves", maxF6: "First access to new features", maxF7: "Priority support",
     },
     faq: {
       eyebrow: "FAQ",
@@ -332,9 +336,9 @@ const en = {
       q3: "Will it work for my subject?",
       a3: "Any subject. Paste your notes, upload a PDF or lecture slides, photograph a page of handwriting, or drop a YouTube lecture link — biology, calculus, law, languages, history, you name it. If you can study it, Stydra can build a pack for it.",
       q4: "Can I cancel anytime?",
-      a4: "Anytime, in one click, no questions asked. You keep everything you've made, and your plan stays active until the end of the period you've paid for.",
+      a4: "Any time, and no questions asked. Open Manage subscription in the app and cancel in the customer portal. You keep everything you've made, and your plan stays active until the end of the period you've paid for.",
       q5: "Is my data private?",
-      a5: "Your notes and packs belong to you. Everything is secured per-account and is never shared or sold.",
+      a5: "Your notes and packs belong to you. They're never sold and never used to train AI models — they're only sent to the AI provider that builds your pack. Packs you choose to share are visible only to the people you share them with.",
     },
     finalCta: {
       titleLine1: "Make this your last",
@@ -366,8 +370,22 @@ const en = {
     resetSending: "Sending…",
     checkEmail: "Check your email to confirm your account.",
     subtitle: "Sign in or create an account to start studying.",
+    // The pack is in this browser, not on the screen behind this form, so
+    // the count is the stashed pack's own — a stream that dropped after one
+    // card really does leave one. And this was the only signup variant that
+    // never said the account costs nothing, which is the half a visitor
+    // from an advert is deciding on.
+    claimSubtitle: {
+      one: "Your {count} card is ready — create a free account to keep it. No card needed.",
+      other: "Your {count} cards are ready — create a free account to keep them. No card needed.",
+    },
+    signupSubtitle: "Create your free account — no card needed.",
     login: "Login",
     loggingIn: "Logging in…",
+    // One control carrying the whole sentence, under the signup form: the
+    // question and the verb cannot be split across two strings without
+    // giving translators a word order they can't fix.
+    haveAccount: "Already have an account? Log in",
     signup: "Sign up",
     signingUp: "Signing up…",
     show: "Show",
@@ -460,6 +478,23 @@ const en = {
     // won't hold the pack.
     carryLost:
       "Your pack didn't make it through signup — this browser didn't keep it. Paste your notes, or the cards you copied, and it rebuilds in a few seconds.",
+    // The other carry-over story, and deliberately not `carryLost` above:
+    // the pack is still in this browser, it just may not be this account's.
+    // A stashed pack has nobody's name on it and this may be a shared or a
+    // school computer, so one made before the account existed is not
+    // assumed to belong to it. Nothing was lost — the button hands it over.
+    carryNotYoursHeading: "That pack was made before you signed in",
+    carryNotYours:
+      "It was made in this browser without an account, so we can't confirm it belongs to this one — it wasn't attached. If it's yours, copy the cards below and paste them in; it rebuilds in a few seconds.",
+    carryCopy: "Copy the cards",
+    // In the green banner a free pack just saved into, above the upgrade
+    // link. PLAN_CARDS.pro is what the generator is instructed to build
+    // for a Pro account from the same notes, so this is a statement of
+    // what happened, not a projection.
+    proWouldMake: {
+      one: "Pro would have made {count} card from these notes.",
+      other: "Pro would have made {count} cards from these notes.",
+    },
     untitledPack: "Study Pack",
     myPacks: "My packs",
     heading: "Turn your notes into a study pack",
@@ -533,12 +568,9 @@ const en = {
     xpToNext: "{xp} XP to {level}",
     maxLevel: "Max level reached",
     yourToolkit: "Your toolkit",
-    upgradeTo: "Upgrade to {badge}",
     switchToMaxProrated: "Switch to Max — prorated",
     planBannerTitle: "You're on the Free plan",
-    planBannerSub: "Unlock the AI tutor, deep dives, friends and audio recaps.",
-    upgradePro: "Upgrade to Pro",
-    upgradeMax: "Upgrade to Max",
+    planBannerSub: "Unlock the AI tutor, deep dives and unlimited study packs.",
     onProPrefix: "On Pro · want unlimited?",
     onProLink: "Switch to Max from your customer portal",
     onProSuffix: "— the unused part of your month is credited automatically.",
@@ -915,8 +947,11 @@ const en = {
     packPickerAria: "Choose which pack to study",
     generalNoPack: "General — no specific pack",
     title: "Voice Tutor",
-    proFeature: "Voice Tutor is a Pro & Max feature.",
-    upgradePro: "Upgrade to Pro",
+    needsBrowser: "Voice Tutor needs Safari or Chrome",
+    needsBrowserBody: "This browser can't do live speech recognition. Open Stydra in Safari or Chrome to talk to your tutor.",
+    textTutorHere: "The text AI tutor works here.",
+    openTextTutor: "Open the text AI tutor",
+    wallDesc: "The live tutor reads the cards in this pack out loud, answers your follow-up questions about them, and quizzes you hands-free. Available on the Pro and Max plans.",
     lectureMode: "📖 Lecture Mode",
     generalPack: "General — no specific pack",
     tapToStart: "Tap the orb to start",
@@ -1111,8 +1146,29 @@ const en = {
   // only the strings the signed-in framing needs.
   upgrade: {
     title: "Unlock the full study system",
-    subtitle: "One click to upgrade, one click to cancel — everything you've built stays.",
+    subtitle: "Cancel any time from your account — everything you've built stays.",
     currentPlan: "Your current plan",
+    anchor: "Pro is unlimited study packs, {cards} flashcards each, plus the AI tutor on every page — text anywhere, live voice in Safari or Chrome. {price} a month, less than one hour with a tutor.",
+    trustShort: "7-day refund on your first payment. Cancel any time from your account.",
+    paymentTrust: "Payments are handled securely by Lemon Squeezy — we never see your card number. Taxes are calculated at checkout. {terms} · {privacy}",
+    // Two sentences about one discount, because two surfaces know different
+    // amounts. `discountLine` names only the percentage: components/CheckoutTrust.tsx
+    // sits under every wall, nudge and prompt, where the plan being sold is not
+    // always settled, and a percentage is true of both paid plans at once.
+    // `firstMonth` is the stronger sentence and needs to know which plan it is
+    // about, so it is /upgrade's, where each card is a plan: {first} is
+    // PRICE_USD[plan] less DISCOUNT_PERCENT, computed at the call and never
+    // typed here — a literal would be a lie in ten languages the day the price
+    // moves. tests/price-truth.test.ts holds the computation to both tables.
+    firstMonth: "First month {first} — {percent}% off, applied automatically at checkout.",
+    discountLine: "First month {percent}% off — applied automatically at checkout.",
+    freeStrip: "You're on Free: {packs} study packs a month, {cards} flashcards each.",
+    payer: {
+      copy: "Copy the payment link",
+      copied: "Payment link copied",
+      failed: "Copy failed — select the link below and copy it",
+      note: "Someone else can pay from their own phone: the link opens this plan’s checkout and is tied to your account, so the plan lands here.",
+    },
   },
   friends: {
     leaderboard: "🏆 Leaderboard",
@@ -1214,6 +1270,8 @@ const en = {
     noNotesHint: "No notes handy? Jump straight into a finished pack — real flashcards, quiz and study guide, ready to go.",
     chooseUsername: "Choose your username",
     chooseUsernameSub: "This is how friends will find you on Stydra. Just one quick step.",
+    packSavedHeading: "Your pack is saved",
+    packSavedSub: "One last step — pick a username and you'll land straight on your cards.",
     username: "Username",
     usernamePlaceholder: "yourusername",
     usernameRule: "Letters, numbers and underscores only. 3-20 characters.",
@@ -1357,6 +1415,7 @@ const en = {
     weakSpotsCount: "Weak spots ({count})",
     stepByStep: "Step by step breakdown",
     studyWithTutor: "Study with Tutor",
+    tutorNeedsBrowser: "Needs Safari or Chrome",
     share: "Share",
     flashcards: "Flashcards",
     concepts: "Key concepts",
@@ -1445,6 +1504,21 @@ const en = {
     },
     recallAgain: "Recall again",
     recallThis: "Recall this",
+    // The offer at the foot of a pack — the last screen of the funnel the ads
+    // pay for, and until now the one screen with nothing to buy on it. Every
+    // claim here is a row in lib/plan.ts and nothing else: `{packs}` is
+    // PLAN_PACK_QUOTA.free, `{price}` is the Pro price the dictionary already
+    // states, and the three things named are the difference between
+    // PLAN_CONTRACT's free row and its pro row — unlimited packs, more cards
+    // in each, and the two unmetered features PLAN_UNMETERED.pro adds. No
+    // number is typed into any of the ten translations, because a number typed
+    // here is a lie in ten languages the day a table changes.
+    offer: {
+      title: "What you get on Pro",
+      body: "Free is {packs} study packs a month. Pro makes them unlimited, with more flashcards in every pack, the AI tutor on every page and deep-dive articles — {price} a month.",
+      cta: "Get Pro — {price} a month",
+      compare: "Compare all three plans",
+    },
     shareLink: "Share link",
     stopSharing: "Stop sharing",
     stopSharingBlurb: "The link stops working for everyone you gave it to. You can share again later, but it will be a new link.",
@@ -1476,6 +1550,14 @@ const en = {
     regenerate: "↺ Regenerate",
     noStudyGuide: "This pack was created before study guides were added.",
     createNewPack: "Create new pack",
+    // The bridge out of a cards-only pack. It names a *new* full pack rather
+    // than the completion of this one, because /upload only ever writes a new
+    // pack — "builds the rest" and "the full pack" described an operation this
+    // product does not have, and the student who obeyed spent one of the free
+    // month's generations on it and ended up with an orphan.
+    demoBridgeTitle: "Your cards are saved. Now the full pack.",
+    demoBridgeBody: "A pack built from your notes also gets a study guide and key concepts — and the quiz already runs on the cards you have. Paste or upload the same notes and Stydra builds you a full pack.",
+    demoBridgeCta: "Build a full pack",
   },
 
   // Live lecture capture hardening (auto-reconnect, transcript autosave).
@@ -1526,6 +1608,32 @@ const en = {
   // OPTIONAL in the Dictionary type below, so a locale can adopt these strings
   // when translated without blocking the build — translate() already falls back
   // to English per key.
+  /**
+   * The ad-measurement question — components/ConsentStrip, and the switch
+   * it leaves behind on /privacy#choices (components/PrivacyChoices).
+   *
+   * `accept` and `decline` are one register and one weight on purpose.
+   * Softening the refusal — "not now", "maybe later" — is the dark pattern
+   * the equal styling exists to rule out: this is a permanent answer.
+   *
+   * "our own analytics" in `body` is load-bearing. This app posts
+   * first-party funnel beacons to its own endpoint as well as loading
+   * Meta's pixel, and a sentence that named only the pixel would be false.
+   */
+  consent: {
+    label: "Ad measurement choices",
+    body: "We use a Meta pixel and our own analytics to measure our ads. Nothing else is tracked.",
+    accept: "Accept",
+    decline: "Decline",
+    privacy: "Privacy",
+    status: {
+      on: "Ad measurement is on for this browser.",
+      off: "Ad measurement is off for this browser.",
+      pending: "Ad measurement is waiting for your choice.",
+    },
+    optOut: "Opt out",
+    allow: "Allow",
+  },
   growth: {
     auth: {
       google: "Continue with Google",
@@ -1536,19 +1644,22 @@ const en = {
     // phone and naming the wrong one is worse than naming none.
     webview: {
       heading: "Open this in your browser",
-      body: "You're in an app's built-in browser. It can lose your account halfway through signing up. Copy this link and open it where you normally browse.",
+      body: "You're in an app's built-in browser. An account made here stays signed in only inside this app — open {host} in your normal browser later and you'll be signed out. Open it there now and it stays signed in.",
+      how: "Easiest: this browser's ⋯ menu has an option to open the page in your normal browser. Or copy the link below and paste it there — it keeps your language and the page you're on:",
       copyLink: "Copy link",
     },
     try: {
-      eyebrow: "Free demo — no account",
-      heading: "Turn your notes into flashcards in seconds.",
-      sub: "Paste anything you're studying and watch real flashcards appear. One free pack, no signup, no card needed. Create a free account afterwards if you want to keep them.",
+      eyebrow: "One free pack — no signup, no card",
+      heading: "Paste your notes — 6 real flashcards in seconds.",
+      sub: "Built from your own material, while you watch.",
       label: "Your notes",
-      useSample: "Use sample notes",
       placeholder: "Paste a few paragraphs — lecture notes, a textbook section, an article…",
-      cta: "Build my flashcards",
+      cta: "Get my 6 flashcards",
       building: "Building…",
-      noAccount: "No account needed · one free demo pack",
+      trustLine: "We don't keep what you paste here — it only goes to the AI that builds your cards. {privacy}",
+      sampleCta: "No notes on you? See it work on sample notes",
+      photoCta: "Notes on paper? Use a photo instead",
+      photoReading: "Reading your photo…",
       tapToReveal: "Tap to reveal the answer",
       buildingTitle: "Building your pack…",
       writing: "writing…",
@@ -1557,16 +1668,64 @@ const en = {
         one: "Add {count} more character — a paragraph or two works best.",
         other: "Add {count} more characters — a paragraph or two works best.",
       },
-      willTrim: "The demo reads the first {limit} characters. Create a free account to use all of it.",
+      willTrim: "The demo reads up to {limit} characters: the start, part of the middle, and the end. Create a free account to use all of it.",
+      // The 413. `errors.tooLarge` is uploader copy and says to split the
+      // file, which lands here under a textarea with no file in it.
+      pasteTooLong: "That's more than the demo can read in one go. Trim it to about {limit} characters — one section or one lecture — and press again.",
+      // A photo, a PDF or a file on the clipboard, pasted into a box that
+      // takes text and drops everything else without a word. See the paste
+      // handler in app/try/page.tsx: the visitor whose notes are a screenshot
+      // had no way to learn that from the page except by failing at it.
+      pasteIsFile: "That's a file, not text. If it's a photo of your notes, use the photo button below — otherwise paste the words from it.",
       errEmpty: "Paste some notes first.",
       errIpUsed: "You've already used your free demo pack. Create a free account to keep building — it's still free, no card needed.",
       errDayGlobal: "The free demo has hit today's limit. Create a free account to keep going — it's still free.",
       errUnavailable: "The demo is temporarily unavailable. Create a free account to build a pack.",
       failed: "That didn't work. Please try again in a moment.",
       createAccount: "Create a free account",
-      saveHeading: "Keep this pack — free.",
-      saveBody: "Create a free account and this pack lands in your library, with spaced repetition, quizzes and an AI tutor on top of it.",
+      saveHeading: {
+        one: "Save my {count} card — free.",
+        other: "Save my {count} cards — free.",
+      },
+      saveBody: "Create a free account and this pack lands in your library, with spaced repetition and quizzes on top of it.",
       saveCta: "Save my pack & keep studying",
+      // Under the single save button, in place of a second one: what the
+      // press costs a stranger who is deciding whether to leave the page.
+      saveReassure: "Free account. No card — just an email and a password.",
+      // The one sentence on this page that says the product costs money.
+      //
+      // Before it, everything a visitor could read before making an account
+      // said "free" and nothing said what free *is*: the eyebrow, the save
+      // heading, the save body and this line above it, five uses of the word
+      // and not one plan, price or ceiling among them. The advert therefore
+      // installed exactly the frame the upgrade screen then had to overturn,
+      // and the student who found out on day three found out from a paywall.
+      //
+      // No number is typed here in any of the ten languages. `{packs}` is
+      // PLAN_PACK_QUOTA.free and `{price}` is the dictionary's own Pro price
+      // — the same two holes app/pack/[id]/page.tsx fills — so a table change
+      // rewrites this sentence everywhere instead of leaving ten copies of a
+      // stale one. And nothing here is a nudge: no deadline, no discount, no
+      // scarcity, no second price. It states the free plan's real ceiling and
+      // what the next one costs, which is the whole of it.
+      planNote: "Free is {packs} study packs a month, {freeCards} flashcards each, and it stays free. Pro is {price} a month: {proCards} flashcards a pack, unlimited packs, and an AI tutor that answers from your own packs — no card until you choose it.",
+      sampleHeading: "Now do it with yours",
+      // The sample discloses both halves now, not just the input.
+      //
+      // It said "Those were sample notes, so nothing was saved", which covers
+      // where the notes came from and says nothing about where the cards came
+      // from — and no model wrote them. The button imports lib/demo-pack and
+      // reveals six authored cards on a timer whose constants are documented
+      // as imitating a fast model's cadence. A visitor who works that out has
+      // caught us; one who doesn't carries a belief about the model's output
+      // into the price. Saying it plainly costs nothing, and it is the same
+      // candour `growth.proof.honest` is already trading on two paragraphs up.
+      // tests/sample-disclosed.test.ts holds the pair together.
+      sampleBody: "Sample notes and sample cards — those were written in advance so you can see the shape a pack takes, and nothing was saved. Paste your own and the AI writes the cards from what you actually have to learn.",
+      // Under the account button in the sample panel: what the account is
+      // for, to somebody whose notes are somewhere else right now.
+      sampleAccountNote: "Paste your notes whenever you have them — free plan, no card.",
+      sampleUseMine: "Paste my own notes",
       // Shown instead of `saveBody` when the browser wouldn't hold the pack —
       // see savePendingPack in lib/pending-pack.ts. It says what to do before
       // it says what went wrong, because the visitor is one tap from leaving
@@ -1582,12 +1741,21 @@ const en = {
       signedInNoticeCta: "Open the app",
       signedInHeading: "Keep this pack.",
       signedInBody:
-        "It goes straight into your library, with spaced repetition, quizzes and an AI tutor on top of it.",
+        "It goes straight into your library, with spaced repetition and quizzes on top of it.",
       signedInCta: "Save to my library",
       signedInSaving: "Saving…",
       signedInFailed: "We couldn't save that pack. Please try again.",
       again: "Try other notes",
-      footnote: "This demo writes 6 cards with a fast model. Inside the app, packs are built with a stronger one — more cards, plus a study guide and key concepts.",
+      // The pack on screen came back out of this browser's stash rather
+      // than out of the press just made. A caption, not an alert.
+      fromStash: "Here's the pack you built earlier — it's still yours to save.",
+      uploadNudge: "The demo reads text you type, paste or photograph. Notes in a PDF, slides or a lecture video? The full app reads those — {signup}.",
+      uploadNudgeCta: "create a free account",
+      // The 6 was hard-coded, directly under the cards it was counting.
+      footnote: {
+        one: "This demo wrote {count} card with a fast model. Inside the app, packs are built with a stronger one — more cards, plus a study guide and key concepts.",
+        other: "This demo wrote {count} cards with a fast model. Inside the app, packs are built with a stronger one — more cards, plus a study guide and key concepts.",
+      },
       login: "Log in",
     },
     claim: {
@@ -1647,6 +1815,22 @@ const en = {
     cta: "Study now →",
     why: "You get these because you have reviews waiting on Stydra.",
     unsubscribe: "Turn off reminders",
+    // The activation nudge — the second message, and the only one an account
+    // that arrived from an advert can get. /claim gives that student a pack and
+    // no card_progress row, and the reminder above is built from card_progress
+    // alone, so it had nothing to say to them on any night.
+    //
+    // No count anywhere in it, deliberately: the cards a starter has are the
+    // ones nobody has rated, and counting those means reading the `flashcards`
+    // jsonb the cron refuses to touch. "Once" is a promise the code keeps —
+    // `activationPack` in lib/reminder-queue.ts sends only while
+    // last_reminder_sent is null, and nothing ever sets it back.
+    subjectActivation: "Your flashcards are waiting on Stydra",
+    activationHeadline: "Your flashcards are waiting",
+    activationPack: "They're in your pack: {title}",
+    activationLine: "Rate a few cards and Stydra starts scheduling them for you — that's how the daily review builds up.",
+    activationCta: "Start reviewing →",
+    activationWhy: "You get this once, because you have a pack on Stydra you haven't started reviewing.",
   },
   /**
    * The unsubscribe page — the last screen the reminder email leads to.

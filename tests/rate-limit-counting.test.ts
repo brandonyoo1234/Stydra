@@ -18,7 +18,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { meterRequest, fairUseCap, LIMITS } from "../lib/rate-limit";
+import { meterRequest, fairUseCap, LIMITS, spendRoutes, voidRoute } from "../lib/rate-limit";
 import { monthStartIso } from "../lib/usage-month";
 
 const ERR = { message: "permission denied for table api_usage", details: "", hint: "", code: "42501" } as PostgrestError;
@@ -95,6 +95,18 @@ function fakeDb(o: Opts = {}) {
               filters.push([col, val]);
               return chain;
             },
+            /**
+             * Recorded exactly like `eq`, because to this fake the only thing a
+             * filter is is a column and the value it was given. The limiter
+             * moved the route filter from `eq` to `in` when a spent-but-undone
+             * attempt started being parked on a second route name instead of
+             * being deleted; without this method the chain simply stopped
+             * existing and every test in the file died on the same TypeError.
+             */
+            in(col: string, vals: unknown) {
+              filters.push([col, vals]);
+              return chain;
+            },
             then: (res: (v: unknown) => unknown) => {
               seen.openWhenRead.push(seen.filters.length);
               const answer =
@@ -141,17 +153,39 @@ test("a request under both caps goes ahead and is counted", async () => {
   assert.deepEqual(new Set(seen.tables), new Set(["api_usage"]));
 });
 
-test("the count is scoped to this user and this route", async () => {
+test("the count is scoped to this user and this route's whole family", async () => {
   // Without both filters the burst cap is shared across every route in the
   // app, or across every account — either one refuses people who did nothing.
+  //
+  // The route filter used to be `["route", ROUTE]` and is now the list
+  // `spendRoutes(ROUTE)`. That is a change of premise, not a loosening, and
+  // the reason is the whole point of these two meters: an attempt whose output
+  // never reached the student comes off their pack quota but must not come off
+  // the burst and fair-use caps, because the model still ran on 8000 tokens of
+  // budget and "hand the attempt back when the output was unusable" is a lever
+  // a caller can pull on purpose. So the route is renamed rather than deleted,
+  // and this read is the one that has to keep seeing it under its new name.
   const { client, seen } = fakeDb({ recent: 0, month: 0 });
   await meterRequest(client, "user-1", ROUTE);
   for (const filters of seen.filters) {
     assert.deepEqual(filters.slice(0, 2), [
       ["user_id", "user-1"],
-      ["route", ROUTE],
+      ["route", spendRoutes(ROUTE)],
     ]);
   }
+});
+
+test("the counted family is this route plus its voided form, and nothing else", async () => {
+  // Pinned separately from the filter above so the two ways of getting this
+  // wrong fail with different names. Dropping ROUTE stops counting ordinary
+  // spend; dropping the voided name is the unmetered-Sonnet hole reopening;
+  // and a third entry would be some other route's spend charged to this cap.
+  assert.deepEqual(spendRoutes(ROUTE), [ROUTE, voidRoute(ROUTE)]);
+  assert.notEqual(voidRoute(ROUTE), ROUTE, "a void that reuses the name undoes nothing");
+  assert.ok(
+    voidRoute(ROUTE).startsWith(ROUTE),
+    "the voided name has to carry the route in it, or this filter cannot find it",
+  );
 });
 
 // ── the caps still bite ───────────────────────────────────────────────────

@@ -287,7 +287,7 @@ const PICKERS: [string, string][] = [
   ["app/deepdive/page.tsx", "written about"],
   ["app/podcast/page.tsx", "turned into an episode"],
   ["app/voice-tutor/page.tsx", "asked about"],
-  ["app/loading-wrapper.tsx", "known to the tutor"],
+  ["app/ai-tutor-chrome.tsx", "known to the tutor"],
 ];
 
 test("every screen that offers to work on a pack reads the shared ones too", () => {

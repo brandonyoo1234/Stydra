@@ -4,7 +4,7 @@ import { adminClient } from "@/lib/supabase-admin";
 import { saveProfile, saveProfileIfNewer } from "@/lib/profile";
 import { planForSubscriptionEvent, subscriptionRef, subscriptionUpdatedAt, type Plan } from "@/lib/subscription";
 import { isUuid, forLog } from "@/lib/uuid";
-import { checkoutUserAgent, metaCookies, reportPurchase, reportsPurchase } from "@/lib/purchase";
+import { checkoutConsent, checkoutUserAgent, metaCookies, reportPurchase, reportsPurchase } from "@/lib/purchase";
 
 /**
  * Lemon Squeezy webhook — keeps profiles.plan in sync with subscriptions.
@@ -226,6 +226,13 @@ export async function POST(req: Request) {
         fbp: cookies.fbp,
         fbc: cookies.fbc,
         userAgent: checkoutUserAgent(payload.meta?.custom_data),
+        // The answer the buyer gave before the click, carried the same way the
+        // cookies and the user agent are. Without it `report.consent` is
+        // `undefined` here and `reportsToMeta` waves every purchase through —
+        // and the two match keys this relay sends are the email address and the
+        // account id, neither of which is a cookie, so stripping the cookies at
+        // this route was never the whole of the opt-out.
+        consent: checkoutConsent(payload.meta?.custom_data),
         // The name typed at the checkout, raw for the same reason the address
         // is: it is hashed before it goes anywhere, and a hash of anything but
         // the exact value matches nobody.

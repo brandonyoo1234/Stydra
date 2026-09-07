@@ -322,9 +322,12 @@ test("no document freezes a count that the next commit moves", () => {
   //
   // So they are not stated. `git log --oneline main..HEAD` prints the first two
   // and `npm test` prints the third, and the documents say to run them.
+  //
+  // A count starts with a digit. `[\d,]+` on its own also matched the bare
+  // comma in "eslint, tests", which is a list, not a number.
   const frozen: string[] = [];
   for (const [name, text] of docs()) {
-    for (const m of text.matchAll(/\b[\d,]+ (?:commits?|files?|tests?)\b/g)) {
+    for (const m of text.matchAll(/\b\d[\d,]* (?:commits?|files?|tests?)\b/g)) {
       frozen.push(`${name}: "${m[0]}"`);
     }
   }

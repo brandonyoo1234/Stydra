@@ -7,6 +7,7 @@ import { scopedKey } from "@/lib/user-scope";
 import { writtenWithin } from "@/lib/dates";
 import { nudgeApplies, nudgeShows, nudgeThreshold } from "@/lib/upgrade-nudge";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
@@ -41,6 +42,23 @@ type Props = {
    * and a threshold that could only be read from it could only be tested at 3.
    */
   threshold?: number;
+  /**
+   * Whether the screen around this card has already counted the offer.
+   *
+   * `upgrade_shown` is the denominator of shown→checkout, so one screen has to
+   * write one row. The dashboard fires its own from the render condition that
+   * draws its five checkout buttons (app/signed-in-home.tsx), and this card is
+   * strictly inside that condition — free plan, past the threshold, and only
+   * ever mounted once the plan read has answered — so the card's own event on
+   * that screen was a second row for the same impression, halving the rate the
+   * pricing surface is judged by. Left `false` by default, because the other
+   * host of this card, app/dashboard/page.tsx, holds no `<CheckoutLink` of its
+   * own and fires nothing: there this event is the only one there is.
+   *
+   * It suppresses the count and nothing else. The card still draws, and the
+   * checkout still reports `initiate_checkout` from CheckoutLink either way.
+   */
+  reported?: boolean;
 };
 
 /**
@@ -80,6 +98,7 @@ export default function UpgradeNudge({
   userId,
   email,
   threshold = nudgeThreshold(),
+  reported = false,
 }: Props) {
   const { t } = useI18n();
   /** Recently dismissed? `null` until the read below has answered. */
@@ -130,7 +149,11 @@ export default function UpgradeNudge({
   // matches a check constraint in db/funnel-events.sql, and inventing an
   // eleventh name for it is a migration, not an instrumentation call. The rate
   // this surface is judged by is shown→checkout either way.
-  useFunnelOnce("upgrade_shown", shows, { userId: userId ?? undefined });
+  //
+  // `&& !reported` is the de-duplication described on the prop: the screen that
+  // already counted this impression passes it, and the count stays one per
+  // screen rather than one per component that happens to hold a price.
+  useFunnelOnce("upgrade_shown", shows && !reported, { userId: userId ?? undefined });
 
   if (!shows) return null;
 
@@ -173,6 +196,11 @@ export default function UpgradeNudge({
               {t("nudge.later")}
             </button>
           </div>
+          {/* The card is on the home screen, which is where somebody who has
+              never opened /upgrade buys from. The refund, the processor and
+              the discount are that page's answers to the three things asked
+              at a card form; this is the same answers, at the button. */}
+          <CheckoutTrust />
         </div>
       </div>
     </div>

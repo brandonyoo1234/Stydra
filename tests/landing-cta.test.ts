@@ -30,6 +30,7 @@ import { safeInternalPath, signupDestination } from "../lib/safe-path";
 import { UPLOAD_MODES, uploadHref, uploadModeFrom } from "../lib/upload-mode";
 import { signupPath } from "../lib/auth-intent";
 import { UPLOAD_ACCEPT } from "../lib/upload-file-kind";
+import { IMAGE_ACCEPT } from "../lib/image-mime";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -88,11 +89,20 @@ function afterSignIn(href: string): string | null {
 
 // ── the screen each button opens can take what the headline asked for ──────
 
-test("the demo really is text-only, which is the whole reason for this file", () => {
-  // Every assertion below rests on this. If /try grows a file picker the right
-  // fix is to point the buttons back at it — and this test is what says so.
+test("the demo takes text and a photograph and nothing else, which is the whole reason for this file", () => {
+  // Every assertion below rests on this: HERO leads with a signup exactly where
+  // the headline names something the demo cannot accept.
+  //
+  // PREMISE UPDATED 2026-09-07: it grew a file picker. `type="file"` used to
+  // stand for "text only" and now says nothing, so what replaces it is the
+  // narrower claim the buttons actually rest on — the picker offers images and
+  // only images, and a PDF or a link still has nowhere to go on that screen.
+  // A demo that could take a PDF would make /pdf-to-flashcards' primary button
+  // wrong, and this is what says so.
   const tryPage = src("app/try/page.tsx");
-  assert.doesNotMatch(tryPage, /type="file"/, "/try takes files now — revisit HERO");
+  assert.match(tryPage, /accept=\{IMAGE_ACCEPT\}/, "/try's picker filters on something else now — revisit HERO");
+  assert.ok(!IMAGE_ACCEPT.split(",").some((t) => t.includes("pdf")), "the demo's own picker offers PDFs — revisit HERO");
+  assert.doesNotMatch(tryPage, /UPLOAD_ACCEPT/, "/try offers documents now — revisit HERO");
   assert.doesNotMatch(tryPage, /extract-youtube/, "/try takes links now — revisit HERO");
   assert.match(tryPage, /<textarea/, "/try no longer takes pasted text either");
 });

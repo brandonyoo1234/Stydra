@@ -26,16 +26,16 @@ const de: StudyPack = {
   flashcards: [
     { question: "Was leistet die Photosynthese, in einem Satz?", answer: "Sie wandelt Lichtenergie in chemische Energie um, die in Glucose gespeichert wird, und setzt dabei Sauerstoff als Nebenprodukt frei." },
     { question: "In welchem Teil der Zelle läuft die Photosynthese ab?", answer: "In den Chloroplasten, genauer in den Thylakoidmembranen und im Stroma." },
+    { question: "Was ist Photolyse?", answer: "Die lichtgetriebene Spaltung von Wasser, die Sauerstoff freisetzt und energiereiche Elektronen liefert." },
+    { question: "Welche zwei Energieträger liefern die lichtabhängigen Reaktionen?", answer: "ATP und NADPH." },
+    { question: "Warum heißt der Calvin-Zyklus „lichtunabhängig“ und kommt im Dunkeln trotzdem zum Erliegen?", answer: "Er nutzt Licht nicht direkt, hängt aber von ATP und NADPH aus den Lichtreaktionen ab, und die hören ohne Licht auf." },
+    { question: "Nenne die drei Faktoren, die die Geschwindigkeit der Photosynthese begrenzen können.", answer: "Lichtintensität, Kohlenstoffdioxidkonzentration und Temperatur." },
     { question: "Warum sehen Blätter grün aus?", answer: "Chlorophyll absorbiert vor allem rotes und blaues Licht und wirft grünes Licht zu unseren Augen zurück." },
     { question: "Schreibe die Gesamtgleichung der Photosynthese auf.", answer: "6CO₂ + 6H₂O + Lichtenergie → C₆H₁₂O₆ + 6O₂." },
     { question: "Welches Molekül ist die Quelle des freigesetzten Sauerstoffs?", answer: "Wasser — das O₂ stammt aus der Photolyse (Spaltung) von H₂O, nicht aus CO₂." },
-    { question: "Welche zwei Energieträger liefern die lichtabhängigen Reaktionen?", answer: "ATP und NADPH." },
     { question: "Wo genau laufen die lichtabhängigen Reaktionen ab?", answer: "In den Thylakoidmembranen des Chloroplasten." },
     { question: "Wo läuft der Calvin-Zyklus ab?", answer: "Im Stroma des Chloroplasten." },
-    { question: "Warum heißt der Calvin-Zyklus „lichtunabhängig“ und kommt im Dunkeln trotzdem zum Erliegen?", answer: "Er nutzt Licht nicht direkt, hängt aber von ATP und NADPH aus den Lichtreaktionen ab, und die hören ohne Licht auf." },
-    { question: "Was ist Photolyse?", answer: "Die lichtgetriebene Spaltung von Wasser, die Sauerstoff freisetzt und energiereiche Elektronen liefert." },
     { question: "Mit welchem Vergleich würdest du das Verhältnis der beiden Phasen beschreiben?", answer: "Die Lichtreaktionen sind das Kraftwerk (sie erzeugen ATP und NADPH); der Calvin-Zyklus ist die Fabrik, die diese Energie verbraucht, um Glucose zu bauen." },
-    { question: "Nenne die drei Faktoren, die die Geschwindigkeit der Photosynthese begrenzen können.", answer: "Lichtintensität, Kohlenstoffdioxidkonzentration und Temperatur." },
     { question: "Licht ist reichlich vorhanden, CO₂ ist knapp — was passiert, wenn du noch mehr Licht gibst?", answer: "Wenig bis nichts — CO₂ ist der begrenzende Faktor, die Geschwindigkeit steigt also erst, wenn das CO₂ erhöht wird." },
     { question: "Welche Rolle spielt das Chlorophyll?", answer: "Es absorbiert die Lichtenergie (vor allem rote und blaue Wellenlängen), die die lichtabhängigen Reaktionen antreibt." },
     { question: "Was geht in den Calvin-Zyklus hinein und was kommt heraus?", answer: "Hinein: CO₂ sowie ATP und NADPH. Heraus: Glucose (und die regenerierten Träger)." },
@@ -44,3 +44,16 @@ const de: StudyPack = {
 };
 
 export default de;
+
+/**
+ * The notes /try pastes into the box for this locale, and the text the first
+ * six flashcards above are written out of — the demo's whole claim is that the
+ * product read what is on screen. See lib/demo-packs/sample-notes.ts.
+ */
+export const sampleNotes = `Die Photosynthese wandelt Lichtenergie in chemische Energie um, die in Glucose gespeichert wird. Sie läuft in zwei miteinander verbundenen Schritten im Chloroplasten ab.
+
+Die lichtabhängigen Reaktionen finden in den Thylakoidmembranen statt. Chlorophyll absorbiert Photonen, die Elektronen anregen und sie durch die Elektronentransportkette treiben. Wasser wird gespalten (Photolyse); dabei entsteht Sauerstoff als Nebenprodukt, und die verlorenen Elektronen werden ersetzt. Die Energie dieser Elektronen pumpt Protonen in den Thylakoidinnenraum und baut einen Gradienten auf. Wenn die Protonen durch die ATP-Synthase zurückströmen, entsteht ATP — das ist die Chemiosmose. NADP+ wird zu NADPH reduziert.
+
+Der Calvin-Zyklus läuft im Stroma ab und braucht kein Licht direkt. Das Enzym RuBisCO bindet Kohlenstoffdioxid an einen Zucker mit fünf Kohlenstoffatomen, RuBP. Die entstehenden Moleküle werden mit dem ATP und dem NADPH aus den Lichtreaktionen zu G3P reduziert; ein Teil davon wird zu Glucose, der Rest regeneriert RuBP, damit der Zyklus weiterlaufen kann.
+
+Drei Faktoren können jeweils zum begrenzenden Faktor werden: Lichtintensität, Kohlenstoffdioxidkonzentration und Temperatur. Was am knappsten ist, deckelt die Gesamtrate — die anderen zu erhöhen hilft nichts, solange der begrenzende Faktor nicht behoben ist.`;

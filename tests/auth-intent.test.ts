@@ -133,12 +133,39 @@ test("the second button runs what its label says", () => {
 });
 
 test("both ways in are still on the page", () => {
-  // The hint is a guess about a stranger. A wrong guess has to cost one press,
-  // not a dead end — so neither button is ever conditioned away.
-  const start = AUTH.indexOf('<button\n              type="submit"');
-  const pair = AUTH.slice(start, AUTH.indexOf("</div>", start));
-  assert.equal((pair.match(/<button/g) ?? []).length, 2, "one of the two ways in has gone");
-  assert.doesNotMatch(pair, /&&|\?\s*\(/, "a button has been made conditional on the hint");
+  // The hint is a guess about a stranger, and a wrong guess still has to cost
+  // one press rather than end the visit. What this stopped asserting is that
+  // both ways in are drawn the same size. Two full-width buttons under a
+  // heading reading "Create your account" put the visit's job and its
+  // opposite side by side as an equal choice — and on the traffic this funnel
+  // buys, the opposite is wrong for nearly everybody and answers the ones who
+  // take it with "invalid login credentials". So the second way across is a
+  // text link under the form on a signup visit, and stays the outlined button
+  // on a login visit.
+  //
+  // What is asked instead is that it is always exactly one of the two.
+  // `intent` has two values, so complementary guards mean every visit is
+  // offered one — a third control, a guard on anything but the intent, or two
+  // guards naming the same visit is how this quietly stops being true.
+  const row = AUTH.indexOf('<div className="flex flex-col gap-3 pt-2 sm:flex-row">');
+  assert.notEqual(row, -1, "the button row moved");
+  const rowBody = AUTH.slice(row, AUTH.indexOf("</div>", row));
+  const submit = rowBody.indexOf('type="submit"');
+  const gate = rowBody.indexOf("intent ===");
+  assert.notEqual(submit, -1, "the form's own button moved");
+  assert.ok(gate === -1 || submit < gate, "the form's own button now sits behind a condition");
+
+  const others = [...AUTH.matchAll(/onClick=\{handleOtherClick\}/g)];
+  assert.equal(others.length, 2, "the way across is drawn once, or three times");
+  const guards = others.map((m) => {
+    const before = AUTH.slice(0, m.index);
+    const hits = [...before.matchAll(/\{intent === "(login|signup)" && \(/g)];
+    const last = hits[hits.length - 1];
+    // Nearest preceding guard only: one further up the page would mean this
+    // control is outside it and on screen for both visits.
+    return last && before.length - last.index! < 700 ? last[1] : null;
+  });
+  assert.deepEqual(guards.slice().sort(), ["login", "signup"], "one visit has no way across");
 });
 
 test("the mark reaches no further than the screen", () => {

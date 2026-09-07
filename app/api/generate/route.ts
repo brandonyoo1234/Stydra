@@ -3,6 +3,7 @@ import {
   enforceRateLimit,
   enforceGenerateQuota,
   refundRateLimit,
+  voidRateLimit,
   callerPlan,
 } from "@/lib/rate-limit";
 import { cardTarget } from "@/lib/plan";
@@ -117,7 +118,7 @@ export async function POST(request: Request) {
   // Everything we can refuse on our own is checked before the counter moves.
   // A free account gets three packs a month; spending one on an oversize
   // paste, or on our own missing API key, is charging a student for our no.
-  let body: { notes?: unknown; stream?: unknown; language?: unknown };
+  let body: { notes?: unknown; stream?: unknown; language?: unknown; carry?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -126,6 +127,11 @@ export async function POST(request: Request) {
 
   const notes = body?.notes;
   const wantsStream = body?.stream === true;
+  // Did the demo pack this account was made for actually reach it? /claim
+  // answers that by sending the visitor to /upload?carry=lost or
+  // ?carry=notyours, and /upload passes the answer back here — see the fold
+  // below, which must not charge for a pack nobody received.
+  const carryFailed = body?.carry === "lost" || body?.carry === "notyours";
   const langInstruction = languageInstruction(body?.language);
 
   const oversize = checkText(notes, MAX_NOTES_CHARS, "notes");
@@ -148,7 +154,11 @@ export async function POST(request: Request) {
   // one holding the cookie, and behind a carrier NAT the IP alone would fold
   // someone else's pack into this account. With ANON_COOKIE_SECRET unset this
   // is null and the lookup is the IP-only one it has always been.
-  await claimAnonPack(user.id, hashIp(clientIp(request)), existingAnonId(request));
+  // Last argument: charge for the demo only if the demo arrived. The visitor
+  // whose pack was lost in the browser hop is the one the IP fallback matches,
+  // and charging them folds a pack they never got into a plan that gives them
+  // three. `undefined` for the client because null means "no database" here.
+  await claimAnonPack(user.id, hashIp(clientIp(request)), existingAnonId(request), undefined, !carryFailed);
 
   // Plan quota (free 3, Pro and Max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.
@@ -162,6 +172,17 @@ export async function POST(request: Request) {
   // is the one route that already knows the plan without asking twice.
   const limited = await enforceRateLimit(request, user.id, "generate", plan);
   if (limited) return limited;
+
+  // Which of the two ways of undoing that attempt the failure paths below owe.
+  // False while the outcome is still ours to be blamed for — we never reached
+  // Anthropic, or Anthropic refused us — and a `refundRateLimit` there deletes
+  // the row and gives the student the whole attempt back. True from the moment
+  // the model's answer is in our hands, because from then on the tokens are
+  // spent whatever the answer turned out to say, and `voidRateLimit` is what
+  // keeps the student's pack count whole without also handing back the burst
+  // and fair-use ceilings that are the only thing standing between a caller
+  // who can steer the model into unusable output and unmetered Sonnet.
+  let answered = false;
 
   try {
     const system = `${TEACHING_GUIDANCE}\n\n${wantsStream ? JSONL_CONTRACT : JSON_CONTRACT}${langInstruction ? `\n\n${langInstruction}` : ""}`;
@@ -236,14 +257,33 @@ export async function POST(request: Request) {
           if (ceiling) {
             controller.enqueue(encoder.encode(TRUNCATED_LINE));
           }
-          controller.close();
           // The announcement deliberately doesn't count — it is this route
           // talking, not the model, and it is written after the relay has
           // finished reading. A pack that arrived and was cut short is a real
           // pack the student keeps, so it stays billed and the line above says
           // it is short; a ceiling hit before a single step or card closed
-          // leaves them nothing, and that is still ours to refund.
-          if (!kept) await refundRateLimit(user.id, "generate");
+          // leaves them nothing, and they are not charged a pack for it.
+          //
+          // Voided, not refunded, and the difference is the same one
+          // lib/anon-quota.ts made for the demo. A refund deletes the row, and
+          // the row is three meters: the free plan's three packs, the burst
+          // cap, and the fair-use ceiling. Deleting it is only honest where
+          // nothing was spent — the upstream refusal above is one of those,
+          // this is not. The model ran, on 8000 tokens of budget, steered by
+          // source material the caller wrote; "give me the attempt back when
+          // the output was empty" is the lever, and on the Sonnet route it buys
+          // an unbounded loop. So `voidRateLimit` takes the pack off the
+          // student's quota and leaves the spend counted: they get their pack
+          // back, a script still runs out of road at LIMITS.generate.
+          //
+          // Awaited before the close, not after it, for the reason
+          // app/api/try/route.ts states where it does the same thing: this
+          // runtime can freeze the instance the moment the response ends, and a
+          // write scheduled after that never lands — which on this route is the
+          // student charged for the pack that didn't arrive. It costs the
+          // failure path one round trip and the success path nothing.
+          if (!kept) await voidRateLimit(user.id, "generate");
+          controller.close();
         },
       });
 
@@ -258,11 +298,21 @@ export async function POST(request: Request) {
 
     // ── Non-streaming path (unchanged contract for existing callers) ──
     const data = await anthropicRes.json();
+    // The provider's answer is in our hands. Everything that fails from here is
+    // a question about the shape of what the model wrote — and the model was
+    // steered by source material the caller supplied — rather than about a
+    // request that never ran. `voidRateLimit` rather than `refundRateLimit`
+    // past this line, for the reason spelled out on the streaming path above.
+    // Neither app/upload nor app/notes takes this path any more (both send
+    // `stream: true`), but any signed-in caller can ask for it by hand, and an
+    // 8000-token Sonnet generation that hands the whole attempt back is the
+    // same unbounded loop whichever branch it is reached through.
+    answered = true;
     // Every text block, not `content[0]` — see `proseText`.
     const content = proseText(data);
 
     if (!content) {
-      await refundRateLimit(user.id, "generate");
+      await voidRateLimit(user.id, "generate");
       return aiEmptyResponse("generate");
     }
 
@@ -270,11 +320,15 @@ export async function POST(request: Request) {
     // and `stop_reason` is where the API says which. Without this the truncated
     // object reached JSON.parse, threw, and came out of the catch below as
     // `server_error` — "something went wrong", for a request that worked and
-    // whose only problem is that the answer didn't fit. Refunded, because
-    // unlike the streaming path there is no partial pack to keep.
+    // whose only problem is that the answer didn't fit. The pack comes off the
+    // student's count, because unlike the streaming path there is no partial
+    // pack to keep; the attempt stays on the burst and fair-use meters, because
+    // a ceiling means the model wrote the full 8000 tokens, and something has
+    // to stand between a caller whose source material asks for a twenty-page
+    // answer every single time and an unmetered one.
     if (hitCeiling(data)) {
       console.error("[generate] answer hit max_tokens before it closed");
-      await refundRateLimit(user.id, "generate");
+      await voidRateLimit(user.id, "generate");
       return Response.json(
         { error: "The pack was too long to finish. Try shorter source material.", code: "pack_truncated" },
         { status: 502 },
@@ -293,10 +347,13 @@ export async function POST(request: Request) {
     const pack = coercePack(JSON.parse(jsonSlice), UNTITLED_PACK);
 
     // Nothing survived: the model answered with something that isn't a pack.
-    // That's ours, not theirs — refund rather than hand back an empty pack the
-    // client would save to the library as a finished one.
+    // The student doesn't pay a pack for that — but the generation ran, so the
+    // attempt stays on the meters rather than vanishing, which is the whole
+    // difference between `voidRateLimit` and `refundRateLimit`. Either way they
+    // get an error instead of an empty pack the client would save to the
+    // library as a finished one.
     if (isEmptyPack(pack)) {
-      await refundRateLimit(user.id, "generate");
+      await voidRateLimit(user.id, "generate");
       return aiEmptyResponse("generate");
     }
 
@@ -307,8 +364,12 @@ export async function POST(request: Request) {
     // translate and nothing about our internals.
     console.error("[generate] unexpected error:", error);
     // We're returning a 500, so whatever the student paid an attempt for, they
-    // didn't get. Refund before answering.
-    await refundRateLimit(user.id, "generate");
+    // didn't get. Undo it before answering — fully if we never got an answer
+    // out of the model, and otherwise only off their pack count, because a
+    // throw from `JSON.parse` here means the model did write us 8000 tokens of
+    // something and a caller can steer it into writing prose on purpose.
+    if (answered) await voidRateLimit(user.id, "generate");
+    else await refundRateLimit(user.id, "generate");
     return Response.json(
       { error: "Something went wrong generating your pack.", code: "server_error" },
       { status: 500 }

@@ -75,6 +75,11 @@ function limiterClient(count: number | null) {
         select() {
           const chain = {
             eq: () => chain,
+            // The window is counted over a route and its voided form, so the
+            // filter on `route` is `.in(...)` rather than `.eq(...)`. Same
+            // count either way — what this stub exists to vary is whether one
+            // comes back at all.
+            in: () => chain,
             gte: () => chain,
             then: (resolve: (value: unknown) => unknown) =>
               Promise.resolve({ count, error: null }).then(resolve),

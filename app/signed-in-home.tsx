@@ -23,6 +23,7 @@ import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
+import { useFunnelOnce } from "@/lib/use-funnel";
 import { readProfile } from "@/lib/profile";
 import { isPlan, planRank } from "@/lib/plan";
 import { fetchAllRows } from "@/lib/paged";
@@ -329,6 +330,30 @@ export default function SignedInHome({
     return planRank(plan) >= planRank(access);
   }
 
+  // The denominator for this screen's five upgrade buttons — the three
+  // padlocked toolkit cards and the two in the free-plan banner. Every one of
+  // them is a `CheckoutLink`, and until now not one of them counted as an offer
+  // made, so every checkout this screen started was measured against nothing.
+  //
+  // The render condition, not the mount, and for the reason the whole file is
+  // careful about: `plan` is null until the profile read answers, `canAccess`
+  // opens every card while it is, and the banner draws nothing — so a mount-time
+  // event counts an offer that was never on the screen, and counts it again for
+  // the subscriber whose read came back "max". Both halves matter: `ready` is
+  // false through the same wait, and this component returns null under it.
+  //
+  // And it is the *only* one this screen writes. `UpgradeNudge` fires the same
+  // event from its own render condition, and that condition is strictly inside
+  // this one — free plan, past the pack threshold, mounted only after the plan
+  // read has answered — so a free user with enough packs used to write two rows
+  // for one screen and halve the shown→checkout rate this surface is judged by.
+  // The nudge is told the impression is already counted rather than being made
+  // to compute the exclusion here, because its third condition (the dismissal)
+  // is a localStorage read that lives inside it. Same shape as app/upload,
+  // which keeps `LastFreePack` and its own line apart.
+  const offersUpgrade = ready && plan === "free";
+  useFunnelOnce("upgrade_shown", offersUpgrade, { userId, email: userEmail ?? undefined });
+
   // Rendering the shell with zeros first would tell a student with a 40-day
   // streak that they have none, then correct itself. The wait is one round trip
   // and the page underneath is already hidden by the auth hint in layout.tsx.
@@ -568,7 +593,7 @@ export default function SignedInHome({
             below the threshold it would be silent about a real limit, above it
             it would sell a plan on a number nobody read. */}
         {plan && packsCount !== null && (
-          <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} email={userEmail} />
+          <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} email={userEmail} reported={offersUpgrade} />
         )}
 
         </div>{/* end left column */}
@@ -727,7 +752,14 @@ export default function SignedInHome({
                   <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail}
                     className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
                     style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("home.upgradeTo", { badge: badge ?? "" })} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
+                    {/* The shared label, price and all. This card had a `home.`
+                        label of its own that said "Upgrade to {badge}" with the
+                        number nowhere on the button — the last place in the app
+                        that asked for money without naming it; see the note over
+                        `common.upgradePro`. Split on `badge` the same way the
+                        `plan` prop above it is, so the label and the checkout it
+                        opens cannot name different tiers. */}
+                    {t(badge === "Pro" ? "common.upgradePro" : "common.upgradeMax")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
                   </CheckoutLink>
                 )}
               </div>
@@ -747,12 +779,12 @@ export default function SignedInHome({
               <CheckoutLink plan="pro" userId={userId} email={userEmail}
                 className="rounded-full px-4 py-2 text-sm transition"
                 style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                {t("home.upgradePro")}
+                {t("common.upgradePro")}
               </CheckoutLink>
               <CheckoutLink plan="max" userId={userId} email={userEmail}
                 className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                {t("home.upgradeMax")}
+                {t("common.upgradeMax")}
               </CheckoutLink>
             </div>
           </div>

@@ -21,6 +21,7 @@ import assert from "node:assert/strict";
 import { createContext, runInContext } from "node:vm";
 import {
   FBEVENTS_SRC,
+  PIXEL_BOOT_GLOBAL,
   PIXEL_EVENTS,
   PIXEL_PAGE_VIEW_PATHS,
   pixelConfigured,
@@ -30,8 +31,8 @@ import {
   sha256Hex,
 } from "../lib/pixel-boot";
 import { CAPI_EVENTS, hashEmail, hashId } from "../lib/capi";
-import { FUNNEL_EVENTS } from "../lib/funnel";
-import { src, sources } from "./source-scan";
+import { CONSENT_COOKIE, FUNNEL_EVENTS, REGION_COOKIE } from "../lib/funnel";
+import { block, src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const TEST_PIXEL = "1234567890123456";
@@ -210,6 +211,36 @@ test("every event both halves send, they send under the same Meta name", () => {
   }
 });
 
+test("the demo view is reported by both halves, under one name", () => {
+  // `view_content` used to be browser-only, on the argument that the pixel
+  // reports it most reliably. The header of lib/capi.ts denies that premise
+  // for an in-app webview with a partitioned cookie jar, which is where ~100%
+  // of this campaign's traffic arrives — and this event fires on the advert's
+  // own landing page, so it is the one most exposed to a browser report that
+  // never arrives. Naming it here and there under one string is the whole of
+  // what keeps two reports one event.
+  assert.equal(PIXEL_EVENTS.view_content, "ViewContent");
+  assert.equal(CAPI_EVENTS.view_content, "ViewContent");
+  assert.equal(pixelEventName("view_content"), CAPI_EVENTS.view_content);
+});
+
+test("track hands the pixel the same id it handed the log", () => {
+  // The deduplication contract, read off the function rather than trusted.
+  // One id is minted, `trackFunnel` is given it, and `fbq` is given it as
+  // `eventID`. A second mint anywhere in here is a second event at Meta and a
+  // doubled count for every conversion an ad set optimises on — which now
+  // includes the landing-page view, since that relays too.
+  const file = withoutComments(src("lib/pixel-boot.ts"));
+  const at = file.indexOf("export function track(");
+  assert.notEqual(at, -1, "track is gone from lib/pixel-boot.ts");
+  // `block` takes the index of the opening brace, not a name: the signature
+  // holds a `{}` default, so the first brace after it is the wrong one.
+  const body = block(file, file.indexOf("{", file.indexOf("): string", at)));
+  assert.equal((body.match(/newEventId\(\)/g) ?? []).length, 1, "track mints more than one id");
+  assert.match(body, /trackFunnel\(event, \{ \.\.\.extra, eventId \}\)/);
+  assert.match(body, /send\("track", name, params, \{ eventID: eventId \}\)/);
+});
+
 test("the browser never reports a purchase, and the server always does", () => {
   // A payment is known to have settled by the Lemon Squeezy webhook and by
   // nothing in a browser. A pixel Purchase would carry a different id from the
@@ -257,4 +288,191 @@ test("nothing unhashed is handed to the pixel", () => {
   assert.doesNotMatch(identity, /matching\.em = email/, "the plain address was sent as a match key");
   assert.match(identity, /const em = await sha256Hex\(email\)/);
   assert.match(identity, /const external = await sha256Hex\(userId\)/);
+});
+
+// ── Consent, decided before the library is even requested ──────────────────
+
+/**
+ * The head script in a browser with a given cookie jar and privacy signal.
+ *
+ * Deliberately not `runScript`: that one asserts the fbq stub exists, which is
+ * the thing this section is here to watch *not* happen. `installed` is whether
+ * Meta's snippet ran at all, and `parked` is whether the loader was defined
+ * for a later Accept to call — the two are independent, and the difference
+ * between them is the whole design.
+ */
+function runConsent(
+  pathname: string,
+  jar: string,
+  gpc?: unknown,
+): { installed: boolean; parked: boolean; loaded: string[]; calls: Call[] } {
+  const loaded: string[] = [];
+  const first = { parentNode: { insertBefore: (t: { src?: string }) => { loaded.push(t.src ?? ""); } } };
+  const document = {
+    cookie: jar,
+    createElement: () => ({}) as Record<string, unknown>,
+    getElementsByTagName: () => [first],
+  };
+  const sandbox: Record<string, unknown> = { document, location: { pathname } };
+  if (gpc !== undefined) sandbox.navigator = { userAgent: "Mozilla/5.0 (iPhone)", globalPrivacyControl: gpc };
+  sandbox.window = sandbox;
+  createContext(sandbox);
+  runInContext(configured(() => preHydrationPixelScript()), sandbox);
+  const fbq = sandbox.fbq as { queue?: Call[] } | undefined;
+  const queued = Array.from(fbq?.queue ?? []);
+  return {
+    installed: fbq !== undefined,
+    parked: typeof sandbox[PIXEL_BOOT_GLOBAL] === "function",
+    loaded,
+    calls: queued.map((args) => Array.from(args as ArrayLike<unknown>)),
+  };
+}
+
+test("the head script reads the consent cookie and the GPC signal", () => {
+  const script = configured(() => preHydrationPixelScript());
+  assert.ok(script.includes(CONSENT_COOKIE), "the stored choice is not consulted");
+  assert.ok(script.includes(REGION_COOKIE), "the region is not consulted");
+  assert.ok(script.includes("document.cookie"), "nothing reads the cookie jar");
+  assert.match(script, /globalPrivacyControl===true/, "Global Privacy Control is not read");
+});
+
+test("a stored opt-out gets no library, no init and no PageView", () => {
+  const denied = runConsent("/try", `${CONSENT_COOKIE}=denied`);
+  assert.equal(denied.installed, false, "fbevents.js was stubbed for someone who opted out");
+  assert.deepEqual(denied.loaded, [], "Meta's loader was requested anyway");
+  assert.deepEqual(denied.calls, []);
+  // Still defined, so pressing Accept later has something to call.
+  assert.equal(denied.parked, true, `${PIXEL_BOOT_GLOBAL} was not parked for a later grant`);
+});
+
+test("an EEA visitor who has not answered is pending, and pending is nothing", () => {
+  const pending = runConsent("/try", `${REGION_COOKIE}=eu`);
+  assert.equal(pending.installed, false, "the pixel loaded before the question was asked");
+  assert.deepEqual(pending.loaded, []);
+  assert.equal(pending.parked, true);
+
+  // And answering yes is what turns it on — the same visitor, one cookie later.
+  const granted = runConsent("/try", `${REGION_COOKIE}=eu; ${CONSENT_COOKIE}=granted`);
+  assert.equal(granted.installed, true, "an explicit grant still did not load the pixel");
+  assert.deepEqual(granted.loaded, [FBEVENTS_SRC]);
+  assert.ok(
+    granted.calls.some((c) => c[0] === "track" && c[1] === "PageView"),
+    "the PageView an accepting visitor is owed never fired",
+  );
+});
+
+test("Global Privacy Control is honoured, and an explicit grant outranks it", () => {
+  assert.equal(runConsent("/try", "", true).installed, false, "GPC was ignored");
+  // Only the spec's literal true. A string is not the signal.
+  assert.equal(runConsent("/try", "", "1").installed, true, "a truthy string was read as the signal");
+  assert.equal(
+    runConsent("/try", `${CONSENT_COOKIE}=granted`, true).installed,
+    true,
+    "someone who pressed Accept on this site was overruled by a browser default",
+  );
+});
+
+test("outside the EEA, with no signal and no answer, nothing changes", () => {
+  // The default this app shipped with, and the one the ad campaign runs on.
+  const plain = runConsent("/try", "stydra_anon=abc; theme=dark");
+  assert.equal(plain.installed, true, "a visitor with no consent question to answer lost the pixel");
+  assert.deepEqual(plain.loaded, [FBEVENTS_SRC]);
+});
+
+test("a cookie whose name merely ends in the consent cookie's is not it", () => {
+  // `('; '+jar).split('; name=')` anchors on the boundary; a suffix match here
+  // would let any cookie named `x_stydra_consent` switch the pixel on or off.
+  assert.equal(runConsent("/try", `not_${CONSENT_COOKIE}=denied`).installed, true);
+  assert.equal(runConsent("/try", `not_${REGION_COOKIE}=eu`).installed, true);
+});
+
+test("the consent read is in the dialect every phone in the audience runs", () => {
+  // The same rule tests/funnel-pixel-crawler.test.ts holds the crawler guard
+  // to: this ships as source and nothing transpiles it.
+  const script = configured(() => preHydrationPixelScript());
+  assert.doesNotMatch(script, /=>/, "an arrow function reached the head script");
+  assert.doesNotMatch(script, /\blet\b|\bconst\b/, "a block-scoped declaration reached the head script");
+  assert.doesNotMatch(script, /\.includes\(/, "Array.prototype.includes reached the head script");
+});
+
+/**
+ * The strip, held to the two things about it that are not styling.
+ *
+ * There is no DOM in this suite and nothing renders React, so these read the
+ * component's source. That is weaker than a render for layout and exactly as
+ * strong as one for the two facts that matter: which state draws the strip,
+ * and what pressing Accept does. Both are one branch each, and a source scan
+ * can see a branch.
+ */
+const STRIP = withoutComments(src("components/ConsentStrip.tsx"));
+
+/** The body of a `const <name> = () => { … }` handler in the strip. */
+function stripHandler(name: string): string {
+  const at = STRIP.indexOf(`const ${name} = () => {`);
+  assert.notEqual(at, -1, `the strip has no ${name} handler where this test looks for one`);
+  return block(STRIP, STRIP.indexOf("{", at));
+}
+
+test("the strip draws for one consent state and returns null for the rest", () => {
+  // "granted" and "denied" are both answers. Asking a second time is the
+  // failure this guards: a visitor who pressed Decline and is asked again on
+  // the next page has not been given a choice, they have been worn down.
+  assert.match(
+    STRIP,
+    /if \(state !== "pending"\) return null;/,
+    "the strip's render is not gated on the pending state alone",
+  );
+  // And the state is the one lib/funnel.ts computes, not a local guess.
+  assert.match(STRIP, /setState\(readConsent\(\)\)/, "the strip does not read the shared consent rule");
+  // Fixed, because /try is the page an ad click lands on and a bar that
+  // reflowed it would push the paste box under the fold.
+  assert.match(STRIP, /className="fixed left-0 right-0/, "the strip is not fixed to the viewport");
+});
+
+test("Accept fires the PageView the head script parked, Decline fires nothing", () => {
+  const accept = stripHandler("accept");
+  assert.match(accept, /setConsent\("granted"\)/, "Accept does not record the answer");
+  assert.match(accept, /bootPixel\(\)/, "Accept does not boot the pixel the head script skipped");
+
+  const decline = stripHandler("decline");
+  assert.match(decline, /setConsent\("denied"\)/, "Decline does not record the answer");
+  assert.doesNotMatch(decline, /bootPixel/, "Decline loaded Meta's library anyway");
+  assert.doesNotMatch(decline, /fbq/, "Decline touched the pixel");
+});
+
+test("the two answers are offered at the same weight", () => {
+  // Not a style opinion. A Decline drawn smaller, greyer or lighter than an
+  // Accept is the pattern the GDPR guidelines name, and the only way to be
+  // sure the two match is for there to be one class and one style object
+  // between them rather than two that happen to agree today.
+  assert.equal(
+    STRIP.split("className={button}").length - 1, 2,
+    "the strip's two answer buttons do not share one class",
+  );
+  assert.equal(
+    STRIP.split("style={buttonStyle}").length - 1, 2,
+    "the strip's two answer buttons do not share one style",
+  );
+  for (const key of ["consent.accept", "consent.decline", "consent.privacy"]) {
+    assert.ok(STRIP.includes(`t("${key}")`), `the strip does not say ${key}`);
+  }
+  assert.match(STRIP, /href="\/privacy#choices"/, "the strip does not link to the standing control");
+});
+
+test("the layout draws the strip once, and the standing control is reachable without it", () => {
+  const layout = withoutComments(src("app/layout.tsx"));
+  assert.equal(
+    layout.split("<ConsentStrip />").length - 1, 1,
+    "the consent strip is rendered other than exactly once",
+  );
+  // The strip is answered once and never returns. PrivacyChoices is the way
+  // back, and a footer link is what makes it findable.
+  const choices = withoutComments(src("components/PrivacyChoices.tsx"));
+  assert.match(choices, /setConsent\("denied"\)/, "the standing control cannot turn measurement off");
+  assert.match(choices, /bootPixel\(\)/, "the standing control cannot turn measurement back on");
+  assert.match(
+    withoutComments(src("app/landing-page.tsx")),
+    /href="\/privacy#choices"/,
+    "no public page links to the standing control",
+  );
 });

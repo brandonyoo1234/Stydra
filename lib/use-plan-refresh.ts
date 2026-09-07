@@ -5,11 +5,13 @@ import { useEffect, useRef } from "react";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { readPlan } from "@/lib/profile";
 import {
+  clearUpgradeStarted,
   isBillingHref,
   isStale,
   markUpgradeStarted,
   scheduleReads,
-  takeUpgradeStarted,
+  shouldStartSchedule,
+  type MarkMemory,
 } from "@/lib/plan-refresh";
 
 /**
@@ -55,6 +57,21 @@ export function usePlanRefresh(
     // The screen read the plan itself to get here, so the first tab switch back
     // is only worth a read once that read has aged out.
     let lastReadAt = Date.now();
+    /**
+     * This instance's memory of the mark, and this instance's alone.
+     *
+     * The mark used to be consumed by whoever looked first, and twelve screens
+     * mount this hook — the root layout's wrapper always among them, always
+     * ahead, because it resolves its user from a local session read while the
+     * money screens resolve theirs over the network. The wrapper took the mark
+     * and the screen holding the buy button never polled. Each instance now
+     * keeps its own count of what it has answered and the mark stays put; see
+     * `shouldStartSchedule`.
+     *
+     * Declared inside the effect rather than in a ref, so a sign-in that
+     * changes `userId` starts a memory as empty as the screen it belongs to.
+     */
+    const memory: MarkMemory = { handled: null };
 
     function logFailure(e: unknown): void {
       console.error("[plan-refresh] couldn't re-read the plan:", e);
@@ -70,15 +87,23 @@ export function usePlanRefresh(
       if (cancelled || next === null) return false;
       lastReadAt = Date.now();
       if (next === planRef.current) return false;
+      // The purchase landed, and this is the only moment anything in the
+      // browser knows it did. That is what ends the mark — not the schedule
+      // running out, which used to end it by consuming it before the first
+      // read. A webhook slower than the half-minute the schedule waits leaves
+      // the mark standing, and the next mount or tab return picks the wait up
+      // rather than leaving a student who has paid in front of a live buy
+      // button. In Instagram's webview, coming back from checkout *is* a fresh
+      // mount, so that is the ordinary case and not the edge one.
+      clearUpgradeStarted();
       onPlanRef.current(next);
       return true;
     }
 
     function onVisible(): void {
       if (document.visibilityState !== "visible") return;
-      // The mark is consumed here rather than on a later switch, so one
-      // purchase attempt gets one schedule.
-      if (takeUpgradeStarted()) {
+      // Once per mark, per instance — and every instance gets its turn.
+      if (shouldStartSchedule(memory)) {
         stopSchedule?.();
         stopSchedule = scheduleReads(read, { onError: logFailure });
       } else if (isStale(lastReadAt)) {

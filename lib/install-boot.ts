@@ -18,6 +18,8 @@
  * happen in, the event is caught.
  */
 
+import { isInAppBrowser } from "@/lib/webview";
+
 /** A `beforeinstallprompt` event. Not in lib.dom.d.ts — it is Chromium-only. */
 export type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -63,7 +65,14 @@ export type InstallContext = {
   standalone: boolean;
   /** Viewport width in CSS pixels. */
   width: number;
+  /** The browser's user agent. Read from `navigator` when not given. */
+  userAgent?: string;
 };
+
+/** What the browser says it is, where there is a browser to ask. */
+function currentUserAgent(): string {
+  return typeof navigator === "undefined" ? "" : navigator.userAgent;
+}
 
 /**
  * Whether this page should offer to install the app.
@@ -72,10 +81,20 @@ export type InstallContext = {
  * tests/install-boot.test.ts runs the two against each other over a matrix —
  * they are two languages, so they cannot be one expression, but they can be
  * held to the same answers.
+ *
+ * The fourth input is this side's alone. Inside Instagram's and Facebook's
+ * in-app browsers there is nothing to install: no `beforeinstallprompt` is
+ * ever fired there, so the script never has a decision to make, but the iOS
+ * half of the banner is a timer, not an event, and it went on to tell a
+ * student to press Share and then "Add to Home Screen" — an item that share
+ * sheet does not have. That is every visitor a Meta advert delivers, told to
+ * do something impossible on their second screen. lib/webview.ts is the one
+ * detector for those browsers; the answer here is its answer.
  */
 export function canOfferInstall(ctx: InstallContext): boolean {
   if (ctx.dismissed) return false;
   if (ctx.standalone) return false;
+  if (isInAppBrowser(ctx.userAgent ?? currentUserAgent())) return false;
   return ctx.width < MOBILE_MAX_WIDTH;
 }
 

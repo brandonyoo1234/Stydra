@@ -1,0 +1,436 @@
+{
+ "counts": {
+  "filed": 17,
+  "survived": 13,
+  "killed": 4,
+  "unjudged": 0,
+  "sev4": 0,
+  "sev3": 4,
+  "sev2": 9,
+  "sev1": 0
+ },
+ "dead_critics": [],
+ "survivors": [
+  {
+   "id": "pixel1",
+   "lens": "pixel",
+   "severity": 3,
+   "title": "The copy-the-link checkout \u2014 the one payment path the component's own docblock says this advert's audience must use \u2014 fires no InitiateCheckout in the pixel or the Conversions API, so the only buying path a teenager has is invisible to Meta and to the funnel table.",
+   "evidence": "components/CheckoutLink.tsx:321-335 \u2014 `copy()` builds the real checkout URL (`const href = checkoutUrl(plan, userId, email, metaCookies());`), copies it, and then calls only `setRefused(...)` and `reportCopy(timer, setState, ...)`. `reportCopy` is a UI timer in lib/clipboard.ts:82; there is no `track` call anywhere in the function or in `CopyCheckoutLink` (components/CheckoutLink.tsx:290-371).\n\nThe two sibling branches both report. components/CheckoutLink.tsx:184 (`go()`, the button branch) and :213 (`press`, the anchor branch) each call `recordCheckout(plan, userId, email)`, and components/CheckoutLink.tsx:120-127 is `recordCheckout`, the only caller of `track(\"initiate_checkout\", \u2026)` in the tree. Its own docblock at :91-97 states the reason both branches were instrumented: \"Instrumenting one branch would measure a self-selected half of the buyers and read as a conversion rate.\" There is a third branch and it was left out.\n\nThis is not a hypothetical path. app/upgrade/page.tsx:317 and :354 render `<CopyCheckoutLink \u2026>` unconditionally under both the Pro and the Max card, and components/CheckoutLink.tsx:270 says why it exists: \"the audience these ads buy is teenagers: META-ADS-BATCH-1.md's '11pm, exam at 9' does not have a card.\"\n\n`initiate_checkout` is one of only three names in CAPI_EVENTS (lib/capi.ts:79-83).",
+   "cost": "A student the $100 buys reaches /upgrade, decides to buy, and taps the one control built for someone with no card. Meta hears nothing: no browser InitiateCheckout, no server InitiateCheckout, no `initiate_checkout` row in funnel_events. If the parent then pays, the Lemon Squeezy webhook sends a Purchase with no intent event before it, so the ad account holds a conversion whose funnel step is missing. If the parent does not pay, the owner cannot tell the two failures apart \u2014 \"nobody wanted it\" and \"they wanted it and the card-holder never got the link\" produce byte-identical measurement. With about a hundred accounts and zero payments, that is exactly the question the $100 was spent to answer, and this path answers it with silence.",
+   "fix": "Call `recordCheckout(plan, userId, email)` inside `copy()` in components/CheckoutLink.tsx, on the successful-copy path, immediately after `const ok = await copyText(href)` resolves true. It is the same function, the same `firstPaymentUsd(PRICE_USD[plan])` value and the same shared-event_id path the other two branches already use, so nothing about deduplication or the reported number changes. Copying the payment link is this device's initiation of the checkout \u2014 the URL is byte-identical to the one the button navigates to \u2014 so the claim is literally true. If the fixer wants to keep the two acts separable in the first-party readout, add a `checkout_link_copied` name to FUNNEL_EVENTS and the db check constraint for our own table and still map it to InitiateCheckout in PIXEL_EVENTS and CAPI_EVENTS; what must not stay true is that the branch reports nothing at all.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 3,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Confirmed, path reached. components/CheckoutLink.tsx:321-335: copy() builds `checkoutUrl(plan, userId, email, metaCookies())` (:327), awaits copyText (:328), then only setRefused (:333) and reportCopy (:334) \u2014 a UI timer (lib/clipboard.ts:82). No track/recordCheckout anywhere in CopyCheckoutLink (:290-371). recordCheckout (:120-127) is the ONLY caller of `track(\"initiate_checkout\")` in app/, components/, lib/, db/ (grep: sole hit at :121), and both sibling branches call it (:184 go(), :213 press). The docblock's stated rule is at :91-98. Reachable for the ad visitor: app/upgrade/page.tsx:316-318 and :353-355 render CopyCheckoutLink under `plan === \"free\" && userId`, with userId set from the session at :119 \u2014 exactly a signed-in free student. initiate_checkout is a mapped name in lib/capi.ts:82, lib/pixel-boot.ts:159, lib/funnel.ts:53. Only inaccuracy: the render is gated on userId, not \"unconditional\" \u2014 immaterial."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Not already handled. Current tree: components/CheckoutLink.tsx:321-335 `copy()` builds `checkoutUrl(...)`, awaits `copyText`, then calls only `setRefused` + `reportCopy` \u2014 no `track`/`recordCheckout`. lib/clipboard.ts `reportCopy` (grep: no track/capi/pixel in that file) is purely a 2s UI timer. `recordCheckout` is at :120-127 and its only callers are :184 and :213, exactly as claimed; its docblock :91-97 gives the \"self-selected half\" rationale. No test pins the copy branch: tests/funnel-wiring.test.ts:145-157 asserts only the two branches (\"both checkout branches report\"); tests/checkout.test.ts:487 mentions CopyCheckoutLink only for the price-copy sweep. `initiate_checkout` is live in lib/capi.ts:82, lib/pixel-boot.ts:159, lib/funnel.ts:53/67, db/funnel-events.sql:46. One correction: /upgrade renders it under `plan === \"free\" && userId` (app/upgrade/page.tsx:301,316), not \"unconditionally\" \u2014 but that guard is precisely the ad visitor."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. Verified: components/CheckoutLink.tsx:121 is the ONLY track(\"initiate_checkout\") in the tree (grep over all ts/tsx/sql). copy() at :321-334 builds checkoutUrl then calls only setRefused/reportCopy; reportCopy (lib/clipboard.ts:82) is a pure UI timer. track() (lib/pixel-boot.ts:391) writes the unconditional trackFunnel row AND the pixel, so this branch loses funnel_events, pixel and CAPI (lib/capi.ts:82) at once. Sibling branches do report (:184, :213); the docblock at :91-97 states the rule broken. Reachable: app/upgrade/page.tsx:317/:354 render it for any signed-in viewer. Fix is legitimate \u2014 recordCheckout derives value from firstPaymentUsd(PRICE_USD[plan]), lib/plan.ts/checkout.ts, no dark pattern, no untrue claim. Corrections: render is gated on {userId &&} (:316/:353), not unconditional; the button branch still exists. Severity 3->2: campaign optimises on lead, so no delivery loss \u2014 diagnostic only."
+    }
+   ]
+  },
+  {
+   "id": "races1",
+   "lens": "races",
+   "severity": 3,
+   "title": "In /api/generate the free plan's monthly pack refund is awaited AFTER controller.close(), so on a stream that delivered nothing the refund never lands \u2014 the exact ordering /api/try documents as fatal and gets right",
+   "evidence": "app/api/generate/route.ts:248 `controller.close();` then :255 `if (!kept) await refundRateLimit(user.id, \"generate\");`. The refund is the only thing that gives the pack back, and it is awaited after the response has ended.\n\nThe same file pair proves the author knows this is wrong. app/api/try/route.ts:315-320: \"Awaited before the close, not after it: this runtime can freeze the instance the moment the response ends, and a write that never lands leaves the visitor holding the refusal this exists to prevent.\" \u2014 then `if (!kept) await releaseDemo(...)` at :319, `controller.close()` at :320. Correct order there, inverted here.\n\nWhat `kept` means is right (lib/sse-relay.ts:66-68, :95-96 \u2014 the browser's own coerce predicate). The bug is purely that the write is scheduled after the instance may be frozen. app/api/generate/route.ts:167-169 states the intent: \"Anything that fails past this point refunds it explicitly.\" It does not, on the one path /upload actually uses (app/upload/page.tsx:713 sends `stream: true`).",
+   "cost": "Every pack a new account from the advert builds goes through this streaming path. A free account has 3 packs a month and the /try demo already eats one (app/api/generate/route.ts:147-156), so the ad's signup has 2. A generation that carries no usable card \u2014 the mobile case: a suspended Instagram webview, a cellular drop, a model that emits only a title \u2014 charges one of those 2 and gives back nothing. The client shows an error and invites a retry, which charges the other. Two failed generations and the account is at the wall having never held a pack, reading lib/rate-limit.ts:503: \"You've used all 3 free packs this month. Upgrade to Pro for unlimited packs\". That sentence is the $7.99 ask, and it is made to somebody holding zero packs, about packs we never delivered. It is the single worst moment in the funnel to be wrong, and it is wrong in the direction that reads as theft.",
+   "fix": "Move the refund above the close in app/api/generate/route.ts, matching app/api/try/route.ts:319-320. Order inside `start()`: enqueue TRUNCATED_LINE if `ceiling` (enqueue must precede close), then `if (!kept) await refundRateLimit(user.id, \"generate\")`, then `controller.close()`. One statement moved, no copy, no claim, no behaviour change on the success path \u2014 the comment at app/api/try/route.ts:317-319 already says it costs the failure path one round trip and the success path nothing. Worth adding a test that pins the refund call before the close the way tests/stuck-button pins the flag-then-try ordering, because nothing in the suite can see this ordering today.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 3,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute; citations are exact. app/api/generate/route.ts:248 `controller.close();` then :255 `if (!kept) await refundRateLimit(user.id, \"generate\");` \u2014 inverted vs app/api/try/route.ts:319 `if (!kept) await releaseDemo(...)` then :320 `controller.close();`, whose comment at :315-318 states this runtime can freeze the instance the moment the response ends. Path is reachable: app/upload/page.tsx:713 sends `stream: true`; lib/sse-relay.ts:105-107 swallows upstream errors and returns normally, so no throw skips the close, and kept=false is produced by a ceiling/empty stream or an early client cancel making enqueue throw. No other guard: refundRateLimit (lib/rate-limit.ts:403-427) deletes the api_usage row that enforceGenerateQuota (:492-508) counts, and there is no client-side refund call. app/upload/page.tsx:769-770 even asserts the opposite ordering while adjusting its shown count."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Verified in the working tree, not HEAD. app/api/generate/route.ts:248 `controller.close();` then :255 `if (!kept) await refundRateLimit(user.id, \"generate\");` \u2014 inverted vs the sibling at app/api/try/route.ts:315-320, whose own comment calls post-close writes fatal (\"this runtime can freeze the instance the moment the response ends\"). No `after()`/`waitUntil` in the route (imports, route.ts:1-26). Not already handled and no test pins it: tests/billed-when-kept.test.ts:281 asserts `await releaseDemo` < `controller.close()` for the TRY route only; the generate-route test (:241-246) checks only that the guard exists and reads `kept`, never the ordering. Path is the default one \u2014 app/upload/page.tsx:713 and app/notes/page.tsx:537 both send `stream: true`. Refund does restore the pack (tests/refund.test.ts:77-84), and lib/plan.ts:130 `free: 3`."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. (1) Ordering is real: app/api/generate/route.ts:248 `controller.close()` then :255 `if (!kept) await refundRateLimit`. app/api/try/route.ts:319-320 inverts it, and its comment :315-318 calls the freeze fatal. No waitUntil and no runtime export in generate/route.ts, so nothing holds the instance past the response end. (2) Reachable: app/upload/page.tsx:713 and app/notes/page.tsx:537 both send stream:true \u2014 the only pack paths a signed-up account has. Charge lands before the model call (:172); nothing else reverses it (lib/plan.ts:125 \"deleting packs can't reset it\", free=3 at :130). (3) Fix is one moved statement, no copy or numbers. Corroboration the critic missed: app/upload/page.tsx:774 calls setUsage(refundOne) under the comment \"The route refunded this before it closed the stream\" \u2014 it did not, so meter and server silently diverge. tests/billed-when-kept.test.ts:281 pins this order for /try; :238-247 pins only the guard for /generate."
+    }
+   ]
+  },
+  {
+   "id": "uploads1",
+   "lens": "uploads",
+   "severity": 4,
+   "title": "The demo can only be fed by the clipboard, so the paid visitor whose notes are a photo, a PDF or another app hits a silent dead end \u2014 and the campaign's `lead` event is unreachable for all of them.",
+   "evidence": "app/try/page.tsx:1224 is the page's only input control \u2014 a `<textarea>`. Across all 1805 lines there is no `<input>`, `onPaste`, `onDrop`, `accept` or `capture` (grep returns nothing), so pasting a photo or a file inserts nothing, and :1270 `disabled={streaming || (mounted && notes.trim().length === 0)}` keeps the primary button greyed out with no message shown.\nThe page knows: :1722 \"The demo takes a paste and nothing else, and a student whose notes are a PDF or a stack of photos has just watched it work on someone else's text. /upload reads both; it is behind an account.\" That nudge is gated at :1728 on `hasPack && !accountId` \u2014 it only renders after a pack exists, so a visitor who never got one never reads it. :1334 \"navigating away and coming back empties the box\" \u2014 leaving IG to copy text costs them the box.\nThe file path is walled: lib/protected-routes.ts:35 lists \"/upload\"; app/api/extract-image, extract-pdf and extract-doc each `import { requireAuth }` at line 2.\nreportLead() is called only from runGenerate (:798, :815). runSample fires `track(\"demo_sample\")` at :1010 and no lead.",
+   "cost": "The advert is vertical video, ~100% mobile, opening in Instagram's webview. A student's material there is a camera-roll photo, a lecturer's PDF, a Doc or the Notes app \u2014 almost never text already sitting in the clipboard. Every route that material could take ends the funnel: a pasted image inserts nothing into the textarea and the CTA stays disabled with nothing said; leaving the app to copy text reloads the webview and empties the box; and the only file reader is behind the account wall the eyebrow at en.ts:1652 promised they would not need (\"One free pack \u2014 no signup, no card\"). Their one remaining button is the sample, which fires `demo_sample` and never `lead`. So this entire class of paid click cannot emit the event the $100 is optimising on. Meta will therefore converge on the narrow slice of the audience that happens to arrive with notes already copied, and the owner will pay to learn that the rest of his audience does not exist.",
+   "fix": "Accept a photo or a PDF on /try itself: one file button beside the textarea feeding the extraction that already exists (app/api/extract-image / extract-pdf), with an anonymous-safe page and byte cap, counted against the same `claimDemo` row so the daily spend ceiling in lib/anon-quota.ts is unchanged. If that is too much before the first campaign, the honest minimum is three small things: (a) say on the page, above the button and before the press, what the demo reads (typed or pasted text) and where a photo or PDF goes \u2014 today that sentence exists only at :1722, after a pack; (b) handle a non-text paste and an empty press with a message instead of a silently disabled button; (c) persist the textarea across a return to the page on the same best-effort basis the pack already gets at :529 `savePendingPack`, so leaving to fetch notes is survivable. None of this requires a new claim or a new number.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 3,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Reachable and correctly cited. app/try/page.tsx:1224 is the only input control (grep -c \"<input\" = 0; no onPaste/onDrop/accept/capture); :1270 disables the CTA on an empty box; the /upload nudge at :1722 renders under `hasPack && !accountId` (:1728), so a visitor who never gets a pack never reads it; :1334 confirms the webview empties the box; lib/protected-routes.ts:35 gates /upload and app/api/extract-{pdf,image,doc}/route.ts:2 each requireAuth (called at :23/:19/:21); reportLead() runs only at :798/:815 in runGenerate, runSample tracks demo_sample at :1010. Two overstatements, so severity 3 not 4: typing works (not clipboard-only), and the empty box is not silent \u2014 :1281-1289 renders an enabled \"No notes on you?\" sample button, and en.ts:1653/1656 do say the box takes pasted text before the press."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute; nothing has landed. app/try/page.tsx:1224 is still the only control (grep for <input/onPaste/onDrop/accept/capture returns nothing across 1805 lines); the /upload link at :1167 is gated on `accountId`, and the PDF/photo nudge at :1727 on `hasPack && !accountId`. lib/protected-routes.ts:32-34 still lists \"/upload\"; extract-image/pdf/doc each import requireAuth at line 2. reportLead only at :798/:815; runSample :1009-1010 fires `demo_sample` and the doc-comment :999-1003 says \"Not a lead\" deliberately. No test under tests/ pins input modality. Two overstatements: en.ts:1656 placeholder already says what the box takes before any press, and :1287 renders a full-width sample button whenever notes is empty \u2014 so it is not \"nothing said\"; and the eyebrow (en.ts:1652) promises a free pack without signup, which paste still keeps. Hence 3, not 4."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Citations hold. app/try/page.tsx:1224 is the only control; no file/paste/drop handler anywhere in app/try (grep hits only /solve:535,567, /upload:1120). /upload and /solve are both in PROTECTED_ROUTES (lib/protected-routes.ts:33-35); extract-image/route.ts:2 and extract-pdf/route.ts:2 both requireAuth. reportLead fires only at :798/:815; runSample tracks demo_sample at :1010. The nudge is gated hasPack && !accountId (:1728). Fix is buildable and honest \u2014 claimDemo exists (lib/anon-quota.ts:187), no new number or claim.\n\nOverstated, so 4\u21923: the box also takes typing and the bar is 80 chars (lib/demo-limits.ts:27), not a wall; the page does say pre-press what it reads (en.ts:1655-1656 \"Paste your notes\u2026\", \"Paste a few paragraphs\u2026\"); the first keystroke produces an exact count (:1092, demoNotesHint); and an empty box renders the sample button (:1276). Friction, not impossibility."
+    }
+   ]
+  },
+  {
+   "id": "adversary1",
+   "lens": "adversary",
+   "severity": 4,
+   "title": "Nothing revokes UPDATE on `profiles` from `authenticated`, so every paid gate in the app is decided by a column the buyer's own browser can PATCH \u2014 one request turns a free account into Max, permanently.",
+   "evidence": "The whole server paywall reads one column with the CALLER's JWT: lib/rate-limit.ts:150-168 `planOf` selects `profiles.plan` via `callerClient(token)` and lib/rate-limit.ts:163-167 takes the strongest plan across rows. lib/rate-limit.ts:599 `if (planRank(plan) >= planRank(required)) return null` is the entire tutor/deepdive/Max-podcast gate (FEATURE_PLAN, :571); PLAN_PACK_QUOTA (lib/plan.ts:129-132, free:3) and PLAN_SOLVE_QUOTA come off the same read.\n\nThat row is browser-writable by design: app/settings/page.tsx:3 imports the publishable-key client and :247 calls `saveProfile(supabase, userId, \u2026)` \u2192 lib/profile.ts:340 `updateOrInsert(client, \"profiles\", {user_id}, fields)`. Same from app/profile/page.tsx:296, app/onboarding/page.tsx:223, app/language-provider.tsx:161, app/claim/page.tsx:301. So `authenticated` holds table-level UPDATE on profiles.\n\nNothing narrows it to columns. `grep -n 'grant\\|revoke' db/*.sql` returns exactly one pair \u2014 db/friends-owner.sql:125-126 `revoke update on friends from authenticated; grant update (status) on friends to authenticated;` \u2014 whose own comment (db/friends-owner.sql:38-40, :119-124) says a policy cannot do this job, only a column grant can. No such file exists for profiles. And no `LEMONSQUEEZY_API_KEY` or api.lemonsqueezy.com call exists anywhere in app/, lib/ or scripts/, so nothing ever re-reads the truth from the biller: a self-granted plan is never reconciled away.",
+   "cost": "The advert's job is to deliver a student to /upgrade and have them pay $7.99 or $24.99. On the server, paying is optional: the visitor sets `plan:\"max\"` on their own row and gets the AI tutor Pro is pitched on, deep dives, Max-only audio recaps, unlimited packs and unlimited solves, forever, for $0 \u2014 and because there is no reconciliation job and no Lemon Squeezy API call, nothing ever takes it back. The person most likely to do it is precisely the power user who was going to convert: the one who hits the 3-pack wall and looks. Worse, it is a one-liner that generalises \u2014 the first time it is posted anywhere, the price of this product becomes voluntary for every account at once, including the ~100 that already exist. Every other conversion fix in this funnel is arithmetic on a price that the server does not currently charge.",
+   "fix": "Add an idempotent db/profiles-plan-grant.sql modelled on db/friends-owner.sql:125-126: `revoke update on profiles from authenticated;` then `grant update (username, avatar_url, language, reminders_enabled, signup_utm_source, signup_utm_medium, signup_utm_campaign, signup_utm_content, signup_utm_term, signup_fbclid, signup_landing_path, signup_first_seen) on profiles to authenticated;` \u2014 exactly the columns the five client `saveProfile` call sites write, leaving plan, plan_updated_at, plan_subscription_id, customer_portal_url, last_reminder_sent writable only by the service role the webhook already uses. Verify live with `select column_name, privilege_type from information_schema.column_privileges where table_name='profiles' and grantee='authenticated';` before and after. Add a test in the shape of tests/friends-owner.test.ts that drives a real user JWT at `update profiles set plan='max'` and fails unless PostgREST refuses it. Until the SQL is run, the fix is not shipped \u2014 this one lives entirely in the database, not the tree.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 3,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "medium",
+     "reason": "Not refuted; cites check out. lib/rate-limit.ts:154-168 planOf reads profiles.plan via callerClient (publishable key + caller JWT, :127-133); :599 planRank(plan)>=planRank(required) is the entire tutor/deepdive/podcast gate (FEATURE_PLAN :571-575), and app/api/generate/route.ts:145 takes quotas off the same read (lib/plan.ts:129-132, free:3). Same row is browser-written: app/settings/page.tsx:3 + :247 saveProfile -> lib/profile.ts:340 update-or-insert on profiles; also onboarding:223, claim:301, language-provider:161 \u2014 the onboarding username write is on the ad path, so authenticated demonstrably holds UPDATE. RLS is row- not column-scoped: db/friends-owner.sql:38-40,120-126 says exactly that and is db/'s only grant/revoke, none for profiles. No LEMONSQUEEZY_API_KEY or api.lemonsqueezy.com in app|lib|scripts, so nothing reconciles. Caveat: profiles' DDL/policies are not in the repo, so the grant is inferred; confirm via information_schema."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Could not refute. Verified in the working tree: lib/rate-limit.ts:154-158 planOf selects profiles.plan through callerClient(token) (client built at :123); :597-599 is the whole tutor/deepdive/podcast gate over FEATURE_PLAN (:571-575); PLAN_PACK_QUOTA free:3 at lib/plan.ts:129-133. The row is browser-writable: app/settings/page.tsx:3 imports lib/supabase (createClient with NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, lib/supabase.ts:5,23) and calls saveProfile at :247/:401/:453, plus app/profile/page.tsx:296,347, app/claim/page.tsx:301, app/language-provider.tsx:161 \u2014 saveProfile (lib/profile.ts:335-342) passes fields through with no column allowlist. `ls db/` has no profiles grant file; the only grant/revoke pair in db/*.sql is friends-owner.sql:125-126, whose own :38-40 says a policy cannot do this. grep for LEMONSQUEEZY_API_KEY / api.lemonsqueezy.com across app, lib, scripts, tests: zero hits, so no reconciliation. Webhook writes via service role (lib/supabase-admin.ts), so the proposed column grant would not break it."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Citations all hold. Read side: lib/rate-limit.ts:154-168 planOf selects profiles.plan via callerClient(token); :599 planRank(plan)>=planRank(required) is the whole tutor/deepdive/podcast gate (FEATURE_PLAN :571-575); lib/plan.ts:129-133 free:3 comes off the same read. Write side uses the caller's own JWT: app/settings/page.tsx:3 imports the publishable client, :247/:401/:453 call saveProfile -> lib/profile.ts:340 updateOrInsert on profiles; same at app/profile/page.tsx:296, app/language-provider.tsx:161, app/claim/page.tsx:301. grep of db/ finds exactly one column grant, db/friends-owner.sql:125-126, none for profiles, and no trigger in db/plan-updated-at.sql or db/plan-subscription.sql. No LEMONSQUEEZY_API_KEY or api.lemonsqueezy.com in app/lib/scripts, so nothing reconciles. Fix is plain SQL, no dark pattern. Severity 3: real, but needs a deliberate PostgREST PATCH, and the fix omits INSERT, which lib/profile.ts:340 falls back to."
+    }
+   ]
+  },
+  {
+   "id": "pixel2",
+   "lens": "pixel",
+   "severity": 3,
+   "title": "Between CompleteRegistration and InitiateCheckout, Meta hears nothing at all \u2014 the pricing page fires one first-party-only event, so the step where every one of the hundred accounts died leaves no signal and no retargetable audience in the ad account.",
+   "evidence": "app/upgrade/page.tsx:139 is the whole of the pricing page's instrumentation: `useFunnelOnce(\"upgrade_shown\", plan === \"free\", { userId: userId ?? undefined });`.\n\n`upgrade_shown` has no Meta name on either side. lib/pixel-boot.ts:155-160 \u2014 `PIXEL_EVENTS` is exactly `{view_content, lead, complete_registration, initiate_checkout}`. lib/capi.ts:79-83 \u2014 `CAPI_EVENTS` is exactly `{lead, complete_registration, initiate_checkout}`. lib/capi.ts:71-73 files it away with the justification \"The first-party-only seven (page_view, upgrade_shown, \u2026) have no Meta name at all and never will \u2014 they are denominators, and a denominator is not a conversion.\"\n\nAnd there is no PageView to stand in for it: lib/pixel-boot.ts:102-112 lists `PIXEL_PAGE_VIEW_PATHS` as `/`, `/try`, `/auth`, `/onboarding`, `/claim` and four SEO pages \u2014 `/upgrade` is absent \u2014 and the head script that fires it (lib/pixel-boot.ts:252) runs only on a document load, while /upgrade is reached by client-side navigation from the dashboard.\n\nSo the ad account's funnel for this campaign is Lead \u2192 CompleteRegistration \u2192 InitiateCheckout, with the page that actually asks for money sitting in the gap, unmeasured.",
+   "cost": "Every visitor the advert buys who signs up, reaches the price and closes the tab is, inside Events Manager, identical to one who signed up and never went near it. That is the single population the owner needs to see: with ~100 accounts and 0 payments, the difference between \"they never found the price\" and \"they found it and refused it\" is the whole diagnosis, and it exists only in our own Postgres table. It also forecloses the one lever left when a $100 Lead-optimised test ends \u2014 there is no Custom Audience of \"reached the pricing page\" to retarget, because Meta was never told the page was drawn, so the remaining budget can only buy strangers again at full price.",
+   "fix": "Give `upgrade_shown` a Meta name and let the existing plumbing carry it. Add `upgrade_shown: \"PricingViewed\"` to `PIXEL_EVENTS` (lib/pixel-boot.ts:155-160) and the same pair to `CAPI_EVENTS` (lib/capi.ts:79-83) \u2014 a custom event name rather than a standard one, because none of Meta's standard names is literally true of \"the plan comparison was rendered\", and a custom event still seeds Custom Audiences and can be optimised on. `track()` already mints one event id and hands it to both halves, and app/api/events/route.ts already relays with `event_id`, IP, user agent, `_fbp`, `_fbc` and the hashed `external_id`, so the pair deduplicates with no further work; the only other edit is the `send(\"trackCustom\", \u2026)` spelling for a non-standard name at lib/pixel-boot.ts:430. Add `/upgrade` to `PIXEL_PAGE_VIEW_PATHS` so a direct load also counts as a landing page view. Nothing is claimed to anyone: the event says only that the pricing page was shown to a free account, which is what `plan === \"free\"` at app/upgrade/page.tsx:139 already establishes.",
+   "verdict": "survives",
+   "kills": 1,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute; every citation holds and I reached both bail-outs myself. upgrade_shown is absent from PIXEL_EVENTS (lib/pixel-boot.ts:155-160) and CAPI_EVENTS (lib/capi.ts:79-83); track() returns early at lib/pixel-boot.ts:407-409 when pixelEventName is null, and app/api/events/route.ts:429 (`if (!metaEventName(String(row.event))) return;`) skips the relay. app/upgrade/page.tsx:139 is the page's only instrumentation, and /upgrade is absent from PIXEL_PAGE_VIEW_PATHS (lib/pixel-boot.ts:102-112), so no PageView stands in even on a hard load (autoConfig is off, lib/pixel-boot.ts:245). Reachable by any free account. Two deflations, not refutations: the data is not lost \u2014 app/api/events/route.ts:400 inserts upgrade_shown into funnel_events, so the diagnosis exists, just not in Events Manager; and \"hears nothing at all\" overstates, since /claim and /onboarding are in the PageView list (lib/pixel-boot.ts:106-107)."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation holds in the working tree. lib/pixel-boot.ts:155-160 PIXEL_EVENTS = {view_content, lead, complete_registration, initiate_checkout}; lib/capi.ts:79-83 CAPI_EVENTS = {lead, complete_registration, initiate_checkout}; the uncommitted capi.ts diff only grew the first-party list from five to seven (claim_lost, first_pack) \u2014 it did not add upgrade_shown. app/api/events/route.ts:429 `if (!metaEventName(String(row.event))) return;` drops it server-side. PIXEL_PAGE_VIEW_PATHS (lib/pixel-boot.ts:102-112) has no /upgrade, and PageView fires only inside the head snippet's path loop (lib/pixel-boot.ts:252), which bootPixel re-invokes (lib/pixel-boot.ts:280-295) \u2014 no route-change PageView exists. No test pins the current behaviour. Severity lowered: the data does exist first-party, and app/signed-in-home.tsx:355 shows a price to nearly every free account, so the CompleteRegistration audience is a near-superset for retargeting."
+    },
+    {
+     "refuted": true,
+     "confidence": "medium",
+     "reason": "Citations verify (lib/pixel-boot.ts:155-160, 102-112, 248-252; lib/capi.ts:79-83) \u2014 but both claimed costs are already covered. Diagnosis: META-ADS-RUNBOOK.md:346-364 is the exact per-account query, `bool_or(event='upgrade_shown') as saw_price` vs `to_checkout`, and lib/funnel.ts:529-563 gives every row user_id + campaign attribution. Both channels gate on the same consent (lib/funnel.ts:542 vs lib/pixel-boot.ts:402), and pixelMaySee (lib/pixel-boot.ts:417) would drop the /pack/* impressions Postgres keeps, so a Meta copy is a worse instrument, not a missing answer. Retargeting: complete_registration ships on both halves (lib/pixel-boot.ts:158, lib/capi.ts:81) with hashed email + external_id, so \"registered, never purchased\" is buildable in Ads Manager today; the /upgrade subset of ~100 accounts sits below Meta's usable audience minimum. Also /upgrade is not the ad's first price \u2014 app/signed-in-home.tsx:355 fires it on the dashboard."
+    }
+   ]
+  },
+  {
+   "id": "pixel3",
+   "lens": "pixel",
+   "severity": 3,
+   "title": "Both events that tell Meta a paid click reached a working page \u2014 PageView and ViewContent \u2014 are browser-only, with no Conversions API copy, in the exact browser lib/capi.ts names as the one where browser reports fail.",
+   "evidence": "lib/capi.ts:8-13 states the premise the whole relay exists for: \"A pixel report is a request the browser makes to facebook.com, and a large share of them never arrive: Safari's tracking prevention, iOS App Tracking Transparency, ad blockers, and \u2014 the one that matters most for this app's audience \u2014 an in-app webview with a partitioned cookie jar.\"\n\nThirty lines later the same file exempts the two top-of-funnel events from it. lib/capi.ts:61-63: \"ViewContent is deliberately absent even though the pixel fires it. It is the highest-volume event by an order of magnitude and it is the one the pixel reports most reliably, so paying to send it twice buys nothing.\" lib/pixel-boot.ts:147: \"page_view is in neither. The script below fires Meta's own PageView.\"\n\nBoth fire on the advert's landing page and only from the browser: app/try/page.tsx:479-480 \u2014 `useFunnelOnce(\"page_view\", true, { locale }); useFunnelOnce(\"view_content\", settled && !accountId, { locale });`. `CAPI_EVENTS` (lib/capi.ts:79-83) starts at `lead`, so the first thing the server backstops is the completed demo.\n\nThe premise the exemption rests on \u2014 that the pixel reports ViewContent reliably \u2014 is the premise the same file denies for this funnel's ~100% Instagram-webview traffic.",
+   "cost": "For every visitor who lands from the advert and does not finish the demo \u2014 the majority of a $100 spend \u2014 Meta's only record of the visit is a request the webview may never let out. Where fbevents.js is blocked, slow, or partitioned, Meta sees a paid click and then nothing: no landing page view, no ViewContent, no Lead. Meta's delivery system reads clicks-with-no-landing-page-views as a destination that is broken or too slow and prices the ad set accordingly, which raises the CPM on the same budget; and there is no audience of \"saw the demo page\" to retarget, because Meta was never told anyone arrived. The entire top of this funnel rests on the one transport this codebase says fails in the one browser the campaign runs in.",
+   "fix": "Add `view_content: \"ViewContent\"` to `CAPI_EVENTS` in lib/capi.ts:79-83. That is the whole change: `track()` (lib/pixel-boot.ts:391-434) already mints one id and passes it to the pixel as `eventID` and to the beacon as `event_id`, and app/api/events/route.ts's `relayEvent` already forwards it with the request's real IP, user agent, `_fbp` (server-minted when the browser has none), rebuilt `_fbc` and the hashed anon `external_id` \u2014 so the pair deduplicates on arrival and the cost is one extra graph call per landing. Leave PageView alone unless the head script's `fbq('track','PageView')` at lib/pixel-boot.ts:252 is first given an event id (minted in the ES5 snippet and parked on `window` for the first beacon to send), because a server copy of an un-idded browser event would double every Landing Page View rather than back it up.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute; every citation is verbatim and the path is live. lib/capi.ts:9-13 names the in-app webview as the transport that fails, and lib/capi.ts:61-63 exempts ViewContent on the opposite premise. CAPI_EVENTS (lib/capi.ts:79-83) is lead/complete_registration/initiate_checkout only, so metaEventName(\"view_content\") is null (lib/capi.ts:85-86) and app/api/events/route.ts:429 returns before relayToMeta. app/try/page.tsx:479-480 is exact, and settled && !accountId is true for an ad visitor. PIXEL_EVENTS (lib/pixel-boot.ts:155-159) has no page_view; the head fires an un-idded PageView at lib/pixel-boot.ts:252. Fix is one line: track() already mints/passes the id (lib/pixel-boot.ts:395-430) and relayEvent forwards it with ip/ua/fbp/fbc/fbclid/anonId (route.ts:431-457). Severity 3\u21922: Lead, the optimisation event, IS relayed (capi.ts:80), and the funnel is read from funnel_events (META-ADS-RUNBOOK.md:308-318, 389-391), not Events Manager; the CPM claim rests on PageView, which the fix leaves alone."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Working tree, not HEAD. lib/capi.ts:79-83 CAPI_EVENTS = {lead, complete_registration, initiate_checkout}; app/api/events/route.ts:429 returns early when metaEventName is null, so view_content/page_view never relay. app/try/page.tsx:479-480 fires both browser-only; lib/pixel-boot.ts:154-159 confirms page_view is in neither table. The uncommitted lib/capi.ts edits (+92 lines) do not add it. Three tests pin the exclusion (funnel-log.test.ts:132-142, pixel-boot.test.ts:224, funnel-source-url.test.ts:189) but they enforce the opposite of the fix, so they are cost, not refutation. The rationale attacked (capi.ts:61-63, \"the pixel reports it most reliably\") is contradicted by the repo's own META-ADS-RUNBOOK.md:382-384. Cannot refute. Caveat: the CPM half of the cost rides on Landing Page Views, which only PageView yields and CAPI cannot; the real cost is retargeting (RUNBOOK:398-400). Lead is already backstopped."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cited correctly and reachable. lib/capi.ts:79-83 stops at lead; lib/pixel-boot.ts:152-157 maps view_content browser-only; app/try/page.tsx:480 fires it for !accountId, i.e. exactly the ad visitor. app/api/events/route.ts:429 drops it via metaEventName while lines 437-457 already assemble IP, UA, server _fbp, rebuilt _fbc, anon_id - so the one-key fix is real, needs no dark pattern and no number. META-ADS-RUNBOOK.md:382-383 concedes \"ad blockers and webview cookie partitioning cost the pixel events the first-party log still has\", and :398-399 that retargeting audiences accrue only from pixel events; that loss is caused by nothing else. But the claimed cost overreaches: the CPM story runs through Landing Page View, produced by the un-idded head-script PageView at lib/pixel-boot.ts:252 that this fix explicitly leaves alone, and the optimisation event lead is already relayed (lib/capi.ts:80). 3 -> 2."
+    }
+   ]
+  },
+  {
+   "id": "webview1",
+   "lens": "webview",
+   "severity": 3,
+   "title": "The Pro tutor's mobile composer is pinned to the layout viewport's bottom edge, so the on-screen keyboard covers the only tutor path a webview buyer can use at all.",
+   "evidence": "app/ai-tutor-chrome.tsx:782 \u2014 the mobile tutor is `className=\"fixed bottom-0 left-0 right-0 z-50 md:hidden flex flex-col ...\"` with `height: \"70dvh\"` and `paddingBottom: \"var(--safe-bottom)\"`. Inside it, :819 is the transcript (`flex-1 overflow-y-auto`) and :879 is `<input ref={inputRef} type=\"text\" ... placeholder={... t(\"tutor.askAnything\")}>` beneath it \u2014 so the composer and its send button sit on the sheet's bottom edge, which is the layout viewport's bottom edge.\n\nNothing in the tree reads the visual viewport: `grep -rn visualViewport app lib components` returns zero hits, and app/layout.tsx:180-184 exports `viewport` as only `width`, `initialScale`, `viewportFit: \"cover\"` \u2014 no `interactiveWidget`. `dvh` and `position: fixed` are both measured against the layout viewport, and on iOS WKWebView (Instagram's browser) the keyboard does not resize it.\n\nThe other half of the tutor is already gone here: app/voice-tutor/page.tsx:1207 `if (!speechSupported)` returns the \"Voice Tutor needs Safari or Chrome\" screen (en.ts:950), under the comment at :1194 \u2014 \"Instagram's webview on iOS is exactly that browser, and it is where the advertising sends everybody.\"",
+   "cost": "Every paid visitor is in a ~375x600 in-app webview. Voice is refused there by design, so the text composer at ai-tutor-chrome.tsx:879 is the entire Pro tutor for this audience. Tapping it raises a ~290px keyboard; the sheet stays pinned at the layout viewport's bottom, so the input the buyer just tapped, and the send button next to it, are underneath the keyboard. The first thing a $7.99 buyer does with the feature they bought is type blind into a box they cannot see. That is a refund on the first month and no second one \u2014 and it is the only Pro feature this browser can deliver, so there is nothing else for the purchase to be worth.",
+   "fix": "Anchor the sheet to the visual viewport instead of the layout viewport. Subscribe once to `window.visualViewport` `resize` and `scroll`, and drive the sheet's `bottom` from `window.innerHeight - (vv.height + vv.offsetTop)` (0 when there is no keyboard), or set its height from `vv.height` rather than `70dvh`; guard for `window.visualViewport` being undefined and fall back to today's values. Add `interactiveWidget: \"resizes-content\"` to the `viewport` export at app/layout.tsx:180 so Android Chrome shrinks the layout viewport rather than only the visual one. The desktop rail (ai-tutor-chrome.tsx:542, `fixed top-0 right-0 h-full`) needs no change \u2014 it is not bottom-anchored and has no soft keyboard.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "medium",
+     "reason": "Cannot refute. Citations are exact: ai-tutor-chrome.tsx:782 `fixed bottom-0 left-0 right-0 z-50 md:hidden`, :787 `height:\"70dvh\"`, :791 `paddingBottom:var(--safe-bottom)`, :819 transcript `flex-1 overflow-y-auto`, :879 `<input ref={inputRef}>` on the sheet's bottom edge. grep visualViewport|interactiveWidget|keyboard-inset over app lib components tests = 0 hits; layout.tsx:180-184 exports only width/initialScale/viewportFit. Reachable: loading-wrapper.tsx:498 `showSidebar = loggedIn && plan !== \"free\"` mounts it at :549; signed-in-home.tsx:706 dispatches `open-ai-tutor`; :139 sends the paid mobile nav tab to /voice-tutor, refused at voice-tutor/page.tsx:1207. No static occlusion (BottomNav z-30, loading-wrapper.tsx:177). :724 autofocuses the input on open. Lowered to 2: post-purchase only, and WebKit's scroll-to-caret may partly lift the sheet \u2014 not decidable from the repo."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute \u2014 nothing here is already handled. ai-tutor-chrome.tsx:782 is still `fixed bottom-0 ... height:\"70dvh\"`; :879 is the input on the sheet's bottom edge; layout.tsx:180-184 exports only width/initialScale/viewportFit, no interactiveWidget; `grep -rn visualViewport app lib components` returns zero. No CSS mitigation: globals.css:505/536 define safe-area insets only, no keyboard inset. No test pins it \u2014 tests/webview.test.ts:91-269 covers detection, the Google button and copy-link only. Reachable and paid-only: loading-wrapper.tsx:498 `showSidebar = loggedIn && plan !== \"free\"` gates the mount at :549, :429 opens it. Worse than filed: :724 `setTimeout(() => inputRef.current?.focus(), 300)` raises the keyboard on every open. Severity 2: both engines pan the visual viewport toward a focused input, so the certain loss is the header, close button and most of the transcript, not a wholly invisible box."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Could not refute. Citations hold: ai-tutor-chrome.tsx:782 is `fixed bottom-0 ... md:hidden` with height 70dvh; :879 is the input at the sheet's bottom edge; repo-wide grep for `visualViewport`/`interactiveWidget` returns zero hits, and app/layout.tsx:180-184 exports only width/initialScale/viewportFit. Reachable: loading-wrapper.tsx:498 mounts it for `loggedIn && plan !== \"free\"`, signed-in-home.tsx:706 dispatches `open-ai-tutor`, loading-wrapper.tsx:427-429 opens the sheet; the only other tutor route is voice-tutor, refused at page.tsx:1207. The fix is pure viewport plumbing \u2014 no copy, no number, no dark pattern. Severity lowered to 2: it costs nothing at the sale (money already taken), and \"nothing else for the purchase to be worth\" is false \u2014 plan.ts:129-146,345-348 also sell unlimited packs, 25 cards, 40 solves and deep dives, all of which work in a webview."
+    }
+   ]
+  },
+  {
+   "id": "webview3",
+   "lens": "webview",
+   "severity": 2,
+   "title": "Pro's one-line pitch on the money page promises \"out loud\", with none of the browser qualifier the feature list one line away already carries.",
+   "evidence": "lib/i18n/dictionaries/en.ts:321 \u2014 `proDesc: \"A tutor that knows your own packs \u2014 ask it anything, by text or out loud.\"` and, in the same object literal, `proF5: \"AI tutor on every page \u2014 answers from your own packs; text anywhere, live voice in Safari or Chrome\"`. The qualifier exists; it is simply not in the sentence that sells the plan.\n\n`proDesc` is the Pro card's `desc` at app/upgrade/page.tsx:293, rendered unconditionally at app/upgrade/page.tsx:435 (`<p className=\"mt-2 text-sm leading-relaxed\" ...>{p.desc}</p>` \u2014 no responsive gate). The page's own subtitle above it is `hidden sm:block` (app/upgrade/page.tsx:394), so on a 375px screen `proDesc` is the longest sentence about Pro the buyer reads before pressing the button.\n\nThe app refuses the promise outright in this browser: app/voice-tutor/page.tsx:1207 `if (!speechSupported)` returns the \"Voice Tutor needs Safari or Chrome\" panel (en.ts:950), and the comment at :1191-1195 says the ordering is deliberate \u2014 \"selling it one is taking money for something that will not work ... Instagram's webview on iOS is exactly that browser, and it is where the advertising sends everybody.\"",
+   "cost": "The tree already decided this claim is conditional \u2014 that is what proF5's \"in Safari or Chrome\" is \u2014 and then left the condition out of the one sentence that does the selling, on the screen that takes the money, at the size a phone actually reads. Half of what the buyer paid for is refused by a hard gate the moment they open it, in the browser they bought from. That is a first-month refund or a chargeback, and, worse for a hundred-dollar test, it is the funnel's own copy teaching Meta to optimise toward a promise the product will not keep for the audience Meta is delivering.",
+   "fix": "Rewrite `proDesc` in all ten dictionaries to carry the qualifier proF5 already carries and that is true today \u2014 e.g. \"A tutor that knows your own packs \u2014 ask it anything by text, anywhere; out loud in Safari or Chrome.\" No new claim, no urgency, no invented number. Then add a guard in the i18n suite in the shape of the existing `tests/try-message-match.test.ts` rule: for each locale, if a `landing.pricing.*` string contains that locale's voice promise, it must also contain that locale's browser qualifier \u2014 so the two lines can no longer drift apart in one language while staying honest in another.",
+   "verdict": "survives",
+   "kills": 1,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation holds in the working tree. en.ts:321 proDesc says \"by text or out loud\" with no qualifier; en.ts:322 proF5 carries \"live voice in Safari or Chrome\". upgrade/page.tsx:293 wires proDesc into the Pro card; :435 renders it unconditionally; :394 subtitle is hidden sm:block. Worse than filed: the card is order-1 on phone, desc sits in the order-1 header, the CTA is order-2 and the feature list order-3 (:437-449), so proF5's qualifier is BELOW the buy button at 375px. /upgrade has no inAppBrowser/speechSupported guard (grep: zero hits). The refusal is real: speech-recognition.ts:68-75 needs a window ctor, absent in iOS non-Safari; voice-tutor:1207 returns the \"needs Safari or Chrome\" panel before the plan gate. pack/[id]:2158 already ships a tutorNeedsBrowser pill for this exact reason. Lowered to 3 only because the text tutor still works (voice-tutor:1231) and BrowserHint (:1219) offers a way out."
+    },
+    {
+     "refuted": true,
+     "confidence": "high",
+     "reason": "The claim that the qualifier is absent from what a phone buyer reads before pressing the button is false in this tree. The critic cited the hidden subtitle (app/upgrade/page.tsx:394) and stopped nine lines short: app/upgrade/page.tsx:403-405 renders `upgrade.anchor` in the same header block with `className=\"mt-3 text-sm max-w-xl mx-auto\"` \u2014 no responsive gate \u2014 above the card grid. en.ts:1151 is \"\u2026the AI tutor on every page \u2014 text anywhere, live voice in Safari or Chrome. {price} a month\u2026\", i.e. verbatim the qualifier the proposed fix would add. On 375px Pro is order-1 (:293/:301), so reading order is anchor \u2192 proDesc \u2192 button; proF5 (en.ts:322) repeats it below. All ten locales carry it (spot-checked es.ts:950, zh.ts:924, si.ts:959; presence type-enforced). proDesc alone omitting it is not a broken promise when the qualified sentence sits directly above it on the same screen."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation verifies. lib/i18n/dictionaries/en.ts:321 proDesc promises \"by text or out loud\" unqualified; :322 proF5 carries \"live voice in Safari or Chrome\" \u2014 same object, one line apart. proDesc is the Pro card desc (app/upgrade/page.tsx:293) rendered unconditionally (:435); the subtitle above is hidden sm:block (:394). On a phone it is worse than filed: the CTA is order-2 and the feature list order-3 (:295, :438-:447), so proF5's qualifier sits *below* the buy button. The gate is real and total \u2014 app/voice-tutor/page.tsx:1207 returns the whole page as en.ts:950 \"needs Safari or Chrome\", from useSpeechRecognitionSupported = ctor() !== undefined (lib/speech-recognition.ts:154,179). Fix is honest: proF5's \"text anywhere\" is true (loading-wrapper.tsx:498,550 mount the tutor on plan !== \"free\"). Lowered to 3: BrowserHint (components/BrowserHint.tsx:69) gives a copy-to-Safari route, so the feature is delayed, not lost."
+    }
+   ]
+  },
+  {
+   "id": "races2",
+   "lens": "races",
+   "severity": 3,
+   "title": "The one lifetime demo is spent on the server's own belief it emitted a card, not on the visitor receiving one \u2014 so any interruption after card 1, including this app's own deliberate unmount-abort, burns the paid click's demo and the retry is refused for life",
+   "evidence": "app/api/try/route.ts:319 `if (!kept) await releaseDemo(claim.attemptId, identity.id);` \u2014 the release is gated entirely on `kept`, and `kept` is set from what the SERVER wrote into the socket: lib/sse-relay.ts:95-96 `emit(evt.delta.text); if (scan && !kept) scan.push(evt.delta.text);`, setting `kept` at :66-68. Nothing anywhere asks whether the browser rendered it.\n\nThe cap is one, for life, unwindowed: lib/anon-quota.ts:43 `export const ANON_PACKS_PER_IP = 1;` and :268 `if (ownCount >= ANON_PACKS_PER_IP) return { status: \"ip_limit\" };`.\n\nThis app aborts these requests on purpose. app/try/page.tsx:721 passes `signal: leaveSignal()`, and lib/leave-signal.ts:81 `for (const c of live ?? []) c.abort();` fires on unmount \u2014 a tap on /privacy, /terms, a language link, a swipe-back in Instagram's webview. Abort at t=5s, after card 1 relayed at ~t=3s: `kept` is already true, no release, and the return visit is answered by app/api/try/route.ts:118 \"You've already used your free demo pack.\"",
+   "cost": "This is the top of the funnel \u2014 100% of the paid clicks pass through it, and the completed demo is the `lead` event the campaign bids on (app/try/page.tsx reportLead). Every visitor caught here is a click bought, Anthropic tokens spent, and no lead, no signup, no chance at $7.99 \u2014 and the last thing the product says to them is a sentence that reads as a lie, because they never saw a pack. lib/anon-quota.ts:337-341 already names this exact scenario (\"iOS suspended the backgrounded Instagram webview mid-flight\u2026 a paid click refused by a sentence that reads as a lie\") and then closes only the half where the server also saw nothing. The half left open is the wider one: it covers the whole stream from card 1 to the end, which is most of the ten to twenty seconds a demo takes.",
+   "fix": "Release on delivery, not on emission. In app/api/try/route.ts's `start()`, treat a connection that ended before the relay finished as undelivered: `if (!kept || request.signal.aborted) await releaseDemo(claim.attemptId, identity.id);` (still before `controller.close()`). Belt and braces: wrap the enqueue so a throw from a cancelled controller records the same thing. This is not a refund and opens no exploit \u2014 the argument lib/anon-quota.ts:337-359 already makes holds unchanged: the row stays, so IP_PER_HOUR and GLOBAL_PER_DAY still count every token this attempt spent; only the lifetime `anon_id` is cleared. An abuser who hangs up mid-stream gets one retry and still runs out of road at 25/hour. Note it does nothing without ANON_COOKIE_SECRET and db/anon-try-cookie.sql (lib/anon-quota.ts:370-372), which makes running that migration the prerequisite, not an optional cleanup.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Path confirmed, not refuted. lib/sse-relay.ts:104-106 swallows the abort in its own catch and still returns {kept:true}, so app/api/try/route.ts:319 `if (!kept)` skips releaseDemo on a stream aborted after one card. The cap is unwindowed (lib/anon-quota.ts:216-224 comment, :268), so the retry is refused for life at route.ts:118. The stash does NOT rescue it: app/try/page.tsx:493 `hasPack = !streaming && cards.length > 0` gates the savePendingPack effect at :525-530, and after an unmount-abort (lib/leave-signal.ts:81, page.tsx:721) no re-render follows the finally's setStreaming(false), so nothing is written and the return visit is an empty box plus the refusal. Cost is overstated on one point: page.tsx:815 `if (acc.cards.length > 0) reportLead()` fires from the catch, so the lead event survives the client-nav case (lost only if the webview is killed), and the refusal alert still offers signup. Hence 2, not 3."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Not refuted; nothing in the tree handles it. app/api/try/route.ts:319 is still `if (!kept) await releaseDemo(...)`, and `signal` appears in that file only at :247 (grep) \u2014 no abort check, no stream `cancel()`. The abort does not bypass the decision: lib/sse-relay.ts:103-105 catches the upstream error and returns `{kept}` normally (\"Upstream error or stall. Report what arrived\"), and a throw from `emit` on a dead controller is swallowed by the inner catch at :97-101 \u2014 so an abort after card 1 returns kept=true, no release, the row keeps anon_id, and the unwindowed lifetime count (lib/anon-quota.ts:212-215, 219-222, :268) refuses the return visit at route.ts:113-121. Abort is reachable: try/page.tsx:721 `signal: leaveSignal()` + leave-signal.ts:81, with /privacy, /terms, /#pricing Links rendered during the stream (page.tsx:1766-1774). tests/billed-when-kept.test.ts:180-188 pins only the provider-drop half; its :265 regex `if \\(!(\\w+)\\) await releaseDemo` must be updated when the fix lands."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Not refuted. app/api/try/route.ts:319 does gate release on `kept`, which lib/sse-relay.ts:95-96 sets from the server's own emit; the stream at route.ts:292-321 has only `start()`, no `cancel()`, and route.ts:247 forwards `request.signal`, so an abort after card 1 leaves anon_id set and the return visit is refused at route.ts:118. Reachable: app/try/page.tsx:721 passes leaveSignal(), lib/leave-signal.ts:81 aborts on unmount, and the cookie path is live (RESUME.md:111) so releaseDemo is not inert. The fix invents no number and tells no lie. Severity 3\u21922: the cost story is overstated. page.tsx:815 fires reportLead on exactly this drop, so the lead is not lost; the 429 sets offerAccount and page.tsx:1376 draws a signup button; and `kept` requires a complete card the browser's coerceCard accepts, so card 1 was rendered."
+    }
+   ]
+  },
+  {
+   "id": "uploads2",
+   "lens": "uploads",
+   "severity": 3,
+   "title": "The demo reads only the first 6,000 characters of a long paste while the prompt tells the model it is seeing the whole thing, so the highest-intent visitor gets six cards built from the opening of their document.",
+   "evidence": "app/api/try/route.ts:207 `notes = raw.slice(0, TRY_MAX_CHARS);` \u2014 a head-only cut, with TRY_MAX_CHARS = 6000 at lib/demo-limits.ts:67. The system prompt in the same file, route.ts:46, instructs: \"Spread the cards across the WHOLE material, not just the opening lines.\" After :207 that instruction is false and the model has no way to know it \u2014 nothing tells it the text was truncated, so it will not hedge or say so. The hint the visitor reads is en.ts:1669: \"The demo reads the first {limit} characters. Create a free account to use all of it\", rendered from app/try/page.tsx:1254 `t(\"growth.try.willTrim\")`.",
+   "cost": "A visitor who pastes a whole lecture or a textbook section is the most valuable one in this funnel: they are the only kind who can fire `lead` (app/try/page.tsx:798), and they have just done the hardest thing the page asks. What they get back is six cards drawn from roughly the first thousand words of what they pasted \u2014 in real lecture notes and chapter PDFs, that opening is headings, module admin, learning objectives and a reading list far more often than it is the examinable content. The proof moment then reads as \"this thing made flashcards about my title page\", and it lands immediately before the signup ask. Worse, the model was told it had the whole document, so it produces confident cards about the front matter rather than admitting it only saw the start. The cheapest visitor to convert is the one most likely to be shown the product at its worst.",
+   "fix": "Keep the same 6,000-character budget \u2014 the spend does not change \u2014 and take it from three places instead of one: roughly the first 3,000 characters, a 1,500-character slice from the middle and the final 1,500, joined by a short marked elision (\"[\u2026]\") so the model can see the material is a sample. Add one line to DEMO_SYSTEM saying the source may be an excerpt of a longer document, which removes the false claim at route.ts:46. Then make the hint literally true of the new behaviour: \"The demo reads about 6,000 characters, spread across what you pasted.\" Every number still comes from lib/demo-limits.ts and no new promise is made.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Reachable and correctly cited. The textarea (app/try/page.tsx:1224-1243) has no maxLength and posts the untrimmed value (page.tsx:625 `const typed = notes || ...`, :723 `body: JSON.stringify({ notes: typed, ... })`), so any paste between 6,000 chars and MAX_BODY_BYTES (route.ts:83, = 192KB) reaches app/api/try/route.ts:207 `notes = raw.slice(0, TRY_MAX_CHARS)` \u2014 the only slice in the file, head-only, TRY_MAX_CHARS=6000 at lib/demo-limits.ts:67. The user message (route.ts:267 \"SOURCE MATERIAL:\\n${notes}\") carries no truncation marker, and route.ts:46 does say \"Spread the cards across the WHOLE material\".\n\nSeverity overstated. The visitor is not left guessing: demoNotesHint returns `long` at demo-limits.ts:88 for exactly this input and page.tsx:1254 renders en.ts:1669 \"The demo reads the first {limit} characters\" live under the box, before the press. So the only unmitigated part is card quality on head-heavy documents \u2014 and \"the opening is usually front matter\" is asserted, not evidenced. Line 46 also reads as scope over the supplied text, not a completeness claim the model then repeats to the visitor. Real, but a quality tax on a warned subset: 2."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. Every citation holds in the working tree: app/api/try/route.ts:207 `notes = raw.slice(0, TRY_MAX_CHARS)` (head-only), TRY_MAX_CHARS=6000 lib/demo-limits.ts:67, prompt route.ts:46 \"Spread the cards across the WHOLE material\", and route.ts:267 sends `SOURCE MATERIAL:\\n${notes}` with no excerpt marker. Reachable: app/try/page.tsx:1224-1244 textarea has no maxLength and does not block submit; only MAX_BODY_BYTES (route.ts:83, 192KB) refuses. Not already fixed \u2014 tests/demo-limits.test.ts:77 actually pins `/raw\\.slice\\(0, TRY_MAX_CHARS\\)/`, so the fix must update it. Severity lowered to 2: the visitor IS truthfully warned (page.tsx:1254 \u2192 en.ts:1669 \"reads the first {limit}\"), and the cost claim that long-pasters \"are the only kind who can fire lead\" is wrong \u2014 reportLead() (page.tsx:~795) fires on every successful demo."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. Cited code is exact: app/api/try/route.ts:207 `notes = raw.slice(0, TRY_MAX_CHARS)` is head-only, lib/demo-limits.ts:67 = 6000, and route.ts:46 does tell the model \"Spread the cards across the WHOLE material\". Reachable: the textarea has no maxLength, page.tsx:733 posts `typed` whole, and only >192KB is refused (route.ts:83), so a long paste is silently cut. It hits the converting segment: reportLead fires only on a real paste (page.tsx:798/815); the sample replay at page.tsx:1030-1058 never calls it. Fix is legitimate \u2014 budget and number stay from lib/demo-limits.ts, no dark pattern, new hint would be true of new code. Severity 3\u21922: the cut is disclosed live before the press (en.ts:1669 via page.tsx:1254), so the visitor is under-served, not misled, and only pastes over ~1,000 words are affected."
+    }
+   ]
+  },
+  {
+   "id": "uploads3",
+   "lens": "uploads",
+   "severity": 3,
+   "title": "When the demo is refused after a real paste, the only way forward is a signup link that throws the pasted notes away \u2014 the output pack has a whole handoff subsystem, the input has none.",
+   "evidence": "app/try/page.tsx:1376 `{offerAccount && !hasPack && (` renders the one forward control a refused visitor is left with, and :1382 is `href={accountId ? \"/upload\" : signupPath()}` \u2014 lib/auth-intent.ts:109 makes that a plain `/auth?intent=signup` with no payload. Nothing in app/try/page.tsx ever writes `notes` to storage: the only storage write is :529 `savePendingPack({ title: ..., flashcards: cards })`, which carries the pack and never the text it was built from. The refusals that reach this panel are live: lib/anon-quota.ts:109 `DEFAULT_IP_PER_HOUR = 25` (an hourly ceiling on one address), the global daily ceiling, `demo_unavailable`, and the 502/500 paths at app/api/try/route.ts:282 and :336 \u2014 all of which set `ours = true` at app/try/page.tsx:747 and so raise this signup button. The sentences themselves (en.ts:1673-1676) all say \"create a free account to keep going\".",
+   "cost": "This lands on the one visitor who has already done the expensive part \u2014 real material in the box, the only visitor who can fire `lead`. The page tells them an account gets them past it, they tap, and the navigation destroys the paste; app/try/page.tsx:1334 records that this browser \"empties the box\" on the way back. They arrive at a signed-in but empty upload form and must go and find their notes a second time, inside an Instagram webview where the source app's state may be gone. The per-address hourly ceiling of 25 makes this common precisely when it is most expensive: a delivery burst puts many clicks through one mobile carrier's egress address inside an hour, so the refusal fires hardest during the windows the owner is spending fastest. The funnel built an entire subsystem \u2014 savePendingPack, /claim, PendingPackBanner, the `/upload?carry=lost` copy \u2014 to carry the six cards across signup, and carries none of the text that produced them.",
+   "fix": "Stash the textarea the same way the pack is stashed: one best-effort write on change through a small module beside lib/pending-pack.ts, read back on load, cleared once it has been consumed or saved. Point the refusal panel's signup link at `/upload` through `signupPath(\"/upload\")` \u2014 the same call already used at app/try/page.tsx:164 \u2014 and have /upload restore the draft into its box, reusing the existing `?carry=` vocabulary so the page can say where the text came from. The visitor then finishes the sentence the refusal started instead of starting over. No new claim, no new number, and it fails silently to today's behaviour in a webview that refuses storage.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Path confirmed. app/try/page.tsx:747 sets ours=true for every non-400/413 failure, :847 setOfferAccount(ours), :1376 gates on !hasPack (:493), :1382 href=signupPath() and lib/auth-intent.ts:109 appends no redirect. The only storage write is :529 savePendingPack (title+flashcards only); nothing stores the textarea (lib/notes-draft.ts is account-keyed and not imported, :40-60), and the page's own comment at :1330-1337 states this webview empties the box on navigation. Reachable for a stranger with no stash: GLOBAL_PER_DAY=200 (lib/anon-quota.ts:46), IP_PER_HOUR=25 (:109), 503/502/500 (app/api/try/route.ts:126,282,336). Severity overstated: the commonest refusal, demo_ip_used (ANON_PACKS_PER_IP=1, :43), restores the stash at :824-833 so hasPack is true and this button is withheld; and 25/hr will rarely bind at $100 of spend."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Could not refute. Working tree, not HEAD: app/try/page.tsx:1376 `{offerAccount && !hasPack && (` and :1382 `href={accountId ? \"/upload\" : signupPath()}` are current \u2014 and 1382 is the ONLY signup link on /try lacking a redirect (:161 CARRY_LOST_SIGNUP, :164 UPLOAD_SIGNUP, used at :1514/:1575/:1736). lib/auth-intent.ts:109 confirms bare `/auth?intent=signup`. No notes stash exists: the storage-key sweep of lib/*.ts lists no try-notes key (lib/notes-draft.ts is the /live transcript, imported only by app/notes/page.tsx:27), and app/try/page.tsx:529 stashes only `{title, flashcards}`. Reachable and common: lib/anon-quota.ts:43 `ANON_PACKS_PER_IP = 1`, so the second press refuses; :747 `ours = failure.status !== 400 && !oversized` \u2192 :847 `setOfferAccount(ours)`. Copy en.ts:1673-1676 promises the account gets them past it; :1334 admits the box empties. No test pins the bare link."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. Reachable: app/try/page.tsx:691 `let ours = true` and :747 `ours = failure.status !== 400 && !oversized` raise the panel at :1376 on every non-400 refusal \u2014 lib/anon-quota.ts:43 ANON_PACKS_PER_IP=1 (\":271 one-per-IP-ever\" for cookie-less browsers), :46 GLOBAL_PER_DAY=200, plus 502/500 at app/api/try/route.ts:282/:336. Cost holds: :1382 is signupPath() with no redirect, and app/auth/page.tsx:418 signupDestination(null) lands them in onboarding, not even a paste box \u2014 worse than claimed. The only storage write is :529 savePendingPack, cards only. Fix is legitimate: signupPath(\"/upload\") already exists at :164, upload.carryLost at app/upload/page.tsx:1025; no new number or claim, and trustLine (en.ts:1659) is about the route and already coexists with the client stash. Lowered to 2: the clipboard usually still holds the paste, and errEmpty (en.ts:1673) carries no button."
+    }
+   ]
+  },
+  {
+   "id": "hundred2",
+   "lens": "hundred",
+   "severity": 3,
+   "title": "The free plan's quota walls on /upload, /solve and /notes are rendered inside a red role=\"alert\" failure box, so the upgrade offer arrives dressed as a crash",
+   "evidence": "app/upload/page.tsx:649-656 sets a plan refusal through the failure channel: if (userPlan === \"free\" && allowance.used >= allowance.quota) { setError(t(\"upload.errQuotaFree\", {quota})); setQuota(\"free\"); return; }. The same file states the correct rule nine lines above the box, at :1229-1233 \u2014 \"Amber and `status`, not red and `alert`: nothing failed and there is nothing to retry\" \u2014 and applies it to a truncated transcript at :1234-1239 (#F59E0B, role=\"status\"). The quota then lands at :1241-1247 in #F87171 with <p role=\"alert\">{error}</p> and <UpgradePrompt/> nested inside it. Identical shape at app/solve/page.tsx:625-631 and app/notes/page.tsx:978-987. components/UpgradePrompt.tsx is a real offer (CheckoutLinks + CheckoutTrust) and fires useFunnelOnce(\"upgrade_shown\") \u2014 it is being fired from inside an error state.",
+   "cost": "The single moment a free user is most willing to pay \u2014 they wanted a fourth pack, a sixth solve \u2014 is the moment the app tells them, in red, with a screen-reader alert, that something went wrong. A red box asks to be dismissed and retried, not read; the checkout buttons underneath it are read as part of the wreckage. Every free account that reaches the wall (3 packs/month, 5 solves \u2014 lib/plan.ts) gets the one offer that matters delivered in the visual language of a bug report.",
+   "fix": "Split the quota case out of `error` in all three files: add a `quotaNotice` state, set it instead of setError when the refusal is a plan quota, and render it in the amber role=\"status\" container app/upload/page.tsx:1234-1239 already provides \u2014 headline it as what the next plan gives (Pro is unlimited packs and 40 solves against free's 3 and 5, $7.99, first payment $5.59 with LAUNCH30 per lib/checkout.ts), with <UpgradePrompt> as its body. Pass those numbers as t() vars off lib/plan.ts, never typed into the dictionary. Leave the red role=\"alert\" box for genuine failures. Nothing new is claimed; only the frame changes.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation holds and the path is reachable. upload/page.tsx:649-656 sets the plan refusal via setError+setQuota; :1229-1233 states the codebase's own rule (\"Amber and `status`, not red and `alert`: nothing failed and there is nothing to retry\") and :1234-1239 applies it (#F59E0B, role=\"status\"); the quota instead renders at :1241-1247 in #F87171 with <p role=\"alert\"> and <UpgradePrompt/> inside it. solve/page.tsx:627-629 is identical, reached by throw UserFacingError at :441 -> setError at :471 with setUpsell at :426. notes/page.tsx:980-985 identical, and say() at :253-256 fuses error+quota so a refusal cannot avoid the red box. UpgradePrompt.tsx:58 fires useFunnelOnce(\"upgrade_shown\") from inside that error state. Quotas real: lib/plan.ts:130 free=3 packs, :144 free=5 solves. Severity 2: checkout underneath is functional, only the frame is wrong, and it hits existing accounts, not a first-session ad visitor."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Not refuted \u2014 the tree matches the citation. app/upload/page.tsx:653-656 sets the quota refusal via setError+setQuota; it renders at :1241-1247 in #F87171 with <p role=\"alert\"> and <UpgradePrompt> nested inside \u2014 nine lines below the file's own contrary rule at :1229-1233 and the amber role=\"status\" box at :1234-1239. Same shape live at app/solve/page.tsx:624-630 and app/notes/page.tsx:978-987. No test pins the frame; tests/upgrade-offer-follows-the-sentence.test.ts pins only that offer and sentence move together, and its one-writer rule means a /notes fix must keep both writes inside say() (app/notes/page.tsx:254).\nSeverity 3\u21922: the red is a 10%/35% tint, the copy at lib/i18n/dictionaries/en.ts:460 is unambiguous quota-and-upgrade language, checkout links work, and role=\"alert\" is an assertive live region, not an error semantic \u2014 the tree already pairs it with amber at app/notes/page.tsx:944."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute; every cite is exact. app/upload/page.tsx:653-654 sets the free pack cap through setError+setQuota. The file's own rule at :1229-1233 (\"Amber and `status`, not red and `alert`\") is applied to the truncated transcript at :1234-1239 (#F59E0B, role=\"status\") but NOT to the quota, which renders at :1241-1247 in #F87171 with <p role=\"alert\"> and <UpgradePrompt> nested inside. Same shape at app/solve/page.tsx:625-631 (upsell set :426) and app/notes/page.tsx:978-987 (say() :252-255). components/UpgradePrompt.tsx:58 fires useFunnelOnce(\"upgrade_shown\", kind===\"free\") from inside that error box and carries no container of its own, so it inherits the red frame. Reachable: free=3 packs/5 solves (lib/plan.ts:129-147). Fix numbers all sourced: Infinity/40 (plan.ts:129-147), 799-240=559 (checkout.ts:116-138). No dark pattern, no new claim."
+    }
+   ]
+  },
+  {
+   "id": "adversary2",
+   "lens": "adversary",
+   "severity": 3,
+   "title": "/api/generate refunds the monthly pack attempt whenever no card parses, after a full 8000-token Sonnet generation the caller's own text steered \u2014 the exact lever lib/anon-quota.ts refuses to hand out on the cheap route is handed out on the expensive one.",
+   "evidence": "app/api/generate/route.ts:255 `if (!kept) await refundRateLimit(user.id, \"generate\");` runs after the stream has finished relaying. `kept` is true only if a `step` or `card` object parsed \u2014 lib/pack-stream.ts:65-72 `isKeptItem` returns false for a title, for concepts, and for anything that is not those two shapes. The generation it refunds is the most expensive call in the app: lib/ai-error.ts:60 `AI_GENERATE_MODEL = \"claude-sonnet-4-6\"` with app/api/generate/route.ts:188 `max_tokens: outputTokens(8000, \u2026)`, and the caller controls the prompt tail \u2014 route.ts:191-194 appends `SOURCE MATERIAL:\\n${notes}` verbatim. lib/rate-limit.ts:403 `refundRateLimit` then deletes the api_usage row with the service role, and that row is the free plan's whole 3-pack meter (lib/plan.ts:129-132) plus the burst and fair-use counts.\n\nThe same failure mode on the anonymous route is deliberately NOT refunded: lib/anon-quota.ts:349-356 names it \u2014 a refund deletes the row and the row is all three ceilings, so \"refund me when the output was empty *is* the lever an abuser pulls\" \u2014 and app/api/try/route.ts:319 calls `releaseDemo` instead, which clears only the lifetime identity. The Haiku route is hardened against this; the Sonnet route is not.",
+   "cost": "The 3-packs-a-month wall is the only upgrade pressure this funnel applies to a free account that is actually using the product \u2014 it is the sentence in enforceGenerateQuota that names Pro, and the one moment an engaged student is asked for money. Notes crafted so the model answers in prose rather than JSONL return the attempt every time, so that wall never arrives: the account generates without limit and is never once shown the upgrade ask, while the owner pays Sonnet output tokens for each pass. Every bypassed generation is both a real bill and a conversion prompt that did not fire.",
+   "fix": "Mirror what lib/anon-quota.ts already decided. Split the refund in two at app/api/generate/route.ts:255: keep the full `refundRateLimit` only on paths where nothing was generated (upstream !ok at :212, no content at :274, missing key), and on `!kept` after a stream that opened, release rather than refund \u2014 give back the plan-quota attempt without giving back the spend. Concretely, add a `spent` boolean to the api_usage row (or a `route` value like `generate:void`) so `countThisMonth` in enforceGenerateQuota skips it while `meterRequest`'s burst and fair-use counts still see it; then a caller looping empty output gets their packs back and still runs out of road at LIMITS.generate.perMinute/fairUseCap, which is exactly the property lib/anon-quota.ts:357-363 spells out for the demo. Keep the honest case working: the student whose pack genuinely came back empty is still not charged a pack.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Path verified end to end. app/api/generate/route.ts:255 is exactly `if (!kept) await refundRateLimit(user.id, \"generate\")`, inside the stream `start()` after the relay finishes \u2014 and it is the LIVE path: app/notes/page.tsx:533 and app/upload/page.tsx:709 both POST `stream: true`, so every generation an ad account makes runs it. `kept` is false for title/concepts/prose (lib/pack-stream.ts:65-72). Model and spend confirmed: lib/ai-error.ts:60 sonnet-4-6, route.ts:188 `outputTokens(8000,\u2026)`, caller text appended verbatim at route.ts:196. refundRateLimit (lib/rate-limit.ts:409-423) deletes the api_usage row outright, and that one row is all three ceilings \u2014 the free 3-pack count (enforcePlanQuota's countThisMonth, :457) plus perMinute 4 and perMonth 50, both counted off api_usage in meterRequest (:250-295). No global daily AI cap exists for authed routes (grep). Sequential empty-output calls therefore net zero rows: nothing ever bites. The asymmetry is real and self-documented \u2014 app/api/try/route.ts:311-319 names this exact lever and calls releaseDemo instead, lib/anon-quota.ts:348-363 explains why. Not refutable."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every cited line is current in the working tree and unfixed. app/api/generate/route.ts:255 `if (!kept) await refundRateLimit(user.id,\"generate\")` runs after the relay (route.ts:234-241); isKeptItem (lib/pack-stream.ts:65-72) returns false for title/concepts; model is sonnet-4-6 (lib/ai-error.ts:60) at max_tokens outputTokens(8000) (route.ts:188) with caller notes appended verbatim (route.ts:194); refundRateLimit deletes the api_usage row with the service role (lib/rate-limit.ts:~403), and that row is the sole meter for perMinute 4, perMonth 50 (lib/rate-limit.ts:68,287-295) and the free 3-pack quota. No global daily spend ceiling exists on the authed side (grep of lib/rate-limit.ts: none). Not handled: tests/billed-when-kept.test.ts:238 pins the current refund, and :250 states the anon reasoning that was never applied here. Severity lowered: exploiting it needs an account plus deliberate injection, and a looper who gets no cards was never a buyer \u2014 the real cost is spend, not lost upgrade pressure."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation holds. app/api/generate/route.ts:255 refunds on !kept after the stream relayed; lib/rate-limit.ts:403-427 deletes the api_usage row, and that one row is all three meters \u2014 burst (rate-limit.ts:287), fair-use (:294) and the free 3-pack quota (:496-500 + lib/plan.ts:129-132). The sibling route names this exact lever a defect in its own words (app/api/try/route.ts:307-312, lib/anon-quota.ts:347-356) and releases instead. Reachable: app/upload/page.tsx:709 is the first screen after /claim. Fix is server-side bookkeeping only \u2014 no copy, no invented number.\n\nLowered to 2: the conversion half of the cost is not real. An honest visitor's cards parse, so they are charged and hit the wall at 3 on schedule; only someone deliberately steering the model off JSONL loops free, and they were never converting. Free instant signup already supplies unbounded Sonnet, so this amplifies rather than causes the spend."
+    }
+   ]
+  }
+ ],
+ "unjudged": [],
+ "killed": [
+  {
+   "id": "webview2",
+   "severity": 2,
+   "title": "/try's only route to the pricing table is a cross-route hash `Link` that the same file documents as broken seventeen lines further down.",
+   "kills": 3,
+   "why": "The claimed behaviour does not happen. next 16.2.7 resolves cross-route hashes on client nav: node_modules/next/dist/client/components/layout-router.js:106-113 (getHashFragmentDomNode -> document.getElementById) then :164-168 and :234-238 `if (hashFragment) { scrollIntoView(); return; }`; both handler forks do it, and docs link.md:685-695 state it. The target exists at commit time: app/landing-page.tsx:1031 `<section id=\"pricing\" ... scroll-mt-20>` is unconditional in the marketing branch a signed-out ad visitor takes (:455-464 \"No return null while auth is unknown\"), there is no app/loading.t"
+  },
+  {
+   "id": "hundred1",
+   "severity": 3,
+   "title": "None of the four screens the bottom nav reaches ever names a paid feature, so the crown tab asks for money on every screen while nothing on any of them has created a want",
+   "kills": 3,
+   "why": "The headline is false on the fourth tab, which the critic never opened. /upload IS a NAV_ITEM (app/loading-wrapper.tsx:128) and it names a paid capability with no packsCount gate: app/upload/page.tsx:407 offersUpgrade = saved && packId && !streaming && plan===\"free\", rendered :1331-1338 as t(\"upload.proWouldMake\", {count: PLAN_CARDS.pro}) = \"Pro would have made 25 cards from these notes.\" (lib/i18n/dictionaries/en.ts:494-497) beside \"Upgrade to Pro \u2014 $7.99/mo\" (:45). Free gets 10 cards (lib/plan.ts:79), so that is a feature the account does not have, shown on every free save. Free pack quota i"
+  },
+  {
+   "id": "hundred3",
+   "severity": 2,
+   "title": "In Instagram's in-app browser \u2014 the only browser the advert's iOS traffic has \u2014 the pack page's one Pro feature degrades to an inert <span> with no lock pill and no path to a checkout",
+   "kills": 3,
+   "why": "The degraded span is real (app/pack/[id]/page.tsx:2155-2163), but both load-bearing claims are false. \"No path to a checkout\" from this page: app/pack/[id]/page.tsx:1972 sets offersUpgrade = isOwner && !editMode && plan === \"free\" \u2014 exactly the ad cohort \u2014 and :2828 renders ProOffer unconditionally at the foot of the pack (\"Drawn for every free owner\", :2819). ProOffer (:88-118) contains a direct CheckoutLink plan=\"pro\" (:105) and a Link href=\"/upgrade\" (:113). It is not gated on speechSupported or flashcards.length, so the webview reader gets it. \"Nothing has shown them what Pro does\": pack.o"
+  },
+  {
+   "id": "adversary3",
+   "severity": 2,
+   "title": "The /try demo has one global 200-a-day counter shared by everyone, rolling and unalarmed, so a few hours of scripted or merely flaky traffic turns the advert's landing page into a signup wall for the next 24 hours.",
+   "kills": 3,
+   "why": "lib/anon-quota.ts:46 is the *fallback*, not the live ceiling. META-ADS-RUNBOOK.md:104 records ANON_TRY_GLOBAL_PER_DAY=500 applied to Vercel Production 2026-08-25; RESUME.md:99 lists it under \"Applied already\". Every number in the finding \u2014 the title, \"eight addresses reach 200 in an hour\", \"past the 200th attempt\" \u2014 and fix (1) target a default that does not run. Fix (1) is already a pre-spend check: PRE-FLIGHT.md:32-34 (\"at 200 a paid campaign starts refusing free demos by the afternoon\"), repeated with budget math at META-ADS-RUNBOOK.md:436-443. Fix (3) exists too: META-ADS-RUNBOOK.md:246-26"
+  }
+ ]
+}

@@ -17,6 +17,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { urlWithLangParam } from "../lib/i18n/config";
 import {
   BROWSER_HINT_DISMISS_KEY,
   IN_APP_TOKENS,
@@ -29,7 +30,16 @@ import { isMetaWebview } from "../lib/funnel";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
-/** Real user agents, as the apps send them. */
+/**
+ * Real user agents, as the apps send them.
+ *
+ * Threads is the row that matters most: a Meta campaign left on automatic
+ * placements serves there, and its webview says `Barcelona` — the app's
+ * codename — and neither `Instagram` nor any FB token, so a list of Meta's
+ * two big apps let the Google button render there and fail on click. TikTok
+ * is the same kind of browser with the same Google refusal, and where a video
+ * that works on Instagram gets posted next.
+ */
 const IN_APP: [string, string][] = [
   ["Instagram iOS",
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 331.0.0.36.90 (iPhone14,5; iOS 17_5; en_US)"],
@@ -39,6 +49,14 @@ const IN_APP: [string, string][] = [
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/468.0.0.47.107;FBBV/604613559;FBDV/iPhone14,5]"],
   ["Facebook Android",
     "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/468.0.0.35.108;]"],
+  ["Threads iOS",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Barcelona 331.0.0.36.90 (iPhone14,5; iOS 17_5; en_US; en; scale=3.00; 1170x2532; 592958734)"],
+  ["Threads Android",
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36 Barcelona 331.0.0.36.90 Android (34/14; 420dpi; 1080x2400; Google/google; Pixel 8; shiba; shiba; en_US; 592958734)"],
+  ["TikTok iOS",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_35.0.0 JsSdk/2.0 NetType/WIFI Channel/App Store ByteLocale/en Region/US isDarkMode/0 WKWebView/1 RevealType/Dialog BytedanceWebview/d8a21c6"],
+  ["TikTok Android",
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36 trill_2023500030 JsSdk/1.0 NetType/WIFI Channel/googleplay AppName/musical_ly app_version/35.0.3 ByteLocale/en ByteFullLocale/en Region/US BytedanceWebview/d8a21c6"],
 ];
 
 /**
@@ -70,7 +88,7 @@ const REAL_BROWSER: [string, string][] = [
     "Mozilla/5.0 (Linux; Android 14; SM-A536B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36"],
 ];
 
-test("Meta's in-app browsers are recognised", () => {
+test("the in-app browsers a paid click lands in are recognised", () => {
   for (const [name, ua] of IN_APP) assert.equal(isInAppBrowser(ua), true, name);
 });
 
@@ -189,12 +207,50 @@ test("the hint offers the link, and does not pretend to open it", () => {
   assert.match(HINT, /\{href\}/);
 });
 
-test("the copied link carries no campaign tag", () => {
-  // `window.location.search` is where the utm_* parameters and fbclid are. A
-  // link somebody pastes to themselves, or to a friend, should not report the
-  // friend's visit as an advert click.
-  assert.match(HINT, /window\.location\.origin\}\$\{window\.location\.pathname\}/);
-  assert.doesNotMatch(HINT, /location\.search|location\.href/);
+test("the copied link is the whole address, campaign tags and all", () => {
+  // This used to pin the opposite — origin and pathname, with the query
+  // string cut off so that a pasted link could not report a friend's visit
+  // as an advert click. But the visitor copying it is the advert click,
+  // continuing in a browser that keeps them signed in: `?lang=` is what keeps
+  // the page in their language, and the utm_* and fbclid are this site's own
+  // strings, not anything of theirs. Cutting them off lost the campaign on
+  // exactly the visitor who took the most trouble to convert.
+  //
+  // The assertion below was the literal `setHref(window.location.href)` until
+  // the address started passing through `urlWithLangParam`, which sets `?lang=`
+  // to the language on screen and touches nothing else. The premise is
+  // unchanged and the reason is the sentence above the button: it promises the
+  // link keeps your language, and on /auth and /voice-tutor there was no
+  // `?lang=` in the address to keep, so the promise came out false in the
+  // reader's own language at the moment we asked them to leave the webview.
+  // What that helper may do to the rest of the address is the test below.
+  assert.match(HINT, /setHref\(urlWithLangParam\(window\.location\.href, locale\)\)/);
+  assert.doesNotMatch(HINT, /window\.location\.origin\}\$\{window\.location\.pathname\}/);
+  assert.doesNotMatch(HINT, /searchParams\.delete|urlWithoutLangParam|href\.split\("\?"\)/);
+});
+
+test("the only thing the copied link changes is the language it opens in", () => {
+  // The helper is what stands between "copy the whole address" and a copied
+  // address that has quietly lost the campaign it was bought with.
+  const url = new URL(urlWithLangParam(
+    "https://stydra.com/try?utm_source=meta&utm_campaign=launch&fbclid=abc123", "si"));
+  assert.equal(url.pathname, "/try");
+  assert.equal(url.searchParams.get("utm_source"), "meta");
+  assert.equal(url.searchParams.get("utm_campaign"), "launch");
+  assert.equal(url.searchParams.get("fbclid"), "abc123");
+  assert.equal(url.searchParams.get("lang"), "si");
+
+  // Set, not defaulted: a reader who landed on ?lang=si and then picked English
+  // is reading English, and the parameter in the address is the question rather
+  // than the answer.
+  assert.equal(
+    new URL(urlWithLangParam("https://stydra.com/try?lang=si", "en")).searchParams.get("lang"),
+    "en",
+  );
+
+  // An address that will not parse is not worth an empty share sheet: a link
+  // with no language beats no link.
+  assert.equal(urlWithLangParam("not a url", "fr"), "not a url");
 });
 
 test("the funnel log and the two screens ask one detector, not two", () => {

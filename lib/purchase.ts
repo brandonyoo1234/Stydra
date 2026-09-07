@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { relayToMeta, type Fetcher } from "./capi";
 import { PRICE_USD } from "./plan";
 import { canonicalUrl } from "./public-pages";
-import type { PaidPlan } from "./checkout";
+import { firstPaymentUsd, type PaidPlan } from "./checkout";
 
 /**
  * The purchase, reported from the only place that knows one happened.
@@ -96,8 +96,46 @@ export function purchaseEventId(subscriptionId: string, eventName: string): stri
  */
 const MAX_COOKIE_CHARS = 200;
 
+/**
+ * The buyer's answer to the consent question, as it stood at the click.
+ *
+ * `checkoutUrl` in lib/checkout.ts writes it into `checkout[custom][consent]`
+ * and only when the answer was not yes, so absent means yes — which is also
+ * what a checkout opened by a build from before this shipped means, and what a
+ * payment link sent by hand means. Default-open, deliberately: a missing field
+ * must not silently stop the reporting this campaign is measured by.
+ *
+ * `null` is that "nothing was said". Any other string is the buyer's answer,
+ * and `reportsToMeta` treats every one of them that is not "granted" as no.
+ */
+export function checkoutConsent(custom: unknown): string | null {
+  if (!custom || typeof custom !== "object") return null;
+  const value = (custom as Record<string, unknown>).consent;
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().toLowerCase();
+  return trimmed ? trimmed.slice(0, 20) : null;
+}
+
+/**
+ * Whether a purchase carrying this answer may be reported to Meta at all.
+ *
+ * The privacy notice's promise is unconditional — "we do not load the Meta
+ * pixel or send events to Meta" — and it is about Meta, not about our own
+ * first-party log. So this gates the relay and nothing else: the
+ * `funnel_events` row is still written, because it is our record of a sale we
+ * are party to and the revenue query is not advertising.
+ */
+export function reportsToMeta(consent: string | null | undefined): boolean {
+  return !consent || consent === "granted";
+}
+
 export function metaCookies(custom: unknown): { fbp: string | null; fbc: string | null } {
   const c = (custom ?? {}) as Record<string, unknown>;
+  // A checkout that said no carries no cookies to begin with — `checkoutUrl`
+  // withholds them. This is the second lock on the same door, for the URL
+  // built by an older deploy and still open in a tab, and because the cost of
+  // being wrong here is a report to Meta that cannot be withdrawn.
+  if (!reportsToMeta(checkoutConsent(custom))) return { fbp: null, fbc: null };
   const one = (value: unknown): string | null => {
     if (typeof value !== "string") return null;
     const trimmed = value.trim();
@@ -115,6 +153,7 @@ export function metaCookies(custom: unknown): { fbp: string | null; fbc: string 
  */
 export function checkoutUserAgent(custom: unknown): string | null {
   if (!custom || typeof custom !== "object") return null;
+  if (!reportsToMeta(checkoutConsent(custom))) return null;
   const ua = (custom as Record<string, unknown>).ua;
   if (typeof ua !== "string") return null;
   const trimmed = ua.trim();
@@ -159,6 +198,85 @@ export async function signupClick(
   }
 }
 
+/**
+ * The page a purchase is recorded against, in this app rather than at the
+ * processor. A webhook has no page of its own and the buyer was on
+ * lemonsqueezy.com when the money settled; this is the one address that is
+ * literally true for every purchase — the page here that sent them to the
+ * checkout — and it names nobody's pack.
+ */
+const PURCHASE_PATH = "/upgrade";
+
+/**
+ * The advert this account came from, shaped as `funnel_events` columns.
+ *
+ * The purchase row carried an event, an id and a user id, and nothing else —
+ * which quietly broke the one query in META-ADS-RUNBOOK.md that decides
+ * whether a campaign lives. That query groups `funnel_events` by
+ * `utm_campaign`: the `initiate_checkout` rows have one, because a browser
+ * wrote them, and the purchase rows had null, because a webhook wrote them. So
+ * every checkout landed under the campaign and every purchase landed under
+ * `(organic)`, and the campaign's conversion rate read as a flat zero however
+ * many people paid.
+ *
+ * Two reads, because the answer lives in two places. The campaign is on the
+ * profile, written once at sign-up and never overwritten
+ * (db/profile-attribution.sql) — the account is the only thing present both at
+ * the click and at the payment weeks later. The browser id is not on the
+ * profile at all, so it comes off this buyer's own most recent funnel row,
+ * which is what makes the purchase joinable to the visit that produced it in a
+ * per-browser drill-down.
+ *
+ * Fails soft to `{}` in every direction — no client, columns not yet created,
+ * `funnel_events` not yet created, a database that is down. A purchase row
+ * with no campaign on it is worth incomparably more than no purchase row.
+ */
+export async function purchaseAttribution(
+  admin: SupabaseClient | null,
+  userId: string,
+): Promise<Record<string, string>> {
+  const out: Record<string, string> = { path: PURCHASE_PATH };
+  if (!admin) return out;
+
+  const put = (column: string, value: unknown) => {
+    if (typeof value === "string" && value.trim()) out[column] = value.trim();
+  };
+
+  try {
+    const { row } = await readProfile<Record<string, unknown>>(
+      admin,
+      userId,
+      "signup_utm_source, signup_utm_medium, signup_utm_campaign, signup_utm_content, signup_utm_term",
+    );
+    put("utm_source", row?.signup_utm_source);
+    put("utm_medium", row?.signup_utm_medium);
+    put("utm_campaign", row?.signup_utm_campaign);
+    put("utm_content", row?.signup_utm_content);
+    put("utm_term", row?.signup_utm_term);
+  } catch (error) {
+    console.error("[purchase] signup campaign unreadable", error);
+  }
+
+  try {
+    // One row: the newest this account has that names a browser. `.limit(1)`
+    // rather than `.single()` because none is the ordinary answer for an
+    // account whose funnel rows predate the log, and that is not an error.
+    const { data, error } = await admin
+      .from("funnel_events")
+      .select("anon_id")
+      .eq("user_id", userId)
+      .not("anon_id", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (error) console.error("[purchase] browser id unreadable:", error.code, error.message);
+    else put("anon_id", (data?.[0] as { anon_id?: unknown } | undefined)?.anon_id);
+  } catch (error) {
+    console.error("[purchase] browser id unreadable", error);
+  }
+
+  return out;
+}
+
 export type PurchaseReport = {
   /** The account the plan was just written to. Sent as external_id. */
   userId: string;
@@ -174,7 +292,52 @@ export type PurchaseReport = {
   userAgent?: string | null;
   /** The name typed at the checkout. Split and hashed in lib/capi.ts; never stored. */
   name?: string | null;
+  /**
+   * What the buyer was actually charged, in dollars, when the caller knows.
+   *
+   * Nothing sets it today: a `subscription_created` payload describes the
+   * subscription, not the invoice, so it carries no settled total at all. It
+   * is here because a figure Lemon Squeezy states beats any figure we
+   * reconstruct — an invoice event's `total_usd`, a currency that isn't USD, a
+   * one-off code somebody was sent — and `settledUsd` below prefers it the
+   * moment a caller has one.
+   */
+  amountUsd?: number | null;
+  /**
+   * The buyer's consent answer, out of the checkout's custom data.
+   *
+   * Absent means yes, for the reason `checkoutConsent` gives. Anything else
+   * stops the relay dead — no cookies is not enough, because the address and
+   * the account id are the two strongest match keys Meta has and neither of
+   * them is a cookie.
+   */
+  consent?: string | null;
 };
+
+/**
+ * What to tell Meta this purchase was worth.
+ *
+ * The reported figure used to be `PRICE_USD[plan]`, the list price — and the
+ * list price is what nobody pays, because every checkout this app opens
+ * carries LAUNCH30 and settles 30% lower. Reporting 7.99 for 5.59 does not
+ * make the ad account fail; it makes the return-on-ad-spend column read 43%
+ * high, on the first month, which is the only month a new campaign has to
+ * decide on.
+ *
+ * A figure from the caller wins. Otherwise it is the discounted first payment,
+ * computed from lib/checkout.ts rather than typed here, so the day the code is
+ * switched off the reported value follows it in the same deploy.
+ *
+ * The known inaccuracy, stated: a buyer who deletes the code at the form pays
+ * full price and is reported 30% low. That is a rarity being understated
+ * instead of everybody being overstated, and understating ad performance is
+ * the error that costs nothing but a little spend.
+ */
+export function settledUsd(report: Pick<PurchaseReport, "plan" | "amountUsd">): number {
+  const stated = report.amountUsd;
+  if (typeof stated === "number" && Number.isFinite(stated) && stated > 0) return stated;
+  return firstPaymentUsd(PRICE_USD[report.plan]);
+}
 
 /**
  * Write the row and tell Meta. Resolves, always, whatever either of them does.
@@ -195,6 +358,10 @@ export async function reportPurchase(
 ): Promise<void> {
   const eventId = purchaseEventId(report.subscriptionId, report.eventName);
 
+  // Read once and used twice: the row below is written with it, and the relay
+  // sends the browser id in it as a second external_id.
+  const attribution = await purchaseAttribution(admin, report.userId);
+
   // Our own row first, and independently: it is the copy nobody else owns, and
   // it is the one that still exists when the pixel is unconfigured — which is
   // this repo's default state and the state every test runs in.
@@ -204,12 +371,21 @@ export async function reportPurchase(
         event: "purchase",
         event_id: eventId,
         user_id: report.userId,
+        // The campaign, the browser and the page. Without them this row is
+        // invisible to every query in the runbook that groups by campaign.
+        ...attribution,
       });
       if (error) console.error("[purchase] row dropped:", error.code, error.message);
     } catch (error) {
       console.error("[purchase] row dropped:", error);
     }
   }
+
+  // The opt-out, honoured on the one path that used to ignore it, and before
+  // the reads below rather than after them — there is nothing to assemble an
+  // identity out of for somebody who is not going to be reported. The row
+  // above is already written: that one is ours, and the promise is about Meta.
+  if (!reportsToMeta(report.consent)) return;
 
   // Only when the checkout carried no `_fbc`: a cookie that did arrive is the
   // click Meta already knows about, and a rebuild would only restate it with a
@@ -225,17 +401,20 @@ export async function reportPurchase(
         // and no browser event may become this one. Named here instead.
         metaEventName: "Purchase",
         eventId,
-        value: PRICE_USD[report.plan],
+        value: settledUsd(report),
         currency: "USD",
-        // A webhook has no page of its own, and the buyer was on
-        // lemonsqueezy.com when the money settled. `event_source_url` has to
-        // be an absolute address for a website event, so this is the one that
-        // is literally true for every purchase — the page in this app that
-        // sent them to the checkout — and it carries nobody's pack id.
-        sourceUrl: canonicalUrl("/upgrade"),
+        // `event_source_url` has to be an absolute address for a website
+        // event. See `PURCHASE_PATH` for why this is the address.
+        sourceUrl: canonicalUrl(PURCHASE_PATH),
         identity: {
           email: report.email,
           userId: report.userId,
+          // The same browser id the Lead went out with, when the log knows it.
+          // The Lead is anonymous by construction, so this hash is the only
+          // thing the two events have in common — without it on both ends the
+          // campaign's optimisation event and the revenue it produced are two
+          // unrelated strangers as far as Meta is concerned.
+          anonId: attribution.anon_id ?? null,
           fbp: report.fbp,
           fbc: report.fbc,
           fbclid: click.fbclid,

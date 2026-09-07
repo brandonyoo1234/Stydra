@@ -26,16 +26,16 @@ const fr: StudyPack = {
   flashcards: [
     { question: "En une phrase, que réalise la photosynthèse ?", answer: "Elle convertit l’énergie lumineuse en énergie chimique stockée dans le glucose, en libérant de l’oxygène comme sous-produit." },
     { question: "Dans quelle partie de la cellule la photosynthèse a-t-elle lieu ?", answer: "Dans les chloroplastes, plus précisément dans les membranes des thylakoïdes et dans le stroma." },
+    { question: "Qu’est-ce que la photolyse ?", answer: "La scission de l’eau provoquée par la lumière, qui libère de l’oxygène et fournit des électrons excités." },
+    { question: "Quels sont les deux transporteurs d’énergie produits par les réactions dépendantes de la lumière ?", answer: "L’ATP et le NADPH." },
+    { question: "Pourquoi le cycle de Calvin est-il dit « indépendant de la lumière » alors qu’il s’arrête dans le noir ?", answer: "Il n’utilise pas la lumière directement, mais il dépend de l’ATP et du NADPH fabriqués par les réactions lumineuses, qui cessent sans lumière." },
+    { question: "Citez les trois facteurs qui peuvent limiter la vitesse de la photosynthèse.", answer: "L’intensité lumineuse, la concentration en dioxyde de carbone et la température." },
     { question: "Pourquoi les feuilles paraissent-elles vertes ?", answer: "La chlorophylle absorbe surtout la lumière rouge et bleue, et renvoie le vert vers nos yeux." },
     { question: "Écrivez l’équation globale de la photosynthèse.", answer: "6CO₂ + 6H₂O + énergie lumineuse → C₆H₁₂O₆ + 6O₂." },
     { question: "Quelle molécule est la source de l’oxygène libéré ?", answer: "L’eau : l’O₂ provient de la photolyse (scission) de l’H₂O, et non du CO₂." },
-    { question: "Quels sont les deux transporteurs d’énergie produits par les réactions dépendantes de la lumière ?", answer: "L’ATP et le NADPH." },
     { question: "Où se déroulent exactement les réactions dépendantes de la lumière ?", answer: "Dans les membranes des thylakoïdes du chloroplaste." },
     { question: "Où se déroule le cycle de Calvin ?", answer: "Dans le stroma du chloroplaste." },
-    { question: "Pourquoi le cycle de Calvin est-il dit « indépendant de la lumière » alors qu’il s’arrête dans le noir ?", answer: "Il n’utilise pas la lumière directement, mais il dépend de l’ATP et du NADPH fabriqués par les réactions lumineuses, qui cessent sans lumière." },
-    { question: "Qu’est-ce que la photolyse ?", answer: "La scission de l’eau provoquée par la lumière, qui libère de l’oxygène et fournit des électrons excités." },
     { question: "Par quelle analogie décririez-vous le lien entre les deux étapes ?", answer: "Les réactions lumineuses sont la centrale électrique (elles fabriquent l’ATP et le NADPH) ; le cycle de Calvin est l’usine qui dépense cette énergie pour construire le glucose." },
-    { question: "Citez les trois facteurs qui peuvent limiter la vitesse de la photosynthèse.", answer: "L’intensité lumineuse, la concentration en dioxyde de carbone et la température." },
     { question: "Si la lumière est abondante mais le CO₂ rare, que se passe-t-il si vous ajoutez de la lumière ?", answer: "Peu ou rien : le CO₂ est le facteur limitant, donc la vitesse n’augmentera pas tant que le CO₂ n’aura pas été augmenté." },
     { question: "Quel rôle joue la chlorophylle ?", answer: "Elle absorbe l’énergie lumineuse (surtout les longueurs d’onde rouge et bleue) qui alimente les réactions dépendantes de la lumière." },
     { question: "Quelles sont les entrées et les sorties du cycle de Calvin ?", answer: "Entrées : le CO₂ ainsi que l’ATP et le NADPH. Sorties : du glucose (et les transporteurs régénérés)." },
@@ -44,3 +44,16 @@ const fr: StudyPack = {
 };
 
 export default fr;
+
+/**
+ * The notes /try pastes into the box for this locale, and the text the first
+ * six flashcards above are written out of — the demo's whole claim is that the
+ * product read what is on screen. See lib/demo-packs/sample-notes.ts.
+ */
+export const sampleNotes = `La photosynthèse convertit l’énergie lumineuse en énergie chimique stockée dans le glucose. Elle se déroule en deux étapes liées, à l’intérieur du chloroplaste.
+
+Les réactions dépendantes de la lumière ont lieu dans les membranes des thylakoïdes. La chlorophylle absorbe des photons, qui excitent des électrons et les entraînent le long de la chaîne de transport d’électrons. L’eau est scindée (photolyse), ce qui libère de l’oxygène comme sous-produit et remplace les électrons perdus. L’énergie portée par ces électrons pompe des protons dans l’espace thylakoïdien et crée un gradient. Lorsque les protons ressortent par l’ATP synthase, de l’ATP est produit : c’est la chimiosmose. Le NADP+ est réduit en NADPH.
+
+Le cycle de Calvin se déroule dans le stroma et n’a pas besoin de lumière directement. L’enzyme RuBisCO fixe le dioxyde de carbone sur un sucre à cinq carbones, le RuBP. Les molécules obtenues sont réduites grâce à l’ATP et au NADPH issus des réactions lumineuses pour former du G3P, dont une partie devient du glucose tandis que le reste régénère le RuBP afin que le cycle puisse continuer.
+
+Trois facteurs peuvent chacun devenir le facteur limitant : l’intensité lumineuse, la concentration en dioxyde de carbone et la température. Celui qui est le plus rare plafonne la vitesse globale — augmenter les autres ne servira à rien tant que le facteur limitant n’est pas corrigé.`;

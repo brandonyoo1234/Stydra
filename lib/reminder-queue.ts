@@ -1,3 +1,10 @@
+// Two of the day walks from lib/dates, for the two dates this module has an
+// opinion about: when a pack was made, and when a student last studied.
+// `studiedWithin` is named for its first caller and is really "is any of these
+// day keys inside the last N days", which is exactly the question a pack's age
+// is. Reading either date any other way is what tests/day-key.test.ts is for.
+import { dayKey, studiedWithin } from "./dates";
+
 /**
  * Who the daily reminder reaches, and when the run has to stop.
  *
@@ -269,6 +276,163 @@ export function activeWindowDays(raw: string | undefined): number | null {
   if (!/^\d+$/.test(trimmed)) return null;
   const n = Number(trimmed);
   return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * Whether the engagement gate holds this student back tonight.
+ *
+ * `null` is "send". "held" is the gate doing its job. "first-contact" is the
+ * one exemption, and it is the whole reason this is a verdict rather than a
+ * boolean: the run counts it, so a night where the exemption did the work says
+ * so in its own response.
+ *
+ * The gate had no floor. `REMINDER_ACTIVE_WITHIN_DAYS=14` is live in production
+ * (RESUME.md), and re-entry needs a `study_sessions` row, which only the app
+ * writes — so a student who studied once and went quiet for fifteen days scored
+ * false here on that run and on every later one, because the row never gets
+ * newer while they are away. There is no second channel: no push anywhere in
+ * the tree, and lib/reminders.ts is the only sender. The thing that could bring
+ * them back was the mail the gate stopped.
+ *
+ * The exemption is for someone we have never written to. Holding back mail
+ * protects a sending reputation from people who have shown they don't want it,
+ * and a student with no `last_reminder_sent` has shown nothing — there is no
+ * unopened mail of ours in their inbox to have soured. What stops it becoming a
+ * drip is the field itself: the cron writes `last_reminder_sent` on a
+ * successful send and nothing ever writes it back to null, so this exemption
+ * fires at most once in the life of an account. No counter, no second column,
+ * nothing that can drift out of step with the sends.
+ *
+ * What is deliberately *not* here is a periodic win-back — "one send a month to
+ * a lapsed student" — which is the other half of the fix this was filed with. A
+ * monthly send with no terminal condition is twelve a year, for ever, to
+ * somebody who has opened none of them: a slow drip is still a drip, and it is
+ * the exact mail Gmail refused 65 of 66 times. The accounts an advert buys are
+ * all never-emailed ones, so the exemption above reaches every one of them; a
+ * monthly win-back would reach only the backlog, and would spend the
+ * deliverability the new accounts' mail depends on to do it.
+ */
+export type DormantVerdict = "held" | "first-contact";
+
+export function dormantVerdict(input: {
+  /** `activeWindowDays(...)`: null when the gate is off. */
+  windowDays: number | null;
+  /** The day keys this student has studied on. */
+  studyDays: readonly string[];
+  /** `profiles.last_reminder_sent`, or null for someone we've never emailed. */
+  lastSent?: string | null;
+  today?: Date;
+}): DormantVerdict | null {
+  if (input.windowDays === null) return null;
+  if (studiedWithin(input.studyDays, input.windowDays, input.today)) return null;
+  return input.lastSent ? "held" : "first-contact";
+}
+
+// ── The one-time activation nudge ──────────────────────────────────────────
+
+/**
+ * How new a student's pack has to be for the nudge that says it is waiting.
+ *
+ * The mail is about a pack somebody made and never opened again, and that
+ * sentence stops being true of the moment somewhere around a fortnight: past
+ * it, "your flashcards are waiting" is not an activation nudge, it is a
+ * resurrection mail to a cold address — the volume-without-signal this domain
+ * cannot afford while it is still earning delivery. The bound also decides what
+ * the first run after this ships does: with it, the backlog of old accounts
+ * that never rated a card is out of scope, and only the accounts an advert is
+ * currently buying are in it.
+ */
+export const ACTIVATION_WITHIN_DAYS = 14;
+
+/**
+ * How much of a student's own pack title an email body will carry.
+ *
+ * The title is theirs, and nothing in the app caps it at write time. It is
+ * rendered, escaped, into one line of a message — so it is bounded here rather
+ * than trusted to be short.
+ */
+export const ACTIVATION_TITLE_MAX = 80;
+
+/** The pack an activation mail names, and the day it was made. */
+export type StarterPack = { title: string; createdAt: string };
+
+/** `packs`, at the columns the starter question is asked of. */
+export type PackRow = {
+  id: number;
+  user_id: string;
+  title?: string | null;
+  created_at?: string | null;
+};
+
+/**
+ * The newest pack of each student who has never rated a card.
+ *
+ * This is the hole the funnel falls into. `/claim` — the last write an advert's
+ * visitor makes — inserts one `packs` row and nothing else: no `card_progress`,
+ * no `study_sessions`. The daily reminder is built from `card_progress` alone,
+ * so an account that has never rated a card has nothing due, on its first night
+ * and on every night after, and is filed under `skippedNoDue` for ever. The app
+ * disagrees with its own email about this: `buildReviewQueue` deals cards the
+ * student has never seen, so the dashboard shows them a review button for a
+ * queue the only outbound channel says is empty.
+ *
+ * Owned packs only. A pack somebody joined is someone else's work and its
+ * `created_at` is the day the owner made it, not the day this student arrived —
+ * neither the sentence nor the window would mean what it says.
+ *
+ * `rated` is every user id with a `card_progress` row, which is why the cron
+ * pays for a second walk of that table: the read behind the due count is
+ * filtered to rows due today, and a student who has rated everything into next
+ * week is absent from it while being the last person who should hear that their
+ * flashcards are waiting.
+ */
+export function startersByUser(
+  packs: readonly PackRow[],
+  rated: ReadonlySet<string>,
+): Map<string, StarterPack> {
+  const newest = new Map<string, StarterPack>();
+  for (const p of packs) {
+    if (!p.user_id || rated.has(p.user_id)) continue;
+    const createdAt = typeof p.created_at === "string" ? p.created_at : "";
+    // No date, no window, and the window is what keeps this a nudge rather than
+    // a mailshot at the whole backlog.
+    if (!createdAt) continue;
+    // An untitled pack still qualifies its owner; the body just doesn't name
+    // it. Dropping them would be the app refusing to help a student because of
+    // a blank field they never filled in.
+    const title = typeof p.title === "string" ? p.title.trim().slice(0, ACTIVATION_TITLE_MAX) : "";
+    const seen = newest.get(p.user_id);
+    if (seen && seen.createdAt >= createdAt) continue;
+    newest.set(p.user_id, { title, createdAt });
+  }
+  return newest;
+}
+
+/**
+ * The pack to name in tonight's activation mail, or null for no mail.
+ *
+ * Capped at one send per account, ever, by `last_reminder_sent`: null is the
+ * only value that passes, the cron writes a timestamp there on a successful
+ * send, and nothing writes it back. So this cannot become a drip even if the
+ * student never returns — which is the point, since a student who never returns
+ * is precisely who would otherwise receive it every night.
+ *
+ * It also means the nudge never competes with the daily reminder. An account
+ * that starts rating cards has `card_progress` rows, is no longer a starter,
+ * and gets the due mail instead.
+ */
+export function activationPack(input: {
+  /** From `startersByUser`. */
+  pack?: StarterPack;
+  /** `profiles.last_reminder_sent`, or null for someone we've never emailed. */
+  lastSent?: string | null;
+  windowDays?: number;
+  today?: Date;
+}): StarterPack | null {
+  const { pack, lastSent } = input;
+  if (!pack || lastSent) return null;
+  const days = input.windowDays ?? ACTIVATION_WITHIN_DAYS;
+  return studiedWithin([dayKey(pack.createdAt)], days, input.today) ? pack : null;
 }
 
 /**

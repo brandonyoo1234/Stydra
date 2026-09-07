@@ -352,12 +352,27 @@ test("the failure arm asks the same question the success arm does", () => {
   // on its own, so it needs its own answer to the same question.
   const refusal = fn.body.indexOf("if (!r.ok)");
   assert.ok(refusal > 0, "the refusal branch moved — this check no longer covers it");
-  // Searched from the branch, not from the top: `setUpsell(null)` is part of
-  // the reset every run opens with, and finding that one would prove nothing.
-  const upsell = fn.body.indexOf("setUpsell(", refusal);
-  assert.ok(upsell > refusal, "setUpsell moved out of the refusal branch");
+  // PREMISE UPDATED — same branch, same question, one statement instead of
+  // two. The refusal used to call `setUpsell(kind)` and then throw, leaving
+  // the catch to write the words; a spent quota is not a failure, so it is now
+  // written on the spot by the one writer that settles both halves at once,
+  // `setError(message, kind)`. The offer is still raised inside this branch
+  // and still has to be covered by the run check, which is what is asserted.
+  //
+  // Searched from the branch, not from the top: the reset every run opens with
+  // calls `setError(null)`, and finding that one would prove nothing. The
+  // second argument is what makes this the write that raises the offer.
+  const upsell = fn.body.search(/setError\([^;]*,\s*(?:r\.code|"free"|"plan")/);
+  assert.ok(upsell > refusal, "the offer moved out of the refusal branch");
   assert.ok(check.test(fn.body.slice(refusal, upsell)),
     "a withdrawn request's upgrade prompt is raised anyway");
+  // And the words go with it: the offer is no longer a second state some other
+  // sentence can inherit, so the same call has to carry the message.
+  assert.match(
+    fn.body.slice(upsell),
+    /^setError\(\s*apiErrorMessage\(/,
+    "the offer is raised without the sentence it belongs to",
+  );
 });
 
 test("the screen reaches for the mechanism at all", () => {

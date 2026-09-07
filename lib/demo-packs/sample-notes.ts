@@ -1,0 +1,53 @@
+import { type Locale } from "@/lib/i18n/config";
+
+/**
+ * The notes "Use sample notes" pastes into /try's box, in the visitor's own
+ * language.
+ *
+ * The button pasted four English paragraphs about photosynthesis and then ran
+ * the canned pack for the current locale, so a Hindi visitor watched English
+ * notes turn into Hindi flashcards. The demo's entire claim is that the product
+ * read the text in front of you; that screen could not survive being read.
+ * Every pack file now carries a translation of those same paragraphs next to
+ * the cards that are written out of them.
+ *
+ * English is the one locale with no entry here. Its copy is the `SAMPLE`
+ * constant in app/try/page.tsx, which tests/demo-limits.test.ts reads out of
+ * the source to check it clears the length floor, and a second copy in this
+ * directory would be a second thing to keep in step. `null` means "paste that
+ * one" — the same answer for a locale nobody has translated yet and for a chunk
+ * the network dropped, on the reasoning lib/demo-pack.ts spells out: notes in
+ * the wrong language are a far smaller failure than a button that does nothing.
+ *
+ * Nothing is imported at module scope, unlike lib/demo-pack.ts: this file is
+ * reached on first paint by the page that owns the button, and a static import
+ * of a pack would put a locale's prose in that page's bundle.
+ */
+const LOADERS: Record<Exclude<Locale, "en">, () => Promise<{ sampleNotes: string }>> = {
+  es: () => import("@/lib/demo-packs/es"),
+  fr: () => import("@/lib/demo-packs/fr"),
+  pt: () => import("@/lib/demo-packs/pt"),
+  de: () => import("@/lib/demo-packs/de"),
+  hi: () => import("@/lib/demo-packs/hi"),
+  zh: () => import("@/lib/demo-packs/zh"),
+  ja: () => import("@/lib/demo-packs/ja"),
+  ko: () => import("@/lib/demo-packs/ko"),
+  si: () => import("@/lib/demo-packs/si"),
+};
+
+/**
+ * This locale's sample notes, or `null` when English is the honest answer.
+ *
+ * The chunk it fetches is the one holding that locale's pack, which is what the
+ * reveal that follows reads its cards from — so the press costs one fetch, not
+ * two.
+ */
+export async function sampleNotes(locale: Locale): Promise<string | null> {
+  const loader = LOADERS[locale as Exclude<Locale, "en">];
+  if (!loader) return null;
+  try {
+    return (await loader()).sampleNotes;
+  } catch {
+    return null;
+  }
+}

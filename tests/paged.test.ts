@@ -564,12 +564,16 @@ test("every paged read in the app pages on a primary key", () => {
   // read that goes missing is the one printed.
   assert.deepEqual(reads.map(([where]) => where).sort(), [
     // One through the cron's own wrapper — the streak walk, where a short read
-    // costs a duller subject line — plus the wrapper's own call. The four that
+    // costs a duller subject line — plus the wrapper's own call. The five that
     // go direct are the ones whose truncation the run has to answer for rather
-    // than log: the three behind the due count, where a short pack list makes a
-    // pack look like one the student left and the email goes to nobody, and the
-    // profile prefs, where it makes an opt-out look like consent.
+    // than log: the four behind the due count and the activation branch, where a
+    // short pack list makes a pack look like one the student left and the email
+    // goes to nobody — and a short list of who has ever rated a card would make
+    // a student mid-course look like one who has never started, which is the one
+    // person the activation nudge must never go to — and the profile prefs,
+    // where a short read makes an opt-out look like consent.
     "app/api/cron/reminders/route.ts: fetchAll",
+    "app/api/cron/reminders/route.ts: fetchAllRows",
     "app/api/cron/reminders/route.ts: fetchAllRows",
     "app/api/cron/reminders/route.ts: fetchAllRows",
     "app/api/cron/reminders/route.ts: fetchAllRows",
@@ -723,6 +727,9 @@ test("no read names an unbounded list of user ids in its URL", () => {
   // filter fails here — which is the moment somebody should be made to decide
   // whether it is chunked, rather than the moment it 414s for one account.
   assert.deepEqual([...new Set(found.map(([file]) => file))].sort(), [
+    // The shell tutor is one of the five pickers below; it sorts first only
+    // because its file does.
+    "app/ai-tutor-chrome.tsx",
     "app/api/cron/reminders/route.ts",
     "app/api/leaderboard/route.ts",
     // The five pickers, each naming the ids of the packs shared with the
@@ -730,7 +737,6 @@ test("no read names an unbounded list of user ids in its URL", () => {
     // See lib/study-packs.ts and the note above `unboundedIdFilters`.
     "app/deepdive/page.tsx",
     "app/friends/page.tsx",
-    "app/loading-wrapper.tsx",
     "app/podcast/page.tsx",
     "app/profile/page.tsx",
     "app/quiz/page.tsx",

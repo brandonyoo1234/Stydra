@@ -6,6 +6,7 @@ import { useI18n } from "@/app/language-provider";
 import { managePlanUrl } from "@/lib/checkout";
 import { planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
@@ -27,9 +28,27 @@ type Props = {
    * needs nothing here. See managePlanUrl for what its absence costs.
    */
   portalUrl?: string | null;
+  /**
+   * Who is being shown the wall, when the screen already knows — every one of
+   * these renders behind an auth check, so it usually does.
+   *
+   * This wall fired `upgrade_shown` with nothing on it, and an impression with
+   * no id cannot be joined to the checkout it caused: the rate the ad budget
+   * is spent against is wall→checkout per person, and half of that join had no
+   * key. The other surfaces (the nudge, the prompt, the meter line) already
+   * pass theirs. The email rides along for the same reason it does on
+   * `complete_registration` — it is what Meta matches an account by.
+   *
+   * They reach the checkout buttons too. `CheckoutLink` resolves the session
+   * on the click when it is handed nothing, which is a round trip between the
+   * tap and the form; a screen that already holds the id spares the buyer
+   * that.
+   */
+  userId?: string | null;
+  email?: string | null;
 };
 
-export default function UpgradeWall({ feature, requiredPlan, description, currentPlan = "free", portalUrl }: Props) {
+export default function UpgradeWall({ feature, requiredPlan, description, currentPlan = "free", portalUrl, userId, email }: Props) {
   const { t } = useI18n();
 
   // This wall used to read the session itself and patch two hrefs when it came
@@ -48,7 +67,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
   //
   // First-party only. `upgrade_shown` has no Meta name, because seeing a price
   // is not an interest signal an ad account should be optimising towards.
-  useFunnelOnce("upgrade_shown", !alreadyPaying);
+  useFunnelOnce("upgrade_shown", !alreadyPaying, { userId: userId ?? undefined, email: email ?? undefined });
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-6">
@@ -71,15 +90,20 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
               </p>
             </div>
           ) : (
+            // The refund, the processor and the discount, under the two
+            // buttons that spend money — and only under them. The branch
+            // above opens a billing portal for somebody who has already paid,
+            // where a first-payment refund promise would be answering a
+            // question nobody on that screen is asking.
             <div className="space-y-3">
               {requiredPlan === "pro" && (
-                <CheckoutLink plan="pro" userId={null}
+                <CheckoutLink plan="pro" userId={userId ?? null} email={email}
                   className="block w-full rounded-full py-3 text-sm transition"
                   style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
                   {t("upgradeWall.upgradePro")}
                 </CheckoutLink>
               )}
-              <CheckoutLink plan="max" userId={null}
+              <CheckoutLink plan="max" userId={userId ?? null} email={email}
                 className="block w-full rounded-full py-3 text-sm transition"
                 style={{
                   background: requiredPlan === "max" ? S.primary : "transparent",
@@ -89,6 +113,10 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
                 }}>
                 {t("upgradeWall.upgradeMax")}
               </CheckoutLink>
+              {/* `pt-1` and not a margin: the stack's own `space-y-3` already
+                  sets a top margin on every child but the first, and would win
+                  the specificity fight with anything this passed. */}
+              <CheckoutTrust className="pt-1" />
             </div>
           )}
         </div>

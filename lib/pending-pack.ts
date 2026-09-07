@@ -13,6 +13,7 @@
  * is what stands in for that — see `readPendingPack`.
  */
 import { coerceCard, coerceTitle, type Flashcard } from "@/lib/pack-shape";
+import { scopedKey } from "@/lib/user-scope";
 
 export type PendingPack = {
   title: string;
@@ -118,6 +119,72 @@ export function savePendingPack(pack: Omit<PendingPack, "savedAt">): boolean {
  * other way.
  */
 export function readPendingPack(accountCreated: string | null | undefined): PendingPack | null {
+  const pack = readStashedPack();
+  if (!pack) return null;
+
+  if (notThisAccounts(pack, accountCreated)) return null;
+
+  return pack;
+}
+
+/**
+ * The one comparison both readers below are made of, so they cannot drift.
+ *
+ * A refusal here is the same answer to two different questions — "may this
+ * account have the pack" and "why not" — and those were about to be two
+ * copies of the same date arithmetic, one of which would be updated.
+ */
+function notThisAccounts(pack: PendingPack, accountCreated: string | null | undefined): boolean {
+  // An account this can't date is not an account it can rule in. Same
+  // direction as everything above: the cost of refusing is a visitor pasting
+  // their notes again, and the cost of allowing is handing them to someone
+  // else.
+  const created = Date.parse(accountCreated ?? "");
+  return !Number.isFinite(created) || pack.savedAt > created + CLOCK_GRACE_MS;
+}
+
+/**
+ * Why `readPendingPack` said no — `"nothing"` when this browser is holding no
+ * pack at all, `"not-yours"` when it is holding one this account may not have.
+ *
+ * The two are the same `null` to the caller above and they are not the same
+ * thing to the student. /claim used to send both to /upload under one banner
+ * saying the browser lost their pack; for the second one that is false twice
+ * over — nothing was lost, and the cards are still a key away in this very
+ * browser. An account that already existed when the pack was made is nearly
+ * always somebody signing in rather than signing up, which is the case the
+ * age rule exists for and the case that most deserves to be told the truth.
+ *
+ * A sibling reader rather than a different return type, because
+ * `readPendingPack` is what /claim and components/PendingPackBanner.tsx are
+ * written against and this question is only ever asked once, on the one screen
+ * that already knows the answer was null. It costs a second parse of a small
+ * string on a screen that is about to navigate.
+ */
+export type CarryRefusal = "nothing" | "not-yours";
+
+export function pendingPackRefusal(accountCreated: string | null | undefined): CarryRefusal {
+  const pack = readStashedPack();
+  if (!pack) return "nothing";
+  return notThisAccounts(pack, accountCreated) ? "not-yours" : "nothing";
+}
+
+/**
+ * The pack this browser is holding, if it is holding one that is still fresh —
+ * the parse and the seven-day rule, without the question of whose it is.
+ *
+ * Two readers. `readPendingPack` above is /claim, which goes on to ask that
+ * question before inserting anything. This one is /try, showing the pack back
+ * to the browser that wrote it: a stranger who made a pack and came back to an
+ * empty box would otherwise be refused by a demo that is one pack per address
+ * for life, with the pack they had sitting a key away. Nothing here attaches
+ * it to an account — the page draws the cards and the same signup panel they
+ * were made under, and the account that follows goes through the gate like
+ * every other. /try asks only after the session has answered that nobody is
+ * signed in, so a student on a shared machine is not shown a stranger's notes
+ * here either, for the reason the gate exists at all.
+ */
+export function readStashedPack(): PendingPack | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
@@ -137,13 +204,6 @@ export function readPendingPack(accountCreated: string | null | undefined): Pend
       return null;
     }
 
-    // An account this can't date is not an account it can rule in. Same
-    // direction as everything above: the cost of refusing is a visitor pasting
-    // their notes again, and the cost of allowing is handing them to someone
-    // else.
-    const created = Date.parse(accountCreated ?? "");
-    if (!Number.isFinite(created) || parsed.savedAt > created + CLOCK_GRACE_MS) return null;
-
     return { title, flashcards, savedAt: parsed.savedAt };
   } catch {
     return null;
@@ -154,4 +214,52 @@ export function clearPendingPack(): void {
   try {
     localStorage.removeItem(KEY);
   } catch {}
+}
+
+/**
+ * What this account's claim ended up saving — the other side of the stash,
+ * written once the row exists and the stash above has been thrown away.
+ *
+ * Scoped to the account, unlike the stash: by the time this is written there
+ * is a name to scope it with, and on a shared machine the next person's Back
+ * button must not find the last person's pack.
+ *
+ * It exists because /claim and /onboarding both `router.replace`, so Back from
+ * the pack a signup just produced does not land on /onboarding — it lands on
+ * /auth, which for a reader who is now signed in sends them on to
+ * `/upload?carry=lost`. That banner says the browser lost their pack. It was
+ * shown to the one person in the funnel whose pack demonstrably survived, one
+ * tap from the thing they had just been given, at the first moment they went
+ * looking for it. This is what /claim checks before it says anything of the
+ * kind.
+ *
+ * Kept rather than expired. A pack deleted later turns this into a link to a
+ * pack that isn't there, which is a worse page than /upload but a better
+ * answer than a sentence that is false; and the alternative — an expiry — puts
+ * the lie back a week later for the same reader.
+ */
+const CLAIMED_KEY = "stydra-claimed-pack";
+
+export function rememberClaimedPack(userId: string | null | undefined, packId: number): void {
+  const key = scopedKey(CLAIMED_KEY, userId);
+  if (!key || !Number.isSafeInteger(packId) || packId <= 0) return;
+  try {
+    localStorage.setItem(key, String(packId));
+  } catch {
+    // A browser that won't keep this is a browser where Back lands where it
+    // always did. The mark is a repair, not a promise.
+  }
+}
+
+export function readClaimedPack(userId: string | null | undefined): number | null {
+  const key = scopedKey(CLAIMED_KEY, userId);
+  if (!key) return null;
+  try {
+    // Parsed rather than pasted into a path: whatever is in storage becomes a
+    // URL, and `/pack/NaN` is a 404 dressed as a rescue.
+    const id = Number(localStorage.getItem(key));
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
 }

@@ -309,17 +309,20 @@ test("the reduced-motion question has one spelling", () => {
 });
 
 test("everything that moves on its own without Framer asks it", () => {
-  // Two things in the app animate outside `MotionConfig`'s reach: the confetti
-  // burst paints a canvas from a rAF loop, and the hero reel drives React state
-  // off timers. Those are the two, and both have to be here. A third one
-  // arriving is meant to fail this — it is the review, not a nuisance.
+  // Three things in the app animate outside `MotionConfig`'s reach: the
+  // confetti burst paints a canvas from a rAF loop, the hero reel drives React
+  // state off timers, and /try's sample reveal paces the canned pack's title
+  // and cards off timers the way a real stream arrives — every pause collapsing
+  // to nothing under reduced motion. Those are the three, and all three have
+  // to be here. A fourth one arriving is meant to fail this — it is the review,
+  // not a nuisance.
   const declaredIn = "lib/reduced-motion.ts";
   const asking = sources()
     .filter(([rel]) => rel !== declaredIn)
     .filter(([, code]) => /prefersReducedMotion\s*\(\s*\)/.test(withoutComments(code)))
     .map(([rel]) => rel)
     .sort();
-  assert.deepEqual(asking, ["components/Confetti.tsx", "lib/preview-reel.ts"]);
+  assert.deepEqual(asking, ["app/try/page.tsx", "components/Confetti.tsx", "lib/preview-reel.ts"]);
 });
 
 test("the CSS keyframes stop for the same setting, in the same words", () => {

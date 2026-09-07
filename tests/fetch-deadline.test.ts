@@ -654,7 +654,7 @@ test("every request in the app is on a budget somebody chose", async () => {
   const expected: [string, string, string][] = [
     // A model is on the other end of these: they take as long as they take.
     ["app/deepdive/page.tsx", '"/api/deepdive"', AI],
-    ["app/loading-wrapper.tsx", '"/api/chat"', AI],
+    ["app/ai-tutor-chrome.tsx", '"/api/chat"', AI],
     ["app/notes/page.tsx", '"/api/generate"', AI],
     ["app/pack/[id]/page.tsx", '"/api/grade"', AI],
     ["app/pack/[id]/page.tsx", '"/api/study-plan"', AI],
@@ -662,6 +662,7 @@ test("every request in the app is on a budget somebody chose", async () => {
     ["app/quiz/[id]/page.tsx", '"/api/quiz"', AI],
     ["app/quiz/[id]/page.tsx", '"/api/quiz-explain"', AI],
     ["app/try/page.tsx", '"/api/try"', AI],
+    ["app/try/page.tsx", '"/api/try/photo"', AI],
     ["app/upload/page.tsx", '"/api/extract-youtube"', AI],
     ["app/upload/page.tsx", '"/api/generate"', AI],
     ["app/voice-tutor/page.tsx", '"/api/chat"', AI],

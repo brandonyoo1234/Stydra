@@ -22,6 +22,15 @@
  */
 import { type Locale } from "@/lib/i18n/config";
 import type { StudyPack } from "@/lib/pack-shape";
+// English is the exception, and deliberately eager: it is what every other
+// path below falls back to, so fetching it would leave a dropped chunk with
+// nothing to answer with on the last screen of signup — the one place a new
+// account's library is filled. tests/demo-pack.test.ts pins the line for that
+// reason. The price is that this module carries the whole English pack, near
+// 7 KB of prose, into the bundle of anything that imports it at module scope.
+// So a page that needs the pack only on a tap should reach it the way
+// app/pack/[id] already does — `await import("@/lib/demo-pack")` inside the
+// handler — rather than paying for it on first paint.
 import en from "@/lib/demo-packs/en";
 
 /**

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { CopyEmailDelegate } from "@/components/CopyEmail";
+import { PrivacyChoices } from "@/components/PrivacyChoices";
 import { S } from "@/lib/theme-tokens";
 import { shareMeta } from "@/lib/public-pages";
 
@@ -44,9 +45,10 @@ export default function PrivacyPage() {
             .privacy-content li { margin-bottom: 0.25rem; }
             .privacy-content a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
             .privacy-content a:hover { color: var(--text); }
-            /* The six "email us at ..." buttons. Styled here rather than inline
-               on each one: they were six copies of the same style attribute, so
-               a colour fix meant six edits and five chances to miss one. */
+            /* The "email us at ..." buttons — there are seven of them now.
+               Styled here rather than inline on each one: they were seven copies
+               of the same style attribute, so a colour fix meant seven edits and
+               six chances to miss one. */
             .privacy-content .copy-email {
               background: none; border: none; padding: 0; cursor: pointer; font: inherit;
               color: var(--accent); text-decoration: underline; text-underline-offset: 2px;
@@ -96,10 +98,42 @@ export default function PrivacyPage() {
             /* Hide "created using Termly" line */
             .privacy-content > br + div { display: none; }
           `}</style>
-          <div
-            className="privacy-content"
-            dangerouslySetInnerHTML={{ __html: PRIVACY_HTML }}
-          />
+          <div className="privacy-content">
+            <div dangerouslySetInnerHTML={{ __html: PRIVACY_HTML_HEAD }} />
+            {/* Section 13, in JSX because it is the section that has to work.
+                See the note on PRIVACY_HTML_TAIL for why the document is cut
+                here rather than the control being parked at the end. */}
+            <div data-custom-class="body">
+              <div id="choices">
+                <strong><span data-custom-class="heading_1"><h2>13. YOUR PRIVACY CHOICES</h2></span></strong>
+                <p data-custom-class="body_text"><em><strong>In Short:</strong> Measurement sits in one of three states, and this is where you can see which one you are in and change it.</em></p>
+                <p data-custom-class="body_text">
+                  <strong>In the EEA and the UK, we ask first.</strong> A strip appears the first time you
+                  arrive and asks whether measurement is allowed. Until you accept, the Meta pixel is not
+                  loaded, nothing is sent to Meta, and our own event log records nothing either — the log is
+                  analytics too, and an exception carved out for our own database would not be a rule.
+                </p>
+                <p data-custom-class="body_text">
+                  <strong>Everywhere else, you can opt out.</strong> Outside those countries we begin with
+                  measurement on and the switch below turns it off. From the moment you press it, no further
+                  report goes to Meta and no further row is written to our log from this browser.
+                </p>
+                <p data-custom-class="body_text">
+                  <strong>Global Privacy Control is honoured.</strong> If your browser sends a GPC signal we
+                  treat measurement as off before you have said anything at all. Pressing Allow below
+                  overrides it, because a choice you made on this site is a more specific answer than a
+                  browser-wide default.
+                </p>
+                <p data-custom-class="body_text">
+                  Your answer is stored on this device rather than against an account, since most of the
+                  people who need it do not have one. That means it is set per browser, and clearing this
+                  site&rsquo;s data resets it to the default for your region.
+                </p>
+                <PrivacyChoices />
+              </div>
+            </div>
+            <div dangerouslySetInnerHTML={{ __html: PRIVACY_HTML_TAIL }} />
+          </div>
           <CopyEmailDelegate />
         </div>
       </main>
@@ -127,7 +161,7 @@ export default function PrivacyPage() {
  * components/CopyEmail makes the same call for the same reason, for the
  * copy-address feedback on this page.
  */
-const PRIVACY_HTML = `
+const PRIVACY_HTML_HEAD = `
 <div data-custom-class="body">
 <div><strong><span style="font-size: 26px;"><span data-custom-class="title"><h1>PRIVACY POLICY</h1></span></span></strong></div>
 <div><span style="color: rgb(127, 127, 127);"><strong><span style="font-size: 15px;"><span data-custom-class="subtitle">Last updated August 25, 2026</span></span></strong></span></div>
@@ -150,11 +184,13 @@ const PRIVACY_HTML = `
 <div><a data-custom-class="link" href="#infominors">9. DO WE COLLECT INFORMATION FROM MINORS?</a></div>
 <div><a data-custom-class="link" href="#privacyrights">10. WHAT ARE YOUR PRIVACY RIGHTS?</a></div>
 <div><a data-custom-class="link" href="#DNT">11. CONTROLS FOR DO-NOT-TRACK FEATURES</a></div>
-<div><a data-custom-class="link" href="#uslaws">12. DO UNITED STATES RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?</a></div>
-<div><a data-custom-class="link" href="#otherlaws">13. DO OTHER REGIONS HAVE SPECIFIC PRIVACY RIGHTS?</a></div>
-<div><a data-custom-class="link" href="#policyupdates">14. DO WE MAKE UPDATES TO THIS NOTICE?</a></div>
-<div><a data-custom-class="link" href="#contact">15. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a></div>
-<div><a data-custom-class="link" href="#request">16. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</a></div>
+<div><a data-custom-class="link" href="#cookies">12. COOKIES AND SIMILAR TECHNOLOGIES</a></div>
+<div><a data-custom-class="link" href="#choices">13. YOUR PRIVACY CHOICES</a></div>
+<div><a data-custom-class="link" href="#uslaws">14. DO UNITED STATES RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?</a></div>
+<div><a data-custom-class="link" href="#otherlaws">15. DO OTHER REGIONS HAVE SPECIFIC PRIVACY RIGHTS?</a></div>
+<div><a data-custom-class="link" href="#policyupdates">16. DO WE MAKE UPDATES TO THIS NOTICE?</a></div>
+<div><a data-custom-class="link" href="#contact">17. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a></div>
+<div><a data-custom-class="link" href="#request">18. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</a></div>
 
 <div id="infocollect"><strong><span data-custom-class="heading_1"><h2>1. WHAT INFORMATION DO WE COLLECT?</h2></span></strong>
 <span data-custom-class="heading_2"><strong><h3>Personal information you disclose to us</h3></strong></span>
@@ -209,8 +245,8 @@ const PRIVACY_HTML = `
 <li data-custom-class="body_text"><strong>Other Users.</strong> When you share personal information or otherwise interact with public areas of the Services, such personal information may be viewed by all users.</li>
 <li data-custom-class="body_text"><strong>Advertising and Measurement Partners.</strong> When we advertise Stydra, we share limited measurement data with <strong>Meta Platforms</strong> (Facebook and Instagram) so that we can tell which adverts brought people here.</li>
 </ul>
-<p data-custom-class="body_text"><strong>What the advertising measurement covers.</strong> On our public pages — the homepage, our marketing pages, the free demo, sign-up, and the page where a demo pack is claimed — a Meta measurement tool (the "Meta pixel") may load in your browser, and our servers may send Meta a matching report of the same moment. What is reported is that a page was viewed, that a demo pack was produced, that an account was created, or that someone continued to our checkout. Those reports carry the address of the public page, your IP address and browser user agent, Meta cookies (_fbp and _fbc) if your browser holds them, and — when you are signed in — a one-way SHA-256 hash of your email address together with your account identifier. A hash is not reversible into your address, and it is sent so that Meta can match an advert to a result without us handing over the address itself. When you buy a plan, the report of that purchase also carries a SHA-256 hash of the name you gave at checkout and the browser user agent from the page you started the checkout on, and it may carry the Meta click identifier from the advert you first arrived through, which we keep on your account from sign-up. Our servers also re-issue the two Meta cookies with a longer expiry when your browser sends them to us, so that a purchase made days after an advert can still be matched to it.</p>
-<p data-custom-class="body_text">These reports never contain your notes, your uploads, your study packs, your flashcards, your quiz answers, or anything you say to the tutor, and they are never sent from a page whose address identifies one of your packs: those pages are excluded from this reporting by design, and we redact any identifier out of an address before it is stored or shared. Meta processes what it receives as an independent controller under its own terms; you can read those, and change what Meta does with it, in your Meta account settings. Where we advertise is limited, and where advertising is switched off no such tool loads and nothing is sent.</p>
+<p data-custom-class="body_text"><strong>What the advertising measurement covers.</strong> A Meta measurement tool (the "Meta pixel") loads in your browser on every page of the site, so that it is already there if you move onto a page we do measure; it is silent everywhere else. It reports that a page was viewed only from a fixed list of pages — the homepage, our marketing and comparison pages, the free demo, sign-up, the page where a demo pack is claimed, and the first-run setup that follows sign-up — and our servers may send Meta a matching report of the same moment. What is reported is that a page was viewed, that a demo pack was produced, that an account was created, or that someone continued to our checkout. Those reports carry the address of the page you were on, your IP address and browser user agent, Meta cookies (_fbp and _fbc) if your browser holds them, a one-way SHA-256 hash of the random identifier in the stydra_anon cookie described under <a data-custom-class="link" href="#cookies">COOKIES AND SIMILAR TECHNOLOGIES</a>, and — when you are signed in — a one-way SHA-256 hash of your email address together with your account identifier. The hashed stydra_anon identifier is what lets Meta recognise the anonymous demo, the sign-up and the purchase that come out of one browser as one person rather than three. A hash is not reversible into your address, and it is sent so that Meta can match an advert to a result without us handing over the address itself. When you buy a plan, the report of that purchase also carries a SHA-256 hash of the name you gave at checkout and the browser user agent from the page you started the checkout on, and it may carry the Meta click identifier from the advert you first arrived through, which we keep on your account from sign-up. Our servers also re-issue the two Meta cookies with a longer expiry when your browser sends them to us; where the pixel never ran, they write a _fbp of their own, and rebuild _fbc from the click identifier in the advert link you arrived on. That is so a purchase made days after an advert can still be matched to it.</p>
+<p data-custom-class="body_text">These reports never contain your notes, your uploads, your study packs, your flashcards, your quiz answers, or anything you say to the tutor, and they are never sent from a page whose address identifies one of your packs: those pages are excluded from this reporting by design, and we redact any identifier out of an address before it is stored or shared. Meta processes what it receives as an independent controller under its own terms; you can read those, and change what Meta does with it, in your Meta account settings. Where we advertise is limited, and where advertising is switched off no such tool loads and nothing is sent. None of it runs at all for a visitor in the EEA or the UK who has not said yes, and anyone can switch it off at any time — see <a data-custom-class="link" href="#choices">YOUR PRIVACY CHOICES</a> and <a data-custom-class="link" href="#cookies">COOKIES AND SIMILAR TECHNOLOGIES</a>.</p>
 </div>
 
 <div id="ai"><strong><span data-custom-class="heading_1"><h2>5. DO WE OFFER ARTIFICIAL INTELLIGENCE-BASED PRODUCTS?</h2></span></strong>
@@ -234,7 +270,8 @@ const PRIVACY_HTML = `
 
 <div id="inforetain"><strong><span data-custom-class="heading_1"><h2>7. HOW LONG DO WE KEEP YOUR INFORMATION?</h2></span></strong>
 <p data-custom-class="body_text"><em><strong>In Short:</strong> We keep your information for as long as necessary to fulfill the purposes outlined in this Privacy Notice unless otherwise required by law.</em></p>
-<p data-custom-class="body_text">We will only keep your personal information for as long as it is necessary for the purposes set out in this Privacy Notice. No purpose in this notice will require us keeping your personal information for longer than the period of time in which users have an account with us.</p>
+<p data-custom-class="body_text">We will only keep your personal information for as long as it is necessary for the purposes set out in this Privacy Notice. As a rule that period is the time in which you have an account with us: close the account and the packs, study progress, exam dates, deep dives, settings and profile that name you are deleted with it.</p>
+<p data-custom-class="body_text">Two things are deliberately kept beyond the life of an account, and neither of them names you. The first is the record that a browser has already used its one free demo. It is kept indefinitely, because the point of it is that the free demo cannot be reset by closing an account and opening another; it holds a one-way salted hash of an IP address, the time it was written, and — where that demo was later claimed by an account — that account&rsquo;s identifier, which identifies nobody once the account is gone. The second is the measurement rows described in <a data-custom-class="link" href="#whoshare">Section 4</a> that were written before anyone signed in: they record that a page was viewed or that a demo pack was produced, and they name a random visitor identifier rather than a person. We do not delete those on a fixed schedule today. The measurement rows written after you sign in do name your account, and those are deleted with it.</p>
 <p data-custom-class="body_text">When we have no ongoing legitimate business need to process your personal information, we will either delete or anonymize such information, or securely store it and isolate it from any further processing until deletion is possible.</p>
 </div>
 
@@ -244,8 +281,8 @@ const PRIVACY_HTML = `
 </div>
 
 <div id="infominors"><strong><span data-custom-class="heading_1"><h2>9. DO WE COLLECT INFORMATION FROM MINORS?</h2></span></strong>
-<p data-custom-class="body_text"><em><strong>In Short:</strong> We do not knowingly collect data from or market to children under 18 years of age.</em></p>
-<p data-custom-class="body_text">We do not knowingly collect, solicit data from, or market to children under 18 years of age, nor do we knowingly sell such personal information. By using the Services, you represent that you are at least 18 or that you are the parent or guardian of such a minor and consent to such minor dependent's use of the Services. If we learn that personal information from users less than 18 years of age has been collected, we will deactivate the account and take reasonable measures to promptly delete such data. If you become aware of any data we may have collected from children under age 18, please contact us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</p>
+<p data-custom-class="body_text"><em><strong>In Short:</strong> We do not knowingly collect data from or market to children under 14 years of age.</em></p>
+<p data-custom-class="body_text">We do not knowingly collect personal information from children under 14. Users aged 14-17 must have a parent or guardian's permission, as stated in our <a data-custom-class="link" href="/terms">Terms of Service</a>. If you believe a child under 14 has given us personal information, contact us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button> and we will delete it.</p>
 </div>
 
 <div id="privacyrights"><strong><span data-custom-class="heading_1"><h2>10. WHAT ARE YOUR PRIVACY RIGHTS?</h2></span></strong>
@@ -259,16 +296,46 @@ const PRIVACY_HTML = `
 <p data-custom-class="body_text">However, please note that this will not affect the lawfulness of the processing before its withdrawal.</p>
 <h3 data-custom-class="heading_2">Account Information</h3>
 <p data-custom-class="body_text">If you would at any time like to review or change the information in your account or terminate your account, you can log in to your account settings and update your user account.</p>
+<p data-custom-class="body_text"><strong>Closing your account does not cancel a paid subscription.</strong> Cancel the subscription first — <strong>Manage billing</strong> in your account settings opens Lemon Squeezy&rsquo;s cancellation page for it — or email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button> and we will cancel it for you. Closing the account removes the stored link to that page, and a subscription still running afterwards keeps billing until it is cancelled.</p>
 <p data-custom-class="body_text">Upon your request to terminate your account, we will deactivate or delete your account and information from our active databases. However, we may retain some information in our files to prevent fraud, troubleshoot problems, assist with any investigations, enforce our legal terms and/or comply with applicable legal requirements.</p>
 <p data-custom-class="body_text">If you have questions or comments about your privacy rights, you may email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</p>
 </div>
 
 <div id="DNT"><strong><span data-custom-class="heading_1"><h2>11. CONTROLS FOR DO-NOT-TRACK FEATURES</h2></span></strong>
-<p data-custom-class="body_text">Most web browsers and some mobile operating systems and mobile applications include a Do-Not-Track ("DNT") feature or setting you can activate to signal your privacy preference not to have data about your online browsing activities monitored and collected. At this stage, no uniform technology standard for recognizing and implementing DNT signals has been finalized. As such, we do not currently respond to DNT browser signals or any other mechanism that automatically communicates your choice not to be tracked online. If a standard for online tracking is adopted that we must follow in the future, we will inform you about that practice in a revised version of this Privacy Notice.</p>
-<p data-custom-class="body_text">California law requires us to let you know how we respond to web browser DNT signals. Because there currently is not an industry or legal standard for recognizing or honoring DNT signals, we do not respond to them at this time.</p>
+<p data-custom-class="body_text">We honour Global Privacy Control (GPC) signals: when your browser sends one, we do not load the Meta pixel or send events to Meta. The single exception is a choice you made here yourself — if you have pressed Allow under <a data-custom-class="link" href="#choices">YOUR PRIVACY CHOICES</a>, that answer is more specific than a browser-wide default and it stands until you change it back.</p>
+<p data-custom-class="body_text">The older Do-Not-Track ("DNT") header is a different signal, and no uniform standard for it was ever finalised. California law requires us to tell you how we treat it: we do not act on DNT itself. GPC is the signal we honour, and the switch in the next section does the same job in a browser that sends neither.</p>
 </div>
 
-<div id="uslaws"><strong><span data-custom-class="heading_1"><h2>12. DO UNITED STATES RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?</h2></span></strong>
+<div id="cookies"><strong><span data-custom-class="heading_1"><h2>12. COOKIES AND SIMILAR TECHNOLOGIES</h2></span></strong>
+<p data-custom-class="body_text"><em><strong>In Short:</strong> A handful, and each one has a job you can point at. None of the advertising ones exist unless measurement is allowed.</em></p>
+<ul>
+<li data-custom-class="body_text"><strong>_fbp</strong> and <strong>_fbc</strong> — Meta's own cookies. <strong>_fbp</strong> is normally written in your browser by the Meta pixel, and where the pixel could not run our servers write one instead; <strong>_fbc</strong> is written by the pixel from the click identifier in an advert link, and our servers rebuild it from that same identifier when the cookie is missing. Both are re-issued by our servers with a longer expiry, as described in Section 4. They are what lets Meta match a purchase back to the advert that was clicked. They are only ever set where measurement is allowed: never for a visitor in the EEA or the UK who has not said yes, and never for anyone who has opted out or whose browser sends GPC.</li>
+<li data-custom-class="body_text"><strong>stydra_try</strong> — set when you run the free demo. It holds a random identifier, signed so that it cannot be edited into somebody else's, and it is the whole of how we give one demo pack per browser without asking you to sign up first. Your browser will not let any page script read it. It is not advertising, and it is set whatever you have answered about measurement.</li>
+<li data-custom-class="body_text"><strong>stydra_anon</strong> — a random identifier that lets us count one visit as one visit rather than a string of unrelated page views. A one-way SHA-256 hash of it is also sent to Meta with the reports described in Section 4, which is how a demo run before you had an account and a sign-up or purchase from the same browser later are recognised as one person. It is written only where measurement is allowed, and it is deliberately a different identifier from the one above, so that the demo cap and the analytics cannot be joined up.</li>
+<li data-custom-class="body_text"><strong>stydra_region</strong> — written at our edge from the country your IP address resolves to, and holding nothing but a marker meaning "consent has to be asked here". It is what makes the consent question appear in the EEA and the UK.</li>
+<li data-custom-class="body_text"><strong>stydra_consent</strong> — your answer to that question, so that we do not ask twice and so that every page can check it before measuring anything. A copy is kept in your browser's local storage as well, because Safari expires a cookie written this way after seven days.</li>
+</ul>
+<p data-custom-class="body_text">Two more things live in your browser's local storage rather than in a cookie. <strong>stydra-theme</strong> remembers whether you chose the light or the dark theme and is never sent anywhere. Your Supabase session token is what keeps you signed in between visits, and it goes back to our servers only to prove that a request is yours. Clearing this site's data in your browser removes all of the above, and signs you out.</p>
+</div>
+</div>
+`;
+
+/**
+ * The tail of the same document, so that section 13 can be a React component.
+ *
+ * The one section a reader is sent here to act on is the one that has to do
+ * something, and a string handed to `dangerouslySetInnerHTML` cannot hold a
+ * button that knows what the current answer is. So the policy is cut in two
+ * around it and `<PrivacyChoices />` is rendered between the halves, inside
+ * the same `.privacy-content` wrapper so that every rule in the <style> block
+ * above still reaches it. Each half re-opens `data-custom-class="body"` so
+ * that both are complete fragments — an unclosed element split across two
+ * `innerHTML` writes is closed by the parser in the first half and dropped in
+ * the second, which is a layout bug that only shows up in a browser.
+ */
+const PRIVACY_HTML_TAIL = `
+<div data-custom-class="body">
+<div id="uslaws"><strong><span data-custom-class="heading_1"><h2>14. DO UNITED STATES RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?</h2></span></strong>
 <p data-custom-class="body_text"><em><strong>In Short:</strong> If you are a resident of California, Colorado, Connecticut, Delaware, Florida, Indiana, Iowa, Kentucky, Maryland, Minnesota, Montana, Nebraska, New Hampshire, New Jersey, Oregon, Rhode Island, Tennessee, Texas, Utah, or Virginia, you may have the right to request access to and receive details about the personal information we maintain about you and how we have processed it, correct inaccuracies, get a copy of, or delete your personal information.</em></p>
 <h3 data-custom-class="heading_2">Categories of Personal Information We Collect</h3>
 <div class="table-scroll" tabindex="0">
@@ -276,18 +343,18 @@ const PRIVACY_HTML = `
   <caption class="sr-only">Categories of personal information we collect</caption>
   <thead><tr><th scope="col">Category</th><th scope="col">Examples</th><th scope="col">Collected</th></tr></thead>
   <tbody>
-    <tr><td>A. Identifiers</td><td>Contact details, such as real name, alias, email address, and account name</td><td>YES</td></tr>
-    <tr><td>B. Personal information (CA Customer Records statute)</td><td>Name, contact information, financial information</td><td>NO</td></tr>
-    <tr><td>C. Protected classification characteristics</td><td>Gender, age, race and ethnicity, national origin</td><td>NO</td></tr>
-    <tr><td>D. Commercial information</td><td>Transaction information, purchase history</td><td>NO</td></tr>
-    <tr><td>E. Biometric information</td><td>Fingerprints and voiceprints</td><td>NO</td></tr>
-    <tr><td>F. Internet or other similar network activity</td><td>Browsing history, interactions with our website</td><td>NO</td></tr>
-    <tr><td>G. Geolocation data</td><td>Device location</td><td>NO</td></tr>
-    <tr><td>H. Audio, electronic, sensory, or similar information</td><td>Audio recordings created in connection with our Services (lecture recording feature)</td><td>YES</td></tr>
+    <tr><td>A. Identifiers</td><td>Your email address, the username and avatar you choose, your account identifier, your IP address, and the name you give at checkout</td><td>YES</td></tr>
+    <tr><td>B. Personal information (CA Customer Records statute)</td><td>The same email address and username. We never see your card number: Lemon Squeezy takes the payment and we are told only which plan you are on</td><td>YES</td></tr>
+    <tr><td>C. Protected classification characteristics</td><td>Gender, age, race and ethnicity, national origin. We ask for none of these and store no date of birth</td><td>NO</td></tr>
+    <tr><td>D. Commercial information</td><td>Your subscription plan and purchase events — which plan you are on, when it changed, and the purchase reports described in Section 4</td><td>YES</td></tr>
+    <tr><td>E. Biometric information</td><td>Fingerprints and voiceprints. The voice tutor turns speech into text in your browser and no voiceprint is made or kept</td><td>NO</td></tr>
+    <tr><td>F. Internet or other similar network activity</td><td>Page views, the funnel steps we log ourselves, and ad-measurement data on the pages listed in Section 4</td><td>YES</td></tr>
+    <tr><td>G. Geolocation data</td><td>Only the country your IP address resolves to, read at the edge so we know whether we must ask your consent before any measurement runs. Never a precise location</td><td>YES</td></tr>
+    <tr><td>H. Audio, electronic, sensory, or similar information</td><td>Speech you dictate to the voice tutor. Your browser converts it to text and we receive the text, not a recording</td><td>YES</td></tr>
     <tr><td>I. Professional or employment-related information</td><td>Business contact details, job title</td><td>NO</td></tr>
-    <tr><td>J. Education Information</td><td>Student records and directory information</td><td>NO</td></tr>
+    <tr><td>J. Education Information</td><td>Student records and directory information held by a school or university. Your own notes and study packs are your content, covered by Sections 1 and 2, not school records</td><td>NO</td></tr>
     <tr><td>K. Inferences drawn from collected personal information</td><td>Profile or summary about preferences and characteristics</td><td>NO</td></tr>
-    <tr><td>L. Sensitive personal Information</td><td></td><td>NO</td></tr>
+    <tr><td>L. Sensitive personal Information</td><td>Precise geolocation, government identifiers, racial or ethnic origin, health data, or the contents of messages you send to other people</td><td>NO</td></tr>
   </tbody>
 </table>
 </div>
@@ -313,7 +380,7 @@ const PRIVACY_HTML = `
 <p data-custom-class="body_text">California Civil Code Section 1798.83, also known as the "Shine The Light" law, permits our users who are California residents to request and obtain from us, once a year and free of charge, information about categories of personal information (if any) we disclosed to third parties for direct marketing purposes. If you are a California resident and would like to make such a request, please submit your request in writing to us using the contact details provided in section <a data-custom-class="link" href="#contact">HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a></p>
 </div>
 
-<div id="otherlaws"><strong><span data-custom-class="heading_1"><h2>13. DO OTHER REGIONS HAVE SPECIFIC PRIVACY RIGHTS?</h2></span></strong>
+<div id="otherlaws"><strong><span data-custom-class="heading_1"><h2>15. DO OTHER REGIONS HAVE SPECIFIC PRIVACY RIGHTS?</h2></span></strong>
 <p data-custom-class="body_text"><em><strong>In Short:</strong> You may have additional rights based on the country you reside in.</em></p>
 <h3 data-custom-class="heading_2">Australia</h3>
 <p data-custom-class="body_text">We collect and process your personal information under the obligations and conditions set by Australia's Privacy Act 1988 (Privacy Act).</p>
@@ -321,16 +388,17 @@ const PRIVACY_HTML = `
 <p data-custom-class="body_text">If you believe we are unlawfully processing your personal information, you have the right to submit a complaint about a breach of the Australian Privacy Principles to the <a data-custom-class="link" href="https://www.oaic.gov.au/privacy/privacy-complaints/lodge-a-privacy-complaint-with-us" rel="noopener noreferrer" target="_blank">Office of the Australian Information Commissioner<span class="sr-only"> (opens in a new tab)</span></a>.</p>
 </div>
 
-<div id="policyupdates"><strong><span data-custom-class="heading_1"><h2>14. DO WE MAKE UPDATES TO THIS NOTICE?</h2></span></strong>
+<div id="policyupdates"><strong><span data-custom-class="heading_1"><h2>16. DO WE MAKE UPDATES TO THIS NOTICE?</h2></span></strong>
 <p data-custom-class="body_text"><em><strong>In Short:</strong> Yes, we will update this notice as necessary to stay compliant with relevant laws.</em></p>
 <p data-custom-class="body_text">We may update this Privacy Notice from time to time. The updated version will be indicated by an updated "Revised" date at the top of this Privacy Notice. If we make material changes to this Privacy Notice, we may notify you either by prominently posting a notice of such changes or by directly sending you a notification. We encourage you to review this Privacy Notice frequently to be informed of how we are protecting your information.</p>
 </div>
 
-<div id="contact"><strong><span data-custom-class="heading_1"><h2>15. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</h2></span></strong>
+<div id="contact"><strong><span data-custom-class="heading_1"><h2>17. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</h2></span></strong>
+<p data-custom-class="body_text">The controller of the personal information described in this notice is the individual who operates Stydra, based in Seoul, Republic of Korea. Stydra is a service run by one person rather than a company, and there is no data protection officer or representative to name.</p>
 <p data-custom-class="body_text">If you have questions or comments about this notice, you may email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</p>
 </div>
 
-<div id="request"><strong><span data-custom-class="heading_1"><h2>16. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</h2></span></strong>
+<div id="request"><strong><span data-custom-class="heading_1"><h2>18. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</h2></span></strong>
 <p data-custom-class="body_text">Based on the applicable laws of your country or state of residence in the US, you may have the right to request access to the personal information we collect from you, details about how we have processed it, correct inaccuracies, or delete your personal information. You may also have the right to withdraw your consent to our processing of your personal information. To request to review, update, or delete your personal information, please visit: <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/settings">https://stydra.xyz/settings<span class="sr-only"> (opens in a new tab)</span></a>.</p>
 </div>
 </div>

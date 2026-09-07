@@ -140,11 +140,31 @@ test("and it is a link, and it does disclose", () => {
   // out: nothing else in the tree carries the attribute, so every other test
   // here would still pass over a tree where no link says anything.
   const code = withoutComments(src(DISCLOSING));
-  const at = code.indexOf("<a ");
+
+  // Premise change, 2026-09-04: this used to take the FIRST anchor in the file
+  // and assert it opened a tab. The file now renders two, because the boss loop
+  // found that `target="_blank"` inside Meta's in-app browser opens a second
+  // webview with no way back, is ignored, or drops the visitor into the system
+  // browser with no session — and the link this component carries is the
+  // cancel route a buyer is promised on /upgrade. So there is a same-tab branch
+  // for that browser, and it is deliberately first, where an early return
+  // belongs. "The first anchor" was never the thing being asserted; "the anchor
+  // that discloses" was. This finds that one by the disclosure it renders.
+  const disclosed = code.indexOf("sr-only");
+  assert.notEqual(disclosed, -1, `${DISCLOSING} no longer renders the disclosure`);
+  const at = code.lastIndexOf("<a ", disclosed);
   assert.notEqual(at, -1, `${DISCLOSING} no longer renders an anchor`);
 
   const open = tag(code, at);
   assert.match(open, /target=["']_blank["']/, "the exempt element is not the one opening a tab");
+
+  // And the branch that opens no tab must carry no attribute claiming it does,
+  // and no disclosure of a tab that never opens. Added with the branch: without
+  // it, a later edit could give the in-app path `target="_blank"` back and
+  // every assertion in this file would still pass.
+  const sameTab = tag(code, code.indexOf("<a "));
+  assert.notEqual(at, code.indexOf("<a "), `${DISCLOSING} lost its same-tab branch`);
+  assert.doesNotMatch(sameTab, /target=/, "the in-app branch claims a new tab");
   // A new tab handed a live `window.opener` can navigate the tab it came from.
   assert.match(open, /rel=["'][^"']*noopener[^"']*["']/, "the opened page keeps a handle on this one");
   assert.match(open, /rel=["'][^"']*noreferrer[^"']*["']/);

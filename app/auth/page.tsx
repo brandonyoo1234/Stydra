@@ -17,7 +17,10 @@ import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { MIN_PASSWORD } from "@/lib/password";
 import { authCheckResult, showsAuthForm, type AuthScreenState } from "@/lib/auth-screen";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
+import { useFunnelOnce } from "@/lib/use-funnel";
+import { track } from "@/lib/pixel-boot";
 import { BrowserHint } from "@/components/BrowserHint";
+import { readStashedPack } from "@/lib/pending-pack";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -35,8 +38,61 @@ import { BrowserHint } from "@/components/BrowserHint";
  */
 const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
 
+/**
+ * Whether this browser holds a session at all — read from storage, never from
+ * the network.
+ *
+ * The whole form waited on `getUser()`, one round trip to the auth server, and
+ * said "Loading…" until it came back. That gate is for a reader who *has* a
+ * token (the effect below says why), but every visitor an advert delivers is a
+ * stranger with none, and they were paying the round trip too: on mobile data,
+ * inside Instagram's browser, at the moment they had decided to sign up — with
+ * the first flaky request showing a retry card to someone the server could
+ * only ever have called signed out.
+ *
+ * `getSession` reads local storage. It cannot settle the question the server
+ * settles — a token it finds may be revoked — so it is never allowed to say
+ * yes here, and a token still costs the round trip. It is allowed to say no:
+ * a browser with no token is one `getUser` would refuse without asking anybody,
+ * so the form is the right screen a network hop sooner. Storage that cannot be
+ * read is not a no. It keeps the gate, which is the slow way to be right.
+ */
+async function holdsLocalSession(): Promise<boolean> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session !== null;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * How many cards the demo builds, used here only when storage won't say.
+ *
+ * A second copy of a number, and named as one on purpose. The first is
+ * `DEMO_CARDS` in app/try/page.tsx, which is module-private in a page file
+ * and so cannot be imported; lib/demo-limits.ts is where it belongs, beside
+ * TRY_MAX_CHARS, and moving it there is a change to two files this one
+ * doesn't own. Until then the value below is a fallback for a storage read
+ * that returned nothing — the sentence it fills is about a pack we could not
+ * count, so being one behind app/try would misstate a number nobody could
+ * have checked anyway.
+ */
+const DEMO_CARDS = 6;
+
 function AuthForm() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  /**
+   * The signup hop was the one screen in the funnel that reported nothing.
+   *
+   * /try counts the visitors it hands over and /onboarding counts the accounts
+   * that finish, and between them sat this page with no number at all — so the
+   * biggest single drop in a paid funnel was the one stretch with no
+   * denominator to divide by. Unconditional, like /try's: the question this
+   * answers is how many of the people the demo sent here ever saw the form,
+   * and a page_view gated on the form having rendered cannot answer it.
+   */
+  useFunnelOnce("page_view", true, { locale });
   /**
    * Google is hidden inside Instagram's and Facebook's browsers, on top of the
    * env flag above.
@@ -68,6 +124,60 @@ function AuthForm() {
    */
   const intent = authIntent(searchParams.get(INTENT_PARAM));
   const other = otherIntent(intent);
+  /**
+   * Whether there is a pack behind this visit.
+   *
+   * /try stashes the demo's cards in this browser's localStorage and sends
+   * the visitor here with `?redirect=/claim`; /claim is the screen that saves
+   * them. Two things on this page follow from that. The subtitle says so —
+   * it read "Sign in or create an account to start studying" to somebody who
+   * had just watched their cards get built and was here to keep them, which
+   * is the one promise this page had to repeat and didn't. And the
+   * open-in-your-browser hint stays off: the pack lives in *this* browser's
+   * storage, so a visitor who obeyed it arrived in Safari with nothing to
+   * claim, and the email form works where they already are.
+   *
+   * The same question `signupDestination` answers when it grants /claim its
+   * pass around onboarding, and answered the same way: `redirect` has been
+   * through `safeInternalPath` already, and the pass is granted to exactly
+   * this string. Not through that function itself — tests/landing-cta.test.ts
+   * counts its call sites here, and each of the three is a navigation.
+   */
+  const midClaim = redirect === "/claim";
+  /**
+   * How many cards are sitting in this browser's storage, if any.
+   *
+   * `midClaim` above reads the *link* the visitor followed, and that turned
+   * out to be only half the question. /try's PDF nudge sends a visitor with a
+   * live stash to `?redirect=/upload`, not `/claim` — same browser, same
+   * pack, no `midClaim` — and the open-in-your-browser hint came back for
+   * them. Obeying it in that state is the one action on this page that
+   * destroys the pack: the stash is localStorage, so Safari opens on an
+   * empty one and the six cards are gone with no way back to them.
+   *
+   * So the hint asks about the storage rather than the URL. `readStashedPack`
+   * is the reader without the account-age rule — /claim's is
+   * `readPendingPack`, which refuses a pack older than the account reading it
+   * because a shared machine must not hand a stranger's notes over. That rule
+   * is about *whose* pack it is, and nobody on this screen has an account
+   * yet; the question here is only whether this browser is holding something
+   * that leaving it would lose.
+   *
+   * `null` means "no stash", which is also what it means before the effect
+   * has run — an effect is the only place localStorage exists, and starting
+   * at "no stash" keeps the server's HTML and the first client render the
+   * same. The hint is the thing that appears late, and it already does:
+   * `BrowserHint` decides on `useInAppBrowser`, which is an effect too.
+   */
+  const [stashedCards, setStashedCards] = useState<number | null>(null);
+  useEffect(() => {
+    const stash = readStashedPack();
+    if (stash) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads localStorage once on mount, the same way components/PendingPackBanner.tsx does; there is no other place a client may ask
+      setStashedCards(stash.flashcards.length);
+    }
+  }, []);
+  const holdsStash = stashedCards !== null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState<"login" | "signup" | "google" | "reset" | null>(null);
@@ -98,29 +208,43 @@ function AuthForm() {
    * way left to sign in. Asking the same question the guards ask costs one
    * round trip and cannot disagree with them.
    *
+   * Storage first, and only to say no. The loop above is about a token the
+   * server rejects; a browser holding no token at all has nothing for it to
+   * reject, and that browser is every stranger an advert sends here. They
+   * were paying the round trip that exists for somebody else, so
+   * `holdsLocalSession` lets them past without it. A token means the server
+   * is still asked, exactly as before.
+   *
    * One read, not `onAuthStateChange`: the sign-in and sign-up handlers below
    * navigate themselves, and a listener would race them.
    */
   useEffect(() => {
     let cancelled = false;
-    supabase.auth
-      .getUser()
-      .then(({ data, error: sessionError }) => {
-        if (cancelled) return;
-        const result = authCheckResult(Boolean(data.user), sessionError);
-        if (result === "signedIn") {
-          router.replace(redirect ?? "/dashboard");
-          return;
-        }
-        setSessionState(result);
-      })
-      .catch((e) => {
-        // A failed read has not proved that the reader is signed out. Keep the
-        // failure distinct and give them a retry instead of asking for a
-        // password their valid session may make unnecessary.
-        console.error("[auth] session check failed:", e);
-        if (!cancelled) setSessionState("failed");
-      });
+    void holdsLocalSession().then((held) => {
+      if (cancelled) return;
+      if (!held) {
+        setSessionState("signedOut");
+        return;
+      }
+      supabase.auth
+        .getUser()
+        .then(({ data, error: sessionError }) => {
+          if (cancelled) return;
+          const result = authCheckResult(Boolean(data.user), sessionError);
+          if (result === "signedIn") {
+            router.replace(redirect ?? "/dashboard");
+            return;
+          }
+          setSessionState(result);
+        })
+        .catch((e) => {
+          // A failed read has not proved that the reader is signed out. Keep
+          // the failure distinct and give them a retry instead of asking for
+          // a password their valid session may make unnecessary.
+          console.error("[auth] session check failed:", e);
+          if (!cancelled) setSessionState("failed");
+        });
+    });
     return () => { cancelled = true; };
   }, [router, redirect, sessionAttempt]);
 
@@ -265,10 +389,26 @@ function AuthForm() {
           // for this account would otherwise be lost between the click and the
           // profile row. Written at sign-up, read back at onboarding. Empty
           // object when the visit was untagged, which is most of them.
-          data: attributionFields(firstTouch()),
+          //
+          // The language rides along for the same reason and one more. The
+          // ad lands on /try?lang=xx, which reaches the page and this
+          // browser's localStorage and, until this line, nothing else: the
+          // profile row was written down as English, and
+          // app/api/cron/reminders/route.ts reads exactly that column to
+          // decide what language to write to a student in. So an account made
+          // from a Sinhala advert got its retention mail in English. Onboarding
+          // writes it to the profile in the same call as the username.
+          data: { ...attributionFields(firstTouch()), language: locale },
         },
       });
       if (signUpError) throw signUpError;
+      // The account exists from here on, whether or not the email is ever
+      // confirmed — so this is the line that splits "never pressed the button"
+      // from "pressed it and never came back", which is the difference between
+      // a form nobody trusts and an inbox nobody reaches. First-party only:
+      // Meta's CompleteRegistration waits for the claim, because an
+      // unconfirmed address is not yet a customer. See lib/funnel.ts.
+      if (signUpData.user) track("signup_submitted", { locale });
       if (signUpData.user && !signUpData.user.email_confirmed_at) {
         setMessage(t("auth.checkEmail"));
       } else {
@@ -348,7 +488,10 @@ function AuthForm() {
       <main id="main" tabIndex={-1} className="relative mx-auto max-w-md px-6 pb-24">
         {showsAuthForm(sessionState) ? (
           <>
-        <BrowserHint />
+        {/* Not `!midClaim` alone: see `holdsStash` above — the hint is wrong
+            for anyone whose pack is in this browser's storage, however they
+            got here. */}
+        {!midClaim && !holdsStash && <BrowserHint />}
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
           {/* The first sentence this product ever says to a new student. It
               said "Welcome back" to all of them: the nav's Get started, the
@@ -358,7 +501,24 @@ function AuthForm() {
           {t(intent === "signup" ? "auth.createAccount" : "auth.welcomeBack")}
         </h1>
         <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>
-          {t("auth.subtitle")}
+          {/* The sentence under the heading follows the visit the way the
+              heading does. A stranger with a pack waiting is told it is
+              waiting; a stranger without one is told what the account
+              costs, which is nothing; a returning student keeps the line
+              that fits either job. */}
+          {intent !== "signup"
+            ? t("auth.subtitle")
+            : midClaim
+              ? /* The number is the pack's, not a constant: the sentence said
+                   "Your 6 cards are ready" in ten languages, and six is what
+                   the demo happens to build today, not what is in storage. A
+                   visitor looking at four cards was being told about six by
+                   the screen asking them to trust it with an email address.
+                   Six survives only as the fallback for a storage read that
+                   answered nothing, which is the demo's own count and the
+                   likeliest truth when we cannot look. */
+                t("auth.claimSubtitle", { count: stashedCards ?? DEMO_CARDS })
+              : t("auth.signupSubtitle")}
         </p>
 
         {showGoogle && (
@@ -477,15 +637,21 @@ function AuthForm() {
             >
               {actionLabel(intent)}
             </button>
-            <button
-              type="button"
-              disabled={loading !== null}
-              onClick={handleOtherClick}
-              className="flex-1 rounded-full px-6 py-3 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
-              style={{ border: "1px solid var(--primary)", color: "var(--primary)", background: "transparent" }}
-            >
-              {actionLabel(other)}
-            </button>
+            {/* The pair stays a pair for somebody who came to log in. A
+                returning student who taps Sign up by mistake loses nothing;
+                the account already exists, the form says so, and they are one
+                press from the right button. */}
+            {intent === "login" && (
+              <button
+                type="button"
+                disabled={loading !== null}
+                onClick={handleOtherClick}
+                className="flex-1 rounded-full px-6 py-3 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
+                style={{ border: "1px solid var(--primary)", color: "var(--primary)", background: "transparent" }}
+              >
+                {actionLabel(other)}
+              </button>
+            )}
           </div>
 
           <p className="pt-3 text-center text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
@@ -506,6 +672,29 @@ function AuthForm() {
               )}
           </p>
         </form>
+
+        {/* The other job, for the visit that almost never wants it.
+            Everyone an advert sends here is new, and a full-width outlined
+            Login sitting under Sign up read as one of two equal choices —
+            the layout offering, to a first-time visitor, an action that is
+            wrong for nearly all of them and that answers with "invalid login
+            credentials" when taken. It is not removed: somebody who does
+            have an account and landed on the signup link still needs the way
+            across, and this is the shape that has always been used for it.
+            Same handler, same validity check, same single-flight lock. */}
+        {intent === "signup" && (
+          <p className="mt-6 text-center text-sm" style={{ color: "var(--muted)" }}>
+            <button
+              type="button"
+              disabled={loading !== null}
+              onClick={handleOtherClick}
+              className="underline transition hover:opacity-70 disabled:opacity-60 disabled:cursor-not-allowed"
+              style={{ color: "var(--muted)" }}
+            >
+              {loading === "login" ? t("auth.loggingIn") : t("auth.haveAccount")}
+            </button>
+          </p>
+        )}
 
         {error && (
           <p id="auth-error" role="alert" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>

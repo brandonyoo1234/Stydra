@@ -157,6 +157,37 @@ export function urlWithoutLangParam(href: string): string | null {
   }
 }
 
+/**
+ * `href` with `?lang=` set to the language the reader is actually reading in.
+ *
+ * The mirror of `urlWithoutLangParam`, and it exists for one sentence:
+ * `growth.webview.how` tells a visitor in Instagram's in-app browser that the
+ * link they are about to copy "keeps your language and the page you're on".
+ * components/BrowserHint.tsx copies `window.location.href`, and on /auth and
+ * /voice-tutor there is nothing in that address to keep — nothing in the funnel
+ * re-appends the parameter after /try, and the browser they paste into has an
+ * empty localStorage, so the page opens in English and the promise made in
+ * their own language turns out to be false at exactly the moment they left the
+ * webview because we asked them to.
+ *
+ * Set rather than "set if absent": the reader may have arrived on `?lang=si`
+ * and then picked English, in which case the parameter in the address bar is
+ * the answered question and `locale` is the answer. The current locale is
+ * always the truer of the two.
+ *
+ * `href` back unchanged when it won't parse, because the caller's alternative
+ * is showing nothing at all, and a link with no language beats no link.
+ */
+export function urlWithLangParam(href: string, locale: Locale): string {
+  try {
+    const url = new URL(href);
+    url.searchParams.set(LANG_PARAM, locale);
+    return url.toString();
+  } catch {
+    return href;
+  }
+}
+
 /** The locale a URL's query string asks for, or null. */
 export function localeFromSearch(search: string | null | undefined): Locale | null {
   if (!search) return null;
@@ -177,6 +208,13 @@ export function detectLocale(navLang: string | null | undefined): Locale {
   if (lc.startsWith("pt")) return "pt";
   if (lc.startsWith("de")) return "de";
   if (lc.startsWith("hi")) return "hi";
+  // Every zh-* tag lands on one dictionary, and that dictionary is Simplified
+  // (LOCALE_ENGLISH_NAMES and BCP47_TAGS above both say so). So zh-TW and zh-HK
+  // readers are served Simplified rather than nothing — the right call for a
+  // browser-language guess, and not a claim that they are served their script.
+  // Anything pointed at a Traditional-reading audience on purpose — an ad set
+  // geo-targeted at Taiwan or Hong Kong — is pointed at the wrong dictionary
+  // until a zh-Hant locale exists.
   if (lc.startsWith("zh")) return "zh";
   if (lc.startsWith("ja")) return "ja";
   if (lc.startsWith("ko")) return "ko";

@@ -2,6 +2,7 @@
 
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
@@ -76,25 +77,32 @@ export function UpgradePrompt({
   }
 
   return (
-    <div className="mt-3 flex gap-2 flex-wrap">
-      <CheckoutLink
-        plan="pro"
-        userId={userId}
-        email={email}
-        className="rounded-full px-4 py-2 text-xs"
-        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
-      >
-        {t("common.upgradePro")}
-      </CheckoutLink>
-      <CheckoutLink
-        plan="max"
-        userId={userId}
-        email={email}
-        className="rounded-full px-4 py-2 text-xs font-medium"
-        style={{ border: `1px solid ${S.border}`, color: S.accent }}
-      >
-        {t("common.upgradeMax")}
-      </CheckoutLink>
-    </div>
+    <>
+      <div className="mt-3 flex gap-2 flex-wrap">
+        <CheckoutLink
+          plan="pro"
+          userId={userId}
+          email={email}
+          className="rounded-full px-4 py-2 text-xs"
+          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
+        >
+          {t("common.upgradePro")}
+        </CheckoutLink>
+        <CheckoutLink
+          plan="max"
+          userId={userId}
+          email={email}
+          className="rounded-full px-4 py-2 text-xs font-medium"
+          style={{ border: `1px solid ${S.border}`, color: S.accent }}
+        >
+          {t("common.upgradeMax")}
+        </CheckoutLink>
+      </div>
+      {/* Under the buttons rather than beside them. These two appear the
+          instant a quota refuses the work somebody is in the middle of, which
+          is the furthest they will ever be from having read /upgrade — and the
+          three questions that page answers are the ones a refusal raises. */}
+      <CheckoutTrust className="mt-3" />
+    </>
   );
 }

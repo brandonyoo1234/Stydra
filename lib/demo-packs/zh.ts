@@ -26,16 +26,16 @@ const zh: StudyPack = {
   flashcards: [
     { question: "用一句话说明光合作用完成了什么？", answer: "它把光能转变为储存在葡萄糖中的化学能，并释放氧气作为副产物。" },
     { question: "光合作用在细胞的什么部位进行？", answer: "在叶绿体中，具体是在类囊体薄膜和基质里。" },
+    { question: "什么是光解？", answer: "由光驱动的水的分解，释放氧气并提供获得能量的电子。" },
+    { question: "光反应产生哪两种能量载体？", answer: "ATP 和 NADPH。" },
+    { question: "卡尔文循环被称为“暗反应”，为什么在黑暗中仍会停下来？", answer: "它不直接利用光，但依赖光反应生成的 ATP 和 NADPH，而光反应没有光就停止了。" },
+    { question: "说出可能限制光合作用速率的三个因素。", answer: "光照强度、二氧化碳浓度和温度。" },
     { question: "叶片为什么呈绿色？", answer: "叶绿素主要吸收红光和蓝光，把绿光反射回我们的眼睛。" },
     { question: "写出光合作用的总反应式。", answer: "6CO₂ + 6H₂O + 光能 → C₆H₁₂O₆ + 6O₂。" },
     { question: "释放出的氧气来自哪种分子？", answer: "水——O₂ 来自 H₂O 的光解（分解），而不是来自 CO₂。" },
-    { question: "光反应产生哪两种能量载体？", answer: "ATP 和 NADPH。" },
     { question: "光反应究竟在哪里进行？", answer: "在叶绿体的类囊体薄膜上。" },
     { question: "卡尔文循环在哪里进行？", answer: "在叶绿体的基质中。" },
-    { question: "卡尔文循环被称为“暗反应”，为什么在黑暗中仍会停下来？", answer: "它不直接利用光，但依赖光反应生成的 ATP 和 NADPH，而光反应没有光就停止了。" },
-    { question: "什么是光解？", answer: "由光驱动的水的分解，释放氧气并提供获得能量的电子。" },
     { question: "你会用什么比喻来描述两个阶段之间的关系？", answer: "光反应是发电厂（制造 ATP 和 NADPH）；卡尔文循环是工厂，消耗这些能量来合成葡萄糖。" },
-    { question: "说出可能限制光合作用速率的三个因素。", answer: "光照强度、二氧化碳浓度和温度。" },
     { question: "如果光照充足而 CO₂ 不足，再增加光照会怎样？", answer: "几乎没有变化——CO₂ 才是限制因子，不提高 CO₂，速率就不会上升。" },
     { question: "叶绿素起什么作用？", answer: "它吸收驱动光反应的光能（主要是红光和蓝光波段）。" },
     { question: "卡尔文循环的输入和输出分别是什么？", answer: "输入：CO₂ 以及 ATP 和 NADPH。输出：葡萄糖（以及再生的载体）。" },
@@ -44,3 +44,16 @@ const zh: StudyPack = {
 };
 
 export default zh;
+
+/**
+ * The notes /try pastes into the box for this locale, and the text the first
+ * six flashcards above are written out of — the demo's whole claim is that the
+ * product read what is on screen. See lib/demo-packs/sample-notes.ts.
+ */
+export const sampleNotes = `光合作用把光能转变成储存在葡萄糖中的化学能。它在叶绿体内分两个相连的阶段进行。
+
+光反应发生在类囊体膜上。叶绿素吸收光子，光子激发电子并推动它们沿电子传递链移动。水被分解（光解），释放出氧气这一副产物，同时补上失去的电子。这些电子携带的能量把质子泵入类囊体腔，形成梯度。质子经 ATP 合酶流回时生成 ATP，这就是化学渗透。NADP+ 被还原为 NADPH。
+
+卡尔文循环在基质中进行，不直接需要光。RuBisCO 酶把二氧化碳固定到五碳糖 RuBP 上。生成的分子利用光反应提供的 ATP 和 NADPH 被还原成 G3P，其中一部分变成葡萄糖，其余的重新生成 RuBP，使循环得以继续。
+
+三个因素都可能成为限制因子：光照强度、二氧化碳浓度和温度。最缺乏的那个决定整体速率的上限——在解决限制因子之前，提高其他因素也没有用。`;

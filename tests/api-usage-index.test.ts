@@ -57,7 +57,18 @@ function statement(code: string, from: number): string {
 /** One read of the usage table, and the columns it constrains. */
 type Read = {
   file: string;
-  /** Columns matched exactly. */
+  /**
+   * Columns matched exactly — `.eq`, and also `.in` against a short fixed list.
+   *
+   * The route filter became an `.in` when a spent attempt whose output never
+   * reached the student started being parked under a second route name instead
+   * of deleted: the plan quota counts the one name, these two caps count both.
+   * That is still an equality as far as this index is concerned. PostgreSQL
+   * plans `col = ANY(array)` as a btree seek per value rather than a range, so
+   * the column keeps its place ahead of the `created_at` bound below. Reading
+   * only `.eq` scored this read as counting every route in the app at once and
+   * failed the rule it was passing.
+   */
   equals: string[];
   /** Columns used as a range bound or a sort order — the ones an index must carry last. */
   scans: string[];
@@ -80,7 +91,7 @@ function reads(): Read[] {
       if (!/\.select\(/.test(chain)) continue;
       out.push({
         file: rel,
-        equals: [...chain.matchAll(/\.eq\(\s*"(\w+)"/g)].map((f) => f[1]),
+        equals: [...chain.matchAll(/\.(?:eq|in)\(\s*"(\w+)"/g)].map((f) => f[1]),
         scans: [...chain.matchAll(/\.(?:gte|gt|lte|lt|order)\(\s*"(\w+)"/g)].map((f) => f[1]),
       });
     }

@@ -36,7 +36,7 @@ Additive and reversible. Adds `profiles.reminders_enabled` (default true) and
 ```
 curl -H "Authorization: Bearer $CRON_SECRET" https://stydra.xyz/api/cron/reminders
 ```
-Returns JSON: `{ dryRun: true, users, withDue, wouldEmail: [{user, due, streak, subject}] }`.
+Returns JSON: `{ dryRun: true, users, withDue, withActivation, wouldEmail: [{user, kind, due, streak, locale, subject}] }`.
 That's the exact set of people who'd be nudged today — no email sent.
 
 **5. Go live** when the dry-run looks right: add `RESEND_API_KEY`, redeploy. The cron
@@ -49,3 +49,59 @@ now sends one email per user with due cards, once/day.
 ## Sensible next step (not built yet)
 A reminders on/off toggle on `app/settings` so users can re-enable without the email
 link. The `reminders_enabled` column already backs it.
+
+## The second message: the activation nudge
+
+The daily mail above is built from `card_progress` — the table a rating writes.
+An account that arrives from an advert has none. `/claim` writes one `packs` row
+and nothing else, so that student had nothing due on their first night and
+nothing due on every night after, and the job counted them under `skippedNoDue`
+while reporting a healthy run. Meanwhile `/review` was never empty for them:
+`buildReviewQueue` deals cards nobody has rated. The app and its own email
+disagreed about whether these people had anything to do.
+
+So the cron sends one other message. It goes to a student with **no
+`card_progress` row at all**, about **a pack they own**, made within
+`ACTIVATION_WITHIN_DAYS` (14, in `lib/reminder-queue.ts`), and only while
+`profiles.last_reminder_sent` is null.
+
+- **It is one send per account, for the life of the account.** Not a counter and
+  not a new column: the cron writes `last_reminder_sent` on a successful send
+  and nothing in the tree ever writes it back to null, so the condition that
+  admits the nudge is spent the moment it fires. `tests/reminder-activation.test.ts`
+  asserts both halves of that.
+- **It names no number.** The cards a starter has are the ones nobody has rated,
+  and counting those means reading the `flashcards` jsonb this job has always
+  refused to read. The subject is templated rather than model-written for the
+  same reason — asked for a line about a count it doesn't have, the model
+  invents one.
+- **It links `/review`**, which is the screen that deals those cards.
+- **It is not asked the dormancy question.** A starter has usually never
+  studied, so `REMINDER_ACTIVE_WITHIN_DAYS` would hold back the one message that
+  could get them to — permanently, since being away is what keeps them outside
+  the window.
+
+The gate that this second message steps around got a floor of its own at the
+same time. `REMINDER_ACTIVE_WITHIN_DAYS=14` is set in production, and re-entry
+to that window needs a `study_sessions` row that only the app writes — so a
+student who lapsed for fifteen days could never be reached again by the only
+outbound channel the product has. `dormantVerdict` in `lib/reminder-queue.ts`
+now exempts **someone we have never emailed at all**, and reports it as
+`dormantFirstContact` in the run's JSON. It cannot become a drip for exactly the
+reason above: the send that uses the exemption is the send that ends it. There
+is deliberately no periodic win-back — a monthly mail to somebody who has opened
+none of them is twelve a year with no terminal condition, and it is the mail
+Gmail refused 65 times out of 66.
+
+### What to look for in the dry-run
+`wouldEmail` now carries a `kind`, so the two messages can be told apart:
+
+```
+curl -H "Authorization: Bearer $CRON_SECRET" https://stydra.xyz/api/cron/reminders
+```
+
+`withActivation` is how many nudges the run would send, `withDue` how many daily
+reminders. `activationKnown: false` means the read of who has ever rated a card
+came back truncated and the nudge was skipped for the night on purpose — a lost
+page there reads as "this student has never started", which is the one wrong
+answer that sends mail to somebody mid-course.

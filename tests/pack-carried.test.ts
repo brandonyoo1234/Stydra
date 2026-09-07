@@ -161,12 +161,26 @@ test("nothing is numbered or labelled", () => {
 
 const DEMO = withoutComments(src("app/try/page.tsx"));
 
-/** The state the page keeps the stash's answer in, found by the write itself. */
+/**
+ * The state the page keeps the stash's answer in, found by the write itself.
+ *
+ * PREMISE CHANGED, in how the flag is FOUND and not in what is then required
+ * of it. This used to match only the inline form,
+ * `setCarryBlocked(!savePendingPack({…}))`. The write now goes through a named
+ * local because the same answer decides a second thing: a pack that reached
+ * storage means the pasted draft behind it has been consumed and its own key
+ * can be dropped (lib/pending-notes.ts). Both shapes read the return value,
+ * which is the whole of what this rule is about — a stash whose answer is
+ * thrown away is a promise made without checking — so both are accepted, and
+ * everything downstream of here is unchanged.
+ */
 function blockedFlag(): string {
-  const set = /set(\w+)\(\s*!savePendingPack\(/.exec(DEMO);
-  assert.ok(set, "the demo stashes the pack without reading whether the stash worked");
-  const held = new RegExp(`const \\[(\\w+), set${set[1]}\\] = useState`).exec(DEMO);
-  assert.ok(held, `set${set[1]} writes to somewhere this page never reads`);
+  const inline = /set(\w+)\(\s*!savePendingPack\(/.exec(DEMO);
+  const viaLocal = /const (\w+) = savePendingPack\([\s\S]{0,300}?set(\w+)\(!\1\)/.exec(DEMO);
+  const name = inline?.[1] ?? viaLocal?.[2];
+  assert.ok(name, "the demo stashes the pack without reading whether the stash worked");
+  const held = new RegExp(`const \\[(\\w+), set${name}\\] = useState`).exec(DEMO);
+  assert.ok(held, `set${name} writes to somewhere this page never reads`);
   return held[1];
 }
 
@@ -261,9 +275,16 @@ test("a pack that was never stashed is not sent to /claim to be collected", () =
  */
 function emptyHandedDestination(): string {
   const claim = withoutComments(src("app/claim/page.tsx"));
-  const sent = /if \(!pending\) \{[\s\S]*?\bland\(\s*\w+,\s*"([^"]+)"/.exec(claim);
-  assert.ok(sent, "/claim no longer sends the empty-handed visitor anywhere nameable");
-  return sent[1];
+  const branch = /if \(!pending\) \{[\s\S]*?\n {6}\}/.exec(claim);
+  assert.ok(branch, "the branch for an account with nothing to claim is gone");
+  const sent = [...branch[0].matchAll(/\bland\(\s*\w+,\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(sent.length > 0, "/claim no longer sends the empty-handed visitor anywhere nameable");
+  // The last of them, because "nothing to claim" is more than one situation
+  // now: an account holding a pack the age rule says isn't theirs is told
+  // something else and offered a copy of it, and an account that already
+  // claimed here goes back to the pack it claimed. What this demo knows is
+  // that the carry genuinely didn't happen, and that is the fallback exit.
+  return sent[sent.length - 1];
 }
 
 /**

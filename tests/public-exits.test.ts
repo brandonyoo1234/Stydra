@@ -66,9 +66,12 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     hrefs: ["/dashboard"],
     why: "'My packs' beside a 'Back to home' that works for anyone — a destination, and /auth?redirect= carries it",
   },
-  "app/loading-wrapper.tsx": {
+  // Reached through the wrapper's `import("./ai-tutor-chrome")`, which the
+  // walk follows from the root layout — so it comes back public the way the
+  // whole shell does, and this is the branch that isn't.
+  "app/ai-tutor-chrome.tsx": {
     hrefs: ["/voice-tutor"],
-    why: "the tutor sidebar's header link, rendered only when loggedIn && plan !== 'free'",
+    why: "the tutor sidebar's header link; app/loading-wrapper.tsx mounts the chrome only when loggedIn && plan !== 'free'",
   },
   "app/reset-password/page.tsx": {
     hrefs: ["/dashboard", "/settings"],

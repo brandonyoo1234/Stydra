@@ -370,7 +370,7 @@ function cardReads(): Record<string, number> {
  * inherit the old one's excuse by being in the same file.
  */
 const WANTS_THE_CARDS: Record<string, { reads: number; why: string }> = {
-  "app/loading-wrapper.tsx": { reads: 1, why: "the tutor answers out of the student's own cards" },
+  "app/ai-tutor-chrome.tsx": { reads: 1, why: "the tutor answers out of the student's own cards" },
   "app/profile/page.tsx": { reads: 1, why: "a rating is only real if the card it names exists" },
   // The four screens that used to have an entry each — the home, the dashboard,
   // /review and /weak-spots — read their packs through this now, and it names

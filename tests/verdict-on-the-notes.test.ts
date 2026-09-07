@@ -213,12 +213,24 @@ test("the press that measures the box says that is what it measured", () => {
   assert.doesNotMatch(branch, /aboutNotes: false/);
 });
 
-test("a failure counts as a verdict on the notes exactly when it is the visitor's 400", () => {
+test("a failure counts as a verdict on the notes exactly when an edit could fix it", () => {
   // `ours` is already the page's answer to a neighbouring question — whether to
   // offer an account, which it withholds on a 400 because pushing signup at
   // somebody told to write more is noise. It is the same question: the one
   // failure an account does not get you past is the one an edit can fix.
-  assert.match(TRY, /ours = failure\.status !== 400;/, "the 400 signal moved");
+  //
+  // This used to read `!== 400` alone, and the premise changed on purpose. A
+  // 413 is the other failure an edit fixes: the paste is over TRY_MAX_CHARS,
+  // and the page now says so in those words rather than borrowing
+  // `errors.tooLarge`, which tells somebody at a textarea to "split it into
+  // smaller files". Both halves are pinned separately, because the whole point
+  // of the pair is that `aboutNotes` and the signup offer read one fact — a
+  // 413 that stayed "ours" would draw a signup button under a sentence saying
+  // the paste is too long, and would survive the edit that shortens it.
+  assert.match(TRY, /const oversized = failure\.status === 413;/,
+    "the oversized-paste signal moved");
+  assert.match(TRY, /ours = failure\.status !== 400 && !oversized;/,
+    "the 400 signal moved, or a 413 went back to counting as our failure");
 
   const start = TRY.indexOf("} catch (err) {", TRY.indexOf("async function runGenerate()"));
   assert.ok(start > 0, "runGenerate's catch moved");

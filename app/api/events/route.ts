@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
-import { FUNNEL_EVENTS, redactPath, type FunnelEvent } from "@/lib/funnel";
-import { capiConfigured, metaEventName, relayToMeta, sourceUrlFromPath, synthesizeFbc } from "@/lib/capi";
+import {
+  CONSENT_COOKIE,
+  consentFrom,
+  consentRequiredIn,
+  FUNNEL_EVENTS,
+  redactPath,
+  REGION_CONSENT_REQUIRED,
+  type FunnelEvent,
+} from "@/lib/funnel";
+import { capiConfigured, metaEventName, mintFbp, relayToMeta, sourceUrlFromPath, synthesizeFbc } from "@/lib/capi";
 import { clientIp } from "@/lib/anon-quota";
 import { isUuid } from "@/lib/uuid";
 import { isCrawler } from "@/lib/crawler";
@@ -188,13 +196,17 @@ export function rowFrom(body: unknown): Record<string, unknown> | null {
  * runs the demo, and pays on the eighth day is, to Meta, a purchase from
  * nowhere. A cookie set by an HTTP response is not capped, so this route —
  * which every beacon already reaches, carrying both values in its body — sets
- * them again with a year to live. The value is the pixel's own, unchanged;
- * only the expiry is ours.
+ * them again with a year to live. Where the pixel wrote a value, that value is
+ * used unchanged and only the expiry is ours.
  *
- * `_fbc` is also *created* here when the body has a click id and no cookie:
- * the pixel never ran (blocked, or a webview that refused it), but the URL
- * said which advert this was, and the cookie is how that fact survives to the
- * next page. Meta documents this exact rebuild.
+ * Both are also *created* here when the pixel never made one, by two different
+ * routes. `_fbc` is rebuilt when the body has a click id and no cookie: the
+ * pixel never ran (blocked, or a webview that refused it), but the URL said
+ * which advert this was, and the cookie is how that fact survives to the next
+ * page. Meta documents this exact rebuild. `_fbp` has nothing to rebuild from
+ * and is minted outright (see `mintFbp` in lib/capi.ts) when neither the body
+ * nor the browser's own jar holds one — otherwise a visitor whose fbevents.js
+ * was blocked never acquires the key at all, for the whole life of the visit.
  *
  * The values are checked against the shapes Meta specifies before they go
  * into a header, because a body is something anyone can send and a
@@ -205,13 +217,63 @@ const FBC_SHAPE = /^fb\.[0-9]\.[0-9]{1,16}\.[A-Za-z0-9_-]{1,400}$/;
 const FBCLID_SHAPE = /^[A-Za-z0-9_-]{1,400}$/;
 const META_COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60;
 
+/**
+ * The click's own time out of a beacon body, or null.
+ *
+ * Bounded by `now` on purpose: a browser clock ahead of ours is a worse
+ * identifier than our own, and a timestamp in the future is what a broken one
+ * looks like. Null means "this body did not carry one" - a page cached from
+ * before the field shipped, or a store written before it - and the callers
+ * fall back to now, which is the answer they were already giving.
+ */
+export function clickTimeFromBody(body: Record<string, unknown>, now: number): number | null {
+  const ms = body.fbclid_seen_at;
+  return typeof ms === "number" && Number.isFinite(ms) && ms > 0 && ms <= now ? ms : null;
+}
+
+/**
+ * One cookie's value out of the request's own jar, or `""`.
+ *
+ * The jar, not the body: the body is what a stranger can write, and the point
+ * of reading it here is to know whether *this browser* already holds a cookie
+ * before minting one over the top of it.
+ */
+function fromJar(jar: string, name: string): string {
+  const found = jar
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name}=`));
+  return found ? found.slice(name.length + 1) : "";
+}
+
 export function keepMetaCookies(
   body: Record<string, unknown>,
   now: number,
+  jar = "",
 ): { name: string; value: string }[] {
   const out: { name: string; value: string }[] = [];
+  // `_fbp` in order of preference: the pixel's own, then whatever this browser
+  // is already holding, then a fresh one.
+  //
+  // The third case is the one that was missing. This function only ever
+  // re-issued a value it was handed, so a browser where fbevents.js never ran
+  // — blocked, or still loading when the visitor tapped through — had no
+  // `_fbp` on the first beacon and no way to ever acquire one: every event for
+  // the rest of that visit, and the purchase weeks later, went to Meta without
+  // the highest-weight match key that costs the visitor nothing. Minting it
+  // here fixes the whole visit at once, because the pixel reads this cookie
+  // back and sends the same value if it later loads.
+  //
+  // The jar is what makes this safe to do on every beacon: a browser that
+  // already has one keeps it, so a second event never renames the visitor
+  // halfway through. See `mintFbp` in lib/capi.ts for why the browser does not
+  // do this for itself.
   const fbp = typeof body.fbp === "string" ? body.fbp.trim() : "";
-  if (FBP_SHAPE.test(fbp)) out.push({ name: "_fbp", value: fbp });
+  const held = fromJar(jar, "_fbp");
+  out.push({
+    name: "_fbp",
+    value: FBP_SHAPE.test(fbp) ? fbp : FBP_SHAPE.test(held) ? held : mintFbp(now),
+  });
 
   const fbc = typeof body.fbc === "string" ? body.fbc.trim() : "";
   if (FBC_SHAPE.test(fbc)) {
@@ -220,10 +282,46 @@ export function keepMetaCookies(
   }
   const fbclid = typeof body.fbclid === "string" ? body.fbclid.trim() : "";
   if (FBCLID_SHAPE.test(fbclid)) {
-    const rebuilt = synthesizeFbc(fbclid, now);
+    // The click's own time, not the moment this request arrived: the cookie
+    // written here is read back and relayed for months afterwards.
+    const rebuilt = synthesizeFbc(fbclid, clickTimeFromBody(body, now) ?? now);
     if (rebuilt) out.push({ name: "_fbc", value: rebuilt });
   }
   return out;
+}
+
+/**
+ * The same consent rule as lib/funnel.ts, answered from the request itself.
+ *
+ * The client already refuses to send anything without consent, so in normal
+ * operation this decides nothing. It is here for the cases where that is not
+ * true and where the cost of being wrong is a report to Meta that cannot be
+ * withdrawn: a page cached from before the strip shipped, a hand-made POST, a
+ * browser whose stored answer was lost between the head script and the beacon.
+ *
+ * Nothing the *body* claims is consulted — a client that says "I consented" is
+ * saying nothing. The three inputs are the request's own: the cookie the
+ * browser sends back, the `Sec-GPC` header, and `x-vercel-ip-country` read
+ * fresh rather than through the region cookie proxy.ts writes, because the
+ * header is the platform's and the cookie is the client's to withhold. That
+ * last difference is the one that matters: an EEA visitor whose browser drops
+ * cookies has no region cookie and no stored answer, and the header is the
+ * only thing left that knows to treat them as pending.
+ */
+function requestConsent(request: Request): "granted" | "denied" | "pending" {
+  const jar = request.headers.get("cookie") ?? "";
+  const found = jar
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${CONSENT_COOKIE}=`));
+  return consentFrom({
+    stored: found ? found.slice(CONSENT_COOKIE.length + 1) : null,
+    region: consentRequiredIn(request.headers.get("x-vercel-ip-country"))
+      ? REGION_CONSENT_REQUIRED
+      : null,
+    // The header spelling of `navigator.globalPrivacyControl`. Only "1".
+    gpc: request.headers.get("sec-gpc") === "1",
+  });
 }
 
 /** Always 204, for every outcome. See the note at the top of this file. */
@@ -250,6 +348,13 @@ export async function POST(request: Request) {
   // header of lib/crawler.ts for the visit that produced four phantom
   // `view_content` rows against one real one.
   if (isCrawler(request.headers.get("user-agent"))) return NOTED();
+
+  // And before it too: an event this visitor has not agreed to is not a row to
+  // be kept quietly and left out of the relay. The whole beacon is dropped —
+  // no `funnel_events` row, no Meta report, and none of the `_fbp`/`_fbc`
+  // cookies `NOTED` would otherwise re-issue, which is the half of this that
+  // sets tracking state rather than reading it.
+  if (requestConsent(request) !== "granted") return NOTED();
 
   let raw: string;
   try {
@@ -278,10 +383,17 @@ export async function POST(request: Request) {
   if (!row) return NOTED();
   if (!withinCaps(typeof row.anon_id === "string" ? row.anon_id : null, Date.now())) return NOTED();
 
+  // The cookies are decided before the relay, not after it, because the relay
+  // has to send the same `_fbp` this response is about to set. A value minted
+  // here and not relayed would be a key Meta learns about one event late — and
+  // the first event of a visit is the one this campaign optimises on.
+  const cookies = keepMetaCookies(body as Record<string, unknown>, Date.now(), request.headers.get("cookie") ?? "");
+  const fbp = cookies.find((c) => c.name === "_fbp")?.value ?? null;
+
   // The relay is started before the insert and awaited after it: telling Meta
   // and writing our own row are independent, and neither is a reason to wait
   // on the other. Both are best-effort, and neither can fail the response.
-  const relay = relayEvent(request, body as Record<string, unknown>, row);
+  const relay = relayEvent(request, body as Record<string, unknown>, row, fbp);
 
   const db = adminClient("events");
   if (db) {
@@ -296,7 +408,7 @@ export async function POST(request: Request) {
   // `Secure` everywhere but plain-http development, where the browser would
   // refuse to store it and the pixel's own copy would be the only one.
   const secure = new URL(request.url).protocol === "https:";
-  return NOTED(keepMetaCookies(body as Record<string, unknown>, Date.now()), secure);
+  return NOTED(cookies, secure);
 }
 
 /**
@@ -311,6 +423,7 @@ async function relayEvent(
   request: Request,
   body: Record<string, unknown>,
   row: Record<string, unknown>,
+  fbp: string | null,
 ): Promise<void> {
   if (!capiConfigured()) return;
   if (!metaEventName(String(row.event))) return;
@@ -326,11 +439,21 @@ async function relayEvent(
       identity: {
         ip: clientIp(request),
         userAgent: request.headers.get("user-agent"),
-        fbp: typeof body.fbp === "string" ? body.fbp : null,
+        // The cookie this response is setting, which is the body's own value
+        // whenever there was one and a server-minted one when there was not.
+        fbp,
         fbc: typeof body.fbc === "string" ? body.fbc : null,
         fbclid: typeof row.fbclid === "string" ? row.fbclid : null,
+        fbclidSeenAt: clickTimeFromBody(body, Date.now()),
         email: typeof body.email === "string" ? body.email : null,
         userId: typeof row.user_id === "string" ? row.user_id : null,
+        // The browser's own id, and the only external_id a Lead can ever
+        // carry. `reportLead` in app/try/page.tsx fires only for a visitor
+        // with no account, so `row.user_id` is null on every single Lead —
+        // which meant the one event this campaign optimises on reached Meta
+        // with no external_id at all, and no way to be joined to the
+        // registration or the purchase the same browser produced later.
+        anonId: typeof row.anon_id === "string" ? row.anon_id : null,
       },
     });
   } catch (error) {

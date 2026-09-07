@@ -95,7 +95,14 @@ const FIELDS: Record<string, Kind> = {
   "upload-file": "untyped",
   "common.examDate": "untyped",             // /dashboard and /pack
   "feedback-type": "untyped",               // the radio group, by its name
+  // The payment link on /upgrade, shown only when the clipboard refused it.
+  // `untyped` in the strictest sense of the word: the field is `readOnly`, so
+  // there is nothing to type and no keyboard raised to be told anything.
+  "checkout-link": "untyped",
   "solve-camera": "untyped",
+  // The demo's photo button on /try. Nothing is typed into it, and the
+  // keyboard it would raise is a picker.
+  "try-photo": "untyped",
 };
 
 /** The values `enterKeyHint` actually accepts. A typo here is silently ignored. */

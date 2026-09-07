@@ -13,7 +13,14 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { savePendingPack, readPendingPack, clearPendingPack } from "../lib/pending-pack";
+import {
+  savePendingPack,
+  readPendingPack,
+  clearPendingPack,
+  pendingPackRefusal,
+  rememberClaimedPack,
+  readClaimedPack,
+} from "../lib/pending-pack";
 import { signupDestination } from "../lib/safe-path";
 import { withoutComments } from "./strip-comments";
 
@@ -373,11 +380,17 @@ test("a pack the visitor rejected is not the pack they get handed", () => {
 });
 
 test("a second attempt that fails doesn't offer the first attempt's pack", () => {
-  // runGenerate clears cards and title before it streams. A run that works
-  // overwrites the stash on its own; this is about the run that doesn't — the
-  // daily cap, an outage, a dropped stream. The signup panel that follows
-  // offers to keep "your pack", and without this the only pack in storage is
-  // the superseded one.
+  // runGenerate clears cards and title before it streams, and for an account
+  // it clears the stash too. A run that works overwrites the stash on its own;
+  // this is about the run that doesn't — the daily cap, an outage, a dropped
+  // stream — after which the only pack in storage would be the superseded
+  // one. A stranger's stash is deliberately not in this: the demo is one pack
+  // per address for life, so for them the pack in the stash is the only one
+  // the cap will ever let them make, and a second press is refused before
+  // anything could replace it — clearing first turned that refusal into
+  // losing the pack they had. So /try gates the clear on `accountId`, and the
+  // catch puts a stranger's stash back on the screen when the run brings
+  // nothing. What is matched below is the gated call.
   const page = src("app/try/page.tsx");
   const reset = page.indexOf("setStreaming(true);");
   assert.ok(reset > 0, "runGenerate's reset moved");
@@ -398,3 +411,95 @@ test("the demo writes and clears through the same module", () => {
   // not of the key.
   assert.doesNotMatch(withoutComments(page), /localStorage/, "/try touches the key directly again");
 });
+
+// ── why the answer was no ─────────────────────────────────────────────────
+//
+// `readPendingPack` returns the same null for "this browser is holding
+// nothing" and "this browser is holding somebody else's", and /claim used to
+// tell both the same thing: your pack didn't survive signup. For the second
+// one that is false twice over — nothing was lost, and the cards are still in
+// this browser while the sentence denies it.
+
+test("a browser holding nothing says so, and blames nobody", () => {
+  assert.equal(pendingPackRefusal(accountMade(30_000)), "nothing");
+});
+
+test("a pack this account may not have is refused for a reason it can name", () => {
+  savePendingPack({ title: "Someone else's revision", flashcards: CARDS });
+  assert.equal(readPendingPack(accountMade(-30 * DAY)), null);
+  assert.equal(pendingPackRefusal(accountMade(-30 * DAY)), "not-yours");
+});
+
+test("a pack that is this account's was never refused at all", () => {
+  savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
+  assert.equal(pendingPackRefusal(accountMade(30_000)), "nothing");
+});
+
+test("an expired pack is a loss, not a stranger's", () => {
+  // Seven days gone is the browser having thrown it away, which is the case
+  // `carry=lost` was written for. Calling that one "not yours" would offer a
+  // copy button over a key that no longer has anything in it.
+  put({ title: "Photosynthesis", flashcards: CARDS, savedAt: Date.now() - 8 * DAY });
+  assert.equal(pendingPackRefusal(accountMade(30_000)), "nothing");
+});
+
+// ── what the claim saved ──────────────────────────────────────────────────
+//
+// /claim and /onboarding both replace, so Back from the pack a signup just
+// produced lands on /auth, which sends a signed-in reader to /upload?carry=lost
+// — a banner saying the browser lost the pack they are one tap from. The mark
+// is how /claim knows better.
+
+test("the pack a claim saved is the pack Back comes home to", () => {
+  rememberClaimedPack("user-a", 41);
+  assert.equal(readClaimedPack("user-a"), 41);
+});
+
+test("the mark is one account's, not the browser's", () => {
+  rememberClaimedPack("user-a", 41);
+  assert.equal(readClaimedPack("user-b"), null, "the next person to sign in inherits a pack");
+});
+
+test("nothing that isn't a pack id becomes a URL", () => {
+  // Whatever is in storage ends up in `/pack/…`, and `/pack/NaN` is a 404
+  // dressed as a rescue.
+  rememberClaimedPack("user-a", Number.NaN);
+  assert.equal(readClaimedPack("user-a"), null);
+  store.set("stydra-claimed-pack::user-a", "../../etc");
+  assert.equal(readClaimedPack("user-a"), null);
+});
+
+test("no account is no mark, rather than a mark about nobody", () => {
+  rememberClaimedPack(null, 41);
+  assert.equal(readClaimedPack(null), null);
+});
+
+test("the three ways to arrive with nothing get three different answers", () => {
+  // Order matters as much as the destinations do. The mark goes first because
+  // it is the only one of the three that ends somewhere better than a form,
+  // and the refusal reason goes before the fallback because `carry=lost` is
+  // the sentence that is false for two of these three readers.
+  const claim = withoutComments(src("app/claim/page.tsx"));
+  const branch = /if \(!pending\) \{[\s\S]*?\n {6}\}/.exec(claim);
+  assert.ok(branch, "the branch for an account with nothing to claim is gone");
+  const order = [...branch[0].matchAll(/readClaimedPack\(|pendingPackRefusal\(|carry=lost/g)].map((m) => m[0]);
+  assert.deepEqual(order, ["readClaimedPack(", "pendingPackRefusal(", "carry=lost"]);
+  // And every exit still goes through the lander, which is what routes a
+  // brand-new account through the username step instead of past it.
+  assert.doesNotMatch(branch[0], /router\.replace/, "an exit skips the username step again");
+
+  // The other half: /upload has to have somewhere for the honest case to land.
+  const upload = withoutComments(src("app/upload/page.tsx"));
+  assert.match(upload, /carry"\) === "notyours"/, "/claim sends a reason /upload can't read");
+  assert.match(upload, /readStashedPack\(\)/, "the cards it offers to copy come from nowhere");
+});
+
+test("the claim writes the mark only once the row exists", () => {
+  // Before the insert answers it is a link to a pack that isn't there, which
+  // is the same lie pointed the other way.
+  const claim = withoutComments(src("app/claim/page.tsx"));
+  const remembered = claim.indexOf("rememberClaimedPack(");
+  const insert = claim.indexOf(".insert(");
+  assert.ok(insert > 0 && remembered > insert, "/claim remembers a pack it hasn't saved");
+});
+

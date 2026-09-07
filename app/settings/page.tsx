@@ -19,6 +19,7 @@ import { authCheckResult } from "@/lib/auth-screen";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
+import { useFunnelOnce } from "@/lib/use-funnel";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorKey, rejects } from "@/lib/auth-errors";
 import { type KeyedMsg, type KeyedFieldMsg, soleFieldError, groupFieldError } from "@/lib/field-error";
@@ -598,6 +599,15 @@ export default function SettingsPage() {
     setLoading(true);
     setReloadKey((k) => k + 1);
   };
+
+  // This screen puts two prices on it. `upgrade_shown` is the denominator of
+  // shown→checkout, the rate the ad budget is steered by, and an offer nobody
+  // counted makes that rate look better than it is. Both halves of the guard
+  // matter: `plan` reads "free" until the profile arrives, so firing before
+  // then counts an offer the subscriber was never made, and `loadFailed`
+  // draws the failure copy instead of the buttons.
+  const offersUpgrade = !loading && !loadFailed && plan === "free";
+  useFunnelOnce("upgrade_shown", offersUpgrade, { userId: userId || undefined, email: email || undefined });
 
   if (loading) {
     return (

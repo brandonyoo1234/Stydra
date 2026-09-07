@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useCallback, useRef, use } from "react";
+import { useState, useEffect, useCallback, useRef, use, type ReactNode } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
-import { saveExamDate } from "@/lib/profile";
+import { readPlan, saveExamDate } from "@/lib/profile";
+import { planRank, PLAN_PACK_QUOTA } from "@/lib/plan";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { logStudySession } from "@/lib/streak";
 import { saveCardRating } from "@/lib/card-progress";
 import { gradeCard, getDaysUntilExam, examUrgency, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
@@ -36,10 +38,13 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { NOTHING_RATED, deckProgress, deckTally, rateInDeck, type RatedCards } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
+import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { Icon } from "@/components/Icon";
+import { CheckoutLink } from "@/components/CheckoutLink";
+import { useFunnelOnce } from "@/lib/use-funnel";
 import {
   coerceConcepts,
   coerceSteps,
@@ -48,6 +53,71 @@ import {
   type KeyConcept,
   type StudyStep,
 } from "@/lib/pack-shape";
+
+/**
+ * The lock pill's tint: the same two values app/signed-in-home.tsx paints its
+ * locked toolkit cards with, so the padlock means the same thing on both.
+ */
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+
+/**
+ * The one place this screen says Stydra costs money.
+ *
+ * /pack is the last screen of the funnel the ads pay for — app/claim/page.tsx
+ * lands every claimed signup on `/pack/<id>` — and until now the only paid
+ * affordance on it was a padlock pill on the voice tutor, which is a label and
+ * not a link, and which in Instagram's webview is not even a button: there is
+ * no speech recognition there, so app/pack/[id]/page.tsx renders a dead
+ * `<span>` instead. A student could study here for days without learning there
+ * was a price at all, and the two surfaces built to tell them
+ * (components/UpgradeNudge, components/LastFreePack) are both counting things
+ * an account holding one claimed pack does not have.
+ *
+ * Every number in it comes out of a table. `packs` is PLAN_PACK_QUOTA.free from
+ * lib/plan.ts, and the price is the dictionary's own `landing.pricing.pricePro`
+ * — the string tests/price-truth.test.ts checks against PRICE_USD.pro in every
+ * one of the ten languages. Nothing is typed here, and nothing is claimed here
+ * that the plan tables do not already say: no deadline, no scarcity, no
+ * discount, no second price.
+ *
+ * `CheckoutLink` rather than an anchor of its own, for the reason that
+ * component exists: it drops `target="_blank"` inside an in-app browser
+ * (lib/use-in-app-browser.ts), and a new tab is where this funnel dies.
+ */
+function ProOffer({ userId, email, className }: {
+  userId: string | null;
+  email: string | null;
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const price = t("landing.pricing.pricePro");
+  return (
+    <section className={`rounded-2xl p-5 sm:p-6 ${className ?? ""}`}
+      style={{ background: "color-mix(in srgb, var(--primary) 8%, var(--bg))", border: `1px solid ${TINT_BORDER}` }}>
+      <h2 className="text-base font-semibold flex items-center gap-2" style={{ color: S.text }}>
+        <Icon name="spark" size={16} aria-hidden style={{ color: S.primary }} /> {t("pack.offer.title")}
+      </h2>
+      <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>
+        {t("pack.offer.body", { packs: PLAN_PACK_QUOTA.free, price })}
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <CheckoutLink plan="pro" userId={userId} email={email}
+          className="btn-glow inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm"
+          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+          {t("pack.offer.cta", { price })}
+        </CheckoutLink>
+        {/* The other two plans, and the free row's own numbers, are on
+            /upgrade. A reader who wants to compare before paying should not
+            have to press the buy button to find the comparison. */}
+        <Link href="/upgrade" className="relative tap text-sm font-medium transition hover:underline"
+          style={{ color: S.muted }}>
+          {t("pack.offer.compare")}
+        </Link>
+      </div>
+    </section>
+  );
+}
 
 
 
@@ -405,10 +475,24 @@ function RecallMode({
   flashcards: initialFlashcards,
   onRate,
   onExit,
+  offer,
 }: {
   flashcards: Flashcard[];
   onRate: (index: number, ease: Ease) => void;
   onExit: () => void;
+  /**
+   * The Pro offer, drawn under the recall summary, or null when there is
+   * nothing to sell this reader — a paid plan, or somebody else's pack.
+   *
+   * Passed in as a node rather than decided here, so this overlay keeps
+   * knowing nothing about plans or checkouts. It has to be *inside* this
+   * component: the whole thing is `fixed inset-0 z-50`, so an offer rendered
+   * on the page underneath is behind an opaque overlay at the one moment it
+   * would land — the moment a student has just been marked on answers they
+   * typed from memory, which is the thing this product does that a flashcard
+   * app does not.
+   */
+  offer?: ReactNode;
 }) {
   const { locale, t } = useI18n();
   const dialogRef = useFullscreenDialog<HTMLDivElement>(onExit);
@@ -608,6 +692,15 @@ function RecallMode({
               <button onClick={onExit} className="rounded-full px-6 py-3 text-sm font-medium transition"
                 style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.done")}</button>
             </div>
+            {/* Under the two study buttons, never over them: the reader who
+                wants another round should reach that before they reach a
+                price. Only after a session something was actually marked in —
+                a run where the grader was down end to end proved nothing, and
+                selling off the back of it would be selling off a claim the
+                screen has just finished retracting two lines above. */}
+            {offer && tally.correct + tally.partial + tally.incorrect > 0 && (
+              <div className="mt-8 text-left">{offer}</div>
+            )}
           </div>
         ) : (
           <div key={current} className="w-full max-w-xl" style={{ animation: "splashRise 0.3s ease both" }}>
@@ -829,6 +922,19 @@ function PackScreen({ id }: { id: string }) {
   // with.
   const packId = packIdFrom(id);
   const { locale, t } = useI18n();
+  /**
+   * Whether this browser has a speech recogniser — asked here so the toolbar
+   * below can stop advertising a feature it cannot deliver.
+   *
+   * "Study with tutor" is the only Pro feature this page sells, so for a
+   * reader arriving from the advert it is the first paid thing they ever
+   * touch — and on iOS anything that is not Safari, Instagram's in-app
+   * webview included, has no recogniser at all. Sending them to /voice-tutor
+   * from here landed them on that screen's own "needs Safari or Chrome"
+   * panel, which is a better dead end than a mic error but is still a dead
+   * end reached through a padlock.
+   */
+  const speechSupported = useSpeechRecognitionSupported();
   const [pack, setPack] = useState<Pack | null>(null);
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
@@ -868,6 +974,21 @@ function PackScreen({ id }: { id: string }) {
   // progress didn't persist, which is worth interrupting them for.
   const [writeError, setWriteError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  // The address, read out of the same session object the id comes from, so the
+  // Lemon Squeezy form the offer below opens arrives with it already filled in.
+  // A lookup on the click would be a round-trip standing in front of a
+  // purchase, which is the round-trip CheckoutLink was written to avoid.
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  // The viewer's plan, for one thing: the "Pro" pill on the tutor button.
+  // `null` until the read answers and `null` when it fails, and the pill
+  // stays off for both — a padlock drawn over a subscriber's button on the
+  // strength of a dropped read is the mistake tests/plan-unrecognised.test.ts
+  // exists to keep out. Nothing here gates on it: /voice-tutor draws its own
+  // wall, and the pill is a forecast of that wall, not a second copy of it.
+  const [plan, setPlan] = useState<string | null>(null);
+  // Somebody who pays in the checkout tab and comes back to this pack: the
+  // pill comes off, instead of padlocking a subscriber's own tutor.
+  usePlanRefresh(userId, plan, setPlan);
   // "We couldn't reach the database" is a different sentence from "this pack
   // is gone", and only one of them should look like the student lost work.
   const [loadFailed, setLoadFailed] = useState(false);
@@ -1107,6 +1228,7 @@ function PackScreen({ id }: { id: string }) {
       }
       if (userData.user) {
         setUserId(userData.user.id);
+        setUserEmail(userData.user.email ?? null);
         // Only for a pack that is actually here. This fired on every mount,
         // including the two mounts that aren't studying: a read that failed —
         // the screen says so and offers Retry — and an id that isn't a pack,
@@ -1121,7 +1243,7 @@ function PackScreen({ id }: { id: string }) {
         // so nothing rests on this one call landing.
         if (data) logStudySession(supabase, userData.user.id);
 
-        const [progressRes, examRes] = await Promise.all([
+        const [progressRes, examRes, planRead] = await Promise.all([
           supabase.from("card_progress")
             .select("card_index, ease, review_count, next_review")
             .eq("user_id", userData.user.id).eq("pack_id", packId),
@@ -1130,8 +1252,16 @@ function PackScreen({ id }: { id: string }) {
           // exam-date rows read as having none — the countdown and the study
           // plan both vanished from the pack whose date was actually set.
           supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", packId),
+          // Alongside the other two rather than after them: one more read on
+          // the same round trip, and the pill it feeds is above the fold.
+          // Not a `…Res`: readPlan takes the read's error itself and answers
+          // null for a read that failed — the value the pill stays off on —
+          // and "free" for a row with no plan, so the check the two reads
+          // above get below is already inside it.
+          readPlan(supabase, userData.user.id),
         ]);
         if (!alive) return;
+        setPlan(planRead);
 
         // Neither of these was checked, and `?? []` turned a dropped
         // connection into a study history: a pack the student has worked
@@ -1817,6 +1947,34 @@ function PackScreen({ id }: { id: string }) {
   // whose expiry came back unreadable.
   const inviteExpiry = inviteLink && inviteExpiryLine(inviteLink.expiresAt);
 
+  /**
+   * Whether this screen is putting a price in front of its reader, and the one
+   * thing that counts it.
+   *
+   * The offer is drawn twice — once at the foot of the pack, once inside the
+   * recall summary, which is a fixed overlay over the same screen — and both
+   * are drawn under this boolean, so `upgrade_shown` stays one row per screen
+   * rather than one row per place a price appears. That is the same defect the
+   * dashboard had (app/signed-in-home.tsx), and `upgrade_shown` is the
+   * denominator of shown→checkout, which is the rate the ad budget is judged
+   * on: counting one impression twice halves it.
+   *
+   * `plan === "free"` positively, for the reason lib/plan.ts gives: `plan` is
+   * whatever Lemon Squeezy wrote on the profile row, and a tier sold before it
+   * is named in this build arrives as a string nothing here recognises — behind
+   * an account that is already paying. It is also null until the profile read
+   * answers, so nothing is counted, and nothing is offered, before we know.
+   *
+   * Owner only — a pack somebody shared is not this reader's to upgrade around
+   * — and not in edit mode, where every other press on the screen saves
+   * something.
+   */
+  const offersUpgrade = pack !== null && isOwner && !editMode && plan === "free";
+  useFunnelOnce("upgrade_shown", offersUpgrade, {
+    userId: userId ?? undefined,
+    email: userEmail ?? undefined,
+  });
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       {/* A failed write has to be visible from inside the study and recall
@@ -1852,6 +2010,7 @@ function PackScreen({ id }: { id: string }) {
           flashcards={studyPairs.map((p) => p.card)}
           onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setRecallMode(false)}
+          offer={offersUpgrade ? <ProOffer userId={userId} email={userEmail} /> : null}
         />
       )}
       {weakSpotsMode && weakSpotsPairs.length > 0 && (
@@ -1975,11 +2134,56 @@ function PackScreen({ id }: { id: string }) {
                         <Icon name="pencil" size={16} /> {t("pack.recall")}
                       </button>
                     )}
-                    {flashcards.length > 0 && (
+                    {/* A link on a browser that can transcribe, and a plain
+                        badge on one that cannot.
+
+                        The padlock version of this used to be shown to
+                        everybody, which meant a reader in Instagram's webview
+                        met "Pro" on the one feature their browser has no
+                        recogniser for: they either paid and found out on the
+                        next screen, or read a padlock on a dead end. Neither
+                        is a price worth putting in front of somebody. So
+                        where there is no recogniser the control keeps its
+                        place in the row — the feature is real, and it is one
+                        browser away — and stops being something to press,
+                        with the reason in the pill instead of a padlock.
+
+                        The pill is the only part that changes: a `<span>`
+                        rather than an anchor is what makes it not a tap, and
+                        the muted colours are what makes it not look like
+                        one. */}
+                    {flashcards.length > 0 && !speechSupported && (
+                      <span className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium flex items-center gap-1.5"
+                        style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.muted }}>
+                        <Icon name="mic" size={16} aria-hidden /> {t("pack.studyWithTutor")}
+                        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                          style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.muted }}>
+                          {t("pack.tutorNeedsBrowser")}
+                        </span>
+                      </span>
+                    )}
+                    {flashcards.length > 0 && speechSupported && (
                       <Link href={`/voice-tutor?pack=${id}&mode=lecture`}
                         className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition flex items-center gap-1.5"
                         style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
                         <Icon name="mic" size={16} /> {t("pack.studyWithTutor")}
+                        {/* Said here, before the click. The button read the
+                            same to every plan, and a free student learned it
+                            was a paid feature only on the next screen — so
+                            the lock pill the home toolkit wears, and the same
+                            mark means the same thing in both places.
+                            `planRank(plan) < planRank("pro")` rather than a
+                            ternary on the name: it is also false for a tier
+                            this build has never heard of, which ranks above
+                            Max (lib/plan.ts), so an unrecognised subscriber
+                            is not padlocked. "Pro" is the plan's name, not a
+                            word — the home screen prints it untranslated too. */}
+                        {plan !== null && planRank(plan) < planRank("pro") && (
+                          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                            style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
+                            <Icon name="lock" weight={2.25} aria-hidden size={10} /> Pro
+                          </span>
+                        )}
                       </Link>
                     )}
                     {/* Guarded like Recall and the tutor above it. The quiz is
@@ -2283,6 +2487,53 @@ function PackScreen({ id }: { id: string }) {
               </div>
             )}
 
+            {/* ── Demo bridge ─────────────────────────────────────
+                The pack /claim saves is the cards the demo wrote and nothing
+                else: study_guide and key_concepts are written empty on
+                purpose (app/claim/page.tsx), and the app never said so. The
+                student who made an account to keep those cards opened a pack
+                with two sections missing and no way to know the sections
+                exist — the product they were sold sat one paste away,
+                unmentioned. So: the owner, cards but no guide and no
+                concepts, and a sentence about what a full pack builds from
+                the same notes. The shape rather than a card count, because
+                a pack this shape is a demo pack today whatever the demo's
+                count happens to be — and a shared pack saved to the library
+                (app/share/[share_id]/SharePackView.tsx) is written the same
+                way, cards only, which is why the copy names the shape and
+                never says "demo". Owner only — a shared pack is somebody
+                else's to rebuild — and not in edit mode, where every other
+                press saves something. No notes travel: the demo never kept
+                them, and this is a link to /upload, not a claim that they
+                are waiting there.
+
+                And the copy promises a pack, not a repair. It used to open
+                "Only the flashcards, so far" and end "Stydra builds the
+                rest" under a button reading "Build the full pack" — three
+                phrases for an operation this product does not have. /upload
+                saves a *new* pack (app/upload/page.tsx sets `packId` from a
+                fresh save); nothing is ever added to the pack being read. So
+                the student who obeyed ended the session with two packs, one
+                of them a six-card orphan, having spent one of the free
+                month's generations on a promise the next screen could not
+                keep. The wording now leads with the cards they already have
+                and offers "a full pack", which is what the press produces. */}
+            {isOwner && !editMode && studyGuide.length === 0 && keyConcepts.length === 0 && flashcards.length > 0 && (
+              <section className="mb-10 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4"
+                style={{ background: "color-mix(in srgb, var(--primary) 8%, var(--bg))", border: "1px solid color-mix(in srgb, var(--primary) 30%, transparent)" }}>
+                <div className="flex-1">
+                  <h2 className="text-base font-semibold flex items-center gap-2" style={{ color: S.text }}>
+                    <Icon name="spark" size={16} aria-hidden style={{ color: S.primary }} /> {t("pack.demoBridgeTitle")}
+                  </h2>
+                  <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>{t("pack.demoBridgeBody")}</p>
+                </div>
+                <Link href="/upload" className="shrink-0 inline-flex justify-center rounded-full px-5 py-2.5 text-sm font-medium transition"
+                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  {t("pack.demoBridgeCta")}
+                </Link>
+              </section>
+            )}
+
             {/* ── Study Guide ────────────────────────────────────── */}
             {studyGuide.length > 0 && (
               <section className="mb-10">
@@ -2564,6 +2815,18 @@ function PackScreen({ id }: { id: string }) {
                 </Link>
               </div>
             )}
+            {/* The offer, at the foot of the pack.
+                Drawn for every free owner and not only for the demo-shaped
+                pack above it, because the thing missing from this screen was
+                not a nudge at the right moment — it was any statement at all
+                that Stydra is a paid product. `landingFor` in lib/safe-path.ts
+                ends every claimed signup here, so for an account that arrived
+                from an ad this is the screen, and it said nothing about a
+                price. The same panel is handed to the recall overlay above;
+                both are gated on `offersUpgrade`, which is also what counts
+                the impression, exactly once. */}
+            {offersUpgrade && <ProOffer userId={userId} email={userEmail} className="mt-12" />}
+
             {/* ── Danger zone ──────────────────────────────────────
                 A pack could not be deleted. Not here, not on the
                 dashboard, not anywhere: the only way to be rid of one

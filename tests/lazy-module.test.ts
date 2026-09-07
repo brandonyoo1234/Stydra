@@ -127,6 +127,18 @@ test("the shell settles its own gate when the session check never lands", () => 
     "the one place this failure is visible at all");
 });
 
+test("the shell asks the hint before it asks the network", () => {
+  // The SDK chunk is the thing this whole file exists to keep off the first
+  // paint, and until the hint gate landed every visitor from an ad downloaded
+  // it to be told the thing the hint already knew: that they have no session.
+  // Nothing pinned either half of that gate, so this is the pin.
+  const code = withoutComments(src("app/loading-wrapper.tsx"));
+  assert.match(code, /if \(authHint\(\) === "out" && !finishingSignIn\)/,
+    "every ad visitor was fetching the auth chunk to be told they have no session");
+  assert.match(code, /if \(!verified\.current && authHint\(\) === "in"\) return;/,
+    "signing in is a same-tab write, and the gate bouncing on the stale guess is a loop back to /auth");
+});
+
 test("nothing in the shell reads a third auth state", () => {
   const code = withoutComments(src("app/loading-wrapper.tsx"));
   // The claim the test above depends on: there is no branch that renders

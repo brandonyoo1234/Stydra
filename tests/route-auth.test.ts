@@ -87,11 +87,20 @@ const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
     proof: /^(?![\s\S]*\.select\()[\s\S]*\.from\(\"funnel_events\"\)\.insert\(/,
   },
   "app/api/try/route.ts": {
-    // The free demo: the only route in the app that spends Anthropic tokens
-    // with no account behind it, which is why it is metered per browser before
-    // the model is ever called.
+    // The free demo: one of the two routes in the app that spend Anthropic
+    // tokens with no account behind it, which is why it is metered per browser
+    // before the model is ever called.
     credential: "the per-visitor demo quota",
     proof: /anon-quota|reserveAnonAttempt|checkAnonQuota/,
+  },
+  "app/api/try/photo/route.ts": {
+    // The other one, added 2026-09-07: the demo reads a photograph of a page
+    // before there is an account to charge it to. Metered on the same table
+    // and the same two spend ceilings — see `claimDemoRead`, which is
+    // deliberately not `claimDemo`: reading the photo must not spend the pack
+    // the photo is for.
+    credential: "the per-visitor demo quota",
+    proof: /claimDemoRead\(/,
   },
 };
 
@@ -198,9 +207,19 @@ test("only the demo spends model tokens without an account", () => {
   // The expensive half of the rule. Anything calling an AI provider on an
   // unauthenticated request is somebody else's bill, and /try is the one place
   // that was designed for it — metered per browser, capped, and small.
+  //
+  // The provider's name is not enough on its own and never was: a route that
+  // calls `transcribeImage` spends exactly as much and mentions nobody. That
+  // is the blind spot tests/metering-order.test.ts was written about, and it
+  // is why the vision helpers are named here too — without them /try/photo
+  // would have been an unauthenticated vision endpoint that this test read as
+  // a clean bill of health.
   const spending = all
-    .filter((h) => /anthropic|openai|api\.deepgram|generateContent/i.test(h.body))
+    .filter((h) => /anthropic|openai|api\.deepgram|generateContent|transcribe(Image|ScannedPdf)/i.test(h.body))
     .filter((h) => PUBLIC[h.rel])
     .map((h) => h.rel);
-  assert.deepEqual([...new Set(spending)], ["app/api/try/route.ts"]);
+  assert.deepEqual([...new Set(spending)].sort(), [
+    "app/api/try/photo/route.ts",
+    "app/api/try/route.ts",
+  ]);
 });

@@ -58,7 +58,7 @@ export default function TermsPage() {
 
           <Section title="1. Acceptance of Terms">
             <p>By accessing or using Stydra (&ldquo;the Service&rdquo;), you agree to be bound by these Terms of Service (&ldquo;Terms&rdquo;). If you do not agree to these Terms, do not use the Service.</p>
-            <p>These Terms apply to all users worldwide, including users based in the Republic of Korea, and comply with applicable laws including the Act on the Consumer Protection in Electronic Commerce (전자상거래 등에서의 소비자보호에 관한 법률) and relevant Korean consumer protection regulations.</p>
+            <p>These Terms apply to all users worldwide, including users based in the Republic of Korea. Nothing in them limits the rights you have under mandatory consumer law where you live; for consumers in Korea that includes the Act on the Consumer Protection in Electronic Commerce (전자상거래 등에서의 소비자보호에 관한 법률) and other Korean consumer protection law, which apply whatever these Terms say.</p>
             <p>We reserve the right to update these Terms at any time. Continued use of the Service after changes constitutes acceptance of the new Terms. We will notify users of material changes by email or via an in-app notice.</p>
           </Section>
 
@@ -107,6 +107,8 @@ export default function TermsPage() {
             <p><strong style={{ color: S.text }}>Fair use:</strong> Reasonable fair-use limits protect the Service from automated or abusive use. They apply to {FAIR_USE_SCOPE}, including any plan described above as unlimited, and they cover features beyond the allowances listed above. They are set well above normal study activity, and ordinary use will not reach them. If you do hit one, you will see a clear message and the limit resets at the start of the next month — contact us if you genuinely need more.</p>
             <p>Payments are processed securely by <strong style={{ color: S.accent }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>
             <p><strong style={{ color: S.text }}>Billing:</strong> {BILLING_TERMS}</p>
+            <p><strong style={{ color: S.text }}>Taxes:</strong> Applicable taxes are calculated and shown at checkout by our payment provider, Lemon Squeezy.</p>
+            <p><strong style={{ color: S.text }}>Introductory pricing:</strong> Introductory discounts apply to the first payment only; renewals are charged at the listed price.</p>
             <p><strong style={{ color: S.text }}>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period. You will continue to have access to paid features until the period ends.</p>
             <p><strong style={{ color: S.text }}>Refunds:</strong> We offer refunds within 7 days of initial purchase if you are not satisfied with the Service. To request a refund, contact us at <CopyEmail style={{ color: S.accent }} />. Refunds are not available for renewals after the initial billing period. Korean consumers may also have statutory cancellation rights under the Act on the Consumer Protection in Electronic Commerce.</p>
             <p><strong style={{ color: S.text }}>Price changes:</strong> We may change subscription prices with 30 days&rsquo; advance notice. Continued use after a price change constitutes acceptance of the new price.</p>
@@ -186,7 +188,7 @@ export default function TermsPage() {
           </Section>
 
           <Section title="16. Termination">
-            <p><strong style={{ color: S.text }}>By you:</strong> You may stop using the Service and close your account at any time by contacting us at <CopyEmail style={{ color: S.accent }} />.</p>
+            <p><strong style={{ color: S.text }}>By you:</strong> You may stop using the Service and close your account at any time by contacting us at <CopyEmail style={{ color: S.accent }} />, or from the Danger Zone in Settings. <strong style={{ color: S.text }}>Closing your account does not cancel a paid subscription.</strong> Cancel the subscription first — <strong style={{ color: S.text }}>Manage billing</strong> in Settings opens Lemon Squeezy&rsquo;s cancellation page for it — or email us and we will cancel it for you. Closing the account removes the stored link to that page, so a subscription still running afterwards has to be cancelled through us or through Lemon Squeezy directly, and until it is cancelled it keeps billing.</p>
             <p><strong style={{ color: S.text }}>By us:</strong> We may suspend or terminate your account immediately and without notice if you violate these Terms, engage in fraudulent activity, or if we discontinue the Service. Upon termination, your right to use the Service ceases immediately.</p>
             <p>Sections 8 (Your Content — deletion provisions), 9, 10, 13, 14, 15, and 17 survive termination.</p>
           </Section>
@@ -212,6 +214,7 @@ export default function TermsPage() {
               <CopyEmail style={{ display: "block", margin: "4px 0 0", color: S.accent }} />
               <p style={{ margin: "4px 0 0", color: S.muted }}>Seoul, Republic of Korea</p>
             </div>
+            <p style={{ marginTop: 12 }}>Stydra is operated by an individual based in Seoul, Republic of Korea, rather than by a company, and &ldquo;Stydra&rdquo; is the name of the service rather than of a registered business. Email is the only contact channel and it reaches that person directly. All payments are taken and invoiced by Lemon Squeezy, as described in Section 5; Stydra never receives or stores your card details.</p>
           </Section>
 
         </div>

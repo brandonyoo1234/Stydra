@@ -252,6 +252,34 @@ export function mergeAttribution(
   return local ?? fromMetadata;
 }
 
+/**
+ * When the advert was clicked, in milliseconds.
+ *
+ * Meta's `_fbc` is `fb.1.<ms>.<fbclid>` and it reads that second field as the
+ * time of the click — not as the time we got round to rebuilding the value.
+ * `lib/capi.ts` rebuilds it whenever the cookie is missing, which on this
+ * funnel is most of the time (the advert opens in Instagram's webview and the
+ * cookie never leaves it), and rebuilt at `Date.now()` the number is the
+ * beacon's own clock: minutes out on the demo, days out by the time the
+ * purchase webhook fires. A click time that disagrees with Meta's own costs
+ * match quality on every conversion attributed through it.
+ *
+ * `first_seen` is that click. `parseAttribution` writes it once, on the landing
+ * that carried the fbclid, and nothing overwrites it — which is the same
+ * property that makes it the answer to "how long is this funnel".
+ *
+ * Null rather than a guess when there is no timestamp or it doesn't parse: a
+ * record written before the field existed has none, and `synthesizeFbc`'s
+ * callers already fall back to now, which is the answer they were giving
+ * anyway. A wrong number here would be worse than the one it replaced.
+ */
+export function clickTimeMs(attribution: Attribution | null): number | null {
+  const iso = attribution?.first_seen;
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
 /** The fields a funnel event carries, out of the first touch. */
 export function attributionPayload(attribution: Attribution | null): {
   utmSource?: string;
@@ -260,6 +288,7 @@ export function attributionPayload(attribution: Attribution | null): {
   utmContent?: string;
   utmTerm?: string;
   fbclid?: string;
+  fbclidSeenAt?: number;
 } {
   if (!attribution) return {};
   return {
@@ -269,5 +298,10 @@ export function attributionPayload(attribution: Attribution | null): {
     utmContent: attribution.utm_content,
     utmTerm: attribution.utm_term,
     fbclid: attribution.fbclid,
+    // Travels beside the fbclid rather than being derived at the far end,
+    // because the far end is a server that only knows when the beacon arrived.
+    // `?? undefined` so it drops out of the body the way every other absent
+    // field does, instead of being sent as a null the route has to read.
+    fbclidSeenAt: clickTimeMs(attribution) ?? undefined,
   };
 }

@@ -30,15 +30,21 @@ create table if not exists funnel_events (
   -- category nobody notices is missing from the readout for a fortnight.
   --
   -- Five of these are Meta's names lowercased (view_content, lead,
-  -- complete_registration, initiate_checkout, purchase) and five exist only
-  -- here (page_view, upgrade_shown, demo_refused, claim_lost, first_pack).
-  -- The first-party-only five are the ones that carry the denominators: a
-  -- landing→demo rate needs the landing views, and Meta is never told about
-  -- those because volume costs money and answers nothing it optimises on.
+  -- complete_registration, initiate_checkout, purchase) and seven exist only
+  -- here (page_view, upgrade_shown, demo_refused, demo_sample, signup_submitted,
+  -- claim_lost, first_pack). The first-party-only seven are the ones that carry the
+  -- denominators: a landing→demo rate needs the landing views, and Meta is
+  -- never told about those because volume costs money and answers nothing it
+  -- optimises on. demo_sample is a press of /try's "sample notes" button — a
+  -- canned pack, not a generation, so never a lead and never relayed.
+  --
+  -- This list and FUNNEL_EVENTS in lib/funnel.ts are one list: a name in the
+  -- client that is not here is a row this constraint refuses, and the route
+  -- drops it with a 204 and a console.error.
   event text not null check (event in (
     'page_view', 'view_content', 'lead', 'complete_registration',
     'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
-    'claim_lost', 'first_pack'
+    'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack'
   )),
 
   -- The same uuid the browser's pixel call used, so Meta can fold the two
@@ -82,6 +88,26 @@ create table if not exists funnel_events (
 -- Idempotent upgrades for a table created before a column existed.
 alter table funnel_events add column if not exists refusal_code text;
 alter table funnel_events add column if not exists webview boolean;
+
+-- And for a table created before demo_sample and signup_submitted joined the
+-- taxonomy: the inline check above only applies on create, so an existing table
+-- keeps the list it was made with. Re-issued under the name Postgres gives an
+-- inline column check (<table>_<column>_check), so this replaces rather than
+-- duplicates.
+--
+-- This list must be the inline one above, verbatim. It drifted once already —
+-- signup_submitted was added to the create-table list and not to this one, so
+-- re-running this file against the live table would have installed a constraint
+-- that rejects the event the file had just been edited to allow, and every
+-- signup_submitted row would have been dropped with a 204 no gate can see.
+-- tests/funnel-log.test.ts is what now holds the two lists and FUNNEL_EVENTS
+-- together; if you add an event name, all three change.
+alter table funnel_events drop constraint if exists funnel_events_event_check;
+alter table funnel_events add constraint funnel_events_event_check check (event in (
+  'page_view', 'view_content', 'lead', 'complete_registration',
+  'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
+  'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack'
+));
 
 -- Every rate query is "count of event X in a window", and every drill-down
 -- starts from one browser's rows in order.

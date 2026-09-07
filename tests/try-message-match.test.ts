@@ -67,13 +67,20 @@ test("the offer is stated before anything is asked for", () => {
 
 test("the one free pack is said in the pitch, not first at the refusal", () => {
   assert.equal(ANON_PACKS_PER_IP, 1, "the demo cap moved; the singular below is now a lie");
-  // English only, because this is the sentence the wording rule is written
-  // against. The nine other dictionaries are held to the count by
-  // tests/stated-limit.test.ts, which is the test that would catch a digit.
-  assert.match(EN.sub, /\bone free pack\b/i, "the pitch doesn't say how many");
-  // Still said under the button too. Two places, because the pitch is what a
-  // scroller reads and this is what somebody about to press reads.
-  assert.match(EN.noAccount, /\bone\b/i);
+  // The pitch is the eyebrow, the heading and the sub together — the three
+  // lines above the box, in that order (the first test holds the order). The
+  // singular moved from the sub to the eyebrow when the sub was cut to one
+  // sentence for a phone's fold; which of the three says it matters less than
+  // that it is said before the box. English only, because this is the sentence
+  // the wording rule is written against. The nine other dictionaries are held
+  // to the count by tests/stated-limit.test.ts, which is the test that would
+  // catch a digit.
+  const pitch = `${EN.eyebrow} ${EN.heading} ${EN.sub}`;
+  assert.match(pitch, /\bone free pack\b/i, "the pitch doesn't say how many");
+  // It used to be asserted a second time on `growth.try.noAccount`, the line
+  // under the build button. That line stopped rendering and the key is gone;
+  // the pitch above is now the only place the cap is stated, which is the
+  // placement this test's own rule 2 asks for.
 });
 
 test("no price reaches the page the advert pays for", () => {

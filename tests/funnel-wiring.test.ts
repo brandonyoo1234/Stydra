@@ -19,6 +19,14 @@ import assert from "node:assert/strict";
 import { FUNNEL_EVENTS } from "../lib/funnel";
 import { pixelEventName } from "../lib/pixel-boot";
 import { PRICE_USD } from "../lib/plan";
+import {
+  MARK_TTL_MS,
+  UPGRADE_KEY,
+  clearUpgradeStarted,
+  markUpgradeStarted,
+  shouldStartSchedule,
+  type MarkMemory,
+} from "../lib/plan-refresh";
 import { src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -57,13 +65,38 @@ test("lead fires on a finished pack, not on a request that was made", () => {
   // counts every refusal, every timeout and every dropped stream as a
   // conversion — and a campaign optimised towards that finds the audience
   // most likely to be refused.
-  const guard = TRY.indexOf('if (acc.cards.length === 0) throw');
-  const lead = TRY.indexOf('track("lead"');
+  //
+  // The claim is made in one closure, `reportLead`, and the shape of that
+  // closure is the rule: a signed-in run is not a stranger's demo and claims
+  // nothing, and a ref keeps one pack from ever counting twice, because the
+  // closure is reachable from two places — the clean end of the stream, and
+  // the catch, when the connection dropped after the cards had arrived. Those
+  // cards are a finished pack on the screen, and were the one completed demo
+  // this page never reported.
   const fetchAt = TRY.indexOf('"/api/try"');
+  const guard = TRY.indexOf('if (acc.cards.length === 0) throw');
+  assert.ok(fetchAt !== -1, "the demo request moved; this test is now measuring nothing");
   assert.ok(guard !== -1, "the empty-stream guard moved; this test is now measuring nothing");
-  assert.ok(lead !== -1, "/try stopped reporting a completed demo");
-  assert.ok(lead > guard, "lead fires before the stream is known to have carried a card");
-  assert.ok(fetchAt !== -1 && lead > fetchAt);
+
+  const leads = [...TRY.matchAll(/track\("lead"/g)].map((m) => m.index);
+  assert.equal(leads.length, 1, "lead is claimed from more than one place, so one pack can count twice");
+  const closure = TRY.indexOf("function reportLead()");
+  assert.ok(closure !== -1 && closure < leads[0], "/try stopped reporting a completed demo through reportLead");
+  const gate = TRY.slice(closure, leads[0]);
+  assert.match(gate, /if \(accountId \|\| leadFired\.current\) return;/,
+    "a signed-in run, or a second call for the same pack, claims a lead");
+  assert.match(gate, /leadFired\.current = true;/, "the ref is read but never set, so the second call still counts");
+
+  // Called after the stream is known to have carried a card, and from the
+  // catch only when cards are on the screen. Nothing between the request and
+  // the guard claims anything — that is the "around the fetch" this test
+  // exists to refuse.
+  const clean = TRY.indexOf("reportLead();", guard);
+  assert.ok(clean !== -1 && clean > guard, "lead fires before the stream is known to have carried a card");
+  assert.match(TRY, /if \(acc\.cards\.length > 0\) reportLead\(\);/,
+    "a stream that dropped after the cards arrived is a finished pack that goes unreported");
+  assert.doesNotMatch(TRY.slice(fetchAt, guard), /reportLead\(\)|track\("lead"/,
+    "lead is claimed around the request, which counts every refusal");
 });
 
 test("a refusal is reported as a refusal, and carries its code", () => {
@@ -117,11 +150,15 @@ test("registration carries what Meta matches an account by", () => {
 
 // ── Checkout ───────────────────────────────────────────────────────────────
 
-test("both checkout branches report, and neither invents a price", () => {
+test("every checkout branch reports, and none invents a price", () => {
   // Ten checkout entries across the app go through this one component, and it
-  // has two branches: the anchor a screen that knows its viewer renders, and
-  // the button /upload and the walls render. Half the instrumentation is a
-  // conversion rate over a self-selected half of the buyers.
+  // has three branches: the anchor a screen that knows its viewer renders, the
+  // button /upload and the walls render, and the copy-the-link button both
+  // paid cards on /upgrade render. Two thirds of the instrumentation is a
+  // conversion rate over a self-selected two thirds of the buyers.
+  //
+  // The name and the count changed when the third branch was found reporting
+  // nothing. The premise did not: every branch that opens a checkout counts it.
   // Both anchor branches — the new tab and the webview's same-tab — share one
   // `press`, which is the point of it being one.
   assert.match(CHECKOUT, /const press = \(\) => \{\s*markUpgradeStarted\(\);\s*recordCheckout\(plan, userId, email\);\s*\};/,
@@ -130,8 +167,23 @@ test("both checkout branches report, and neither invents a price", () => {
     "one of the two anchor branches opens a checkout nobody counted");
   assert.match(CHECKOUT, /markUpgradeStarted\(\);\s*recordCheckout\(plan, user\.id, user\.email\);/,
     "the click-resolve branch opens a checkout nobody counted");
-  assert.match(CHECKOUT, /value: PRICE_USD\[plan\]/,
-    "a price typed into an analytics call drifts from the one being charged");
+  // The copy-the-link branch, which is the one a student with no card of their
+  // own uses. It reports on the successful copy and only then: a clipboard that
+  // refused produced nothing to pay with.
+  assert.match(CHECKOUT, /const ok = await copyText\(href\);[\s\S]*?\bif \(ok\) recordCheckout\(plan, userId, email\);/,
+    "the copy-the-link branch opens a checkout nobody counted");
+  assert.equal(CHECKOUT.match(/recordCheckout\(/g)?.length, 4,
+    "a checkout branch was added or removed without the count here moving");
+  // This asked for the bare `PRICE_USD[plan]` until the discount was wired
+  // into every checkout the app opens. The premise it was written on — never a
+  // number typed here — has not changed; what changed is that the list price
+  // stopped being the number the buyer is charged. lib/purchase.ts now reports
+  // the Purchase through `firstPaymentUsd`, and Meta reads InitiateCheckout
+  // against Purchase for the same buyer, so the pair has to be computed the
+  // same way or the funnel reads as a broken integration rather than a cheap
+  // product. Still sourced from lib/plan.ts, still nothing typed.
+  assert.match(CHECKOUT, /value: firstPaymentUsd\(PRICE_USD\[plan\]\)/,
+    "the checkout reports a price the buyer will not be charged, or one typed here");
   assert.doesNotMatch(CHECKOUT, /value:\s*\d/, "a hardcoded price reached the ad account");
 });
 
@@ -154,10 +206,28 @@ test("the browser never reports the purchase itself", () => {
 // ── The denominators ───────────────────────────────────────────────────────
 
 test("every surface that offers a price reports having offered it", () => {
-  for (const file of ["components/UpgradePrompt.tsx", "components/UpgradeWall.tsx", "components/UpgradeNudge.tsx"]) {
-    const code = withoutComments(src(file));
-    assert.ok(fired(code).includes("upgrade_shown"), `${file} offers a price and counts nothing`);
-  }
+  // This used to name three components, by hand, and that is precisely how
+  // app/signed-in-home.tsx came to draw five checkout buttons and fire nothing
+  // while this file stayed green: a list nobody remembers to extend is a list
+  // that certifies whatever is on it. The screen every signed-in visit starts
+  // on was invisible in the funnel for as long as the list was the test.
+  //
+  // So the population is the source. `<CheckoutLink` is a price on a screen —
+  // it is the only way to reach Lemon Squeezy from this app — and an offer
+  // nothing counted is a checkout with no denominator: the rate that decides
+  // where the ad budget goes is shown→checkout, and half of it was missing.
+  //
+  // No exception for app/upgrade/page.tsx. It is the one screen that exists to
+  // sell, so it was the obvious candidate for "counts it another way", and it
+  // does not: it fires the same `upgrade_shown` from the same hook as the rest.
+  // An exclusion written here would be a hole nothing else in this suite closes.
+  const offenders = sources()
+    .filter(([path]) => path.startsWith("app/") || path.startsWith("components/"))
+    .map(([path, text]) => [path, withoutComments(text)] as const)
+    .filter(([, code]) => code.includes("<CheckoutLink"))
+    .filter(([, code]) => !fired(code).includes("upgrade_shown"))
+    .map(([path]) => path);
+  assert.deepEqual(offenders, [], "these put a price on the screen and count nothing");
 });
 
 test("the nudge counts the render that shows, not the mount that might", () => {
@@ -190,4 +260,107 @@ test("nothing mints its own event id beside a track call", () => {
     .filter(([, text]) => /newEventId\(/.test(withoutComments(text)))
     .map(([path]) => path);
   assert.deepEqual(offenders, [], "these mint an event id outside the one place that pairs it");
+});
+
+// ── The second initiate_checkout that one purchase should never produce ────
+//
+// This file is about numbers that lie, and there is a way to make the checkout
+// count lie that has nothing to do with where a `track` call sits. A student
+// pays, comes back, and the screen still says Free with the buy button still
+// live. Some of them press it again — a second `initiate_checkout` for one
+// purchase, which deflates checkout→purchase on the exact ad set the budget
+// follows — and all of them read the first press as a payment that failed.
+//
+// What was supposed to prevent that is the post-checkout poll in
+// lib/use-plan-refresh.ts. It was armed by a mark in sessionStorage that the
+// first reader consumed, and app/loading-wrapper.tsx mounts a reader in the
+// root layout of every page, resolving its user from a local session read
+// while /upgrade, /podcast, /dashboard and /upload resolve theirs over the
+// network. The wrapper won every time. The screen with the buy button on it
+// polled not at all, and in Instagram's webview there is no second tab whose
+// return would have woken it.
+
+/** sessionStorage, in a suite with no DOM. Returns the map behind it. */
+function fakeSessionStorage(): Map<string, string> {
+  const map = new Map<string, string>();
+  (globalThis as { sessionStorage?: unknown }).sessionStorage = {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => { map.set(k, String(v)); },
+    removeItem: (k: string) => { map.delete(k); },
+  };
+  return map;
+}
+
+test("two screens mounted together both start the post-checkout poll", () => {
+  const store = fakeSessionStorage();
+  // The root layout's copy, and the screen that took the money, both mounted,
+  // each with its own `plan` in its own useState and no way to hear the
+  // other's answer.
+  const wrapper: MarkMemory = { handled: null };
+  const money: MarkMemory = { handled: null };
+  markUpgradeStarted(1_000);
+
+  assert.equal(shouldStartSchedule(wrapper, 1_100), true, "the root layout's copy never polled");
+  assert.equal(
+    shouldStartSchedule(money, 1_100), true,
+    "the screen holding the live buy button was starved by whichever reader got there first",
+  );
+  // Once each per mark, though. Two schedules from one instance over one
+  // purchase is two reads per delay and a second that outlives the answer.
+  assert.equal(shouldStartSchedule(wrapper, 1_200), false);
+  assert.equal(shouldStartSchedule(money, 1_200), false);
+  assert.equal(store.has(UPGRADE_KEY), true, "the mark was consumed by whoever looked first");
+});
+
+test("a webhook slower than the schedule is picked up by the next mount", () => {
+  fakeSessionStorage();
+  markUpgradeStarted(1_000);
+  const first: MarkMemory = { handled: null };
+  assert.equal(shouldStartSchedule(first, 1_000), true);
+  // Half a minute of reads and the plan has not moved, so nothing cleared the
+  // mark. Coming back from checkout in a webview is a fresh document rather
+  // than a tab switch, which means a new instance with an empty memory — and
+  // that instance has to be allowed to pick the wait back up.
+  const remount: MarkMemory = { handled: null };
+  assert.equal(shouldStartSchedule(remount, 40_000), true, "the wait ended with the schedule");
+});
+
+test("a second purchase attempt in the same tab is a second schedule", () => {
+  fakeSessionStorage();
+  const memory: MarkMemory = { handled: null };
+  markUpgradeStarted(1_000);
+  assert.equal(shouldStartSchedule(memory, 1_000), true);
+  markUpgradeStarted(5_000);
+  assert.equal(
+    shouldStartSchedule(memory, 5_000), true,
+    "a memory of yes/no would leave the second attempt unpolled",
+  );
+});
+
+test("the mark ends when the plan moves, or when it ages out", () => {
+  const store = fakeSessionStorage();
+  markUpgradeStarted(1_000);
+  // What a read that saw the plan change does, and the only thing that should.
+  clearUpgradeStarted();
+  assert.equal(store.has(UPGRADE_KEY), false);
+  assert.equal(
+    shouldStartSchedule({ handled: null }, 1_100), false,
+    "a purchase that already landed goes on polling",
+  );
+
+  markUpgradeStarted(1_000);
+  assert.equal(
+    shouldStartSchedule({ handled: null }, 1_000 + MARK_TTL_MS + 1), false,
+    "an abandoned checkout polls on for ever",
+  );
+});
+
+test("the hook arms the poll by looking, not by taking", () => {
+  const hook = withoutComments(src("lib/use-plan-refresh.ts"));
+  assert.match(hook, /if \(shouldStartSchedule\(memory\)\)/, "the mark is being consumed again");
+  assert.ok(!hook.includes("takeUpgradeStarted"), "the one-shot reader is back in the hook");
+  assert.match(
+    hook, /clearUpgradeStarted\(\);\s*onPlanRef\.current\(next\);/,
+    "nothing ends the mark at the moment the purchase is noticed",
+  );
 });

@@ -15,6 +15,7 @@ import { isPlan, planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
+import { useFunnelOnce } from "@/lib/use-funnel";
 import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n";
 import { coerceStoredPacks } from "@/lib/pack-shape";
@@ -362,6 +363,15 @@ export default function ProfilePage() {
   // answer "no" for every tier this build hasn't heard of, so a subscriber
   // above Pro read a heading offering to sell them a plan.
   const paying = planRank(plan) > planRank("free");
+
+  // This screen puts two prices on it. `upgrade_shown` is the denominator of
+  // shown→checkout, the rate the ad budget is steered by, and an offer nobody
+  // counted makes that rate look better than it is. Both halves of the guard
+  // matter: `plan` reads "free" until the profile arrives, so firing before
+  // then counts an offer the subscriber was never made, and `loadFailed`
+  // draws the failure copy instead of the buttons.
+  const offersUpgrade = !loading && !loadFailed && plan === "free";
+  useFunnelOnce("upgrade_shown", offersUpgrade, { userId: userId || undefined, email: email || undefined });
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>

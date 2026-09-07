@@ -1,0 +1,386 @@
+[
+ {
+  "dimension": "message-match",
+  "severity": 2,
+  "title": "No visual proof above the fold — the ad's payoff frame is streaming cards, the landing screen is an empty grey box",
+  "evidence": "app/try/page.tsx:804-951: the entire above-fold region is nav, eyebrow, h1, sub, label, an empty textarea, a trust line and two buttons. There is no card, no screenshot, no image. All three ads in META-ADS-BATCH-1.md cut to a screen recording of cards streaming in (\"screen-record Stydra: paste a wall of lecture notes, hit build, let the cards stream in, then flip one card\", :98-100; Ad 3's \"Over the cards: `6 real flashcards. seconds.`\", :215). The one control that would reproduce that frame is below the fold (finding 3).",
+  "cost": "Message match is currently word-level only. The visitor arrives with a picture in their head of a card with a question on it and is shown a form, which is the single most common cause of the 2-3 second bounce on a paid landing page. It also means the page asks for work (paste) before showing any evidence the work pays off.",
+  "fix": "Put one static example card — question face, `growth.try.tapToReveal` affordance — inline between the sub and the label, or as the empty state *inside* the result area hoisted above the box. Real content from lib/demo-packs, not an invented testimonial."
+ },
+ {
+  "dimension": "message-match",
+  "severity": 2,
+  "title": "The word 'demo' sits under the CTA and quietly downgrades '6 real flashcards'",
+  "evidence": "en.ts:1559 `noAccount: \"No account needed · one free demo pack\"` renders at :921 immediately under the button that says \"Get my 6 flashcards\", 250px below an eyebrow that calls the same thing \"One free pack\" (en.ts:1552). Below the fold the same idea is repeated a third time, harder: `footnote` (en.ts:1607, rendered :1212-1215) — \"This demo writes 6 cards with a fast model. Inside the app, packs are built with a stronger one\". The ads never use the word: they promise \"Six real flashcards\" (META-ADS-BATCH-1.md:121) and \"6 cards, no account\" (:280).",
+  "cost": "\"Demo\" is a product-team word that tells the visitor what they are about to see is the lesser version — the exact opposite of the ad's \"real\". Putting it in the last four words before the tap trades away the credibility the h1 just bought, for no gain: the honest content of the line (\"no account needed\", \"one free\") survives without it.",
+  "fix": "\"No account needed · one free pack\" — matches the eyebrow and the ad, loses nothing true. Leave the model caveat in the footnote where it is earned, after the cards exist."
+ },
+ {
+  "dimension": "message-match",
+  "severity": 2,
+  "title": "The only outbound link above the fold sits between the notes box and the button",
+  "evidence": "app/try/page.tsx:893-910 renders the trust line with a real <Link href=\"/privacy\"> in the middle of it, at y≈518-565 — directly in the path between the textarea (ends y=471) and the primary CTA (starts y=534). The same link already exists in the page's own footer at :1252-1254, so above the fold it is a duplicate.",
+  "cost": "On a phone the underlined word is a fingertip-sized exit placed in the click path of the one button the campaign is paying for, and in an Instagram webview leaving /try means losing the pasted notes and (unless they use back) the visit. The reassurance is worth keeping; the navigation is not.",
+  "fix": "Keep the sentence, drop the link — /privacy is already one tap away in the footer at :1252. If the link must stay above the fold, move the whole trust line below the CTA row so it is not standing between the paste and the press."
+ },
+ {
+  "dimension": "demo-experience",
+  "severity": 2,
+  "title": "Oversized-paste 413 shows file-upload copy, never clears when the visitor trims, and its byte bound punishes non-Latin scripts",
+  "evidence": "app/api/try/route.ts:174-180 refuses when content-length > MAX_BODY_BYTES = TRY_MAX_CHARS * 32 = 192,000 bytes, code `payload_too_large`. lib/api-response.ts:141 maps that to `errors.tooLarge`, which is en.ts:747: \"That's too big to send in one go. Split it into smaller files — a chapter or a lecture each.\" — the visitor pasted text, there are no files. app/try/page.tsx:567 `ours = failure.status !== 400`, so a 413 is classed as ours: :651 stores `aboutNotes: !ours` = false, and lib/demo-limits.ts noticeSurvivingEdit keeps that alert on screen no matter how much the visitor deletes, contradicting the live willTrim hint below it. The bound is in bytes: Sinhala and Hindi are 3 bytes/char in UTF-8, so the effective ceiling is ~64,000 characters for si/hi against 192,000 for en — below MAX_NOTES_CHARS (80,000, lib/notes-limits.ts:69), the limit the rest of the app uses. And page.tsx:559 posts the full `notes` rather than `notes.slice(0, TRY_MAX_CHARS)`, so a phone uploads everything the server is about to discard.",
+  "cost": "Paste -> demo run. Rare, but every part of it is wrong at once: the wrong noun, an alert that cannot be dismissed by doing what it asks, and a stricter rule for the Sinhala audience this product was taken to.",
+  "fix": "Slice on the client (`notes.slice(0, TRY_MAX_CHARS)` in the fetch body) so the 413 is unreachable from the page at all; give `payload_too_large` a paste-flavoured key on /try; and treat 4xx as `aboutNotes: true` rather than only 400."
+ },
+ {
+  "dimension": "demo-experience",
+  "severity": 2,
+  "title": "\"6\" is hard-coded in four places while nothing clamps or checks how many cards the stream produced",
+  "evidence": "en.ts:1555 heading \"…6 real flashcards in seconds\", :1559 cta \"Get my 6 flashcards\", :1606 footnote \"This demo writes 6 cards\", :369 auth.claimSubtitle \"Your 6 cards are ready — create your free account…\". app/try/page.tsx:350 `hasPack = !streaming && cards.length > 0` — the round-1 fix deliberately treats a stream that dropped after 3 cards as a pack and draws the signup panel over it (:620-634 comment says so). Nothing between the stream and /auth reads cards.length; DEMO_CARDS = 6 (:99) is used only to slice the canned sample. So the dropped-stream visitor the fix was written for presses \"Save my pack\" and /auth greets them with \"Your 6 cards are ready\" over 3.",
+  "cost": "Dropped stream -> /auth -> /claim. A number stated four times and then contradicted at the signup screen is the kind of small lie a wary first-time visitor notices at exactly the moment they are deciding whether to hand over an email.",
+  "fix": "Make the claim count-aware: pass the real count into `claimSubtitle` as a var ({count} cards are ready), and either accept fewer than six silently on the page or say \"up to 6\". The generation prompt already asks for exactly 6; the copy should not assume it got them."
+ },
+ {
+  "dimension": "demo-experience",
+  "severity": 2,
+  "title": "The sample button overwrites the visitor's pasted notes with no confirmation and no undo",
+  "evidence": "app/try/page.tsx:936 gates the button on `!realPackOnScreen` — i.e. on whether cards are showing, not on whether the textarea is empty — and :940 `setNotes(SAMPLE)` replaces the contents outright. The textarea is controlled (:864 value={notes}), so the browser's own undo cannot bring the paste back, and the sample's follow-up button (:1096) then sets notes to \"\". A visitor who pastes a lecture and then taps the full-width button under the CTA out of curiosity has lost it.",
+  "cost": "Paste -> demo run. Losing a paste on a phone means re-finding and re-copying the source inside an in-app webview, which is where people give up.",
+  "fix": "Hide the sample button once `notes.trim().length > 0` (it has served its purpose by then), or confirm before replacing non-empty notes."
+ },
+ {
+  "dimension": "demo-experience",
+  "severity": 2,
+  "title": "The landing screen's primary CTA is disabled, and a tap on it does nothing at all",
+  "evidence": "app/try/page.tsx:915 `disabled={streaming || notes.trim().length === 0}` with `disabled:opacity-60 disabled:cursor-not-allowed` (:916). On arrival the box is empty, so the one thing the ad promised — \"Get my 6 flashcards\" — renders greyed out, and a tap produces no focus, no message, no scroll. The only enabled control on the first screen is the ghost sample button beneath it.",
+  "cost": "Ad click -> first paste. A greyed primary button on the landing screen reads as \"not ready yet\" and a dead tap gives the visitor nothing to do next; the enabled button next to it steers them into the sample path, which is the weakest branch of this funnel (see finding 1).",
+  "fix": "Keep the button enabled when the box is empty and make the press focus the textarea (and show the hint), the way the button already answers a too-short paste with a sentence rather than a refusal to be pressed."
+ },
+ {
+  "dimension": "demo-experience",
+  "severity": 2,
+  "title": "After a refusal, an older pack reappears under a heading that says nothing about where it came from",
+  "evidence": "app/try/page.tsx:636-642 — when a run brings no cards and the visitor is a stranger, readStashedPack() puts the previous pack's title and cards back on screen. The textarea still holds the notes the visitor just pasted, and the panel below draws the ordinary saveHeading \"Keep this pack — free.\" (en.ts:1577) with no indication that these cards are from an earlier session and a different source. The red alert above says \"You've already used your free demo pack.\"",
+  "cost": "Second demo attempt -> signup. The visitor pasted chapter 2, was refused, and is now looking at chapter 1's cards presented as though they were just built. It reads as the product ignoring their input — the exact impression demo-limits.ts:60-66 says truncation must avoid.",
+  "fix": "When the cards on screen came from the stash rather than this run, label them: reuse `saveHeading` but add a line (\"This is the pack you made earlier — it's still yours to keep\"). One boolean of state, one string."
+ },
+ {
+  "dimension": "demo-experience",
+  "severity": 1,
+  "title": "A stranger's two panel buttons are the same link with different labels",
+  "evidence": "app/try/page.tsx:1139-1146 primary Link -> `signupPath(\"/claim\")` labelled saveCta \"Save my pack & keep studying\", and :1193-1200 secondary Link -> `signupPath(\"/claim\")` labelled againSignup \"Build another pack — free account\". Identical hrefs, same destination, same intent mark.",
+  "cost": "Signup panel -> /auth. Two buttons that look like a choice and aren't; a second option always costs some decision time, and here it buys nothing.",
+  "fix": "Either drop the secondary for the plain stranger case, or make it genuinely different (the copy-cards escape hatch, which currently only appears when carryBlocked is true)."
+ },
+ {
+  "dimension": "signup-claim-onboarding",
+  "severity": 2,
+  "title": "A refused signup gives no visual feedback on the fields and puts the message below the fold",
+  "evidence": "app/auth/page.tsx:581-584 renders the error `<p id=\"auth-error\">` after `</form>`, i.e. below both buttons and the terms paragraph, with `mt-6`. Nothing scrolls or moves focus when `setError` runs. lib/field-error.ts:106-111 `attrs()` returns only `aria-invalid` and `aria-describedby`, and `grep -rn aria-invalid app/globals.css` is empty — so the marked field gets no border, no colour, nothing. Measured at 375px width the alert's top edge sits ≈571px down the document (nav 88 + h1 36 + 2-line subtitle 48 + form mt-8 32 + email 76 + 16 + password/forgot 100 + 16 + stacked buttons 108 + 2-line terms 51), against a usable Instagram-webview viewport of ~560-700px.",
+  "cost": "The most useful sentence on the page — en.ts:381 \"There's already an account with that email. Log in instead.\" — is the one most likely to be off-screen, and the field the visitor must change is not marked. On a small phone the visible result of tapping Sign up is a button that dims and undims.",
+  "fix": "Move the alert above the button row (still inside the form, still `id=\"auth-error\"` so the aria wiring holds) and, on set, `errorRef.current?.scrollIntoView({ block: \"center\" })` plus focus. Optionally give `[aria-invalid] input` a red border token in globals.css so the marked box says so too."
+ },
+ {
+  "dimension": "signup-claim-onboarding",
+  "severity": 2,
+  "title": "\"Your 6 cards are ready\" is asserted for a pack that may hold fewer",
+  "evidence": "en.ts:369 auth.claimSubtitle, hardcoded in all ten locales, is chosen purely from `redirect === \"/claim\"` (app/auth/page.tsx:426-433) — /auth never sees the pack. app/try/page.tsx:351 `hasPack = !streaming && cards.length > 0` shows the signup panel for any non-empty pack, and :626 `if (acc.cards.length > 0) reportLead()` exists precisely because a stream can drop with a partial pack on screen; app/try/page.tsx:387 stashes `cards` as-is.",
+  "cost": "The visitor whose stream dropped at card three is told twice — on /try and again on /auth — that six cards are waiting, then opens a pack with three. It is a small lie told at the exact moment the product is asking for trust, and it is the state that is most likely on a flaky mobile connection, which is all of the paid traffic.",
+  "fix": "/auth can read the stash itself: `readStashedPack()?.flashcards.length` in an effect and interpolate `{count}` into claimSubtitle (the i18n layer already supports vars and the test suite checks placeholder parity). If that is more machinery than it is worth, drop the number: \"Your cards are ready — create your free account and they're saved to your library.\""
+ },
+ {
+  "dimension": "signup-claim-onboarding",
+  "severity": 2,
+  "title": "The username prefill arrives after 3-5 sequential round trips, or not at all",
+  "evidence": "app/onboarding/page.tsx:80 `supabase.auth.getUser()` (network) → :121 `readProfile` (network) → :134 `await freeNameFor(user)` → app/onboarding/page.tsx:471-477 loops up to three `isUsernameTaken` calls one after another. `if (checkError) return null` at :474 abandons the prefill on a single flaky response. The box is autoFocused (:412) and the fill is guarded by `setUsername((typed) => typed || suggested)` (:135), so anything the visitor types first wins.",
+  "cost": "The whole point of the prefill is to turn the one screen between a new account and its pack into a single tap. On the connection the ad traffic actually has, the box is still empty when the keyboard opens, so the visitor either invents a name anyway or stares at a blank field — and on a flaky network they get nothing, silently.",
+  "fix": "Fill the box synchronously from the session's cached email — `supabase.auth.getSession()` is a localStorage read and already used at :175 — then run the availability check in the background and only replace the value if it comes back taken. The save path re-validates regardless (:181-196), so an optimistic fill costs nothing."
+ },
+ {
+  "dimension": "signup-claim-onboarding",
+  "severity": 2,
+  "title": "The first pack view opens with what the pack is missing, above the cards",
+  "evidence": "app/pack/[id]/page.tsx:2349 renders the demo-bridge section (`studyGuide.length === 0 && keyConcepts.length === 0 && flashcards.length > 0`) before the Study Guide (:2365), Key Concepts (:2396) and Flashcards (:2426) sections. On a freshly claimed pack the two blocks that would otherwise sit above it are both empty — the smart action bar needs `dueCardPairs.length > 0 || hardCardPairs.length > 0` (:2131) and the share panel needs `shareUrl` (:2196) — so the banner is the first content under the header. Its copy is en.ts:1484-1486: \"Only the flashcards, so far\" / \"Build the full pack\", a link to /upload.",
+  "cost": "The delivery moment — the screen the whole funnel was paying to reach — leads with a deficiency notice and a button pointing away from the cards, before the visitor has seen a single one of them. A direct-response reader would say: let them have the win first, then make the next ask.",
+  "fix": "Move the `<section>` at app/pack/[id]/page.tsx:2349-2363 to just after the Flashcards section ends (:2501). Same copy, same CTA, read after the cards land rather than instead of them."
+ },
+ {
+  "dimension": "signup-claim-onboarding",
+  "severity": 1,
+  "title": "The password rule is only ever stated by refusing one",
+  "evidence": "app/auth/page.tsx:289 `if (action === \"signup\" && password.length < MIN_PASSWORD)` shows `settings.passwordMin`; lib/password.ts:19 MIN_PASSWORD = 6. The password field (app/auth/page.tsx:494-520) carries no hint text and no minLength, while the comparable field on the next screen does — app/onboarding/page.tsx:414-416 keeps `onboarding.usernameRule` permanently under the input.",
+  "cost": "A visitor who types a four-character password taps the button, waits, and gets a red box (which per the finding above may be off-screen) telling them a rule nobody mentioned. It is one extra round of failure at the single gate every paying customer passes through.",
+  "fix": "Render a static hint under the password field when `intent === \"signup\"`, reusing the existing `settings.passwordMin` string so no new key or translation is needed."
+ },
+ {
+  "dimension": "activation-upgrade",
+  "severity": 2,
+  "title": "The AI tutor is the first benefit named in the upgrade pitch, and free users can never see it exists — its only teaser is on a page the mobile bottom nav never links to",
+  "evidence": "nudge.body (en.ts:90) opens \"Pro unlocks the AI tutor on every page…\" and proF3 repeats it. app/loading-wrapper.tsx:418 `const showSidebar = loggedIn && plan !== \"free\";` and :470 `{splash !== \"show\" && showSidebar && <AITutorChrome ... />}` — the tutor chrome is not rendered at all for free plans, locked or otherwise. The only locked teaser is the TOOLKIT card `{ href: \"#ai-tutor\", access: \"pro\" }` at app/signed-in-home.tsx:306-315, rendered at :700-733. But the mobile nav is NAV_ITEMS at app/loading-wrapper.tsx:124-129 = /dashboard (labelled nav.home), /review, /upload, /quiz, plus a 5th slot that is /upgrade for free users (:162) — no tab points at `/`. So the claimer's whole session-one path (pack -> dashboard -> upload -> quiz) never passes the one screen where the flagship Pro feature is visible.",
+  "cost": "The nudge and the /upgrade page both sell a feature the buyer has no way to have seen, touched, or wanted. \"Unlocks the AI tutor on every page\" is an abstraction to someone who has never had a page with a tutor on it. Every high-converting freemium app shows the locked thing; this one hides it entirely, then bills for it.",
+  "fix": "Render the tutor chrome for free users in a locked state — same launcher, tapping it opens an UpgradeWall for pro instead of the panel (fire upgrade_shown from there). That turns the most-repeated line in the upgrade copy into something the visitor has already reached for. If that is too large, at minimum make nav.home's /dashboard destination carry the locked-toolkit teaser, or point one nav slot at `/` so the teaser is reachable on mobile at all."
+ },
+ {
+  "dimension": "activation-upgrade",
+  "severity": 2,
+  "title": "components/UpgradeWall.tsx fires upgrade_shown with no userId, so wall impressions cannot be joined to the checkouts and purchases they produced",
+  "evidence": "components/UpgradeWall.tsx:51 `useFunnelOnce(\"upgrade_shown\", !alreadyPaying);` — no payload object. The component takes no userId prop at all, and both CTAs are `<CheckoutLink plan=\"pro|max\" userId={null} ...>`. Every other price surface passes one: components/UpgradeNudge.tsx uses `useFunnelOnce(\"upgrade_shown\", shows, { userId })`, app/upgrade/page.tsx:91 uses `{ userId }`, and the checkout event itself carries it (components/CheckoutLink.tsx recordCheckout -> track(\"initiate_checkout\", { userId, email, ... })). Note CheckoutLink's !userId branch still resolves the session on click, so the purchase is attributed — it is the impression that is anonymous.",
+  "cost": "Wall-shown and checkout-started land in db funnel_events with no shared key, so the owner cannot answer \"how many people who saw the voice-tutor wall bought\" — only the two totals separately. With ~100 users, aggregate rates are noise; per-user joins are the only way to read a $100 test. It also means the same person hitting the wall on three pages is indistinguishable from three people.",
+  "fix": "Add an optional `userId` (and `email`) prop to components/UpgradeWall.tsx, pass it into `useFunnelOnce(\"upgrade_shown\", !alreadyPaying, { userId })` and down into both CheckoutLinks, and thread it from the callers that already have it (app/voice-tutor/page.tsx, and the podcast/deepdive walls)."
+ },
+ {
+  "dimension": "pricing-checkout",
+  "severity": 2,
+  "title": "Two identical primary CTAs — Max is sold as hard as Pro to someone with one pack",
+  "evidence": "app/upgrade/page.tsx:135-136 define a single shared `ctaClass` / `ctaStyle` (`background: S.primary`), used verbatim by the Pro CheckoutLink (line 155) and the Max CheckoutLink (line 173). The only differentiation is the card border/glow and the \"Recommended\" badge (lines 221-228). On mobile Max is card two of three, at y=834 with its button at y=1263.",
+  "cost": "One page, two equally weighted primary buttons at $7.99 and $24.99, shown to a visitor whose entire product experience is six flashcards. Choice friction at the exact moment the page is asking for a decision, and the $24.99 button is the one that makes the $7.99 feel like a compromise rather than the obvious next step.",
+  "fix": "Give Max a secondary treatment on mobile — outline button, `S.accent` text on transparent — so exactly one filled primary button exists per screen. Costs nothing but a second style constant."
+ },
+ {
+  "dimension": "pricing-checkout",
+  "severity": 2,
+  "title": "\"Email us within 7 days for a full refund\" with no email address in view",
+  "evidence": "app/upgrade/page.tsx:246-258 renders only `landing.pricing.riskTitle` + `riskBody`; the promise (en.ts:313) says \"email us\" and the page contains no address, no mailto and no contact link. The address exists only behind the Terms link, at app/terms/page.tsx:111 via `<CopyEmail />`. /upgrade has no footer — the only outbound links are Terms and Privacy in the new micro-line (lines 273-280) and a Dashboard button in the nav.",
+  "cost": "A risk-reversal whose mechanism the reader cannot see is weaker than one they can. \"Email us\" reads as \"find us first\", which is the opposite of the frictionless feeling the line is trying to buy — and it is the only thing on the page standing between $7.99 and \"what if it's rubbish\".",
+  "fix": "Put the address in the sentence: \"…email <CopyEmail /> within 7 days of your first payment for a full refund.\" The component already exists and is already used on /terms; the key needs one `{email}` hole, which lib/i18n/index.ts:169 handles and tests/i18n-vars.test.ts already covers for split-style keys."
+ },
+ {
+  "dimension": "pricing-checkout",
+  "severity": 2,
+  "title": "The persuasion copy is competent filler: a coffee cliché, a subtitle about cancelling, and a duplicated Max bullet",
+  "evidence": "en.ts:1115 subtitle = \"One click to upgrade, one click to cancel — everything you've built stays.\" — the sub-headline under a $7.99 ask leads with how to stop paying. en.ts:1117 anchor = \"Pro costs less than a coffee a week. Max, less than a coffee a day.\" en.ts:318-319: maxDesc says \"with our highest limits\" and maxF4 says \"Highest usage limits on every AI feature\"; maxF2 \"Unlimited flashcards per pack\" and maxF5 \"Unlimited photo problem solves\" are the specific cases maxF4 restates.",
+  "cost": "Nothing here is false and nothing bounces a visitor on its own, but the page's three chances to say what the money changes about this student's week are spent on cancellation mechanics, the single most over-used price anchor in consumer SaaS, and a bullet that repeats its own card description. A cold visitor reads it as \"generic pricing page\" and gives it generic attention.",
+  "fix": "Rewrite the subtitle to amplify the outcome (what a Pro study week looks like versus a Free one) and move cancellation into the risk line, where it already lives. Replace the coffee anchor with the concrete comparison the visitor just lived: the demo gave 6 cards, Free gives 10 a pack, Pro gives 25 and unlimited packs. Replace maxF4 with a limit a reader can picture."
+ },
+ {
+  "dimension": "pricing-checkout",
+  "severity": 2,
+  "title": "Nothing pins checkout[discount_code] — the one revenue-bearing param added this round is untested",
+  "evidence": "`grep -rn 'discount_code' tests/` returns zero hits. tests/checkout.test.ts asserts 36 things about the URL — user_id presence (line 74), email inclusion and empty-value handling (48-51), ua trimming and the 400-char cap (59-64), the no-meta identity property (67), plan-to-path mapping (43) and that only components/CheckoutLink.tsx may call checkoutUrl (118-120) — and nothing about the discount. The env-override branch at lib/checkout.ts:114 (`?? \"LAUNCH30\"`, empty string turns it off) is likewise unexercised.",
+  "cost": "In a repo whose stated culture is that tests pin the contracts a type check cannot see, the parameter that determines what every first-time buyer is actually charged is the one nothing defends. A refactor that reorders the params, drops the trailing `if`, or flips `??` to `||` silently returns every checkout to full price with no test failure and no visible symptom.",
+  "fix": "Add three assertions to tests/checkout.test.ts: the param is present with the default; setting NEXT_PUBLIC_LS_DISCOUNT_CODE to \"\" omits it; and it never appears on managePlanUrl. Also add the one thing PRE-FLIGHT.md:40-43 currently only asserts in prose — that a missing code is ignored rather than surfaced as an error on the Lemon Squeezy form — by opening one checkout URL with a deliberately bogus code before the campaign funds."
+ },
+ {
+  "dimension": "pricing-checkout",
+  "severity": 1,
+  "title": "InitiateCheckout reports list price too, and the runbook caveat names only the Purchase",
+  "evidence": "components/CheckoutLink.tsx:106 sends `value: PRICE_USD[plan]` for `initiate_checkout`, and lib/purchase.ts:228 sends the same for Purchase. META-ADS-RUNBOOK.md:404-412 documents the inflation but scopes it to \"`lib/purchase.ts` sends $7.99 for Pro and $24.99 for Max\"; PRE-FLIGHT.md:64-66 repeats the Purchase-only framing.",
+  "cost": "While LAUNCH30 is live, both the intent event and the revenue event carry a number 1.43x the amount charged. The campaign optimises on Lead, so no delivery decision depends on it, but anyone reading the Events Manager value columns for InitiateCheckout gets the same overstatement the runbook warns about for Purchase, without the warning.",
+  "fix": "One clause in META-ADS-RUNBOOK.md §8: name components/CheckoutLink.tsx alongside lib/purchase.ts, so \"treat the value columns as counts, not sums\" covers both events."
+ },
+ {
+  "dimension": "trust-legal",
+  "severity": 2,
+  "title": "CCPA table still says NO for commercial information while the app stores subscriptions and reports purchases to Meta",
+  "evidence": "app/privacy/page.tsx:282 — \"D. Commercial information | Transaction information, purchase history | NO\" — under a column headed \"Collected\" (line 277). But app/api/webhooks/lemonsqueezy/route.ts:149 writes { plan, customer_portal_url } and :166 writes plan_subscription_id and plan_updated_at to profiles, and the policy itself at line 212 says the purchase report \"carries a SHA-256 hash of the name you gave at checkout\". The fixers corrected row F at line 284 in this same table and left D untouched.",
+  "cost": "Nothing at the moment of purchase, everything if the disclosure is ever tested. The one row in the CCPA table that describes paying customers is the row that is wrong, in a policy the buyer is pointed at from the checkout trust line the fixers just added (app/upgrade/page.tsx:270-282). A privacy notice that denies collecting purchase history on the page that takes purchases is the kind of inconsistency a complaint is built from.",
+  "fix": "Flip row D to YES with an example that matches the code: \"Plan, subscription identifier and billing status from our payment provider\". While the table is open, row B (\"Name, contact information, financial information — NO\") also contradicts row A's YES for name and email; say NO only to the financial half or set B to YES."
+ },
+ {
+  "dimension": "trust-legal",
+  "severity": 2,
+  "title": "Privacy §4 enumerates the pages the pixel loads on and omits /onboarding, the one signed-in page in the PageView list",
+  "evidence": "app/privacy/page.tsx:212 lists them exhaustively: \"On our public pages — the homepage, our marketing pages, the free demo, sign-up, and the page where a demo pack is claimed\". lib/pixel-boot.ts:89-99 (PIXEL_PAGE_VIEW_PATHS) contains \"/\", \"/try\", \"/auth\", \"/claim\", the three marketing pages and \"/vs/turbolearn\" — and \"/onboarding\" at line 93, which is reachable only after an account exists and where setPixelIdentity has already run (lib/pixel-boot.ts:334-336), so the report carries the hashed email and account identifier. InitiateCheckout likewise fires from /upgrade (PIXEL_EVENTS at lib/pixel-boot.ts:146), another page absent from that sentence, though the event itself is disclosed.",
+  "cost": "Credibility of the best paragraph on the site. §4 is unusually specific and honest — that is exactly why an enumerated list that is wrong by one item is costly: a reader who checks it once and finds a page missing stops trusting the rest of it, and the missing page is the one where the report carries an identified user rather than an anonymous one.",
+  "fix": "Replace the enumeration with a rule that cannot drift: \"On our public pages and on the account-setup step immediately after sign-up — currently the homepage, our marketing pages, the free demo, sign-up, the page where a demo pack is claimed, and the username step\". Better still, make the sentence's list the same constant the code reads, or add a test asserting every PIXEL_PAGE_VIEW_PATHS entry is named in PRIVACY_HTML."
+ },
+ {
+  "dimension": "trust-legal",
+  "severity": 2,
+  "title": "/auth promises \"your 6 cards\" from the URL alone, so a dropped stream sends a 3-card pack to a page that says 6",
+  "evidence": "en.ts:369 — claimSubtitle: \"Your 6 cards are ready — create your free account and they're saved to your library.\" It is chosen at app/auth/page.tsx:429-432 on midClaim, which is nothing but `redirect === \"/claim\"` (line 118). Meanwhile app/try/page.tsx:608 only throws when the stream carried zero cards and :626 reports the lead on any non-empty result, and :387 stashes exactly what arrived: savePendingPack({ title, flashcards: cards }). A stream that drops after three cards therefore stashes three and links to signupPath(\"/claim\") at :1141.",
+  "cost": "The signup step, for exactly the visitors who already had a degraded experience. Someone who watched the stream stall at three cards is told on the next screen that six are waiting, then lands on a library holding three — a small, checkable lie at the moment they are deciding whether the product is careful. The same visitor is the one the round-1 dropped-stream lead fix went out of its way to keep counting.",
+  "fix": "Pass the real count instead of hardcoding it. Stash already knows it, so read pendingPack.flashcards.length on /auth (readStashedPack is now exported for exactly this kind of read) and make claimSubtitle a counted string — \"Your {count} cards are ready…\" with { one, other } — the way lib/plan.ts:425 trialBadge already handles a number that ten locales inflect differently."
+ },
+ {
+  "dimension": "trust-legal",
+  "severity": 2,
+  "title": "The seller a buyer is asked to trust with $24.99/month is a personal Gmail address and the word \"Seoul\"",
+  "evidence": "app/terms/page.tsx:209-214 renders the whole trader identity as \"Stydra\" + CopyEmail + \"Seoul, Republic of Korea\"; components/CopyEmail.tsx:5 resolves that to a personal address, brandonyoo3147@gmail.com, which also appears six times in app/privacy/page.tsx and is the sole channel for the refund promise (app/terms/page.tsx:111), the privacy-rights requests (privacy line 307), the appeals process (line 311) and dispute resolution (terms:196). Terms §17 at :195 and :197 put governing law and the competent courts in the Republic of Korea, with no business name, registration number, street address or phone anywhere.",
+  "cost": "The refund promise the fixers just made load-bearing on /upgrade. \"Email us within 7 days for a full refund\" is only as strong as the address it points at, and a first-name Gmail reads as a hobby project rather than a company that will still answer in month three — the exact doubt a stranger has before a recurring charge. The Seoul jurisdiction compounds it: a US student reading that disputes go to the courts of Seoul, from a seller identified by a Gmail, is being asked for more trust than the page has earned. (Lemon Squeezy is merchant of record, which softens the payment risk — but nothing on the site says so, and Terms §5 presents Stydra as the seller.)",
+  "fix": "Route every one of these through a domain mailbox — support@stydra.xyz and privacy@stydra.xyz forwarding to the same inbox costs nothing and the domain is already owned — and change the single constant in components/CopyEmail.tsx so all eleven call sites move at once. Then add one line to the /upgrade trust sentence naming Lemon Squeezy as merchant of record, since that is both true and the strongest trust fact available on that page."
+ },
+ {
+  "dimension": "mobile-webview",
+  "severity": 2,
+  "title": "/upgrade shows a bare centred \"Loading…\" behind two sequential network round trips",
+  "evidence": "app/upgrade/page.tsx: `if (plan === null) return <PlanUnknown … />`, and `plan` is only set after `getUser()` (a network call, not the localStorage `getSession`) followed by `readProfile`. components/PlanUnknown.tsx:46 renders, while not failed, only `<p className=\"text-sm\">{loadingText ?? t(\"common.loading\")}</p>` on a full-screen flex-centred shell — no prices, no plan names, no skeleton.",
+  "cost": "Free → paid. A webview on cellular pays for both hops in series; the pricing page is a blank word for that whole time. This is the exact screen where the money is asked for and it is the only screen in the funnel that shows nothing at all while it thinks.",
+  "fix": "Render the three plan cards immediately with prices (they are static) and only gate the CTA label / current-plan badge on `plan`, or replace PlanUnknown's loading branch with a skeleton of the actual card grid."
+ },
+ {
+  "dimension": "mobile-webview",
+  "severity": 2,
+  "title": "The escape hint shows the visitor a wall of tracking parameters right above the conversion CTA",
+  "evidence": "components/BrowserHint.tsx:97 `<p className=\"mt-2 break-all text-xs\" style={{ color: S.accent }}>{href}</p>` with `href = window.location.href` (:59). The campaign URL is `stydra.xyz/try?lang=en&utm_source=meta&utm_campaign=…&utm_content=…` plus whatever `fbclid` Meta appends — at `text-xs` with `break-all` inside a 375px card that is roughly four wrapped lines of `utm_`/`fbclid` gibberish, sitting at app/try/page.tsx:1021 directly above the \"Save my 6 cards\" panel.",
+  "cost": "Trust at the signup decision. The docblock's reasoning for keeping the query string (attribution survives the paste) is sound, but it optimises the analytics at the expense of what the stranger reads. Visible ad-tracking codes are the single most recognisable \"you are being tracked\" signal, shown at the exact moment the page asks for an email address.",
+  "fix": "Keep the full URL in what the Copy button writes, but display a truncated form — host + path, or the URL with the query collapsed to an ellipsis. `copyText(href)` at :65 stays untouched, so the pasted link keeps every tag."
+ },
+ {
+  "dimension": "mobile-webview",
+  "severity": 2,
+  "title": "Tapping the privacy link after pasting notes returns to an empty textarea",
+  "evidence": "app/try/page.tsx:896-906 puts the trust line's `<Link href=\"/privacy\" prefetch={false}>` in the same tab (client navigation, no target). `grep -n \"sessionStorage\\|localStorage\" app/try/page.tsx` returns only the two pending-pack lines (:26 comment, :385) — `notes` is never persisted, and the stash is written after generation, not on input. Back from /privacy remounts /try with `notes` empty.",
+  "cost": "Demo start, for the subset who read the privacy line before handing over their coursework — precisely the cautious visitor the trust line is aimed at. They lose the paste and, in a webview with no address bar, the back gesture is not obviously safe to them either.",
+  "fix": "Persist `notes` to sessionStorage on change and restore it on mount, or make /privacy open in a new tab from this page. The first is better in a webview, where a second tab is not guaranteed."
+ },
+ {
+  "dimension": "performance",
+  "severity": 2,
+  "title": "The anonymous ad landing page ships the signed-in app's chrome: theme picker, install prompt, plan quotas, billing helpers",
+  "evidence": "app/loading-wrapper.tsx sits in the root layout and statically imports ThemePicker (line 9), Icon (10), InstallPrompt (12), readPlan (14), usePlanRefresh (15), railReserve/clearOfRail (18) and showsBottomNav (19). The result on /try: .next/static/chunks/0cep5_294ark-.js (31,610 raw / 10,135 br) carries `icon-arctic.png`, `icon-forest.png`, `pwa.installHint`, `browserHintDismissed`, `lemonsqueezy.com` and `markUpgradeStarted`; .next/static/chunks/00hsg655wve3u.js (19,348 raw / 5,370 br) carries `PLAN_PACK_QUOTA`, `PLAN_PODCAST_QUOTA`, `PLAN_SOLVE_QUOTA`, `customer_portal_url` and `isUsernameTaken`. The billing string arrives via lib/use-plan-refresh.ts:10, which imports markUpgradeStarted from lib/plan-refresh.",
+  "cost": "~51 KB raw / ~15.5 KB brotli of code an anonymous visitor cannot reach any screen for, parsed on the main thread before /try is interactive. It is also what makes the shell's unconditional loadSupabase() call (finding 1) structurally necessary — the shell believes it must know the plan.",
+  "fix": "Wrap the signed-in half of loading-wrapper.tsx in the same `dynamic(() => import(...), { ssr: false })` treatment already applied to AITutorChrome at line 39 — one `AppChrome` module holding ThemePicker, InstallPrompt, usePlanRefresh and the bottom nav, mounted only once `authHint()` says \"in\" or the session resolves signed-in. The public pages then carry the nav logo, language selector and nothing else."
+ },
+ {
+  "dimension": "performance",
+  "severity": 1,
+  "title": "The English demo pack rides eagerly even though only a deliberate button press needs it",
+  "evidence": "lib/demo-pack.ts:26 `import en from \"@/lib/demo-packs/en\";` is static while lines 34-44 route the other nine locales through `import()`. lib/demo-packs/en.ts is 6,667 bytes of prose; its strings (\"Calvin cycle\", \"Limiting factor\", \"What limits the rate\", \"How the two stages connect\") are present in the eager shared chunk .next/static/chunks/0wmjtkwk_l06e.js (37,203 raw / 10,455 br). The only /try consumer is app/try/page.tsx:734 `const pack = await demoPack(locale)`, reached from the \"Use sample notes\" button at line 940.",
+  "cost": "A couple of KB brotli on every /try load for content the majority of visitors — who paste their own notes, which is the point of the page — never see. The file's own header comment already argues this case for the other nine locales.",
+  "fix": "Make `en` a tenth entry in LOADERS and drop the static import, keeping a synchronous English fallback only for the `catch`. The cost is one round trip at the moment of a deliberate button press, where a short wait is already expected and a skeleton is already on screen."
+ },
+ {
+  "dimension": "tracking",
+  "severity": 2,
+  "title": "view_content (Meta ViewContent) fires on /try for signed-in visitors and for the owner, while lead is correctly gated",
+  "evidence": "app/try/page.tsx:337-338 `useFunnelOnce(\"page_view\", true, { locale }); useFunnelOnce(\"view_content\", true, { locale });` — both unconditional. Compare app/landing-page.tsx:384, which the same codebase gates: `useFunnelOnce(\"page_view\", loggedIn === false, { locale })`. And compare app/try/page.tsx:685, where lead *is* gated: `if (accountId || leadFired.current) return;`. ViewContent is in PIXEL_EVENTS (lib/pixel-boot.ts:142) so it reaches Meta from the browser on every /try mount, including the owner's.",
+  "cost": "ViewContent is the /try denominator and the retargeting-audience seed. Every visit to /try by one of the ~100 existing users, and every one of the owner's own QA passes, adds a ViewContent to the ad account — and META-ADS-RUNBOOK.md's whole \"Subtract the baseline that was you\" bullet exists because that pollution is already known to be a problem. It also makes the /try view -> lead rate read lower than it is, on the exact number that decides whether the creative or the page is at fault.",
+  "fix": "Gate it the way the landing page already gates its own: hold view_content until the session lookup at app/try/page.tsx:293-304 answers, and pass `accountId === null` as the `when` argument. useFunnelOnce's ref latch already handles the extra renders, and its docblock says `when` is meant to be exactly this kind of computed condition. Leave the first-party page_view ungated if the arrival count is wanted for everyone; only the Meta-bound event needs the gate."
+ },
+ {
+  "dimension": "tracking",
+  "severity": 2,
+  "title": "_fbc is synthesized with Date.now() from a first-touch fbclid that may be months old, although the click time is stored",
+  "evidence": "app/api/events/route.ts:223 `const rebuilt = synthesizeFbc(fbclid, now);` and lib/capi.ts:225 `synthesizeFbc(identity.fbclid, identity.fbclidSeenAt ?? nowMs)` — the events route never passes fbclidSeenAt, so it always resolves to now. The fbclid it is handed comes from lib/funnel.ts:334 `attributionPayload(firstTouch())`, i.e. localStorage, which lib/attribution.ts:125-136 reads back with no expiry at all. lib/attribution.ts:73 already stores `first_seen` (the ISO click time), but lib/attribution.ts:256-273 attributionPayload deliberately omits it, so the route has nothing better to use. lib/purchase.ts:218 shows the team knows the difference — it goes to the database for `click.seenAt` rather than stamping now.",
+  "cost": "For a first visit this is harmless (click and first beacon are seconds apart). For a returning visitor whose _fbc cookie is gone but whose localStorage survived — Safari clearing site data, a webview handing off to the real browser weeks later — the rebuilt fb.1.<now>.<fbclid> tells Meta a months-old click just happened. Meta reads that timestamp for attribution windows, so a conversion gets credited to a click recency that never existed, in whichever direction Meta's model happens to move.",
+  "fix": "Add `firstSeen` to the FunnelPayload and to attributionPayload (lib/attribution.ts:256), forward it in eventBody, and in app/api/events/route.ts:223 and relayEvent pass `Date.parse(firstSeen)` as the timestamp when it parses, falling back to now. Two lines each side, and it makes the events route agree with what lib/purchase.ts already does."
+ },
+ {
+  "dimension": "tracking",
+  "severity": 1,
+  "title": "CAPI events fired from a pack page report event_source_url = https://stydra.xyz/pack/*, an address the site never served",
+  "evidence": "lib/funnel.ts:389-393 redactPath turns /pack/<id> into the literal string \"/pack/*\"; app/api/events/route.ts:170 stores that; app/api/events/route.ts:325 hands it to sourceUrlFromPath, which at lib/capi.ts:262 returns canonicalUrl(\"/pack/*\") = \"https://stydra.xyz/pack/*\". That same function's own docblock (lib/capi.ts:255-258) states the rule it is breaking: \"better a Lead with no page than one that claims to have happened at an address this site never served\". The reachable case is initiate_checkout from an UpgradeWall or UpgradeNudge on a pack page — lib/pixel-boot.ts:113-115 pixelMaySee already suppresses the browser half there, so the CAPI copy is the only one, and it goes with the fabricated URL.",
+  "cost": "Events Manager groups by URL, so the ad account gets a phantom page with a wildcard in it sitting beside the real ones. Nothing is lost or double-counted; the URL breakdown just has a row that cannot be clicked through to anything.",
+  "fix": "In lib/capi.ts:259-263, return null when the redacted path still contains \"*\" — the docblock already argues for exactly that, and an InitiateCheckout with no event_source_url is strictly more honest than one pointing at a page that does not exist."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 2,
+  "title": "The eyebrow and the line under the CTA say the same thing, 180px apart, in all 10 locales",
+  "evidence": "en.ts:1552 \"One free pack — no signup, no card\" and en.ts:1559 \"No account needed · one free demo pack\", rendered at app/try/page.tsx:810 and :926 with only the heading, sub, label, textarea, trust line and button between them. Same duplication in every locale (de.ts:1330/1344 \"Ein kostenloses Paket — keine Anmeldung, keine Karte\" / \"Kein Konto nötig · ein kostenloses Demo-Paket\").",
+  "cost": "Two of the six lines on the only screen a paid visitor is guaranteed to read are the same line. The slot under the primary CTA is where a direct-response page kills the last objection before the tap — how long it takes, what happens next, that nothing is charged — and it is spent repeating the eyebrow. Repetition also flattens the eyebrow's punch: a claim restated verbatim reads as filler, not emphasis.",
+  "fix": "Keep the eyebrow as the offer and make noAccount the reassurance about what happens next: \"Takes about ten seconds · nothing is charged, ever.\" — or delete noAccount entirely and let the trust line above the button carry it. Ten short strings."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 2,
+  "title": "/upgrade repeats \"cancel in one click\" and buries the 7-day refund — the strongest new claim — in a subordinate tail clause",
+  "evidence": "app/upgrade/page.tsx:208 renders upgrade.subtitle \"One click to upgrade, one click to cancel — everything you've built stays.\" (en.ts:1114); :257-258 renders riskTitle + riskBody, and en.ts:314 now opens \"Cancel in one click — no emails, no \"are you sure\" loops.\" The refund — \"email us within 7 days of your first payment for a full refund\", backed by app/terms/page.tsx:111 — is the second half of the second sentence, in muted 14px, below the three plan cards. The risk block's bolded lead-in is the generic, unfalsifiable riskTitle \"Try it risk-free.\" (en.ts:313).",
+  "cost": "There is no free trial, so the money-back promise is the only thing standing between $7.99 and a cold visitor's card. On a phone it is roughly three screens down, in grey, after a clause the same page already made two screens earlier. Meanwhile the boldest words in the block say nothing checkable. Round 1 added the right promise and then hid it behind its own filler.",
+  "fix": "Move the claim into the title: riskTitle -> \"7-day money-back guarantee.\" and riskBody -> \"If Pro or Max isn't for you, email us within 7 days of your first payment and we refund it in full. Cancelling is one click — no emails, no \"are you sure\" loops.\" Then cut \"one click to cancel\" from upgrade.subtitle so the page says it once. Two keys, ten locales."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 2,
+  "title": "FAQ a5's new absolute \"and nowhere else\" is contradicted by a feature listed 21 lines above it",
+  "evidence": "en.ts:337 \"…they're only sent to the AI provider that builds your pack, and nowhere else.\" vs en.ts:316 freeF5 \"Share packs, friends & the leaderboard\" — both render in the same landing scroll. app/share/[share_id]/ exists and app/pack/[id]/page.tsx:2342 notes a shared pack saved to a library. Same absolute in all ten: es.ts \"y a ningún otro sitio\", de.ts \"und sonst nirgendwohin\", zh.ts \"不会去任何别的地方\", si.ts \"වෙන කොතැනකටවත් නොවේ\".",
+  "cost": "Round 1 flagged \"never shared\" as untrue because sharing exists; the fix swapped it for a stronger absolute that the same page still contradicts. Anyone comparing tools reads the pricing table and the FAQ in one pass, and the two disagree. It also over-claims against the privacy policy the page links to, which discloses processing by Anthropic plus Meta measurement reports (app/privacy/page.tsx:212,220) — a reader who checks finds a longer list than \"nowhere else\".",
+  "fix": "Say what is actually true and is still the strong version: \"Your notes and packs belong to you. We never sell them and they're never used to train AI models — they go to the AI provider that builds your pack, and to nobody else unless you share a pack yourself.\" Ten locales."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 2,
+  "title": "\"never stored\" on /try is an absolute the linked Privacy Policy immediately qualifies",
+  "evidence": "en.ts:1560 `trustLine: \"Your notes are only used to build these cards — never stored. {privacy}\"`, rendered with a live link to /privacy at app/try/page.tsx:894-911. app/api/try/route.ts genuinely persists nothing but a refusal code (only insert is funnel_events at :152), so the Stydra half is true — but app/privacy/page.tsx:220 tells the reader who follows the link \"Your input, output, and personal information will be shared with and processed by this AI Service Provider\" (Anthropic). All ten locales carry the unqualified absolute (de \"nie gespeichert\", ja \"保存されることはありません\", si \"කිසිවිටෙක ගබඩා නොකෙරේ\").",
+  "cost": "This line exists to get a stranger to paste real lecture notes into a box, and it is the one line on the page with a link next to it. The visitor most likely to click that link is the one most worried — and what they find is a broader statement than the sentence that reassured them. A trust line that does not survive its own footnote is worse than none.",
+  "fix": "Make the sentence own the whole truth in the same breadth: \"We don't keep your notes. They go to the AI that writes these cards and nowhere into our database. {privacy}\" — same length, same reassurance, survives the click."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 2,
+  "title": "The only value anchor on /upgrade is the coffee cliché, and it anchors in the wrong direction",
+  "evidence": "en.ts:1117 `anchor: \"Pro costs less than a coffee a week. Max, less than a coffee a day.\"`, rendered app/upgrade/page.tsx:215 in accent colour directly under the subtitle. Arithmetic checks out ($7.99/mo = $1.84/wk; $24.99/mo = $0.82/day), so it is honest — but it is the single most-used line in SaaS pricing copy, and its second clause escalates the frequency ($1 a day sounds more often than $2 a week) rather than the value. Carried literally into hi.ts:933 \"हफ़्ते की एक कॉफ़ी से कम\" and si.ts:945 \"සතියකට කෝපි කෝප්පයකටත් වඩා අඩුවෙනි\".",
+  "cost": "The anchor slot is where the page reframes $7.99 against what it replaces, and the reframe chosen invites the reader to compare an exam-season study system to a beverage — which trivialises it and starts a \"do I really need this\" loop at the exact moment the cards are on screen. In the geos the runbook targets for hi and si (IN, LK, META-ADS-RUNBOOK.md:157-160) a takeaway coffee is not the everyday price unit at all, so the comparison lands as translated-from-American rather than as an argument.",
+  "fix": "Anchor against the alternative the student already pays for, with no invented numbers: \"One exam season of tutoring costs more than a year of Max.\" Or anchor on their own effort: \"Making one pack of cards by hand takes an evening. Pro makes them all month.\" If nothing honest and specific is available, cut the line — a bare price beats a tired one."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 2,
+  "title": "The first thing a new user reads after \"Your pack is saved\" is a headline about what they didn't get",
+  "evidence": "en.ts:1220 onboarding.packSavedHeading \"Your pack is saved\" -> en.ts:1484 pack.demoBridgeTitle \"Only the flashcards, so far\" + :1485 body, drawn at app/pack/[id]/page.tsx:2349-2360 for exactly the pack /claim just wrote (study_guide and key_concepts empty). Same deficit frame in all ten (de \"Bisher nur die Karteikarten\", ko \"아직은 플래시카드만\", si \"දැනට ෆ්ලෑෂ්කාඩ් පමණයි\").",
+  "cost": "This is the activation screen — the payoff for the email address, ~2 minutes after the ad click — and its most prominent banner leads with an absence. Both halves of the message can be delivered without the deflation, and leading with the deficit invites \"so the demo was the lesser version\" rather than \"there is more here for me\". The banner also fires on a cards-only pack saved from a share link, where \"paste or upload the notes\" is advice the user cannot act on.",
+  "fix": "Flip the frame, keep the same facts: title \"Add your notes and this pack grows\", body \"These are the cards from your demo. Paste or upload the notes they came from and Stydra adds the study guide, key concepts and a quiz to the same pack.\" Ten locales."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 2,
+  "title": "hi: the reworded webview sentence is ungrammatical, in the one locale whose audience the ad set is aimed at",
+  "evidence": "hi.ts:1323 `body: \"…बाद में {host} अपने आम ब्राउज़र में खोलेंगे तो आप साइन आउट मिलेंगे। …\"`. \"आप साइन आउट मिलेंगे\" is not a construction Hindi has — मिलना takes the thing found as subject, so this reads roughly \"you will be found signed-out\" and a native reader stops on it. \"आम ब्राउज़र\" (twice, here and in hi.ts:1325 `how`) means \"ordinary/common browser\", not \"the browser you normally use\"; the en source says \"your normal browser\". Compare the clean renderings the other locales got for the same sentence (es.ts \"aparecerás sin sesión\", de.ts \"bist du abgemeldet\", ko.ts \"로그아웃된 상태로 보입니다\").",
+  "cost": "This strip now sits in the signup area, so it is read at the decision moment by the Hindi-language ad set. A sentence that parses wrong in the middle of a warning about losing your account is the worst possible place for machine-stiffness: it undermines the credibility of exactly the claim it is making, and it is the only place on the page where the product's voice visibly slips.",
+  "fix": "\"…बाद में अपने रोज़ के ब्राउज़र में {host} खोलेंगे तो वहाँ आप लॉग इन नहीं होंगे।\" and in `how` replace \"आम ब्राउज़र\" with \"रोज़ के ब्राउज़र\" both times."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 2,
+  "title": "The BrowserHint now prints the raw ad URL — utm tags, campaign name and fbclid — on screen at the signup moment",
+  "evidence": "components/BrowserHint.tsx:56 `setHref(window.location.href)` (was origin+pathname), rendered verbatim at :96 `<p className=\"mt-2 break-all text-xs\">{href}</p>`. The runbook's destination is `stydra.xyz/try?lang=CODE&utm_source=meta&utm_campaign={{campaign.name}}&utm_content={{ad.name}}` (META-ADS-RUNBOOK.md:149) — dynamic macros, so percent-encoded spaces — plus the fbclid Meta appends, typically 60-100 chars. That is a ~200-character string wrapping to six or seven break-all lines of 12px text inside the strip.",
+  "cost": "Copying the full URL is the right call (Round 1's reasoning holds — the tags keep language, signup mode and /claim alive). Displaying it is not the same decision. A wall of `utm_source=meta&…&fbclid=IwAR…` under a sentence about your account, on the screen where the visitor is deciding to hand over an email, reads as tracking, and it swells a dismissible strip into a block that pushes the signup form further down a 650px webview.",
+  "fix": "Split the two: keep `href` (what the button copies and what the anchor points at) as `window.location.href`, and render a display string of `origin + pathname` — or the bare host — in the visible `<p>`. One line in BrowserHint.tsx, no dictionary change."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 1,
+  "title": "ko and si still call the demo a \"trial\" one line under an eyebrow that was rewritten to stop saying that",
+  "evidence": "ko.ts:1446 `noAccount: \"계정 불필요 · 무료 체험 팩 한 번\"` — 무료 체험 is the standard Korean phrase for a subscription free trial, and there is no trial (lib/plan.ts:352-360 records all trial lengths at zero since 2026-08-24). si.ts:1347 `\"…නොමිලේ අත්හදා බැලීමේ පැකේජ එකක්\"` reads the same way. Both sit ~180px below eyebrows the fixers deliberately changed away from trial wording (ko.ts:1439 was \"무료 체험 — 계정 없이\").",
+  "cost": "A Korean visitor reads \"free trial pack\" and forms an expectation the product cannot meet — that something starts now and expires later, or that a card will be asked for at the end. It also quietly contradicts the eyebrow directly above it.",
+  "fix": "ko \"계정 불필요 · 무료 데모 팩 한 번\"; si \"ගිණුමක් අවශ්‍ය නැත · නොමිලේ ආදර්ශන පැකේජ එකක්\". Also sweep growth.try.footnote in both, which repeats 체험 / අත්හදා බැලීම."
+ },
+ {
+  "dimension": "copy-and-translation",
+  "severity": 1,
+  "title": "Small register and term slips in fr and si on the demo page",
+  "evidence": "fr.ts growth.try.carryBlocked addresses the reader as \"tu\" (\"Copie tes cartes d'abord… Crée ton compte\") while every other string on /try, including the new sampleBody/sampleUseMine/againSignup, uses \"vous\". si.ts:1342 `sub` says \"ඔබේම පාඩම් වලින්\" (\"from your lessons\") where si.ts:1341 heading and every neighbouring string say \"සටහන්\" (\"notes\"); si.ts:1046 packSavedSub \"ඔබ කෙලින්ම ඔබේ කාඩ්පත් වෙත යයි\" uses the plain present \"යයි\" where the future \"යනු ඇත\" is wanted; si.ts:1344 cta drops the indefinite \"ක්\" that si.ts:1341 heading uses for the same count.",
+  "cost": "None of these lose a visitor on their own; together they are the difference between copy that reads as written for the reader and copy that reads as assembled. The fr tu/vous switch happens inside a warning about losing cards, which is where voice consistency matters most.",
+  "fix": "fr: rewrite carryBlocked in vous. si: \"සටහන්\" in `sub`, \"යනු ඇත\" in packSavedSub, \"ෆ්ලෑෂ්කාඩ් 6ක් ලබා ගන්න\" in cta."
+ },
+ {
+  "dimension": "cro-veteran",
+  "severity": 2,
+  "title": "The highest-intent signup is the only one that never sees \"no card needed\"",
+  "evidence": "app/auth/page.tsx:118 `const midClaim = redirect === \"/claim\"` and :429-432 — a midClaim visitor gets en.ts:369 claimSubtitle (\"Your 6 cards are ready — create your free account and they're saved to your library.\"), everyone else who arrived with mode=signup gets en.ts:370 signupSubtitle (\"Create your free account — no card needed.\").",
+  "cost": "The visitor arriving from 'Save my pack' has just been told twice on /try that no card is needed (en.ts:1552 eyebrow, :1559 noAccount) — and then lands on a password form where that reassurance disappears. Card anxiety is the number-one unspoken objection at an email+password gate on a phone, and it is dropped for the only visitor who has already invested something.",
+  "fix": "Change claimSubtitle to carry both facts: \"Your 6 cards are ready — create your free account and they're saved to your library. No card needed.\" Ten locales."
+ },
+ {
+  "dimension": "cro-veteran",
+  "severity": 2,
+  "title": "The refund promise on the pricing page has no way to act on it",
+  "evidence": "lib/i18n/dictionaries/en.ts:314 riskBody — \"…email us within 7 days of your first payment for a full refund\" — rendered at app/upgrade/page.tsx:255-262. There is no mailto, no address and no contact link anywhere on app/upgrade/page.tsx; the only links under it are /terms and /privacy (app/upgrade/page.tsx:265-277). The address exists but only inside app/terms/page.tsx:111 behind a CopyEmail component.",
+  "cost": "Risk reversal only works to the extent the reader believes they could actually use it. 'Email us' with no address is the weakest possible form of the strongest lever available to a product with no reviews and no track record — the reader has to take it on faith at the exact moment they are being asked for a card number.",
+  "fix": "Put the address in the sentence, or render the existing CopyEmail component inline next to the shield icon on /upgrade. Naming the human who answers is a real, non-invented trust signal and costs nothing."
+ },
+ {
+  "dimension": "cro-veteran",
+  "severity": 2,
+  "title": "Three reassurance lines compete with the one action on the first screen",
+  "evidence": "lib/i18n/dictionaries/en.ts:1552 eyebrow \"One free pack — no signup, no card\" (app/try/page.tsx:810), :1560 trustLine \"Your notes are only used to build these cards — never stored.\" (app/try/page.tsx:893), :1559 noAccount \"No account needed · one free demo pack\" sitting immediately beside the CTA (app/try/page.tsx:926). The eyebrow and noAccount make the same claim ~250px apart; together with the two-line trust line they consume ~90px of a ~600px viewport.",
+  "cost": "Repeating an objection-handler does not double its force; it dilutes the page and, on this viewport, is what pushes the sample button under the fold. It also reads as protesting too much — three separate lines insisting nothing is being taken from you, above a box asking you to hand over your lecture notes.",
+  "fix": "Delete noAccount (en.ts:1559 and app/try/page.tsx:922-928): the eyebrow already says it, higher and in caps. Keep the trust line, which makes a different and more useful promise."
+ },
+ {
+  "dimension": "cro-veteran",
+  "severity": 2,
+  "title": "/auth puts a full-width \"Login\" button directly under \"Sign up\" for a visitor who has never had an account",
+  "evidence": "app/auth/page.tsx:542 `<div className=\"flex flex-col gap-3 pt-2 sm:flex-row\">` with both buttons `flex-1` (:546 filled, :555 outlined). On a phone they stack full width, so the second-largest tap target on the page is 'Login'. A cold visitor who taps it runs handleAuth(\"login\") (app/auth/page.tsx:298) and gets Supabase's invalid-credentials error rendered at :581.",
+  "cost": "The signup form is the narrowest point in the funnel and it offers a full-width wrong answer immediately beneath the right one. Every visitor who takes it gets a red error box at the moment of highest anxiety, and some read it as 'the app is broken' rather than 'I pressed the wrong thing'.",
+  "fix": "When intent === \"signup\", demote the other action to a text link under the terms line — \"Already have an account? Log in\" — instead of a co-equal button. The behaviour and the recovery path are unchanged; only the visual weight moves."
+ },
+ {
+  "dimension": "cro-veteran",
+  "severity": 2,
+  "title": "/onboarding is a whole screen the app already has the answer to",
+  "evidence": "app/onboarding/page.tsx:134-135 — freeNameFor(user) computes a valid, available username from the email local part and prefills the box; app/onboarding/page.tsx:469-476 confirms it checks availability and retries with digits. The visitor's only remaining act is pressing Continue (app/onboarding/page.tsx:427-432). For the pack-carrying visitor this screen sits between /claim and /pack/<id> (lib/safe-path.ts:120-123).",
+  "cost": "One extra full page load and one extra tap between 'I just made an account for those 6 cards' and seeing them — on a webview over cellular. Every interstitial between commitment and payoff leaks, and this one asks for a field (a public handle for friends and the leaderboard) that a first-session ad visitor has no use for yet.",
+  "fix": "When `next` starts with /pack/ and freeNameFor returned a name, save it and router.replace straight to the pack — then surface the username as an editable field on /profile or the first time they open Friends. The validation path is unchanged; only the moment of asking moves to when the answer matters."
+ }
+]

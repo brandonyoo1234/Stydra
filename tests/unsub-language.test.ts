@@ -203,10 +203,23 @@ test("the link is built in one place, so a language can't be added to three of f
   }
   const reminders = src("lib/reminders.ts");
   assert.ok(!reminders.includes(path), "lib/reminders.ts writes the unsubscribe URL by hand again");
+  // Was three, when there was one message. There are two now — the daily
+  // reminder and the one-time activation nudge — so four bodies, and still a
+  // single header, because both messages POST through `postEmail` and it builds
+  // the List-Unsubscribe once. Each body is named and checked rather than
+  // counted: a fourth call landing in the wrong function kept the old count
+  // right while one of the bodies quietly lost its link.
+  const bodies = ["emailHtml", "emailText", "activationHtml", "activationText"];
+  for (const fn of bodies) {
+    const at = reminders.indexOf(`export function ${fn}(`);
+    assert.ok(at !== -1, `${fn} is gone — the email bodies were renamed`);
+    const body = reminders.slice(at, reminders.indexOf("\n}\n", at));
+    assert.match(body, /unsubPath\(/, `${fn} has no unsubscribe link in it`);
+  }
   assert.equal(
     (reminders.match(/unsubPath\(/g) ?? []).length,
-    3,
-    "the HTML body, the text body and the List-Unsubscribe header each need one",
+    bodies.length + 1,
+    "each body needs one, and the List-Unsubscribe header both messages share needs one",
   );
 });
 

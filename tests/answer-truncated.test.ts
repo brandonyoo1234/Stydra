@@ -205,7 +205,7 @@ test("the note is chrome, not something appended to the answer", () => {
   // own last words — which is the confusion it exists to remove — and would
   // then go back up as history on the next turn, teaching the model that it
   // says this. So it is a sibling element and the flag rides on the message.
-  for (const rel of ["app/loading-wrapper.tsx", "app/voice-tutor/page.tsx"]) {
+  for (const rel of ["app/ai-tutor-chrome.tsx", "app/voice-tutor/page.tsx"]) {
     const code = withoutComments(src(rel));
     assert.match(code, /truncated\?: true/, `${rel}: the turn doesn't carry the flag`);
     assert.match(code, /<PartialAnswer \/>/, `${rel}: nothing renders the note`);

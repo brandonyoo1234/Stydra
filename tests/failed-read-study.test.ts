@@ -716,10 +716,10 @@ test("every paged read on a screen is traced to the name holding its result", ()
   assert.deepEqual(byScreen, {
     // The dashboard's membership read and its joined-pack read are inside
     // `readStudyPacks` now, and `packsRes` is the one flag covering all three.
+    "app/ai-tutor-chrome.tsx": ["complete"],
     "app/dashboard/page.tsx": ["packsRes", "examRes", "progressRes", "sessionsRes"],
     "app/deepdive/page.tsx": ["packsComplete", "divesComplete"],
     "app/knowledge/page.tsx": ["complete"],
-    "app/loading-wrapper.tsx": ["complete"],
     "app/podcast/page.tsx": ["complete"],
     "app/profile/page.tsx": ["packsComplete", "easyRes", "membersRes", "joinedRes"],
     "app/quiz/page.tsx": ["complete"],

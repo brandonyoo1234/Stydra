@@ -20,16 +20,41 @@ import {
   mergeAttribution,
   readAttribution,
 } from "@/lib/attribution";
+import { STORAGE_KEY, isLocale, type Locale } from "@/lib/i18n";
 import { track } from "@/lib/pixel-boot";
+import { markRegistered } from "@/lib/first-pack";
 import { authCheckResult } from "@/lib/auth-screen";
 import { hereNow, safeInternalPath, signInHref } from "@/lib/safe-path";
 import { useSingleFlight } from "@/lib/single-flight";
-import { checkUsername, USERNAME_MAX } from "@/lib/username";
+import { checkUsername, normalizeUsername, USERNAME_MAX } from "@/lib/username";
+import type { User } from "@supabase/supabase-js";
 import { type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { Icon, type IconName } from "@/components/Icon";
 
+/**
+ * The local part of an address, in the shape a username has to be in — or
+ * nothing, when no shape of it would pass `checkUsername`.
+ *
+ * Everything after a plus is the address's tag, not the person; the dots are
+ * what Gmail ignores and what the charset refuses, along with anything else
+ * that isn't a letter, a digit or an underscore. Cut to the maximum rather
+ * than refused for it, because a long address still names its owner.
+ */
+function usernameFromEmail(email: string | null | undefined): string | null {
+  const local = email?.split("@")[0] ?? "";
+  const name = normalizeUsername(local.split("+")[0])
+    .replace(/[^a-z0-9_]/g, "")
+    .slice(0, USERNAME_MAX);
+  return checkUsername(name).error ? null : name;
+}
+
+/** `name` with `digits` on the end, still no longer than a username may be. */
+function withDigits(name: string, digits: number): string {
+  const suffix = String(Math.floor(Math.random() * 9 * 10 ** (digits - 1)) + 10 ** (digits - 1));
+  return `${name.slice(0, USERNAME_MAX - suffix.length)}${suffix}`;
+}
 
 function Onboarding() {
   const router = useRouter();
@@ -37,6 +62,16 @@ function Onboarding() {
   // Set when the user arrives from /claim: they already have a pack waiting, so
   // send them to it after the username step instead of the generic "what's next".
   const next = safeInternalPath(searchParams.get("next"));
+  /**
+   * Whether the pack they came for is already saved.
+   *
+   * /claim hands this screen `?next=/pack/<id>` after the insert lands, and
+   * that visitor was reading "Choose your username" — a heading about a
+   * thing they had not asked for, on a screen that never mentioned the one
+   * they had. The pack is in their library by this point; the name is the
+   * one step left, and the heading says both.
+   */
+  const packSaved = next?.startsWith("/pack/") ?? false;
   const { t, locale } = useI18n();
   const [username, setUsername] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
@@ -95,6 +130,11 @@ function Onboarding() {
         console.error("[onboarding] username lookup failed:", e);
       }
       setUserId(user.id);
+      // Only into an empty box. The input is autoFocused and this lands a
+      // round trip after mount; a student already typing keeps what they
+      // typed.
+      const suggested = await freeNameFor(user);
+      if (suggested) setUsername((typed) => typed || suggested);
     }).catch((e) => {
       // Not where a failed round-trip lands: supabase-js reports a dead
       // network, a 502 and a rate limit through the resolved value's `error`,
@@ -177,10 +217,13 @@ function Onboarding() {
         readAttribution(),
         attributionFromMetadata(session?.user?.user_metadata),
       );
+      // The language goes in the required half, not the optional one: the
+      // column is older than the attribution ones and the reminder cron reads
+      // it on every run, so a database missing it is not a state this app has.
       const { error: saveError, degraded } = await saveProfileWithOptional(
         supabase,
         uid,
-        { username: name },
+        { username: name, language: signupLanguage(session?.user?.user_metadata, locale) },
         attributionFields(attribution),
       );
       if (degraded) {
@@ -199,28 +242,42 @@ function Onboarding() {
         return;
       }
 
-      // One account, one registration. This is the only line in the app that
-      // every new account passes through exactly once: the email-confirm hop,
-      // the instant-email path and Google OAuth all land on this form, and the
-      // effect above sends anyone who already has a username away before they
-      // can reach it. Firing at sign-up instead would count a confirmation
-      // that never happened, and firing on first sign-in would count returns.
+      // One account, one registration — but no longer only from here.
+      //
+      // This was the only line in the app a new account passed through, on the
+      // reasoning that the email-confirm hop, the instant-email path and
+      // Google OAuth all land on this form. True, and it counted the wrong
+      // set: an account passes through this line only if it finishes, and the
+      // one that signed up, kept its pack and shut the tab on the name form is
+      // the account the campaign paid the most for. /claim reports that one,
+      // where the pack lands. Firing at sign-up instead of either would count
+      // a confirmation that never happened, and firing on first sign-in would
+      // count returns.
+      //
+      // Which makes this the second reporter, and two reporters need a latch:
+      // `markRegistered` is a per-account mark both share, so an account that
+      // claimed a pack and then named itself thirty seconds later is one
+      // CompleteRegistration and not two. It fails towards sending — see
+      // lib/first-pack.ts — because a conversion Meta never hears is worse for
+      // the budget than one it hears twice.
       //
       // The address and the id go with it. They are hashed — by
       // `lib/capi.ts` on the server's copy, by `crypto.subtle` before the
       // pixel's — and they are what carries attribution across the browser
       // switch that email confirmation puts in the middle of this funnel.
-      track("complete_registration", {
-        locale,
-        userId: uid,
-        email: session?.user?.email ?? undefined,
-        // Explicitly, rather than leaving it to the default in `trackFunnel`:
-        // on the cross-device confirmation path this browser has no first
-        // touch of its own, and the metadata copy is the only place the click
-        // id exists. It is what lets Meta match this registration to the
-        // advert — an unmatched CompleteRegistration teaches an ad set nothing.
-        ...attributionPayload(attribution),
-      });
+      if (markRegistered(uid)) {
+        track("complete_registration", {
+          locale,
+          userId: uid,
+          email: session?.user?.email ?? undefined,
+          // Explicitly, rather than leaving it to the default in `trackFunnel`:
+          // on the cross-device confirmation path this browser has no first
+          // touch of its own, and the metadata copy is the only place the click
+          // id exists. It is what lets Meta match this registration to the
+          // advert — an unmatched CompleteRegistration teaches an ad set nothing.
+          ...attributionPayload(attribution),
+        });
+      }
 
       if (next) {
         router.replace(next);
@@ -343,10 +400,10 @@ function Onboarding() {
         <div className="text-center mb-8">
           <div className="flex justify-center mb-2"><NavLogo size={56} /></div>
           <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
-            {t("onboarding.chooseUsername")}
+            {packSaved ? t("onboarding.packSavedHeading") : t("onboarding.chooseUsername")}
           </h1>
           <p className="mt-2 text-sm" style={{ color: S.muted }}>
-            {t("onboarding.chooseUsernameSub")}
+            {packSaved ? t("onboarding.packSavedSub") : t("onboarding.chooseUsernameSub")}
           </p>
         </div>
 
@@ -398,10 +455,91 @@ function Onboarding() {
   );
 }
 
+
+/**
+ * The language to write on the profile row, most trustworthy evidence first.
+ *
+ * It has to be written somewhere, and this is the only write a new account is
+ * guaranteed to pass through — `setLocale` in app/language-provider.tsx is the
+ * app's other writer, and a visitor who arrives on `/try?lang=si` from the
+ * advert never touches the picker, so it never runs for them. Until it was
+ * written here the column stayed empty and every retention email
+ * app/api/cron/reminders/route.ts sends went out in English, to an account
+ * made in Sinhala.
+ *
+ *  1. What this browser was told. `?lang=` from the advert and a pick from the
+ *     language menu both land in the same localStorage key, and the second one
+ *     is the later word from the same person.
+ *  2. What the sign-up carried. app/auth/page.tsx copies the language into
+ *     Supabase user metadata beside the campaign, which is the one store that
+ *     survives a confirmation link opened in another browser — where 1 holds
+ *     nothing at all.
+ *  3. What this page is being read in, which is the browser's own language, or
+ *     a preference already synced off the profile row by the provider.
+ */
+function signupLanguage(metadata: unknown, reading: Locale): Locale {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (isLocale(stored)) return stored;
+  } catch {
+    // storage blocked (incognito) — the two answers below are just as true
+  }
+  const carried = (metadata as { language?: unknown } | null | undefined)?.language;
+  if (typeof carried === "string" && isLocale(carried)) return carried;
+  return reading;
+}
+
 export default function OnboardingPage() {
   return (
     <Suspense>
       <Onboarding />
     </Suspense>
   );
+}
+
+/**
+ * A name they can keep, so the step above is a confirmation rather than an
+ * invention — or null, when there is nothing to vouch for.
+ *
+ * That form is the one screen every new account stops at, and for the
+ * visitor who came from /claim it stands between them and the pack they just
+ * made an account to keep. It asked them to think of something. The address
+ * they signed up with already names them, so that goes in the box, checked
+ * against the same index the save checks, with digits on the end when
+ * somebody else got there first — and one more try after that, because the
+ * save will say "taken" itself if a third holder exists, and a suggestion
+ * that arrives having been refused is worse than an empty box.
+ *
+ * The validation on the way out is unchanged: whatever is in the box, theirs
+ * or this, goes through `checkUsername` and the availability check before it
+ * is saved. A check that fails to run suggests nothing rather than something
+ * it couldn't vouch for.
+ *
+ * Last in the file, not first, on purpose. The save's availability check is
+ * the one that matters, and tests/own-username.test.ts reads the first call
+ * in this file as that one.
+ */
+async function freeNameFor(user: User): Promise<string | null> {
+  const base = usernameFromEmail(user.email);
+  if (!base) return null;
+  const candidates = [base, withDigits(base, 2), withDigits(base, 3)];
+  // All three at once. They were asked one after another, behind a session
+  // read and a profile read that are themselves serial — so on the connection
+  // this funnel's traffic actually arrives on, the last screen before the
+  // dashboard sat with an empty box for four round trips before it could
+  // suggest anything. The three questions do not depend on each other's
+  // answers, so nothing is lost by asking them together, and the wait becomes
+  // the slowest of the three rather than their sum.
+  const checks = await Promise.all(
+    candidates.map((candidate) => isUsernameTaken(supabase, candidate, user.id)),
+  );
+  const free = candidates.find((_, i) => !checks[i].error && !checks[i].taken);
+  if (free) return free;
+  // A check that failed is not a name that is taken, and it used to be read as
+  // one: any error at all emptied the box. The save's own availability check
+  // runs on whatever is in it and refuses a name somebody else holds, with the
+  // message for exactly that — so offering an unverified name costs a student
+  // one correction in the worst case, and the alternative costs every student
+  // on a bad connection the whole suggestion.
+  return candidates.find((_, i) => checks[i].error) ?? null;
 }

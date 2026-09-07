@@ -259,8 +259,9 @@ const NON_LATIN: Record<string, unknown> = { hi, ja, ko, si, zh };
 const LATIN_OK: Record<string, string> = {
   // ── Names. Ours, and other people's products. ──
   AI: "*", Anki: "*", Chrome: "*", Edge: "*", Google: "*", Max: "*",
-  PowerPoint: "*", Pro: "*", Quizlet: "*", Stydra: "*", Word: "*",
+  PowerPoint: "*", Pro: "*", Quizlet: "*", Safari: "*", Stydra: "*", Word: "*",
   XP: "*", YouTube: "*",
+  Lemon: "*", Squeezy: "*", // Lemon Squeezy, the payment processor /upgrade's trust line names
   stydra: "*", // the pack filename in the landing preview
 
   // ── File types and units. Latin in every language. ──
@@ -284,7 +285,6 @@ const LATIN_OK: Record<string, string> = {
 
   // ── Taken into the language. ──
   bug: "zh", Bug: "zh", // as ordinary in Chinese tech speech as it is in English
-  OK: "ja", // "…作ればOKです" is not a sentence with a gap in it
 };
 
 /** The Latin words in `value`, ignoring what is not language. */

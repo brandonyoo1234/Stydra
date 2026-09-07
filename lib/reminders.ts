@@ -295,24 +295,157 @@ export function emailText(ctx: ReminderCtx, unsubToken: string, t: Translate): s
   return lines.join("\n");
 }
 
+// ── The activation nudge ───────────────────────────────────────────────────
+//
+// A second message, and the only one an account created by an advert can
+// receive. `/claim` writes a pack and no `card_progress`, the daily reminder is
+// built from `card_progress` alone, and so that account had nothing due on its
+// first night and on every night after. See `startersByUser` in
+// lib/reminder-queue.ts for the cap: one of these per account, ever.
+//
+// It is a separate template rather than the one above with the numbers taken
+// out, because the number is the whole shape of that one — a 44px count over a
+// label. There is no honest count to put here: the cards a starter has are the
+// ones nobody has rated, and counting those means the `flashcards` jsonb this
+// job has always refused to read. So this says what is true without a number.
+
+export type ActivationCtx = {
+  /** Their own pack's title, trimmed and bounded; "" when it has none. */
+  packTitle: string;
+  username?: string | null;
+  /** The student's own language, from profiles.language. */
+  locale: Locale;
+};
+
+/**
+ * The subject, written rather than generated.
+ *
+ * `buildSubject` tells the model a card count and asks for a line about it.
+ * With no count to give, the same prompt would invent one — and a subject that
+ * names a number the screen disagrees with is the failure `dueByUser` was
+ * written to end.
+ */
+export async function activationSubject(locale: Locale): Promise<string> {
+  const t = await copyFor(locale);
+  return t("subjectActivation");
+}
+
+export function activationHtml(ctx: ActivationCtx, unsubToken: string, t: Translate): string {
+  const unsubUrl = `${APP_URL}${unsubPath(unsubToken, ctx.locale)}`;
+  // /review, not /dashboard: it is the screen that deals these cards.
+  // buildReviewQueue offers never-seen cards, which is exactly what this
+  // student has and what the message says is waiting for them.
+  const studyUrl = `${APP_URL}/review`;
+  const greeting = ctx.username
+    ? `<p style="margin:0 0 4px;color:#a1a1aa;font-size:15px">${t("greeting", { name: escapeHtml(ctx.username) })}</p>`
+    : "";
+  // The title is the student's own text. Escaped going in, like the username,
+  // and skipped entirely when the pack has no name rather than leaving the
+  // sentence hanging after its colon.
+  const pack = ctx.packTitle
+    ? `<p style="margin:0 0 12px;color:#fff;font-size:16px;font-weight:600">${t("activationPack", { title: escapeHtml(ctx.packTitle) })}</p>`
+    : "";
+  return `<!doctype html><html lang="${ctx.locale}"><body style="margin:0;background:#0a0a0a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a;padding:32px 16px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px;background:#111113;border:1px solid #26262b;border-radius:16px;overflow:hidden">
+        <tr><td style="padding:32px 32px 8px">
+          <div style="font-size:20px;font-weight:700;color:#fff;letter-spacing:-0.02em">Stydra</div>
+        </td></tr>
+        <tr><td style="padding:8px 32px 0">
+          ${greeting}
+          <div style="font-size:26px;font-weight:800;color:#10B981;letter-spacing:-0.02em;margin:2px 0 12px">${escapeHtml(t("activationHeadline"))}</div>
+          ${pack}
+          <p style="margin:0 0 20px;color:#a1a1aa;font-size:15px;line-height:1.5">${escapeHtml(t("activationLine"))}</p>
+        </td></tr>
+        <tr><td style="padding:4px 32px 32px">
+          <a href="${studyUrl}" style="display:inline-block;background:#10B981;color:#04120c;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px">${escapeHtml(t("activationCta"))}</a>
+        </td></tr>
+        <tr><td style="padding:16px 32px 28px;border-top:1px solid #1e1e22">
+          <p style="margin:0;color:#5b5b63;font-size:12px;line-height:1.5">${escapeHtml(t("activationWhy"))}
+            <a href="${escapeHtml(unsubUrl)}" style="color:#7a7a83;text-decoration:underline">${escapeHtml(t("unsubscribe"))}</a>.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+  </body></html>`;
+}
+
+/** The same message as plain text, for the reason `emailText` gives. */
+export function activationText(ctx: ActivationCtx, unsubToken: string, t: Translate): string {
+  const unsubUrl = `${APP_URL}${unsubPath(unsubToken, ctx.locale)}`;
+  const lines: string[] = [];
+  if (ctx.username) lines.push(t("greeting", { name: ctx.username }), "");
+  lines.push(t("activationHeadline"));
+  if (ctx.packTitle) lines.push(t("activationPack", { title: ctx.packTitle }));
+  lines.push("", t("activationLine"));
+  lines.push("", `${t("activationCta").replace(/\s*→\s*$/, "")}: ${APP_URL}/review`);
+  lines.push("", "—", `${t("activationWhy")} ${t("unsubscribe")}: ${unsubUrl}`);
+  return lines.join("\n");
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
 // ── Send (Resend REST — no SDK dependency) ─────────────────────────────────
 export type SendArgs = ReminderCtx & { to: string; userId: string; subject: string };
+export type SendActivationArgs = ActivationCtx & { to: string; userId: string; subject: string };
 
 /**
  * Returns "sent" | "dry-run" | "error:<msg>". Dry-run when RESEND_API_KEY is
  * unset, so the cron is safe to deploy and observe before it emails anyone.
  */
 export async function sendReminderEmail(args: SendArgs): Promise<string> {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return "dry-run";
   const t = await copyFor(args.locale);
   const token = makeUnsubToken(args.userId);
-  const html = emailHtml(args, token, t);
-  const text = emailText(args, token, t);
+  return postEmail({
+    to: args.to,
+    subject: args.subject,
+    html: emailHtml(args, token, t),
+    text: emailText(args, token, t),
+    token,
+    locale: args.locale,
+  });
+}
+
+/**
+ * The activation nudge. Same return values, same unsubscribe token — a student
+ * who unsubscribes from one is unsubscribed from both, because the token is
+ * their user id and `prefsVerdict` is what reads the answer.
+ */
+export async function sendActivationEmail(args: SendActivationArgs): Promise<string> {
+  const t = await copyFor(args.locale);
+  const token = makeUnsubToken(args.userId);
+  return postEmail({
+    to: args.to,
+    subject: args.subject,
+    html: activationHtml(args, token, t),
+    text: activationText(args, token, t),
+    token,
+    locale: args.locale,
+  });
+}
+
+/**
+ * The one POST, shared by both messages.
+ *
+ * Not a tidiness: the headers below are the difference between landing in an
+ * inbox and being scored as bulk, and a second sender written next to this one
+ * rather than through it is exactly where that pair goes missing. There is one
+ * place to get it right, so there is one place to get it wrong.
+ */
+async function postEmail(args: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  token: string;
+  locale: Locale;
+}): Promise<string> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return "dry-run";
+  const { html, text, token } = args;
   try {
     const res = await fetchWithDeadline("https://api.resend.com/emails", {
       method: "POST",

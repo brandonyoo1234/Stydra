@@ -20,6 +20,7 @@ import {
   freshRecognition,
   retireRecognition,
   speechRecognitionSupported,
+  useSpeechRecognitionSupported,
   type SpeechRecognitionLike,
   type SpeechRecognitionEvent,
   type SpeechRecognitionErrorEvent,
@@ -37,6 +38,9 @@ import { subjectMenu } from "@/lib/subject-menu";
 import { mayAnswerGenerally, tutorSubject } from "@/lib/tutor-subject";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 import PlanUnknown from "@/components/PlanUnknown";
+import UpgradeWall from "@/components/UpgradeWall";
+import { BrowserHint } from "@/components/BrowserHint";
+import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { Icon } from "@/components/Icon";
 
 /**
@@ -251,6 +255,27 @@ function VoiceTutorInner() {
   const isLectureMode = searchParams.get("mode") === "lecture";
   const { locale, t } = useI18n();
 
+  /**
+   * Whether this browser can transcribe at all — asked here, during render,
+   * because it decides what this screen *is*, not what a button does.
+   *
+   * `startListening` asks the same question further down, and until now that
+   * was the only place anything asked it. That check happens after the plan
+   * gate, which means after the checkout: somebody on a browser with no
+   * recogniser was shown a paywall for Voice Tutor, paid $7.99 for it, landed
+   * on the orb, tapped it and got a mic error. The advert this app is about to
+   * run sends its whole audience into Instagram's in-app webview, which on iOS
+   * is a non-Safari browser and therefore exactly that case — so the browser
+   * that cannot run the feature is the browser most of the buyers arrive in.
+   *
+   * The hook and not `speechRecognitionSupported()`: this is a render reading
+   * a browser global, and the plain call would answer differently on the
+   * server than on the client. See lib/speech-recognition.ts, which spells out
+   * which of the two each kind of caller wants.
+   */
+  const speechSupported = useSpeechRecognitionSupported();
+  const inAppBrowser = useInAppBrowser();
+
   const [packs, setPacks] = useState<Pack[]>([]);
   // Only ever shown inside the subject menu — this page is a live voice
   // session, and a banner across it would interrupt something in progress.
@@ -269,6 +294,11 @@ function VoiceTutorInner() {
   const [planFailed, setPlanFailed] = useState(false);
   const [planKey, setPlanKey] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
+  // Read off the same session as the id above, and used for the same two
+  // things: it is what the wall's `upgrade_shown` is joined on at Meta's end,
+  // and it is the field of the Lemon Squeezy form a buyer would otherwise be
+  // typing out on a phone.
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -436,6 +466,7 @@ function VoiceTutorInner() {
         return;
       }
       setUserId(data.user.id);
+      setUserEmail(data.user.email ?? null);
       // Null is "the read failed", not "this account is free" — see the state
       // above. The pitch this screen shows a free account is the wrong answer
       // for a subscriber, and it has no retry on it.
@@ -836,7 +867,15 @@ function VoiceTutorInner() {
   // but it's the same hoisting hazard the compiler flags, and one reorder away
   // from a TDZ crash on the first render.
   useEffect(() => {
-    if (!isLectureMode || lectureStartedRef.current || !packsLoaded) return;
+    // `!speechSupported` first among the reasons not to start: on a browser
+    // with no recogniser this screen renders the panel below instead of the
+    // orb, and a lecture auto-started behind it is the tutor reading a pack
+    // out loud to somebody looking at a page that says the feature does not
+    // run here — with no orb on the screen to stop it with. The lecture is
+    // half of this feature that a webview *could* have delivered, which is
+    // exactly why it must not begin uninvited on the screen that says it
+    // cannot: there is nothing there to interrupt it.
+    if (!speechSupported || !isLectureMode || lectureStartedRef.current || !packsLoaded) return;
     lectureStartedRef.current = true;
     const pack = packs.find((p) => p.id === urlPackId);
     // Every way this can fail used to be a bare `return`, on a screen whose
@@ -896,7 +935,14 @@ Cover these, in order: ${topics.join(", ")}`;
       sendToAI(lecturePrompt, { hidden: true });
     });
     return () => { alive = false; };
-  }, [packs, packsLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+    // `speechSupported` is in the list even though it settles once, on
+    // hydration, and never moves again: the server has no `window` and so
+    // answers "no recogniser" for every browser, and leaving it out would mean
+    // a lecture that was refused on that first render stayed refused on a
+    // browser that can run one. The packs have not loaded that early, so in
+    // practice this re-run returns on the line above — which is the point of
+    // listing it rather than reasoning about it.
+  }, [packs, packsLoaded, speechSupported]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Ask the browser to open a microphone, and say whether it accepted the ask.
@@ -1142,15 +1188,96 @@ Cover these, in order: ${topics.join(", ")}`;
     return <PlanUnknown failed={planFailed} onRetry={() => setPlanKey((k) => k + 1)} />;
   }
 
+  // Before the plan gate, and that ordering is the whole fix: a browser with
+  // no speech recogniser cannot run this feature at any price, so selling it
+  // one is taking money for something that will not work — and the only place
+  // that used to notice was `startListening`, which runs after the checkout.
+  // Instagram's webview on iOS is exactly that browser, and it is where the
+  // advertising sends everybody.
+  //
+  // No `upgrade_shown` fires from here. This screen is not an offer that went
+  // untaken; it is an offer this app should never have made, and counting it
+  // as a wall impression would put the whole ad audience into the denominator
+  // of a rate that has nothing to do with price.
+  //
+  // After the `plan === null` gate rather than above it, so the panel is not
+  // what hydration paints first: `useSpeechRecognitionSupported` answers "no"
+  // on the server for every browser, and by the time the plan read has come
+  // back the client has long since corrected it.
+  if (!speechSupported) {
+    return (
+      <main id="main" tabIndex={-1} className="min-h-screen flex items-center justify-center px-6" style={{ background: S.bg }}>
+        <AuroraBackground />
+        <div className="relative z-10 w-full max-w-md">
+          {/* Under an explicit condition even though the strip gates itself on
+              the same hook. Everywhere else it is an aside above a page that
+              works without it; here it is the answer to the sentence directly
+              above — in a webview there is no address bar and no obvious way
+              out, and the strip's copy-the-link is it. Keeping the condition
+              visible is what stops the strip being moved out of this panel
+              later without anyone noticing the instruction goes with it. */}
+          {inAppBrowser && <BrowserHint />}
+          <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
+            <p className="font-medium mb-1" style={{ color: "#F87171" }}>{t("voiceTutor.needsBrowser")}</p>
+            <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
+              {t("voiceTutor.needsBrowserBody")}
+            </p>
+            {/* The consolation prize, offered only to the people who actually
+                have it. The text tutor is mounted by app/loading-wrapper.tsx
+                on `plan !== "free"`, so telling a free reader it "works here"
+                would be selling them a second thing this browser will not give
+                them. `!== "free"` and not a list of paid names: a tier this
+                build has not heard of is a paying account. */}
+            {plan !== "free" && (
+              <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+                {t("voiceTutor.textTutorHere")}{" "}
+                <Link href="/" className="relative tap font-medium underline underline-offset-2" style={{ color: S.primary }}>
+                  {t("voiceTutor.openTextTutor")}
+                </Link>
+              </p>
+            )}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   if (plan === "free") {
+    // The shared wall, not a screen of its own. This one used to send the
+    // student to /settings — a page with the buy buttons somewhere below the
+    // fold and no idea which feature had just been refused — which is the
+    // longest route to a checkout the app offers, taken at the moment of
+    // highest intent. UpgradeWall names the feature, opens a checkout with the
+    // buyer attached (CheckoutLink resolves the session on the click) and
+    // counts the impression as `upgrade_shown`, the way the podcast and solve
+    // walls do, so this refusal is a number the funnel can see.
+    //
+    // `=== "free"` and not `!== "pro"`: a tier this build has never heard of
+    // is a paying account, and lib/plan.ts says why it is not padlocked. No
+    // portal link is passed — a Pro wall never offers a plan switch, so there
+    // is nothing for it to open.
     return (
       <main id="main" tabIndex={-1} className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
         <AuroraBackground />
-        <div className="relative z-10 text-center space-y-4 px-6">
-          <Icon name="cap" size={48} weight={1.35} style={{ color: S.primary }} />
-          <h1 className="text-2xl font-bold font-display" style={{ color: S.text }}>{t("voiceTutor.title")}</h1>
-          <p style={{ color: S.muted }}>{t("voiceTutor.proFeature")}</p>
-          <Link href="/settings" className="inline-block rounded-full px-6 py-2.5 text-sm font-semibold btn-glow">{t("voiceTutor.upgradePro")}</Link>
+        <div className="relative z-10 w-full">
+          {/* `voiceTutor.wallDesc` and not `voiceTutor.proFeature`. The
+              heading this sits under is already "Voice Tutor is a Pro
+              feature", and the body under it read "Voice Tutor is a Pro & Max
+              feature" — the same sentence twice, disagreeing with itself about
+              which plans it means, and between them not one word about what
+              the thing does. This is the only Pro feature the pack page
+              advertises, so it is the one place in the app where a student
+              arrives already curious, and it was sold with no description at
+              all.
+              The two plans are named in the copy rather than in the gate:
+              `requiredPlan="pro"` is right because Pro is the cheapest way in,
+              and the sentence says Max has it too, which is what the pricing
+              table says and what the route enforces.
+              `userId`/`email` because a wall impression with no id cannot be
+              joined to the checkout it caused, and this screen has read the
+              session by the time it draws one. */}
+          <UpgradeWall feature={t("voiceTutor.title")} requiredPlan="pro" description={t("voiceTutor.wallDesc")}
+            currentPlan={plan} userId={userId} email={userEmail} />
         </div>
       </main>
     );

@@ -161,9 +161,16 @@ in one language pointing at a page in another is a bounce paid for in advance.
 | `si` | Sinhala | LK |
 | `ja` | Japanese | JP |
 | `ko` | Korean | KR |
-| `zh` | Chinese | TW, SG, MY |
+| `zh` | Chinese (Simplified) | SG, MY — **not TW or HK**, see below |
 | `fr` | French | CA (Québec), MA, SN — **not the EEA** under Posture A |
 | `de` | German | **EEA-only in practice — do not run it under Posture A** |
+
+**`zh` is Simplified only.** `lib/i18n/dictionaries/zh.ts` is Simplified
+throughout and `BCP47_TAGS` maps `zh` to `zh-CN`; there is no `zh-Hant`
+dictionary. Taiwan and Hong Kong read Traditional, so an ad set targeting them
+buys clicks that land on a page in the wrong script — and that bounce looks like
+a creative problem rather than a targeting one, so it is the expensive kind to
+diagnose. Adding a Traditional locale is the only thing that unlocks TW and HK.
 
 The full list of codes the app accepts is `LOCALES` in `lib/i18n/config.ts`; the
 handoff repeats it for link-building. Two of them are effectively EU-facing, and
@@ -392,3 +399,112 @@ Everything above ships days before the first advert runs. Retargeting audiences
 accrue only while the pixel is live, so a pixel that goes up the morning of
 launch starts every audience at zero and wastes the cheapest traffic the account
 will ever have.
+
+## 8. Before you fund the campaign
+
+Four corrections to hold in mind on the morning the payment method goes in.
+None is a step; each is a number that will read wrong unless it is applied.
+
+**Meta's Purchase value is the list price, not what was charged.** `Purchase`
+is reported from the `subscription_created` webhook, and that payload carries
+the plan and the customer but no amount — the charged total lives on the order
+and on the invoice, which arrive under `order_created` and
+`subscription_payment_success`, neither of which this app subscribes to. So
+`lib/purchase.ts` sends `$7.99` for Pro and `$24.99` for Max, every time. While
+`LAUNCH30` is live a first payment is 30% less than that (about `$5.59` and
+`$17.49`), which means Meta's revenue and ROAS columns read roughly 1.4× high on
+every discounted first purchase. Read real revenue in Lemon Squeezy; use the
+Purchase column in Events Manager as a count, not a sum. Fixing it properly
+means subscribing to an event that carries the total and reporting from that
+instead, which changes the derived event id and was not worth doing blind
+against a live webhook the day before spending.
+
+**Subtract the baseline that was you.** Events Manager does not know which
+events were QA, and neither does `funnel_events` until somebody reads the row
+numbers. Before believing the first day's numbers, take these out:
+
+- The five synthetic events from the CAPI verification — one `Lead` and four
+  `InitiateCheckout` — which are rows 66–70 in `funnel_events` (section 6).
+  Whether they also sit in the dataset's own counts, rather than only in the
+  Test Events tab, depends on whether `META_TEST_EVENT_CODE` was set when they
+  were sent; the first-party rows are there either way.
+- The owner's own phone run-through on 2026-08-31 (rows 71–81), which
+  consumed one `Lead` and one demo slot. That `Lead` is in Events Manager as a
+  real one, and that phone's browser now holds a `stydra_try` cookie and has
+  used its demo — a re-test from it is refused by design, not broken.
+
+**Confirm `ANON_TRY_GLOBAL_PER_DAY` is still set.** The table in section 1
+records it as `500`, applied 2026-08-25; check it is still in Vercel
+Production before spending. Unset, the code falls back to 200 a day, and that
+ceiling is one counter shared with organic traffic: once it is reached the demo
+refuses everyone, paid and not, and every refusal after that is a click the
+campaign paid for and a `demo_refused` row. `500` is the safe value — at a cent
+or two per pack that is under ten dollars a day in the worst case, which is
+why it is the circuit breaker and not a formality.
+
+**Read section 6's subtractions with these, not instead of them.** Rows before
+2026-08-31 still carry the robot inflation; rows 66–70 and 71–81 are the ones
+above; row 82 is a real visit and row 83 is the probe control. Everything after
+it was written with the filter live, so a burst of `view_content` rows sharing
+one `fbclid` from then on is a robot the filter missed — and the thing to watch
+for, since it is the one inflation nothing here subtracts.
+
+**ViewContent now arrives twice, and that is one event, not two.** As of this
+round `view_content` is in `CAPI_EVENTS` (lib/capi.ts) as well as
+`PIXEL_EVENTS`, so the demo view is reported by the browser *and* by the
+server. It was browser-only on the argument that the pixel reports ViewContent
+most reliably — which is the opposite of true for this campaign, whose traffic
+arrives almost entirely in Instagram's in-app webview with a partitioned cookie
+jar, and whose landing page is exactly where `view_content` fires. Both halves
+carry the id `track` mints and both send the name `ViewContent`, so Events
+Manager folds them into one event with a deduplication badge, the same as Lead
+and CompleteRegistration. Expect the ViewContent count to *rise* on the first
+day this ships and expect that rise to be recovered reports rather than
+double-counting: if the badge is missing, or the count roughly doubles rather
+than filling in, the two halves have stopped agreeing on the id and that is a
+bug, not a win.
+
+**PageView is still browser-only, deliberately.** Meta's PageView is fired by
+the pre-hydration snippet in lib/pixel-boot.ts as a bare
+`fbq('track','PageView')` with no `eventID` — a script that runs before any
+bundle has no id to give it. A server copy would therefore deduplicate against
+nothing and report every landing twice, which would make cost-per-landing-page-
+view read half what it is. Landing Page Views in Ads Manager are consequently
+an undercount in the webview, and the honest denominator for a landing→demo
+rate is the `page_view` rows in `funnel_events`, not Meta's number.
+
+**The pricing step has no Meta event, and `upgrade_shown` is not it.** Between
+CompleteRegistration and InitiateCheckout the ad account hears nothing, which
+is a real gap — that is the step every account that did not buy stopped at.
+`upgrade_shown` is *not* the signal to close it with: ten call sites fire it
+(the dashboard, /settings, /profile, a pack page, /upload, the four upgrade
+components, and /upgrade itself), so it means "a free account was shown a price
+somewhere", which is very nearly every account that registers. Relayed, its
+count would simply track CompleteRegistration's and the cliff would still
+appear at InitiateCheckout — a number that answers nothing, permanently, since
+a custom event cannot be removed from an ad account once sent. Narrowing it to
+the pricing page needs a new name in the taxonomy and the db/funnel-events.sql
+migration that comes with it, which is a change the owner has to run before a
+deploy can rely on it.
+
+Read the step here instead, where the answer is exact rather than modelled:
+
+```sql
+-- Free accounts shown a price, split by the screen that showed it, and how
+-- many of them started a checkout. Last 7 days.
+select coalesce(path, '(none)') as screen,
+       count(*) filter (where event = 'upgrade_shown')     as shown,
+       count(*) filter (where event = 'initiate_checkout')  as checkouts
+from funnel_events
+where created_at > now() - interval '7 days'
+  and event in ('upgrade_shown', 'initiate_checkout')
+group by 1
+order by shown desc;
+```
+
+`screen = '/upgrade'` is the pricing page proper; the rest are walls and
+nudges. A `shown` count on `/upgrade` near zero means accounts never reach the
+pricing page at all, which is a routing problem; a healthy `shown` with almost
+no `checkouts` means they reach it and refuse, which is a price-and-copy
+problem. Those are different fixes, and Events Manager cannot tell them apart
+at any spend this campaign will reach.

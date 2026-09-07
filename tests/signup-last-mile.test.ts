@@ -398,8 +398,33 @@ test("the sign-in form waits until the session read proves signed out", () => {
  * spelled `accountId`. A rename keeps passing; a page that reads the session
  * and then decides on something else does not.
  */
+/**
+ * The page's own component, as against the small helpers written beside it.
+ *
+ * Found rather than named so that renaming the page does not silently turn
+ * every helper check below into a check of nothing.
+ */
+function pageComponent(source: string): string {
+  const m = /export default function (\w+)\(/.exec(source);
+  assert.ok(m, "the demo page stopped having a default export");
+  return m[1];
+}
+
 function whoIsLooking(): string {
-  const setter = /set([A-Z]\w*)\(data\.session\?\.user\.id \?\? null\)/.exec(demo);
+  // Two shapes, one question. The page either writes the session id straight
+  // into state, or hands it to a one-argument helper that does — it grew one
+  // when the auth hint gave the page a second source for the same answer, and
+  // both sources have to end up in the same variable or the tests below are
+  // watching a value nothing decides on.
+  const direct = /set([A-Z]\w*)\(data\.session\?\.user\.id \?\? null\)/.exec(demo);
+  const viaHelper = (() => {
+    const call = /(\w+)\(data\.session\?\.user\.id \?\? null\)/.exec(demo);
+    if (!call) return null;
+    const body = new RegExp(`const ${call[1]} = \\((\\w+)[^)]*\\) => \\{[\\s\\S]{0,400}?\\}`).exec(demo);
+    if (!body) return null;
+    return new RegExp(`set([A-Z]\\w*)\\(${body[1]}\\)`).exec(body[0]);
+  })();
+  const setter = direct ?? viaHelper;
   assert.ok(setter, "/try never asks who is looking at it");
   const held = new RegExp(`const \\[(\\w+), set${setter[1]}\\] = useState`).exec(demo);
   assert.ok(held, `set${setter[1]} writes somewhere this page never reads`);
@@ -477,7 +502,24 @@ test("no exit from the demo names the sign-in form outright", () => {
   const links = authHrefs(demo);
   assert.ok(links.length > 0, "the demo stopped offering an account at all");
 
+  // The links that are not written in the page's own JSX. This page now has a
+  // component of its own holding one — the sentence naming where a photo or a
+  // PDF goes, which is rendered twice, above the box and under the finished
+  // pack — and a component asks the question where it is USED, not where its
+  // href is written. Collected here and answered below rather than skipped:
+  // the check that follows is stricter than this loop, because an inline link
+  // has exactly one site by construction and a component has as many as it has
+  // usages, every one of which has to be on the signed-out side.
+  const helpers = new Set<string>();
+
   for (const link of links) {
+    const holder = /\n(?:export default )?function (\w+)\(/g;
+    let owner = "";
+    for (const m of demo.slice(0, link.index).matchAll(holder)) owner = m[1];
+    if (owner && owner !== pageComponent(demo)) {
+      helpers.add(owner);
+      continue;
+    }
     // Two shapes on this page, and both have to answer the same question. An
     // href that answers it inside itself — `href={accountId ? "/dashboard" :
     // "/auth"}` — is read in place, and the /auth half has to be the one past
@@ -515,6 +557,29 @@ test("no exit from the demo names the sign-in form outright", () => {
       `\`${link.text}\` is in the branch taken when there IS an account, which is ` +
       "the one person the sign-in form has nothing to offer",
     );
+  }
+
+  // Named, not merely counted: a helper that quietly stops being scanned would
+  // otherwise take its link out of this test by disappearing from it.
+  assert.deepEqual(
+    [...helpers].sort(),
+    ["UploadNudge"],
+    "a component of this page holds an /auth link and this test does not know about it",
+  );
+  for (const name of helpers) {
+    const uses = [...demo.matchAll(new RegExp(`<${name}[\\s/>]`, "g"))];
+    assert.ok(uses.length > 0, `${name} holds an /auth link and is rendered nowhere`);
+    for (const use of uses) {
+      const before = demo.slice(0, use.index);
+      const opener = before.lastIndexOf("{");
+      assert.ok(opener > 0, `<${name} …/> sits outside any expression at all`);
+      assert.match(
+        before.slice(opener),
+        new RegExp(`![\\s(]*${who}\\b`),
+        `<${name} …/> offers an account without asking who is reading — it is rendered ` +
+        "for a signed-in student too, which is the dead end this test is named after",
+      );
+    }
   }
 });
 

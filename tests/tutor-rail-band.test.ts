@@ -124,33 +124,50 @@ test("a floating control clears the rail by the gap, and clears the notch withou
 });
 
 test("the chrome asks for the band rather than spelling it out", () => {
+  // The band is measured once, in lib/tutor-rail.ts, and asked for from two
+  // files: the chrome sizes its own panel to it, and app/loading-wrapper.tsx —
+  // which mounts the chrome and is on the page whether or not the chrome is —
+  // reserves the page's margin and floats the control beside it. Neither
+  // writes the number down.
+  const chrome = withoutComments(src("app/ai-tutor-chrome.tsx"));
   const wrapper = withoutComments(src("app/loading-wrapper.tsx"));
-  assert.ok(
-    wrapper.includes('from "@/lib/tutor-rail"'),
-    "app/loading-wrapper.tsx no longer imports the one measurement of the rail's band",
-  );
-  for (const n of [RAIL_OPEN_PX, RAIL_COLLAPSED_PX, RAIL_OPEN_PX + RAIL_GAP_PX, RAIL_COLLAPSED_PX + RAIL_GAP_PX]) {
+  for (const [rel, code] of [["app/ai-tutor-chrome.tsx", chrome], ["app/loading-wrapper.tsx", wrapper]] as const) {
     assert.ok(
-      !wrapper.includes(`"${n}px"`),
-      `app/loading-wrapper.tsx still writes "${n}px" — the rail's band is measured in lib/tutor-rail.ts`,
+      code.includes('from "@/lib/tutor-rail"'),
+      `${rel} no longer imports the one measurement of the rail's band`,
     );
+    for (const n of [RAIL_OPEN_PX, RAIL_COLLAPSED_PX, RAIL_OPEN_PX + RAIL_GAP_PX, RAIL_COLLAPSED_PX + RAIL_GAP_PX]) {
+      assert.ok(
+        !code.includes(`"${n}px"`),
+        `${rel} still writes "${n}px" — the rail's band is measured in lib/tutor-rail.ts`,
+      );
+    }
   }
-  // One margin reserves the rail, and it is the shared one.
+  // One margin reserves the rail, it is the page's rather than the panel's, and
+  // it is the shared one.
+  assert.equal(
+    chrome.split("marginRight:").length - 1, 0,
+    "the chrome reserves a margin of its own — the page's margin is the wrapper's to set",
+  );
   const margins = [...wrapper.matchAll(/marginRight:([^,\n]*)/g)].map((m) => m[1]);
-  assert.equal(margins.length, 1, `expected one marginRight in the chrome, found ${margins.length}`);
+  assert.equal(margins.length, 1, `expected one marginRight in the wrapper, found ${margins.length}`);
   assert.ok(margins[0].includes("railReserve("), `the page's right margin is not the rail's band: ${margins[0]}`);
-  // Three places need the band and each asks for it exactly once: the panel's
-  // own box, the margin the page reserves, and the control floating beside it.
-  for (const helper of ["railBand(", "railReserve(", "clearOfRail("]) {
-    assert.equal(
-      wrapper.split(helper).length - 1, 1,
-      `${helper}) is asked for ${wrapper.split(helper).length - 1} times in the chrome, expected once`,
-    );
+  // Three places need the band and each asks for it exactly once, in the file
+  // that owns the element: the panel's own box in the chrome; the margin the
+  // page reserves and the control floating beside it in the wrapper.
+  for (const [helper, owner, other] of [
+    ["railBand(", chrome, wrapper],
+    ["railReserve(", wrapper, chrome],
+    ["clearOfRail(", wrapper, chrome],
+  ] as const) {
+    const asked = owner.split(helper).length - 1;
+    assert.equal(asked, 1, `${helper}) is asked for ${asked} times where its element lives, expected once`);
+    assert.equal(other.split(helper).length - 1, 0, `${helper}) is asked for in the other file as well`);
   }
 });
 
 test("the element sized to the band also pays for the inset the band covers", () => {
-  const wrapper = withoutComments(src("app/loading-wrapper.tsx"));
+  const wrapper = withoutComments(src("app/ai-tutor-chrome.tsx"));
   const at = wrapper.indexOf("width: railBand(");
   assert.notEqual(at, -1, "nothing in the chrome is sized to the rail's band");
   const panel = tag(wrapper, wrapper.lastIndexOf("<", at));

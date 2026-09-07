@@ -215,3 +215,65 @@ test("every row of the table has a label in the dictionary", () => {
   const labels = Object.keys(comparison).filter((k) => /^r\d+$/.test(k));
   assert.equal(labels.length, CAPABILITIES.length);
 });
+
+// ── the pricing cards sell something no rival sells ─────────────────────────
+
+/**
+ * Nineteen bullets across three cards, and for a while not one of them named a
+ * thing a student's free ChatGPT, a Quizlet account or an Anki deck could not
+ * already do. Pro's four quantity bullets are quantities of things Free
+ * already has; "unlimited study packs" is what every competitor also says;
+ * and "AI tutor" and "deep-dive articles" are, in a student's reading, a
+ * chatbot and a chatbot's essays.
+ *
+ * The matrix above already knows which claims survive contact with the three
+ * rivals: a capability no `RIVALS` entry has is one this repo can say and they
+ * cannot. There are two of them, `recall` and `voice`, and both are built —
+ * see rows 5 and 9 in `landing.comparison`. If the pricing cards do not say
+ * them, the page that takes the money is arguing on the ground the rivals are
+ * strongest on and staying quiet about the ground it owns.
+ *
+ * The probes are English phrases, one per sole capability, because the check
+ * is about what the card *claims* and a keyword scan of ten translations is a
+ * check on ten translators' word choices instead. English is the source of
+ * truth here — `Dictionary = typeof en` — and a card that names it in English
+ * is a card the translations are translating. Add a probe when the matrix
+ * gains a capability nobody else has; the test fails until you do, which is
+ * the reminder.
+ */
+const SOLE_CAPABILITY_PROBES: Partial<Record<Capability, RegExp>> = {
+  recall: /from memory/i,
+  voice: /live voice/i,
+};
+
+test("the pricing cards name every capability no rival has", () => {
+  const pricing = (en as unknown as {
+    landing: { pricing: Record<string, string> };
+  }).landing.pricing;
+  const cards = Object.entries(pricing)
+    .filter(([k]) => /^(free|pro|max)(F\d+|Desc)$/.test(k))
+    .map(([, v]) => v);
+  assert.ok(cards.length >= 19, `only ${cards.length} pricing-card lines found`);
+
+  const sole = CAPABILITIES.filter((c) => !RIVALS.some((r) => rivalHas(r, c)));
+  assert.ok(sole.length > 0, "no capability in the matrix is ours alone — check RIVALS");
+
+  for (const capability of sole) {
+    const probe = SOLE_CAPABILITY_PROBES[capability];
+    assert.ok(probe, `${capability} is ours alone and no pricing card is checked for it`);
+    assert.ok(
+      cards.some((line) => probe.test(line)),
+      `no pricing card names ${capability} — "${comparison[capabilityKey(capability)]}" ` +
+        "is a thing none of Turbo AI, Anki or Solvely does, and the cards sell around it",
+    );
+  }
+
+  // The other direction: a probe left behind for a capability a rival has
+  // since shipped is a card claiming a difference that is no longer one.
+  for (const key of Object.keys(SOLE_CAPABILITY_PROBES)) {
+    assert.ok(
+      sole.includes(key as Capability),
+      `${key} is no longer ours alone — re-read the card that claims it`,
+    );
+  }
+});

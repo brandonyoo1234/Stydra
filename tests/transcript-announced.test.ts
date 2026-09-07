@@ -10,7 +10,7 @@
  * So on all three tutor surfaces a student using a screen reader pressed Send,
  * heard their input clear, and then heard nothing. Three bouncing dots appeared
  * — divs, no text, silent. The reply was appended above the input with no live
- * region anywhere in app/loading-wrapper.tsx, so nothing announced it. There was
+ * region anywhere in app/ai-tutor-chrome.tsx, so nothing announced it. There was
  * no way to tell a reply that had arrived from one still generating from one
  * that had failed, short of leaving the input and reading back through the list
  * after every question. WCAG 2.2 calls that a status message (4.1.3, AA), and
@@ -51,7 +51,7 @@ const LOCALES = { en, si, es, fr, pt, de, hi, zh, ja, ko };
  * table the day somebody writes it, rather than shipping silent.
  */
 const TRANSCRIPTS: Record<string, { announces: RegExp; surfaces: number; why: string }> = {
-  "app/loading-wrapper.tsx": {
+  "app/ai-tutor-chrome.tsx": {
     announces: /role="log" aria-live="polite" aria-relevant="additions" aria-label=\{t\("tutor\.title"\)\}/g,
     surfaces: 2,
     why: "the desktop sidebar and the mobile sheet, which are text and nothing else.",
@@ -91,7 +91,7 @@ test("and every one of them announces", () => {
 });
 
 // ── the two text tutors ───────────────────────────────────────────────────
-const SHELL = withoutComments(src("app/loading-wrapper.tsx"));
+const SHELL = withoutComments(src("app/ai-tutor-chrome.tsx"));
 
 test("both text surfaces have one, not one between them", () => {
   // They are mounted together and CSS picks which is visible. Exactly one is in

@@ -2,7 +2,7 @@
  * The microphone that outlives the screen that opened it.
  *
  * Three surfaces in this app open a microphone: the shell tutor in
- * app/loading-wrapper.tsx, /voice-tutor, and the lecture recorder in /notes.
+ * app/ai-tutor-chrome.tsx, /voice-tutor, and the lecture recorder in /notes.
  * All three hand a `SpeechRecognition` a set of callbacks and then keep it in a
  * ref, and all three have to let it go again — when the student stops it, when
  * they replace it, and when the screen goes away.
@@ -245,7 +245,7 @@ test("there are still three screens that open a microphone", () => {
   // If a fourth appears, the rules below start applying to it — this is here so
   // that a rename or a move can't quietly empty the set they run over.
   assert.deepEqual(micScreens().map(([f]) => f).sort(), [
-    "app/loading-wrapper.tsx",
+    "app/ai-tutor-chrome.tsx",
     "app/notes/page.tsx",
     "app/voice-tutor/page.tsx",
   ]);
@@ -334,7 +334,7 @@ test("the shell tutor's mic button is disabled where there is no mic", () => {
   // exactly the kind that gets fixed once. So this reads every button in the
   // file and looks at the ones that start listening, rather than at two known
   // line numbers.
-  const shell = withoutComments(src("app/loading-wrapper.tsx"));
+  const shell = withoutComments(src("app/ai-tutor-chrome.tsx"));
 
   // Follow the value: whatever the hook was bound to is what the buttons have
   // to be gated on, so a second call nothing reads doesn't satisfy this.

@@ -34,21 +34,38 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useRef, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
-import { useFunnelOnce } from "@/lib/use-funnel";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
+import { loadSupabase } from "@/lib/supabase-lazy";
+import { authHint } from "@/lib/auth-hint";
+import { hasRecoveryCredentials } from "@/lib/recovery-link";
+import { useConsentReplay, useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
+import { readConsent } from "@/lib/funnel";
 import { S } from "@/lib/theme-tokens";
+import { PLAN_CARDS, PLAN_PACK_QUOTA } from "@/lib/plan";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { savePendingPack, clearPendingPack } from "@/lib/pending-pack";
+// A second line from the same module rather than a third name on the first:
+// tests/pending-pack.test.ts pins that line verbatim as the proof that /try
+// writes and clears through lib/pending-pack.ts, and the proof is worth more
+// than the tidier import.
+import { readStashedPack } from "@/lib/pending-pack";
+// The input half of the same handoff — see lib/pending-notes.ts. The pack has
+// carried across signup for a long time; the text it was built from had no way
+// across at all, so a refused press threw the paste away with it.
+import { savePendingNotes, readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
+import { sampleNotes } from "@/lib/demo-packs/sample-notes";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { BrowserHint } from "@/components/BrowserHint";
+import { NewTabLink } from "@/components/NewTabLink";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { IMAGE_ACCEPT } from "@/lib/image-mime";
+import { PartialAnswer } from "@/components/PartialAnswer";
 import {
   fetchWithDeadline,
   readWithStallDeadline,
@@ -62,9 +79,10 @@ import {
   demoCharsToGo,
   demoTooShort,
   noticeSurvivingEdit,
+  TRY_MAX_CHARS,
   type DemoNotice,
 } from "@/lib/demo-limits";
-import { scrollBehavior } from "@/lib/reduced-motion";
+import { prefersReducedMotion, scrollBehavior } from "@/lib/reduced-motion";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
@@ -75,6 +93,48 @@ The light-dependent reactions occur in the thylakoid membranes. Chlorophyll abso
 The Calvin cycle takes place in the stroma and does not need light directly. The enzyme RuBisCO fixes carbon dioxide onto a five-carbon sugar, RuBP. The resulting molecules are reduced using the ATP and NADPH from the light reactions to form G3P, some of which becomes glucose while the rest regenerates RuBP so the cycle can continue.
 
 Three factors can each become the limiting factor: light intensity, carbon dioxide concentration, and temperature. Whichever is in shortest supply caps the overall rate — increasing the others will not help until the limiting factor is addressed.`;
+
+/**
+ * Whether the box holds the sample and nothing else. One edit and it is the
+ * visitor's own text, which is a real run — see `runSample` for why the two
+ * are treated so differently.
+ *
+ * `pasted` is what the button actually put there, which is this locale's
+ * translation of `SAMPLE` whenever lib/demo-packs has one. English stays in the
+ * comparison beside it: it is what the button pastes when a chunk fails to
+ * load, and getting this wrong sends our own text to the model as if a stranger
+ * had written it.
+ */
+const isSampleNotes = (text: string, pasted: string) => {
+  const typed = text.trim();
+  return typed === pasted.trim() || typed === SAMPLE.trim();
+};
+
+/**
+ * How many cards the demo writes — the "exactly 6" in app/api/try's prompt —
+ * and so how many of the canned pack a sample run shows. The canned pack has
+ * sixteen, and showing them all would make the sample a better deal than the
+ * demo it stands in for.
+ */
+const DEMO_CARDS = 6;
+
+/**
+ * The store behind `mounted`, below: nothing in it, and nothing ever changes.
+ *
+ * `useSyncExternalStore` is asked one question here — has this component
+ * hydrated — and it is the one hook that can answer it without a render the
+ * server and the client disagree about. `onServer` is what the prerendered
+ * HTML was built from and what the first client render matches; React reads
+ * `onClient` when hydration commits and redraws whatever depends on it. The
+ * subscribe is required and never fires, because the answer only moves once.
+ */
+const neverChanges = () => () => {};
+const onClient = () => true;
+const onServer = () => false;
+// The cadence of a sample reveal, about a fast model's: the title first, then
+// a card at a time. Both collapse to nothing under reduced motion.
+const SAMPLE_TITLE_MS = 350;
+const SAMPLE_CARD_MS = 550;
 
 /**
  * Where the account offer goes when this page already knows the browser won't
@@ -105,13 +165,147 @@ Three factors can each become the limiting factor: light intensity, carbon dioxi
  * pick its heading and which of its two buttons Enter presses.
  */
 const CARRY_LOST_SIGNUP = signupPath("/upload?carry=lost");
+// The same mark, for the line under the footnote that names what the demo
+// can't read. /upload is where a PDF or a photo goes.
+const UPLOAD_SIGNUP = signupPath("/upload");
+/**
+ * Where a refused visitor goes when their paste is coming with them.
+ *
+ * The refusals that raise the signup button under the alert — the one-per-
+ * address cap, the global daily ceiling, an outage, a stream that dropped —
+ * all happen with a real paste sitting in the box, and the button used to be a
+ * bare /auth: an account, then /onboarding, then a dashboard, and the notes
+ * gone. `?draft=try` is the mark /upload reads to put them back in its own box
+ * (app/upload/page.tsx), so the visitor finishes the sentence the refusal
+ * started instead of typing it twice.
+ *
+ * Only ever used when lib/pending-notes.ts says the draft is actually in this
+ * browser — see `draftStashed`. A webview that refused the write gets the
+ * plain signup it got before, because sending it here would land them on an
+ * empty form with an explanation of something that didn't happen.
+ */
+const DRAFT_SIGNUP = signupPath("/upload?draft=try");
 
-function DemoCard({ card, index }: { card: Flashcard; index: number }) {
+/**
+ * How far down the screen the bottom of the signup row is pulled when the pack
+ * finishes — see `revealPanel`.
+ *
+ * Not centred and not "just on screen". The button wants to be near the thumb
+ * and everything above it wants to be cards, so the ask takes the bottom of
+ * the screen and the proof takes the rest: at 375x600 this leaves the panel's
+ * top around 340px, which is the finished card and part of the one before it
+ * still standing over the ask instead of none.
+ *
+ * A fraction of `usableBottom()` rather than of `innerHeight`, which is not a
+ * detail — see that function. Measured at 375x600 on the built page, against
+ * `innerHeight` this put the ask row at 508-552 and the consent banner covers
+ * 492-600: the row this whole scroll exists to deliver landed underneath it,
+ * every pixel of it, on the first visit of every visitor an advert sends here.
+ */
+const ASK_BOTTOM_FRACTION = 0.92;
+
+/**
+ * The lowest point of the viewport that nothing is sitting on top of.
+ *
+ * `window.innerHeight` is the wrong number for placing anything a visitor has
+ * to press. This page ships a fixed consent banner across the bottom — 108px
+ * of a 600px webview, measured at 375x600 — and it is up for exactly the
+ * people this scroll is for: a first visit, from an advert, before any choice
+ * has been stored. Anything placed against `innerHeight` is placed behind it.
+ *
+ * Found by probing rather than by naming the banner: the sentence this asks is
+ * "is something covering the bottom of the screen", and the honest way to ask
+ * it is of the screen. A selector for a component in another file is a
+ * measurement that silently stops measuring the day that file is renamed, and
+ * the banner is not the only thing that can ever sit there.
+ *
+ * Bounded on both sides on purpose. Only a fixed or sticky element that
+ * reaches the bottom edge counts, and only one whose top is in the lower half
+ * — a full-screen fixed overlay is not a bar, and treating one as a bar would
+ * collapse the usable screen to nothing. Anything else, and the whole viewport
+ * is usable.
+ */
+function usableBottom(): number {
+  const height = window.innerHeight;
+  const probe = document.elementFromPoint(Math.floor(window.innerWidth / 2), height - 8);
+  for (let el: Element | null = probe; el; el = el.parentElement) {
+    const position = window.getComputedStyle(el).position;
+    if (position !== "fixed" && position !== "sticky") continue;
+    const rect = el.getBoundingClientRect();
+    return rect.bottom >= height - 1 && rect.top > height / 2 ? rect.top : height;
+  }
+  return height;
+}
+
+/**
+ * Where a photo or a PDF goes, said in one sentence with the way there in it.
+ *
+ * A component rather than two copies of the split, because it is now rendered
+ * twice and for two different readers. Under the finished pack it always was —
+ * a student who watched the demo work on a paste and has a folder of lecture
+ * PDFs. And under the button, before any press, which is the reader it was
+ * missing: the demo takes a paste and nothing else, and the visitor whose
+ * notes are a photo could only find that out by failing. `hasPack` gated the
+ * only sentence on the page that named the limit, so it reached exactly the
+ * people who had already got past it.
+ *
+ * Under the buttons rather than over them. Every line above the primary is
+ * height taken off a 375x600 webview's first screen — see the note on the
+ * trust line below it — and this sentence is read by someone who has just
+ * looked at the box and found they have nothing to put in it, which is a look
+ * that ends on the controls, not above them.
+ */
+function UploadNudge({ className }: { className: string }) {
   const { t } = useI18n();
-  const [flipped, setFlipped] = useState(false);
+  return (
+    <p className={className} style={{ color: S.muted }}>
+      {t("growth.try.uploadNudge")
+        .split(/(\{signup\})/)
+        .map((part, i) =>
+          part === "{signup}" ? (
+            <Link
+              key={i}
+              href={UPLOAD_SIGNUP}
+              className="underline transition hover:opacity-70"
+              style={{ color: S.accent }}
+            >
+              {t("growth.try.uploadNudgeCta")}
+            </Link>
+          ) : (
+            <span key={i}>{part}</span>
+          ),
+        )}
+    </p>
+  );
+}
+
+function DemoCard({
+  card,
+  index,
+  revealAnswer,
+}: {
+  card: Flashcard;
+  index: number;
+  revealAnswer?: boolean;
+}) {
+  const { t } = useI18n();
+  /**
+   * The visitor's own answer to this card, or `null` while they haven't given
+   * one — in which case `revealAnswer` speaks for them.
+   *
+   * Derived rather than an effect that flips the card after the fact. An
+   * effect would be a second render whose only job is to undo the first, and
+   * the tri-state says the thing the effect was trying to say: until this card
+   * is tapped it follows the page, and from the first tap onwards it follows
+   * the person. So the pack finishing can turn a card over, and the tap that
+   * turns it back is final — the affordance the card is made of survives being
+   * helped.
+   */
+  const [tapped, setTapped] = useState<boolean | null>(null);
+  const flipped = tapped ?? Boolean(revealAnswer);
   return (
     <button
-      onClick={() => setFlipped((f) => !f)}
+      onClick={() => setTapped(!flipped)}
       aria-expanded={flipped}
       className="w-full text-left rounded-2xl p-5 transition"
       style={{
@@ -162,6 +356,16 @@ export default function TryPage() {
    * so the worst an unanswered question can do is give back today's behaviour.
    */
   const [accountId, setAccountId] = useState<string | null>(null);
+  /**
+   * Whether the question above has been answered at all.
+   *
+   * `accountId` is null for a stranger and null for an account the page has
+   * not asked about yet, and one thing on this page needs to tell those
+   * apart: `view_content` is a stranger's event, and gated on null alone it
+   * fired for every account and for the owner, in the tick before the
+   * session had said who they were.
+   */
+  const [settled, setSettled] = useState(false);
   const [notes, setNotes] = useState("");
   const [streaming, setStreaming] = useState(false);
   /**
@@ -187,6 +391,34 @@ export default function TryPage() {
   const [offerAccount, setOfferAccount] = useState(false);
   const [title, setTitle] = useState("");
   const [cards, setCards] = useState<Flashcard[]>([]);
+  /**
+   * Whether the first card has been turned over on the visitor's behalf.
+   *
+   * Set by `revealPanel`, which is to say at the one moment the ask arrives,
+   * and never before: the point is that the account is asked for with a
+   * finished card on the screen. Until the stream ends, six question sides and
+   * "tap to reveal" are the whole of what a stranger has been shown, and
+   * nothing anywhere prompts the tap — so the proof this demo exists to give
+   * was, at the instant it was traded for an email, still behind a gesture
+   * nobody had made.
+   *
+   * One card and no other. Flipping all six would answer a question nobody
+   * asked and take the product's one interaction away; one turned card shows
+   * what the other five are holding, and every one of them — this one
+   * included — still answers a tap.
+   *
+   * The last one, which is not where this started. Turning the *first* card
+   * over is the obvious reading, and measured at 375x600 on the built page it
+   * reaches nobody: the scroll below lands the ask at the bottom of the
+   * screen, and from there card one sits 514px above the top of it. A card
+   * that is 514px off the screen cannot show anybody anything. The distance
+   * from the top of card one to the bottom of the ask is two viewports, so
+   * "the ask on screen" and "card one on screen" are not both available at
+   * 600px — and the ask is the half this campaign is paid to deliver. The last
+   * card is the one that comes to rest above it, so the last card is the one
+   * that is worth turning over.
+   */
+  const [answerShown, setAnswerShown] = useState(false);
   const [saving, setSaving] = useState(false);
   // A flag, not a message: the string is looked up at render, so it follows the
   // language selector in the nav the way every other sentence here does.
@@ -201,34 +433,294 @@ export default function TryPage() {
    * that backs it was tried.
    */
   const [carryBlocked, setCarryBlocked] = useState(false);
+  /**
+   * Whether this browser is holding the paste itself, and not only the pack.
+   *
+   * The mirror of `carryBlocked` one line up, pointed at the input instead of
+   * the output, and read by exactly one control: the signup button inside the
+   * refusal alert. It sends the visitor to /upload with their notes when the
+   * write landed, and to the plain signup when it didn't — an in-app webview
+   * that refuses storage must not be told its notes are travelling.
+   *
+   * Set from the write's own return value on every edit, because that is the
+   * only moment the answer is knowable, and false is the honest default: it
+   * says "nothing stashed yet", which is true of a box nobody has typed in.
+   */
+  const [draftStashed, setDraftStashed] = useState(false);
+  /**
+   * The photo path: whether a page is being read right now, and whether the
+   * reading stopped at the model's ceiling.
+   *
+   * Two flags rather than one because they answer at different times and to
+   * different readers. `reading` is the button's own busy state — the press
+   * takes a vision call, which is several seconds on a phone photograph, and
+   * an unlabelled wait on this screen is the failure mode /try was built to
+   * avoid. `photoTruncated` outlives the press: it says the text now sitting
+   * in the box is most of the page rather than all of it, which is a thing the
+   * visitor can act on — crop it, or photograph the rest — and is exactly the
+   * sentence `<PartialAnswer />` carries on the other six screens.
+   */
+  const [reading, setReading] = useState(false);
+  const [photoTruncated, setPhotoTruncated] = useState(false);
   const [copied, setCopied] = useState<CopyState>("idle");
+  /**
+   * Whether the cards on screen are the canned pack rather than the demo's.
+   *
+   * The two look identical and mean opposite things. A real pack is the one
+   * demo the address gets, and every control under it should lead to the
+   * account that keeps it. The sample cost nothing and spent nothing, so the
+   * one thing to say under it is "now with your notes" — and nothing about
+   * it is stashed, reported to Meta, or offered to /claim.
+   */
+  const [sampleShown, setSampleShown] = useState(false);
+  /**
+   * Where the cards on screen came from, when a run didn't put them there.
+   *
+   * Two visits read the stash back — the load, for somebody who went away and
+   * returned, and the catch, when a refused second press has nothing to
+   * replace the pack with — and both used to draw the pack in silence, as
+   * though this press had just made it. "load" also gets the strip above the
+   * box, because that visitor arrives at the top of a page whose cards are
+   * two screens down; "refusal" has a red alert doing that job already.
+   */
+  const [fromStash, setFromStash] = useState<"load" | "refusal" | null>(null);
   // See lib/clipboard.ts: the report is withdrawn by the press that raised it.
   const copyTimer = useRef<number | null>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  // The ask under the cards — see `revealPanel`. A separate ref from
+  // `resultRef` because the block that block anchors is the top of the pack
+  // and the panel is 800px below it.
+  const panelRef = useRef<HTMLDivElement>(null);
+  /**
+   * The row of buttons inside that panel — the ask itself, as against the
+   * reassurance, the plan note and the two proof lines trailing it.
+   *
+   * `revealPanel` scrolls to put THIS on screen rather than the panel, and
+   * measures it rather than assuming a height: the row is stacked on a phone
+   * and side by side above `sm`, the heading above it wraps differently in
+   * each of ten locales, and three different visitors get three different sets
+   * of buttons in it.
+   */
+  const askRef = useRef<HTMLDivElement>(null);
+  const notesRef = useRef<HTMLTextAreaElement>(null);
+  /**
+   * The sample notes this visitor was actually shown — their locale's, once the
+   * button has fetched them. Held rather than derived because the box is
+   * compared against it on every submit and the fetch happens on a press.
+   */
+  const pastedSample = useRef(SAMPLE);
+  /**
+   * Whether this page load has already reported a lead.
+   *
+   * `lead` is the event the campaign optimises on, and one pack can now reach
+   * it from two places — the clean end of the stream, and the catch after a
+   * stream that dropped with cards on screen. One claim per pack. A ref
+   * rather than state because nothing draws it; it only has to be true by
+   * the time the second call site reads it, in the same tick as the first.
+   */
+  const leadFired = useRef(false);
+  /**
+   * A finished demo that happened while the answer was still outstanding.
+   *
+   * Only ever true in the EEA and the UK, where `readConsent()` answers
+   * "pending" until the strip is tapped and `track` reports nothing at all.
+   * The claim used to be latched anyway, so a visitor who finished the demo
+   * and *then* said yes had already spent their `lead` on a call that went
+   * nowhere — and `lead` is the event this campaign buys. This ref is what
+   * lets the yes still count; `leadFired` above is still the thing that keeps
+   * it from counting twice.
+   */
+  const leadOwed = useRef(false);
+  // Whether this run has scrolled the result block into view yet — see
+  // `revealResult`. Reset by the press that starts a run.
+  const revealed = useRef(false);
+  // Whether a press has started a run on this page load. Read by the stash
+  // restore below, which gives way to a run that got there first.
+  const attempted = useRef(false);
+  /**
+   * Whether React is live on this page yet.
+   *
+   * One thing reads it, and that thing has to redraw the moment it moves: the
+   * primary button's `disabled`. Server-rendered HTML has an empty `notes`,
+   * so an empty-box guard written against `notes` alone ships the one button
+   * the advert paid for to the phone already disabled — for the whole of the
+   * hydration window, which the paste rescue below says is long enough to
+   * paste into. A disabled button dispatches no click at all, so React's
+   * replay of a tap made during that window never happens either.
+   *
+   * So: enabled on the server, guarded the instant hydration lands. Not a
+   * `useState` flipped from a mount effect, which says the same thing and is
+   * the cascading render `react-hooks/set-state-in-effect` exists to talk you
+   * out of — and which would have had to flip above the paste rescue's early
+   * return, since the visitor who pasted nothing is exactly the visitor this
+   * guard is for. A store that never changes has no such ordering to get
+   * wrong: see `onServer` / `onClient` above.
+   */
+  const mounted = useSyncExternalStore(neverChanges, onClient, onServer);
 
+  // Fetched rather than imported — see lib/supabase-lazy.ts. The ad lands a
+  // stranger here on a phone, and the auth SDK was 57 KB of the critical path
+  // spent asking about a session they don't have. Now it is not fetched for
+  // them at all: lib/auth-hint answers "out" from the absence of a token in
+  // localStorage, with no network and no SDK, and a browser holding no token
+  // has no session for `getSession` to find. The SDK still loads on "in" — a
+  // token is not a session until the SDK has read it — and for an address
+  // that carries a sign-in to finish (a provider's `?code=`, the recovery
+  // fragment), because a page that never creates the client never exchanges
+  // either. A loader that fails lands in the catch below.
   useEffect(() => {
     let alive = true;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (alive) setAccountId(data.session?.user.id ?? null);
-      })
-      .catch((e) => {
-        // Left as a stranger on purpose — see the note on `accountId`.
-        console.error("[try] session lookup failed:", e);
-      });
+    /**
+     * The pack this browser is holding, back on the screen for whoever left
+     * it there.
+     *
+     * A stranger who made a pack and went away — to think about the signup,
+     * to read the privacy page, because the webview closed under them — came
+     * back to an empty box and a button that would refuse them, with nothing
+     * on the page saying the pack still existed. It does, for seven days, in
+     * the stash written for /claim; this reads it back through the same
+     * module and draws it under the same signup panel it was made under.
+     *
+     * Only once the session has answered "nobody". The stash has no name on
+     * it, and an account on a shared machine is not shown a stranger's notes
+     * here — that hazard is what `readPendingPack`'s own gate exists for, and
+     * /claim still asks it. A lookup that failed is a stranger too, as it is
+     * everywhere else on this page. And never over a run already started: a
+     * press made before the answer came owns the screen.
+     */
+    const restore = () => {
+      if (!alive || attempted.current) return;
+      const held = readStashedPack();
+      if (!held) return;
+      setTitle(held.title);
+      setCards(held.flashcards);
+      // Drawing the pack alone left the first screen exactly as it looks to
+      // somebody who has never been here — an empty box and a greyed-out
+      // button — with the cards and the panel that keeps them below the fold
+      // and nothing pointing down. The strip above the box says they are
+      // still here, and the effect below puts them on the screen.
+      setFromStash("load");
+    };
+    /**
+     * The paste this browser is holding, back in the box it came out of.
+     *
+     * The other half of `restore` above, and the one a visitor meets far more
+     * often: this page is read in an in-app webview, its own trust line sends
+     * them to /privacy, and the sentence beside that link says out loud that
+     * "navigating away and coming back empties the box". It did. Anything a
+     * stranger had assembled — a lecture pasted in pieces, a paragraph typed
+     * on a phone — was gone for the price of reading what happens to it.
+     *
+     * Never over anything already in the box: `notes` holds whatever the paste
+     * rescue found, and a press made before the session answered owns the
+     * screen. And only for a stranger, on the same reasoning the pack restore
+     * is: an account signing in on a shared phone is not shown the last
+     * visitor's notes.
+     */
+    const restoreDraft = () => {
+      if (!alive || attempted.current) return;
+      const draft = readPendingNotes();
+      if (!draft) return;
+      setNotes((current) => current || draft);
+      // The same rule every other write of this box follows: the text a
+      // verdict was measured against is gone, so the verdict goes with it.
+      // Nothing can be on screen this early — a press before the session
+      // answered sets `attempted` and returns above — which is the point.
+      // The rule is not "clear it where it happens to be showing", because
+      // whether it is showing is exactly what nobody checks on the day this
+      // effect grows a second caller.
+      setError(null);
+      // It is in this browser and it is still in this browser: nothing has
+      // been consumed, so the flag the refusal button reads is true again for
+      // a visitor who came back to finish.
+      setDraftStashed(true);
+    };
+    // One answer, from whichever source gave it. A stranger was null
+    // already; `settled` is what `view_content` was waiting on.
+    const settle = (id: string | null) => {
+      if (!alive) return;
+      setAccountId(id);
+      setSettled(true);
+      if (!id) {
+        restore();
+        restoreDraft();
+      }
+    };
+    const finishingSignIn =
+      new URLSearchParams(window.location.search).has("code") ||
+      hasRecoveryCredentials(window.location.hash);
+    if (authHint() === "out" && !finishingSignIn) {
+      // Straight to the answer, with no network at all: lib/auth-hint reads the
+      // keys Supabase leaves in localStorage, and "out" is the case an ad
+      // visitor is always in. The 58 KB auth chunk was being fetched on every
+      // one of those visits to be told the same thing.
+      settle(null);
+    } else {
+      loadSupabase()
+        .then((supabase) => supabase.auth.getSession())
+        .then(({ data }) => settle(data.session?.user.id ?? null))
+        .catch((e) => {
+          // Left as a stranger on purpose — see the note on `accountId`.
+          console.error("[try] session lookup failed:", e);
+          settle(null);
+        });
+    }
     return () => {
       alive = false;
     };
+    // Mount only: the session is asked once, and the stash is read back with
+    // it.
+  }, []);
+
+  /**
+   * The restored pack, brought on screen — from here rather than from
+   * `restore` itself.
+   *
+   * `revealResult` looks the block up through a ref on the next frame, and
+   * the frame after a state change made inside a passive effect is not
+   * reliably a frame in which React has drawn it: the ref reads null, the
+   * helper returns, and nothing scrolls. An effect on the flag is the commit
+   * that drew the cards, so by the time this runs the block exists.
+   */
+  useEffect(() => {
+    if (fromStash === "load") revealResult();
+  }, [fromStash]);
+
+  /**
+   * Whatever was pasted before React arrived.
+   *
+   * The textarea is server-rendered and usable before this component
+   * hydrates, and on a phone over cellular that gap is long enough to paste
+   * into. The field is controlled, so the first state change after hydration
+   * — the session answer above, usually — wrote `notes` back into it, and
+   * `notes` was still "". The visitor watched their notes vanish from the
+   * one box the ad sent them to fill. So the field is read before that can
+   * happen; the functional update keeps anything typed since ahead of it.
+   */
+  useEffect(() => {
+    const early = notesRef.current?.value;
+    if (!early) return;
+    setNotes((current) => current || early);
+    // Nothing has been pressed yet, so there is no verdict to take down — but
+    // this is a place the notes change, and tests/verdict-on-the-notes holds
+    // every one of those to the same rule rather than trusting a reading of
+    // when each runs. React skips the render for a value it already has.
+    setError(null);
   }, []);
 
   // Two events for one arrival, and they are not the same claim. `page_view`
   // is first-party only and exists so the landing→demo rate has a denominator
-  // on this side of the click. `view_content` is Meta's, and it is the last
-  // thing an ad account hears about a visitor who reads this page and leaves —
-  // the step before `lead`, which only a finished pack earns.
+  // on this side of the click, so it counts everybody. `view_content` is
+  // Meta's, and it is the last thing an ad account hears about a visitor who
+  // reads this page and leaves — the step before `lead`, which only a
+  // finished pack earns. It is gated the way `lead` is: an account reading
+  // its own demo, and the owner checking the page, are not the audience the
+  // campaign is being taught to find, and it waits for the session to answer
+  // rather than firing in the tick where everybody is still null.
   useFunnelOnce("page_view", true, { locale });
-  useFunnelOnce("view_content", true, { locale });
+  useFunnelOnce("view_content", settled && !accountId, { locale });
 
   /**
    * A pack worth keeping: cards on screen and nothing still arriving.
@@ -242,6 +734,10 @@ export default function TryPage() {
    * problem; six cards is six cards.
    */
   const hasPack = !streaming && cards.length > 0;
+  // Cards the demo wrote, arriving or arrived. While these are up the sample
+  // button is gone: the address's one demo is spent, and the sample would
+  // only replace the cards it was spent on.
+  const realPackOnScreen = cards.length > 0 && !sampleShown;
 
   // Kept available to /claim even if they wander off and come back through
   // login rather than the button.
@@ -264,14 +760,71 @@ export default function TryPage() {
   // And the answer is read rather than dropped. This is the only thing on the
   // page that knows whether the sentence under the cards — "create a free
   // account and this pack lands in your library" — is one we can keep.
+  //
+  // And not for the sample. It was written into nobody's account by nobody's
+  // notes, and stashing it would have /claim save six cards about
+  // photosynthesis as the first thing a new library holds, under a panel that
+  // had promised to keep "your pack".
   useEffect(() => {
-    if (hasPack && !accountId) {
+    if (hasPack && !accountId && !sampleShown) {
+      const carried = savePendingPack({
+        title: title || t("upload.untitledPack"),
+        flashcards: cards,
+      });
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the write to localStorage is the external system, and its refusal is only knowable from here
-      setCarryBlocked(
-        !savePendingPack({ title: title || t("upload.untitledPack"), flashcards: cards }),
-      );
+      setCarryBlocked(!carried);
+      if (carried) {
+        // The draft has been consumed: the cards are what it was for, they are
+        // in the store, and /claim will save them. Leaving the raw paste
+        // behind it is the shared-phone hazard lib/pending-notes.ts bounds,
+        // with nothing left to buy for it.
+        clearPendingNotes();
+        // Same write, same reason as the line above: the button that offers to
+        // carry the draft must stop offering what is no longer there. No
+        // disable directive on this one — it sits inside the `if`, which the
+        // rule does not count, and an unused directive is a lint warning of
+        // its own.
+        setDraftStashed(false);
+      }
     }
-  }, [hasPack, title, cards, t, accountId]);
+  }, [hasPack, title, cards, t, accountId, sampleShown]);
+
+  /**
+   * The paste itself, kept where a refusal can hand it on — lib/pending-notes.
+   *
+   * An effect rather than a line in the textarea's `onChange`, and not for
+   * tidiness. A write to storage is this component synchronising with an
+   * external system, which is the thing an effect is for; and that handler is
+   * held to exactly two unguarded statements by tests/verdict-on-the-notes,
+   * because the defect that test was written for was a *condition* creeping
+   * into the line that withdraws the last verdict. A third statement in there
+   * is how a rule like that stops being read.
+   *
+   * `settled` is a precondition and not a nicety. `savePendingNotes("")` wipes
+   * the key — a visitor who empties the box wants yesterday's draft gone, not
+   * preserved — and on first paint the box is empty for everyone. Without this
+   * guard the effect would clear the stash before the session has answered,
+   * which is the very moment `restoreDraft` above is waiting to read it: the
+   * draft would be deleted by the page that exists to put it back.
+   *
+   * Not for an account, on the same reasoning as the pack: they have /upload
+   * already and need no handoff to reach it, and a signed-in student's notes
+   * do not belong in a key with no name on it.
+   *
+   * Not for the sample either. Pressing "use sample notes" fills this box with
+   * our own paragraph about photosynthesis, and carrying that through a signup
+   * would land a new account on /upload holding somebody else's example — and,
+   * worse, would overwrite whatever real paste the same browser was holding.
+   */
+  useEffect(() => {
+    if (!settled || accountId || isSampleNotes(notes, pastedSample.current)) return;
+    // The write to localStorage is the external system, and whether it was
+    // refused is only knowable from here. No disable directive: the guard
+    // above puts this call inside a branch, which the set-state-in-effect rule
+    // does not count, and a directive that catches nothing is a lint warning
+    // in its own right.
+    setDraftStashed(savePendingNotes(notes));
+  }, [notes, settled, accountId]);
 
   /**
    * The one way out when the browser won't carry the pack: put it where the
@@ -292,6 +845,7 @@ export default function TryPage() {
   // visitor beyond the daily limit, so a double-tap spends two of the demo's
   // shared daily budget on one stranger.
   const generate = useSingleFlight(runGenerate);
+  const sample = useSingleFlight(runSample);
 
   /**
    * The signed-in half of "keep this pack": save it here, now, to the account
@@ -309,11 +863,85 @@ export default function TryPage() {
    */
   const save = useSingleFlight(runSave);
 
+  /**
+   * A photograph of a page, turned into the text the box takes.
+   *
+   * The demo reads a paste, and the audience an advert delivers is a phone —
+   * their notes are handwriting on paper, or a slide on a projector. For six
+   * rounds the only thing this page had for them was a sentence saying the
+   * full app reads photos, which is honest and is still a bought click landing
+   * on a screen that cannot take what they have.
+   *
+   * The text lands in the textarea rather than going straight to a pack, and
+   * that is the point: a transcription is a guess about handwriting, and the
+   * visitor is the only one who can see whether it is right. They read it,
+   * fix it if they must, and press the same button as everybody else — one
+   * demo path, not two, so nothing below this line had to learn about photos.
+   *
+   * `/api/try/photo` is not a stream (see the route). So this is the one fetch
+   * on the page that reads its whole body with `readApi` on success as well as
+   * failure — and the flag it reads there is `truncated`, which is what turns
+   * into `<PartialAnswer />` under the box.
+   */
+  async function runPhoto(file: File) {
+    setReading(true);
+    setPhotoTruncated(false);
+    // A verdict on what is in the box, so it goes the way every other one does
+    // — see `noticeSurvivingEdit`. The box is about to be replaced wholesale.
+    setError(null);
+    setOfferAccount(false);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetchWithDeadline("/api/try/photo", {
+        method: "POST",
+        signal: leaveSignal(),
+        body: form,
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
+
+      const answer = await readApi<{ text?: string; truncated?: boolean }>(res);
+      if (!answer.ok) {
+        // Same split as the generate press: a refusal that is about the photo
+        // is about something the visitor can change, and one that is about our
+        // caps is not. Only the second kind carries the account offer.
+        const ours = answer.status >= 500 || answer.status === 429;
+        setError({ text: apiErrorMessage(answer, t, "growth.try.failed"), aboutNotes: !ours });
+        setOfferAccount(ours);
+        revealError("nearest");
+        return;
+      }
+      const text = typeof answer.data.text === "string" ? answer.data.text : "";
+      if (!text) {
+        setError({ text: t("growth.try.failed"), aboutNotes: false });
+        revealError("nearest");
+        return;
+      }
+      // With the write, not merely before the request: the rule is that no
+      // verdict on the box outlives the text it judged, and the box is being
+      // replaced on this line. See tests/verdict-on-the-notes.test.ts.
+      setError(null);
+      setNotes(text);
+      setPhotoTruncated(answer.data.truncated === true);
+      // Straight to the box, so the text that just arrived is the thing on
+      // screen rather than something two thumb-scrolls below the button that
+      // fetched it.
+      notesRef.current?.focus({ preventScroll: true });
+    } catch (e) {
+      console.error("[try] photo read failed:", e);
+      setError({ text: userMessage(e, t("growth.try.failed")), aboutNotes: false });
+      revealError("nearest");
+    } finally {
+      setReading(false);
+    }
+  }
+
+
   async function runSave() {
     if (!accountId) return;
     setSaveFailed(false);
     setSaving(true);
     try {
+      const supabase = await loadSupabase();
       const { data, error: insertError } = await supabase
         .from("packs")
         .insert({
@@ -352,12 +980,26 @@ export default function TryPage() {
   }
 
   async function runGenerate() {
-    if (demoTooShort(notes)) {
+    /**
+     * The box, not just the state that mirrors it.
+     *
+     * The primary button is enabled in the server HTML on purpose (see
+     * `mounted`), so a tap made before hydration is real and React replays it
+     * once it lands. That replay can reach here in the same commit that the
+     * paste rescue is still writing `notes` in, and a run that read the empty
+     * state would answer a visitor who pasted a lecture with "add a bit more".
+     * The field is the truth; `notes` is what draws it.
+     */
+    const typed = notes || notesRef.current?.value || "";
+    // Put back, so the box, the live hint under it and this run are all
+    // talking about the same text. A no-op when they already were.
+    if (typed !== notes) setNotes(typed);
+    if (demoTooShort(typed)) {
       // The number, not "a bit more". `growth.try.tooShort` still exists and is
       // still what /api/try's demo_too_short translates to — that path is for a
       // caller who didn't come through this page, and has no count to quote.
       setError({
-        text: t("growth.try.needMore", { count: demoCharsToGo(notes) }),
+        text: t("growth.try.needMore", { count: demoCharsToGo(typed) }),
         // A count of what is in the box right now, and true of nothing else.
         aboutNotes: true,
       });
@@ -365,6 +1007,15 @@ export default function TryPage() {
       // who hit an outage and then trimmed their notes would keep the signup
       // button underneath a message telling them to write more.
       setOfferAccount(false);
+      revealError("nearest");
+      return;
+    }
+    attempted.current = true;
+    // The sample never reaches the route — see `runSample`. Decided after the
+    // length rule, which the sample passes, and before the clears below, which
+    // are for a run about to replace what is on screen with a real pack.
+    if (isSampleNotes(typed, pastedSample.current)) {
+      await runSample();
       return;
     }
     setError(null);
@@ -378,14 +1029,27 @@ export default function TryPage() {
     setSaveFailed(false);
     setCards([]);
     setTitle("");
-    // The pack that was on screen is being replaced, so it stops being what
-    // /claim should save. A run that succeeds overwrites the stash anyway; this
-    // is for the run that doesn't. Without it, a second attempt that hits the
-    // daily cap or an outage shows a signup panel offering to keep "your pack"
-    // while the only pack in storage is the one they just discarded — they
-    // create an account and are handed the wrong material.
-    clearPendingPack();
+    setSampleShown(false);
+    // Whatever is on screen after this press came from the press.
+    setFromStash(null);
+    // For an account only. This cleared for everybody, so that a second run
+    // that failed — the daily cap, an outage — could not leave the panel
+    // offering to keep a pack the visitor had just replaced. But the demo is
+    // one pack per address for life (ANON_PACKS_PER_IP), and for a stranger
+    // the pack in the stash is the only one the cap will ever let them make:
+    // a second press is refused before anything could replace it, and
+    // clearing first turned that refusal into losing the pack they had. So a
+    // stranger's stash outlives the run, and the catch below puts it back on
+    // the screen when the run brings nothing; a run that brings cards
+    // overwrites it as it always did. For an account this is the behaviour it
+    // had — there is no handoff for them, nothing on this page will read the
+    // stash back for them, and nothing here writes one.
+    if (accountId) clearPendingPack();
     setStreaming(true);
+    revealed.current = false;
+    // A fresh run's first card must not arrive already answered: the flip is
+    // the end of the stream saying so, not a state left over from the last one.
+    setAnswerShown(false);
 
     /**
      * Whether an account gets them past whatever went wrong.
@@ -419,11 +1083,15 @@ export default function TryPage() {
     };
 
     try {
+      // Inside the try, not above it: this is the first thing that runs after
+      // the button goes busy, and a scroll helper that threw out here would
+      // leave the button disabled with nothing to clear it (tests/stuck-button).
+      revealResult();
       const res = await fetchWithDeadline("/api/try", {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes, language: locale }),
+        body: JSON.stringify({ notes: typed, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
 
       if (!res.ok) {
@@ -431,7 +1099,23 @@ export default function TryPage() {
         // success that body is the stream this page exists to render.
         const failure = await readApi(res);
         if (!failure.ok) {
-          ours = failure.status !== 400;
+          // A paste past the route's body cap is a verdict on the notes, and
+          // it arrives wearing the uploader's words: lib/api-response answers
+          // 413 with `errors.tooLarge`, which says to split it into smaller
+          // files — advice for /upload, read here under a textarea with no
+          // file anywhere near it. It also arrived as one of *our* failures,
+          // so it outlived every edit and carried a signup button, and a
+          // visitor who trimmed their paste was still reading the refusal it
+          // was raised over. Both follow from `ours`.
+          //
+          // The number the message names is the character cap, not the byte
+          // cap it actually failed: the byte cap is a bound on what stops
+          // being notes, and the characters past TRY_MAX_CHARS were never
+          // going to be read anyway. It is also the cap the live hint under
+          // the box counts against, which is what says the same thing once
+          // this line has gone.
+          const oversized = failure.status === 413;
+          ours = failure.status !== 400 && !oversized;
           // First-party only, and tagged with the code rather than the
           // sentence: `demo_ip_used`, `demo_day_global` and `demo_unavailable`
           // are three different things to be told, and telling them apart is
@@ -446,7 +1130,11 @@ export default function TryPage() {
           // (`rate_burst`, `rate_month`) are refusals this product
           // deliberately never sells an upgrade against.
           track("demo_refused", { locale, refusalCode: failure.code ?? undefined });
-          throw new UserFacingError(apiErrorMessage(failure, t, "growth.try.failed"));
+          throw new UserFacingError(
+            oversized
+              ? t("growth.try.pasteTooLong", { limit: TRY_MAX_CHARS })
+              : apiErrorMessage(failure, t, "growth.try.failed"),
+          );
         }
         throw new Error(`${res.status} with a body that read as success`);
       }
@@ -477,16 +1165,45 @@ export default function TryPage() {
       // pasted their own notes and has a finished pack on the screen. It fires
       // here rather than around the fetch above because `readApi` consumes the
       // failure body and this stream parser owns the success one — there is no
-      // wrapper that could hold both. Once per completed pack: the demo is
-      // capped at one per address, and the button is disabled while it runs.
-      track("lead", { locale, userId: accountId ?? undefined });
-      requestAnimationFrame(() =>
-        resultRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
-      );
+      // wrapper that could hold both.
+      reportLead();
+      // A no-op when the scroll at the start of the run landed, which it did
+      // unless the frame it asked for came before the skeleton was drawn.
+      revealResult();
+      // Not a no-op, and the reason this one is a separate helper: the pack is
+      // finished, the panel under it is drawn by the `setStreaming(false)` in
+      // the `finally` below, and the frame this asks for runs after that
+      // commit. See `revealPanel`.
+      revealPanel();
     } catch (err) {
       // The only record of a dropped stream: the visitor sees a sentence they
       // can act on, and nothing else here reaches a log.
       console.error("[try] generation failed:", err);
+      // Cards that arrived before the drop are a pack — the same `hasPack`
+      // that draws the signup panel counts them — so the event that means
+      // "finished a pack" is owed here too. A refusal or an empty stream has
+      // no cards and claims nothing.
+      if (acc.cards.length > 0) reportLead();
+      // The pack this browser already holds, back on the screen when the run
+      // brought nothing to replace it. For a stranger the failure that lands
+      // here is most often the cap refusing a second pack, and the sentence it
+      // shows ends "create a free account to keep building" — the answer to
+      // which is the panel under those cards, whose button goes through
+      // /claim and saves them. The bare signup button in the alert is
+      // withheld while a pack is on screen for exactly that reason. Nothing
+      // new is claimed: the lead ref is the first run's, and the stash effect
+      // rewrites the same pack.
+      if (acc.cards.length === 0 && !accountId) {
+        const held = readStashedPack();
+        if (held) {
+          setTitle(held.title);
+          setCards(held.flashcards);
+          // Cards appearing under a red line about a press that produced
+          // nothing read as this press's, half-arrived. They are the earlier
+          // visit's, and the line above them says so.
+          setFromStash("refusal");
+        }
+      }
       // Only a message we wrote reaches the screen. A dropped stream rejects
       // `reader.read()` with a native TypeError, and putting its text up left a
       // stranger reading the browser's own untranslated "network error" as the
@@ -499,11 +1216,266 @@ export default function TryPage() {
       // drawn inside the same alert.
       setError({ text: userMessage(err, t("growth.try.failed")), aboutNotes: !ours });
       setOfferAccount(ours);
+      // What the press produced, on screen either way: the cards that arrived
+      // before the drop, with the panel that keeps them under them — or the
+      // refusal, which sits under the buttons where a phone has already run
+      // out of screen, with the held pack under it when the stash has one.
+      if (acc.cards.length > 0) {
+        revealResult();
+        // A stream that dropped after the fourth card is still a pack, and
+        // `hasPack` still draws the panel under it. The ask is owed here for
+        // the same reason it is owed at the clean end.
+        revealPanel();
+      } else revealError("start");
     } finally {
       // In a finally: a throw from inside the catch — `userMessage`, the
       // dictionary lookup — skipped this, and the demo's one button is
       // disabled while `streaming` is true. This page is a stranger's first
       // and possibly only look at the product.
+      setStreaming(false);
+    }
+  }
+
+  /**
+   * The claim the campaign is buying, made only when it is true.
+   *
+   * Not for an account: the ads optimise on this event, and every run by
+   * someone signed in — the owner checking the page, a student who found
+   * the demo from inside the app — teaches Meta that the people worth
+   * finding are the ones we already have. The stranger's run is the signal.
+   *
+   * Reachable from the catch as well as the clean end of the stream: a
+   * connection that drops after the sixth card is a finished pack on the
+   * screen — `hasPack` says so and draws the signup panel under it — and it
+   * was the one completed demo this page never reported. The demo is capped
+   * at one per address, so a second run is refused before it could earn a
+   * second claim; the ref is what keeps the two call sites from ever
+   * counting one pack twice.
+   *
+   * Declared after `runGenerate` rather than inside it: tests/funnel-wiring
+   * reads where `track("lead"` sits in this file as where the claim is made,
+   * and a closure above the fetch reads as a lead fired around the request.
+   */
+  function reportLead() {
+    if (accountId || leadFired.current) return;
+    // Before the latch, and this order is the whole point: `track` writes
+    // nothing anywhere while the answer is "pending", so latching first spent
+    // the claim on a call that did nothing. Owed, not fired — the replay below
+    // makes it when the visitor says yes.
+    if (readConsent() !== "granted") {
+      leadOwed.current = true;
+      return;
+    }
+    leadFired.current = true;
+    track("lead", { locale });
+  }
+
+  /**
+   * The owed claim, made the moment the strip is answered with a yes.
+   *
+   * Non-modal and at the bottom of the screen, components/ConsentStrip.tsx can
+   * sit unanswered through the entire demo — which is the order to expect,
+   * not the unlucky one, because the visitor came here to paste notes. Without
+   * this, every EEA and UK visitor who accepted after their sixth card was a
+   * completed demo the campaign never heard about.
+   *
+   * `reportLead` is still the only thing that decides: it re-reads `accountId`
+   * and `leadFired`, so a visitor who signed in meanwhile, or whose lead did
+   * land, is refused here exactly as anywhere else.
+   */
+  useConsentReplay(() => {
+    if (leadOwed.current) reportLead();
+  });
+
+  /**
+   * The result block, brought on screen once per run.
+   *
+   * This scrolled only after the stream had ended — after `reportLead`, six
+   * to fifteen seconds after the press. On a phone the block sits under the
+   * fold, so for the whole of that wait nothing on the screen changed: a
+   * button that had gone grey, and no sign the press was taken. It now
+   * scrolls the moment `streaming` puts the skeleton up, and the visitor
+   * watches it fill. Once per run, so the asks that follow — the end of the
+   * stream, a stream that dropped with cards on screen — land only when this
+   * one found nothing to scroll to yet, and a visitor who has scrolled off
+   * to read card three is not pulled back for the sixth.
+   *
+   * `requestAnimationFrame` because the block is drawn by the state change
+   * that precedes every call, and the ref is empty until that has committed.
+   */
+  function revealResult() {
+    requestAnimationFrame(() => {
+      const block = resultRef.current;
+      if (!block || revealed.current) return;
+      revealed.current = true;
+      block.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    });
+  }
+
+  /**
+   * The verdict, brought on screen the same way.
+   *
+   * A refusal is back in under a second, and the alert it draws sits under
+   * the buttons — on a phone, at the fold or past it. A spent stranger
+   * pressed the one button and, as far as they could see, nothing happened.
+   * `block` is the caller's: a cap or an outage puts the alert at the top,
+   * with the held pack under it, because nothing above it is left to do; the
+   * count under the box only nudges the alert in, because the box is what
+   * they have to go back to.
+   */
+  /**
+   * The ask, brought within reach once the pack has finished arriving.
+   *
+   * `revealResult` runs once per run and spends itself on the skeleton, which
+   * is right — it is what lets the visitor watch the cards fill. But it left
+   * nothing for the end of the stream: six cards are 730px of a 600px
+   * webview, so the panel that asks for the account sat roughly 380px below
+   * the fold, with no sticky bar and no second CTA anywhere on the page. The
+   * moment this campaign optimises on was the one thing on the screen that
+   * could only be reached by guessing it was there.
+   *
+   * It used to be `panelRef.scrollIntoView({ block: "nearest" })`, under a
+   * comment claiming that brought the panel up by the smallest amount that put
+   * it on screen "so the last cards stay above it — the cards are the proof".
+   * It did the opposite. The panel is 492px of a 600px webview, and "nearest"
+   * on an element that nearly fills the viewport scrolls until its bottom
+   * reaches the bottom: measured at 375x600, scrollY jumped 292 -> 1387 and
+   * left cards one to five entirely above the screen with 76px of card six
+   * showing. The ask for an account landed on a screen with no finished card
+   * on it, having just scrolled the proof away to get there.
+   *
+   * So it scrolls to place the ask, not the panel, and it places it low —
+   * `ASK_BOTTOM_FRACTION` down the screen — because everything above the ask
+   * is the cards, and the cards are the argument for pressing it. The panel's
+   * tail goes below the fold, which is the right half to lose: reassurance, the
+   * plan note and the proof lines are read by somebody who has already decided
+   * to keep reading.
+   *
+   * Measured off the ask row rather than computed from the panel, so a locale
+   * whose heading wraps to three lines moves the cards rather than the button.
+   *
+   * Downward only. A visitor who scrolled to the panel themselves, or past it
+   * to read the plan note, is where they chose to be, and the end of a stream
+   * they are no longer watching is not a reason to move them.
+   */
+  function revealPanel() {
+    // Turned over as the ask arrives, in the same commit that draws it — see
+    // `answerShown`. Before the frame below measures anything, so the taller
+    // first card is in the geometry rather than shoved through it afterwards.
+    setAnswerShown(true);
+    requestAnimationFrame(() => {
+      const anchor = askRef.current ?? panelRef.current;
+      if (!anchor) return;
+      const target =
+        window.scrollY +
+        anchor.getBoundingClientRect().bottom -
+        usableBottom() * ASK_BOTTOM_FRACTION;
+      // A pixel of slack so a panel already sitting where it belongs is left
+      // alone rather than nudged by sub-pixel layout.
+      if (target <= window.scrollY + 1) return;
+      window.scrollTo({ top: target, behavior: scrollBehavior() });
+    });
+  }
+
+  function revealError(block: ScrollLogicalPosition) {
+    requestAnimationFrame(() =>
+      errorRef.current?.scrollIntoView({ behavior: scrollBehavior(), block }),
+    );
+  }
+
+  /**
+   * The canned pack, revealed the way a stream would have revealed it.
+   *
+   * The demo is one pack per address for life (ANON_PACKS_PER_IP in
+   * lib/anon-quota.ts), and the sample button used to spend it on text we
+   * wrote: a visitor with no notes on them pressed it, watched six cards about
+   * photosynthesis, and was refused the day they came back with their own. So
+   * the sample never reaches /api/try. lib/demo-pack already holds this pack,
+   * finished, in every locale the page ships in — the one onboarding hands a
+   * new account — and its first six cards stand in for what the model writes
+   * from the same notes. They arrive on a timer rather than all at once so the
+   * page moves the way it does for real notes; a visitor who asked for reduced
+   * motion gets them at once.
+   *
+   * Not a lead. The campaign optimises on that event, and this is a visitor
+   * who watched a recording, not one who tried the product on their own
+   * material. It is a `demo_sample` row in our own table and nothing more —
+   * lib/capi.ts never relays it. Nothing here is stashed either
+   * — see the stash effect. The carry flag is put back to its untried default
+   * because nothing was tried.
+   *
+   * After the last card, the panel under the cards says what this was and
+   * asks for their notes; the real demo is still theirs to spend.
+   */
+  async function runSample() {
+    track("demo_sample", { locale });
+    attempted.current = true;
+    setError(null);
+    setOfferAccount(false);
+    setSaveFailed(false);
+    setCarryBlocked(false);
+    setCards([]);
+    setTitle("");
+    setSampleShown(true);
+    setFromStash(null);
+    // Same rule as the real run: the sample's first card arrives face up only
+    // when the sample has finished arriving.
+    setAnswerShown(false);
+    setStreaming(true);
+    // Declared here and assigned inside, which is not a style choice: the catch
+    // has to ask the same signal the body did — `leaveSignal()` mints a fresh
+    // controller per call — while tests/stuck-button.test.ts requires that no
+    // call at all sits between the flag above and the try below. A `let` is
+    // neither, so both rules hold.
+    let signal: AbortSignal | null = null;
+    // Everything from here sits inside the try: `streaming` is up, and a throw
+    // between the flag and the `finally` that clears it would leave the button
+    // greyed out for good (tests/stuck-button.test.ts).
+    try {
+      // Aborted at unmount, like the fetch it replaces: a reveal that outlives
+      // the page would go on setting state nobody draws.
+      signal = leaveSignal();
+      const pause = (ms: number) =>
+        new Promise<void>((resolve) => window.setTimeout(resolve, prefersReducedMotion() ? 0 : ms));
+      // Fetched on the tap rather than at module scope: lib/demo-pack holds
+      // the English pack statically so its fallback cannot fail, and a visitor
+      // who arrives from an ad and never presses this button should not pay
+      // 7 KB of prose for it on first paint.
+      const { demoPack } = await import("@/lib/demo-pack");
+      const pack = await demoPack(locale);
+      await pause(SAMPLE_TITLE_MS);
+      if (signal.aborted) return;
+      setTitle(pack.title);
+      // Scrolled once the title is up rather than after the last card, the
+      // way the real run does: the point of the cadence is that the cards
+      // are seen arriving, and on a phone the result sits under the fold.
+      requestAnimationFrame(() =>
+        resultRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
+      );
+      for (const card of pack.flashcards.slice(0, DEMO_CARDS)) {
+        await pause(SAMPLE_CARD_MS);
+        if (signal.aborted) return;
+        setCards((current) => [...current, card]);
+      }
+      // The sample's panel is a different ask — an account, and the offer to
+      // spend the real demo on their own notes — but it sits in the same
+      // place, under the same six cards, off the same fold.
+      revealPanel();
+    } catch {
+      // This path had nothing to throw until the pack stopped being a static
+      // import: it is now fetched on the tap, so a chunk that 404s after a
+      // deploy replaced it — or a phone that loses the network between the
+      // press and the pack — lands here. Without a catch the `finally` simply
+      // un-greys the button and the screen is exactly as it was: the visitor
+      // pressed the demo and the product did nothing, on the one screen an
+      // advert pays to reach. Retrying is a real answer rather than a polite
+      // one, because the second tap requests the chunk again.
+      if (signal?.aborted) return;
+      setError({ text: t("growth.try.failed"), aboutNotes: false });
+      // Back to the button. `sampleShown` is what draws the sample's result
+      // panel, and leaving it up would put an empty pack under the error.
+      setSampleShown(false);
+    } finally {
       setStreaming(false);
     }
   }
@@ -535,8 +1507,13 @@ export default function TryPage() {
         }}
       />
 
-      <nav className="relative mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-5">
-        <Link href="/" className="flex items-center gap-2">
+      {/* Tighter on a phone: the ad's traffic is a 375-wide webview with about
+          700px of usable height, and everything above the textarea is a tax
+          on the one thing the visitor came to do. `prefetch={false}` on the
+          logo — the landing page's bundle is the last thing worth fetching
+          ahead of the demo's own response. */}
+      <nav className="relative mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-3 sm:py-5">
+        <Link href="/" prefetch={false} className="flex items-center gap-2">
           <NavLogo size={38} />
           <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
         </Link>
@@ -555,20 +1532,25 @@ export default function TryPage() {
 
       <main id="main" tabIndex={-1} className="relative mx-auto max-w-3xl px-4 sm:px-6 pb-24">
         <div className="pt-4 sm:pt-8">
-          {/* Above the pitch rather than below it, because the visitor it is
-              for is one tap from a signup that will lose them — see
-              lib/webview.ts. It renders nothing at all in a real browser. */}
-          <BrowserHint />
           <p
             className="text-xs font-medium uppercase tracking-[0.2em] mb-3"
             style={{ color: S.primary }}
           >
             {t("growth.try.eyebrow")}
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+          {/* Two lines at 375 instead of three: this heading is the tax every
+              ad click pays before it can reach the button, and text-3xl put
+              36px of it on screen three times over. A laptop still gets the
+              big one. */}
+          <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight">
             {t("growth.try.heading")}
           </h1>
-          <p className="mt-3 text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
+          {/* Kept for the screens with room for it, hidden on the one the ad
+              buys. It restates the heading — "your own material, while you
+              watch" is the same promise as "paste your notes, 6 real
+              flashcards" — and a restatement is not worth 35px of a 600px
+              webview. */}
+          <p className="mt-3 hidden sm:block text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
             {t("growth.try.sub")}
           </p>
           {/* Said before the demo runs, not after. This one costs a slot of the
@@ -594,34 +1576,68 @@ export default function TryPage() {
               </Link>
             </div>
           )}
+          {/* The pack this browser is still holding, said out loud on the
+              screen it is missing from. `restore` scrolls down to it once on
+              the load; this is what a visitor finds on the way back up, and
+              the button is the way down again — to the panel that keeps it,
+              which is the only thing on this page that knows whether this
+              browser can still carry the pack through signup. The words are
+              the banner's (components/PendingPackBanner): same pack, same
+              promise, and a stranger may have read them on another page
+              minutes ago. */}
+          {fromStash === "load" && (
+            <div
+              className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl px-4 py-3"
+              style={{
+                background: "color-mix(in srgb, var(--primary) 8%, var(--bg))",
+                border: `1px solid color-mix(in srgb, var(--primary) 30%, var(--bg))`,
+              }}
+            >
+              <p className="text-sm font-medium leading-relaxed" style={{ color: S.accent }}>
+                {t("growth.pending.heading")}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  // The load's own scroll has already spent the once-per-run
+                  // guard; this press is a second, deliberate ask for it.
+                  revealed.current = false;
+                  revealResult();
+                }}
+                className="shrink-0 rounded-full px-5 py-2 text-sm font-semibold"
+                style={{ background: S.primary, color: S.primaryDark }}
+              >
+                {t("growth.pending.cta")}
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="mt-8">
-          <div className="flex items-center justify-between mb-2">
-            <label
-              htmlFor="try-notes"
-              className="text-sm font-medium"
-              style={{ color: S.accent }}
-            >
-              {t("growth.try.label")}
-            </label>
-            <button
-              onClick={() => {
-                setNotes(SAMPLE);
-                setError(null);
-                setOfferAccount(false);
-              }}
-              className="relative tap text-xs font-medium underline transition hover:opacity-70"
-              style={{ color: S.muted }}
-            >
-              {t("growth.try.useSample")}
-            </button>
-          </div>
+        <div className="mt-5">
+          <label
+            htmlFor="try-notes"
+            className="block mb-2 text-sm font-medium"
+            style={{ color: S.accent }}
+          >
+            {t("growth.try.label")}
+          </label>
+          {/* Six rows fits the whole ask — eyebrow, heading, box, button — into
+              one webview screen on a phone; nine pushed the button under the
+              fold. The min-height gives a laptop back the room nine had. The
+              demo reads the same 6,000 characters either way. */}
           <textarea
+            ref={notesRef}
             id="try-notes"
             value={notes}
             onChange={(e) => {
               setNotes(e.target.value);
+              // Two statements, both unguarded, and the draft's write is
+              // deliberately not a third — see the effect that keeps it. What
+              // this handler is held to by tests/verdict-on-the-notes is that
+              // nothing conditions the line below, and a rule like that stops
+              // being readable the moment there is something else in here to
+              // read past.
+              //
               // The third way the notes are replaced, and the only one a
               // visitor uses. "Use sample notes" and "Try other notes" both
               // cleared what the last press said about the box; typing an
@@ -630,11 +1646,39 @@ export default function TryPage() {
               // on the notes goes — see `noticeSurvivingEdit`.
               setError(noticeSurvivingEdit);
             }}
-            rows={9}
+            /**
+             * A photo, a PDF or a file on the clipboard, answered out loud.
+             *
+             * A textarea takes text and silently drops everything else, so the
+             * visitor whose notes are a screenshot pasted them, watched nothing
+             * appear, and was left in front of a box that had refused them
+             * without saying so — with the primary button still greyed out,
+             * because an empty box is still an empty box. That is the demo
+             * failing in the one way it cannot report: nothing was pressed and
+             * nothing changed.
+             *
+             * Only when the clipboard carried no text at all. A file dragged
+             * out of a Files app often arrives with its name as `text/plain`,
+             * and that paste does put something in the box — refusing it would
+             * be this page telling a visitor their own typing is a file.
+             */
+            onPaste={(e) => {
+              const data = e.clipboardData;
+              if (!data || data.getData("text/plain") || data.files.length === 0) return;
+              // A verdict on what they tried to put in the box, so it goes on
+              // the next keystroke like every other one — see
+              // `noticeSurvivingEdit`. No signup button inside the alert: the
+              // line under the buttons already carries the way to /upload, and
+              // this is not one of the failures that offer is for.
+              setError({ text: t("growth.try.pasteIsFile"), aboutNotes: true });
+              setOfferAccount(false);
+              revealError("nearest");
+            }}
+            rows={6}
             disabled={streaming}
             aria-describedby={hint ? "try-notes-hint" : undefined}
             placeholder={t("growth.try.placeholder")}
-            className="w-full rounded-2xl px-4 py-3 text-sm leading-relaxed outline-none transition-colors disabled:opacity-60"
+            className="w-full rounded-2xl px-4 py-3 text-sm leading-relaxed outline-none transition-colors disabled:opacity-60 sm:min-h-[224px]"
             style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
           />
           {/* Not a live region: React rerenders this on every keystroke, and a
@@ -649,27 +1693,172 @@ export default function TryPage() {
                 : t("growth.try.willTrim", { limit: hint.limit })}
             </p>
           )}
-          <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          {/* The photo the box was filled from stopped at the model's ceiling.
+              Under the box rather than under the pack, because it is about the
+              text on screen and about the one thing that fixes it — the rest
+              of the page, photographed again. It survives until the next
+              press, which is when it stops being true. */}
+          {photoTruncated && <PartialAnswer />}
+          {/* Both buttons before any prose. Measured in a 375-wide webview the
+              trust line above them was 53px of the ~600 the visitor can see,
+              and it spent that height pushing the one button the advert paid
+              for onto the second screen. The sentence still gets said, on the
+              same screen, immediately under the pair — see below. */}
+          <div className="mt-4">
             <button
               onClick={() => void generate()}
-              disabled={streaming || notes.trim().length === 0}
-              className="btn-glow rounded-full px-7 py-3 text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+              /* `mounted` is the whole of it — see the value above. The empty
+                 box is still refused, by the same rule and the same read of
+                 `notes`; it is refused from the moment React can read the box
+                 rather than from first paint, when `notes` is empty because
+                 nothing has run yet rather than because the box is. */
+              disabled={streaming || reading || (mounted && notes.trim().length === 0)}
+              className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ background: S.primary, color: S.primaryDark }}
             >
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
             </button>
-            <p className="text-xs" style={{ color: S.muted }}>
-              {/* The number comes from the cap that enforces it. This line and
-                  the 429 that turns a fourth request away are the same claim,
-                  and the sentence used to write "3" into all ten dictionaries
-                  while the refusal took `{limit}` from the constant. */}
-              {t("growth.try.noAccount")}
-            </p>
+            {/* A button under the one it stands in for, where the 12px link in
+                the label row used to be. Most of the visitors an ad sends have
+                no notes in their pocket, and the primary button is disabled on
+                an empty box — so the only way to see the product work was a
+                line of muted text with a fingertip's target. It fills the box
+                and runs, one press; what it runs is `runSample`, which costs
+                the visitor nothing. Same width and a shorter body than the
+                primary: it is the fallback, and it has to fit on the screen
+                that already holds the ask.
+
+                Gone the moment there is anything in the box. It fills the box
+                with our text, unasked and with no warning, so to a visitor
+                who had pasted their lecture in and reached for the wrong
+                button it was a control that deleted their notes — and this is
+                the one demo their address gets. It exists for people with
+                nothing to paste; the instant that stops being true it has
+                nothing to offer and something to destroy. */}
+            {/* The photo path, and the only control on this page that opens
+                anything of the visitor's. It sits under the primary and above
+                the sample button because that is the order of what a stranger
+                has: their own notes typed, their own notes photographed, and
+                ours. Hidden input, visible button — a bare file input is
+                unstyleable across the webviews this ad lands in, and the
+                label it would need is the button's own text.
+
+                No `capture` attribute. It forces the camera and hides the
+                library on the phones that honour it, and the notes an
+                advert's visitor wants are usually a screenshot they already
+                took. The picker offers both.
+
+                Shown whatever is in the box, unlike the sample button below:
+                filling the box from a photo is what this does, so a second
+                page can be added to a paste, and nothing of the visitor's is
+                destroyed by a press — the text that arrives replaces text
+                that came from the same place. */}
+            {!realPackOnScreen && (
+              <>
+                <input
+                  ref={photoRef}
+                  id="try-photo"
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    // Cleared here rather than after the read, and before the
+                    // read is even started: `change` fires only when the
+                    // committed selection differs from the value on the input,
+                    // so the same photograph picked twice — which is exactly
+                    // what a visitor does when the first attempt was too dark —
+                    // would queue no event and move nothing on the screen. See
+                    // tests/file-picker.
+                    e.target.value = "";
+                    if (file) void runPhoto(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => photoRef.current?.click()}
+                  disabled={streaming || reading}
+                  className="btn-ghost mt-2 w-full sm:w-auto rounded-full px-7 py-2 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                  style={{ border: `1px solid ${S.border}`, color: S.accent }}
+                >
+                  {reading ? t("growth.try.photoReading") : t("growth.try.photoCta")}
+                </button>
+              </>
+            )}
+            {!realPackOnScreen && notes.trim().length === 0 && (
+              <button
+                type="button"
+                /* The notes are fetched before they are pasted, in the
+                   visitor's own language — see lib/demo-packs/sample-notes.ts.
+                   It is the same chunk `runSample` is about to read its cards
+                   from, so the wait is one this press was paying anyway, and a
+                   locale we have no translation for (or a chunk that never
+                   arrives) falls back to the English text rather than to an
+                   empty box. */
+                onClick={() => {
+                  void (async () => {
+                    pastedSample.current = (await sampleNotes(locale)) ?? SAMPLE;
+                    setNotes(pastedSample.current);
+                    setError(null);
+                    await sample();
+                  })();
+                }}
+                disabled={streaming || reading}
+                className="btn-ghost mt-2 w-full sm:w-auto rounded-full px-7 py-2 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                style={{ border: `1px solid ${S.border}`, color: S.accent }}
+              >
+                {t("growth.try.sampleCta")}
+              </button>
+            )}
+            {/* Before the press, not after it — see UploadNudge. Gone once
+                there are cards on screen, where the copy under the pack says
+                the same thing to the same reader and two of it is noise. */}
+            {!accountId && !hasResult && (
+              <UploadNudge className="mt-3 text-xs leading-relaxed" />
+            )}
           </div>
+          {/* Said on this screen rather than in a footer nobody scrolls to.
+              The route builds the cards from the paste and keeps none of it —
+              app/api/try logs a refusal code and a cap id, never the notes —
+              and a stranger from an ad should hear that before they press.
+              Under the buttons, not over them: it is the answer to a question
+              they ask while deciding, not the thing that makes them decide.
+              Split on the hole the way /auth does its terms line. */}
+          <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
+            {t("growth.try.trustLine")
+              .split(/(\{privacy\})/)
+              .map((part, i) =>
+                part === "{privacy}" ? (
+                  // A new tab, unlike every other link on this page. The
+                  // sentence sits under the box a stranger has just pasted a
+                  // lecture into, and this browser is usually Instagram's:
+                  // navigating away and coming back empties the box, so the
+                  // one link that answers "what happens to my notes" would
+                  // cost them the notes to read it.
+                  <NewTabLink
+                    key={i}
+                    href="/privacy"
+                    className="underline transition hover:opacity-70"
+                    style={{ color: S.muted }}
+                  >
+                    {t("landing.footer.privacy")}
+                  </NewTabLink>
+                ) : (
+                  <span key={i}>{part}</span>
+                ),
+              )}
+          </p>
         </div>
 
         {error && (
           <div
+            /* What `revealError` scrolls. It was declared and dereferenced
+               and attached to nothing, so both callers — the count under the
+               box, and the cap or outage at the end of a run — were silent
+               no-ops, and the alert they exist to bring up went on being
+               drawn under the buttons where a phone has already run out of
+               screen. */
+            ref={errorRef}
             role="alert"
             className="mt-6 rounded-2xl px-4 py-3 text-sm"
             style={{
@@ -691,8 +1880,19 @@ export default function TryPage() {
               // second. Their account is the way past this — it just isn't the
               // signup form.
               <Link
-                href={accountId ? "/upload" : signupPath()}
-                className="mt-3 inline-flex rounded-full px-5 py-2 text-sm font-semibold"
+                /* Three destinations, because there are three visitors. An
+                   account already has the paste box and goes straight to it. A
+                   stranger whose notes are in this browser goes to the same
+                   box with the notes — see DRAFT_SIGNUP. A stranger whose
+                   browser refused to hold them gets the plain signup it always
+                   got: /upload with an empty form and a notice about notes
+                   that aren't there is worse than no promise at all. */
+                href={accountId ? "/upload" : draftStashed ? DRAFT_SIGNUP : signupPath()}
+                /* The same target as the primary button above it. At px-5
+                   py-2 this was 38px tall, under the 44px a thumb is aimed
+                   at, and it is the only way forward on the screen a refused
+                   visitor is left holding. */
+                className="mt-3 inline-flex rounded-full px-6 py-3 text-sm font-semibold"
                 style={{ background: S.primary, color: S.primaryDark }}
               >
                 {accountId ? t("growth.try.signedInNoticeCta") : t("growth.try.createAccount")}
@@ -702,7 +1902,41 @@ export default function TryPage() {
         )}
 
         {hasResult && (
-          <div ref={resultRef} className="mt-12 scroll-mt-6">
+          <div
+            ref={resultRef}
+            className="mt-12 scroll-mt-6"
+            /* The floor under the loading area, and the only reason
+               `revealResult`'s scroll arrives anywhere.
+
+               `scrollIntoView({ block: "start" })` cannot move a document that
+               has nowhere left to go. At the moment the skeleton goes up this
+               page is 891px against a 600px webview, so the browser clamped to
+               its 291px maximum and left the block's top at y~319 — the bottom
+               half of the screen — and scrollY then stayed pinned there while
+               the document grew to 1792px underneath it. Two of the six cards
+               were on screen when the first one arrived, and still two when
+               the last one did: four of the cards this page promises streamed
+               in where nobody could see them.
+
+               A viewport of block is what the scroll needs to reach the top,
+               and it is spent as fast as it is claimed — six cards are taller
+               than this, so the floor is already inert well before the stream
+               ends. It is only ever a floor under the cards still coming, which
+               is why it is tied to `streaming` and not to the pack. */
+            style={streaming ? { minHeight: "100vh" } : undefined}
+          >
+            {/* Whose cards these are, when they are not this press's. The
+                block is identical either way — same title, same six cards —
+                so a pack read back out of the stash arrived looking like one
+                that had just been built, which is a demo appearing to run for
+                a visitor whose demo is spent. One line, above the cards it is
+                about, in the muted voice of a caption rather than an alert:
+                nothing has gone wrong here. */}
+            {fromStash && (
+              <p className="mb-4 text-sm leading-relaxed" style={{ color: S.muted }}>
+                {t("growth.try.fromStash")}
+              </p>
+            )}
             <div className="flex items-baseline justify-between gap-4 mb-5">
               <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight">
                 {title || t("growth.try.buildingTitle")}
@@ -716,7 +1950,12 @@ export default function TryPage() {
 
             <div className="space-y-3">
               {cards.map((card, i) => (
-                <DemoCard key={i} card={card} index={i} />
+                <DemoCard
+                  key={i}
+                  card={card}
+                  index={i}
+                  revealAnswer={i === cards.length - 1 && answerShown}
+                />
               ))}
               {streaming && (
                 <div
@@ -728,6 +1967,7 @@ export default function TryPage() {
 
             {hasPack && (
               <div
+                ref={panelRef}
                 className="mt-8 rounded-2xl p-6 text-center"
                 style={{
                   background: "color-mix(in srgb, var(--primary) 8%, var(--bg))",
@@ -735,7 +1975,16 @@ export default function TryPage() {
                 }}
               >
                 <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight">
-                  {accountId ? t("growth.try.signedInHeading") : t("growth.try.saveHeading")}
+                  {/* The count is counted, not asserted. A stream that drops
+                      after the fourth card leaves four, and `hasPack` draws
+                      this panel over them on purpose — so a heading with a 6
+                      written into it was the one place on the page that could
+                      be read against the cards under it and lose. */}
+                  {accountId
+                    ? t("growth.try.signedInHeading")
+                    : sampleShown
+                      ? t("growth.try.sampleHeading")
+                      : t("growth.try.saveHeading", { count: cards.length })}
                 </h3>
                 {/* The promise, or the reason it isn't one. A visitor whose
                     browser refused the stash gets told so here rather than on
@@ -756,7 +2005,11 @@ export default function TryPage() {
                     className="mt-2 text-sm leading-relaxed mx-auto max-w-md"
                     style={{ color: S.muted }}
                   >
-                    {accountId ? t("growth.try.signedInBody") : t("growth.try.saveBody")}
+                    {accountId
+                      ? t("growth.try.signedInBody")
+                      : sampleShown
+                        ? t("growth.try.sampleBody")
+                        : t("growth.try.saveBody")}
                   </p>
                 )}
                 {saveFailed && (
@@ -766,7 +2019,10 @@ export default function TryPage() {
                     {t("growth.try.signedInFailed")}
                   </p>
                 )}
-                <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <div
+                  ref={askRef}
+                  className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3"
+                >
                   {accountId ? (
                     <button
                       onClick={() => void save()}
@@ -776,6 +2032,66 @@ export default function TryPage() {
                     >
                       {saving ? t("growth.try.signedInSaving") : t("growth.try.signedInCta")}
                     </button>
+                  ) : sampleShown ? (
+                    // Two ways on, because the sample's visitor has two. This
+                    // panel used to hold one control — "paste my own notes" —
+                    // which is an instruction, not an offer, to the visitor
+                    // who pressed the sample button precisely because they had
+                    // no notes on them. That is the cheapest visitor the
+                    // advert buys, and the page had nothing to say to them.
+                    //
+                    // So the account goes first, and it goes to /upload rather
+                    // than /claim: /claim exists to hand over a stashed pack
+                    // and the sample stashes nothing, so it would land a new
+                    // account on a page with nothing to claim. Nothing here
+                    // reports a lead or touches the pixel either — see
+                    // `runSample`; the sample is `demo_sample` and stays that
+                    // way, whichever of these two buttons is pressed.
+                    <div className="flex w-full flex-col items-center gap-2">
+                      <Link
+                        href={UPLOAD_SIGNUP}
+                        className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
+                        style={{ background: S.primary, color: S.primaryDark }}
+                      >
+                        {t("growth.try.createAccount")}
+                      </Link>
+                      {/* What the account is for, to somebody whose notes are
+                          somewhere else right now: it waits. */}
+                      <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
+                        {t("growth.try.sampleAccountNote")}
+                      </p>
+                      {/* Still here, and still the honest second option — the
+                          real demo is this visitor's to spend. Empties the box
+                          and puts the cursor in it. Nothing about the stash:
+                          the sample never wrote one, so the only thing a clear
+                          here could reach is a real pack from an earlier
+                          visit. */}
+                      <button
+                        onClick={() => {
+                          setCards([]);
+                          setTitle("");
+                          setNotes("");
+                          setSampleShown(false);
+                          setFromStash(null);
+                          setError(null);
+                          setOfferAccount(false);
+                          setSaveFailed(false);
+                          // The box is being emptied on purpose, so the draft
+                          // behind it goes too — the same rule "Try other
+                          // notes" applies to the pack. Restoring notes this
+                          // visitor just chose to clear is the one thing a
+                          // draft must never do.
+                          clearPendingNotes();
+                          setDraftStashed(false);
+                          window.scrollTo({ top: 0, behavior: scrollBehavior() });
+                          notesRef.current?.focus({ preventScroll: true });
+                        }}
+                        className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"
+                        style={{ border: `1px solid ${S.border}`, color: S.accent }}
+                      >
+                        {t("growth.try.sampleUseMine")}
+                      </button>
+                    </div>
                   ) : carryBlocked ? (
                     // Not /claim, and not "save my pack": there is nothing for
                     // /claim to find, so sending them there is the same walk to
@@ -817,11 +2133,29 @@ export default function TryPage() {
                       {t("growth.try.saveCta")}
                     </Link>
                   )}
+                  {/* One visitor gets a second button, and it is the account.
+                      "Try other notes" empties the box and runs the demo
+                      again, which is a thing only a signed-in visitor can do —
+                      the demo is one pack per address, so for a stranger that
+                      button emptied the screen, threw away the stash and then
+                      refused them.
+
+                      What replaced it for the stranger was a second link to
+                      signupPath("/claim") — the same href as the button
+                      beside it, byte for byte, under a label promising
+                      another pack that this flow does not build. Two buttons
+                      that do one thing is a choice to make where there is
+                      none, and the one it took attention from is the one the
+                      campaign is paid on. The sentence under the row says
+                      what the remaining button costs instead. */}
+                  {accountId ? (
                   <button
                     onClick={() => {
                       setCards([]);
                       setTitle("");
                       setNotes("");
+                      setSampleShown(false);
+                      setFromStash(null);
                       // The same clears runGenerate does, because this button
                       // is the other way an attempt ends: it empties the
                       // screen and asks for new notes.
@@ -851,18 +2185,172 @@ export default function TryPage() {
                   >
                     {t("growth.try.again")}
                   </button>
+                  ) : null}
                 </div>
+                {/* Under the one button, not beside it: what the press costs,
+                    for a stranger deciding whether to leave the page to make
+                    an account. Every clause is true of the free plan as
+                    lib/plan.ts defines it — no card is taken anywhere in this
+                    flow, and the account is an email or a Google press. */}
+                {!accountId && !sampleShown && !carryBlocked && (
+                  <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
+                    {t("growth.try.saveReassure")}
+                  </p>
+                )}
+                {/* What the free account is, and that a paid one exists.
+                    Everything above this line on this page says "free" and
+                    none of it says what free is — see the note on
+                    `growth.try.planNote`. Shown to anyone without an account,
+                    the sample visitor included, and not to a signed-in one,
+                    who has a plan already and is reading a save button.
+
+                    Here rather than in the eyebrow at the top: the campaign
+                    optimises on the completed demo, so a price above the
+                    cards would teach Meta to buy people who never see them.
+                    This is after the cards and before the account, which is
+                    where the visitor is actually deciding what it costs.
+
+                    `packs` from lib/plan.ts and `price` from the pricing card
+                    the price tests already hold to PRICE_USD.pro — nothing is
+                    a literal, in any of the ten languages.
+
+                    It says what Pro *is*, not when it triggers. It used to
+                    read "Pro is $7.99 a month if you outgrow it", which is an
+                    argument for not paying: it names no capability, and a
+                    student who never reaches three packs a month is being told
+                    they will never need it. Nothing else on this page fills
+                    that gap — `growth.proof.attributionSub` below describes
+                    recall and spacing, which Free already has — and the only
+                    link to a reason points at /#pricing on another route,
+                    which this traffic will not open. So the reason is here:
+                    the card counts (PLAN_CARDS), the pack ceiling
+                    (PLAN_PACK_QUOTA.pro is Infinity, so "unlimited" is the
+                    literal truth) and the tutor, which FEATURE_PLAN.tutor in
+                    lib/rate-limit.ts still gates to Pro.
+
+                    No voice in this sentence, deliberately. proF5 sells the
+                    tutor's live voice "in Safari or Chrome", and Instagram's
+                    in-app webview is neither — app/voice-tutor/page.tsx
+                    refuses it outright — so the one browser this page is
+                    advertised into is the one that cannot have it. Text works
+                    everywhere, and text is all this sentence claims. */}
+                {!accountId && (
+                  <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
+                    {t("growth.try.planNote", {
+                      packs: PLAN_PACK_QUOTA.free,
+                      freeCards: PLAN_CARDS.free,
+                      proCards: PLAN_CARDS.pro,
+                      price: t("landing.pricing.pricePro"),
+                    })}
+                  </p>
+                )}
+                {/* The only proof this product owns, on the page the adverts
+                    actually buy. Both lines were written for the landing page
+                    — `growth.proof` — and rendered nowhere else, which meant
+                    the whole of the answer to "why would this work" lived on
+                    a page the campaign never sends anyone to.
+
+                    These two and no others. `attributionSub` names the two
+                    mechanisms the app ships (Recall Mode grades a typed
+                    answer, every rating feeds the schedule), and `honest`
+                    is the reason there are no testimonials here to read.
+                    Neither carries a number, so neither can drift from
+                    lib/plan.ts. `honestCta` is deliberately left behind: "Try
+                    it free — no account" is an invitation to the page they
+                    are standing on.
+
+                    Under the button rather than over it. It is what a visitor
+                    who scrolled past the ask reads while deciding, and the
+                    ask is what the campaign is paid on — nothing here is
+                    allowed to push it further down a 600px screen. */}
+                {!accountId && (
+                  <div className="mt-4">
+                    <p className="text-xs leading-relaxed" style={{ color: S.accent }}>
+                      {t("growth.proof.attributionSub")}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed mx-auto max-w-md" style={{ color: S.muted }}>
+                      {t("growth.proof.honest")}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </div>
         )}
 
-        {hasPack && (
+        {/* Not under the sample: the sentence is about the cards the demo
+            just wrote with a fast model, and no model wrote those. */}
+        {hasPack && !sampleShown && (
           <p className="mt-8 text-center text-xs leading-relaxed" style={{ color: S.muted }}>
-            {t("growth.try.footnote")}
+            {/* The same count the panel above uses, for the same reason: this
+                sentence sits directly under the cards it is counting. */}
+            {t("growth.try.footnote", { count: cards.length })}
           </p>
         )}
+        {/* The demo takes a paste and nothing else, and a student whose notes
+            are a PDF or a stack of photos has just watched it work on someone
+            else's text. /upload reads both; it is behind an account. The link
+            says so, and goes there the way the other signup buttons do —
+            through `signupPath`, so /auth knows what it is for. Not for an
+            account: the notice under the heading already sent them there. */}
+        {hasPack && !accountId && (
+          <UploadNudge className="mt-3 text-center text-xs leading-relaxed" />
+        )}
       </main>
+      {/* One row, not the landing page's four columns: this page has one job,
+          and these exist so a stranger who wonders can find them, not so
+          anyone scrolls past them. */}
+      <footer
+        className="relative mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 sm:px-6 pb-8 text-xs"
+        style={{ color: S.muted }}
+      >
+        {/* The one way from this page to a price. /upgrade is behind the
+            session gate (PROTECTED_ROUTES), so a signed-out visitor who has
+            already decided — the ad's best click — was bounced to /auth for
+            asking what it costs, and nothing on /try named a plan at all. The
+            public table is a fragment on the landing page; `Link` carries the
+            hash and scrolls to the id (next/link, "Scrolling to an `id`"), and
+            worst case it lands on the page that holds the table. In the footer
+            and in the footer's voice, deliberately — the signup under the
+            cards is what the campaign optimises on and nothing here is allowed
+            to compete with it. */}
+        <Link href="/#pricing" prefetch={false} className="transition hover:opacity-70" style={{ color: S.muted }}>
+          {t("landing.nav.pricing")}
+        </Link>
+        <span aria-hidden>·</span>
+        <Link href="/privacy" prefetch={false} className="transition hover:opacity-70" style={{ color: S.muted }}>
+          {t("landing.footer.privacy")}
+        </Link>
+        <span aria-hidden>·</span>
+        <Link href="/terms" prefetch={false} className="transition hover:opacity-70" style={{ color: S.muted }}>
+          {t("landing.footer.terms")}
+        </Link>
+        <span aria-hidden>·</span>
+        {/* A plain anchor, not a `Link`: the destination is a fragment on
+            another route, and the client router lands on the page without
+            honouring the hash. The advert's traffic is the traffic whose
+            pixel data this section is about, so the way to it is one tap
+            from the screen they land on. */}
+        <a href="/privacy#choices" className="transition hover:opacity-70" style={{ color: S.muted }}>
+          {t("common.privacyChoices")}
+        </a>
+      </footer>
+      {/* Only while there is nothing to lose. The pack a visitor builds here
+          lives in this webview's localStorage (lib/pending-pack.ts) and
+          nowhere else, so "open this in your browser" is an instruction that
+          throws the pack away — shown next to a finished pack it was a trap
+          dressed as help, and the visitors who took it were the ones who had
+          just proved they wanted the product. So it precedes the pack: before
+          the demo has run there is only a URL to carry across, and carrying it
+          is a straight win. Last thing on the page, below the footer, because
+          it must never compete with the button the advert paid for. Nothing in
+          a real browser (see lib/webview.ts), and nothing for an account,
+          which is already signed in wherever it signed in. */}
+      {!hasPack && !accountId && (
+        <div className="relative mx-auto max-w-3xl px-4 sm:px-6 pb-8">
+          <BrowserHint />
+        </div>
+      )}
     </div>
   );
 }

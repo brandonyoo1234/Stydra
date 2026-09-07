@@ -30,7 +30,16 @@ import crypto from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { purchaseEventId, metaCookies, reportsPurchase, checkoutUserAgent } from "../lib/purchase";
+import {
+  purchaseEventId,
+  metaCookies,
+  reportsPurchase,
+  checkoutUserAgent,
+  checkoutConsent,
+  reportsToMeta,
+  reportPurchase,
+} from "../lib/purchase";
+import { adminClient } from "../lib/supabase-admin";
 import { hashName } from "../lib/capi";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -93,6 +102,8 @@ let logTableMissing = false;
 let profileWrites = 0;
 /** What a read of the buyer's profile row answers. The default has no click id. */
 let profileRow: Record<string, unknown> = { id: "p1" };
+/** What a *read* of funnel_events answers — the buyer's own newest browser id. */
+let logRows: Record<string, unknown>[] = [];
 let server: Server;
 let realFetch: typeof fetch;
 
@@ -113,6 +124,13 @@ before(async () => {
       if (logTableMissing) {
         return json(404, { code: "42P01", message: 'relation "public.funnel_events" does not exist' });
       }
+      // Reads and writes, told apart by the method. Everything used to be
+      // treated as an insert, which was fine while the only thing this table
+      // ever saw from here was one; the purchase row now reads the buyer's
+      // browser id back off it first, and a GET answered as an insert pushes a
+      // null into `rows` and answers PostgREST with an object where it expects
+      // an array.
+      if (req.method === "GET") return json(200, logRows);
       return void read((body) => {
         rows.push(body as Record<string, unknown>);
         json(201, {});
@@ -163,6 +181,7 @@ beforeEach(() => {
   logTableMissing = false;
   profileWrites = 0;
   profileRow = { id: "p1" };
+  logRows = [];
 });
 
 /** A signed delivery, the way Lemon Squeezy sends one. */
@@ -206,7 +225,13 @@ test("a new subscription reports exactly one purchase", async () => {
   assert.equal(metaCalls.length, 1, "Meta heard about it a number of times that isn't one");
   const data = (metaCalls[0].data as Record<string, unknown>[])[0];
   assert.equal(data.event_name, "Purchase");
-  assert.equal((data.custom_data as Record<string, unknown>).value, 7.99, "the price came from somewhere else");
+  // 5.59, not 7.99. The premise changed with the code: every checkout this app
+  // opens carries LAUNCH30, so the list price is what nobody pays, and
+  // reporting it made ROAS read 43% high on the only month a new campaign has
+  // to decide on. This is 30% off 799 cents, rounded where Lemon Squeezy
+  // rounds — the same figure /upgrade prints. Typed rather than recomputed on
+  // purpose: a test that re-runs the arithmetic it is checking asserts nothing.
+  assert.equal((data.custom_data as Record<string, unknown>).value, 5.59, "the price came from somewhere else");
   assert.equal((data.custom_data as Record<string, unknown>).currency, "USD");
   assert.equal(data.event_id, purchaseEventId(SUBSCRIPTION, "subscription_created"));
 
@@ -215,6 +240,57 @@ test("a new subscription reports exactly one purchase", async () => {
   assert.ok(purchase, "nothing was written to funnel_events");
   assert.equal(purchase.user_id, USER);
   assert.equal(purchase.event_id, data.event_id, "the two copies are two events");
+});
+
+test("the purchase row names the campaign that paid for it", async () => {
+  // META-ADS-RUNBOOK.md's "Checkout → paid" query groups funnel_events by
+  // utm_campaign. The initiate_checkout rows carry one because a browser wrote
+  // them; the purchase row carried nothing but an event, an id and a user id,
+  // because a webhook wrote it — so every checkout counted against the
+  // campaign and every purchase counted against "(organic)", and the campaign
+  // that was actually producing revenue read as a flat zero conversions.
+  //
+  // Neither value is in the delivery. The campaign comes off the profile,
+  // written once at sign-up and never overwritten; the browser id comes off
+  // this buyer's own newest funnel row.
+  profileRow = {
+    id: "p1",
+    signup_utm_source: "meta",
+    signup_utm_campaign: "launch-30",
+    signup_utm_medium: "paid_social",
+  };
+  logRows = [{ anon_id: "anon-77" }];
+
+  await post(delivery("subscription_created"));
+
+  const purchase = rows.find((r) => r.event === "purchase");
+  assert.ok(purchase, "nothing was written to funnel_events");
+  assert.equal(purchase.utm_campaign, "launch-30", "the purchase is still (organic) to the runbook");
+  assert.equal(purchase.utm_source, "meta");
+  assert.equal(purchase.utm_medium, "paid_social");
+  assert.equal(purchase.anon_id, "anon-77", "the purchase cannot be joined to the visit that made it");
+  assert.equal(purchase.path, "/upgrade");
+
+  // And the same browser id reaches Meta, which is the half that lets an
+  // anonymous Lead and the purchase weeks later be one person.
+  const user = (metaCalls[0].data as Record<string, unknown>[])[0].user_data as Record<string, unknown>;
+  assert.deepEqual(user.external_id, [
+    crypto.createHash("sha256").update(USER).digest("hex"),
+    crypto.createHash("sha256").update("anon-77").digest("hex"),
+  ]);
+});
+
+test("a log this account has no rows in still gets a purchase row", async () => {
+  // The ordinary state of an account that paid from a browser the log never
+  // saw, and of every account that predates the log. Both reads answer
+  // nothing; the row is written anyway, because a purchase row with no
+  // campaign on it is worth incomparably more than no purchase row.
+  await post(delivery("subscription_created"));
+  const purchase = rows.find((r) => r.event === "purchase");
+  assert.ok(purchase, "an unattributable purchase went unrecorded");
+  assert.equal("utm_campaign" in purchase, false, "a null campaign was written as a value");
+  assert.equal("anon_id" in purchase, false);
+  assert.equal(purchase.path, "/upgrade");
 });
 
 test("the address is hashed from the raw payload, not from the log line", async () => {
@@ -299,6 +375,78 @@ test("an account with no stored click still reports, with what it has", async ()
   const user = ((metaCalls[0].data as Record<string, unknown>[])[0]).user_data as Record<string, unknown>;
   assert.equal("fbc" in user, false);
   assert.ok(Array.isArray(user.em));
+});
+
+test("a checkout that said no carries nothing Meta could match on", () => {
+  // Absent means yes: most deliveries carry no answer at all — a payment link
+  // sent by hand, an older checkout URL — and a missing field must not
+  // silently stop the reporting this campaign is measured by.
+  assert.equal(checkoutConsent(undefined), null);
+  assert.equal(checkoutConsent({}), null);
+  assert.equal(checkoutConsent({ consent: 42 }), null);
+  assert.equal(checkoutConsent({ consent: "   " }), null);
+  assert.equal(reportsToMeta(null), true);
+  assert.equal(reportsToMeta(undefined), true);
+  assert.equal(reportsToMeta("granted"), true);
+
+  // And a no is a no however it is spelled or spaced.
+  assert.equal(checkoutConsent({ consent: "  DENIED  " }), "denied");
+  assert.equal(reportsToMeta("denied"), false);
+  assert.equal(reportsToMeta("unset"), false, "anything that isn't a yes is a no");
+
+  // The cookies and the browser are dropped at the door too. `checkoutUrl`
+  // already withholds them, so a URL that carries both is one built before
+  // this shipped, or one somebody assembled by hand.
+  const said = { consent: "denied", fbp: "fb.1.700.abc", fbc: "fb.1.700.xyz", ua: "Mozilla/5.0 (iPhone)" };
+  assert.deepEqual(metaCookies(said), { fbp: null, fbc: null });
+  assert.equal(checkoutUserAgent(said), null);
+});
+
+test("a purchase the buyer opted out of is recorded by us and not by Meta", async () => {
+  // The row and the relay are two different promises. The privacy notice's is
+  // about Meta — "we do not load the Meta pixel or send events to Meta" — and
+  // says nothing about our own log of a sale we are party to, which is what
+  // the revenue query in the runbook counts. So the row survives the opt-out
+  // and the relay does not.
+  const admin = adminClient("test");
+  assert.ok(admin, "the stub Supabase went missing");
+  const report = {
+    userId: USER,
+    email: "buyer@example.com",
+    plan: "pro" as const,
+    subscriptionId: SUBSCRIPTION,
+    eventName: "subscription_created",
+    fbp: null,
+    fbc: null,
+  };
+
+  await reportPurchase({ ...report, consent: "denied" }, admin);
+  assert.equal(metaCalls.length, 0, "the opt-out was ignored on the one path that pays");
+  const purchase = rows.find((r) => r.event === "purchase");
+  assert.ok(purchase, "the sale went unrecorded, which the opt-out never asked for");
+  assert.equal(purchase.user_id, USER);
+
+  // The control: the same report with a yes on it is the report it always was.
+  metaCalls = [];
+  await reportPurchase({ ...report, consent: "granted" }, admin);
+  assert.equal(metaCalls.length, 1, "a consenting buyer stopped being reported");
+});
+
+test("an opted-out delivery is not reported to Meta at all, and is still recorded here", async () => {
+  // This was a loop over whatever calls happened, and the comment said why:
+  // the webhook route did not read the answer out of its own payload, so the
+  // relay fired anyway and only the cookies and the user agent were withheld.
+  // That premise is gone — the route now passes
+  // `consent: checkoutConsent(payload.meta?.custom_data)` — so the loop is
+  // replaced by the count it was written to grow into. Withholding the cookies
+  // was never the whole of an opt-out: the email address and the account id
+  // are the two strongest keys this relay sends and neither is a cookie.
+  const custom = { consent: "denied", fbp: "fb.1.700.abc", fbc: "fb.1.700.xyz", ua: "Mozilla/5.0 (iPhone)" };
+  await post(delivery("subscription_created", { custom }));
+  assert.equal(metaCalls.length, 0, "an opted-out buyer was reported to Meta");
+  // And the other half of `reportsToMeta`'s docblock: the promise is about
+  // Meta, not about our own books. The sale is ours to record either way.
+  assert.ok(rows.find((r) => r.event === "purchase"), "the sale went unrecorded");
 });
 
 test("a renewal is not a sale", async () => {
@@ -387,7 +535,8 @@ test("a purchase row that can't be written doesn't cost the 200 either", async (
   assert.equal(rows.length, 0);
   assert.equal(metaCalls.length, 1, "our table being absent stopped the report that isn't ours");
   const data = (metaCalls[0].data as Record<string, unknown>[])[0];
-  assert.equal((data.custom_data as Record<string, unknown>).value, 24.99, "the Max price came from somewhere else");
+  // 30% off 2499 cents. See the note on the Pro figure above.
+  assert.equal((data.custom_data as Record<string, unknown>).value, 17.49, "the Max price came from somewhere else");
 });
 
 // ── Where it is wired ──────────────────────────────────────────────────────

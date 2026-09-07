@@ -26,10 +26,15 @@
  * the route rather than in a nightly delete over the table: a row can be
  * removed afterwards, a conversion reported to Meta cannot be recalled.
  *
- * **What this cannot cover.** The browser pixel is Meta's own script and fires
- * before any of our code runs, so a crawler executing it is Meta's to filter,
- * not ours. This governs the first-party row and the server-side relay, which
- * are the two halves we own.
+ * **Three halves, not two.** This governs the first-party row and the
+ * server-side relay directly, at the top of `/api/events`. The browser pixel
+ * is Meta's own script, but it is our inline snippet that loads it and our
+ * `track` that calls it, and a fetcher that runs JavaScript runs both — so
+ * lib/pixel-boot.ts asks the same question of `navigator.userAgent` before it
+ * inserts fbevents.js at all, against `PIXEL_CRAWLER_TOKENS` below. Without
+ * that, a robot refused here still reached Meta from the page, under the
+ * advert's own `fbclid`, and whatever Meta filters on its own side is not
+ * something we can read back.
  *
  * **Conservative in the other direction from lib/webview.ts, and for the
  * opposite reason.** There, a false positive costs a working Google button. The
@@ -156,6 +161,42 @@ export const CRAWLER_TOKENS = [
  * an underscore or a space after its brand, never a version.
  */
 export const BOT_VERSION_MARKER = "bot/";
+
+/**
+ * The subset the browser pixel checks before it loads: the robots that can
+ * reach it.
+ *
+ * The full list above is read on the server, where a lookup over some eighty
+ * strings is free. The pre-hydration script in lib/pixel-boot.ts ships as
+ * source inside every HTML response and reads its list out of the page, so it
+ * carries only the robots that execute JavaScript — a `curl` never runs the
+ * snippet and does not need to be named to it. Meta's own fetchers first,
+ * because they are the case that was measured; then the search engines that
+ * render pages; then the headless browsers everything else drives. The
+ * version marker rides along as the generic catch, with the same CUBOT
+ * reasoning as above.
+ *
+ * `satisfies` is what keeps this a subset rather than a second list: a token
+ * here that is not in `CRAWLER_TOKENS` is a compile error, so the browser can
+ * never refuse a user agent the server would have accepted.
+ */
+export const PIXEL_CRAWLER_TOKENS = [
+  "facebookexternalhit",
+  "facebookexternalua",
+  "meta-externalagent",
+  "meta-externalfetcher",
+  "facebookcatalog",
+  "facebookbot",
+  "googlebot",
+  "bingbot",
+  "applebot",
+  "headlesschrome",
+  "phantomjs",
+  "puppeteer",
+  "playwright",
+  "lighthouse",
+  BOT_VERSION_MARKER,
+] as const satisfies readonly ((typeof CRAWLER_TOKENS)[number] | typeof BOT_VERSION_MARKER)[];
 
 /**
  * Whether this user agent belongs to a robot.

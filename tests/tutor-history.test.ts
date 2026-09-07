@@ -314,7 +314,7 @@ test("the voice tutor reads its history from a ref, not from a stale closure", (
 test("the history is read before the turn being sent is appended to it", () => {
   // Otherwise the message goes up twice: once as the last entry of its own
   // history and once as the message itself.
-  for (const file of ["app/voice-tutor/page.tsx", "app/loading-wrapper.tsx"]) {
+  for (const file of ["app/voice-tutor/page.tsx", "app/ai-tutor-chrome.tsx"]) {
     const code = withoutComments(src(file));
     const read = code.indexOf("recentHistory(");
     const append = code.indexOf('role: "user"', read);

@@ -21,10 +21,12 @@ import {
   attributionFields,
   attributionFromMetadata,
   attributionPayload,
+  clickTimeMs,
   mergeAttribution,
   parseAttribution,
   sanitize,
 } from "../lib/attribution";
+import { synthesizeFbc, userData } from "../lib/capi";
 import { eventBody } from "../lib/funnel";
 import { urlWithoutLangParam } from "../lib/i18n/config";
 import { saveProfileWithOptional } from "../lib/profile";
@@ -194,6 +196,61 @@ test("no attribution adds no keys", () => {
   });
 });
 
+// ── the click's own time, which is what Meta matches on ────────────────────
+
+/**
+ * `_fbc` is `fb.1.<ms>.<fbclid>` and Meta reads the middle field as *when the
+ * click happened*. Every rebuild of that value used to stamp it with the clock
+ * of whatever was doing the rebuilding — the beacon, minutes later; the
+ * purchase webhook, days later — and a click time that disagrees with Meta's
+ * own record costs match quality on every conversion attributed through it.
+ * The one place that knows the real answer is the first touch, which is written
+ * once on the landing that carried the fbclid.
+ */
+test("the first touch answers when the advert was clicked", () => {
+  const iso = "2026-08-01T10:00:00.000Z";
+  assert.equal(clickTimeMs({ fbclid: "abc", first_seen: iso }), Date.parse(iso));
+});
+
+test("a record with no usable timestamp answers nothing rather than guessing", () => {
+  // Each of these is a real store: one written before `first_seen` existed, one
+  // whose value did not survive whatever wrote it, and no record at all. A
+  // guess here would replace a wrong number with a different wrong number —
+  // `synthesizeFbc`'s callers already fall back to now on `null`.
+  assert.equal(clickTimeMs({ fbclid: "abc" }), null);
+  assert.equal(clickTimeMs({ fbclid: "abc", first_seen: "whenever" }), null);
+  assert.equal(clickTimeMs(null), null);
+});
+
+test("the click time travels with the click id, not derived at the far end", () => {
+  // The far end is a server, and the only time a server knows is when the
+  // beacon reached it — which is the number this whole section exists to stop
+  // being sent. So it leaves the browser beside the fbclid.
+  const iso = "2026-08-01T10:00:00.000Z";
+  const payload = attributionPayload({ fbclid: "abc", first_seen: iso });
+  assert.equal(payload.fbclid, "abc");
+  assert.equal(payload.fbclidSeenAt, Date.parse(iso));
+});
+
+test("an fbclid with no first touch carries no time at all", () => {
+  // `undefined`, not null: it has to drop out of the body the way every other
+  // absent field does, rather than arrive as a null the route has to read past.
+  const payload = attributionPayload({ fbclid: "abc" });
+  assert.equal(payload.fbclidSeenAt, undefined);
+  assert.equal("fbclidSeenAt" in eventBody({ event: "page_view", ...payload }), false);
+});
+
+test("the rebuilt fbc is stamped with the click, and only falls back to now", () => {
+  // The consumer, in lib/capi.ts: `userData` prefers the stored click time over
+  // the `nowMs` it is handed, which is what makes threading the time through
+  // worth anything. Without the preference the field is carried and ignored.
+  assert.equal(synthesizeFbc("IwAR1", 1_700_000_000_000), "fb.1.1700000000000.IwAR1");
+  assert.equal(userData({ fbclid: "IwAR1", fbclidSeenAt: 500 }, 9_000).fbc, "fb.1.500.IwAR1");
+  assert.equal(userData({ fbclid: "IwAR1" }, 9_000).fbc, "fb.1.9000.IwAR1");
+  // A real cookie beats both: it is Meta's own value, not our reconstruction.
+  assert.equal(userData({ fbc: "fb.1.1.real", fbclid: "IwAR1", fbclidSeenAt: 500 }, 9_000).fbc, "fb.1.1.real");
+});
+
 // ── the one write ─────────────────────────────────────────────────────────
 test("the username and the campaign land in a single update", () => {
   const { client, calls } = fakeWriteClient([{ data: [{ user_id: "user-1" }] }]);
@@ -246,8 +303,26 @@ test("nothing optional means nothing changes about the write", () => {
 // ── the wiring ────────────────────────────────────────────────────────────
 test("sign-up carries the first touch into user metadata", () => {
   const auth = withoutComments(src("app/auth/page.tsx"));
-  assert.match(auth, /data: attributionFields\(firstTouch\(\)\)/,
+  // The metadata object gained a second passenger — the language — so the
+  // campaign is now spread into it rather than being the whole of it. Same
+  // assertion, one bracket earlier.
+  assert.match(auth, /data: \{ \.\.\.attributionFields\(firstTouch\(\)\)/,
     "without this the email-confirm hop loses the campaign on every device switch");
+});
+
+test("the language the advert asked for reaches the profile row", () => {
+  // profiles.language is the column app/api/cron/reminders/route.ts writes
+  // retention mail in, and nothing in this funnel was filling it: `setLocale`
+  // in app/language-provider.tsx is the app's only other writer, and a visitor
+  // who arrives on `?lang=si` already reading their own language never opens
+  // the picker. So an account made from a Sinhala advert was written down as
+  // English and every email after it went out in English.
+  const auth = withoutComments(src("app/auth/page.tsx"));
+  assert.match(auth, /language: locale/,
+    "sign-up metadata carries it, which is what survives a browser hop");
+  const onboarding = withoutComments(src("app/onboarding/page.tsx"));
+  assert.match(onboarding, /\{ username: name, language: signupLanguage\(/,
+    "and onboarding writes it in the SAME call as the username, never a second one");
 });
 
 test("onboarding writes profiles once and never twice", () => {

@@ -218,6 +218,12 @@ test("every read whose length is an account's business is one this suite can fin
     // are the lists that grow beside it: the cards a student has rated, the days
     // they showed up, the people on a shared pack, the friends, the exam dates,
     // the deep dives.
+    "app/ai-tutor-chrome.tsx packs",
+    // Twice: the rows due today, and — one column, no filter — every student
+    // who has ever rated a card at all. The second is what tells the activation
+    // nudge who has never started, and a page of it lost is a student mid-course
+    // being told their cards are waiting.
+    "app/api/cron/reminders/route.ts card_progress",
     "app/api/cron/reminders/route.ts card_progress",
     // Ids and owners, no `flashcards`: which packs each student can still open,
     // which is what stops the email counting rows in a pack they were removed
@@ -234,7 +240,6 @@ test("every read whose length is an account's business is one this suite can fin
     "app/deepdive/page.tsx packs",
     "app/friends/page.tsx friends",
     "app/knowledge/page.tsx packs",
-    "app/loading-wrapper.tsx packs",
     "app/podcast/page.tsx packs",
     "app/profile/page.tsx pack_members",
     "app/profile/page.tsx packs",

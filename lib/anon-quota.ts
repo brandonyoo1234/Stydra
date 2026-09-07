@@ -318,6 +318,89 @@ export async function claimDemo(
   }
 }
 
+/**
+ * The other thing the demo spends money on: reading a photo of somebody's
+ * notes before a single card exists.
+ *
+ * `/try` used to take a paste and nothing else, which meant the visitor whose
+ * notes are a photograph — most of the phone audience an advert delivers — had
+ * no way through the demo at all. The photo path fixes that and costs a vision
+ * call, on the same unauthenticated endpoint, so it needs a cap of its own.
+ *
+ * It cannot be `claimDemo`. That one charges the lifetime cap, and the lifetime
+ * cap is the pack: a visitor who photographs a page and then presses the button
+ * would be told they had already used the free demo they were in the middle of
+ * using. So this charges the two ceilings that bound the *spend* — the day's
+ * global budget and the hourly one on the address — and never the one that
+ * bounds the *visit*. The row it writes carries no `anon_id`, which is exactly
+ * the shape `releaseDemo` leaves behind, minted that way instead of undone
+ * afterwards.
+ *
+ * The velocity ceiling is asked unconditionally here, unlike in `claimDemo`,
+ * where the no-cookie path is already one-per-IP-ever and a second query would
+ * learn nothing. There is no lifetime cap on this path at all, so the hourly
+ * number is the only thing standing between a script and a vision bill.
+ *
+ * Fails closed, for the reason at the top of this file.
+ */
+export type DemoReadClaim =
+  | { status: "ok"; attemptId: number | null }
+  | { status: "global_limit" }
+  | { status: "ip_velocity" }
+  | { status: "unavailable" };
+
+export async function claimDemoRead(
+  ipHash: string,
+  db?: SupabaseClient | null,
+): Promise<DemoReadClaim> {
+  const supabase = db === undefined ? adminClient("try-photo") : db;
+  if (!supabase) return { status: "unavailable" };
+
+  const dayAgo = new Date(Date.now() - DAY_MS).toISOString();
+  const hourAgo = new Date(Date.now() - HOUR_MS).toISOString();
+
+  try {
+    const [{ count: globalCount, error: globalErr }, { count: burst, error: burstErr }] =
+      await Promise.all([
+        supabase
+          .from("anon_try_usage")
+          .select("id", { count: "exact", head: true })
+          .gte("created_at", dayAgo),
+        supabase
+          .from("anon_try_usage")
+          .select("id", { count: "exact", head: true })
+          .eq("ip_hash", ipHash)
+          .gte("created_at", hourAgo),
+      ]);
+
+    if (globalErr || burstErr) throw globalErr ?? burstErr;
+    // A count nobody could read is not a count of zero — see claimDemo.
+    if (!countedRows(globalCount) || !countedRows(burst)) {
+      throw new Error(
+        `anon_try_usage answered without a usable count (global=${globalCount}, burst=${burst})`,
+      );
+    }
+
+    if (globalCount >= GLOBAL_PER_DAY) return { status: "global_limit" };
+    if (burst >= IP_PER_HOUR) return { status: "ip_velocity" };
+
+    // `ip_hash` only. Writing `anon_id: null` explicitly would refuse the whole
+    // request on a database that has not had db/anon-try-cookie.sql run on it,
+    // and the column's default is already the value this row wants.
+    const { data: logged, error: logErr } = await supabase
+      .from("anon_try_usage")
+      .insert({ ip_hash: ipHash })
+      .select("id");
+    if (logErr) throw logErr;
+
+    const id = logged?.[0]?.id;
+    return { status: "ok", attemptId: typeof id === "number" ? id : null };
+  } catch (error) {
+    console.error("[try] metering unavailable — photo reading disabled:", error);
+    return { status: "unavailable" };
+  }
+}
+
 /** Give back an attempt that provably spent nothing. Best effort. */
 export async function refundDemo(
   attemptId: number | null,
@@ -332,6 +415,69 @@ export async function refundDemo(
   // their error message, just with one demo fewer. Worth knowing about, though:
   // silently, it would look like the cap counting attempts nobody made.
   if (error) console.error("[try] couldn't refund attempt", attemptId, error);
+}
+
+/**
+ * Give a visitor their one demo back without giving the budget its money back.
+ *
+ * The case is narrow and it is the most expensive one in the funnel: the 200
+ * went out, the stream opened, and then it carried no usable card — the
+ * provider dropped after its headers, or iOS suspended the backgrounded
+ * Instagram webview mid-flight. The page tells them "that didn't work, please
+ * try again", which is an invitation, and the retry is met with "You've
+ * already used your free demo pack" for a pack they never saw. That is a paid
+ * click refused by a sentence that reads as a lie.
+ *
+ * `refundDemo` above is the wrong tool for it. That one deletes the row, and
+ * the row is three counters at once: the lifetime cap, the hourly velocity
+ * ceiling on the IP, and the global daily ceiling that bounds the day's AI
+ * spend. Deleting it is only safe where nothing was spent — a refused body, a
+ * missing key, an upstream that said no — which is exactly what the file
+ * header promises: "to move the counter back you have to make requests that
+ * cost us nothing to begin with". An empty stream is not one of those. It
+ * costs tokens, and a visitor who could delete the row by making the model
+ * emit nothing would have an unmetered public endpoint.
+ *
+ * So this gives back one of the three. Clearing `anon_id` drops the row out of
+ * the lifetime count, which is `eq("anon_id", …)` — the visitor may try again.
+ * `ip_hash` and `created_at` are untouched, so the hourly ceiling and the
+ * global daily ceiling both still count it: a script looping on empty output
+ * spends its 25 an hour and its share of the day exactly as before, and gets
+ * nothing back for it.
+ *
+ * It does nothing without the cookie (`ANON_COOKIE_SECRET` unset, or
+ * db/anon-try-cookie.sql not yet run), because on that path the lifetime cap
+ * is counted on `ip_hash` and there is no way to release it that does not also
+ * release the velocity ceiling this depends on. That path is one demo per IP
+ * ever — the carrier-NAT problem the cookie exists to fix — so the fix for the
+ * visitor there is the migration, not a wider refund here.
+ *
+ * Best effort, like the refund: a release that fails costs the visitor a retry
+ * and nothing else, and the request it belongs to has already been answered.
+ */
+export async function releaseDemo(
+  attemptId: number | null,
+  anonId: string | null | undefined,
+  db?: SupabaseClient | null,
+): Promise<void> {
+  if (attemptId === null) return;
+  // Nothing to clear: see above. Checked before the client is built so the
+  // no-cookie path costs no round trip at all.
+  if (typeof anonId !== "string" || anonId.length === 0) return;
+  const supabase = db === undefined ? adminClient("try-release") : db;
+  if (!supabase) return;
+
+  const { error } = await supabase
+    .from("anon_try_usage")
+    .update({ anon_id: null })
+    .eq("id", attemptId);
+  if (!error) return;
+  // The claim can have fallen back to the IP-only path mid-request when the
+  // column turned out to be missing (see claimDemo), in which case there was
+  // never an anon_id on this row and this write was never going to land.
+  // Already said once, loudly, by the fallback itself.
+  if (missingColumn(error)) return;
+  console.error("[try] couldn't release attempt", attemptId, error);
 }
 
 /**
@@ -362,12 +508,25 @@ export async function refundDemo(
  * account, and bookkeeping must never block a generation. Same IP caveat as
  * any IP link — a visitor who tried on hotel wifi and signed up at home is
  * never matched, and their demo goes uncounted. That direction is fine.
+ *
+ * `charge` is how the caller says the pack never arrived, and it exists
+ * because the IP fallback above fires hardest exactly where the carry-over
+ * failed: a demo generated in Instagram's webview and an account made in
+ * Safari is two cookie jars, one IP, and a pack that is now in neither. That
+ * visitor lands on /upload?carry=lost with nothing, pastes their notes again,
+ * and used to spend two of the free plan's three packs on the one they can
+ * actually see — a third of the allowance gone on a pack we never delivered,
+ * at the moment a new account decides whether this app works. So the row is
+ * claimed (nobody else's account may fold it in, and this one is not asked
+ * again) and no usage is written. Counting a delivered demo is the rule;
+ * this is the one exception, and the caller has to know about it to ask.
  */
 export async function claimAnonPack(
   userId: string,
   ipHash: string,
   anonId?: string | null,
   db?: SupabaseClient | null,
+  charge = true,
 ): Promise<void> {
   const supabase = db === undefined ? adminClient("try-claim") : db;
   if (!supabase) return;
@@ -405,6 +564,11 @@ export async function claimAnonPack(
       .select("id");
     if (claimErr) throw claimErr;
     if (!claimed || claimed.length === 0) return;
+
+    // Claimed, and deliberately not charged: see `charge` above. The row still
+    // has this account's name on it, so nothing folds it in a second time and
+    // asks for the pack again later.
+    if (!charge) return;
 
     const { error: chargeErr } = await chargeUsage(supabase, userId, "generate");
     if (chargeErr) throw chargeErr;

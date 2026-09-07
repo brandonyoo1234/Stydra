@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
-import { checkoutUrl, type CheckoutMeta, type PaidPlan } from "@/lib/checkout";
+import { S } from "@/lib/theme-tokens";
+import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
+import { checkoutUrl, firstPaymentUsd, type CheckoutMeta, type PaidPlan } from "@/lib/checkout";
 import { useSingleFlight } from "@/lib/single-flight";
 import { markUpgradeStarted } from "@/lib/plan-refresh";
 import { hereNow, signInHref } from "@/lib/safe-path";
@@ -95,20 +97,31 @@ function parseMetaCookies(snapshot: string): CheckoutMeta {
  * Instrumenting one branch would measure a self-selected half of the buyers and
  * read as a conversion rate.
  *
- * The value is `PRICE_USD[plan]`, from lib/plan.ts, and never a number written
- * here. A price typed into an analytics call is a price that goes on drifting
- * from the one being charged, and the number it puts into an ad account's
- * return-on-spend is a number nobody can trace.
+ * The value is derived from `PRICE_USD[plan]`, from lib/plan.ts, and never a
+ * number written here. A price typed into an analytics call is a price that
+ * goes on drifting from the one being charged, and the number it puts into an
+ * ad account's return-on-spend is a number nobody can trace.
+ *
+ * Derived, specifically, through `firstPaymentUsd` — the same function
+ * `settledUsd` in lib/purchase.ts puts through the Purchase — because every
+ * checkout this app opens carries LAUNCH30 and opens at 30% off. This used to
+ * report the list price while the Purchase reported the discounted one, so an
+ * InitiateCheckout of $7.99 was followed by a Purchase of $5.59 for the same
+ * buyer. Meta reads that pair against each other, and two different numbers
+ * for one purchase read as a broken integration rather than a cheap product.
+ * One function so the two can no longer disagree: change the discount and both
+ * events move together, in the same deploy.
  *
  * This is intent, not revenue. The Purchase that settles is sent by the Lemon
  * Squeezy webhook, which is the only thing in this system that knows a payment
- * went through.
+ * went through — and which knows the actual amount, so it prefers that over
+ * this arithmetic when it has it.
  */
 function recordCheckout(plan: PaidPlan, userId: string, email?: string | null): void {
   track("initiate_checkout", {
     userId,
     email: email ?? undefined,
-    value: PRICE_USD[plan],
+    value: firstPaymentUsd(PRICE_USD[plan]),
     currency: "USD",
   });
 }
@@ -241,5 +254,138 @@ export function CheckoutLink({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * The same checkout, as a link the student can hand to whoever holds the card.
+ *
+ * This is not a second way to pay. It is the one already documented in
+ * lib/checkout.ts made reachable: the URL carries
+ * `checkout[custom][user_id]`, the webhook matches the payment to that id, and
+ * the plan lands on this account whatever device the form was filled in on. A
+ * parent opening the link on their own phone upgrades the student correctly
+ * today — there was simply no way to give it to them. The buttons above
+ * navigate *this* device to the form, and the audience these ads buy is
+ * teenagers: META-ADS-BATCH-1.md's "11pm, exam at 9" does not have a card.
+ *
+ * What it must not become is a way of putting a purchase in front of somebody
+ * who has not asked for one. So: nothing is sent by this app, nothing is
+ * pre-filled with a name that is not the account holder's, nothing claims the
+ * payer has agreed to anything, and the sentence under the button says plainly
+ * what the link is before it is copied. The student sends it themselves, in
+ * their own message, or it does not go.
+ *
+ * `userId` is required and not nullable here, unlike the button above. The
+ * "resolve it on the click" path exists so a press can still navigate; there
+ * is no equivalent for a string that has to be *correct* before it leaves the
+ * device, and a checkout URL without an id is a payment that cannot be
+ * matched to anyone. A screen that does not know its viewer yet renders
+ * nothing.
+ *
+ * The labels are props rather than a `useI18n()` in here, because this file is
+ * imported by every screen that sells anything and none of the rest of it
+ * needs the dictionary.
+ */
+export function CopyCheckoutLink({
+  plan,
+  userId,
+  email,
+  label,
+  copied,
+  failed,
+  note,
+  className,
+  style,
+}: {
+  plan: PaidPlan;
+  /** The buyer this link upgrades. Required: see the note above. */
+  userId: string;
+  email?: string | null;
+  /** At rest, after a successful copy, and after a refused one. */
+  label: string;
+  copied: string;
+  failed: string;
+  /** The one true sentence about what the link does. Always drawn. */
+  note: string;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const [state, setState] = useState<CopyState>("idle");
+  // Held only to put on screen when the clipboard refused it — see below.
+  const [refused, setRefused] = useState<string | null>(null);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
+
+  async function copy() {
+    // Built on the press and not during the render, for the reason the anchor
+    // above uses `useSyncExternalStore`: the cookies do not exist on the
+    // server. Nothing about this URL is in the markup, so there is no
+    // hydration mismatch to avoid — and a press is the last moment Meta's two
+    // cookies and this browser's user agent are readable at all.
+    const href = checkoutUrl(plan, userId, email, metaCookies());
+    const ok = await copyText(href);
+    // The third branch, and it reports like the other two.
+    //
+    // `recordCheckout`'s own note above says why both of the others were
+    // instrumented — half the branches is a conversion rate over a
+    // self-selected half of the buyers — and this one was left out of that
+    // count while /upgrade renders it under both paid cards. It is not a minor
+    // path: the docblock on this component says the audience these ads buy is
+    // teenagers, and handing the link to whoever holds the card is the way that
+    // audience pays. Reporting nothing here makes the one buying path they have
+    // invisible to Meta and to the funnel table, so the campaign optimises
+    // towards the half of the audience that already has a card.
+    //
+    // Only on the successful copy: `href` is on this device's clipboard, which
+    // is this device initiating that checkout. The URL is byte-identical to the
+    // one the anchor navigates to, built from the same `checkoutUrl` call with
+    // the same cookies, so the value, the event id and the deduplication are
+    // the ones the other two branches already send — nothing new is claimed and
+    // no second name is invented. A refused copy reports nothing, because
+    // nothing left the page.
+    if (ok) recordCheckout(plan, userId, email);
+    // Every other copy button in this app can say "Copy failed" and stop,
+    // because the thing it copies is on screen beside it. This one is the only
+    // route to a URL nothing else displays, so a refusal has to produce the
+    // link itself rather than an apology for not having produced it.
+    setRefused(ok ? null : href);
+    reportCopy(timer, setState, ok ? "ok" : "failed");
+  }
+
+  return (
+    <div className={className} style={style}>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        className="relative mt-3 w-full rounded-full px-4 py-2 text-xs font-medium transition tap"
+        style={{ background: "none", border: `1px solid ${S.border}`, color: S.text, minHeight: 40 }}
+      >
+        {state === "ok" ? copied : state === "failed" ? failed : label}
+      </button>
+      <p className="mt-1.5 text-xs leading-relaxed" style={{ color: S.muted }}>{note}</p>
+      {state === "failed" && refused !== null && (
+        // Read-only and selected on focus, which is the manual copy the
+        // message above just asked for. `inputMode="none"` so a phone does not
+        // open a keyboard for a field nobody types into.
+        <input
+          readOnly
+          // Named rather than identified: both paid cards on /upgrade render
+          // one of these, and two elements answering to the same `id` is a
+          // page that lies to every lookup after it. It has to be nameable at
+          // all because tests/keyboard-hints.test.ts keys its census of every
+          // field on a name, and a field it cannot name is one nobody has
+          // ruled on.
+          name="checkout-link"
+          inputMode="none"
+          aria-label={label}
+          value={refused}
+          onFocus={(e) => e.currentTarget.select()}
+          className="mt-1.5 w-full rounded-lg px-2 py-1.5 text-xs"
+          style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.muted }}
+        />
+      )}
+    </div>
   );
 }

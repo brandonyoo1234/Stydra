@@ -9,6 +9,7 @@ import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } f
 import { bySoonestDeadline } from "@/lib/library-order";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { matchingPacks } from "@/lib/pack-search";
 import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
@@ -29,6 +30,7 @@ import { Confetti } from "@/components/Confetti";
 import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import LoadFailed from "@/components/LoadFailed";
+import UpgradeNudge from "@/components/UpgradeNudge";
 import { useI18n } from "@/app/language-provider";
 import { formatDate, formatNumber } from "@/lib/i18n";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
@@ -181,6 +183,18 @@ export default function Dashboard() {
   // land in full, exactly as it is for `streak` and `studiedDates` above: a
   // total nobody has counted is not zero.
   const [packTotal, setPackTotal] = useState<number | null>(null);
+  // The plan and the address, for the upgrade nudge and nothing else. The
+  // home screen has asked at three packs for as long as the nudge has
+  // existed and this screen never did, though it is the one a student with a
+  // library opens most. `null` until the profile read answers and `null`
+  // again after one that failed: the nudge's guard is `plan === "free"`, and
+  // an account whose plan did not arrive is an unread one, not a free one —
+  // lib/upgrade-nudge.ts says why the positive test is the only safe one.
+  const [plan, setPlan] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  // Somebody who pays in the checkout tab and comes back to this one: the
+  // nudge goes away, instead of asking a subscriber to subscribe.
+  usePlanRefresh(userId, plan, setPlan);
 
   useEffect(() => {
     // This effect ran once per mount until the Retry below gave it a dep, and a
@@ -301,9 +315,10 @@ export default function Dashboard() {
         // than one row" exactly as it does for "no rows" — a duplicate profile
         // made the greeting fall back to the email local-part — and not a bare
         // read either, which takes whichever of the duplicates came back first.
-        // `plan` is in the list only because that is what readProfile ranks
-        // them by; nothing here renders it.
-        readProfile<{ username?: string | null }>(supabase, uid, "username"),
+        // `plan` is not asked for here: readProfile appends it to the columns
+        // itself, because it is what duplicate rows are ranked by — and the
+        // upgrade nudge below reads it off the same row, at no extra trip.
+        readProfile<{ username?: string | null; plan?: string }>(supabase, uid, "username"),
         fetchAllRows<{ studied_at: string }>(() =>
           supabase.from("study_sessions").select("studied_at").eq("user_id", uid), "id",
         ),
@@ -367,6 +382,11 @@ export default function Dashboard() {
       }
       const uname = profileRes.row?.username || userData.user.email?.split("@")[0] || "";
       setFirstName(uname.charAt(0).toUpperCase() + uname.slice(1));
+      // Off the row the greeting just read. A profile read that failed leaves
+      // the plan unknown, which is the one value the nudge stays hidden on; a
+      // row with no plan on it is a free account, as /upgrade reads it.
+      setPlan(profileRes.error ? null : (profileRes.row?.plan ?? "free"));
+      setUserEmail(userData.user.email ?? null);
 
       // Study activity calendar
       // Read the way the streak above reads the same rows — StudyHeatmap
@@ -1036,6 +1056,20 @@ export default function Dashboard() {
                 : t("dashboard.firstSquare")}
             </p>
             )}
+          </div>
+        )}
+
+        {/* The ask the home screen makes at three packs, on the screen a
+            student with three packs actually opens. Both numbers have to be
+            known first: the count is `null` while the library is in flight
+            and after a read that came back short (see `packTotal`), and
+            asking somebody to pay for a library the screen has not counted
+            is exactly the sentence that comment is about. The component
+            decides the rest — free plan, enough packs, not dismissed — from
+            what is true now, not from what was true at mount. */}
+        {plan !== null && packTotal !== null && (
+          <div className="mb-6">
+            <UpgradeNudge plan={plan} packsCount={packTotal} userId={userId} email={userEmail} />
           </div>
         )}
 

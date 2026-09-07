@@ -194,32 +194,87 @@ function conditionsAt(at: number): string[] {
  * The render, lifted as its own two guards.
  * ------------------------------------------------------------------ */
 
-/** The state the Upgrade buttons are drawn from. */
-const OFFER_AT = NOTES.search(/\{\s*\w+\s*&&\s*<UpgradePrompt/);
-const OFFER_GUARD = (() => {
-  assert.ok(OFFER_AT >= 0, "the upgrade prompt should be drawn behind a guard");
-  return NOTES.slice(OFFER_AT).match(/^\{\s*(\w+)\s*&&/)![1];
-})();
-
 /**
- * The state the box around it is drawn from — found by walking out from the
- * offer rather than by looking for a red `<div>`, because "the box the offer is
- * inside" is the thing the rule is about and there are other boxes on the page.
+ * The box the Upgrade buttons are drawn in, found by walking out from the
+ * buttons rather than by looking for a coloured `<div>`, because "the box the
+ * offer is inside" is the thing the rule is about and there are other boxes on
+ * the page.
+ *
+ * PREMISE UPDATED — the shape moved, the rule did not.
+ *
+ * The offer used to sit behind its own `{quota && <UpgradePrompt` guard,
+ * nested inside a single red `{error && (` box that every refusal on the
+ * screen shared. So the one moment in the app where a student is asked to pay
+ * was painted in the failure colour and announced by `role="alert"`, with the
+ * checkout buttons underneath it — the offer arriving dressed as a crash.
+ * A spent quota is not a failure: nothing broke, and there is nothing to
+ * retry. It now has its own amber `role="status"` box, guarded by both states
+ * at once (`{error && quota && (`), and the red `alert` box is left to the
+ * refusals no payment can lift.
+ *
+ * Two nested guards became one guard naming two states, which is the same
+ * conjunction the model below has always computed: `shown()` is unchanged, and
+ * so is every rule in this file. What is checked here is strictly more than
+ * before — the guard has to name *both* states, the buttons may not be drawn
+ * on any weaker condition, and the two boxes have to differ in colour and in
+ * role, because that difference is what the move was for.
  */
-const BOX_GUARD = (() => {
+const OFFER_AT = NOTES.indexOf("<UpgradePrompt");
+const OFFER_BOX = (() => {
+  assert.ok(OFFER_AT >= 0, "the upgrade prompt should be on the screen");
   for (const brace of enclosingBraces(0, OFFER_AT).reverse()) {
-    const m = NOTES.slice(brace).match(/^\{\s*(\w+)\s*&&\s*\(/);
-    if (m) return m[1];
+    const m = NOTES.slice(brace).match(/^\{\s*([\w\s!&]+?)\s*&&\s*\(/);
+    if (m) return { guard: m[1], body: block(NOTES, brace) };
   }
   assert.fail("the upgrade prompt is not inside a guarded box");
 })();
 
+/** The box every other refusal lands in. */
+const FAILURE_BOX = (() => {
+  const at = NOTES.search(/\{\s*error\s*&&\s*!\s*quota\s*&&\s*\(/);
+  assert.ok(at >= 0, "a sentence that is not a quota should still have a box");
+  return block(NOTES, at);
+})();
+
 test("the box and the offer are drawn from the two states this file is about", () => {
   // An offer that could outlive its sentence is only a defect because the two
-  // are separate states drawn one inside the other. If the screen ever stops
-  // being that shape, this whole file is measuring the wrong thing.
-  assert.equal(BOX_GUARD, "error");
-  assert.equal(OFFER_GUARD, "quota");
+  // are separate states. If the screen ever stops being that shape, this whole
+  // file is measuring the wrong thing.
+  assert.deepEqual(
+    OFFER_BOX.guard.split("&&").map((s) => s.trim()),
+    ["error", "quota"],
+    "the offer's box should be drawn from the sentence and the quota, and from nothing else"
+  );
+  // And nothing weaker anywhere: the buttons may not reappear behind a guard
+  // that has forgotten one of the two halves.
+  assert.equal(
+    [...NOTES.matchAll(/<UpgradePrompt/g)].length,
+    1,
+    "one offer on the screen, in one box"
+  );
+});
+
+test("a quota is amber and a status; a failure is red and an alert", () => {
+  // The colours are the page's own two literals — the amber it already used
+  // for "your transcript was cut short", and the red every refusal used to
+  // share. Read as literals rather than named, because a hex in a style prop
+  // is what a student actually sees.
+  assert.match(OFFER_BOX.body, /#F59E0B/, "a spent quota should be amber, not red");
+  assert.doesNotMatch(OFFER_BOX.body, /#F87171/, "nothing in the offer's box may be red");
+  assert.match(OFFER_BOX.body, /role="status"/, "a spent quota is a status");
+  assert.doesNotMatch(
+    OFFER_BOX.body,
+    /role="alert"/,
+    "nothing failed, so a screen reader may not announce the offer as a failure"
+  );
+
+  assert.match(FAILURE_BOX, /#F87171/, "a real failure stays red");
+  assert.match(FAILURE_BOX, /role="alert"/, "and stays an alert");
+  assert.doesNotMatch(
+    FAILURE_BOX,
+    /<UpgradePrompt/,
+    "and never sells a subscription as the fix for it"
+  );
 });
 
 /** What a student actually sees, for a given state. */

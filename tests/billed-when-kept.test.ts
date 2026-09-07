@@ -36,6 +36,8 @@ const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => withoutComments(readFileSync(join(ROOT, rel), "utf8"));
 
 const ROUTE = "app/api/generate/route.ts";
+/** The public demo, which asks the same question and answers it differently. */
+const TRY_ROUTE = "app/api/try/route.ts";
 /** The screen that saves what this stream carries, and spends the pack on it. */
 const PAGE = "app/upload/page.tsx";
 
@@ -213,7 +215,8 @@ test("keepalives and lines that aren't JSON are stepped over", async () => {
 
 test("the ceiling is reported separately from what arrived", async () => {
   // Two different questions. A pack that arrived and was cut short is kept and
-  // billed and announced; a ceiling hit before the first card is refunded.
+  // billed and announced; a ceiling hit before the first card costs the student
+  // no pack (see the void below — the attempt itself stays on the meters).
   const withCards = await relay([delta(`${TITLE}\n${CARD}\n`), CEILING]);
   assert.deepEqual({ kept: withCards.kept, ceiling: withCards.ceiling }, { kept: true, ceiling: true });
 
@@ -221,25 +224,167 @@ test("the ceiling is reported separately from what arrived", async () => {
   assert.deepEqual({ kept: without.kept, ceiling: without.ceiling }, { kept: false, ceiling: true });
 });
 
+test("an emit that throws stops the relay, and the relay still answers", async () => {
+  // What /api/try's release now rests on. `controller.enqueue` throws once the
+  // response stream has been cancelled — the visitor's connection going away —
+  // and the route records that and releases their one lifetime demo. Two things
+  // have to hold for that to work, and neither is obvious from the relay's
+  // signature: the throw has to stop the read loop (there is nobody left to
+  // send to), and it must not come out of `relayTextDeltas`, or the release
+  // written below the call never runs and the demo is spent anyway.
+  const out: string[] = [];
+  let calls = 0;
+  const r = await relayTextDeltas(
+    readerOf([delta(`${TITLE}\n`), delta(`${CARD}\n`), delta(`${CARD}\n`)]),
+    (t) => {
+      calls += 1;
+      // Exactly what a cancelled ReadableStream's controller throws.
+      if (calls === 3) throw new TypeError("Invalid state: Controller is already closed");
+      out.push(t);
+    },
+    isKeptItem,
+  );
+  assert.equal(calls, 3, "the relay went on writing into a socket that had gone");
+  assert.equal(out.join(""), `${TITLE}\n${CARD}\n`);
+  // And the gap this closes, stated as an assertion: the relay's own answer is
+  // "a pack was written", because that is all it can see. Whether it arrived is
+  // the caller's to know, and on this route it is the difference between a
+  // retry that works and "you have already used your free demo pack".
+  assert.equal(r.kept, true, "the fixture stopped covering a drop after the first card");
+});
+
 test("a relay with no rule to apply charges nobody", async () => {
-  // /api/try passes none: an unauthenticated demo paid for out of the API
-  // budget, where "refund me when the output was empty" is the lever an abuser
-  // pulls. It must not come back claiming a pack arrived.
+  // Both callers pass a rule now — /api/try started when a dropped stream was
+  // found to be spending a visitor's one lifetime demo on nothing — so what
+  // this holds is the default itself: a caller that asks no question must not
+  // be answered as though a pack arrived. `kept` starting true would silently
+  // bill every future caller that forgot the argument.
   const out: string[] = [];
   const r = await relayTextDeltas(readerOf([delta(`${TITLE}\n${CARD}\n`)]), (t) => out.push(t));
   assert.equal(out.join(""), `${TITLE}\n${CARD}\n`);
   assert.equal(r.kept, false);
 });
 
-test("the route refunds on the relay's answer, and asks it the shared question", () => {
+test("the route undoes the pack on the relay's answer, and asks it the shared question", () => {
+  // PREMISE CHANGED, deliberately: this used to read `await refundRateLimit`.
+  // The rule it held — the student is not charged a pack for a stream that
+  // carried no step and no card — has not moved an inch and is still pinned
+  // below. What moved is what "not charged" is allowed to mean. A refund
+  // deletes the api_usage row, and that row is three meters at once: the free
+  // plan's monthly packs, the per-minute burst cap, and the fair-use ceiling.
+  // Deleting it gave back all three, which turned "hand the attempt back when
+  // the output was empty" into a lever: source material that steers the model
+  // into unkeepable output is an unmetered loop over an 8000-token Sonnet
+  // call. `voidRateLimit` parks the row on a second route name instead, so the
+  // pack comes off the student's count and the spend stays counted. Going back
+  // to a refund here is the hole reopening, so that now fails too.
   const route = src(ROUTE);
   assert.match(route, /relayTextDeltas\(\s*upstream,[\s\S]*?isKeptItem,/, "the route stopped asking the shared question");
-  const guard = /if \(!(\w+)\) await refundRateLimit/.exec(route);
-  assert.ok(guard, "the streaming path stopped refunding");
+  const guard = /if \(!(\w+)\) await voidRateLimit/.exec(route);
+  assert.ok(guard, "the streaming path stopped taking back the pack it never delivered");
   assert.match(
     route,
     new RegExp(`const \\{ ${guard[1]}, \\w+ \\} = await relayTextDeltas`),
-    "the refund is decided on something other than what the relay read",
+    "the undo is decided on something other than what the relay read",
+  );
+  assert.doesNotMatch(
+    route,
+    /if \(!\w+\) await refundRateLimit/,
+    "the streaming path deletes the row again — that is the burst and fair-use caps, gone",
+  );
+  // Before the close, not after it — the same rule app/api/try/route.ts is held
+  // to below, and for the same reason. This runtime can freeze the instance the
+  // moment the response ends, so a write scheduled after `controller.close()`
+  // is a write that may never land: the student charged a pack for the stream
+  // that carried nothing. It costs the failure path one round trip and the
+  // success path nothing at all.
+  assert.ok(
+    route.indexOf("await voidRateLimit") < route.indexOf("controller.close()"),
+    "the pack is handed back after the response is allowed to end",
+  );
+});
+
+test("only a request the model never answered gets the whole attempt back", () => {
+  // The other half of the same rule, on the non-streaming branch. A refund is
+  // honest exactly while nothing has been spent — we never reached Anthropic,
+  // or Anthropic refused us. Once its answer is in our hands the tokens are
+  // gone whatever the answer turned out to say, and every failure past that
+  // point (no text, a `max_tokens` stop, a pack that coerced to nothing, a
+  // `JSON.parse` that threw on prose the caller asked for) is caller-steerable.
+  // So the flag, and so this: past the line that sets it, the only refund left
+  // is the `else` of a fork that has already checked it.
+  const route = src(ROUTE);
+  const at = route.indexOf("answered = true");
+  assert.ok(at > 0, "the route stopped recording whether the model ever answered");
+  assert.ok(
+    route.slice(0, at).includes("await refundRateLimit"),
+    "nothing refunds a request that never got an answer out of the provider",
+  );
+  const tail = route.slice(at);
+  assert.match(
+    tail,
+    /if \(answered\) await voidRateLimit\(user\.id, "generate"\);\s*else await refundRateLimit\(user\.id, "generate"\);/,
+    "the catch stopped telling our failures apart from the answer's shape",
+  );
+  assert.equal(
+    (tail.match(/await refundRateLimit/g) ?? []).length,
+    (tail.match(/else await refundRateLimit/g) ?? []).length,
+    "a failure after the model answered deletes the row again, ceilings and all",
+  );
+});
+
+test("the demo releases the visitor's pack on the same answer, and does not refund it", () => {
+  // The same question, a deliberately different answer. /api/generate hands
+  // back a monthly pack; the demo cannot hand anything back, because the row
+  // it would delete is also the hourly velocity ceiling and the global daily
+  // ceiling that bound what this unauthenticated route can spend, and "refund
+  // me when the output was empty" is then a lever worth pulling. So it clears
+  // the lifetime identity off the row and leaves the row — `releaseDemo` in
+  // lib/anon-quota.ts. A visitor whose stream died may try again; a script
+  // looping on empty output still runs out of road.
+  const route = src(TRY_ROUTE);
+  assert.match(
+    route,
+    /relayTextDeltas\(\s*upstream,[\s\S]*?isKeptItem,/,
+    "the demo stopped asking the shared question",
+  );
+  // PREMISE CHANGED: this was `if (!kept) await releaseDemo`, and the second
+  // term is the reason. `kept` is computed from the text handed to the relay's
+  // `emit`, so it proves the route *wrote* a usable card — not that anyone
+  // received it. The case the release exists for is a backgrounded webview
+  // going away mid-stream, and `kept` only catches that when it happens before
+  // the first card; one card in, the visitor's one lifetime demo was spent on a
+  // pack that went nowhere. The second term is `enqueue` throwing, which is the
+  // runtime saying the stream was cancelled while there was still pack to send.
+  const guard = /if \(!(\w+) \|\| (\w+)\) await releaseDemo/.exec(route);
+  assert.ok(guard, "the demo stopped releasing a pack that was never written or never delivered");
+  assert.match(
+    route,
+    new RegExp(`const \\{ ${guard[1]} \\} = await relayTextDeltas`),
+    "the release is decided on something other than what the relay read",
+  );
+  assert.match(
+    route,
+    new RegExp(String.raw`catch \(error\) \{\s*${guard[2]} = true;\s*throw error;`),
+    "the delivery half of the release is set by something other than a failed enqueue",
+  );
+  assert.doesNotMatch(
+    route,
+    /signal\.aborted/,
+    "an aborted request is also a visitor who read the whole pack and closed the tab — " +
+    "releasing on that is a demo anyone can have as often as they like",
+  );
+  assert.doesNotMatch(
+    route,
+    /if \(!\w+\) await refundDemo/,
+    "the demo deletes the row on an empty stream — that is both spend ceilings, gone",
+  );
+  // Before the close, not after it. This runtime can freeze the instance the
+  // moment the response ends, and a write that never lands leaves the visitor
+  // holding the refusal this exists to prevent.
+  assert.ok(
+    route.indexOf("await releaseDemo") < route.indexOf("controller.close()"),
+    "the release is written after the response is allowed to end",
   );
 });
 

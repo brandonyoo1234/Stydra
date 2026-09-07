@@ -172,7 +172,7 @@ const HERO: Record<UseCaseInput, { primary: Cta; secondary: Cta; note: string }>
   pdf: {
     primary: { href: signUpFor("pdf"), label: "Upload a PDF — it's free" },
     secondary: { href: "/try", label: "Or paste text, no account" },
-    note: "Uploading a file — PDF, slides, Word, or photos of pages — needs a free account, no card. The demo takes pasted text and needs no account at all.",
+    note: "Uploading a PDF, slides or a Word file needs a free account, no card. The demo takes pasted text — or a photo of a page — and needs no account at all.",
   },
   youtube: {
     primary: { href: signUpFor("youtube"), label: "Paste a link — it's free" },

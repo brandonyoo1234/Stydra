@@ -21,7 +21,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { PLAN_CARDS, cardTarget } from "../lib/plan";
+import { PLAN_CARDS, PLAN_PACK_QUOTA, cardTarget } from "../lib/plan";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -133,4 +133,48 @@ test("the cached system prompt does not vary by plan", () => {
     false,
     "the prompt still hardcodes a card count that ignores the plan",
   );
+});
+
+/**
+ * The one sentence about money that the advertising's own traffic reads.
+ *
+ * `growth.try.planNote` sits under the save button on /try — the page the
+ * campaign lands on — and it is the only commercial copy that page has. It
+ * used to name one number, the free pack quota, and describe Pro purely as
+ * the thing that happens "if you outgrow it". It now states what Pro is: the
+ * card counts on both plans, the pack ceiling, and the tutor.
+ *
+ * That is three more numbers in ten languages, which is exactly the shape of
+ * the defect the top of this file exists for. So: every locale's copy of the
+ * sentence has to carry all four holes, and none of them may type one of the
+ * table's numbers instead. `tests/i18n.test.ts` checks the ten agree with en
+ * on which holes exist, and `tests/i18n-vars.test.ts` checks /try hands over
+ * a value for each; neither can tell that the hole is the *right* one, or
+ * that a translator did not helpfully expand `{proCards}` to "25".
+ */
+test("/try's plan sentence takes its numbers from the tables, in every language", () => {
+  const dicts = dictionaries();
+  assert.ok(dicts.length >= 10, `only ${dicts.length} dictionaries found`);
+  let checked = 0;
+  for (const [locale, source] of dicts) {
+    const note = entry(source, "planNote");
+    for (const hole of ["{packs}", "{freeCards}", "{proCards}", "{price}"]) {
+      assert.ok(note.includes(hole), `${locale} planNote no longer has ${hole}: ${note}`);
+    }
+    const tables: readonly [string, number][] = [
+      ["PLAN_CARDS.free", PLAN_CARDS.free],
+      ["PLAN_CARDS.pro", PLAN_CARDS.pro],
+      ["PLAN_PACK_QUOTA.free", PLAN_PACK_QUOTA.free],
+    ];
+    for (const [name, n] of tables) {
+      assert.equal(
+        says(note, n),
+        false,
+        `${locale} planNote writes ${name} (${n}) as a literal. It goes in as a hole, ` +
+          `so changing lib/plan.ts rewrites the sentence in all ten languages: ${note}`,
+      );
+    }
+    checked += 1;
+  }
+  assert.equal(checked, dicts.length, "not every dictionary was checked");
 });

@@ -59,9 +59,12 @@ demo_refused, claim_lost, first_pack.
   break the product — and the distinction gets documented where both live.
 - **Ten-locale parity.** Every new UI sentence costs ten dictionary entries
   (`lib/i18n/dictionaries/en.ts` is source of truth). AND: `tests/docs.test.ts`
-  pins the literal sentence "confirms 1,361/1,361 keys" (HANDOFF-CONVERSION.md
-  line ~1550) to the actual en.ts leaf count — **any task that adds dictionary
-  keys must update that number in the same change** or `npm test` fails.
+  recomputes `en.ts`'s leaf count at run time and pins it to the "keys present
+  in each" sentence in `HANDOFF-CONVERSION.md` — **any task that adds dictionary
+  keys must update that sentence in the same change** or `npm test` fails. The
+  number is deliberately not quoted here: it moved three times during the boss
+  loop, and a second copy of it is a second thing to go stale. Read it off the
+  failing assertion, which prints the count it wants.
 - **New db migrations** must be registered in `HANDOFF-CONVERSION.md` the way
   `tests/docs.test.ts` enforces: the "waiting on you" table rows are numbered
   1..N with a matching `## N.` section each. R2 (first migration to land) owns
@@ -287,8 +290,8 @@ open in your browser" with a copy-link button + visible fallback — honest
 framing, iOS has no reliable programmatic escape from IG's webview; (3) audit
 that the check-your-email message never promises the pack will be waiting when
 the stash write did not verify (`tests/pack-carried.test.ts` pins this). Cost:
-~3–4 keys × 10 locales, **plus the "confirms 1,361/1,361 keys" count update**
-in `HANDOFF-CONVERSION.md`. Acceptance: spoofed IG UA shows no Google button
+~3–4 keys × 10 locales, **plus the key-count sentence in `HANDOFF-CONVERSION.md`**,
+which `tests/docs.test.ts` recomputes and will fail on if it is left behind. Acceptance: spoofed IG UA shows no Google button
 and the localized banner; auth-path suites green.
 
 ### R9 — Checkout friction pass `high / hours` (deps: R8)

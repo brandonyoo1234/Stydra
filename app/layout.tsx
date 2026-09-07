@@ -4,6 +4,7 @@ import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
 import { ThemeProvider } from "./theme-provider";
 import { LanguageProvider } from "./language-provider";
+import ConsentStrip from "@/components/ConsentStrip";
 // The deep path, not the i18n barrel: the barrel re-exports the English
 // dictionary, and this server layout only needs the list of locale codes.
 import { preHydrationLanguageScript } from "@/lib/i18n/pre-hydration";
@@ -180,6 +181,23 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // What the soft keyboard is allowed to do to the page. The default is
+  // `resizes-visual`: the keyboard shrinks the *visual* viewport and leaves the
+  // layout viewport the size it was, so `100dvh` and `position: fixed` — both
+  // measured against the layout viewport — go on describing a screen the
+  // keyboard is now covering the bottom third of. The tutor's mobile sheet is
+  // exactly that shape (app/ai-tutor-chrome.tsx), and its text box sits on its
+  // bottom edge, so on Android the keyboard came up over the one control the
+  // student had just tapped.
+  //
+  // `resizes-content` makes the keyboard shrink the layout viewport too, which
+  // is the whole fix on Android Chrome. It is not the fix on iOS: WKWebView —
+  // Instagram's browser, and where the advertising sends everybody — ignores
+  // this and resizes only the visual viewport. That half is handled in the
+  // sheet itself, which reads `window.visualViewport` directly; this keeps the
+  // two halves from fighting, because on a browser that honours this the
+  // visual and layout viewports end up agreeing and the sheet's offset is 0.
+  interactiveWidget: "resizes-content",
 };
 
 import { AUTH_TOKEN_PREFIX, AUTH_TOKEN_MARKER } from "@/lib/auth-hint";
@@ -295,6 +313,18 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>
             <LoadingWrapper>{children}</LoadingWrapper>
+            {/*
+              Outside the wrapper and after it, because the strip is not part of
+              any page: it is fixed to the viewport, it must survive every
+              client-side navigation without remounting, and it must not be
+              inside the element the splash screen covers. Inside
+              LanguageProvider because it is a sentence somebody has to read in
+              their own language, and a client component in a server layout is
+              only a boundary, not a cost — it renders nothing at all for the
+              visitors who have no consent question to answer, which is
+              everybody outside the EEA and the UK.
+            */}
+            <ConsentStrip />
           </LanguageProvider>
         </ThemeProvider>
       </body>

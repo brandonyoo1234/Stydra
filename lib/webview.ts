@@ -2,8 +2,9 @@
  * Whether this page is running inside another app's browser, and what to do
  * about it.
  *
- * A "webview" here means the browser Instagram and Facebook open when someone
- * taps a link in a feed or a story. It is not a real browser session: it has
+ * A "webview" here means the browser Instagram, Facebook, Threads or TikTok
+ * open when someone taps a link in a feed or a story. It is not a real
+ * browser session: it has
  * its own cookie jar, it is thrown away when the app closes, and — the part
  * that costs money — Google refuses to sign anyone in from it. Google's
  * `disallowed_useragent` is a policy, not a bug, and it means the "Continue
@@ -25,8 +26,8 @@
  * than an honest copy button. So the offer is a copy, and the link is on
  * screen next to it — see `components/BrowserHint.tsx`.
  *
- * **Conservative on purpose.** Every token below names one of the two apps
- * that actually send this traffic. Anything ambiguous — Samsung Internet's
+ * **Conservative on purpose.** Every token below names an app that actually
+ * sends this traffic. Anything ambiguous — Samsung Internet's
  * `SamsungBrowser`, a plain Android `wv`, an unfamiliar string — reads as a
  * real browser, because being wrong in that direction costs a banner nobody
  * needed, and being wrong in the other direction takes the Google button away
@@ -34,21 +35,34 @@
  */
 
 /**
- * The user-agent tokens that mean Meta's in-app browser.
+ * The user-agent tokens that mean an app's in-app browser.
  *
  *  - `FBAN` / `FBAV` — Facebook's app name and version, present in both the
  *    iOS and Android Facebook webviews.
  *  - `FB_IAB` — Android's "in-app browser" marker.
  *  - `FBIOS` / `FB4A` — the platform builds, which some versions send instead.
  *  - `Instagram` — Instagram's own, which carries none of the FB tokens.
+ *  - `Barcelona` — Threads, under its codename. A Meta campaign left on
+ *    automatic placements serves there too, and its webview carries neither
+ *    the Instagram token nor any FB one: without this line the Google button
+ *    rendered for a Threads visitor and failed on click, and the hint that
+ *    would have got them to a real browser never showed.
+ *  - `musical_ly` / `BytedanceWebview` — TikTok, iOS and Android. Not a Meta
+ *    placement, but the same kind of browser with the same Google refusal,
+ *    and the next place a video that works on Instagram gets posted.
  *
  * Matched case-insensitively against the whole string. They are distinctive
- * enough that a substring match is safe: no shipping browser puts `FB_IAB` or
- * `Instagram` in its user agent for another reason.
+ * enough that a substring match is safe: no shipping browser puts `FB_IAB`,
+ * `Instagram`, `Barcelona` or `musical_ly` in its user agent for another
+ * reason.
  */
-export const IN_APP_TOKENS = ["FBAN", "FBAV", "FB_IAB", "FBIOS", "FB4A", "Instagram"] as const;
+export const IN_APP_TOKENS = [
+  "FBAN", "FBAV", "FB_IAB", "FBIOS", "FB4A", "Instagram",
+  "Barcelona",
+  "musical_ly", "BytedanceWebview",
+] as const;
 
-/** Whether this user agent is one of Meta's in-app browsers. */
+/** Whether this user agent is an app's in-app browser — Meta's, or TikTok's. */
 export function isInAppBrowser(userAgent: string | null | undefined): boolean {
   if (!userAgent) return false;
   const ua = userAgent.toLowerCase();

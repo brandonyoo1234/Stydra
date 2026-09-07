@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useState, useEffect, useRef, Suspense } from "react";
+import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
+import { readStashedPack } from "@/lib/pending-pack";
+import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
 import { useSearchParams } from "next/navigation";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
@@ -31,7 +34,9 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { track } from "@/lib/pixel-boot";
 import { trackFirstPack } from "@/lib/first-pack";
-import { PLAN_PACK_QUOTA } from "@/lib/plan";
+import { useFunnelOnce } from "@/lib/use-funnel";
+import { CheckoutLink } from "@/components/CheckoutLink";
+import { PLAN_CARDS, PLAN_PACK_QUOTA } from "@/lib/plan";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
@@ -46,6 +51,7 @@ import {
   coerceConcept,
   coerceStep,
   coerceTitle,
+  flashcardsAsText,
   isEmptyPack,
   type Flashcard,
   type KeyConcept,
@@ -128,6 +134,16 @@ type InputMode = UploadMode;
 const MAX_PHOTOS = 5;
 
 /**
+ * The two carry-over notices, in one colour.
+ *
+ * Amber and not red, in both: nothing failed, and what to do instead is the
+ * second half of every sentence in them. Shared so the pair cannot drift into
+ * looking like two different kinds of news.
+ */
+const CARRY_NOTICE = { background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" };
+const CARRY_TEXT = { color: "#F59E0B" };
+
+/**
  * Which extraction route handles this file.
  *
  * Asked of the kind rather than of the mime and the filename again, so the
@@ -198,6 +214,39 @@ function UploadForm() {
    */
   const [carryLost] = useState(() => searchParams.get("carry") === "lost");
   /**
+   * They made an account to keep a pack, and it's here — it just isn't theirs
+   * to keep.
+   *
+   * The other half of `carryLost`, and the reason it is a second flag rather
+   * than a second sentence under the same one. lib/pending-pack.ts refuses a
+   * stash that was written while this account already existed, because the key
+   * has nobody's name on it and a school computer is shared — and /claim then
+   * sent that visitor here under a banner saying this browser didn't keep
+   * their pack. It kept it. It is sitting in localStorage while the sentence
+   * denies it, which is the one kind of wrong a student can catch us in.
+   *
+   * Read at first render like the two above, for the same reason.
+   */
+  const [carryNotYours] = useState(() => searchParams.get("carry") === "notyours");
+  /**
+   * The same fact, told to the server, once, on the generation below.
+   *
+   * /api/generate folds the anonymous /try demo into this account on its first
+   * generation so the free plan's three packs include the one they already
+   * watched being made — and behind a carrier NAT it finds that demo by IP,
+   * which is precisely the visitor standing here. Both banners above mean the
+   * demo did NOT land in this account. Without this the fold charges a pack
+   * for cards nobody received, and the first pack a new student actually keeps
+   * costs two of their three. Absent for everyone else, who did get theirs.
+   */
+  const carry = carryLost ? "lost" : carryNotYours ? "notyours" : null;
+  // The stashed cards are the only thing this screen can honestly offer that
+  // visitor: not their pack, but the text of it, in one press, into the box
+  // directly below. Same state machine as every other copy control in the app
+  // — see lib/clipboard.ts on why the label waits for the write to resolve.
+  const [carryCopied, setCarryCopied] = useState<CopyState>("idle");
+  const carryCopyTimer = useRef<number | null>(null);
+  /**
    * The lost carry-over, counted.
    *
    * `claim_lost` is first-party only — it has no Meta name and never will,
@@ -221,14 +270,74 @@ function UploadForm() {
     claimLostLogged.current = true;
     track("claim_lost");
   }, [carryLost]);
-  const [notes, setNotes] = useState("");
+  // The pending countdown is this component's to cancel: a press seconds
+  // before they navigate away would otherwise land on nothing.
+  useEffect(
+    () => () => {
+      if (carryCopyTimer.current !== null) window.clearTimeout(carryCopyTimer.current);
+    },
+    [],
+  );
+  /**
+   * Put the refused pack where this visitor's own hands can reach it.
+   *
+   * Copy rather than a link to it: it is not their pack — that is the whole
+   * finding — so the one thing we can honestly do is hand over the text and
+   * let them paste it into the box below, which is the same offer /try makes
+   * when it can see the browser won't carry a pack. Read at press time rather
+   * than held in state, because the seven-day rule may have thrown it away
+   * between the render and the press, and a button that says "Copied!" over an
+   * empty clipboard is the second lie in a row for this visitor.
+   */
+  async function copyStashedCards() {
+    const stash = readStashedPack();
+    const text = stash ? flashcardsAsText(stash.title, stash.flashcards) : "";
+    const ok = text !== "" && (await copyText(text));
+    reportCopy(carryCopyTimer, setCarryCopied, ok ? "ok" : "failed");
+  }
+  const carryCopyLabel =
+    carryCopied === "ok"
+      ? t("pack.copied")
+      : carryCopied === "failed"
+        ? t("pack.copyFailed")
+        : t("upload.carryCopy");
+  /**
+   * The notes they typed on /try, carried through signup into this box.
+   *
+   * The third carry-over story and the only one that is about the input
+   * rather than the output. When the demo refuses a real paste — the daily
+   * ceiling, the per-IP hourly cap, a provider outage — the only way forward
+   * /try can offer is an account, and following it used to throw the notes
+   * away: they arrive here, at an empty textarea, holding nothing, having
+   * just been asked to make an account to keep going. /try stashes the draft
+   * (lib/pending-notes.ts) and links here with `?draft=try` only when the
+   * write actually took, so the mark and the text arrive together or neither
+   * does.
+   *
+   * Read at first render like `mode` and the two carry flags above, and for
+   * the same reason: an effect paints the empty box first, and that frame is
+   * where a visitor concludes it was lost after all. Safe to read storage
+   * here because this subtree is client-rendered — `useSearchParams` above
+   * means the prerender emits the Suspense fallback, not this form — so
+   * there is no server HTML for the value to disagree with.
+   */
+  const [draftCarried] = useState(() =>
+    searchParams.get("draft") === "try" ? readPendingNotes() : null,
+  );
+  const [notes, setNotes] = useState(draftCarried ?? "");
+  // Spent once it is on the screen. Leaving it would refill this box on a
+  // later visit with notes the student has already used, and lib/pending-notes
+  // wipes the key rather than trusting an age check alone to do it.
+  useEffect(() => {
+    if (draftCarried) clearPendingNotes();
+  }, [draftCarried]);
   const [youtubeUrl, setYoutubeUrl] = useState("");
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
   // two go to different extraction routes.
   const [docFiles, setDocFiles] = useState<File[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [extracting, setExtracting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorText] = useState<string | null>(null);
   /**
    * An edit to an already-saved pack didn't reach Postgres.
    *
@@ -287,6 +396,35 @@ function UploadForm() {
   // Only "free": Pro and Max have no finite pack quota, so the server can never
   // refuse a paid plan here — see PLAN_PACK_QUOTA in lib/plan.ts.
   const [quota, setQuota] = useState<"free" | null>(null);
+
+  /**
+   * Put a sentence on the screen, and settle in the same act which box it goes
+   * in — the red one for a failure, the amber one for a spent quota.
+   *
+   * The pair has to move together, and the reason is app/notes/page.tsx:228,
+   * which is where this writer was worked out: nineteen places on this screen
+   * write the sentence and two write the quota, so an offer raised by one
+   * sentence outlived it and attached itself to the next. That was survivable
+   * while both halves shared one red box — a stale `quota` only ever added
+   * buttons under some other failure. It stops being survivable now the two
+   * render as different boxes: a stale `quota` would paint "That photo is too
+   * large" amber and announce a refusal upgrading cannot lift as an offer.
+   *
+   * So there is one way to write into either box, it takes both halves, and
+   * the second defaults to "not a quota". A refusal that can be paid to go
+   * away has to say so at the call site.
+   *
+   * Named `setError` rather than something new, and the raw `useState` setter
+   * renamed to `setErrorText` instead. Nineteen call sites keep their words,
+   * and — the reason that matters — half a dozen source scanners in tests/
+   * find this screen's writes by looking for `setError(`. A rename would have
+   * left every one of them looking at a page with no writes in it and passing.
+   */
+  function setError(message: string | null, kind: "free" | null = null) {
+    setErrorText(message);
+    setQuota(kind);
+  }
+
   /**
    * This month's packs against the allowance, or null when there is nothing
    * honest to draw: signed out, unlimited, or a count that didn't come back.
@@ -309,6 +447,27 @@ function UploadForm() {
   const [studyGuide, setStudyGuide] = useState<StudyStep[]>([]);
   const [keyConcepts, setKeyConcepts] = useState<KeyConcept[]>([]);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
+  /**
+   * The moment this page has the best claim on, and until now spent.
+   *
+   * A pack that just finished building is the highest intent a new account
+   * reaches all session: the thing they came for is on screen, it worked, and
+   * the number under it is the free plan's ceiling. What the banner said about
+   * that was nothing, so the one honest upsell this product has — the same
+   * notes, more cards — was never made at the only moment it is obviously true.
+   *
+   * The same boolean drives the sentence and the event, so `upgrade_shown`
+   * counts screens that showed a price rather than mounts that might have.
+   * It cannot double up with the meter's own nudge below: `LastFreePack`
+   * renders under `!hasContent`, and this renders under a saved pack, which is
+   * content — the two are the compose view and the results view of one page
+   * and are never on screen together.
+   */
+  const offersUpgrade = saved && packId !== null && !streaming && plan === "free";
+  useFunnelOnce("upgrade_shown", offersUpgrade, {
+    userId: userId ?? undefined,
+    email: userEmail ?? undefined,
+  });
   const [editingStep, setEditingStep] = useState<number | null>(null);
   const [editingConcept, setEditingConcept] = useState<number | null>(null);
   const [editingCard, setEditingCard] = useState<number | null>(null);
@@ -500,9 +659,8 @@ function UploadForm() {
   const handleGenerate = useSingleFlight(runGenerate);
 
   async function runGenerate() {
-    if (!notes.trim()) { setError(t("upload.errNoContent")); setQuota(null); return; }
+    if (!notes.trim()) { setError(t("upload.errNoContent")); return; }
     setError(null);
-    setQuota(null);
 
     // Resolve the user from the session (reads local storage — the same
     // reliable source the API calls use). getUser() makes a network round-trip
@@ -550,8 +708,7 @@ function UploadForm() {
           // The same number the sentence quotes, from the same place the server
           // counts against — a literal here would be a third copy, and the one
           // nothing checks.
-          setError(t("upload.errQuotaFree", { quota: allowance.quota }));
-          setQuota("free");
+          setError(t("upload.errQuotaFree", { quota: allowance.quota }), "free");
           return;
         }
       }
@@ -610,7 +767,7 @@ function UploadForm() {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ notes, stream: true, language: locale }),
+        body: JSON.stringify({ notes, stream: true, language: locale, ...(carry ? { carry } : {}) }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       if (!res.ok) {
         // Streaming route, so the success path owns res.body and only the
@@ -621,8 +778,7 @@ function UploadForm() {
         // also arrives as a translated message here, but upgrading wouldn't
         // lift it, so offering the upsell would be a lie.
         if (!r.ok && r.code === "quota_packs_free") {
-          setError(message);
-          setQuota("free");
+          setError(message, "free");
           setStreaming(false);
           return;
         }
@@ -921,9 +1077,8 @@ function UploadForm() {
                 the answer to "why am I looking at this", which is the question
                 they have before they have any other. */}
             {carryLost && (
-              <div className="mb-6 rounded-2xl px-4 py-3"
-                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
-                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{t("upload.carryLost")}</p>
+              <div className="mb-6 rounded-2xl px-4 py-3" style={CARRY_NOTICE}>
+                <p role="status" className="text-sm" style={CARRY_TEXT}>{t("upload.carryLost")}</p>
                 {/* The same offer as the last screen of signup, and the same
                     component so it stays the same offer. They came here for a
                     pack and there isn't one; "make another" is a wait and a
@@ -933,6 +1088,22 @@ function UploadForm() {
                 <div className="mt-3">
                   <DemoPackOffer userId={userId} />
                 </div>
+              </div>
+            )}
+
+            {/* The other carry-over story, and deliberately not the same one.
+                Nothing failed here: the pack is in this browser, the age rule
+                in lib/pending-pack.ts says it may not be attached to an
+                account that already existed when it was made, and the honest
+                thing to offer is the text of it rather than a sentence about
+                a browser that dropped it. No ready-made pack either — they
+                came holding cards, and the box is right below. */}
+            {carryNotYours && (
+              <div className="mb-6 rounded-2xl px-4 py-3" style={CARRY_NOTICE}>
+                <p className="text-sm font-semibold" style={CARRY_TEXT}>{t("upload.carryNotYoursHeading")}</p>
+                <p role="status" className="mt-1 text-sm" style={CARRY_TEXT}>{t("upload.carryNotYours")}</p>
+                <button onClick={() => void copyStashedCards()} style={{ background: S.primary, color: S.primaryDark }}
+                  className="btn-glow mt-3 rounded-full px-5 py-2 text-sm font-semibold">{carryCopyLabel}</button>
               </div>
             )}
 
@@ -1123,11 +1294,32 @@ function UploadForm() {
               </div>
             )}
 
-            {error && (
+            {/* Two boxes off one sentence, and which one it lands in is the
+                whole point. A spent quota is the same amber `status` the
+                truncated transcript above uses, for the same reason stated
+                there: nothing failed and there is nothing to retry. It used to
+                be red, with `role="alert"` on the sentence and the checkout
+                buttons nested underneath — so the one moment in the app where
+                somebody is being asked to pay arrived styled as a crash, and a
+                screen reader announced the offer as a failure.
+
+                `setError` above is what keeps the two apart: `quota` is only ever
+                set by the same call that wrote the words, so the amber box
+                cannot outlive the sentence that earned it. */}
+            {error && quota && (
+              <div className="mt-4 rounded-2xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
+                {/* Unchanged, and still the only place `upgrade_shown` is
+                    fired from on this screen — the event counts how often the
+                    wall is reached, so moving the box must not move it. */}
+                <UpgradePrompt kind={quota} userId={userId} email={userEmail} />
+              </div>
+            )}
+            {error && !quota && (
               <div className="mt-4 rounded-2xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
-                {quota && <UpgradePrompt kind={quota} userId={userId} email={userEmail} />}
               </div>
             )}
 
@@ -1205,6 +1397,24 @@ function UploadForm() {
                     {" · "}
                     <span style={{ color: S.primary }}>{t("upload.readyConcepts", { count: keyConcepts.length })}</span>
                   </p>
+
+                  {/* Under the counts, not over the buttons: the pack is still
+                      the thing they came for and "Start studying" stays the
+                      loudest control on the screen. The number is PLAN_CARDS's
+                      because the generator's own instruction is, word for word,
+                      "build exactly ${target} flashcards" with target =
+                      cardTarget(plan) — so this is what the same notes on Pro
+                      would have produced, not an estimate of it. */}
+                  {offersUpgrade && (
+                    <p className="text-sm mb-5 ml-9" style={{ color: S.muted }}>
+                      {t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
+                      <CheckoutLink plan="pro" userId={userId} email={userEmail}
+                        className="relative tap font-medium underline underline-offset-2"
+                        style={{ color: S.primary }}>
+                        {t("common.upgradePro")}
+                      </CheckoutLink>
+                    </p>
+                  )}
 
                   <div className="flex gap-3 flex-wrap ml-9">
                     <Link href={`/pack/${packId}`}

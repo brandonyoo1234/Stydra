@@ -19,14 +19,28 @@
  * cost Anthropic nothing, so charging a visitor's one demo for them only ever
  * burns a real person's demo. There's no exploit in it either — to move the
  * counter back you have to make requests that cost us nothing to begin with.
+ *
+ * A stream that opened and then delivered no card is the one case that is
+ * neither: it cost tokens, so it cannot be refunded, and it gave the visitor
+ * nothing, so charging their one lifetime demo for it means the retry they are
+ * invited to make is answered with "you have already used your free demo
+ * pack". That one is *released* rather than refunded — `releaseDemo` in
+ * lib/anon-quota.ts drops the row out of the lifetime count and leaves it in
+ * both spend ceilings. See the stream below.
+ *
+ * Delivered, not written. Those came apart once: the release was decided on
+ * what the relay had emitted, which is true of a card handed to a socket that
+ * had already gone — the exact webview suspension the release was written for,
+ * arriving one card too late to be caught.
  */
 import { anthropicFetch, AI_DEADLINE_MS, AI_MODEL } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
-import { claimDemo, clientIp, hashIp, refundDemo } from "@/lib/anon-quota";
+import { claimDemo, clientIp, hashIp, refundDemo, releaseDemo } from "@/lib/anon-quota";
 import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
 import { adminClient } from "@/lib/supabase-admin";
-import { TRY_MAX_CHARS, demoTooShort } from "@/lib/demo-limits";
+import { TRY_MAX_CHARS, demoExcerpt, demoTooShort } from "@/lib/demo-limits";
 import { relayTextDeltas } from "@/lib/sse-relay";
+import { isKeptItem } from "@/lib/pack-stream";
 
 const DEMO_SYSTEM = `You are an elite study coach. From the student's source material, produce a SHORT demo study pack: a title and exactly 6 flashcards.
 
@@ -35,7 +49,10 @@ Card quality bar:
 - Favour understanding over rote recall: "why", "how", "what happens if", "how does X differ from Y".
 - Answers are self-contained and correct — 1-2 sentences, no hedging, no "see above".
 - Spread the cards across the WHOLE material, not just the opening lines.
+- A long document arrives as an excerpt: its opening, a slice from the middle and its ending, joined by a line reading [...]. Where you see that line, material has been cut out. Build cards only from what is actually in front of you, never from what you think the gap contained, and never mention the cut.
 - If the material is thin or off-topic, still build the best honest pack you can. Never invent facts it doesn't support.
+
+Language: unless a language requirement follows below, write the title, questions and answers in the language the source material is written in. Notes in Spanish get a Spanish pack; do not switch to English on your own.
 
 Emit the pack as newline-delimited JSON (JSONL): exactly ONE complete single-line JSON object per line and NOTHING else — no array brackets, no markdown fences, no commentary, no blank lines.
 
@@ -44,6 +61,32 @@ Emit in EXACTLY this order:
 2. Then 6 of: {"t":"card","question":"A single specific retrieval question?","answer":"A tight correct answer."}
 
 Do not pretty-print. Start streaming immediately with the title line.`;
+
+/**
+ * The most bytes a demo request may declare before it is read at all.
+ *
+ * `TRY_MAX_CHARS` is the ceiling on what the model sees, and `demoExcerpt` in
+ * `POST` enforces it — but that runs after `request.json()`, by which
+ * point the whole body has been buffered and parsed, however large it was. A
+ * multi-megabyte paste, or a script posting one in a loop, costs this function
+ * memory and time before it costs the sender so much as a refused demo. The
+ * `content-length` header is the one thing readable before any of that, so it
+ * is checked first, and an oversized body is refused for the price of a
+ * header.
+ *
+ * The bound is generous on purpose. It is not the character cap in bytes; it
+ * is the point past which a body has stopped being notes. Up to it the excerpt
+ * keeps doing what it does today — a long paste is sampled down to what the
+ * demo reads — and nothing a student pastes out of a document comes near it.
+ * Past it, the 413 wears `payload_too_large`, which the client already knows
+ * how to say in every locale.
+ *
+ * A missing or unreadable header is not treated as oversized. Every browser
+ * sends one for a string body, the platform's own request-body limit still
+ * stands behind this, and refusing on absence would refuse nothing that
+ * matters and possibly someone who does.
+ */
+const MAX_BODY_BYTES = TRY_MAX_CHARS * 32;
 
 /**
  * The caps themselves live in lib/anon-quota.ts so they can be tested without a
@@ -143,6 +186,13 @@ export async function POST(request: Request) {
   // Validate before metering. A body we're going to reject costs no tokens, so
   // it must not cost a demo either — and doing it in this order means the
   // common rejections need no refund at all.
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return Response.json(
+      { error: "That is far more than the demo reads. Paste a shorter section.", code: "payload_too_large" },
+      { status: 413 },
+    );
+  }
   let notes: string;
   let language: unknown;
   try {
@@ -160,7 +210,12 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    notes = raw.slice(0, TRY_MAX_CHARS);
+    // Not `raw.slice(0, TRY_MAX_CHARS)`: a head-only cut made the prompt's
+    // "spread the cards across the WHOLE material" a lie about the input, and
+    // the visitor read the result as the product ignoring their material. See
+    // demoExcerpt in lib/demo-limits.ts, and the [...] line in DEMO_SYSTEM
+    // above, which is what stops the model narrating across the gap.
+    notes = demoExcerpt(raw);
     language = body?.language;
   } catch {
     return Response.json(
@@ -247,14 +302,76 @@ export async function POST(request: Request) {
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
-        // No `keeps`, deliberately, and no refund after it: the line above says
-        // a demo that starts and then dies stays counted. The quota here is an
-        // abuse ceiling on an unauthenticated route paid for out of the API
-        // budget, and "refund me when the output was empty" is the lever an
-        // abuser pulls. /api/generate is the opposite case — a signed-in
-        // student's monthly pack — and passes its rule in.
-        await relayTextDeltas(upstream, (text) => controller.enqueue(encoder.encode(text)));
-        controller.close();
+        /**
+         * Whether the response stream was cancelled while there was still pack
+         * to send — the visitor's end of the socket going away.
+         *
+         * `kept` below is the other half of the question and cannot answer this
+         * one: it is computed from the text handed to `emit`, so what it proves
+         * is that we *wrote* a usable card, not that anybody received it. The
+         * case the release exists for is named in lib/anon-quota.ts — "iOS
+         * suspended the backgrounded Instagram webview mid-flight" — and it is
+         * only caught by `kept` when the suspension beats the first card. One
+         * card in, and the demo was spent on a pack that went nowhere.
+         *
+         * `enqueue` throwing is the runtime saying the stream has been
+         * cancelled, which is the one thing here that is evidence rather than
+         * inference. Recorded and rethrown: the relay's catch ends the read
+         * loop, which is what should happen when there is nobody to send to.
+         *
+         * Deliberately NOT `request.signal.aborted`. That is also true of a
+         * visitor who received the whole pack and then closed the tab, so
+         * releasing on it would be a demo anyone can have as many times as they
+         * like — read the stream, hang up, repeat. This flag can only be set
+         * while text we had not sent yet was going nowhere.
+         */
+        let lost = false;
+        // The status line went out at 200 before a token arrived, so this is
+        // the only place left that knows whether the visitor got a pack. What
+        // counts as one is the screen's definition, not the socket's:
+        // `isKeptItem` is the same predicate /api/generate hands the relay,
+        // and it accepts exactly what the browser's `coerceCard` will keep —
+        // so `kept` is false on precisely the streams the page answers with
+        // "that didn't work, please try again".
+        const { kept } = await relayTextDeltas(
+          upstream,
+          (text) => {
+            try {
+              controller.enqueue(encoder.encode(text));
+            } catch (error) {
+              lost = true;
+              throw error;
+            }
+          },
+          isKeptItem,
+        );
+        // Released, not refunded, and the difference is the whole of the old
+        // objection here. "Refund me when the output was empty" *is* the lever
+        // an abuser pulls, because a refund deletes the row and the row is
+        // also both spend ceilings. This clears the lifetime identity off it
+        // and nothing else: the visitor may try again, while the hourly
+        // per-IP ceiling and the global daily ceiling still count the tokens
+        // this attempt spent. A script looping on empty output gets its demo
+        // back and still runs out of road at IP_PER_HOUR.
+        //
+        // Awaited before the close, not after it: this runtime can freeze the
+        // instance the moment the response ends, and a write that never lands
+        // leaves the visitor holding the refusal this exists to prevent. It
+        // costs the failure path one round trip and the success path nothing.
+        //
+        // Two ways to have not got a pack, and the same answer to both: the
+        // model never wrote one, or it wrote one into a connection that had
+        // already gone. Releasing on the second costs no more than releasing
+        // on the first — `releaseDemo` clears the lifetime identity and leaves
+        // the row, so the hourly per-IP ceiling and the global daily ceiling
+        // still count every token this attempt spent.
+        if (!kept || lost) await releaseDemo(claim.attemptId, identity.id);
+        try {
+          controller.close();
+        } catch {
+          // Already cancelled — that is what `lost` is. Nothing to close, and
+          // nobody left to tell about it.
+        }
       },
     });
 

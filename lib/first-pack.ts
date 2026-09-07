@@ -62,3 +62,56 @@ export function trackFirstPack(userId: string | null | undefined): void {
     /* private mode — the mark is an optimisation, not the contract */
   }
 }
+
+/**
+ * The other mark that has to be once per account, and the one that costs money
+ * when it isn't: whether Meta has already been told this account exists.
+ *
+ * `complete_registration` used to fire in exactly one place — the success path
+ * of the username save at the end of /onboarding — on the reasoning that it is
+ * the one line every new account passes through. It isn't. It is the one line
+ * every new account that *finishes* passes through, and the campaign optimises
+ * on the events it hears: a stranger who signed up, claimed their pack and
+ * closed the tab before naming themselves is a registration the ad account
+ * never learns it bought. So /claim reports the registration too, at the point
+ * the account demonstrably has something in it.
+ *
+ * Two reporters means a latch, because the same account walks through both,
+ * back to back, seconds apart — and a CompleteRegistration counted twice is an
+ * ad set taught that the cheap half of the audience converts at double the
+ * rate it does.
+ *
+ * The latch is two guards, not one. localStorage is the lifetime half, and it
+ * is the half that isn't there in the browser this funnel actually runs in: an
+ * in-app webview with storage partitioned or refused answers every read with
+ * null. So a module-level set holds the answer for as long as the document
+ * does, which is precisely the hop this exists to cover — /claim replaces to
+ * /onboarding client-side, without a reload.
+ *
+ * Like `trackFirstPack`, it fails towards sending. An account with no id is an
+ * account nothing can be remembered about, and a registration Meta never hears
+ * is worse than one it hears twice.
+ */
+export const REGISTERED_KEY = "stydra-registered";
+
+const registeredHere = new Set<string>();
+
+/**
+ * Mark this account as registered, and say whether this call is the one that
+ * did it — so the caller fires the event only when the answer is yes.
+ */
+export function markRegistered(userId: string | null | undefined): boolean {
+  if (!userId) return true;
+  if (registeredHere.has(userId)) return false;
+  registeredHere.add(userId);
+  const key = scopedKey(REGISTERED_KEY, userId);
+  if (!key) return true;
+  try {
+    if (localStorage.getItem(key)) return false;
+    localStorage.setItem(key, "1");
+  } catch {
+    // Private mode, or a webview with no store. The set above still holds for
+    // this document, which is the hop between the two reporters.
+  }
+  return true;
+}

@@ -16,6 +16,7 @@ import {
   claimDemo,
   claimAnonPack,
   refundDemo,
+  releaseDemo,
   clientIp,
   hashIp,
   ANON_PACKS_PER_IP,
@@ -58,6 +59,8 @@ type Opts = {
   /** The error a row carrying anon_id comes back with, as a stale schema does. */
   anonInsertError?: PostgrestError;
   deleteError?: PostgrestError;
+  /** What the `anon_id = null` write answers with. See `releaseDemo`. */
+  updateError?: PostgrestError;
 };
 
 function fakeDb(o: Opts = {}) {
@@ -67,6 +70,10 @@ function fakeDb(o: Opts = {}) {
     deletedIds: [] as unknown[],
     ipCountWindowed: undefined as boolean | undefined,
     globalCountWindowed: undefined as boolean | undefined,
+    // Every row-level write and what it was scoped to. A release is an update
+    // and a refund is a delete, and the whole point of the first is that it is
+    // not the second.
+    updates: [] as { row: unknown; filters: [string, unknown][] }[],
     // Every count query, in order, as (column it was scoped to, was it
     // windowed). This is what makes "the no-cookie path is the old path" a
     // thing a test can assert rather than a thing a reader has to believe.
@@ -133,6 +140,20 @@ function fakeDb(o: Opts = {}) {
                   : (o.insert ?? { data: [{ id: 42 }], error: null }),
               ),
           };
+        },
+        update(row: unknown) {
+          const filters: [string, unknown][] = [];
+          seen.updates.push({ row, filters });
+          const chain = {
+            eq(col: string, val: unknown) {
+              filters.push([col, val]);
+              return chain;
+            },
+            // Awaited directly — `releaseDemo` asks for nothing back.
+            then: (res: (v: { error: PostgrestError | null }) => unknown) =>
+              Promise.resolve({ error: o.updateError ?? null }).then(res),
+          };
+          return chain;
         },
         delete: () => ({
           eq(_col: string, val: unknown) {
@@ -385,6 +406,85 @@ test("a refund that fails is swallowed — the visitor still gets their error", 
   await quiet(() => refundDemo(7, client));
 });
 
+// ── releases ──────────────────────────────────────────────────────────────
+/**
+ * The case a refund cannot have: the 200 went out, the stream opened, and it
+ * carried no usable card. Tokens were spent, so the row may not be deleted —
+ * the file header's promise is that moving the counter back costs the caller
+ * nothing, and an abuser who could delete a row by making the model emit
+ * nothing would have an unmetered public endpoint. But the visitor saw no
+ * pack, and charging their one lifetime demo for it means the retry the page
+ * invites them to make is answered with "you have already used your free demo
+ * pack" — the most expensive sentence in the paid funnel.
+ *
+ * So a release gives back one of the three counters the row is. What each of
+ * these holds is which one.
+ */
+test("a release clears the lifetime identity off exactly one attempt", async () => {
+  const { client, seen } = fakeDb();
+  await releaseDemo(7, "anon-1", client);
+
+  assert.equal(seen.updates.length, 1);
+  assert.deepEqual(seen.updates[0].row, { anon_id: null });
+  assert.deepEqual(
+    seen.updates[0].filters,
+    [["id", 7]],
+    "an update with no id filter releases every demo this table has ever counted",
+  );
+});
+
+test("a release is not a refund: the row, and the spend it stands for, stays", async () => {
+  // The whole of the difference. `ip_hash` and `created_at` are untouched, so
+  // the hourly velocity ceiling and the global daily ceiling both still count
+  // this attempt — a script looping on empty output gets its demo back and
+  // still runs out of road at IP_PER_HOUR.
+  const { client, seen } = fakeDb();
+  await releaseDemo(7, "anon-1", client);
+  assert.deepEqual(seen.deletedIds, [], "the release deleted the row it was meant to keep");
+});
+
+test("there is nothing to release without a cap cookie", async () => {
+  // Without one the lifetime cap is counted on ip_hash (see claimDemo), and
+  // there is no way to release that which does not also release the velocity
+  // ceiling. The fix for a visitor on that path is db/anon-try-cookie.sql.
+  for (const id of [null, undefined, ""]) {
+    const { client, seen } = fakeDb();
+    await releaseDemo(7, id, client);
+    assert.deepEqual(seen.updates, [], `a ${JSON.stringify(id)} anon id wrote anyway`);
+  }
+});
+
+test("there is nothing to release without an id", async () => {
+  const { client, seen } = fakeDb();
+  await releaseDemo(null, "anon-1", client);
+  assert.deepEqual(seen.updates, [], "a null id must not become an update with no filter");
+});
+
+test("a release without credentials is a no-op", async () => {
+  await releaseDemo(7, "anon-1", null);
+});
+
+test("a release that fails is swallowed — the response has already gone out", async () => {
+  const { client } = fakeDb({ updateError: ERR });
+  await quiet(() => releaseDemo(7, "anon-1", client));
+});
+
+test("a database with no anon_id column yet is not an error worth shouting about", async () => {
+  // The claim falls back to the IP-only path when the column is missing, and
+  // says so loudly once. There was never an anon_id on this row to clear, so
+  // the write was never going to land and a second log line about it is noise.
+  const missing = { message: "no column", details: "", hint: "", code: "42703" } as PostgrestError;
+  const said: unknown[] = [];
+  const real = console.error;
+  console.error = (...a: unknown[]) => said.push(a);
+  try {
+    await releaseDemo(7, "anon-1", fakeDb({ updateError: missing }).client);
+  } finally {
+    console.error = real;
+  }
+  assert.deepEqual(said, []);
+});
+
 // ── who the visitor is ────────────────────────────────────────────────────
 test("the first hop of x-forwarded-for is the client", async () => {
   // Vercel appends proxies to the right; taking the last would bucket the whole
@@ -568,6 +668,22 @@ test("a failed claim never reaches the charge — claim first, charge second", a
   const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimError: ERR });
   await quiet(() => claimAnonPack("user-1", "hash-abc", null, client));
   assert.deepEqual(seen.charges, []);
+});
+
+test("the fold does not charge for a pack that never arrived", async () => {
+  // The Instagram case, end to end: the demo is generated in the in-app
+  // webview and the account is made in Safari, so the cookie is gone and the
+  // IP fallback is what matches the row — for a visitor whose pack is not in
+  // this account and never will be. /claim sent them to /upload?carry=lost,
+  // /upload sends that back on the generation, and the route passes charge:
+  // false. The row is still claimed, so no other account folds it in and this
+  // one is not asked for it again; the usage row is what must not be written,
+  // because it would spend a second of the free plan's three on nothing.
+  const { client, seen } = fakeClaimDb({ unclaimed: [{ id: 7 }], claimed: [{ id: 7 }] });
+  await claimAnonPack("user-1", "hash-abc", null, client, false);
+  assert.equal(seen.updates.length, 1, "the row is still claimed");
+  assert.deepEqual(seen.updates[0].row, { claimed_by: "user-1" });
+  assert.deepEqual(seen.charges, [], "and nothing is charged for it");
 });
 
 test("folding without credentials is a no-op", async () => {

@@ -78,22 +78,94 @@ export function markUpgradeStarted(now: number = Date.now()): void {
 }
 
 /**
- * Was a checkout started in this tab? Consumes the mark, so the retry schedule
- * runs once per purchase attempt rather than on every tab switch afterwards.
+ * When was a checkout started in this tab? Null when none was, or when the one
+ * that was is older than the TTL. Reads; never writes.
+ *
+ * The moment rather than a yes/no, because it is also the mark's identity: a
+ * consumer that has already answered one mark can tell a second purchase
+ * attempt from the same one it has already seen by the timestamp alone, which
+ * is what `shouldStartSchedule` below is.
+ *
+ * Empty is not a mark set at the epoch, unreadable is not a mark at all, and a
+ * mark from the future is a clock that moved rather than a purchase. All three
+ * used to be spelled out inline; they are the whole of `writtenWithin`, and the
+ * upgrade nudge had reinvented two of them wrong.
  */
-export function takeUpgradeStarted(now: number = Date.now()): boolean {
+export function upgradeStartedAt(now: number = Date.now()): number | null {
   let raw: string | null = null;
   try {
     raw = sessionStorage.getItem(UPGRADE_KEY);
-    if (raw !== null) sessionStorage.removeItem(UPGRADE_KEY);
   } catch {
-    return false;
+    /* Private mode, or no storage at all. The stale-read path still covers it. */
+    return null;
   }
-  // Empty is not a mark set at the epoch, unreadable is not a mark at all, and
-  // a mark from the future is a clock that moved rather than a purchase. All
-  // three used to be spelled out here; they are the whole of `writtenWithin`,
-  // and the upgrade nudge had reinvented two of them wrong.
-  return writtenWithin(raw, MARK_TTL_MS, now);
+  if (!writtenWithin(raw, MARK_TTL_MS, now)) return null;
+  return Number(String(raw).trim());
+}
+
+/** Forget the checkout. Never throws. */
+export function clearUpgradeStarted(): void {
+  try {
+    sessionStorage.removeItem(UPGRADE_KEY);
+  } catch {
+    /* Private mode, or no storage at all. There was nothing to forget. */
+  }
+}
+
+/**
+ * Was a checkout started in this tab? Consumes the mark.
+ *
+ * Kept, and no longer used by lib/use-plan-refresh.ts, which is the whole
+ * point of it being kept: it is the shape the bug had. The mark is tab-global
+ * and this took it away from every other reader, and there are twelve readers
+ * — app/loading-wrapper.tsx mounts one in the root layout on every page, and
+ * the screen that took the money mounts a second beside it. The wrapper
+ * resolves its user from `getSession()`, a local read; /upgrade, /podcast,
+ * /dashboard and /upload resolve theirs from `getUser()`, a network
+ * round-trip. So the wrapper always got there first and always ate the mark,
+ * and the screen with the live buy button on it — the one a student who has
+ * just paid is looking at — fell through to `isStale(lastReadAt)`, which is
+ * false for the first ten seconds of its own life and then worth one read per
+ * tab switch. In Instagram's webview there is no other tab to switch to.
+ *
+ * `upgradeStartedAt` + `clearUpgradeStarted` are the same two operations,
+ * separated, so a reader can look without taking.
+ */
+export function takeUpgradeStarted(now: number = Date.now()): boolean {
+  const at = upgradeStartedAt(now);
+  clearUpgradeStarted();
+  return at !== null;
+}
+
+/**
+ * One consumer's memory of the mark it has already answered.
+ *
+ * Not a boolean: a student who abandons one checkout and starts another gets a
+ * second mark with a later timestamp, and that is a second purchase attempt
+ * which deserves its own schedule. A boolean would answer "already handled"
+ * and leave them on a live buy button for the second time.
+ */
+export type MarkMemory = { handled: number | null };
+
+/**
+ * Should this consumer start a post-checkout schedule right now?
+ *
+ * True at most once per mark per memory, and true for every memory that asks —
+ * which is the difference between this and `takeUpgradeStarted`. Twelve
+ * consumers, each with its own `plan` in its own `useState`; nothing hands the
+ * winner's answer to the others, so every one of them has to be allowed to
+ * find out for itself.
+ *
+ * The mark is left where it is. It is cleared when a read reports the plan
+ * actually moved, or it ages out on `MARK_TTL_MS` — so a webhook slower than
+ * the ~29s of RETRY_DELAYS is picked up by the next mount or tab return
+ * instead of being lost with the mark that was consumed to look at it.
+ */
+export function shouldStartSchedule(memory: MarkMemory, now: number = Date.now()): boolean {
+  const at = upgradeStartedAt(now);
+  if (at === null || at === memory.handled) return false;
+  memory.handled = at;
+  return true;
 }
 
 /** Is a plan read from `lastReadAt` old enough to be worth repeating? */

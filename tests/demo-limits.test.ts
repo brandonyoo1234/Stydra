@@ -16,12 +16,21 @@
  * material — and they have no way to tell that from a bad model. It is the
  * failure lib/input-limits.ts argues against in its own docblock, running on
  * the page with the least benefit of the doubt to spend.
+ *
+ * Saying it was only half of that second fix. The route went on reading the
+ * first 6,000 characters and nothing else, while DEMO_SYSTEM told the model to
+ * "spread the cards across the WHOLE material" — so the prompt asked for
+ * something the input had made impossible, and a chapter came back as six cards
+ * about a title page whether or not a line under the textarea had warned about
+ * it. `demoExcerpt` is the other half: the opening, a slice from the middle and
+ * the ending, inside the same budget. The last group of tests here is that
+ * function, and the sentence that describes it to the visitor.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { demoNotesHint, TRY_MIN_CHARS, TRY_MAX_CHARS } from "../lib/demo-limits";
+import { demoExcerpt, demoNotesHint, TRY_ELISION, TRY_MIN_CHARS, TRY_MAX_CHARS } from "../lib/demo-limits";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
 import { withoutComments } from "./strip-comments";
@@ -74,8 +83,33 @@ test("the demo's two length rules are written once", () => {
   const route = withoutComments(src("app/api/try/route.ts"));
   const page = withoutComments(src("app/try/page.tsx"));
   assert.match(route, /demoTooShort\(raw\)/, "the route has its own minimum again");
-  assert.match(route, /raw\.slice\(0, TRY_MAX_CHARS\)/, "the route has its own ceiling again");
-  assert.match(page, /demoTooShort\(notes\)/, "the page has its own minimum again");
+  // PREMISE CHANGED, and only in how it finds the cut. The route no longer
+  // beheads a long paste: `raw.slice(0, TRY_MAX_CHARS)` handed the model the
+  // opening sixth of a document while the prompt asked for cards spread across
+  // all of it, so the cut is now `demoExcerpt` — head, middle and tail inside
+  // the same budget. What this test requires is untouched: the ceiling is
+  // applied once, to what was sent, out of the module that owns it, which the
+  // `\b6000\b` sweep below is the other half of.
+  assert.match(route, /demoExcerpt\(raw\)/, "the route has its own ceiling again");
+  // The identifier, not the name it happened to have. The page no longer
+  // checks `notes` directly: the primary button ships enabled in the
+  // server-rendered HTML (a button disabled at first paint dispatches no click
+  // at all, and hydration on a phone is long enough to paste into), so a press
+  // replayed after hydration can reach `runGenerate` while the state that
+  // mirrors the box is still empty. It reads the textarea as a fallback and
+  // checks that — `const typed = notes || notesRef.current?.value || ""`.
+  // What this test is about is unchanged: one rule, imported, applied once.
+  const checked = /demoTooShort\((\w+)\)/.exec(page);
+  assert.ok(checked, "the page has its own minimum again");
+  // And the text it checked is the text it sends. The fallback above is a
+  // second source for the same value, which is a new way for the page to
+  // measure one string and post another — a paste the route then answers 400
+  // for, on the screen the advert paid for.
+  assert.match(
+    page,
+    new RegExp(`body: JSON\\.stringify\\(\\{ notes: ${checked[1]},`),
+    "the page checks one text and sends another",
+  );
   for (const [name, code] of [["route", route], ["page", page]] as const) {
     assert.doesNotMatch(code, /\b80\b/, `${name} spells the minimum out rather than importing it`);
     assert.doesNotMatch(code, /\b6000\b/, `${name} spells the ceiling out rather than importing it`);
@@ -101,9 +135,18 @@ test("pressing anyway quotes the count too", () => {
   // also records what it is a verdict on — see tests/verdict-on-the-notes.test.ts
   // — so what has to hold here is that the number is still taken from the
   // trimmed box against the shared minimum.
+  // Tied to the value the press actually measures rather than to a name — see
+  // the identifier capture in "the demo's two length rules are written once",
+  // and the fallback read of the textarea that made the name move. A page that
+  // counted a different string from the one it refused would be quoting a
+  // number about text the visitor cannot see.
+  const checked = /demoTooShort\((\w+)\)/.exec(page);
+  assert.ok(checked, "the page stopped asking the shared minimum");
   assert.match(
     page,
-    /setError\(\{[\s\S]{0,400}?t\("growth\.try\.needMore", \{ count: demoCharsToGo\(notes\) \}\)/,
+    new RegExp(
+      `setError\\(\\{[\\s\\S]{0,400}?t\\("growth\\.try\\.needMore", \\{ count: demoCharsToGo\\(${checked[1]}\\) \\}\\)`,
+    ),
   );
   assert.doesNotMatch(page, /growth\.try\.tooShort/, "the page still answers a press without the number");
 });
@@ -143,4 +186,134 @@ test("the sample notes clear the minimum they are offered as an answer to", () =
   const m = page.match(/^const SAMPLE = `([\s\S]*?)`;$/m);
   assert.ok(m, "SAMPLE moved");
   assert.equal(demoNotesHint(m[1]), null, "the sample notes get a hint of their own");
+});
+
+// ── what the demo actually reads out of a long paste ────────────────────────
+
+/**
+ * A document with a countable structure: paragraphs that name their own index,
+ * each a couple of real sentences long. Position in the source is recoverable
+ * from any piece of it, which is the whole trick — "the middle was read" is not
+ * a claim you can make about `"x".repeat(20000)`.
+ */
+function document(paragraphs: number): string {
+  return Array.from(
+    { length: paragraphs },
+    (_, i) => `Paragraph ${String(i).padStart(4, "0")}. ${"Some filler words follow. ".repeat(4)}End of it.`,
+  ).join("\n\n");
+}
+
+/** Where in that document a piece of it starts, and where it stops. */
+const firstIndex = (piece: string) => Number(/Paragraph (\d{4})/.exec(piece)?.[1] ?? NaN);
+const lastIndex = (piece: string) => Number([...piece.matchAll(/Paragraph (\d{4})/g)].at(-1)?.[1] ?? NaN);
+
+test("a paste inside the ceiling reaches the model exactly as it was sent", () => {
+  const whole = document(3);
+  assert.ok(whole.length < TRY_MAX_CHARS, "the fixture outgrew the ceiling");
+  assert.equal(demoExcerpt(whole), whole);
+  assert.ok(!demoExcerpt(whole).includes(TRY_ELISION), "a paste that fits was marked as cut anyway");
+  // The boundary itself, on the same side as demoNotesHint's: exactly the
+  // pastes the page has already warned about are the ones that arrive trimmed.
+  assert.equal(demoExcerpt(long(TRY_MAX_CHARS)), long(TRY_MAX_CHARS));
+  assert.notEqual(demoExcerpt(long(TRY_MAX_CHARS + 1)), long(TRY_MAX_CHARS + 1));
+  assert.equal(demoNotesHint(long(TRY_MAX_CHARS)), null, "the hint and the cut disagree about where the ceiling is");
+});
+
+test("a long paste comes back inside the budget the sentence under the box quotes", () => {
+  // Including the two elision marks, which is why they are paid for out of the
+  // budget rather than added on top of it: the page says "up to 6,000
+  // characters" and the model is handed 6,014.
+  for (const size of [60, 200, 2000]) {
+    const doc = document(size);
+    assert.ok(doc.length > TRY_MAX_CHARS, `${size} paragraphs is not a long paste`);
+    const excerpt = demoExcerpt(doc);
+    assert.ok(
+      excerpt.length <= TRY_MAX_CHARS,
+      `${size} paragraphs came back as ${excerpt.length} characters, past the ${TRY_MAX_CHARS} the page promised`,
+    );
+  }
+});
+
+test("the end of a long document reaches the model", () => {
+  // The defect this replaced, in one line. `raw.slice(0, TRY_MAX_CHARS)` on a
+  // week's reading is six cards about a title page and a list of learning
+  // outcomes, and a stranger cannot tell that from the model being bad.
+  const excerpt = demoExcerpt(document(2000));
+  assert.ok(excerpt.includes("Paragraph 0000."), "the opening is gone");
+  assert.ok(excerpt.includes("Paragraph 1999."), "the model never sees how the document ends");
+});
+
+test("the middle piece comes from the middle", () => {
+  const pieces = demoExcerpt(document(2000)).split(TRY_ELISION);
+  assert.equal(pieces.length, 3, "the excerpt is not three pieces joined by two marks");
+  const [head, middle, tail] = pieces;
+
+  assert.ok(lastIndex(head) < firstIndex(middle), "the middle piece overlaps the opening");
+  assert.ok(lastIndex(middle) < firstIndex(tail), "the middle piece overlaps the ending");
+  // Centred between the two, give or take a paragraph's rounding — not "a bit
+  // further into the opening", which is what a second head-slice would be.
+  assert.ok(
+    Math.abs(firstIndex(middle) - 1000) < 25,
+    `the middle piece starts at paragraph ${firstIndex(middle)} of 2000`,
+  );
+});
+
+test("no piece begins or ends mid-sentence", () => {
+  // Every cut point is arithmetic first and then moved to the nearest real
+  // break. Without that the middle piece opens on the back half of a word,
+  // which is the one thing in a prompt that reads as a bug to a model too.
+  for (const piece of demoExcerpt(document(2000)).split(TRY_ELISION)) {
+    assert.match(piece, /^Paragraph \d{4}\. /, "a piece starts partway through a sentence");
+    assert.match(piece, /End of it\.$/, "a piece stops partway through a sentence");
+  }
+});
+
+test("the pieces are consecutive parts of what was pasted, and nothing is repeated", () => {
+  const doc = document(2000);
+  let after = -1;
+  for (const piece of demoExcerpt(doc).split(TRY_ELISION)) {
+    const at = doc.indexOf(piece);
+    assert.ok(at > after, "a piece is out of order, repeated, or is not in the source at all");
+    after = at + piece.length;
+  }
+});
+
+test("material with no break in it anywhere is still cut, and still cut to the budget", () => {
+  // CJK pastes have no spaces, and a pasted key or dump has nothing at all. The
+  // snap gives up and the arithmetic stands; what it must not do is loop, throw,
+  // or hand back the whole thing.
+  const blob = long(TRY_MAX_CHARS * 3);
+  const excerpt = demoExcerpt(blob);
+  assert.ok(excerpt.length <= TRY_MAX_CHARS, `a blob came back as ${excerpt.length} characters`);
+  assert.equal(excerpt.split(TRY_ELISION).length, 3);
+});
+
+test("the model is told that the gaps are gaps", () => {
+  // The important half. A model handed a document that jumps from the syllabus
+  // to the conclusion with no sign that anything was removed will reconcile the
+  // two ends itself and write a confident card about material that was never
+  // there — which is worse than the truncation it replaced, because it is not
+  // visible in the output.
+  const route = withoutComments(src("app/api/try/route.ts"));
+  const system = /const DEMO_SYSTEM = `([\s\S]*?)`;/.exec(route);
+  assert.ok(system, "DEMO_SYSTEM moved");
+  const prompt = system[1];
+  assert.ok(
+    prompt.includes(TRY_ELISION.trim()),
+    "the prompt never names the mark the route puts into the notes",
+  );
+  assert.match(prompt, /WHOLE material/, "the prompt stopped asking for cards spread across the material");
+});
+
+test("the sentence under the box says what the demo does with a long paste", async () => {
+  // en only, and deliberately. The other nine are held to the rule above — the
+  // number is printed, the placeholder is filled — because a wording assertion
+  // in ten grammars is a rule that breaks on the next honest translation. But
+  // en is the source of truth every one of them is translated from, and the
+  // claim it makes is the one the change had to make true: the middle is read,
+  // not skipped. "The demo reads the first {limit} characters" was true of the
+  // old behaviour and would be a lie about this one.
+  await loadDictionary("en");
+  const trim = translate("en", "growth.try.willTrim", { limit: TRY_MAX_CHARS });
+  assert.match(trim, /middle/i, "the sentence still describes a paste read from the top and abandoned");
 });

@@ -484,13 +484,18 @@ test("the screen that shows a subscription reads the row the same way the paywal
  * rows, one of them wearing the "You" badge, under medals and ranks that were
  * perfectly real.
  *
- * Eight callers take the error and four drop it. The four each had a comment
+ * Ten callers take the error and four drop it. The four each had a comment
  * saying why, which is a convention rather than a guard, so the callers are
  * counted out of the tree instead: the census below pins what this rule can
- * see, and the exemptions pin what it lets through. A thirteenth caller cannot
+ * see, and the exemptions pin what it lets through. A fifteenth caller cannot
  * join either set by being new.
  */
 const TAKES_THE_ERROR = [
+  // The dashboard's greeting still falls back to the email local-part on a
+  // failed read, which is cosmetic; the value with money on it is the plan
+  // the upgrade nudge reads off the same row, and that goes null — the one
+  // value the nudge stays hidden on — rather than "free".
+  "app/dashboard/page.tsx",
   "app/friends/page.tsx",
   "app/leaderboard/page.tsx",
   "app/podcast/page.tsx",
@@ -505,12 +510,12 @@ const TAKES_THE_ERROR = [
 const MAY_DROP_IT: Record<string, string> = {
   "app/language-provider.tsx":
     "falls back to the locale storage or the browser already chose — the same one an account that never set a language gets.",
-  "app/dashboard/page.tsx":
-    "the greeting falls back to the email local-part, which is what a student who never set a username already sees.",
   "app/onboarding/page.tsx":
     "a name it can't read is treated as not yet set, which leaves the student on the form they are already on.",
   "app/claim/page.tsx":
     "the same fall-through, to onboarding, which reads the profile again itself.",
+  "lib/purchase.ts":
+    "signupClick and purchaseAttribution attribute a settled purchase to the advert it came from; a row neither can read and a row that isn't there are both a click they don't know, and the row and the relay both go out with what the webhook did have either way.",
 };
 
 /**

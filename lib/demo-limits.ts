@@ -67,6 +67,127 @@ export function demoCharsToGo(notes: string): number {
 export const TRY_MAX_CHARS = 6000;
 
 /**
+ * The mark left where the middle of a long paste was dropped.
+ *
+ * Visible on purpose, and explained to the model as well as shown to it — see
+ * DEMO_SYSTEM in app/api/try/route.ts. A model handed a document that jumps
+ * from the syllabus to the conclusion with nothing in between will otherwise
+ * reconcile the two halves for itself, and write a confident card asserting
+ * something the material never said.
+ */
+export const TRY_ELISION = "\n\n[...]\n\n";
+
+/**
+ * The three pieces of a long paste the demo reads, and how far it will look for
+ * a real break rather than cutting where the arithmetic landed.
+ *
+ * Derived, never written down. Three more numbers beside `6000` is the defect
+ * this file exists to stop: the day the ceiling moves, a hand-written `3000`
+ * leaves the excerpt either short of the budget or over it, and nothing says
+ * so.
+ *
+ * Half the budget to the opening, a quarter to the middle, the rest to the
+ * end. The opening is where a document says what it is about and the end is
+ * where lecture notes keep the summary, so those are the two halves worth
+ * spending most on; the middle slice exists so that somebody who pastes a
+ * week's reading is not shown six cards built entirely out of a title page and
+ * a list of learning outcomes. The two elisions are paid for out of the budget,
+ * so what the model receives is never longer than the number the page quoted.
+ */
+const EXCERPT_BUDGET = TRY_MAX_CHARS - TRY_ELISION.length * 2;
+const HEAD_CHARS = Math.round(EXCERPT_BUDGET / 2);
+const MIDDLE_CHARS = Math.round(EXCERPT_BUDGET / 4);
+const TAIL_CHARS = EXCERPT_BUDGET - HEAD_CHARS - MIDDLE_CHARS;
+/** How far from a computed offset a paragraph or sentence break is worth taking. */
+const SNAP_CHARS = Math.round(TRY_MAX_CHARS / 20);
+
+const WHITESPACE = /\s/;
+
+/** Every offset just past a sentence ending inside `window`. */
+function sentenceEnds(window: string): number[] {
+  // Latin and CJK terminators, allowing one closing quote or bracket after the
+  // stop. The trailing whitespace is part of the match, so the offset returned
+  // is the first character of the next sentence.
+  const re = /[.!?…。！？]["')\]»”’]?\s/g;
+  const out: number[] = [];
+  for (let m = re.exec(window); m; m = re.exec(window)) out.push(m.index + m[0].length);
+  return out;
+}
+
+/**
+ * The last place at or shortly before `at` that a reader would call a break.
+ *
+ * A paragraph first, then a sentence, then any whitespace, then — for text with
+ * no breaks in it at all, which is most of what CJK pastes look like — the
+ * offset itself. Only ever moves backwards, so a caller's pieces can never grow
+ * into each other.
+ */
+function breakBefore(text: string, at: number): number {
+  const from = Math.max(0, at - SNAP_CHARS);
+  const window = text.slice(from, at);
+  const para = window.lastIndexOf("\n\n");
+  if (para >= 0) return from + para;
+  const last = sentenceEnds(window).at(-1);
+  if (last !== undefined) return from + last;
+  for (let i = window.length - 1; i >= 0; i--) {
+    if (WHITESPACE.test(window[i])) return from + i;
+  }
+  return at;
+}
+
+/** The same, forwards: the first place at or shortly after `at` that a reader would call a start. */
+function breakAfter(text: string, at: number): number {
+  const to = Math.min(text.length, at + SNAP_CHARS);
+  const window = text.slice(at, to);
+  const para = window.indexOf("\n\n");
+  if (para >= 0) return at + para + 2;
+  const [first] = sentenceEnds(window);
+  if (first !== undefined) return at + first;
+  for (let i = 0; i < window.length; i++) {
+    if (WHITESPACE.test(window[i])) return at + i + 1;
+  }
+  return at;
+}
+
+/**
+ * What the demo actually reads out of a paste.
+ *
+ * This used to be `raw.slice(0, TRY_MAX_CHARS)` — the first tenth of a long
+ * document and nothing else, while the prompt told the model to "spread the
+ * cards across the WHOLE material". Both halves of that were wrong at once:
+ * the model was asked to do something the input made impossible, and the
+ * visitor whose fifty-page reading came back as six cards about the title page
+ * has no way to tell that from the product being bad at its one job. It is the
+ * first thing the advert pays for them to see.
+ *
+ * So a long paste is sampled instead of beheaded: the opening, a slice from the
+ * middle and the ending, joined by a visible `TRY_ELISION`. The cut points are
+ * arithmetic, then moved to the nearest paragraph or sentence break within
+ * `SNAP_CHARS`, so the middle piece does not begin halfway through a word.
+ *
+ * The threshold is `demoNotesHint`'s: exactly the pastes the page has already
+ * warned about are the ones that arrive here trimmed, and a paste at or under
+ * the ceiling comes back byte for byte.
+ */
+export function demoExcerpt(notes: string): string {
+  if (notes.length <= TRY_MAX_CHARS) return notes;
+
+  const headAt = HEAD_CHARS;
+  const tailAt = notes.length - TAIL_CHARS;
+  // Centred in what is left between them, which is why the pieces cannot
+  // overlap: `notes.length` is past the ceiling, so the gap between the head
+  // and the tail is wider than the middle piece, and every snap above only ever
+  // shrinks a piece further.
+  const middleAt = Math.floor((headAt + tailAt - MIDDLE_CHARS) / 2);
+
+  const head = notes.slice(0, breakBefore(notes, headAt));
+  const middle = notes.slice(breakAfter(notes, middleAt), breakBefore(notes, middleAt + MIDDLE_CHARS));
+  const tail = notes.slice(breakAfter(notes, tailAt));
+
+  return [head.trimEnd(), middle.trim(), tail.trimStart()].join(TRY_ELISION);
+}
+
+/**
  * What to tell someone about what they have pasted, or null when there is
  * nothing to say.
  *
@@ -83,8 +204,8 @@ export type DemoNotesHint =
 export function demoNotesHint(notes: string): DemoNotesHint {
   if (notes.trim().length === 0) return null;
   if (demoTooShort(notes)) return { kind: "short", needed: demoCharsToGo(notes) };
-  // Against the raw string: `slice` in the route runs on what was sent, so this
-  // is the same threshold the truncation actually applies.
+  // Against the raw string: `demoExcerpt` in the route runs on what was sent,
+  // so this is the same threshold the trimming actually applies.
   if (notes.length > TRY_MAX_CHARS) return { kind: "long", limit: TRY_MAX_CHARS };
   return null;
 }

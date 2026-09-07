@@ -323,3 +323,25 @@ test("every locale says it", () => {
     assert.ok(said.includes("Stydra"), `${locale} doesn't name what the subscription is for`);
   }
 });
+
+test("the two documents a buyer reads before paying say it too", () => {
+  // The Danger Zone warns the person who is already inside the app. The Terms
+  // and the privacy notice are what a buyer reads *before* entering a card,
+  // and both used to describe closing an account as the end of the matter:
+  // Terms §16 "You may stop using the Service and close your account at any
+  // time", privacy §10 "we will deactivate or delete your account". Neither
+  // mentioned the standing charge, and the header of lib/cancel-first.ts is
+  // the reason that is not a detail — closing the account destroys the only
+  // link this app has to the cancellation page.
+  for (const doc of ["app/terms/page.tsx", "app/privacy/page.tsx"]) {
+    const text = src(doc);
+    assert.match(
+      text,
+      /Closing your account does not cancel a paid subscription/,
+      `${doc} still lets closing the account read as the end of the billing`,
+    );
+    // And it has to point somewhere: a warning with no route out of it is
+    // worse than none, because it names a problem and then abandons it.
+    assert.match(text, /Manage billing/, `${doc} warns without naming the way to cancel`);
+  }
+});

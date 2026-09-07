@@ -39,7 +39,7 @@ import ko from "../lib/i18n/dictionaries/ko";
 
 const ROOT = join(import.meta.dirname, "..");
 const LOCALES = { en, si, es, fr, pt, de, hi, zh, ja, ko };
-const src = readFileSync(join(ROOT, "app/loading-wrapper.tsx"), "utf8");
+const src = readFileSync(join(ROOT, "app/ai-tutor-chrome.tsx"), "utf8");
 /** Same file with the prose taken out — the docblocks below name these symbols. */
 const code = withoutComments(src);
 
@@ -241,7 +241,14 @@ test("the surface that isn't on screen doesn't chase the conversation", () => {
 test("closing the sheet doesn't re-subscribe its Escape handler on every keystroke", () => {
   // The sheet lists onClose as a dependency, so an inline arrow tore the
   // listener down and re-added it on each render — including each character
-  // typed into the tutor, since the whole chrome renders on `input`.
-  assert.match(code, /const closeMobileSheet = useCallback\(\(\) => setMobileSheetOpen\(false\), \[\]\)/);
-  assert.match(code, /onCloseSheet=\{closeMobileSheet\}/);
+  // typed into the tutor, since the whole chrome renders on `input`. The
+  // sheet's open state stayed in app/loading-wrapper.tsx when the chrome was
+  // split out of it — the `open-ai-tutor` event app/signed-in-home.tsx sends
+  // opens it from outside the chrome — so the stable callback is made there
+  // and handed down, and the chrome has to pass it to the sheet as it is
+  // rather than wrap it in an arrow of its own.
+  const wrapper = withoutComments(readFileSync(join(ROOT, "app/loading-wrapper.tsx"), "utf8"));
+  assert.match(wrapper, /const closeMobileSheet = useCallback\(\(\) => setMobileSheetOpen\(false\), \[\]\)/);
+  assert.match(wrapper, /onCloseSheet=\{closeMobileSheet\}/);
+  assert.match(code, /<MobileAISheet [^>]*onClose=\{onCloseSheet\}/);
 });

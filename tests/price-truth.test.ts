@@ -31,6 +31,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PLANS, PRICE_USD, PLAN_CONTRACT, statePrice, type Plan } from "../lib/plan";
+import { DISCOUNT_CODE, DISCOUNT_PERCENT } from "../lib/checkout";
 import { LOCALES, type Locale } from "../lib/i18n/config";
 import { formatNumber } from "../lib/i18n/format";
 import { src } from "./source-scan";
@@ -309,4 +310,146 @@ test("the rule accepts every right price and refuses every wrong one", () => {
       assert.ok(wrong.length > 0, `${c.shape} slipped through: ${c.locale} ${c.key} ${c.text}`);
     }
   }
+});
+
+// ── the launch discount: the first payment is computed, never typed ─────────
+
+/**
+ * The one price on this journey that is not in PRICE_USD.
+ *
+ * lib/checkout.ts puts LAUNCH30 on every checkout URL, so the form has always
+ * opened at 30% less than the card that sold it. app/upgrade/page.tsx now says
+ * that out loud with the amount rather than the percentage — "First month
+ * $5.59" instead of arithmetic handed to a reader on the screen where they are
+ * deciding, in a currency most of them do not think in.
+ *
+ * That number is the one kind of price the rule above cannot check, because it
+ * is deliberately *not* PRICE_USD. So it gets its own rule, and the rule is
+ * that it is never written down: the page derives it from PRICE_USD and
+ * DISCOUNT_PERCENT and hands it to `upgrade.firstMonth` through a hole. A
+ * literal "5.59" typed into a dictionary is correct today and wrong in ten
+ * languages on the morning a price moves — which is the same failure this file
+ * was written for, one step further down the funnel.
+ *
+ * Both halves are checked. The dictionary half: `firstMonth` carries the hole
+ * and states no amount of its own, in every locale. The page half: no price is
+ * typed into app/upgrade/page.tsx either, and it reads both tables. And the
+ * substitution the page performs is specified here rather than imported —
+ * the page is a client component that cannot be loaded in this runner — so
+ * what is actually pinned is the thing that can rot underneath it: that every
+ * locale's price label is still a numeral this can find, in that locale's own
+ * notation, and that swapping the numeral yields the discounted amount and
+ * nothing else.
+ */
+
+/**
+ * The page's own rule, restated: keep the label the translator wrote, change
+ * only the digits inside it. See the docblock on `firstPayment` in
+ * app/upgrade/page.tsx — if these two ever disagree, that one is the product
+ * and this one is the test that should have caught it.
+ */
+function firstPaymentSpec(usd: number, label: string, percent: number): string | null {
+  if (percent <= 0 || usd <= 0) return null;
+  const written = label.match(/\d+(?:[.,]\d+)?/);
+  if (!written) return null;
+  const mark = written[0].includes(",") ? "," : ".";
+  const discounted = Math.round(usd * (100 - percent)) / 100;
+  return label.replace(written[0], discounted.toFixed(2).replace(".", mark));
+}
+
+/** The dictionary key each paid plan's card takes its price label from. */
+const PRICE_KEY: Record<string, string> = { pro: "landing.pricing.pricePro", max: "landing.pricing.priceMax" };
+
+const labelOf = (locale: Locale, key: string): string => {
+  const found = leaves(DICTS[locale]).find(([k]) => k === key);
+  assert.ok(found, `${locale} has no ${key}`);
+  return found[1];
+};
+
+test("the discount is a real reduction, stated as a whole percent", () => {
+  assert.ok(Number.isInteger(DISCOUNT_PERCENT), `DISCOUNT_PERCENT is ${DISCOUNT_PERCENT}`);
+  assert.ok(DISCOUNT_PERCENT >= 0 && DISCOUNT_PERCENT < 100, `DISCOUNT_PERCENT is ${DISCOUNT_PERCENT}`);
+  // The sentence and the code switch off together: the percent is zero exactly
+  // when there is no code on the URL, which is what lets one guard in the page
+  // hide the whole line.
+  assert.equal(DISCOUNT_PERCENT > 0, Boolean(DISCOUNT_CODE), "a discount is charged for or announced but not both");
+});
+
+test("every locale's price label is one this app can put a discount through", () => {
+  // What the page needs from a translator, and the only thing it needs: one
+  // numeral, in this locale's notation, for the right plan. "sete dólares"
+  // would not fail any rule above — and would silently print the *undiscounted*
+  // label under a sentence promising a discount.
+  for (const locale of LOCALES) {
+    const mark = decimalMark(locale);
+    for (const plan of PLANS.filter((p) => PRICE_USD[p] > 0)) {
+      const label = labelOf(locale, PRICE_KEY[plan]);
+      const numerals = label.match(/\d+(?:[.,]\d+)?/g) ?? [];
+      assert.equal(numerals.length, 1, `${locale} ${PRICE_KEY[plan]} = "${label}" has ${numerals.length} numerals`);
+      assert.equal(
+        Number(numerals[0].replace(mark, ".")), PRICE_USD[plan],
+        `${locale} ${PRICE_KEY[plan]} = "${label}"`,
+      );
+      assert.deepEqual(priceProblems(locale, PRICE_KEY[plan], label), []);
+    }
+  }
+});
+
+test("the first payment printed on the card is the price minus the discount in lib/checkout.ts", () => {
+  for (const locale of LOCALES) {
+    const mark = decimalMark(locale);
+    for (const plan of PLANS.filter((p) => PRICE_USD[p] > 0)) {
+      const label = labelOf(locale, PRICE_KEY[plan]);
+      const first = firstPaymentSpec(PRICE_USD[plan], label, DISCOUNT_PERCENT);
+      if (DISCOUNT_PERCENT === 0) {
+        assert.equal(first, null, "a discount of nothing must print nothing");
+        continue;
+      }
+      assert.ok(first, `${locale} ${plan} prints no first payment`);
+
+      // The amount is the two tables multiplied, to the cent — which is where
+      // Lemon Squeezy rounds too, taking the percentage off the price in cents.
+      const written = first.match(/\d+(?:[.,]\d+)?/g) ?? [];
+      assert.equal(written.length, 1, `${locale} ${plan} first payment "${first}" has ${written.length} numerals`);
+      const amount = Number(written[0].replace(mark, "."));
+      assert.equal(amount, Math.round(PRICE_USD[plan] * (100 - DISCOUNT_PERCENT)) / 100,
+        `${locale} ${plan}: ${DISCOUNT_PERCENT}% off ${PRICE_USD[plan]}`);
+      assert.ok(amount < PRICE_USD[plan], `${locale} ${plan} first payment is not lower than the price`);
+
+      // And the notation is untouched: the symbol, which side it sits on, the
+      // spacing and the decimal mark are all still the translator's.
+      assert.equal(first.replace(written[0], "#"), label.replace(/\d+(?:[.,]\d+)?/, "#"),
+        `${locale} ${plan}: the discount rewrote more than the digits`);
+      assert.ok(written[0].includes(mark), `${locale} writes 1.5 as ${formatNumber(locale, 1.5)} but the first payment as ${written[0]}`);
+    }
+  }
+});
+
+test("the discounted price is nowhere typed down — not in the page, not in a dictionary", () => {
+  // The whole point. `firstMonth` states the percentage and a hole; the amount
+  // arrives at render time from the two tables.
+  for (const locale of LOCALES) {
+    const text = labelOf(locale, "upgrade.firstMonth");
+    assert.match(text, /\{first\}/, `${locale} upgrade.firstMonth lost the hole the amount arrives through`);
+    assert.match(text, /\{percent\}/, `${locale} upgrade.firstMonth stopped saying how big the discount is`);
+    assert.deepEqual(
+      [...text.matchAll(PRICE_TOKEN)].map((m) => m[1] ?? m[2]), [],
+      `${locale} upgrade.firstMonth types an amount instead of taking one`,
+    );
+  }
+
+  // And the page it is rendered from states no price of its own either — the
+  // same rule the landing table is already held to, one screen further in.
+  const page = withoutComments(src("app/upgrade/page.tsx"));
+  assert.deepEqual(
+    [...page.matchAll(/"[^"]*(?:US\$|\$)\s?\d[^"]*"/g)].map((m) => m[0]), [],
+    "a price is typed into the upgrade page",
+  );
+  for (const plan of PLANS.filter((p) => PRICE_USD[p] > 0)) {
+    const discounted = (Math.round(PRICE_USD[plan] * (100 - DISCOUNT_PERCENT)) / 100).toFixed(2);
+    assert.ok(!page.includes(discounted), `the upgrade page types ${discounted} instead of computing it`);
+  }
+  assert.match(page, /DISCOUNT_PERCENT/, "the upgrade page stopped reading the discount");
+  assert.match(page, /PRICE_USD/, "the upgrade page stopped reading the price");
+  assert.match(page, /upgrade\.firstMonth/, "the first-payment sentence left the card");
 });

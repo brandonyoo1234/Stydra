@@ -239,6 +239,10 @@ test("the refusal log cannot fail the refusal", () => {
 
 test("the generate route folds by cookie before IP", () => {
   const generate = withoutComments(src("app/api/generate/route.ts"));
-  assert.match(generate, /claimAnonPack\(user\.id, hashIp\(clientIp\(request\)\), existingAnonId\(request\)\)/);
+  // The call now carries two more arguments — the client slot, and whether the
+  // demo pack actually reached this account (see "the fold does not charge for
+  // a pack that never arrived" in tests/anon-quota.test.ts). So this stops at
+  // the cookie instead of at the closing bracket; what it asserts is unchanged.
+  assert.match(generate, /claimAnonPack\(user\.id, hashIp\(clientIp\(request\)\), existingAnonId\(request\)/);
   assert.doesNotMatch(generate, /anonIdentity\(/, "a signed-in generation never mints a demo cap");
 });

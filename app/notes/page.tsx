@@ -975,14 +975,30 @@ export default function LiveNotesPage() {
               </div>
             )}
 
-            {error && (
+            {/* Two boxes, and `say` above is what decides between them. A
+                spent quota is amber and `status`, like the truncation notice
+                on /upload: nothing failed, there is nothing to retry, and the
+                only thing left to do is the thing the buttons do. It was red
+                with `role="alert"` on the sentence, which dressed a checkout
+                offer as a crash and had a screen reader announce it as one.
+
+                Only when a quota is what refused. A sentence that ends in
+                "upgrade to Pro" and has nothing to press is the refusal
+                twice. See components/UpgradePrompt.tsx. */}
+            {error && quota && (
+              <div className="rounded-2xl px-4 py-3 mb-4"
+                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
+                {/* Still the only `upgrade_shown` on this screen — the event
+                    is how often the wall is reached, so re-dressing the box
+                    must not move it. */}
+                <UpgradePrompt kind={quota} userId={userIdRef.current} email={userEmailRef.current} />
+              </div>
+            )}
+            {error && !quota && (
               <div className="rounded-2xl px-4 py-3 mb-4"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
-                {/* Only when a quota is what refused. A sentence that ends in
-                    "upgrade to Pro" and has nothing to press is the refusal
-                    twice. See components/UpgradePrompt.tsx. */}
-                {quota && <UpgradePrompt kind={quota} userId={userIdRef.current} email={userEmailRef.current} />}
               </div>
             )}
 

@@ -192,13 +192,38 @@ export default function SolvePage() {
   const [hintTruncated, setHintTruncated] = useState(false);
   const [solutionTruncated, setSolutionTruncated] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorText] = useState<string | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // Set only when the solve quota is what failed, so the error banner can offer
   // the upgrade the message talks about. Free users used to be told "Upgrade to
   // Pro for 40 a month" on a screen with nothing to click.
   const [upsell, setUpsell] = useState<"free" | "plan" | null>(null);
+
+  /**
+   * Put a sentence on the screen, and settle in the same act which box it goes
+   * in: the red one for a failure, the amber one for a spent quota.
+   *
+   * The pattern and the argument are app/notes/page.tsx:228's. Two of the
+   * three writes here already remembered to clear `upsell` beside the words
+   * and one — `handleFile` — did not, which was harmless only for as long as
+   * the two halves shared a single red box. They no longer do: a quota is now
+   * a different box with a different colour and a different role, so an
+   * `upsell` outliving its sentence would announce "that photo is too large"
+   * as an offer, with checkout buttons under a refusal upgrading cannot lift.
+   *
+   * One writer, both halves, and the second defaults to "not a quota".
+   *
+   * It keeps the name `setError` and the raw `useState` setter becomes
+   * `setErrorText`, because the scanners in tests/ that police this screen —
+   * stuck-button, withdrawn-problem, photo-measured-before-upload — find its
+   * writes by looking for `setError(`. Renaming the writer would have left
+   * them scanning a page with no writes in it, and passing.
+   */
+  function setError(message: string | null, kind: "free" | "plan" | null = null) {
+    setErrorText(message);
+    setUpsell(kind);
+  }
   const [userId, setUserId] = useState<string | null>(null);
   // Kept beside the id and read only by the upgrade prompt below: it goes into
   // the Lemon Squeezy URL so the form is prefilled at the refusal. Resolved
@@ -357,7 +382,6 @@ export default function SolvePage() {
     const mine = startRun();
     setLoading(true);
     setError(null);
-    setUpsell(null);
     setHint(null);
     setSolution(null);
     setHintTruncated(false);
@@ -423,7 +447,6 @@ export default function SolvePage() {
           const uid = data.session?.user?.id ?? null;
           setUserId(uid);
           setUserEmail(data.session?.user?.email ?? null);
-          setUpsell(r.code === "quota_solve_free" ? "free" : "plan");
           // Only the paid-cap prompt sends anyone to billing, and only
           // somebody already subscribed has a portal to be sent to. `plan`
           // rides along so a duplicate row can't pick the wrong URL.
@@ -438,6 +461,22 @@ export default function SolvePage() {
             if (error) console.error("[solve] couldn't read the billing portal:", error);
             setPortalUrl(row?.customer_portal_url ?? null);
           }
+          // Asked again, because the billing read above is an await and the
+          // `mine()` that covers it sits inside the branch that made it — so
+          // on the free path nothing has re-asked since `getSession`, and on
+          // the paid one the student had a whole round trip in which to clear
+          // the photo. The words and the offer are one write now, and this is
+          // the last gate in front of it.
+          if (!mine()) return;
+          // Written here rather than thrown, which is the difference between
+          // the two boxes below. The throw lands in the catch, and the catch
+          // is the failure path: it logs "hint request failed" and paints the
+          // sentence red. Nothing failed — the account is out of solves this
+          // month, the answer is a price, and `setError` is what carries both the
+          // words and which box they belong in. The `finally` still clears
+          // `loading` on the way out.
+          setError(apiErrorMessage(r, t, "errors.failed"), r.code === "quota_solve_free" ? "free" : "plan");
+          return;
         }
         throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       }
@@ -493,7 +532,6 @@ export default function SolvePage() {
     setSolution(null);
     setShowSolution(false);
     setError(null);
-    setUpsell(null);
     setSubject(null);
     setProblem(null);
   }
@@ -622,11 +660,25 @@ export default function SolvePage() {
           </div>
         )}
 
-        {error && (
+        {/* A spent quota is amber and `status`; a failure is red and `alert`.
+            Both refusals used to share the red box, so the screen that asks a
+            student for $7.99 looked exactly like the screen that tells them
+            the photo wouldn't upload, and a screen reader announced the offer
+            as a failure. Both branches of `upsell` are quotas — free out of
+            its five, Pro out of its forty — so both are amber. */}
+        {error && upsell && (
+          <div className="mt-4 rounded-2xl px-4 py-3"
+            style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+            <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
+            {/* Unmoved: `upgrade_shown` fires from in here, once, and it is
+                the only count of how often this wall is reached. */}
+            <UpgradePrompt kind={upsell} userId={userId} email={userEmail} portalUrl={portalUrl} />
+          </div>
+        )}
+        {error && !upsell && (
           <div className="mt-4 rounded-2xl px-4 py-3"
             style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
-            {upsell && <UpgradePrompt kind={upsell} userId={userId} email={userEmail} portalUrl={portalUrl} />}
           </div>
         )}
 

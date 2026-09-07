@@ -93,6 +93,13 @@ for (const [rel, raw] of sources()) {
     if (literal && !TEXTISH.has(literal)) continue;
     // `type={showPassword ? "text" : "password"}` is a password box either way.
     if (expr && !/"(text|password|email)"/.test(expr)) continue;
+    // `readOnly` answers this guard's own question: nothing can be typed into
+    // it, so there is nothing Enter could submit. The premise widened when
+    // /upgrade grew the copy-the-payment-link fallback — a field that exists
+    // only to be selected and copied by hand when the clipboard refuses, which
+    // is the opposite of a field somebody fills in. Narrow on purpose: an
+    // editable field with a button beside it is still caught.
+    if (/\breadOnly\b/.test(t)) continue;
 
     const line = at(m.index);
     const id = name(t, rel, line);

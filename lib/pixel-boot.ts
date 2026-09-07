@@ -1,11 +1,18 @@
 import {
+  CONSENT_COOKIE,
   currentPath,
   newEventId,
+  readConsent,
   redactPath,
+  REGION_CONSENT_REQUIRED,
+  REGION_COOKIE,
   trackFunnel,
   type FunnelEvent,
   type FunnelPayload,
 } from "./funnel";
+import { isCrawler, PIXEL_CRAWLER_TOKENS } from "./crawler";
+
+export { readConsent, setConsent, type ConsentState } from "./funnel";
 
 /**
  * The Meta pixel: whether it loads at all, what it is allowed to see, and the
@@ -38,6 +45,14 @@ import {
  * than ours, from whatever page the student is on, carrying that page's URL.
  * A rule about which of *our* calls fire is worth nothing while a second,
  * larger set of calls is being made by somebody else's code.
+ *
+ * And one guard that is not about pages but about who is looking at them.
+ * Meta's link fetcher executes JavaScript — that is the measurement in the
+ * header of lib/crawler.ts — and `/api/events` refusing it does nothing for
+ * the half of an event that leaves through fbevents.js from the page. So the
+ * script below reads `navigator.userAgent` against `PIXEL_CRAWLER_TOKENS`
+ * before it inserts the library, and `track` asks `isCrawler` before it calls
+ * the pixel: a robot gets no library, no PageView, and nothing to replay.
  */
 
 /**
@@ -61,6 +76,13 @@ export function pixelConfigured(): boolean {
 
 /** Meta's loader. Fetched async by the snippet below; never render-blocking. */
 export const FBEVENTS_SRC = "https://connect.facebook.net/en_US/fbevents.js";
+
+/**
+ * Where the head script parks its loader so `bootPixel` can call it later.
+ * Named like `INSTALL_STASH` in lib/install-boot.ts, for the same reason: it
+ * is a global this app owns and wants to be able to find in a page's source.
+ */
+export const PIXEL_BOOT_GLOBAL = "__stydraPixelBoot";
 
 /**
  * The pages the pixel reports a PageView from.
@@ -114,16 +136,22 @@ export function pixelMaySee(path: string): boolean {
  * and cannot be loaded in a browser at all. The two lists also differ on their
  * merits:
  *
- *   - **view_content** is here and absent there. The pixel reports it
- *     reliably and it is the highest-volume event we have, so a server copy
- *     buys nothing; see the note in lib/capi.ts.
+ *   - **view_content** is now in both, under the same name. It used to be here
+ *     and absent there, on the argument that the pixel reports it reliably —
+ *     an argument the header of lib/capi.ts denies for the in-app webview this
+ *     campaign's traffic arrives in. It fires on the advert's landing page, so
+ *     it is the event most exposed to a browser report that never arrives.
  *   - **purchase** is there and absent here, which is the important one. A
  *     payment is known to have settled by the Lemon Squeezy webhook and by
  *     nothing in a browser. A pixel Purchase fired from a thank-you page would
  *     carry a different event id from the webhook's — two ids are two events —
  *     and would count revenue that a failed or refunded charge never produced.
- *   - **page_view** is in neither. The script below fires Meta's own PageView;
- *     our `page_view` row is a first-party denominator with no Meta name.
+ *   - **page_view** is in neither, and unlike view_content it has to stay that
+ *     way. The script below fires Meta's own PageView as a bare
+ *     `fbq('track','PageView')` — no `eventID`, because a pre-hydration
+ *     snippet has none to give — so a server copy would deduplicate against
+ *     nothing and count every landing twice. Our `page_view` row is a
+ *     first-party denominator with no Meta name.
  *
  * tests/pixel-boot.test.ts holds the two tables to the one property that
  * actually matters: every event both of them send, they send under the same
@@ -168,11 +196,46 @@ export function pixelEventName(event: string): string | null {
  * that a client-side navigation onto a funnel page has an `fbq` to call. A
  * quiet pixel makes no request; an absent one would make `track` a no-op for
  * the rest of the visit.
+ *
+ * A robot gets none of it. The user agent is read against
+ * `PIXEL_CRAWLER_TOKENS` before the snippet runs, and a match skips the whole
+ * block — no fbevents.js request, no stub, nothing queued — which is the
+ * browser half of the filter lib/crawler.ts describes. It is read off
+ * `window` rather than as a bare global because tests/pixel-boot.test.ts runs
+ * this in a context with no navigator at all, and an absent one has to mean
+ * a person, the same direction `isCrawler` fails in.
+ *
+ * And neither does anyone who has not agreed to it. The three fbq calls are
+ * wrapped in a function parked on `window` under `PIXEL_BOOT_GLOBAL` and the
+ * snippet calls it immediately only when the consent rule in lib/funnel.ts
+ * says "granted" — read here from `document.cookie` and
+ * `navigator.globalPrivacyControl`, in ES5, because this runs before any
+ * bundle and cannot import the rule it is transcribing. Everything else is
+ * still defined: a visitor who presses Accept later gets the same loader,
+ * called from `bootPixel()`, rather than a second copy of Meta's snippet
+ * written out somewhere in the bundle. The function is the only place the
+ * library is installed, so the two paths cannot drift.
+ *
+ * Denied and pending both mean no library and no `fbq` at all, which also
+ * means no `_fbp` — Meta's cookie is written by fbevents.js, and the way not
+ * to set it is not to load the file.
  */
 export function preHydrationPixelScript(): string {
   if (!pixelConfigured()) return "";
+  const boot = JSON.stringify(PIXEL_BOOT_GLOBAL);
   return [
     "try{",
+    // The same robots the server refuses, decided before fbevents.js is even
+    // requested. Lowercased once, then a substring search per token: the
+    // tokens are already lowercase, and `indexOf` is the ES5 spelling.
+    `var T=${JSON.stringify(PIXEL_CRAWLER_TOKENS)},u=(window.navigator&&window.navigator.userAgent||'').toLowerCase(),C=false;`,
+    "for(var j=0;j<T.length;j++){if(u.indexOf(T[j])!==-1){C=true;break;}}",
+    "if(!C){",
+    `var P=${JSON.stringify(pixelId())};`,
+    `window[${boot}]=function(){`,
+    // Idempotent, because two things call it: this script when consent is
+    // already granted, and `bootPixel()` when it is granted later.
+    "if(window.fbq)return;",
     // Meta's own base snippet, kept in the shape their docs publish it: a
     // queueing stub named fbq that collects calls until fbevents.js loads and
     // replays them. `async` is what keeps the network fetch off the critical
@@ -183,7 +246,6 @@ export function preHydrationPixelScript(): string {
     "t=b.createElement(e);t.async=!0;t.src=v;",
     "s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s);",
     `})(window,document,'script',${JSON.stringify(FBEVENTS_SRC)});`,
-    `var P=${JSON.stringify(pixelId())};`,
     // Off first. Everything this app knows about which pages Meta may see is
     // enforced at our call sites, and automatic events are calls we do not
     // make from pages we did not choose.
@@ -194,8 +256,48 @@ export function preHydrationPixelScript(): string {
     // an array search, and "/" itself must not be trimmed to "".
     "if(p.length>1&&p.charAt(p.length-1)==='/')p=p.slice(0,p.length-1);",
     "for(var i=0;i<A.length;i++){if(A[i]===p){fbq('track','PageView');break;}}",
+    "};",
+    // `consentFrom` in lib/funnel.ts, transcribed. A document that refuses to
+    // hand over its cookies reads as no stored answer, which outside the EEA
+    // is "granted" and inside it is "pending" — the same as a fresh visitor.
+    "var K='';try{K=document.cookie||'';}catch(e){}",
+    "var rd=function(n){var m=('; '+K).split('; '+n+'=');return m.length>1?(m.pop()||'').split(';')[0]:'';};",
+    `var S=rd(${JSON.stringify(CONSENT_COOKIE)}),R=rd(${JSON.stringify(REGION_COOKIE)});`,
+    // Only a literal true. The property is absent in most browsers and the
+    // spec has no other truthy spelling of it.
+    "var G=!!(window.navigator&&window.navigator.globalPrivacyControl===true);",
+    `var OK=S==='granted'||(S!=='denied'&&!G&&R!==${JSON.stringify(REGION_CONSENT_REQUIRED)});`,
+    `if(OK)window[${boot}]();`,
+    "}",
     "}catch(e){}",
   ].join("");
+}
+
+/**
+ * Load and initialise the pixel now, and fire the PageView the head script
+ * skipped. Safe to call twice; safe to call when there is nothing to do.
+ *
+ * This is the whole of what pressing Accept has to do to the pixel. It calls
+ * the function the head script parked on `window` rather than reimplementing
+ * Meta's snippet, so there is one loader in this app and it is the one that
+ * has been read. Nothing happens when the head script never ran — no pixel
+ * configured, or a crawler — because then the global is not there.
+ */
+export function bootPixel(): void {
+  if (typeof window === "undefined") return;
+  if (!pixelConfigured()) return;
+  // The state is re-read rather than trusted from the caller: this is the last
+  // gate before facebook.com hears anything at all.
+  if (readConsent() !== "granted") return;
+  if (isCrawler(typeof navigator === "undefined" ? null : navigator.userAgent)) return;
+  const boot = (window as unknown as Record<string, unknown>)[PIXEL_BOOT_GLOBAL];
+  if (typeof boot !== "function") return;
+  try {
+    (boot as () => void)();
+  } catch {
+    // A loader that throws is a pixel we do not have. The first-party log,
+    // which is now allowed to run again, is the copy that matters.
+  }
 }
 
 /** The queueing stub the script above installs, as much of it as we call. */
@@ -245,6 +347,11 @@ export async function sha256Hex(value: string): Promise<string | null> {
  * Normalisation is Meta's — trimmed and lowercased — and it has to match what
  * lib/capi.ts does byte for byte, because a hash of a differently-normalised
  * address is not a wrong match, it is silently no match at all.
+ *
+ * Consent is re-read here rather than inferred from `fbq` existing, because
+ * the two can disagree for the length of one page: somebody who accepted and
+ * then withdrew still has Meta's library installed until they navigate, and
+ * a hashed address is the last thing that should reach it in that window.
  */
 export async function setPixelIdentity(identity: {
   email?: string | null;
@@ -252,6 +359,7 @@ export async function setPixelIdentity(identity: {
 }): Promise<void> {
   const send = fbq();
   if (!send || !pixelConfigured()) return;
+  if (readConsent() !== "granted") return;
   const matching: Record<string, string> = {};
   const email = identity.email?.trim().toLowerCase();
   if (email && email.includes("@")) {
@@ -273,7 +381,9 @@ export async function setPixelIdentity(identity: {
 
 /**
  * Record one funnel event: first-party always, Meta when it is allowed to hear
- * about it. **This is the only function in this app that calls `fbq`.**
+ * about it. **This is the only place in this app that reports an event to
+ * `fbq`** — `setPixelIdentity` above is the only other caller of it at all,
+ * and it attaches match keys rather than sending anything.
  *
  * The first-party log is unconditional and goes first, because it is the copy
  * we own and the only one that survives an ad blocker, a webview with a
@@ -293,9 +403,21 @@ export function track(
   // guard here would only hide a bug in it.
   trackFunnel(event, { ...extra, eventId });
 
+  // Consent, before anything about Meta is decided. Usually redundant — a
+  // visitor who never granted it has no `fbq` for the line below to find —
+  // but not always: someone who accepted and then opted out in the same visit
+  // still has Meta's library loaded, and this is what stops it being used.
+  if (readConsent() !== "granted") return eventId;
+
   const send = fbq();
   const name = pixelEventName(event);
   if (!send || !name || !pixelConfigured()) return eventId;
+  // The robot check `/api/events` makes at the top, made here for the half the
+  // server never sees. A fetcher that ran the head script was already refused
+  // a library; this is for one that arrived by client-side navigation, or that
+  // has an `fbq` some other way. `navigator` is absent in a server render and
+  // in the test harness, and absent reads as a person.
+  if (isCrawler(typeof navigator === "undefined" ? null : navigator.userAgent)) return eventId;
   const path = currentPath();
   // No path means no window, which means no pixel; an id-bearing one means the
   // request Meta would build carries somebody's pack in its `dl`.

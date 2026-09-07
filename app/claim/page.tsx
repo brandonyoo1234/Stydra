@@ -44,6 +44,14 @@
  * "try again" walked them out of the flow that asks. All three go through
  * `land` now, and tests/public-exits.test.ts no longer has to excuse a
  * protected href on this page, because there isn't one.
+ *
+ * The empty-handed exit is three exits now, because "nothing to claim" was
+ * three different situations under one sentence. An account that already
+ * claimed here and pressed Back — /claim and /onboarding both replace, so Back
+ * from the new pack lands on /auth and /auth sends a signed-in reader on — was
+ * told the browser lost the pack it is one tap from. An account holding a pack
+ * the age rule says isn't theirs was told the same, while the cards sat in
+ * this very browser. Only the third is the loss that sentence was written for.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -52,14 +60,35 @@ import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
-import { readPendingPack, clearPendingPack } from "@/lib/pending-pack";
-import { readProfile } from "@/lib/profile";
+import {
+  readPendingPack,
+  clearPendingPack,
+  pendingPackRefusal,
+  readClaimedPack,
+  rememberClaimedPack,
+} from "@/lib/pending-pack";
+import { readProfile, saveProfile } from "@/lib/profile";
 import { landingFor, signInHref } from "@/lib/safe-path";
-import { trackFirstPack } from "@/lib/first-pack";
+import { markRegistered, trackFirstPack } from "@/lib/first-pack";
+import { track } from "@/lib/pixel-boot";
+import {
+  attributionFields,
+  attributionFromMetadata,
+  attributionPayload,
+  mergeAttribution,
+  readAttribution,
+} from "@/lib/attribution";
 
 export default function ClaimPage() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  // Read by the registration event below, out of a ref rather than out of the
+  // closure, for the reason the whole header of this file is about: the locale
+  // settles after mount, so a callback that closed over it would change
+  // identity mid-claim and re-run the effect that owns the insert. Kept up to
+  // date by the effect at the bottom of this component, which is where it sits
+  // so that the claim and the effect that drives it stay next to each other.
+  const localeNow = useRef(locale);
   // A flag, not a message. The string is looked up at render so it follows the
   // locale, and so this component's effect never depends on `t`.
   const [failed, setFailed] = useState(false);
@@ -82,6 +111,16 @@ export default function ClaimPage() {
   // Kept so the retry button knows whose account to save into without waiting
   // on another session read.
   const claimedBy = useRef<{ id: string; created: string } | null>(null);
+  // The session's user metadata, which is where the advert that produced this
+  // account was written at sign-up. Set by whichever session read turned up
+  // first, beside the claim it starts, and read by the claim's attribution
+  // write — so the retry button finds it too, without another session read.
+  const arrivedWith = useRef<unknown>(null);
+  // And the address, which is what Meta matches a registration by once the
+  // browser has changed underneath this funnel — the confirmation link opened
+  // on a phone, the OAuth tab. Kept beside the metadata rather than looked up
+  // again, so the retry button has it too.
+  const arrivedEmail = useRef<string | undefined>(undefined);
 
   /**
    * Send an account on to `next` — through onboarding first if it hasn't a
@@ -123,6 +162,12 @@ export default function ClaimPage() {
       }
       // Outside the try, so it happens either way.
       router.replace(landingFor(username, next));
+      // And handed back, because the claim above it has a second use for the
+      // same answer: an account with no username has not been through
+      // onboarding, which is the only other place a registration is reported.
+      // The alternative is a second profile read on the screen that says
+      // "saving", which is a round trip the student pays for a number.
+      return username;
     },
     [router],
   );
@@ -143,11 +188,37 @@ export default function ClaimPage() {
 
       const pending = readPendingPack(accountCreated);
       if (!pending) {
-        // Nothing to save, so nothing failed — but they made this account to
-        // keep a pack, and an empty upload form with no explanation is the same
-        // dead stop as a spinner that never resolves. `?carry=lost` is what
-        // /upload reads to say what happened, and to tell them the cards they
-        // copied off the demo will do.
+        // Nothing to save — which is three different things, and this screen
+        // used to say the same sentence to all three.
+        //
+        // First: this account already claimed here, and Back brought them
+        // round again. /claim and /onboarding both `router.replace`, so Back
+        // from the pack a signup just produced lands on /auth, which for a
+        // reader who is now signed in sends them here, and here with an empty
+        // stash used to mean "your pack didn't survive signup" — said to the
+        // one person whose pack demonstrably did, one tap from it, at the
+        // moment they went looking. The mark is checked first because it is
+        // the only branch that ends somewhere better than a form.
+        const claimed = readClaimedPack(userId);
+        if (claimed) {
+          await land(userId, `/pack/${claimed}`);
+          return;
+        }
+        // Second: there is a pack in this browser and it isn't this account's
+        // — see lib/pending-pack.ts, which refuses one made while an older
+        // account already existed, because this key has nobody's name on it
+        // and school computers are shared. Nothing was lost there; the cards
+        // are still a key away, and /upload offers them a copy of them rather
+        // than a sentence saying the browser dropped them.
+        if (pendingPackRefusal(accountCreated) === "not-yours") {
+          await land(userId, "/upload?carry=notyours");
+          return;
+        }
+        // Third, and only now: the carry-over genuinely didn't make it. They
+        // made this account to keep a pack, and an empty upload form with no
+        // explanation is the same dead stop as a spinner that never resolves.
+        // `?carry=lost` is what /upload reads to say what happened, and to
+        // tell them the cards they copied off the demo will do.
         await land(userId, "/upload?carry=lost");
         return;
       }
@@ -193,16 +264,92 @@ export default function ClaimPage() {
 
       clearPendingPack();
 
+      // What this account claimed, so the next arrival here knows. Written now
+      // rather than at the navigation because this is the line that knows the
+      // id, and because everything below it can fail without changing the fact
+      // that the pack is in the database.
+      rememberClaimedPack(userId, packId);
+
       // The insert came back, so this account now has something in it. Fired
       // here and not on the sign-up: `complete_registration` already counts
       // accounts, and the whole use of this event is the gap between the two.
       trackFirstPack(userId);
 
+      // The advert that produced this account, written to the profile row now
+      // and not only at the end of onboarding. Onboarding still writes it, in
+      // the same call as the username; this is the belt to those braces. An
+      // account that reaches this line is the campaign's whole point — a
+      // stranger who watched the demo, signed up and kept the pack — and the
+      // one screen left between them and a row that says so is a username
+      // form they may close. An account that bailed there was real, had a
+      // pack in it, and was invisible to the campaign forever, because
+      // `signup_*` lived only in the username save's success path.
+      //
+      // Through `saveProfile`, never a bare write: a second profiles row is
+      // what silently voids a subscription, and it updates before it inserts,
+      // so onboarding's write a moment later finds this row and updates it.
+      // Awaited, so the two writes are in order rather than in flight at once.
+      // Skipped outright for an untagged visit, which is most of them — there
+      // is nothing to record and no reason to spend a round trip on the screen
+      // that says "saving". A failure is logged and let go: the pack is saved,
+      // onboarding writes the same fields again, and nothing about attribution
+      // may stand between a student and their cards.
+      const carried = mergeAttribution(readAttribution(), attributionFromMetadata(arrivedWith.current));
+      const attribution = attributionFields(carried);
+      if (Object.keys(attribution).length > 0) {
+        try {
+          const { error: saveError } = await saveProfile(supabase, userId, attribution);
+          // The columns db/profile-attribution.sql adds, missing, is one of
+          // the ways this fails; onboarding names the file when it hits it.
+          if (saveError) console.error("[claim] attribution save failed:", saveError);
+        } catch (e) {
+          console.error("[claim] attribution save threw:", e);
+        }
+      }
+
       // New accounts still need a username before the social features work, so
       // route them through onboarding — but hand it the destination so they end
       // up in their own pack rather than the generic demo. The pack is saved by
       // this point, so nothing below may leave them here.
-      await land(userId, `/pack/${packId}`);
+      const username = await land(userId, `/pack/${packId}`);
+
+      /**
+       * And the registration, which until now waited for a username.
+       *
+       * `complete_registration` is one of the five events Meta hears, and it
+       * fired in exactly one place: the success path of the username save at
+       * the end of /onboarding. That is the line every account that *finishes*
+       * passes through, not the line every account passes through. A stranger
+       * who watched the demo, signed up, kept their pack and shut the tab on
+       * the name form is the campaign's own best case — an account with the
+       * product in it — and the ad account never heard it existed. On a budget
+       * that optimises for the events it hears, an unreported conversion is
+       * not a missing row; it is money spent teaching Meta to find fewer
+       * people like the ones who converted.
+       *
+       * Gated on the username rather than fired outright, because the other
+       * reporter is still there and this must not count one account twice: an
+       * account with a name has been through onboarding, which already said
+       * so. `markRegistered` is the belt to that — a lifetime per-account
+       * latch both reporters share, so the pair can never double-count even
+       * across the client-side hop from here to onboarding.
+       *
+       * After the navigation on purpose. `land` has just read the profile and
+       * the answer is in hand; asking again before it would cost the student a
+       * second round trip on the screen that says "saving", and `router.replace`
+       * is a client-side transition, so this function outlives the component
+       * either way.
+       */
+      if (!username && markRegistered(userId)) {
+        track("complete_registration", {
+          locale: localeNow.current,
+          userId,
+          email: arrivedEmail.current,
+          // The click id above all: a CompleteRegistration Meta cannot match
+          // to an advert teaches an ad set nothing at all.
+          ...attributionPayload(carried),
+        });
+      }
     },
     [land],
   );
@@ -211,7 +358,11 @@ export default function ClaimPage() {
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (data.session?.user) void claim(data.session.user.id, data.session.user.created_at);
+        if (data.session?.user) {
+          arrivedWith.current = data.session.user.user_metadata;
+          arrivedEmail.current = data.session.user.email ?? undefined;
+          void claim(data.session.user.id, data.session.user.created_at);
+        }
       })
       .catch((e) => {
         // The timeout below is the backstop: no session read, no claim, and
@@ -220,7 +371,11 @@ export default function ClaimPage() {
       });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) void claim(session.user.id, session.user.created_at);
+      if (session?.user) {
+        arrivedWith.current = session.user.user_metadata;
+        arrivedEmail.current = session.user.email ?? undefined;
+        void claim(session.user.id, session.user.created_at);
+      }
     });
 
     // If no session materialises, the visitor needs to sign in first. Only
@@ -235,6 +390,10 @@ export default function ClaimPage() {
       sub.subscription.unsubscribe();
     };
   }, [router, claim]);
+
+  useEffect(() => {
+    localeNow.current = locale;
+  }, [locale]);
 
   return (
     <main id="main" tabIndex={-1}

@@ -69,7 +69,8 @@ test("every file input is somewhere a Tab key can land", () => {
       path, source, tag: m[0],
     })),
   );
-  // /upload, /solve (two: file and camera), /profile, /settings.
+  // /upload, /solve (two: file and camera), /profile, /settings, and /try's
+  // photo button — PREMISE UPDATED 2026-09-07: the demo reads a photograph now.
   //
   // The window on the tag body is generous on purpose. It was 900 characters,
   // and /upload's input — attributes, an onChange, and the comments explaining
@@ -77,7 +78,7 @@ test("every file input is somewhere a Tab key can land", () => {
   // dropped an input out of this scan altogether. The count below is what says
   // so, but it says it as "added or removed", which is not what happened. A
   // bound that trips on ordinary editing is a scan that quietly stops looking.
-  assert.equal(inputs.length, 5, "a file input was added or removed — check it the same way");
+  assert.equal(inputs.length, 6, "a file input was added or removed — check it the same way");
 
   for (const { path, source, tag } of inputs) {
     const id = tag.match(/id="([^"]+)"/)?.[1];
@@ -112,7 +113,7 @@ test("picking the same file twice still does something", () => {
   const inputs = FILES.flatMap(([path, source]) =>
     [...source.matchAll(/<input[^>]*type="file"[\s\S]{0,3000}?\/>/g)].map((m) => ({ path, tag: m[0] })),
   );
-  assert.equal(inputs.length, 5, "a file input was added or removed — check it the same way");
+  assert.equal(inputs.length, 6, "a file input was added or removed — check it the same way");
 
   for (const { path, tag } of inputs) {
     const id = tag.match(/id="([^"]+)"/)?.[1] ?? tag.match(/ref=\{(\w+)\}/)?.[1] ?? "?";

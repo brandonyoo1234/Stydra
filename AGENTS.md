@@ -10,7 +10,7 @@ Run all four before calling a change done:
 
 ```
 npx tsc --noEmit               # 0 errors
-npm run build                  # ✓ Compiled, 71/71 static pages
+npm run build                  # ✓ Compiled, 76/76 static pages
 npx eslint app components lib scripts tests
 npm test                       # ℹ fail 0
 ```

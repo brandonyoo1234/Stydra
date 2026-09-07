@@ -157,9 +157,15 @@ test("every route that calls a model counts the call", () => {
   // spend on our card, with nothing in the product looking wrong: it answers
   // 200, it is fast, and the student gets exactly what they asked for.
   const exempt = new Set([
-    // Metered per browser instead of per account — it is the one route with no
-    // account behind it. tests/route-auth.test.ts holds it to that.
+    // Metered per browser instead of per account — the two routes with no
+    // account behind them. tests/route-auth.test.ts holds them to that, and
+    // names the credential each one uses instead.
     "try",
+    // The demo's photo path (added 2026-09-07). `claimDemoRead` charges the
+    // day's global ceiling and the hour on the address, and deliberately not
+    // the lifetime pack — reading the photo must not spend the demo the photo
+    // is for.
+    "try/photo",
     // Nobody's request and nobody's quota: the nightly job, whose bound is one
     // subject line per user per day, enforced by the last_reminder_sent marker
     // it writes. A per-caller limiter here would be counting against Vercel.
@@ -302,18 +308,28 @@ function braceDepths(src: string): number[] {
 }
 
 /**
- * Is a refund guaranteed to have run by the time control reaches `at`?
+ * Is a handback guaranteed to have run by the time control reaches `at`?
  *
- * Not "is there a refund earlier in the file" — that is the question the older
+ * Not "is there a handback earlier in the file" — that is the question the older
  * test asks, and a route can answer yes to it with a single refund in its
  * `catch` while an `if` twenty lines up returns 400 having charged for nothing.
- * The question is whether some refund *dominates* this return: written earlier,
+ * The question is whether some handback *dominates* this return: written earlier,
  * and in a block that is still open at the return. If the depth never drops
- * below the refund's own between the two, its block never closed, so the only
+ * below the handback's own between the two, its block never closed, so the only
  * way to be standing here is to have gone through it.
+ *
+ * PREMISE WIDENED: this used to look for `refundRateLimit(` alone. There are two
+ * ways to stop charging a student for a failure now, and the one this test is
+ * about — the count comes off their plan's quota — is done by both. A refund
+ * deletes the api_usage row, which also gives back the per-minute burst cap and
+ * the monthly fair-use ceiling, and is therefore only honest where nothing was
+ * spent. `voidRateLimit` renames the row instead: off the student's quota,
+ * still on the ceilings, which is what a failure that burned 8000 tokens of
+ * Sonnet on caller-supplied source material actually costs. Reading only the
+ * first of those would report the second as charging for nothing.
  */
 function refundDominates(src: string, depths: number[], at: number): boolean {
-  for (const m of src.matchAll(/refundRateLimit\(/g)) {
+  for (const m of src.matchAll(/(?:refund|void)RateLimit\(/g)) {
     const from = m.index;
     if (from >= at) continue;
     let lowest = depths[from];
@@ -469,6 +485,12 @@ test("the dominance check knows a shared block from a sibling one", () => {
   assert.equal(ask("RETURN refundRateLimit();"), false, "the refund comes after");
   assert.equal(ask("try { x() } catch { refundRateLimit(); } RETURN"), false, "only the catch refunds");
   assert.equal(ask("f() { RETURN }"), false, "no refund at all");
+  // The second handback, asked the same questions — a scan that reads only the
+  // word "refund" answers false to the first of these and the rule goes quiet
+  // about every exit that voids.
+  assert.equal(ask("if (bad) { voidRateLimit(); RETURN }"), true, "a void is a handback too");
+  assert.equal(ask("if (a) { voidRateLimit(); } RETURN"), false, "the void's block closed first");
+  assert.equal(ask("if (bad) { voidTheThing(); RETURN }"), false, "not just any word starting with void");
 });
 
 test("every failure after the charge hands the attempt back, or says why not", () => {
@@ -589,4 +611,16 @@ test("a refund never runs before the charge it undoes", () => {
     .filter((r) => at(r.src, "refundRateLimit(") < at(r.src, "enforceRateLimit("))
     .map((r) => r.name);
   assert.deepEqual(wrong, [], "these refund on a path that was never charged");
+});
+
+test("a void never runs before the charge it undoes either", () => {
+  // The same rule for the other handback. `voidRateLimit` looks for the newest
+  // api_usage row on this route and renames it; run before `enforceRateLimit`
+  // it finds the *previous* request's row and takes that student's earlier,
+  // delivered pack off their quota instead of this one.
+  const wrong = metered()
+    .filter((r) => r.src.includes("voidRateLimit("))
+    .filter((r) => at(r.src, "voidRateLimit(") < at(r.src, "enforceRateLimit("))
+    .map((r) => r.name);
+  assert.deepEqual(wrong, [], "these void a row that this request never wrote");
 });

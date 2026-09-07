@@ -2,6 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { useI18n } from "@/app/language-provider";
+import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
 /**
  * A link that leaves this tab, and says so.
@@ -32,6 +33,24 @@ import { useI18n } from "@/app/language-provider";
  *
  * tests/new-tab-disclosure.test.ts holds the rule: this is the only JSX the app
  * is built from that is allowed to carry `target="_blank"` at all.
+ *
+ * Except inside Meta's in-app browser, where it opens nothing worth having.
+ * components/CheckoutLink states the failure in full and drops the attribute
+ * for exactly this reason: depending on the app and the version, `_blank`
+ * there opens a second webview with no address bar and no way back, or is
+ * ignored, or hands the visitor to the system browser where there is no
+ * session. Every one of those is worse for a billing link than for a checkout
+ * link, because the billing link is the cancel route: `landing.pricing.riskBody`
+ * promises "Cancel any time from your account" on /upgrade, and the control
+ * that has to keep that promise is a NewTabLink to the Lemon Squeezy portal
+ * (app/settings and app/signed-in-home). A subscriber who presses it in the
+ * browser the adverts deliver and lands nowhere is a chargeback, and the
+ * sentence on the money screen was not true for them.
+ *
+ * So the same-tab branch is here rather than at each call site, and the
+ * disclosure goes with the tab that no longer opens — the control now does
+ * what its label says, which is the whole of what the disclosure existed to
+ * repair.
  */
 export function NewTabLink({
   href,
@@ -56,6 +75,16 @@ export function NewTabLink({
   children: ReactNode;
 }) {
   const { t } = useI18n();
+  const inApp = useInAppBrowser();
+
+  if (inApp) {
+    return (
+      <a href={href} onClick={onClick} className={className} style={style}>
+        {children}
+      </a>
+    );
+  }
+
   return (
     <a href={href} onClick={onClick} target="_blank" rel="noopener noreferrer" className={className} style={style}>
       {children}

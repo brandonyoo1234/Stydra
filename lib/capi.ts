@@ -1,4 +1,4 @@
-import { createHash } from "crypto";
+import { createHash, randomInt } from "crypto";
 import { fetchWithDeadline } from "./fetch-deadline";
 import { canonicalUrl } from "./public-pages";
 
@@ -58,21 +58,64 @@ const CAPI_DEADLINE_MS = 5_000;
  *   - **CompleteRegistration** and **InitiateCheckout** are the downstream
  *     signals worth having for audiences and for reading the funnel inside
  *     Events Manager.
- *   - **ViewContent** is deliberately absent even though the pixel fires it.
- *     It is the highest-volume event by an order of magnitude and it is the
- *     one the pixel reports most reliably, so paying to send it twice buys
- *     nothing.
+ *   - **ViewContent** is here, and it used to be deliberately absent. The
+ *     argument for leaving it out was that the pixel reports it most reliably,
+ *     so a second copy bought nothing — and that argument contradicts the
+ *     header of this file. The browser report that goes missing is the one made
+ *     from an in-app webview with a partitioned cookie jar, which is where
+ *     ~100% of this campaign's traffic arrives, and `view_content` fires on the
+ *     advert's own landing page. It is therefore the event *most* exposed to
+ *     the failure this relay exists for, not the least. The cost is one graph
+ *     call per demo view — roughly one per paid click, which is the same order
+ *     as the Leads already relayed — and what it buys is that the ad account's
+ *     funnel begins at the step before the Lead rather than at the Lead.
+ *     Deduplication is not a hope: `track` in lib/pixel-boot.ts mints one id,
+ *     hands it to `fbq` as `eventID` and to the beacon as `event_id`, and
+ *     app/api/events/route.ts relays that same string. Both halves send it
+ *     under the same Meta name (tests/pixel-boot.test.ts holds them to that),
+ *     so the pair folds into one event — and a browser whose report never
+ *     reached facebook.com leaves the server's copy standing alone, which is
+ *     the entire point.
  *   - **Purchase** is absent here because it does not come from a browser at
  *     all. It is sent from the Lemon Squeezy webhook, which is the only place
  *     in this system that knows a payment actually settled, and it will show
  *     in Events Manager as a server-only event with no deduplication badge.
  *     That is correct, not a gap.
  *
- * The first-party-only five (page_view, upgrade_shown, demo_refused,
- * claim_lost, first_pack) have no Meta name at all and never will — they are
- * denominators, and a denominator is not a conversion.
+ * The first-party-only seven (page_view, upgrade_shown, demo_refused,
+ * demo_sample, signup_submitted, claim_lost, first_pack) have no Meta name at all and never will
+ * — they are denominators, and a denominator is not a conversion.
+ * `demo_sample` is the one it is tempting to relay: it looks like a finished
+ * demo on the screen, but it is the canned pack, watched rather than tried,
+ * and a Lead for it would teach the ad set to find people who press the
+ * sample button.
+ *
+ * Two of the seven are worth naming, because both look like they belong above
+ * and neither does.
+ *
+ * `page_view` is the one that reads exactly like `view_content` and is not.
+ * Meta's own PageView is fired by the ES5 head snippet in lib/pixel-boot.ts as
+ * a bare `fbq('track','PageView')` — no `eventID`, because nothing in a
+ * pre-hydration script has one to give. A server copy of `page_view` would
+ * therefore have nothing to deduplicate against and would report every landing
+ * twice, teaching the ad account that this campaign buys twice the traffic it
+ * buys. That is strictly worse than the gap it would close. Minting an id in
+ * that snippet and parking it for the first beacon is the prerequisite, and
+ * until it exists the honest answer is one report, from the browser.
+ *
+ * `upgrade_shown` is the one that reads like "the pricing page was seen" and
+ * is not. Ten call sites fire it today — the dashboard, /settings, /profile, a
+ * pack page, /upload, the four upgrade components, and /upgrade itself — so
+ * what it actually means is "a free account was shown a price somewhere",
+ * which is very nearly every account that finishes registering. An event whose
+ * count tracks CompleteRegistration's teaches an ad account nothing, and it
+ * cannot be narrowed to the pricing page without a new name in the taxonomy
+ * and the db/funnel-events.sql migration that comes with it. The
+ * shown→checkout rate this app genuinely needs is a `funnel_events` query
+ * grouped by `path`, and META-ADS-RUNBOOK.md holds it.
  */
 export const CAPI_EVENTS: Record<string, string> = {
+  view_content: "ViewContent",
   lead: "Lead",
   complete_registration: "CompleteRegistration",
   initiate_checkout: "InitiateCheckout",
@@ -92,6 +135,20 @@ export type CapiIdentity = {
   email?: string | null;
   /** Supabase user id, sent as external_id. */
   userId?: string | null;
+  /**
+   * This browser's own id (`stydra_anon`), sent as a second external_id.
+   *
+   * The one event the campaign optimises on is the Lead, and a Lead is
+   * anonymous by construction: /try reports it only for a visitor with no
+   * account, so `userId` is null on every single one of them and the field
+   * that stitches a conversion to the account it becomes was empty on the
+   * only event that mattered. This id is not — it is minted on the first page
+   * view and kept for four hundred days (lib/funnel.ts), so it is on the Lead,
+   * on the CompleteRegistration after the signup, and on the Purchase.
+   *
+   * Hashed like every other identifier here; the raw value never leaves.
+   */
+  anonId?: string | null;
   /** From the URL, used to synthesize fbc when the cookie is missing. */
   fbclid?: string | null;
   /**
@@ -188,14 +245,58 @@ export function splitName(full: string | null | undefined): { firstName: string 
  * metadata that survived the email-confirmation hop) we rebuild it.
  *
  * The `1` is the subdomain index for a cookie set on the eTLD+1, which is what
- * stydra.xyz is. The timestamp is when the click was *observed*; a few minutes
- * of drift costs nothing, an absent fbc costs the attribution outright.
+ * stydra.xyz is.
+ *
+ * `clickMs` is when the *click* happened, which is what Meta reads that field
+ * as — it is matched against their own record of serving the click, and a
+ * number that disagrees with it is a worse identifier than one that doesn't.
+ * The caller has that time: `clickTimeMs` in lib/attribution.ts reads it out of
+ * the first touch this browser stored on the landing, and `signupClick` in
+ * lib/purchase.ts reads the same instant off the profile row for a purchase
+ * that happens days later. `Date.now()` is the fallback for a record that has
+ * no timestamp — an older store, a metadata copy from before the field — and
+ * not the value to reach for first, which is what it used to be everywhere.
  */
-export function synthesizeFbc(fbclid: string | null | undefined, nowMs: number): string | null {
+export function synthesizeFbc(fbclid: string | null | undefined, clickMs: number): string | null {
   if (!fbclid) return null;
   const clean = fbclid.trim();
   if (!clean) return null;
-  return `fb.1.${nowMs}.${clean}`;
+  return `fb.1.${clickMs}.${clean}`;
+}
+
+/**
+ * A `_fbp` for a browser that never got one.
+ *
+ * `_fbp` is the highest-weight match key that costs a visitor nothing — no
+ * address, no account, just a random number this site and Meta both hold — and
+ * it is normally minted by fbevents.js on the first page view. Which means it
+ * is missing on exactly the browsers that matter most: a tracker blocker, a
+ * strict content setting, or simply a script that had not finished loading
+ * when the visitor tapped through. The events route re-issues the cookie it is
+ * handed (Safari caps a script-written cookie at seven days and an HTTP one at
+ * a year) but it had nothing to re-issue in that case, so those sessions went
+ * to Meta with no fbp for the whole life of the visit and every event after
+ * it — the Lead, the registration, the purchase — matched on less.
+ *
+ * The format is Meta's own: `fb.<subdomain index>.<creation ms>.<random>`. The
+ * `1` is the index for a cookie set on the eTLD+1, which is what stydra.xyz
+ * is, and the random part is ten digits like the pixel's. A value minted here
+ * is indistinguishable from one the pixel wrote, which is the point: the
+ * browser then sends it on subsequent pixel calls too, so the two halves of a
+ * deduplicated event agree.
+ *
+ * `randomInt` and not `Math.random`: this is an identifier that must not
+ * collide across visitors, and the CSPRNG is already imported for the hashes.
+ *
+ * lib/funnel.ts deliberately does not do this. The browser only ever *reads*
+ * `_fbp` — minting one there would race fbevents.js for the same cookie name
+ * on the same document, and whichever wrote second would leave the pixel and
+ * the relay disagreeing about who this is. Here there is no race: the route
+ * mints only when the request's own jar proves the cookie is absent, and it
+ * answers with a Set-Cookie the pixel will read on the next page.
+ */
+export function mintFbp(nowMs: number): string {
+  return `fb.1.${nowMs}.${randomInt(1_000_000_000, 10_000_000_000)}`;
 }
 
 /**
@@ -223,8 +324,18 @@ export function userData(identity: CapiIdentity, nowMs: number): Record<string, 
   const em = hashEmail(identity.email);
   // Meta reads em, external_id, fn and ln as arrays of hashes.
   if (em) out.em = [em];
-  const external = hashId(identity.userId);
-  if (external) out.external_id = [external];
+  // Both ids, and in that order. Meta matches on *any* element of
+  // external_id, so sending the account id and the browser id together is
+  // what joins an anonymous Lead to the CompleteRegistration and the Purchase
+  // that come out of the same browser later. Sending only the account id
+  // meant the campaign's own optimisation event carried no external_id at
+  // all — see the note on `anonId` above. Duplicates are dropped rather than
+  // sent twice, so an identity that somehow holds the same string in both
+  // fields is one hash, not two.
+  const external = [hashId(identity.userId), hashId(identity.anonId)].filter(
+    (hash, at, all): hash is string => hash !== null && all.indexOf(hash) === at,
+  );
+  if (external.length > 0) out.external_id = external;
   const fn = hashName(identity.firstName);
   if (fn) out.fn = [fn];
   const ln = hashName(identity.lastName);

@@ -56,6 +56,11 @@ export default function PodcastPage() {
   const [packs, setPacks] = useState<Pack[]>([]);
   const [plan, setPlan] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  // Read alongside the id and handed to the wall for the same two reasons the
+  // id is: it prefills the Lemon Squeezy checkout so the buyer does not retype
+  // an address we already have, and hashed it is the key Meta matches an
+  // account by. `userId` arrived here on its own, which quietly cost both.
+  const [email, setEmail] = useState<string | null>(null);
   // Only the wall reads this, and only when a Pro subscriber hits the Max
   // one — but it comes off the same row as the plan, so it costs no query.
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
@@ -200,6 +205,7 @@ export default function PodcastPage() {
       }
 
       setUserId(userData.user.id);
+      setEmail(userData.user.email ?? null);
       // Both columns in one read. `plan` is in the list because readProfile
       // resolves duplicate rows by plan rank, and without it the portal URL
       // could come off whichever row PostgREST happened to return first.
@@ -468,6 +474,8 @@ export default function PodcastPage() {
           requiredPlan="max"
           currentPlan={plan}
           portalUrl={portalUrl}
+          userId={userId}
+          email={email}
           description={t("podcast.wallDesc")}
         />
       ) : (

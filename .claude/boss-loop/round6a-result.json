@@ -1,0 +1,367 @@
+{
+ "counts": {
+  "filed": 17,
+  "survived": 10,
+  "killed": 7,
+  "unjudged": 0,
+  "sev4": 0,
+  "sev3": 1,
+  "sev2": 9,
+  "sev1": 0
+ },
+ "dead_critics": [],
+ "survivors": [
+  {
+   "id": "day-two1",
+   "lens": "day-two",
+   "severity": 4,
+   "title": "The daily reminder \u2014 the product's only outbound channel \u2014 cannot reach an account created by the advert, because /claim writes a pack and no card_progress row, and the cron mails nobody with zero cards due.",
+   "evidence": "app/api/cron/reminders/route.ts:341-344 is the gate: `const dueToday = due.get(u.id) ?? 0; if (dueToday <= 0) { stats.skippedNoDue++; continue; }`. `due` is built at route.ts:79 from `card_progress` alone \u2014 `.select(\"user_id, pack_id, card_index\").lte(\"next_review\", today)` \u2014 and the route's own comment at route.ts:60-61 concedes the consequence: \"this email is about cards with a date on them \u2014 which is what it says \u2014 and someone who has never rated a card doesn't get one.\"\n\nA card_progress row is written only by `saveCardRating`, and grep shows exactly two callers: app/pack/[id]/page.tsx:10 and components/ReviewSession.tsx:6. Nothing else seeds it. The funnel's terminal write is app/claim/page.tsx:228-243, `supabase.from(\"packs\").insert({ user_id, title, study_guide: [], key_concepts: [], flashcards: pending.flashcards })` \u2014 one packs row, no card_progress, no study_sessions.\n\nSo the account the $100 buys ends day 1 with 1 pack, 6 flashcards, 0 progress rows, and is filed under `skippedNoDue` on that night's cron and every night after. There is no other channel: grep for pushManager / web-push / Notification.requestPermission across app, lib, components and public returns nothing, and lib/reminders.ts is the only module that sends mail (app/terms/page.tsx:165 names Resend as the sole mail processor).\n\nThe app itself disagrees with its own email. lib/review-queue.ts:511-528 adds never-seen cards to the queue (`isNew: true`), and app/dashboard/page.tsx:543-545 builds the \"Daily review (N)\" button from `buildReviewQueue`, so the product knows this student has six cards to study. Only the channel that could tell them doesn't.",
+   "cost": "Every visitor the advert converts. A signup from /try?utm_source=meta reaches day 2 with nothing pulling them back \u2014 no mail on day 2, day 7, or ever, unless they independently remember the product, return, open the pack and rate a card by hand. REMINDERS-SETUP.md records the baseline this was built to fix: 2 of 16 users return on a second day. The retention engine that was supposed to fix it is switched off for 100% of new accounts at the moment of signup, which is the whole ad cohort. A $7.99 sale is worth much more if the student is there in a month; here the second month never starts.",
+   "fix": "Add a second branch to the cron for accounts that have a pack and have never rated anything. The job already pages `packs` at route.ts:81-83 (`select(\"id, user_id\")`) \u2014 add `title`, and add one paged read of `card_progress` selecting `user_id` only (the job already walks that table). Users with >=1 pack, no progress row at all, and `last_reminder_sent` null or older than N days get a distinct message: pack title, \"your flashcards are waiting\", CTA to /review. Do not promise a card count in that copy \u2014 the count of never-seen cards needs the flashcards jsonb, which this job deliberately never reads, and an email whose number disagrees with the screen is the failure lib/reminder-queue.ts:186-196 already documents. Cap it at one or two sends so it is an activation nudge, not a drip. Everything in the message is true today: they do have a pack, and /review will deal those cards.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 3,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation holds. route.ts:341-344 is verbatim the gate; `due` is built only from card_progress (route.ts:79) and the comment at route.ts:60-61 concedes \"someone who has never rated a card doesn't get one\". /claim inserts one packs row and nothing else (app/claim/page.tsx:226-243), then lands on /pack/{id} (line 314). card_progress is written only by saveCardRating (lib/card-progress.ts:54). route.ts has one send site (line 378) and no zero-due branch; reminders_enabled defaults true (db/reminders.sql:4) and prefsVerdict (lib/reminder-queue.ts:156-162) does not skip them, so 341-344 really is the operative gate. vercel.json schedules the job; lib/reminders.ts:317 is the only sender. review-queue.ts:513-528 does count never-seen cards, so the app and the email disagree as claimed.\n\nOverstated only in scope: a visitor who rates one card on day 1 gets next_review = tomorrow (spaced-repetition.ts:63,68), so the loop does start for them. The dead cohort is signups who never rate \u2014 large, not 100%. LTV loss, not a funnel break: severity 3."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Verified in the working tree, not HEAD. app/api/cron/reminders/route.ts:341-344 still gates on `dueToday <= 0`, and `due` still comes only from card_progress (route.ts:79); dueByUser (lib/reminder-queue.ts:229-235) only counts progress rows. No activation branch exists \u2014 route.ts has one send site (378) and no never-rated path. app/claim/page.tsx:226-243 inserts one packs row; card_progress is written only by saveCardRating (lib/card-progress.ts:54-64), called from pack/[id]:1404 and ReviewSession.tsx:203 on an explicit rating. The earlier gates pass a fresh account: prefsVerdict (reminder-queue.ts:156-162) returns null for a missing profile or null reminders_enabled. vercel.json schedules the job daily, and no push channel exists. Lowered to 3: it costs retention, not the day-1 sale, and the channel is itself half-dead (Gmail refused 65 of 66 sends, reminder-queue.ts:247-253)."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cites check out: route.ts:341-344 gates on `due` built from card_progress alone (route.ts:79); /claim inserts only a packs row (app/claim/page.tsx:227-243); card_progress is written only via saveCardRating (lib/card-progress.ts:54, callers pack page + ReviewSession); reminders_enabled defaults true (db/reminders.sql:4) so no earlier gate saves it; cron is live (vercel.json). Fix invents no claim or number. Real and reachable \u2014 survives.\n\nMoney story is overstated, hence 4\u21922. (1) Not \"every conversion\": /claim lands them at /pack/{packId} (claim/page.tsx:311) and one rating there is due tomorrow (min interval 1 day, lib/spaced-repetition.ts:54,68), so the cohort is signups who never grade a card. (2) That same cohort is blocked again downstream at route.ts:352 \u2014 REMINDER_ACTIVE_WITHIN_DAYS=14 is set in prod (META-ADS-RUNBOOK.md:107) and they have no study_sessions row. (3) Gmail refuses ~98% of this domain's reminders (RESUME.md:190-205)."
+    }
+   ]
+  },
+  {
+   "id": "skeptic2",
+   "lens": "skeptic",
+   "severity": 3,
+   "title": "The sentence that buys the signup promises \"a study guide\" and both save paths insert study_guide: [] \u2014 the promise is never kept on the pack it was made about",
+   "evidence": "The ask, lib/i18n/dictionaries/en.ts:1683 \u2014 saveBody: \"Create a free account and this pack lands in your library, with spaced repetition, quizzes and a study guide on top of it.\" Same promise to a signed-in visitor at :1725-1726 (signedInBody). What lands: app/claim/page.tsx:229-237 inserts into `packs` with `study_guide: []` and `key_concepts: []`, under the comment \"The demo only generates flashcards; the guide and concepts fill in when they generate a full pack from the app.\" The signed-in path does the same at app/try/page.tsx:578-586. Nothing ever backfills it. app/pack/[id]/page.tsx:2521 renders a bridge for exactly this shape, and its own comment at :2513-2519 states the repair does not exist: \"/upload saves a *new* pack \u2026 nothing is ever added to the pack being read,\" leaving the student \"having spent one of the free month's generations.\" That comment fixed the bridge's wording; the /try sentence that made the promise was left as written.",
+   "cost": "The demo pack is the whole reason to sign up, and the last sentence read before pressing is a list of what saving it adds. The student presses, arrives in their library, opens the pack \u2014 six cards, no study guide. First thirty seconds inside the account, first checkable claim, and it is false. With PLAN_PACK_QUOTA.free = 3 (lib/plan.ts:129-133) the only route to the promised guide is generating a second pack, which spends a third of the month's allowance to get what they were told they already had. A student primed by three bad AI apps does not file that as a copy bug; they file it as this one lying too, and they leave before /upgrade ever loads.",
+   "fix": "Make the sentence describe what actually lands. The claimed six-card pack really does get spaced repetition, recall practice and quizzes (quizzes are free per PLAN_UNMETERED.free, lib/plan.ts:346), so saveBody and signedInBody keep those and drop \"and a study guide\" \u2014 a one-clause edit across the ten dictionaries, no number, nothing new claimed. If the guide is wanted as the draw, the honest alternative is to actually produce one at claim time rather than to name it in the ask. Separately, the repo owns a complete example of a full pack including its seven-step guide and ten key concepts (lib/demo-packs/en.ts:10-30, translated into all ten locales) and shows it to nobody: linking it from the ask as \"what a full pack looks like\" would let the promise be seen rather than asserted.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Could not refute; every citation verified. en.ts:1683 saveBody does promise \"...quizzes and a study guide on top of it\", and it is rendered on the funnel path at app/try/page.tsx:1477, directly above saveCta at :1588; signedInBody (en.ts:1725) renders at :1474. Both saves write an empty guide: app/claim/page.tsx:235 and app/try/page.tsx:585, `study_guide: []`. No backfill exists \u2014 the only write to an existing pack's study_guide is the manual editor at app/pack/[id]/page.tsx:1643 (the student typing it), and app/notes/page.tsx:639 / app/upload create new packs, which the bridge comment at app/pack/[id]/page.tsx:2513-2519 states outright. lib/plan.ts:129-131 confirms free: 3. Reachable by every ad visitor who signs up.\n\nSeverity lowered to 2: the pack page renders a section for exactly this shape (app/pack/[id]/page.tsx:2521) that names the missing guide and offers a route, so the student is not left silently deceived \u2014 but the /try sentence is still literally untrue."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation holds in the current tree. en.ts:1683 saveBody still reads \"...spaced repetition, quizzes and a study guide on top of it\", and :1725-1726 signedInBody repeats it. app/try/page.tsx:1477 renders saveBody on exactly the ad path (no accountId, notes pasted so sampleShown false); :1474 renders signedInBody. Both save paths write it empty: app/claim/page.tsx:235 and app/try/page.tsx:585, `study_guide: []`. A repo-wide grep for study_guide/studyGuide across app and lib finds no backfill \u2014 only /upload (app/upload/page.tsx:854,926) which writes a *new* pack, as the bridge comment at app/pack/[id]/page.tsx:2505-2519 states. The guard that reads these two keys, tests/free-promise.test.ts:94, only forbids naming PLAN_CONTRACT Pro-only features (PAID_WORDS at :68) \u2014 a free feature promised but not delivered passes it. And pack.demoBridgeBody (en.ts:1559) confirms the guide arrives only on a second pack."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation holds. en.ts:1683 promises \"a study guide on top of it\"; app/try/page.tsx:1477 renders it to exactly the ad visitor (anon, own notes, sampleShown false). Both saves write empty: app/claim/page.tsx:235 and app/try/page.tsx:585. No backfill exists \u2014 the only write to an existing row is the owner typing it in edit mode (app/pack/[id]/page.tsx:1643); /notes:301-307 and /upload insert NEW packs. The guide section only renders when studyGuide.length > 0 (pack/[id]:2537). Numbers check: PLAN_PACK_QUOTA.free=3 (plan.ts:129-133), quizzes free (plan.ts:346). Fix is a deletion of one clause \u2014 no dark pattern, no number. Cost overstated though: the same screen's footnote (try/page.tsx:1715-1719) already says the guide comes from packs built in the app, and pack/[id]:2521's bridge (en.ts:1559) says it again on arrival with a working quiz. Real contradiction, softer bleed. Severity 2."
+    }
+   ]
+  },
+  {
+   "id": "skeptic3",
+   "lens": "skeptic",
+   "severity": 2,
+   "title": "\"See it work on sample notes\" runs no model \u2014 it replays a hand-written pack on a timer tuned to imitate a stream, and the disclosure only covers the notes, not the cards",
+   "evidence": "app/try/page.tsx:1040-1053: the sample handler does `const { demoPack } = await import(\"@/lib/demo-pack\")` and reveals `pack.flashcards.slice(0, DEMO_CARDS)` through `await pause(...)`. The pauses are engineered to look generated \u2014 app/try/page.tsx:128-131: \"The cadence of a sample reveal, about a fast model's: the title first, then a card at a time,\" `SAMPLE_TITLE_MS = 350`, `SAMPLE_CARD_MS = 550`. The route is never called; the code's own comment at app/try/page.tsx:1001-1003 calls it \"a visitor who watched a recording.\" The cards are authored prose, not captured output: lib/demo-packs/en.ts:8-30 is a literal `StudyPack` with hand-written study_guide and key_concepts. The copy discloses the input only \u2014 en.ts:1660 sampleCta \"No notes on you? See it work on sample notes\" and :1706 sampleBody \"Those were sample notes, so nothing was saved.\" Nothing on the page says no model ran.",
+   "cost": "This is one of only two primary buttons on the screen the ad lands on (app/try/page.tsx:1257: \"Both buttons before any prose\"), and it is aimed at the largest slice of Instagram traffic \u2014 someone on a phone with no notes to hand. They form their entire quality judgement on prose written by a person, then are asked for an account on the strength of it. Two ways it costs: the hand-written cards set a bar the six-card Haiku demo cannot clear, so their own notes read as a downgrade; and a second tap returns byte-identical cards at identical cadence, at which point a suspicious student concludes the demo was staged \u2014 on the same screen where growth.proof.honest (rendered at app/try/page.tsx:1704) is boasting that this product does not fake its social proof.",
+   "fix": "Say it, in one clause of sampleBody: these cards were written in advance so you can see the shape a pack takes \u2014 paste your own and the model writes yours live. That is true, it costs nothing, and it converts a thing that reads as a trick when noticed into evidence of the same candour growth.proof.honest is already trading on two paragraphs above. Then either drop the 350/550ms cadence, which exists only to imitate a generation that is not happening, or keep it purely as reveal pacing now that the page has said what it is. No new claim and no dark pattern in either direction.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Reached the path; every citation holds. app/try/page.tsx:1303-1308 pastes sample notes into the box, then runSample (1040-1053) spools lib/demo-packs/en.ts's hand-written pack through pause(350/550) (128-131). Worse than claimed: during the reveal `streaming` is true, so the page affirmatively renders en.ts:1662 \"Building your pack\u2026\" and :1663 \"writing\u2026\" while nothing writes, and :1660 says \"See it work on sample notes\". The one provenance sentence is deliberately suppressed \u2014 page.tsx:1712-1713 \"no model wrote those\" gates footnote on !sampleShown \u2014 so the sample visitor gets no provenance line at all; sampleBody (en.ts:1706) covers only notes+no-save. proof.honest (en.ts:1770) does render alongside (page.tsx:1704, !accountId). Cost is overstated twice: the button is btn-ghost (1311), not primary; and repeat needs two taps, since 1292 hides it while notes are non-empty."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation holds in the working tree. app/try/page.tsx:1040-1052 imports demoPack and reveals flashcards.slice(0,DEMO_CARDS) behind pause(); 128-131 are SAMPLE_TITLE_MS=350/SAMPLE_CARD_MS=550; 649 routes the sample paste to runSample so /api/try is never hit; lib/demo-packs/en.ts:8-30 is a literal StudyPack. en.ts:1660/1706 are verbatim as quoted, and grep finds no copy anywhere saying the cards were pre-written; no test pins it.\n\nStronger than filed: during the reveal `streaming` is true, so page.tsx:1412-1430 shows \"Building your pack\u2026\", a \"writing\u2026\" badge and a skeleton card while nothing is written. And the repo already holds this standard elsewhere \u2014 1713-1715 withholds footnote (\"This demo wrote {count} cards with a fast model\", en.ts:1738) for exactly this reason. Half-handled, not handled."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute; every citation holds and the case is understated. app/try/page.tsx:1040-1053 replays lib/demo-packs/en.ts's static pack on the SAMPLE_TITLE_MS/CARD_MS timers (128-131) and never hits /api/try (Haiku, lib/ai-error.ts:47). It is worse than a missing disclosure: during the replay the page shows t(\"growth.try.buildingTitle\")=\"Building your pack\u2026\" (page 1412; en.ts:1662), a live t(\"growth.try.writing\")=\"writing\u2026\" (page 1414-1418; en.ts:1663), a skeleton card (1425-1430), and the primary button reads \"Building\u2026\" (1274) \u2014 affirmative claims a model is running. Reachable: it is the only working control on an empty box, which is the ad's largest slice (1256-1293). Fix is literally true, no dark pattern, no number. One leg trimmed: repeat-tap needs the textarea emptied first, since the button unmounts once notes are non-empty (1293)."
+    }
+   ]
+  },
+  {
+   "id": "price-objector1",
+   "lens": "price-objector",
+   "severity": 3,
+   "title": "Pro's entire pitch is an AI tutor that no free account can ever see, while the free plan's one giveaway is the call lib/plan.ts itself calls the most expensive and least retentive in the app",
+   "evidence": "lib/i18n/dictionaries/en.ts:321 \u2014 proDesc: \"A tutor that knows your own packs \u2014 ask it anything, by text or out loud.\" That is what Pro is sold as.\n\nA free account cannot reach it:\n- app/loading-wrapper.tsx:498 `const showSidebar = loggedIn && plan !== \"free\";` and :550 mounts `<AITutorChrome>` only under it \u2014 the tutor UI is never rendered for a free user.\n- app/loading-wrapper.tsx:164 `const items = [...NAV_ITEMS, plan !== \"free\" ? TUTOR_ITEM : UPGRADE_ITEM];` \u2014 free gets a crown tab to the price where paid gets the feature.\n- app/api/chat/route.ts:48 `enforcePlanFeature(req, user.id, \"tutor\")` with lib/rate-limit.ts:572 `tutor: \"pro\"` \u2014 a hard feature gate, not a quota. There is no PLAN_TUTOR_QUOTA; free gets zero messages, ever.\n\nAnd the tutor is cheap: lib/rate-limit.ts:88 `chat: { perMinute: 10, perMonth: 300 }, // AI tutor (Haiku \u2014 cheap, chatty)`.\n\nWhat free IS given: lib/plan.ts:143 `PLAN_SOLVE_QUOTA = { free: 5, \u2026 }`, under a docblock at lib/plan.ts:136-142 that says the vision solve is \"by far the most expensive thing a free user can do, and the one with the least retention value (they solve one problem and leave).\"",
+   "cost": "The ad visitor arrives at /dashboard holding one claimed demo pack. Every ask they then meet \u2014 the crown tab, the padlocked toolkit card at app/signed-in-home.tsx:313, the ProOffer on their pack \u2014 asks $7.99 for a capability that has never produced one sentence about their own notes. They are being asked to buy an unknown, on a phone, in an in-app webview, minutes after arriving. Meanwhile the free budget is being spent on the one feature the file says does not retain: a student burns 5 vision solves, leaves, and never encounters the thing that would have sold them. The funnel spends its inference money on non-converters and withholds its cheap, converting feature from everyone who could buy it.",
+   "fix": "Meter the tutor instead of gating it. Add `PLAN_TUTOR_QUOTA: Record<string, number> = { free: 5, pro: Infinity, max: Infinity }` to lib/plan.ts beside PLAN_SOLVE_QUOTA, and route app/api/chat/route.ts through `enforcePlanQuota` (the shape lib/rate-limit.ts:521 already uses for podcast) rather than `enforcePlanFeature`. Change app/loading-wrapper.tsx:498 to mount AITutorChrome for `loggedIn` accounts and let the server refusal be the wall, so message 6 raises components/UpgradePrompt \u2014 which already renders CheckoutTrust and therefore already names the true $5.59 first payment. Fund it by cutting PLAN_SOLVE_QUOTA.free from 5 to 2 if cost is the worry; the docblock at lib/plan.ts:136-142 already argues that trade. Every number stays in lib/plan.ts, no new claim is made, and the wall now arrives after the value is felt rather than before.",
+   "verdict": "survives",
+   "kills": 1,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "All citations verify. en.ts:321 proDesc is the tutor line, and it renders on the funnel's own paywall (app/upgrade/page.tsx:293). loading-wrapper.tsx:498/:550 mount AITutorChrome only when plan!==\"free\"; :164 swaps TUTOR_ITEM for UPGRADE_ITEM. chat/route.ts:48 + rate-limit.ts:572 (tutor:\"pro\") is a feature gate with no quota, and route.ts:46 itself calls the tutor the headline Pro feature. I checked the only other door and it shuts too: app/voice-tutor/page.tsx:1245 `if (plan === \"free\")` returns UpgradeWall. A free account genuinely never sees one tutor sentence. plan.ts:135-144 verified. Not refutable.\n\nSeverity 3 to 2: \"free's one giveaway\" is false \u2014 en.ts:320 lists six free features incl. quiz explanations, deliberately free per rate-limit.ts:551-560, and the pack page pill warns before the click. Real conversion weakness, but a margin decision, not a defect."
+    },
+    {
+     "refuted": true,
+     "confidence": "high",
+     "reason": "Both load-bearing premises fail against the tree. (1) \"Pro's entire pitch is the tutor\": the two surfaces that actually ask this visitor for money lead with felt limits. app/pack/[id]/page.tsx:104 renders pack.offer.body = en.ts:1518 \"Free is {packs} study packs a month. Pro makes them unlimited, with more flashcards in every pack, the AI tutor... and deep-dive articles\"; app/upgrade/page.tsx:404 renders upgrade.anchor = en.ts:1151 \"Pro is unlimited study packs, {cards} flashcards each, plus the AI tutor...\"; en.ts:1165 freeStrip restates their own 3-pack/10-card limits. proDesc (en.ts:321) is one tagline over proF1-F6 (en.ts:322), four of which are quota deltas. (2) \"Free's one giveaway is the vision solve\": en.ts:320 lists six free features, and only chat/deepdive/podcast are plan-gated (3 enforcePlanFeature sites in app/api), so quiz-explain (600/mo) and grade (2000/mo) are free AI. The gate is documented policy at lib/rate-limit.ts:551-575."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cites verify. app/api/chat/route.ts:46-48 calls the tutor \"the headline Pro feature\" and hard-gates it (lib/rate-limit.ts:572 tutor:\"pro\"); loading-wrapper.tsx:498/550 never mount AITutorChrome for free; :164 gives free a crown tab; signed-in-home.tsx:311 (not :313) padlocks the tutor card. plan.ts:136-143 does call the free giveaway the least retentive. Reachable by any ad visitor; fix needs no dark pattern or unsourced number.\n\nLowered to 2. The ad funnel's actual ask is ProOffer (en.ts:1507 \"the last screen of the funnel the ads pay for\"), whose body at :1518 sells felt limits first \u2014 \"Free is {packs} study packs a month. Pro makes them unlimited, with more flashcards in every pack\" \u2014 so \"buy an unknown\" is overstated. Two flaws in the fix rationale: CheckoutTrust.tsx:51 names the 30% line, not \"$5.59\"; and metering the tutor also forces plan.ts:345 PLAN_UNMETERED / :465 PLAN_CONTRACT and the copy they feed. Real, but a bet against a documented pricing choice (rate-limit.ts:564-570), not a broken path."
+    }
+   ]
+  },
+  {
+   "id": "price-objector2",
+   "lens": "price-objector",
+   "severity": 3,
+   "title": "/try's single price sentence \u2014 the only commercial copy the advert's traffic ever reads \u2014 sells Pro as overflow capacity for a free plan a student will never overflow",
+   "evidence": "lib/i18n/dictionaries/en.ts:1704 \u2014 `planNote: \"Free is {packs} study packs a month, and it stays free. Pro is {price} a month if you outgrow it \u2014 no card until you choose it.\"` Rendered at app/try/page.tsx:1673-1676 with `packs: PLAN_PACK_QUOTA.free` (lib/plan.ts:129, free: 3) and the Pro price.\n\nIt is the whole of the argument. The only other selling copy on the page is at app/try/page.tsx:1702-1706: `growth.proof.attributionSub` (en.ts:1763, \"Retrieval practice and spaced repetition, built in\") and `growth.proof.honest` (en.ts:1770) \u2014 both describing what Free already includes, per `freeF4` at en.ts:320 (\"Spaced repetition & recall practice \u2014 type it from memory, graded on meaning\"). No Pro capability is named anywhere on the page; app/try/page.tsx:1762 sends anyone who wants the reason to `/#pricing` on a different route.",
+   "cost": "The sentence hands the visitor a piece of arithmetic and the arithmetic says don't pay: three packs a month, free forever, and money only if you exceed it. A student cramming for one exam a month will not exceed three packs \u2014 so the landing page the $100 is buying tells its own traffic, before they even have an account, that they will never need the paid plan. It also fixes the frame: Pro is quantity. Every later ask that names the tutor or deep dives then reads as a change of story rather than as the reason. This is the one screen 100% of the spend passes through, and its only sentence about money argues against spending any.",
+   "fix": "Rewrite `growth.try.planNote` (all ten locales, holes not literals) to state what Pro is rather than when it triggers. Keep `{packs}` from PLAN_PACK_QUOTA.free and `{price}` from PRICE_USD.pro, add `{freeCards}`/`{proCards}` from PLAN_CARDS (lib/plan.ts:78 \u2014 10 and 25), and name the two unmetered additions already enumerated at lib/plan.ts:347: an AI tutor that answers from your own packs, and deep dives. Roughly: \"Free is 3 study packs a month, 10 cards each, and it stays free. Pro is $7.99: 25 cards a pack, unlimited packs, and an AI tutor that answers from the packs you built.\" Every claim is true of the product today and every number comes from lib/plan.ts, so tests/price-truth.test.ts and tests/plan-cards.test.ts keep holding it. No urgency, no scarcity, no discount claim \u2014 just the reason, on the screen where the reason is currently missing.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Citations verified verbatim. en.ts:1704 is exactly as quoted; app/try/page.tsx:1673-1676 renders it with PLAN_PACK_QUOTA.free (lib/plan.ts:129-130 = 3) and landing.pricing.pricePro. Gate is `!accountId` inside `hasPack` (app/try/page.tsx:1433, 1672) \u2014 every demo-completer, i.e. the exact lead event the campaign buys, reads it. I enumerated all 40+ t() keys on app/try/page.tsx: no Pro capability appears. saveBody (en.ts:1683) and proof.attributionSub (en.ts:1763) name spaced repetition/quizzes/study guide \u2014 all Free per freeF3/freeF4 (en.ts:320). The only route to a reason is the /#pricing footer Link (app/try/page.tsx:1766). Fix numbers are all real (PLAN_CARDS 10/25 lib/plan.ts:78-81; PLAN_UNMETERED.pro lib/plan.ts:347). Lowered to 2: no path breaks, nothing false is shown, the sentence's \"no card\" clause serves the lead event, and app/upgrade/page.tsx:294 does name proF1-F6 downstream. Real but frame-level, not blocking."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. en.ts:1704 is verbatim as quoted. app/try/page.tsx:1673-1676 renders it inside the hasPack panel (:1433) gated only on !accountId, so it reaches every ad visitor who completes the demo. plan.ts:129 free=3, :78 PLAN_CARDS 10/25, :347 PLAN_UNMETERED.pro adds \"AI tutor\",\"deep dives\" \u2014 the fix's numbers all exist. No uncommitted work adds Pro-capability copy to /try: the only other selling lines are growth.proof.attributionSub/honest (:1701,:1704), both free-plan features, and saveBody (en.ts:1683) names quizzes/spaced repetition, also free.\n\nSeverity overstated. \"The only commercial copy the advert's traffic ever reads\" is false: the purchase screen names Pro's features (app/upgrade/page.tsx:294 proF1-F6, :404 anchor on PLAN_CARDS.pro) and /try's footer links /#pricing (:1762-1767). /try's ask is a free account, not money, so the frame is revised before any charge. Copy framing, not a broken path \u2014 2."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Citations hold. en.ts:1704 literally conditions Pro on \"if you outgrow it\"; grep for tutor|deep dive|unlimited in app/try/page.tsx returns only a comment at :27 \u2014 no Pro capability is named. It renders under hasPack (:1433) && !accountId (:1671), i.e. to every demo-completer, so it is fully reachable. The fix is legitimate: \"unlimited study packs\" (proF3), \"AI tutor\u2026answers from your own packs\" (proF5) and deep dives (proF6) already ship at en.ts:322 and render at app/upgrade/page.tsx:294 and app/landing-page.tsx:330; numbers come from PLAN_CARDS (plan.ts:78) and PRICE_USD. No dark pattern. Money story is overstated, not invented: /try asks for signup, not payment, and anyone who reaches the paid decision reads proF1\u2013proF6 in full at app/upgrade/page.tsx:294 \u2014 so this is an anchoring cost, not the only commercial copy. Severity 2."
+    }
+   ]
+  },
+  {
+   "id": "ninety-seconds2",
+   "lens": "ninety-seconds",
+   "severity": 3,
+   "title": "revealPanel() scrolls five of the six flashcards off screen at the exact instant the signup ask appears, and no answer has ever been revealed, so the proof is gone when the ask lands.",
+   "evidence": "app/try/page.tsx:806 calls `revealPanel()` the moment the stream finishes. app/try/page.tsx:973-977 \u2014 `panelRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: \"nearest\" })`. Its own comment at 966-972 asserts the opposite of what it does: \"the last cards stay above it \u2014 the cards are the proof\".\n\nMeasured at 375x600 on the built page with a realistic six-card stream: at panel insert scrollY jumps 292 \u2192 1387 (1095px). Final geometry: cards 1-5 entirely above the viewport (tops -654, -526, -399, -294, -167), card 6 showing 76px. The panel measures top 108, bottom 600 \u2014 492px, 82% of the 600px viewport \u2014 headed \"Now do it with yours\". The sample path does the same via app/try/page.tsx:1059 (986px jump, 3 visible cards \u2192 1).\n\napp/try/page.tsx:166-206 \u2014 `DemoCard` renders only `card.question` plus `t(\"growth.try.tapToReveal\")`; `card.answer` appears only after a tap, and nothing prompts one.",
+   "cost": "The signup ask arrives on a screen holding one of six cards, and that card is a question with a hidden answer \u2014 the visitor has never seen a single finished flashcard. They are asked to hand over an email on the strength of proof that was just scrolled out from under them. This is the last screen before /auth, so it is where the whole funnel narrows: whatever share leaves here never reaches /claim, /onboarding, /dashboard or /upgrade.",
+   "fix": "Land the panel's top at roughly 55-60% of viewport height instead of `block: \"nearest\"` (scroll the last card into view and let the panel sit beneath it), and shorten the panel's first screen on mobile by moving `planNote`/`sampleAccountNote` below the fold, so two or three cards stay visible above the ask. Additionally, auto-flip card 1 when the stream completes so at least one real answer is on screen when the email is requested. Both are true to the product \u2014 they show more of what was actually generated, not less.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. Path verified: page.tsx:493 hasPack=!streaming&&cards.length>0, so the panel commits in the finally (:860) and revealPanel()'s rAF (:806, :1059 -> :973-977) fires after it; block:\"nearest\" bottom-aligns a panel entirely below the fold. Height checks out by composition: p-6 + h3 + saveBody(en.ts:1683) + CTA + saveReassure(1687) + planNote(1704) + proof(1763,1770) ~500px in 600px. The reported 108-76=32px gap is exactly the panel's mt-8 (page.tsx:1436), so the measurement is real. Comment at :966-972 (\"the last cards stay above it\") is defeated at 375x600. Two inaccuracies, neither fatal: every card does prompt a tap (en.ts:1661, rendered :200-202), and \"Now do it with yours\" is sampleHeading (en.ts:1705), so the headline measurement came from the sample path. Lowered to 2: the CTA is fully visible and the cards were watched arriving."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Not refuted, but overstated. Tree confirms the citations: app/try/page.tsx:975 is block:\"nearest\", called at :806 and :1059, and tests/try-within-reach.test.ts (the \"brought within reach\" test) actively PINS \"nearest\" \u2014 so nothing here has fixed it. Panel at :1433-1707 (heading, saveBody, CTA, saveReassure, planNote, two proof lines, p-6) is plausibly ~490px, and CSSOM \"nearest\" on a below-fold element shorter than the scrollport aligns end-to-end, yielding exactly the reported top 108. Two supporting claims are wrong: :200-202 renders t(\"growth.try.tapToReveal\") = \"Tap to reveal the answer\" (en.ts:1661) on every unflipped card, so a tap IS prompted; and :966-972 is not \"the opposite\" \u2014 nearest is the minimum scroll and ~76px of card 6 does stay above. Cards 1-4 were also watched arriving via revealResult. Real geometry, speculative cost, and auto-flip is a design change."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Not refuted. app/try/page.tsx:806 and :1059 both call revealPanel(); :973-977 uses block:\"nearest\" on the panel at :1435-1437, which bottom-aligns an element shorter than the viewport; the panel's mt-8 (32px) gap explains the reported 76px of card 6 exactly, so the geometry is coherent \u2014 and :1697 concedes the panel nearly fills a 600px screen while :966-972 claims \"the last cards stay above it\". Real and reachable. Lowered to 2: (a) \"nothing prompts one\" is false \u2014 :198-202 prints t(\"growth.try.tapToReveal\") = \"Tap to reveal the answer\" (en.ts:1661) on every card; (b) revealResult (:940, block \"start\") holds the cards on screen for the whole stream, so proof was delivered, not absent; (c) the measured panel headed \"Now do it with yours\" is sampleHeading (en.ts:1705), so that 1095px run was the sample path, mislabelled. Fix caveat: keep planNote (en.ts:1704) at the ask \u2014 the page's only price sentence."
+    }
+   ]
+  },
+  {
+   "id": "ninety-seconds3",
+   "lens": "ninety-seconds",
+   "severity": 2,
+   "title": "The reveal scroll is clamped by a document that is still too short and never re-runs, so four of the six promised cards stream in entirely off screen.",
+   "evidence": "app/try/page.tsx:718 calls `revealResult()` before the fetch. app/try/page.tsx:935-941: `requestAnimationFrame(() => { const block = resultRef.current; if (!block || revealed.current) return; revealed.current = true; block.scrollIntoView({ behavior: scrollBehavior(), block: \"start\" }); })`. Because `revealed.current` latches true on the first success (938-939), the later calls at 801 and 853 are permanent no-ops.\n\nMeasured at 375x600 on the built page: when that scroll fires the document is 891px against a 600px viewport, so `block: \"start\"` cannot reach the target and the browser clamps to the maximum scroll of 291 \u2014 the result block's top lands at viewport y\u2248319, the bottom 47% of the screen. scrollY then stays pinned at 291 while docH grows 891 \u2192 1792 as cards append. Visible card count: 2 with two cards rendered, still 2 with all six rendered.",
+   "cost": "The advert's entire promise \u2014 \"6 real flashcards in seconds\" \u2014 is delivered into a 281px letterbox at the bottom of the screen while the top half still shows the visitor's own pasted notes and a greyed-out \"Building\u2026\" button. Four of the six cards render where nobody sees them. The single moment the $100 is buying, the payoff that earns the email on the next screen, plays off-camera.",
+   "fix": "Two independent fixes, either of which works: (a) give the result block a min-height while `streaming` so the first `scrollIntoView` is not clamped by a 891px document and the block actually reaches the top of the viewport; (b) drop the one-shot `revealed` latch for the streaming phase and re-scroll the newest card into view on each `setCards([...acc.cards])` at app/try/page.tsx:710, so the viewport follows the cards as they arrive.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "medium",
+     "reason": "Mechanism confirmed: try/page.tsx:718 reveals before the fetch; :935-941 latches, so :801/:853 are no-ops and setCards (:710) never re-scrolls. Real, reachable, correctly cited \u2014 it survives. But the geometry is measured against the wrong page. 891px doc / 281px below the block == block only (~188px: mt-12 + heading + 92px skeleton, :1397-1431) + main's pb-24 (:1129). The working tree also renders <footer> (:1752-1786) and, for the Instagram visitor, <BrowserHint/> (:1798-1801, gated !hasPack, false while streaming per :493; lib/use-in-app-browser.ts:23) \u2014 roughly 250px more below the block, which largely un-clamps the scroll. HEAD's app/try/page.tsx has no \"<footer\" at all and is what a stale .next serves (my dev run served it: 0 footer elements, docH 807). And :806 revealPanel puts the pack tail + ask on screen at the clean end, so cards 5-6 are missed arriving, not left unseen."
+    },
+    {
+     "refuted": false,
+     "confidence": "medium",
+     "reason": "Could not refute. The wiring is exactly as cited in the live tree: app/try/page.tsx:718 calls revealResult() at the top of the run, 935-941 latches revealed.current before scrollIntoView({block:\"start\"}), so 801/853 are no-ops. Nothing handles it: the result block at 1396 is `mt-12 scroll-mt-6` with no min-height, the streaming placeholder at 1424-1427 is a fixed 92px, and .skeleton (app/globals.css:616) adds none. tests/try-within-reach.test.ts:19-22,129-134 documents the latch as deliberate and only pins revealPanel \u2014 nothing asserts the skeleton reaches the top. Content above the block is ~one webview screen by the page's own comments (1218-1221), so main's pb-24 + a one-row footer cannot make the doc tall enough; the scroll is clamped.\n\nMagnitude overstated: BrowserHint (page 1799, component line 99) renders only in an in-app browser and only while !hasPack \u2014 i.e. throughout streaming, in exactly the Instagram webview the ad buys \u2014 adding ~150px the 891px measurement omits, and revealPanel still lands the finished pack + ask. Real defect, closer to 3."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Real, reachable, correctly cited. At app/try/page.tsx:718 revealResult() fires when the only things below the block's top are the title row (1411) and the 92px skeleton (1421-1431) plus the footer \u2014 well under the 576px a 600px viewport needs to lift it to the top \u2014 so the clamp is structural, not a lucky measurement, and 938-939 latches, making 801/853 no-ops. But the cost is overstated: at the clean end 806 calls revealPanel() (973-977), and with the panel shorter than the viewport \"nearest\" bottom-aligns it, so the tail cards and the signup ask do land on screen (857 does the same on a dropped stream). What is lost is the watch-it-fill moment \u2014 roughly 2 of 6 cards visible while streaming \u2014 not the pack and not the ask. Fix (a), a min-height while streaming, is layout only: no dark pattern, no number. Severity 3, one step below the claimed 2."
+    }
+   ]
+  },
+  {
+   "id": "day-two2",
+   "lens": "day-two",
+   "severity": 3,
+   "title": "REMINDER_ACTIVE_WITHIN_DAYS=14 is live in production and has no floor, so a student who studies and then goes quiet for fifteen days is permanently unreachable \u2014 the only thing that could bring them back is the mail it stops.",
+   "evidence": "app/api/cron/reminders/route.ts:352-353: `if (activeWithin !== null && !studiedWithin(studyDays.get(u.id) ?? [], activeWithin)) { stats.skippedDormant++; continue; }`. `studiedWithin` is lib/dates.ts:230-239 \u2014 `return days.some((d) => d > floor && d <= tomorrow)` where `floor = daysBefore(today, window)` \u2014 so a most-recent study_sessions day older than the window is false, on this run and on every later run, because the row never gets newer while the student is away.\n\nThe window is not hypothetical. RESUME.md:219-221 records `REMINDER_ACTIVE_WITHIN_DAYS` \"Set to `14` in Vercel Production on 2026-08-26; unset it once Gmail accepts the mail again\", and META-ADS-RUNBOOK.md:107 tells the owner to keep it at 14 through the ad flight.\n\nThe gate applies to everyone identically. There is no exemption for a student who has never been emailed, no shorter window for a new account, and no periodic win-back \u2014 route.ts:352 is the whole rule. Re-entry requires a study_sessions row, which lib/streak.ts:124 writes only from inside the app (callers: app/pack/[id]/page.tsx:1244 and :1420, components/ReviewSession.tsx:185, app/quiz/[id]/page.tsx:327). And there is no second channel to cause that visit: no push anywhere in the tree, and lib/reminders.ts is the only sender.\n\nRESUME.md:222-224 justifies the gate with \"A held-back student is not marked as reminded, so they hear from us the day they come back.\" That sentence is circular. Coming back is the thing the email exists to cause.",
+   "cost": "The engaged half of the cohort \u2014 the students who did rate cards, who are the only plausible buyers this funnel produces. One exam week, one holiday, one fortnight of being busy, and they cross day 15 and drop out of the send list for good. This is precisely the population worth paying to keep, and the mechanism that keeps them switches itself off at exactly the moment it is needed. It also hides itself in the readout: they leave as `skippedDormant`, which reads like a healthy quiet list rather than an audience being narrowed permanently.",
+   "fix": "Give the gate a floor and an exit. Two changes in route.ts around line 352: (1) exempt an account whose `last_reminder_sent` is null or whose signup is inside the window \u2014 someone who has never received a reminder has not proved the mail is unwanted, and holding it back cannot protect a reputation it never spent; (2) allow one win-back send per lapsed student per month \u2014 if `dayKey(prof.last_reminder_sent)` is more than ~30 days old and they have cards due, send anyway. Both are cheap on volume at ~7 recipients a day, which is what RESUME.md:225-227 already says about a daily cap, and both preserve the deliverability intent: the thing that earned the Gmail refusals was a daily batch to everyone, not one message a month to a student with a real queue waiting.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cited code says exactly what is claimed. route.ts:352 is an unconditional `continue` with no exemption for never-emailed or new accounts; dates.ts:230-238 `days.some(d => d > floor && d <= tomorrow)` is false forever once the newest study_sessions day passes the window, and lib/streak.ts:73/124 is the only writer, called only from app/pack/[id]/page.tsx:1244,1420, components/ReviewSession.tsx:185, app/quiz/[id]/page.tsx:327,424. lib/reminders.ts is the only sender (no other Resend caller, no push). vercel.json crons it daily. RESUME.md:219-221 and RUNBOOK:107 confirm 14 is live. Not refutable.\n\nSeverity overstated on two points: \"permanently\" is wrong \u2014 the gate is an env var both docs already tell the owner to unset, restoring reach with no deploy; and reminder-queue.ts:247-248 records Gmail refusing 65/66 sends, so the withheld mail has near-zero present value. Cutoff is day 14, not 15."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation holds in the current tree, and none of the four files is dirty (only META-ADS-RUNBOOK.md is modified, and its line 107 still says keep 14). route.ts:352-355 is verbatim the gate; dates.ts:230-239 is verbatim `days.some((d) => d > floor && d <= tomorrow)`; reminder-queue.ts:266-272 `activeWindowDays` has no upper/lower clamp and no exemption; vercel.json schedules the run daily at 16:00 UTC. I grepped every guard: tests/reminder-queue.test.ts:373-421 pins the gate's ORDER (before buildSubject, before last_reminder_sent) but nothing pins a floor or a win-back, and :382-385 affirmatively asserts a never-studied student is always outside the window. No sibling re-entry exists.\n\nSeverity 2, not 3: the off-switch is one Vercel variable already documented at META-ADS-RUNBOOK.md:107, the channel it withholds is the one Gmail refused 65/66 times (RESUME.md:205-212), and day 15 falls past a $100 flight."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. Citations verified: app/api/cron/reminders/route.ts:352-353 is the whole gate; lib/dates.ts:238 `days.some(d => d > floor && d <= tomorrow)` stays false once the newest study day passes the window; RESUME.md:219-221 and META-ADS-RUNBOOK.md:107 both record 14 live in Production. Reachable: vercel.json schedules the cron daily, the loop has no plan gate, and prefsVerdict (lib/reminder-queue.ts:160-161) defaults to enabled. lib/streak.ts:124 is the only study_sessions writer and lib/reminders.ts the only sender, so there is no second channel. Money is overstated, not invented: lib/reminder-queue.ts:249-251 records Gmail refusing 65 of 66 sends, so the gate withholds a stream that mostly does not arrive today, and it is one env var both docs already tell the owner to unset \u2014 severity 2. Fix caveat: exempting every last_reminder_sent=null account reopens the volume valve the gate exists to close; the monthly win-back is the sound half."
+    }
+   ]
+  },
+  {
+   "id": "payment-failure1",
+   "lens": "payment-failure",
+   "severity": 3,
+   "title": "The post-checkout plan poll is armed by a single-use sessionStorage token that the root layout takes first, so the screen that took the money never re-reads the plan and keeps a live buy button in front of somebody who has just paid.",
+   "evidence": "lib/plan-refresh.ts:84-97 \u2014 takeUpgradeStarted() reads the mark and removes it (line 88). It is tab-global and one-shot.\n\nlib/use-plan-refresh.ts:81-86 \u2014 that mark is the ONLY thing that starts the 5-read post-checkout schedule. The loser falls to `isStale(lastReadAt)`, and lastReadAt is set to Date.now() at effect start (line 57), so it does nothing for STALE_MS = 10s (plan-refresh.ts:45) and then only one read per visibilitychange.\n\nThere are twelve consumers and at least two are always mounted together: app/loading-wrapper.tsx:301 (root layout, every page) plus app/upgrade/page.tsx:102, app/podcast/page.tsx:68, app/dashboard/page.tsx:197, app/upload/page.tsx:383, app/signed-in-home.tsx:78.\n\nThe race is not a coin flip. The wrapper resolves its userId with supabase.auth.getSession() \u2014 a local read, and the comment at app/loading-wrapper.tsx:319-345 says so explicitly \u2014 while app/upgrade/page.tsx:107, app/podcast/page.tsx:192, app/dashboard/page.tsx:263 and app/upload/page.tsx:432 all use supabase.auth.getUser(), a network round trip. The wrapper's userId lands first and its effect eats the mark.\n\nEach instance owns its own useState (loading-wrapper.tsx:298 vs upgrade/page.tsx ~101); nothing hands the winner's answer to the others.",
+   "cost": "The visitor from the advert pays $5.59 at Lemon Squeezy and comes back. The wrapper's poll flips only the bottom nav's sixth tab (loading-wrapper.tsx:164) and the sidebar (:498). /upgrade's own plan stays \"free\", so the Pro card keeps its live Get Pro button (upgrade/page.tsx:301-305), keeps the free-quota strip (:455), and shows no Manage-subscription line; on /podcast the Max wall stays padlocked. The buyer reads that as \"my payment did nothing\". They then either press Get Pro again \u2014 a second checkout, a second overlapping subscription, the exact double-charge HANDOFF-CONVERSION.md:310-317 says the PlanUnknown work existed to prevent \u2014 or they take the 7-day refund the same page just promised them (en.ts:318). Every sale in this funnel lands on one of these screens, so it fires on the first purchase, not an edge case.",
+   "fix": "Stop making the mark exclusive, in lib/plan-refresh.ts and lib/use-plan-refresh.ts. (1) takeUpgradeStarted should not remove the key; give each hook instance its own consumed-once ref so every mounted instance runs its own schedule for one purchase attempt, and clear the key when a read reports the plan actually moved or when MARK_TTL_MS expires. (2) While there, don't let the schedule end the purchase: keep the mark set until a read reports a change, so a webhook slower than the ~29s in RETRY_DELAYS (plan-refresh.ts:42) doesn't strand a paid student on a live buy button \u2014 in Instagram's webview there is no second tab to switch to, so nothing else will ever wake the poll. No copy changes, no new claims.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Mechanism verified. plan-refresh.ts:88 removes the key before validating; use-plan-refresh.ts:81-86 is the only starter of scheduleReads; loading-wrapper.tsx:301 mounts the hook in the root layout on every route; there is no plan context (only app/language-provider and app/theme-provider), so upgrade/page.tsx:102 keeps its own state. The wrapper resolves userId via getSession (loading-wrapper.tsx:343) against getUser (upgrade/page.tsx:107), so it registers first and eats the mark.\n\nBut the title overstates. In the Instagram webview CheckoutLink.tsx:232 renders a SAME-TAB anchor, so the return is either a fresh load \u2014 upgrade/page.tsx:121 readProfile runs again \u2014 or a bfcache pageshow where isStale(lastReadAt) is true after a >10s checkout, giving one read (use-plan-refresh.ts:84). Only the 2/4/8/15s retries are lost, so it bites solely when the webhook lands after the visitor is already back."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Not refuted; both lib files are unmodified in the tree. plan-refresh.ts:88 still removes UPGRADE_KEY, and use-plan-refresh.ts:81-86 makes that mark the only trigger for scheduleReads. loading-wrapper.tsx:301 mounts on every route (app/layout.tsx:298) beside app/upgrade/page.tsx:102; each holds private useState and loading-wrapper.tsx:545 passes {children} with no plan context, so the winner's answer never reaches the loser. Race direction confirmed: wrapper reads getSession (local), upgrade/page.tsx:107 getUser (network). Consequence confirmed: upgrade/page.tsx ~302 draws a live CheckoutLink while plan===\"free\". No test covers concurrent instances; tests/plan-refresh.test.ts:104-109 enshrines the one-shot mark. Lowered to 2: \"never re-reads\" overstates \u2014 the loser still gets one read (use-plan-refresh.ts:84-85, or its fresh mount read after CheckoutLink's in-app same-tab return); it loses only the 2/4/8/15s retries."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. Every citation holds. plan-refresh.ts:88 removes the key; use-plan-refresh.ts:81-83 is the only starter of the 5-read schedule; lastReadAt=Date.now() at effect start (:57) vs STALE_MS=10s (plan-refresh.ts:45). LoadingWrapper wraps every route (layout.tsx:298) with its own plan state (loading-wrapper.tsx:299,301); {children} is not keyed on plan (:545), so nothing propagates. Race direction confirmed: wrapper getSession (:343) vs upgrade getUser (upgrade/page.tsx:107). Live buy button and free strip both gate on plan===\"free\" (upgrade/page.tsx ~301,~455); manage-sub gates on paying. Refund copy en.ts:318; double-charge rationale HANDOFF-CONVERSION.md:305-317. Reachability is stronger, not weaker: CheckoutLink.tsx:232-238 makes checkout SAME-TAB in-app, so the ad buyer returns to /upgrade itself. Partial overstatement: on a full reload /upgrade re-reads on mount (:118-129); the harm is the bfcache/pageshow path (use-plan-refresh.ts:103), where it truly gets one read. Fix needs no copy or dark pattern."
+    }
+   ]
+  },
+  {
+   "id": "payment-failure2",
+   "lens": "payment-failure",
+   "severity": 3,
+   "title": "profiles.customer_portal_url stores Lemon Squeezy's 24-hour signed portal link and serves it forever, so the \"cancel any time\" control and the only Pro-to-Max path are dead a day after purchase.",
+   "evidence": "app/api/webhooks/lemonsqueezy/route.ts:72 reads payload.data.attributes.urls.customer_portal, and :149-150 writes it to profiles.customer_portal_url. Lemon Squeezy documents urls.customer_portal as pre-signed and valid for 24 hours from the time of the request that produced it.\n\nlib/checkout.ts:52-54 \u2014 managePlanUrl(portalUrl) returns that stored string whenever it is non-empty; the /my-orders fallback is only reached when the column is empty, so a rotted link always wins over it.\n\nIt is the sole billing control on every money screen: app/upgrade/page.tsx:366 and :463, components/UpgradeWall.tsx:83, app/settings/page.tsx:918 and :1015, app/signed-in-home.tsx:746 and :795, app/profile/page.tsx:647 and :656, plus /solve and /podcast.\n\nNothing refreshes it except another applied subscription webhook \u2014 route.ts:150 rides inside the same write that sets the plan \u2014 i.e. once a month at renewal.\n\nThe copy that depends on it: lib/i18n/dictionaries/en.ts:318 \"Cancel any time from your account\", and :339 \"Open Manage subscription in the app and cancel in the customer portal.\"",
+   "cost": "From roughly 24 hours after the first payment, the app's only cancel control lands on an expired signature. A subscriber who wants out and cannot get out disputes the charge with their card issuer instead: that costs the refund plus a chargeback fee and counts against a Lemon Squeezy store whose whole history is about to be a handful of orders. The same dead link is also the only route from Pro to Max \u2014 app/upgrade/page.tsx:361-368 and components/UpgradeWall.tsx:81-87 deliberately send a paying subscriber to the portal rather than a second checkout so the change prorates \u2014 so the $7.99 to $24.99 move, the most valuable transaction this funnel can produce, is unreachable for anyone more than a day past their purchase. And the sentence on the pricing screen at en.ts:318 stops being true for every subscriber on day two.",
+   "fix": "Stop storing the URL as if it were durable. profiles.plan_subscription_id is already written on every applied subscription event (lib/profile.ts:389 and :483), so mint the link at press time: a small server route that reads the signed-in user's plan_subscription_id, calls Lemon Squeezy's GET /v1/subscriptions/{id} with a server-side API key, and 302s to the fresh urls.customer_portal. Point managePlanUrl at that route instead of at the column, and keep MANAGE_SUBSCRIPTION as the fallback for rows with no subscription id. Optionally drop the column write at route.ts:150 so nothing can serve a stale one again. No copy changes and no new claims \u2014 it only makes en.ts:318 and :339 true again.",
+   "verdict": "survives",
+   "kills": 0,
+   "refuters_answered": 3,
+   "severity_final": 2,
+   "verdicts": [
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Every citation is exact. app/api/webhooks/lemonsqueezy/route.ts:72 reads urls.customer_portal; :149-150 writes it to profiles.customer_portal_url. lib/checkout.ts:52-53 returns `portalUrl || MANAGE_SUBSCRIPTION`, so a stored (rotted) value always beats the /my-orders fallback. Every screen reads the column verbatim: upgrade/page.tsx:366,463; UpgradeWall.tsx:83; settings/page.tsx:918,1015; signed-in-home.tsx:746,795; profile/page.tsx:647,656; solve:439; podcast:221. No refresh exists anywhere: grep for LEMONSQUEEZY_API_KEY / api.lemonsqueezy.com returns nothing, so no route can mint a fresh link. Worse than filed: subscription_payment_success carries an invoice payload whose urls has invoice_url, not customer_portal, so :72 reads undefined and :150 skips \u2014 renewals likely do not refresh it. Copy at en.ts:318,339 confirmed."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. Tree confirms every citation: route.ts:72 reads urls.customer_portal, :150 writes it only inside the plan write (a \"keep\" decision returns first at :133-136); lib/checkout.ts:52-54 returns the stored string whenever non-empty; app/upgrade/page.tsx:361-368 and components/UpgradeWall.tsx:81-87 give a paying user the portal and no second checkout. No Lemon Squeezy API key exists at all (lib/cancel-first.ts:5-11), so nothing can mint a fresh link, and no test pins expiry \u2014 tests/checkout.test.ts:276's own fixture already carries expires=/signature=.\n\nOverstated though. LS docs (site 403s; via search): an expired signed portal URL is not dead \u2014 signature validation fails and the customer gets an email magic-link form into the same portal. Cancel and Pro\u2192Max still complete, one inbox trip later, i.e. it decays to the fallback lib/checkout.ts:26-30 already ships. en.ts:318 and :339 stay true. Severity 2."
+    },
+    {
+     "refuted": false,
+     "confidence": "high",
+     "reason": "Cannot refute. route.ts:72 reads urls.customer_portal, :150 writes it, and the write only runs on decision.kind \"set\" (lib/subscription.ts:104-131) \u2014 subscription_payment_success (status \"paid\") falls to \"keep\" and returns at route.ts:132, so refresh really is renewal-only. lib/checkout.ts:52-54 (portalUrl || MANAGE_SUBSCRIPTION) means a rotted link always beats the fallback, and it is the sole billing control at app/upgrade/page.tsx:366 (the only Pro\u2192Max path) and :463, components/UpgradeWall.tsx:83, app/settings/page.tsx:918/1015. The repo concedes the URL shape itself: tests/checkout.test.ts:275 PORTAL = \"...?expires=1&signature=abc\". en.ts:318/:339 do promise in-app cancellation. Fix adds no dark pattern, no untrue claim, no number. Lowered to 2: no code forces a chargeback (LS emails a receipt, /my-orders self-serves) and the first 24h \u2014 remorse and upsell window \u2014 works."
+    }
+   ]
+  }
+ ],
+ "unjudged": [],
+ "killed": [
+  {
+   "id": "skeptic1",
+   "severity": 3,
+   "title": "The $7.99 is sold entirely on the AI tutor, and no non-payer can ever see the tutor answer a single question \u2014 the wall shows the price and nothing else",
+   "kills": 2,
+   "why": "Both load-bearing claims fail. (1) \"Not one line of tutor output exists on any screen a non-payer can reach\": app/landing-page.tsx:752-773 renders a three-bubble example tutor exchange; en.ts:239-241 is the verbatim text (\"Why does SN2 prefer primary carbons?\" / \"Think about what blocks the backside attack\u2026 what did your Ch. 4 notes say about steric hindrance?\"). That is the finding's own \"cheap version\" fix, already shipped, and one tap from the ad landing (app/try/page.tsx:1112 links to /). (2) \"That is the entire wall \u2014 a category name and a price\": UpgradeWall.tsx:79 renders a description "
+  },
+  {
+   "id": "price-objector3",
+   "severity": 2,
+   "title": "Max costs 3.1x Pro and the only capability it exclusively buys is the phone's own text-to-speech \u2014 which the pricing card says out loud",
+   "kills": 2,
+   "why": "Title contradicted by its own evidence and by the code. Max-exclusive capability isn't only TTS: PLAN_CARDS pro 25\u2192max Infinity (lib/plan.ts:78-82, read by generate per the :60-76 comment) and PLAN_SOLVE_QUOTA 40\u2192Infinity (:143-147, enforced at rate-limit.ts:540) are Max-only and enforced. Two citations say the opposite of the claim: en.ts:323 maxDesc = \"Every feature, with our highest limits \u2014 including 7 audio recaps a month\" (leads on limits; recaps trail), and lib/plan.ts:476 is [...planLimits(plan), ...PLAN_UNMETERED[plan]] where planLimits (:291, stateLimit :284) is exactly where max div"
+  },
+  {
+   "id": "comparison1",
+   "severity": 4,
+   "title": "Every feature money unlocks is an LLM chat; the three capabilities the app's own matrix says no rival has are all free and ungated \u2014 so Pro is priced at the commodity and the moat is given away",
+   "kills": 3,
+   "why": "Central claim is false and both halves of the fix already ship. (1) lib/comparison.ts:31-42 lists TEN capabilities; unheld by every rival are exactly TWO \u2014 `recall` and `voice` \u2014 not three, and `voice` (landing r9 \"Live voice tutor conversation\", en.ts:304) is Pro-only: sold at en.ts:322 proF5 and gated at app/api/chat/route.ts:48. The other ungated routes it calls a moat are not: Solvely's `has` (lib/comparison.ts:161) already includes `whyWrong` and `examPlan`, i.e. quiz-explain and study-plan. (2) Fix \"re-order so proF3/proF2 sit above proF5/proF6\" \u2014 app/upgrade/page.tsx:294 already renders"
+  },
+  {
+   "id": "comparison2",
+   "severity": 3,
+   "title": "The entire comparison apparatus is unreachable from the paid funnel, and the one differentiation sentence /try does show names Anki's free flagship as Stydra's reason to exist",
+   "kills": 2,
+   "why": "Two load-bearing claims are false. (1) \"Unreachable\": app/try/page.tsx:1766 links /#pricing \u2014 the page rendering the table (app/landing-page.tsx:268-293, section :949) and faq q2/a2 (:1094+). De-emphasised is not unreachable, and the finding cites that link itself. (2) \"The whole of /try's answer is attributionSub\": app/try/page.tsx:1477 renders growth.try.saveBody for exactly this visitor (!accountId, !sampleShown) = en.ts:1683 \"spaced repetition, quizzes and a study guide\", and it sits ABOVE the button; lib/comparison.ts:145 gives Anki only [\"srs\",\"weakSpots\"], so the panel already states tw"
+  },
+  {
+   "id": "comparison3",
+   "severity": 3,
+   "title": "lib/comparison.ts has no row for a free general chatbot, so both capabilities it certifies as unique to Stydra are things ChatGPT's free tier does \u2014 the matrix proves an advantage against a peer set the student is not choosing from",
+   "kills": 3,
+   "why": "All three legs fail. (1) \"Certifies as unique to Stydra\" is not what the code says: landing-page.tsx:272-276 renders exactly four named columns (Stydra + the three RIVALS) and each cell's sr-only text is the scoped \"Yes\"/\"No\" for that named product; the footer note (en.ts:284) dates it \u2014 \"Compared on publicly listed features, August 2026\". Nothing claims universality, so r5/r9 (en.ts:301,305) assert only that Turbo/Anki/Solvely don't advertise them, which is true. (2) Reach: lib/comparison.ts is imported only by app/landing-page.tsx:19 and app/vs/*/page.tsx:5. Grepping RIVALS/CAPABILITIES/riva"
+  },
+  {
+   "id": "ninety-seconds1",
+   "severity": 3,
+   "title": "The primary CTA on /try is disabled for 100% of ad arrivals and explains nothing, so the biggest control on the screen swallows the visitor's first tap in total silence.",
+   "kills": 2,
+   "why": "The premise is false. app/try/page.tsx:1293-1317 renders, immediately after the primary inside the same `mt-4` div and under exactly the condition that disables it (`!realPackOnScreen && notes.trim().length === 0`), a full-width `<button className=\"btn-ghost mt-2 w-full sm:w-auto rounded-full px-7 py-2 text-sm font-medium\">` labelled en.ts:1660 \"No notes on you? See it work on sample notes\", whose onClick pastes locale sample notes and runs the demo. It is not a \"smaller sample line\" or a link: .next/server/app/try.html (which the finding itself measured) emits both as sibling `<button>`s, and"
+  },
+  {
+   "id": "day-two3",
+   "severity": 2,
+   "title": "The reminder email \u2014 the only message that reaches a student who has left the app \u2014 never mentions Pro, a price, or a checkout, and the in-app asks that do are gated behind three packs, which is the free plan's entire monthly allowance.",
+   "kills": 2,
+   "why": "Load-bearing claim false. app/pack/[id]/page.tsx:1972 `offersUpgrade = pack!==null && isOwner && !editMode && plan===\"free\"` \u2014 NO pack-count gate. It draws ProOffer (:88-118) at the foot of every pack (:2828) and at the end of every recall session (:2013), rendering t(\"pack.offer.body\",{packs:PLAN_PACK_QUOTA.free,price}) plus CheckoutLink plan=\"pro\" with the price on the button. A free student with ONE pack gets the Pro price + a checkout, not \"nothing but the passive crown tab\". The finding miscites its own counter-example: en.ts:1519 \"Get Pro \u2014 {price} a month\" is pack.offer.cta, not /upgrad"
+  }
+ ]
+}

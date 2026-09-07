@@ -279,9 +279,13 @@ test("every screen saves the name the rules handed back", () => {
     // the exact bug two of these were fixed for once already. The id in the
     // middle is deliberately loose — /onboarding resolves its own rather than
     // reading the state, and tests/session-reads.test.ts is where that lives.
+    // The field list is open-ended now rather than closed: /onboarding writes
+    // the student's language in the same object (one write to profiles, never
+    // two — see tests/attribution.test.ts). What is being asserted has not
+    // moved: the value beside `username` is `name`, the checked one.
     assert.match(
       source,
-      /saveProfile(?:WithOptional)?\(\s*supabase,\s*\w+,\s*\{ username: name \}/,
+      /saveProfile(?:WithOptional)?\(\s*supabase,\s*\w+,\s*\{ username: name[,\s}]/,
       screen,
     );
     assert.doesNotMatch(source, /\.trim\(\)\.toLowerCase\(\)/, screen);

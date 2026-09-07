@@ -111,7 +111,18 @@ test("nothing prints how many things are in a list before it has read the list",
       );
       // The screen has already asked this list how big it is, so whatever it
       // prints here is on a branch that only an answered read can reach.
-      const counted = guards.some((g) => new RegExp(String.raw`\b${list}\.length\b`).test(g));
+      //
+      // Through one level of alias, because /try now names the read instead of
+      // repeating it: `const hasPack = !streaming && cards.length > 0` is a
+      // read of the list, and the panel guarded by `hasPack` has therefore
+      // read it. One level and no further — an alias of an alias is a chain
+      // this scan would be guessing at, and the thing it exists to catch is a
+      // count printed with no read behind it at all, which still fails.
+      const aliases = [
+        ...code.matchAll(new RegExp(String.raw`\bconst\s+(\w+)\s*=[^;\n]*\b${list}\.length\b`, "g")),
+      ].map((a) => a[1]);
+      const reads = [String.raw`\b${list}\.length\b`, ...aliases.map((a) => String.raw`\b${a}\b`)];
+      const counted = guards.some((g) => reads.some((r) => new RegExp(r).test(g)));
 
       if (!settled && !known && !counted) {
         unread.push(`${rel}: ${m[0]} with nothing behind it`);

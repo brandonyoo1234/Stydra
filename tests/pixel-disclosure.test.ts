@@ -49,6 +49,14 @@ test("every identifier the code attaches is one the notice lists", () => {
     ["the user agent", /out\.client_user_agent = identity\.userAgent/, /user agent/i],
     ["the hashed email", /matching\.em = em/, /SHA-256 hash of your email/i],
     ["the account id", /matching\.external_id = external/, /account identifier/i],
+    // The anonymous browser id (`stydra_anon`) became a second `external_id`
+    // in lib/capi.ts, because the campaign optimises on the Lead and a Lead is
+    // anonymous by construction — so `userId` was null on the only event that
+    // mattered. It is a match key in its own right: it is what joins that Lead
+    // to the sign-up and the Purchase out of the same browser weeks later, and
+    // the notice has to name it rather than let "your account identifier"
+    // stand for it.
+    ["the browser id", /hashId\(identity\.anonId\)/, /hash of the random identifier in the stydra_anon cookie/i],
     ["the hashed name", /out\.fn = \[fn\]/, /hash of the name you gave at checkout/i],
     ["the stored click id", /fbclid: click\.fbclid/, /click identifier from the advert/i],
   ];

@@ -82,6 +82,16 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // would swallow the one event that says whether an advert ever reached a
   // real pack.
   "stydra-first-pack": "PER_USER",
+  // Which pack this account just claimed, so Back from it lands on the pack
+  // instead of the "your pack didn't survive" page. One student's own history,
+  // and scoped for the shared-computer reason: the second person to sign in
+  // would otherwise be rescued onto a pack that is not theirs.
+  "stydra-claimed-pack": "PER_USER",
+  // Whether this account's CompleteRegistration has already been reported.
+  // Scoped for the same shared-computer reason as the first-pack mark above:
+  // unscoped, the second person to sign up on a borrowed phone is silently
+  // counted as already registered and the event that pays for the ad is lost.
+  "stydra-registered": "PER_USER",
 
   // The browser's, the tab's, or the not-yet-signed-up visitor's.
   "stydra-theme": "DEVICE",
@@ -92,6 +102,16 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // session that is thrown away when the app closes.
   "stydra-browser-hint-dismissed": "DEVICE",
   "stydra-pending-pack": "DEVICE",
+  // The notes a visitor pasted into the demo, kept so a refusal — the daily
+  // ceiling, the hourly per-address cap, an outage — can hand them to /upload
+  // through the signup instead of throwing them away. The browser's for the
+  // same reason as the pack above it and more plainly: it is written by
+  // somebody with no account, so at the moment of the write there is no name
+  // to scope it with. The shared-computer hazard the scoping rule exists for
+  // is answered where it can be — one hour in lib/pending-notes.ts rather than
+  // the pack's seven days, and readers that restore it only to a signed-out
+  // visitor on /try or to an arrival carrying the demo's own `?draft=try`.
+  "stydra-pending-notes": "DEVICE",
   "stydra-sample-notes": "DEVICE",
   "stydra-upgrade-started": "DEVICE",
   // The funnel log's visitor id. The browser's by definition: it exists to
@@ -105,6 +125,21 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // survive until one does. Nobody's name is in it — the utm_* parameters we
   // put on our own links, Meta's click id, and which page the click landed on.
   "stydra-attribution": "DEVICE",
+  // Whether this visitor said yes to the Meta pixel. The browser's, and it has
+  // to be: it is answered before any account exists, it is the record that the
+  // question was asked at all, and scoping it to an account would re-ask
+  // somebody who has already answered every time they signed out.
+  "stydra-consent": "DEVICE",
+  // The same answer as `stydra-consent`, written as a cookie because the two
+  // readers that matter cannot see localStorage: the ES5 head script that
+  // decides whether to install the pixel at all, and app/api/events, which
+  // must make the same decision on the server. The localStorage copy is the
+  // durable one; this is how it reaches those two.
+  "stydra_consent": "DEVICE",
+  // Which side of the EEA/UK line this request came from, written by the
+  // proxy at the repo root from Vercel's geo header. The browser's, and it
+  // names nobody: it is a country bucket, not a location.
+  "stydra_region": "DEVICE",
 
   // Not a key at all: the fallback salt for hashing an anonymous visitor's IP.
   "stydra-anon-try": "NOT_STORAGE",

@@ -22,8 +22,9 @@ build` compiling all 56 static pages.
 | **1** | [Run `db/funnel-events.sql`](#funnel-events) — one paste in the Supabase SQL editor | Nothing measures the funnel until this table exists. The code that writes to it is already deployed and already failing soft: it inserts, the database answers `42P01 relation does not exist`, the line goes to the server log and the visitor sees nothing at all. So the site is fine and the numbers are zero, which is the worst combination to discover after paying for traffic — a campaign that looks like it converted nobody and a table that was never asked. Run it before the first advert, not after. |
 | **2** | [Run `db/anon-try-cookie.sql`](#anon-try-cookie) — one paste, and set `ANON_COOKIE_SECRET` | The free demo is capped one-per-visitor, and until this runs "visitor" means "IP address". A mobile carrier puts thousands of phones behind one address, so on paid mobile traffic the second person to tap the advert that day is told they have already used a demo they have never seen. That is the most expensive sentence in the funnel and it is shown to someone whose click was paid for. The column this adds lets the cap count a signed cookie instead, with the address demoted to an hourly ceiling. Nothing changes until both this and the secret are in place; with either missing the route runs today's IP-only cap unchanged. |
 | **3** | [Run `db/profile-attribution.sql`](#profile-attribution) — one paste | This is the only thing in the system that can answer "which campaign produced revenue". The purchase arrives from the Lemon Squeezy webhook with no browser attached, so there is nothing in it to join back to the advert click; the account is the join, and these columns are where the campaign is written at sign-up. Without them the app saves the account, logs a line naming this file, and loses the attribution for good — it is a first touch, and it does not come round again. Run it before the first advert. |
+| **4** | [Run `db/profiles-plan-grant.sql`](#profiles-plan-grant) — one paste | Until this runs, the paywall is writable from the browser. Supabase gives the `authenticated` role UPDATE on every column of every table by default, and the publishable key carrying that role ships inside the JavaScript of every page — so `PATCH /rest/v1/profiles?user_id=eq.<their own id> {"plan":"max"}` is a request any signed-in student is entitled to make against their own row, and it is a Max subscription. Row-level security does not disagree, because the row really is theirs. Nothing downstream notices either: the value is one the app expects and the Lemon Squeezy webhook is the only other writer, so there is no reconciliation to catch it. This is the one step here that is worse after the advert than before it — every click that becomes an account is another browser holding the key. |
 
-All three steps are new since this branch started; everything above them in
+All four steps are new since this branch started; everything above them in
 this file that used to be here has been run: `db/invite-owner.sql` and
 `db/friends-owner.sql` both went into production on 2026-08-24 and are recorded
 below as done.
@@ -50,8 +51,10 @@ two files with no REST-visible effect — `db/profiles-unique.sql` and
 script at its first error, and files pasted after them landed. Between all
 eight, exactly one row was deleted: a duplicate `study_sessions` row.
 
-Already done and verified before this: `db/anon-try.sql`, the Lemon Squeezy
-7-day trial, `ANON_IP_SALT`, and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
+Already done and verified before this: `db/anon-try.sql`, `ANON_IP_SALT`, and
+`NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`. The Lemon Squeezy 7-day trial was on this
+list until 2026-08-24 and is now the opposite of a done item — see
+[the trial switch stays off](#no-trial).
 `db/language.sql` and `db/reminders.sql` predate this branch — they are on
 `main` and their features are live, so there was nothing to run for those two.
 `db/funnel-events.sql`, `db/anon-try-cookie.sql` and `db/profile-attribution.sql`
@@ -863,6 +866,76 @@ would refuse the advert click a week later.
 
 ---
 
+<a id="profiles-plan-grant"></a>
+
+## 4. Run `db/profiles-plan-grant.sql`
+
+**What it is for.** It takes the blanket UPDATE privilege off `profiles` for
+signed-in users and hands back only the columns a student actually edits — the
+username, the avatar, the language, the reminder switch, and the eight
+`signup_` columns their own browser writes at sign-up. `plan` is not one of
+them, and neither are `plan_updated_at`, `plan_subscription_id` or
+`customer_portal_url`. Those stay writable by the Lemon Squeezy webhook, which
+signs with the service role and is not touched by any of this.
+
+**Why row-level security is not already enough.** It answers a different
+question. The policy on `profiles` decides *which row* a request may write, and
+it is correct: a student may write their own. What no policy can say is *which
+column*, because a policy's `with_check` sees the row an update would leave
+behind and nothing of the row it started from — by the time it looks, "was
+`plan` free before?" is not a question the database can still answer. "You may
+edit your profile, but not the part of it you paid for" is a column privilege
+or it is nothing.
+
+**What to do.** Open the Supabase SQL editor, paste the whole contents of
+[db/profiles-plan-grant.sql](db/profiles-plan-grant.sql), and press Run. It
+should say `Success. No rows returned`. Safe to run twice: revoking a privilege
+that is not held and granting one that is are each a no-op. Reversible in one
+line — `grant update on profiles to authenticated` puts it back exactly as it
+was.
+
+**What to check afterwards.** Run this, which is also in
+[PRE-FLIGHT.md](PRE-FLIGHT.md):
+
+```
+select column_name, privilege_type
+from information_schema.column_privileges
+where table_name = 'profiles'
+  and grantee = 'authenticated'
+  and privilege_type = 'UPDATE'
+order by column_name;
+```
+
+It should list the twelve columns the file grants and nothing else. An empty
+result is the failure that matters: it means the revoke ran and the grant did
+not, and every profile save in the app is now refused. So follow it by using
+the app — sign in, change your username on `/settings`, reload, and see it
+stick. Then the negative, which is the one that actually proves the point:
+signed in as a student, `PATCH /rest/v1/profiles?user_id=eq.<their id>` with
+`{"plan": "max"}` must come back `403` with `42501`, "permission denied for
+column plan", instead of `204`.
+
+**What it does not close.** INSERT. Revoking UPDATE narrows updates and nothing
+else, and `saveProfile` in [lib/profile.ts](lib/profile.ts) inserts from the
+browser when the row is not there yet — which, for an account that has just
+been created, is the ordinary case right up until onboarding saves a username.
+A student who inserts their own first profile row can still choose what is on
+it. That is the same mechanism aimed at a different statement and it is
+deliberately a separate change, because it is a different risk: get the column
+list wrong on UPDATE and a settings save fails, get it wrong on INSERT and
+nobody can finish signing up at all.
+
+**What keeps the list right.** Not vigilance.
+[tests/profiles-plan-grant.test.ts](tests/profiles-plan-grant.test.ts) reads the
+granted columns out of the `.sql` and, separately, reads every `saveProfile`
+call in the app that is made with the browser's own client, and fails if the two
+sets stop being equal — in either direction. A column granted that nothing
+writes is the grant drifting back towards the default it replaced; a column
+written that is not granted is a save that passes every test here and returns
+403 in production, because a test database has no grants on it.
+
+---
+
 <a id="invite-owner"></a>
 
 ## Done — `db/invite-owner.sql` (applied 2026-08-24) 🔒
@@ -1544,48 +1617,54 @@ flashcards*. You should get real flashcards, not the unavailable message.
 
 ---
 
-## Already done: the 7-day free trial in Lemon Squeezy
+<a id="no-trial"></a>
 
-Worth spot-checking once: open a checkout link in a private window and confirm it
-says the first 7 days are free. Instructions kept below for reference.
+## Do not switch on: the free trial in Lemon Squeezy
 
-**Why:** the pricing copy now promises a 7-day free trial on Pro and Max
-(`proTrial` / `maxTrial` in every dictionary). If the trial isn't configured, the
-site is making a promise checkout doesn't keep — the fastest way to lose trust at
-the exact moment someone was about to pay.
+**This section used to say the opposite.** Until 2026-08-24 the pricing copy sold
+Pro and Max on a 7-day free trial, and this document told you to enable that
+trial on both variants. The trial was then removed from the product: `TRIAL_DAYS`
+in [lib/plan.ts](lib/plan.ts) is all zeros, the `proTrial` / `maxTrial` badges are
+gone from all ten dictionaries, and no sentence anywhere on the site offers one.
+The instructions are kept here, inverted, because a removed feature that leaves no
+note behind is a feature somebody turns back on.
 
-**Where:** Lemon Squeezy dashboard → **Store → Products** → your Stydra product →
-edit each **variant**.
+**Leave "Has a free trial" OFF on both variants.** If it is already on, turn it
+off before the first advert runs, and check it in the dashboard rather than
+assuming — this is the one setting in the store that can take money off the table
+without erroring anywhere.
 
-Pro and Max are two variants of a single product. You can match them to the
-checkout links in [lib/checkout.ts](lib/checkout.ts):
+**What breaks if it is on.** Lemon Squeezy sends the subscription with status
+`on_trial`. `LIVE` in [lib/subscription.ts](lib/subscription.ts) lists exactly
+`active` and `past_due`; `on_trial` is deliberately absent, so the payload falls
+through to the "keep" branch and the account's plan is **left alone rather than
+granted**. The buyer completes checkout, sees no charge and no Pro, and the only
+paying path in the funnel fails silently on the person furthest down it. Nothing
+logs an error, because nothing went wrong — the app was told about a state its own
+checkout cannot produce, and correctly refused to guess.
+
+That both-ways contract is held by `tests/trial-contract.test.ts`: it reads
+`TRIAL_DAYS` and the `LIVE` list and fails if either side moves without the other.
+So reintroducing a trial is a code change and a copy change, not a dashboard
+switch. Doing it in the dashboard alone is the failure above.
+
+**Still true, and still worth knowing** — Pro and Max are two variants of a single
+product, matched to the checkout links in [lib/checkout.ts](lib/checkout.ts):
 
 | Plan | Checkout link ends with |
 | --- | --- |
 | Pro | `863b1269-a3fc-429b-8c0d-90c2b0049fc5` |
 | Max | `45142fc4-e687-4842-aafb-43ed379d5d96` |
 
-**What, for each of the two variants:**
-1. Open the variant → **Pricing** section.
-2. Find **Has a free trial** (Lemon Squeezy labels it "Free trial" / "Include a
-   free trial period") and enable it.
-3. Set the trial length to **7 days**.
-4. Save. Repeat for the other variant.
-
-Leave everything else alone — price, interval, and the variant **names** must keep
-containing the words "Pro" and "Max". The webhook maps plans by matching those
-words in `variant_name`
+Leave the variant **names** containing the words "Pro" and "Max". The webhook maps
+plans by matching those words in `variant_name`
 ([app/api/webhooks/lemonsqueezy/route.ts:22](app/api/webhooks/lemonsqueezy/route.ts:22)),
-so renaming Pro to something like "Standard" would silently stop granting plans.
+so renaming Pro to something like "Standard" would silently stop granting plans —
+the same shape of failure as the trial, and the same absence of an error.
 
-**No code change needed on my side:** the webhook already treats `on_trial` as a
-live subscription and grants the paid plan
-([route.ts:82](app/api/webhooks/lemonsqueezy/route.ts:82)), and a trial that's
-cancelled before it converts comes through as `subscription_expired` → back to
-free. So trials work the moment you flip the switch.
-
-**Verify:** open a checkout link in a private window — it should say the first 7
-days are free and that you won't be charged today.
+**Verify:** open a checkout link in a private window. It should ask for payment
+today, name the price from [lib/plan.ts](lib/plan.ts), and say nothing about a
+trial or a free period.
 
 ---
 
@@ -1704,7 +1783,7 @@ asked:
 
 Every string in the app is translated in every locale (si, es, fr, pt, de, hi, zh,
 ja, ko), not just falling back to English. Korean was added last and is the tenth.
-A parity check confirms 1,369/1,369 keys present in each, with `{n}`/`{count}`
+A parity check confirms 1,431/1,431 keys present in each, with `{n}`/`{count}`
 placeholders intact — and it runs in `npm test`, so a key added to English in one
 locale and forgotten in the other nine fails the build rather than shipping.
 

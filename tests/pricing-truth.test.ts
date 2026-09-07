@@ -29,7 +29,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import type { GatedFeature } from "../lib/rate-limit";
-import { PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA } from "../lib/plan";
+import {
+  PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA,
+  PLAN_LIMITS, quotaFor, stateLimit,
+} from "../lib/plan";
 import { apiRoutes, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import en from "../lib/i18n/dictionaries/en";
@@ -135,13 +138,51 @@ test("every language quotes the real solve quotas", () => {
 
 test("the plans the table calls unlimited are unlimited", () => {
   // Three bullets say the word, and each of them is a row in a table above.
-  assert.equal(isFinite(PLAN_PACK_QUOTA.pro), false, "proF1 sells unlimited packs");
-  assert.equal(isFinite(PLAN_PACK_QUOTA.max), false, "maxF2 sells unlimited packs");
+  // Max's packs are promised by inheritance — maxF1 is "Everything in Pro",
+  // and proF3 is the unlimited-packs bullet — so it is a row too.
+  //
+  // proF3, not proF1: the Pro column gained "Everything in Free, plus:" as its
+  // opening line and everything under it shifted. The key is named here only
+  // to say which sentence each number is standing behind, and a name that has
+  // gone stale is worse than none — so the test below pins where the claim
+  // now lives rather than leaving these three messages to rot quietly.
+  assert.equal(isFinite(PLAN_PACK_QUOTA.pro), false, "proF3 sells unlimited packs");
+  assert.equal(isFinite(PLAN_PACK_QUOTA.max), false, "maxF1 sells everything in Pro, and proF3 is unlimited packs");
   assert.equal(isFinite(PLAN_SOLVE_QUOTA.max), false, "maxF5 sells unlimited solves");
   // And the one exclusive that is a real gate rather than a bigger number.
   assert.equal(PLAN_PODCAST_QUOTA.free, 0, "maxF3 calls audio recaps exclusive");
   assert.equal(PLAN_PODCAST_QUOTA.pro, 0, "maxF3 calls audio recaps exclusive");
   assert.ok(PLAN_PODCAST_QUOTA.max > 0, "and Max is the plan that has them");
+});
+
+test("the Pro column is allowed to claim everything in Free", () => {
+  // Max's list had opened with "Everything in Pro" since the table was written,
+  // and Pro's opened with a feature. So a reader comparing the two paid columns
+  // was told Max contains Pro and left to guess whether Pro contains Free —
+  // six bullets against six bullets reads as two offers to choose between, and
+  // the four things Free is best known for (quizzes, spaced repetition, friends,
+  // the leaderboard) appear in nobody's paid column.
+  //
+  // The line is a promise about every row of the table above it, so every
+  // metered thing has to be at least as generous on Pro as on Free. Audio
+  // recaps are the near miss — zero on both — which "everything in Free, plus"
+  // survives and a "more of everything" wording would not.
+  for (const limit of PLAN_LIMITS) {
+    assert.ok(
+      quotaFor(limit.quotas, "pro") >= quotaFor(limit.quotas, "free"),
+      `Free gets ${stateLimit(limit, "free")} and Pro only ${stateLimit(limit, "pro")}`,
+    );
+  }
+  // English only, deliberately, and unlike the counts above: nine translations
+  // of "Everything in Free, plus:" share no word a regex could hold them all
+  // to, so this catches the edit in the column where the edit is made.
+  const p = en.landing.pricing as Record<string, unknown>;
+  assert.match(String(p.proF1), /everything in free/i, "Pro's column stopped saying it contains Free");
+  assert.match(String(p.maxF1), /everything in pro/i, "Max's column stopped saying it contains Pro");
+  // And the bullet the three messages above name by key, so the next reshuffle
+  // of this column fails here rather than leaving them pointing at a number's
+  // old neighbour.
+  assert.match(String(p.proF3), /unlimited/i, "the unlimited-packs bullet is no longer proF3");
 });
 
 test("the sentences describing one paste name no card count", () => {
@@ -251,6 +292,19 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   // One line under the packs meter on the last free pack of the month, and
   // only where a deployment has configured upgrade timing at all.
   { file: "components/LastFreePack.tsx", withholds: null },
+  // One line inside the "your pack is ready" banner, saying how many cards the
+  // same notes would have made on Pro. It withholds nothing: the free pack it
+  // sits under is built, saved and open, and the cap it names is the one the
+  // generator already applied.
+  { file: "app/upload/page.tsx", withholds: null },
+  // Added when /pack stopped being the one screen in the funnel with no price
+  // on it. Every claimed ad signup is landed here (app/claim/page.tsx →
+  // `landingFor`), and the only paid affordance used to be a padlock pill on
+  // the voice-tutor button. `withholds: null`: the panel it now draws is an
+  // offer and a checkout link, not a wall — nothing on this screen is taken
+  // away from a free account, and /api/grade, the thing the panel is offered
+  // underneath, is in no `enforcePlanFeature` call at all.
+  { file: "app/pack/[id]/page.tsx", withholds: null },
 ];
 
 const COMPARES_PLAN = /\bplan\w*\s*[!=]==\s*"(free|pro|max)"/;
@@ -415,4 +469,93 @@ test("nothing claims a speed the plans cannot deliver", () => {
     [],
     "these sell speed, and every route still hardcodes one model for everyone",
   );
+});
+
+/**
+ * The free-plan banner sells Pro, and it stands next to the button that buys it.
+ *
+ * It used to read "Unlock unlimited packs, friends & audio recaps." One of the
+ * three was true. Friends and the leaderboard are free — freeF5 sells them as
+ * free, and the tests above pin that they really are — so a free account was
+ * being offered something it was already using. Audio recaps are Max-only:
+ * PLAN_PODCAST_QUOTA.pro is 0, and the button directly under that sentence buys
+ * Pro. So the two concrete reasons to click were the two false ones, and the
+ * banner was at its most persuasive exactly where it was wrong.
+ *
+ * English is checked by vocabulary, because English is where a revert would be
+ * written first and the other nine are translated from it afterwards. The nine
+ * are checked against their own dictionaries: the words that locale uses for
+ * friends, for the leaderboard and for the podcast recap, minus any word its own
+ * Pro bullets already use — a word Pro sells is a word a Pro banner may say.
+ * That catches a translated revert in any language that puts spaces between
+ * words; in the ones that do not it catches a whole-token match only. Worth
+ * having, not worth mistaking for full coverage.
+ */
+// Combining marks are part of a word: Sinhala writes most of its vowels as one,
+// so a class of letters alone shatters every Sinhala token into single letters
+// and none of them survives the length filter.
+const BANNER_WORD = /[\p{L}\p{N}\p{M}]{3,}/gu;
+
+/** The words of a dictionary string, lowercased, short ones dropped. */
+function bannerWords(text: string): string[] {
+  return (text.toLowerCase().match(BANNER_WORD) ?? []);
+}
+
+test("the free-plan banner sells only what Pro adds over free", () => {
+  assert.equal(
+    PLAN_PODCAST_QUOTA.pro, 0,
+    "if Pro ever gets audio recaps, this test's audio clause is what to change",
+  );
+  assert.match(
+    en.landing.pricing.freeF5, /friends/i,
+    "freeF5 no longer sells friends as free — this test's premise has moved",
+  );
+  const sub = en.home.planBannerSub;
+  const forbidden: [RegExp, string][] = [
+    [/friend|leaderboard/i, "every free account already has (landing.pricing.freeF5)"],
+    [/audio|recap|podcast/i, "only Max has, while PLAN_PODCAST_QUOTA.pro is 0"],
+  ];
+  for (const [probe, why] of forbidden) {
+    assert.equal(probe.test(sub), false, `the Free banner offers Pro something ${why}: ${sub}`);
+  }
+});
+
+test("no translation of the Free banner sells friends or audio recaps", () => {
+  for (const [locale, source] of dictionaries()) {
+    const sub = scoped(source, "home", "planBannerSub").toLowerCase();
+    const proSells = new Set(
+      [...source.matchAll(/proF\d:\s*"((?:[^"\\]|\\.)*)"/g)].flatMap((m) => bannerWords(m[1])),
+    );
+    const probes = [
+      scoped(source, "leaderboard", "friends"),
+      scoped(source, "leaderboard", "title"),
+      entry(source, "tkPodcastTitle"),
+    ].flatMap(bannerWords).filter((w) => !proSells.has(w));
+    assert.ok(probes.length > 0, `${locale}: no probe word survived — the keys this reads have moved`);
+    for (const word of probes) {
+      assert.equal(
+        sub.includes(word), false,
+        `${locale}: the Free banner says "${word}" — that is either free already or Max-only: ${sub}`,
+      );
+    }
+  }
+});
+
+test("every place the Free banner appears is a place that sells Pro", () => {
+  // The vocabulary tests above only matter while this is true. There are two
+  // renders — the phone card at the top links to /upgrade, the wide banner at
+  // the bottom stands beside the checkout buttons themselves — and both ask for
+  // the same money with the same sentence. If one ever moves somewhere that is
+  // not an offer, what it may claim changes, and the tests above should be
+  // re-read rather than kept green.
+  const page = src("app/signed-in-home.tsx");
+  const hits = [...page.matchAll(/home\.planBannerSub/g)].map((m) => m.index ?? 0);
+  assert.ok(hits.length > 0, "the Free banner is no longer rendered by app/signed-in-home.tsx");
+  for (const at of hits) {
+    assert.match(
+      page.slice(Math.max(0, at - 800), at + 800),
+      /href="\/upgrade"|<CheckoutLink plan="pro"/,
+      "a Free banner sits somewhere that does not offer Pro",
+    );
+  }
 });

@@ -3,6 +3,7 @@
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { lastFreePackShows, nudgeTimingConfigured } from "@/lib/upgrade-nudge";
 
@@ -48,13 +49,19 @@ export default function LastFreePack({ plan, used, quota, userId, email }: Props
   if (!shows) return null;
 
   return (
-    <p className="mt-2 text-xs leading-relaxed" style={{ color: S.muted }}>
-      {t("nudge.lastFreePack")}{" "}
-      <CheckoutLink plan="pro" userId={userId} email={email}
-        className="relative tap font-medium underline underline-offset-2"
-        style={{ color: S.primary }}>
-        {t("nudge.cta")}
-      </CheckoutLink>
-    </p>
+    <>
+      <p className="mt-2 text-xs leading-relaxed" style={{ color: S.muted }}>
+        {t("nudge.lastFreePack")}{" "}
+        <CheckoutLink plan="pro" userId={userId} email={email}
+          className="relative tap font-medium underline underline-offset-2"
+          style={{ color: S.primary }}>
+          {t("nudge.cta")}
+        </CheckoutLink>
+      </p>
+      {/* A sibling of the sentence, not part of it: the trust block is three
+          paragraphs of its own, and a `<div>` inside a `<p>` closes the `<p>`
+          in every browser's parser. */}
+      <CheckoutTrust className="mt-2" />
+    </>
   );
 }

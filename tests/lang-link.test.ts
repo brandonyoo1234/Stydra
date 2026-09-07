@@ -234,14 +234,59 @@ function subtree(entry: string): string[] {
     // `.from("packs")` matches too and resolves to nothing, which is fine.
     for (const m of code(rel).matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
       const resolved = resolveImport(m[1], rel);
-      if (resolved) stack.push(resolved);
+      // Not walked *into* either: an island reaches the provider, and a page
+      // that imports one would otherwise inherit `useI18n` from it.
+      if (resolved && !TRANSLATED_ISLANDS.includes(resolved)) stack.push(resolved);
     }
   }
   return [...seen];
 }
 
+/**
+ * Translated controls that sit inside a page written in one fixed language.
+ *
+ * The premise of the derivation below used to be that a page either translates
+ * or it doesn't, and that asking whether anything in its subtree reached for
+ * `t()` therefore answered which. That stopped being true when /privacy gained
+ * its consent switch: the page is eighteen sections of English policy, and the
+ * switch is the one thing on it a reader has to *act* on, so its sentence and
+ * its button are translated in all ten locales while the prose around them is
+ * not.
+ *
+ * Dropping /privacy from FIXED_LANGUAGE_PATHS is the other way to make the
+ * test below green and it is the wrong one — `<html lang>` would then announce
+ * eighteen sections of English as Sinhala, which is the exact failure that
+ * assertion exists to catch. So the island is left out of the walk instead,
+ * and the exemption is paid for rather than granted: the test straight after
+ * this one requires every file named here to carry its own `lang`, which is
+ * the WCAG 3.1.2 marking the page-level attribute can no longer supply for it.
+ *
+ * Adding a name here is therefore not a way to quiet this file. It costs a
+ * `lang` on the component, and it is only honest for a control small enough
+ * that the page around it is still, as a whole, written in one language.
+ */
+const TRANSLATED_ISLANDS: readonly string[] = ["components/PrivacyChoices.tsx"];
+
 /** Does this file put anything on screen in the reader's language? */
 const speaksTheReadersLanguage = (rel: string) => /\bt\(|\buseI18n\b/.test(code(rel));
+
+test("a translated control inside a fixed-language page declares its own language", () => {
+  // The whole price of being in TRANSLATED_ISLANDS. Without it the exemption
+  // above would be a hole in the derivation rather than a different way of
+  // getting the same guarantee.
+  for (const rel of TRANSLATED_ISLANDS) {
+    assert.match(
+      code(rel),
+      /lang=\{locale\}/,
+      `${rel} is exempt from the page-language walk, so it has to mark its own language`,
+    );
+    assert.match(
+      code(rel),
+      /\buseI18n\b/,
+      `${rel} is listed as a translated island but doesn't translate anything`,
+    );
+  }
+});
 
 test("FIXED_LANGUAGE_PATHS is exactly the pages that never speak the reader's language", () => {
   // The map decides `<html lang>`, and both ways of being wrong are silent. A

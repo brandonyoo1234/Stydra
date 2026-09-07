@@ -1199,6 +1199,11 @@ export default function Home() {
                 <Link href={signupPath()} className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.nav.getStarted")}</Link>
                 <Link href="/privacy" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.footer.privacy")}</Link>
                 <Link href="/terms" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("landing.footer.terms")}</Link>
+                {/* The standing way back to the ad-measurement switch, for the
+                    reader the consent strip never asks and the one who already
+                    answered it. components/PrivacyChoices.tsx is what the
+                    anchor lands on; /try's micro-footer carries the same key. */}
+                <Link href="/privacy#choices" className="block transition hover:opacity-70" style={{ color: S.accent }}>{t("common.privacyChoices")}</Link>
               </div>
             </div>
           </div>

@@ -558,7 +558,7 @@ test("the tutor's collapse toggle says what it does", () => {
   // It renders one triangle and nothing else. Without a name it is announced
   // as "button" — a control a screen reader user can find and press but not
   // identify. WCAG 4.1.2, Level A.
-  const s = withoutComments(sources().find(([r]) => r === "app/loading-wrapper.tsx")![1]);
+  const s = withoutComments(sources().find(([r]) => r === "app/ai-tutor-chrome.tsx")![1]);
   const i = s.indexOf("setCollapsed(!collapsed)");
   assert.ok(i > 0, "the toggle moved");
   const open = tag(s, s.lastIndexOf("<button", i));

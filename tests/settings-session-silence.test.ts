@@ -244,7 +244,12 @@ test("the branch stops the load instead of leaving a spinner up", () => {
   for (const s of SCREENS) {
     assert.match(
       s.branch,
-      /setLoading\w*\(false\)|setLoadError|setHistoryFailed/,
+      // `setPlanFailed` is /upgrade's version of the same promise. That page
+      // stopped having a spinner to clear when it started drawing the prices
+      // before it knows who is reading — what it has instead is a skeleton
+      // that stops announcing itself as busy and a retry banner above the
+      // cards, and this flag is what raises both.
+      /setLoading\w*\(false\)|setLoadError|setHistoryFailed|setPlanFailed/,
       `${s.rel}: the loader returns with the screen still spinning`,
     );
     assert.match(s.branch.trimEnd(), /\breturn;\s*\}$/, `${s.rel}: the load runs on without a session`);

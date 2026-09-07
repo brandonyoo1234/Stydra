@@ -193,7 +193,7 @@ test("every model-written string a screen renders has a translated fallback", ()
   for (const [file, field] of [
     ["app/pack/[id]/page.tsx", "feedback"],
     ["app/pack/[id]/page.tsx", "plan"],
-    ["app/loading-wrapper.tsx", "reply"],
+    ["app/ai-tutor-chrome.tsx", "reply"],
     ["app/quiz/[id]/page.tsx", "explanation"],
     ["app/voice-tutor/page.tsx", "reply"],
   ] as const) {

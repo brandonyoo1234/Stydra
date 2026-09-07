@@ -48,6 +48,51 @@ export type RouteName =
   | "doc"
   | "youtube";
 
+/**
+ * The route value a spent attempt is moved to when the work it paid for never
+ * reached the student.
+ *
+ * One `api_usage` row is three meters at once: the plan's monthly quota
+ * (`countThisMonth` in lib/usage-month.ts, which is also the number on the
+ * student's screen), the per-minute burst cap, and the monthly fair-use
+ * ceiling. `refundRateLimit` deletes the row, which hands back all three — and
+ * that is only honest where the attempt provably cost nothing: an upstream that
+ * said no, a missing key, a body we refused before calling anybody.
+ *
+ * A generation that ran and produced no keepable pack is not one of those. The
+ * tokens were spent, and the caller's own source material is the thing that
+ * steers what comes back — lib/anon-quota.ts already reasoned this out for the
+ * anonymous demo and refused to hand the row back there for exactly this
+ * reason: "refund me when the output was empty" *is* the lever an abuser pulls.
+ * On this route the lever was worth more, because /api/generate is the Sonnet
+ * one: with the row deleted, neither `LIMITS.generate.perMinute` nor the
+ * fair-use ceiling nor the free plan's three packs ever moves, and one free
+ * account can loop empty generations without bound.
+ *
+ * So the row is moved rather than deleted. `countThisMonth` filters on the
+ * exact route name, so a voided row drops straight out of the plan quota and
+ * off the student's meter — they are not charged a pack they never got. The
+ * spend meters below count the whole family (`spendRoutes`), so the attempt
+ * still burns a slot in the minute and in the month's fair use: a caller
+ * looping on empty output gets their packs back and still runs out of road at
+ * four a minute and fifty a month, which is the property lib/anon-quota.ts
+ * spells out for the demo.
+ */
+export const VOID_SUFFIX = ":void";
+
+/** Where a spent-but-undelivered attempt on `route` is parked. */
+export const voidRoute = (route: RouteName): string => `${route}${VOID_SUFFIX}`;
+
+/**
+ * Every route value that counts as spend on `route`.
+ *
+ * The burst and fair-use counts read this; the plan quota deliberately does
+ * not. Written as a function so the two can never be spelled out separately and
+ * drift — a spend meter that forgot the voided half would restore the lever
+ * this whole mechanism exists to close, and would do it silently.
+ */
+export const spendRoutes = (route: RouteName): string[] => [route, voidRoute(route)];
+
 type Limit = {
   perMinute: number;
   /**
@@ -249,11 +294,18 @@ export async function meterRequest(
 
   /** Requests on this route since `since`, or null if we couldn't find out. */
   async function used(since: string): Promise<number | null> {
+    // `in`, not `eq`: an attempt that was spent and voided (see `spendRoutes`)
+    // still counts here. It has been taken off the plan quota because the
+    // student never got a pack out of it, but the tokens are gone, and the
+    // burst cap and the fair-use ceiling are the two meters that bound what
+    // this route can cost us. Counting only the un-voided half is the same
+    // no-op limiter the docblock above is about, reached by a caller who can
+    // make every generation come back empty.
     const { count, error } = await client
       .from("api_usage")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .eq("route", route)
+      .in("route", spendRoutes(route))
       .gte("created_at", since);
     if (error) {
       note("couldn't count usage", error);
@@ -400,30 +452,105 @@ export async function enforceRateLimit(
  */
 const REFUND_WINDOW_MS = 15 * 60_000;
 
+/**
+ * The newest attempt on `route` this user could still plausibly be inside.
+ *
+ * Both the refund and the void need the same row, found the same way and
+ * bounded by the same window, and two copies of that read is two places for the
+ * window to drift. Returns null when there is nothing eligible, which is not an
+ * error: `enforceRateLimit` fails open, so the insert being refunded or voided
+ * may simply never have happened.
+ */
+async function newestAttempt(
+  admin: SupabaseClient,
+  userId: string,
+  route: RouteName,
+): Promise<number | string | null> {
+  const { data, error } = await admin
+    .from("api_usage")
+    .select("id")
+    // The un-voided row only: a voided attempt has already been settled, and
+    // settling it twice would take a second, real attempt off the meter.
+    .eq("user_id", userId)
+    .eq("route", route)
+    .gte("created_at", new Date(Date.now() - REFUND_WINDOW_MS).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (error) throw error;
+  const id = data?.[0]?.id;
+  return id === undefined || id === null ? null : id;
+}
+
 export async function refundRateLimit(userId: string, route: RouteName): Promise<void> {
   const admin = adminClient("rate-limit-refund");
   if (!admin) return;
 
   try {
-
-    const { data, error: findError } = await admin
-      .from("api_usage")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("route", route)
-      .gte("created_at", new Date(Date.now() - REFUND_WINDOW_MS).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1);
-
-    if (findError) throw findError;
-    const id = data?.[0]?.id;
-    if (id === undefined || id === null) return;
+    const id = await newestAttempt(admin, userId, route);
+    if (id === null) return;
 
     const { error } = await admin.from("api_usage").delete().eq("id", id);
     if (error) throw error;
   } catch (error) {
     console.error(`[rate-limit] couldn't refund ${route} for ${userId}`, error);
   }
+}
+
+/**
+ * Give back the plan quota for one attempt that was spent and delivered
+ * nothing, without giving back the spend.
+ *
+ * `refundRateLimit`'s poorer cousin, and the difference is the whole of
+ * `VOID_SUFFIX` above: this moves the row to `<route>:void` instead of deleting
+ * it. The student stops being charged a pack for a generation they never got —
+ * `countThisMonth` filters on the exact name, so the row leaves the quota and
+ * the meter on their screen at the same time — while `spendRoutes` keeps the
+ * burst cap and the fair-use ceiling counting it, because the tokens are gone
+ * whatever the output looked like.
+ *
+ * Falls back to the plain refund when the write is refused. A database that
+ * will not take the voided value — a check constraint on `route` nobody in this
+ * repo can see, since `api_usage` predates db/ — would otherwise leave the row
+ * standing as a normal attempt, and the student would be charged a pack for our
+ * bookkeeping. Degrading to exactly what this route did before is the honest
+ * direction for them; it cannot hand an abuser anything, because the fallback
+ * is all-or-nothing for everybody rather than something a caller can provoke.
+ *
+ * Best effort past that, like the refund: the request has already been
+ * answered, and failing it a second time over bookkeeping helps nobody.
+ */
+export async function voidRateLimit(userId: string, route: RouteName): Promise<void> {
+  const admin = adminClient("rate-limit-void");
+  if (!admin) return;
+
+  let id: number | string | null;
+  try {
+    id = await newestAttempt(admin, userId, route);
+  } catch (error) {
+    console.error(`[rate-limit] couldn't find an attempt to void on ${route} for ${userId}`, error);
+    return;
+  }
+  if (id === null) return;
+
+  const { error } = await admin
+    .from("api_usage")
+    .update({ route: voidRoute(route) })
+    .eq("id", id)
+    // The id already came from a read filtered on this user, so this changes
+    // nothing about which row is written. It says whose row it is in the write
+    // itself, which is what tests/owned-writes.test.ts asks of every write to a
+    // table with an owner column — an id on its own leaves the answer in a
+    // policy that isn't in this repo, and this runs as the service role, where
+    // there is no policy at all.
+    .eq("user_id", userId);
+  if (!error) return;
+
+  console.error(
+    `[rate-limit] couldn't void ${route} for ${userId} — refunding instead`,
+    error,
+  );
+  await refundRateLimit(userId, route);
 }
 
 /**

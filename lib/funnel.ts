@@ -30,9 +30,20 @@ import { isInAppBrowser } from "./webview";
  * `db/funnel-events.sql`. A name that isn't here is a row the database refuses,
  * and TypeScript is what makes that a compile error instead.
  *
- * Five are Meta's own names lowercased; five exist only in our table. The
+ * Five are Meta's own names lowercased; seven exist only in our table. The
  * distinction is not visible from here on purpose — the caller's job is to say
  * what happened, and the server's is to decide who gets told.
+ *
+ * `demo_sample` is the canned pack /try reveals to a visitor with no notes on
+ * them. It is a denominator for the sample button and never a lead — nobody
+ * tried the product on their own material — and lib/capi.ts keeps it out of
+ * Meta's list for that reason.
+ *
+ * `signup_submitted` is the press of the signup button on /auth that succeeded
+ * — the account exists, whether or not the email is ever confirmed. It splits
+ * "never pressed the button" from "pressed it and never came back", and it is
+ * first-party only: Meta's CompleteRegistration waits for the claim. A name added here has to be added to the
+ * constraint too, or the route drops the row with a 204 and nothing says so.
  */
 export type FunnelEvent =
   | "page_view"
@@ -43,6 +54,8 @@ export type FunnelEvent =
   | "purchase"
   | "upgrade_shown"
   | "demo_refused"
+  | "demo_sample"
+  | "signup_submitted"
   | "claim_lost"
   | "first_pack";
 
@@ -55,6 +68,8 @@ export const FUNNEL_EVENTS: readonly FunnelEvent[] = [
   "purchase",
   "upgrade_shown",
   "demo_refused",
+  "demo_sample",
+  "signup_submitted",
   "claim_lost",
   "first_pack",
 ];
@@ -63,6 +78,198 @@ export const ANON_ID_KEY = "stydra-anon-id";
 /** Same value in a cookie, so a server route can read the identity too. */
 export const ANON_ID_COOKIE = "stydra_anon";
 const ANON_ID_MAX_AGE_S = 400 * 24 * 60 * 60;
+
+/**
+ * Consent: the one state that decides whether anything in this file, or the
+ * pixel next door, is allowed to happen at all.
+ *
+ * It lives here rather than in lib/pixel-boot.ts because the rule is wider
+ * than the pixel. An EEA visitor who has not answered gets no Meta report and
+ * no first-party row either — the log is analytics, the lawful basis the
+ * notice claims for analytics is consent, and a rule with an exception carved
+ * out for "our own table" is the rule a regulator reads as no rule. It is also
+ * the simplest one to hold true, because there is exactly one gate to check
+ * rather than two that can drift.
+ *
+ * Three states, and only three:
+ *
+ *   - **granted** — the default everywhere outside the EEA/UK, and what a
+ *     stored yes means anywhere.
+ *   - **denied** — a stored no, or Global Privacy Control with no stored yes.
+ *     GPC loses to an explicit grant on purpose: a person who pressed Accept
+ *     on this site said something more specific than a browser default.
+ *   - **pending** — an EEA/UK visitor who has not answered. Treated exactly
+ *     like denied by every caller; it exists so the strip knows to ask.
+ *
+ * Region comes from the proxy at the repo root, which writes `stydra_region`
+ * from the edge's country header. It is a cookie rather than a header read at
+ * render time because the head script has to reach the answer before any
+ * bundle runs, and because a page whose HTML varies by country is a page that
+ * cannot be static — see the note in proxy.ts.
+ */
+export type ConsentState = "granted" | "denied" | "pending";
+
+/**
+ * The stored choice. Not HttpOnly: the pre-hydration script reads it with
+ * `document.cookie` before React exists, which is the whole reason it is a
+ * cookie and not only a storage key.
+ */
+export const CONSENT_COOKIE = "stydra_consent";
+/** The same answer mirrored where a webview that refuses cookies keeps it. */
+export const CONSENT_KEY = "stydra-consent";
+const CONSENT_MAX_AGE_S = 365 * 24 * 60 * 60;
+
+/** Written by proxy.ts, read here and by the head script. */
+export const REGION_COOKIE = "stydra_region";
+/** The one value that means "ask first". Anything else reads as it doesn't. */
+export const REGION_CONSENT_REQUIRED = "eu";
+
+/**
+ * Where consent has to be asked before anything is measured: the 27 EU member
+ * states, the three EEA countries that are not in the EU (IS, LI, NO), and the
+ * UK, whose PECR survived Brexit unchanged in this respect.
+ *
+ * A list rather than a dependency, because it is 31 entries that change on a
+ * treaty and the two places that read it — proxy.ts, on every page request,
+ * and app/api/events/route.ts, on every beacon — are both hot. ISO 3166-1
+ * alpha-2, which is what `x-vercel-ip-country` carries.
+ *
+ * It lives in this file rather than in proxy.ts so there is one list: the
+ * proxy writes the cookie from it and the route re-derives the same answer
+ * from the header on the request in front of it, without trusting the cookie.
+ */
+export const CONSENT_REQUIRED_COUNTRIES: readonly string[] = [
+  // EU
+  "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI",
+  "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT",
+  "NL", "PL", "PT", "RO", "SE", "SI", "SK",
+  // EEA, not EU
+  "IS", "LI", "NO",
+  // UK
+  "GB",
+];
+
+const CONSENT_REQUIRED = new Set(CONSENT_REQUIRED_COUNTRIES);
+
+/** Whether a country code, as the edge spells it, needs asking first. */
+export function consentRequiredIn(country: string | null | undefined): boolean {
+  return typeof country === "string" && CONSENT_REQUIRED.has(country.trim().toUpperCase());
+}
+
+/**
+ * The rule itself, as a pure function, so the browser, the head script's ES5
+ * transcription of it and app/api/events/route.ts can all be checked against
+ * one implementation instead of three readings of a paragraph.
+ */
+export function consentFrom(input: {
+  stored?: string | null;
+  region?: string | null;
+  gpc?: boolean;
+}): ConsentState {
+  if (input.stored === "granted") return "granted";
+  if (input.stored === "denied") return "denied";
+  if (input.gpc) return "denied";
+  return input.region === REGION_CONSENT_REQUIRED ? "pending" : "granted";
+}
+
+/** The stored choice, cookie first and storage second. Null when unanswered. */
+function storedConsent(): string | null {
+  const cookie = readCookie(CONSENT_COOKIE);
+  if (cookie === "granted" || cookie === "denied") return cookie;
+  try {
+    const kept = window.localStorage.getItem(CONSENT_KEY);
+    return kept === "granted" || kept === "denied" ? kept : null;
+  } catch {
+    // Storage refused, which is the normal state in a partitioned webview.
+    return null;
+  }
+}
+
+/**
+ * This browser's consent state. "granted" on the server, because nothing on
+ * the server fires a pixel or posts a beacon and a render must not vary by it.
+ */
+export function readConsent(): ConsentState {
+  if (typeof window === "undefined") return "granted";
+  const nav = typeof navigator === "undefined" ? undefined : navigator;
+  return consentFrom({
+    stored: storedConsent(),
+    region: readCookie(REGION_COOKIE),
+    // The property is not in the DOM lib and is absent in most browsers.
+    // Only a literal `true` counts; "1" and "yes" are not the spec's answer.
+    gpc: (nav as unknown as { globalPrivacyControl?: unknown })?.globalPrivacyControl === true,
+  });
+}
+
+/**
+ * Record the answer, in both places, and answer with the new state.
+ *
+ * Both copies are written because they fail in different directions: the
+ * cookie is what survives a reload early enough for the head script to read,
+ * and the storage copy is what survives a browser that drops the cookie —
+ * Safari caps script-written cookies at seven days, which is the same cap the
+ * events route re-issues Meta's two around.
+ */
+export function setConsent(choice: "granted" | "denied"): ConsentState {
+  if (typeof window === "undefined") return "granted";
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${CONSENT_COOKIE}=${choice}; Path=/; Max-Age=${CONSENT_MAX_AGE_S}; SameSite=Lax${secure}`;
+  } catch {
+    // The storage copy below is the fallback, not a nicety.
+  }
+  try {
+    window.localStorage.setItem(CONSENT_KEY, choice);
+  } catch {
+    // And the cookie above is this one's.
+  }
+  announceConsent();
+  return choice;
+}
+
+/**
+ * The name of the answer, said out loud.
+ *
+ * Nothing in this app polls a cookie, so before this event the only component
+ * that knew an EEA visitor had just said yes was the strip they said it in.
+ * Everything else had already decided: `useFunnelOnce` latches a ref the first
+ * time a screen means an event, and until the answer arrives the send behind
+ * that latch does nothing — so an accept that came one frame after the demo
+ * finished lost `view_content`, and an accept that came after the last card
+ * lost `lead`, which is the event the campaign optimises on. Those are the
+ * visitors who said yes.
+ *
+ * A plain `Event` rather than a `CustomEvent` carrying the choice: the choice
+ * is already in the cookie, `readConsent()` is the one function allowed to
+ * interpret it, and a listener that reads the detail instead is a second
+ * interpretation waiting to disagree with the first.
+ */
+export const CONSENT_EVENT = "stydra:consent";
+
+/** Tell this document that `readConsent()` will now answer something new. */
+function announceConsent(): void {
+  try {
+    window.dispatchEvent(new Event(CONSENT_EVENT));
+  } catch {
+    // A browser without the Event constructor is a browser that cannot run
+    // the rest of this file either; nothing here is worth throwing over.
+  }
+}
+
+/**
+ * Run `listener` whenever the answer changes, and answer with the unsubscribe.
+ *
+ * Same-document only, by design. `setConsent` is the only writer and it runs
+ * in the tab the question was asked in, so there is no cross-tab case to
+ * cover — and a `storage` listener would fire on the localStorage copy in
+ * every *other* tab, which is the one place the answer changing does not
+ * un-block an event that was already skipped.
+ */
+export function onConsentChange(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(CONSENT_EVENT, listener);
+  return () => window.removeEventListener(CONSENT_EVENT, listener);
+}
 
 export type FunnelPayload = {
   event: FunnelEvent;
@@ -78,6 +285,9 @@ export type FunnelPayload = {
   utmContent?: string;
   utmTerm?: string;
   fbclid?: string;
+  /** The click's own time, ms. Meta reads `_fbc`'s middle field as when the ad
+   *  was clicked; a server only knows when the beacon reached it. */
+  fbclidSeenAt?: number;
   webview?: boolean;
   refusalCode?: string;
   /** Read at send time and forwarded for CAPI match quality; never stored. */
@@ -117,10 +327,14 @@ export function newEventId(): string {
 }
 
 /**
- * Whether a user agent is one of Meta's in-app browsers.
+ * Whether a user agent is an app's in-app browser.
  *
  * The rule itself is `isInAppBrowser` in lib/webview.ts, and this is a name
- * for it in the funnel's own vocabulary. There was a second token list here
+ * for it in the funnel's own vocabulary — "Meta" from when Instagram and
+ * Facebook were the only apps sending this traffic; the rule has since learned
+ * Threads and TikTok, and the `webview` column counts those the same way,
+ * because what it measures is the browser, not the advert. There was a second
+ * token list here
  * once. Two lists that can disagree about the same question is the whole of
  * the bug: /auth hides the Google button on one of them, the banner on /try
  * shows on one of them, and the `webview` column that says how many people
@@ -232,6 +446,7 @@ export function eventBody(payload: FunnelPayload): Record<string, unknown> {
   put("utm_content", payload.utmContent);
   put("utm_term", payload.utmTerm);
   put("fbclid", payload.fbclid);
+  put("fbclid_seen_at", payload.fbclidSeenAt);
   put("refusal_code", payload.refusalCode);
   put("fbp", payload.fbp);
   put("fbc", payload.fbc);
@@ -263,6 +478,12 @@ const BEACON_DEADLINE_MS = 10_000;
 
 export function logEvent(payload: FunnelPayload): boolean {
   if (typeof window === "undefined") return false;
+  // Before the body is built, and before any transport is touched. An
+  // unanswered EEA visitor, a stored opt-out and a GPC browser all land here
+  // and all get the same nothing — see the consent note above. `false` is the
+  // honest return: no transport took it, which is what every caller already
+  // handles, because an ad blocker produces the same answer.
+  if (readConsent() !== "granted") return false;
   try {
     const body = JSON.stringify(eventBody(payload));
     const beacon = navigator.sendBeacon?.bind(navigator);
@@ -310,6 +531,14 @@ export function trackFunnel(
   extra: Omit<FunnelPayload, "event"> = {},
 ): string {
   const eventId = extra.eventId ?? newEventId();
+  // Consent is checked here and not only in `logEvent`, because the payload
+  // below is not free to build: `anonId()` mints and stores a browser
+  // identifier, and `firstTouch()` stores the advert's parameters. Both are
+  // exactly the writes an unconsented visitor must not get, and a gate one
+  // frame later would refuse to *send* what it had already written down. The
+  // id is still returned, because the caller's contract is a string and every
+  // caller uses it to correlate rather than to decide anything.
+  if (readConsent() !== "granted") return eventId;
   // `extra` is spread first and the defaults filled in after, rather than the
   // other way round: a caller that passes `webview: undefined` explicitly must
   // get the sniffed answer, not undefined, and a spread placed last would hand
