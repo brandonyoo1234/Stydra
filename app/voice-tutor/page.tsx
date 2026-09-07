@@ -29,7 +29,6 @@ import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage, UserFacingError } from "@/lib/user-error";
-import { readPlan } from "@/lib/profile";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { type Flashcard } from "@/lib/pack-shape";
 import { readPackCards, type PackRead } from "@/lib/pack-content";
@@ -41,7 +40,7 @@ import PlanUnknown from "@/components/PlanUnknown";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import UsageMeter from "@/components/UsageMeter";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
-import { PLAN_CHAT_QUOTA } from "@/lib/plan";
+import { PLAN_CHAT_QUOTA, quotaFor } from "@/lib/plan";
 import { BrowserHint } from "@/components/BrowserHint";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { Icon } from "@/components/Icon";
@@ -294,7 +293,16 @@ function VoiceTutorInner() {
   // subscriber got the "upgrade to Pro" pitch for the length of an auth round
   // trip, on every visit — and a failed read left them there for good.
   const [plan, setPlan] = useState<string | null>(null);
-  const [planFailed, setPlanFailed] = useState(false);
+  // The *session* read failing, not the plan read. Those used to share one flag
+  // and one full-screen surface, and the plan half of that was a wall in front
+  // of a free feature: nothing on this screen has consulted `plan` since
+  // 5f32415 — the meter is drawn off `usage`, the upsell off `usage.used` — so
+  // a student whose profile row didn't come back was shown "we couldn't check
+  // your plan" instead of a tutor whose answer would not have changed either
+  // way. Not knowing *who* is here is different: there is no transcript to
+  // save, no packs to offer and no quota to spend against, so that one keeps
+  // the wall.
+  const [sessionFailed, setSessionFailed] = useState(false);
   const [planKey, setPlanKey] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
   // Read off the same session as the id above, and used for the same two
@@ -307,7 +315,14 @@ function VoiceTutorInner() {
   // nothing. See lib/usage-month.ts.
   const [usage, setUsage] = useState<Allowance | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
-  usePlanRefresh(userId, plan, setPlan);
+  usePlanRefresh(userId, plan, (next) => {
+    setPlan(next);
+    // The meter goes with the purchase. `usage` is only ever drawn for a finite
+    // quota and it was counted under the old plan, so leaving it up shows
+    // somebody who has just paid "10 of 10 replies used" until they reload —
+    // on the one screen they came back to in order to use what they bought.
+    if (!isFinite(quotaFor(PLAN_CHAT_QUOTA, next))) setUsage(null);
+  });
   const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
   const [statusText, setStatusText] = useState(isLectureMode ? t("voiceTutor.startingLecture") : t("voiceTutor.tapToStart"));
@@ -462,12 +477,12 @@ function VoiceTutorInner() {
         // (400/401/403, or no error at all) is an answer; everything else is
         // silence. Silence leaves the reader here, with a retry.
         //
-        // `plan` is still null at this point, so the retry surface is the one
-        // the failed plan read below already uses — `PlanUnknown`, whose Retry
-        // bumps `planKey` and runs this whole effect again.
+        // `userId` is still null at this point, so the retry surface is the
+        // gate below — `PlanUnknown`, whose Retry bumps `planKey` and runs this
+        // whole effect again.
         if (authCheckResult(false, sessionError) === "failed") {
           console.error("[voice-tutor] couldn't read the session:", sessionError);
-          setPlanFailed(true);
+          setSessionFailed(true);
           return;
         }
         // With the pack they were asking about — this screen reads `?pack=` for
@@ -478,21 +493,25 @@ function VoiceTutorInner() {
       }
       setUserId(data.user.id);
       setUserEmail(data.user.email ?? null);
-      // Null is "the read failed", not "this account is free" — see the state
-      // above. The pitch this screen shows a free account is the wrong answer
-      // for a subscriber, and it has no retry on it.
-      const p = await readPlan(supabase, data.user.id);
-      if (!alive) return;
-      setPlanFailed(p === null);
-      if (p === null) return;
-      setPlan(p);
-      // Drawn before the first turn is spent rather than after the first
-      // refusal — the whole point of a meter. A free account is the only one
-      // with a finite chat quota, so on every paid plan this comes back null
-      // and nothing is drawn. See lib/usage-month.ts.
-      const { allowance, error: usageError } =
+      // One profile read, not two. This used to call `readPlan` itself and then
+      // `readAllowance`, which reads the plan again to know what to compare a
+      // count against — two round trips to the same row, and the first of them
+      // was the one that walled the screen when it failed.
+      //
+      // The meter is drawn before the first turn is spent rather than after the
+      // first refusal — the whole point of a meter. A free account is the only
+      // one with a finite chat quota, so on every paid plan `allowance` comes
+      // back null and nothing is drawn. See lib/usage-month.ts.
+      const { allowance, plan: p, error: usageError } =
         await readAllowance(supabase, data.user.id, "chat", PLAN_CHAT_QUOTA);
       if (!alive) return;
+      // Null is "the read failed", not "this account is free" — see the state
+      // above, and note what does *not* happen next: no early return. An
+      // unreadable plan costs this visit its meter and nothing else. The tutor
+      // below is free for its first ten replies either way, and the packs read
+      // that fills the subject menu has no opinion about billing at all.
+      if (p === null) console.error("[voice-tutor] couldn't read the plan; the meter is off for this visit");
+      else setPlan(p);
       if (usageError) console.error("[voice-tutor] couldn't read this month's tutor replies:", usageError);
       setUsage(allowance);
       // Owned and shared: the subject menu is what the tutor can be asked
@@ -520,18 +539,18 @@ function VoiceTutorInner() {
     }).catch((e) => {
       // Nothing used to catch this, and everything below the first await is a
       // setState: a throw anywhere in it left the screen on its opening state
-      // with no plan, no packs and no way to ask again. `planFailed` is the one
-      // surface here that offers a retry, and "we couldn't check" is what
-      // actually happened.
+      // with no session, no packs and no way to ask again. `sessionFailed` is
+      // the one surface here that offers a retry, and "we couldn't check" is
+      // what actually happened.
       console.error("[voice-tutor] session lookup failed:", e);
       if (!alive) return;
-      setPlanFailed(true);
-      // And the packs, which is the half of this that survives. `planFailed`
-      // only reaches a screen while `plan` is still null; a throw in the packs
-      // read below the plan lands on the tutor itself, where the read is over
-      // and nothing had said so — so the subject menu sat on "No packs yet" for
-      // the rest of the visit and a `mode=lecture` arrival waited under
-      // "Starting lecture…" for a read that had already stopped.
+      setSessionFailed(true);
+      // And the packs, which is the half of this that survives. `sessionFailed`
+      // only reaches a screen while `userId` is still null; a throw in the
+      // packs read below the session lands on the tutor itself, where the read
+      // is over and nothing had said so — so the subject menu sat on "No packs
+      // yet" for the rest of the visit and a `mode=lecture` arrival waited
+      // under "Starting lecture…" for a read that had already stopped.
       setPacksFailed(true);
       setPacksLoaded(true);
     });
@@ -1243,11 +1262,14 @@ Cover these, in order: ${topics.join(", ")}`;
     raise[press]();
   }, [orbAction, phase, toggleSession, startListening, stopReply]);
 
-  if (plan === null) {
-    return <PlanUnknown failed={planFailed} onRetry={() => setPlanKey((k) => k + 1)} />;
+  // Who, not what plan. Until the session read answers there is no account to
+  // draw this screen for, and if it failed outright there is a Retry; a plan
+  // that didn't come back is not either of those and no longer stops here.
+  if (userId === null) {
+    return <PlanUnknown failed={sessionFailed} onRetry={() => setPlanKey((k) => k + 1)} />;
   }
 
-  // Before the plan gate, and that ordering is the whole fix: a browser with
+  // Before the paywall, and that ordering is the whole fix: a browser with
   // no speech recogniser cannot run this feature at any price, so selling it
   // one is taking money for something that will not work — and the only place
   // that used to notice was `startListening`, which runs after the checkout.
@@ -1259,10 +1281,10 @@ Cover these, in order: ${topics.join(", ")}`;
   // as a wall impression would put the whole ad audience into the denominator
   // of a rate that has nothing to do with price.
   //
-  // After the `plan === null` gate rather than above it, so the panel is not
-  // what hydration paints first: `useSpeechRecognitionSupported` answers "no"
-  // on the server for every browser, and by the time the plan read has come
-  // back the client has long since corrected it.
+  // After the session gate rather than above it, so the panel is not what
+  // hydration paints first: `useSpeechRecognitionSupported` answers "no" on the
+  // server for every browser, and by the time the session read has come back
+  // the client has long since corrected it.
   if (!speechSupported) {
     return (
       <main id="main" tabIndex={-1} className="min-h-screen flex items-center justify-center px-6" style={{ background: S.bg }}>
