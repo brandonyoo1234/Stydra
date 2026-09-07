@@ -23,8 +23,9 @@ build` compiling all 56 static pages.
 | **2** | [Run `db/anon-try-cookie.sql`](#anon-try-cookie) — one paste, and set `ANON_COOKIE_SECRET` | The free demo is capped one-per-visitor, and until this runs "visitor" means "IP address". A mobile carrier puts thousands of phones behind one address, so on paid mobile traffic the second person to tap the advert that day is told they have already used a demo they have never seen. That is the most expensive sentence in the funnel and it is shown to someone whose click was paid for. The column this adds lets the cap count a signed cookie instead, with the address demoted to an hourly ceiling. Nothing changes until both this and the secret are in place; with either missing the route runs today's IP-only cap unchanged. |
 | **3** | [Run `db/profile-attribution.sql`](#profile-attribution) — one paste | This is the only thing in the system that can answer "which campaign produced revenue". The purchase arrives from the Lemon Squeezy webhook with no browser attached, so there is nothing in it to join back to the advert click; the account is the join, and these columns are where the campaign is written at sign-up. Without them the app saves the account, logs a line naming this file, and loses the attribution for good — it is a first touch, and it does not come round again. Run it before the first advert. |
 | **4** | [Run `db/profiles-plan-grant.sql`](#profiles-plan-grant) — one paste | Until this runs, the paywall is writable from the browser. Supabase gives the `authenticated` role UPDATE on every column of every table by default, and the publishable key carrying that role ships inside the JavaScript of every page — so `PATCH /rest/v1/profiles?user_id=eq.<their own id> {"plan":"max"}` is a request any signed-in student is entitled to make against their own row, and it is a Max subscription. Row-level security does not disagree, because the row really is theirs. Nothing downstream notices either: the value is one the app expects and the Lemon Squeezy webhook is the only other writer, so there is no reconciliation to catch it. This is the one step here that is worse after the advert than before it — every click that becomes an account is another browser holding the key. |
+| **5** | [Run `db/fbclid-retention.sql`](#fbclid-retention) — one paste | This is the only column in the database that is a cross-site advertising identifier, and today nothing ever clears it. Meta's longest attribution window is 7-day click, so an `fbclid` older than that can attribute nothing and is kept for no reason but that nobody wrote the line that drops it. The file clears it after thirty days and schedules itself to keep doing so. It deletes nothing: every row stays, every first-party column stays, and the campaign report — which groups by `signup_utm_campaign` and never reads the click id — returns exactly what it returned before. Run it after the advert rather than before, because before it there is nothing older than thirty days to clear and the scheduled job is what actually does the work. |
 
-All four steps are new since this branch started; everything above them in
+All five steps are new since this branch started; everything above them in
 this file that used to be here has been run: `db/invite-owner.sql` and
 `db/friends-owner.sql` both went into production on 2026-08-24 and are recorded
 below as done.
@@ -933,6 +934,89 @@ sets stop being equal — in either direction. A column granted that nothing
 writes is the grant drifting back towards the default it replaced; a column
 written that is not granted is a save that passes every test here and returns
 403 in production, because a test database has no grants on it.
+
+---
+
+<a id="fbclid-retention"></a>
+
+## 5. Run `db/fbclid-retention.sql`
+
+**What it is for.** `fbclid` is Meta's click id. It arrives on the advert link,
+it identifies that click inside Meta's graph rather than inside this app, and it
+is stored twice: on every `funnel_events` row written during that visit, and
+once on the profile at sign-up. Nothing in the system has ever removed it. This
+file clears it wherever it is more than thirty days old, and — where `pg_cron`
+is available — schedules itself to keep doing that every night.
+
+**What it does not do, which is most of the point.** It deletes no rows. The
+obvious version of this policy is "drop pre-sign-in funnel rows after N days",
+and that version was written twice and rejected twice, because those rows are
+the denominator of every rate the ad spend is judged on. Deleting them does not
+report a smaller funnel, it reports a *better* one — the landings go, the
+signups stay, and the conversion rate a budget decision is made on climbs for a
+reason nothing in the readout can name. So this clears one column and keeps
+everything else: the event, the visitor id, the path, the locale, and our own
+`utm_*` tags, which are not a cross-site identifier because we wrote them.
+
+**What you give up.** One thing, precisely. `lib/purchase.ts` rebuilds a `_fbc`
+for the Purchase relay out of `profiles.signup_fbclid` when the buyer's cookie
+is gone, and after a scrub it cannot do that for a purchase landing more than a
+month after the click. Meta would not have attributed that purchase either — the
+window closed three weeks earlier — and `signupClick` already resolves to
+nothing on every failure and sends the relay without it. The column that answers
+"which campaign produced revenue" is `signup_utm_campaign`, and it is untouched:
+the report in [db/profile-attribution.sql](db/profile-attribution.sql) never
+reads the click id at all.
+
+**Why thirty and not seven.** Seven is when Meta stops attributing. Thirty is
+how long the click id is still worth having for the other use the column's own
+comment claims — reconciling a purchase against Meta's numbers by hand, while
+the campaign is running and being argued about. The function takes an interval,
+so `select public.scrub_fbclid(interval '7 days');` is one line away if you want
+the stricter policy; the schedule is what states the one we have.
+
+**What to do.** Open the Supabase SQL editor, paste the whole contents of
+[db/fbclid-retention.sql](db/fbclid-retention.sql), and press Run. It creates
+the function, revokes it from the browser's roles, scrubs once, and then either
+schedules itself or tells you it could not. Read the notice at the bottom of the
+result: if it says `pg_cron is not enabled`, the one-off scrub still ran, and
+turning the extension on under **Database → Extensions** and re-running this
+file is what makes it repeat. Safe to run as many times as you like.
+
+**Run it after the first advert, not before.** Every other step in this list is
+urgent in the other direction. This one has nothing to do until there are clicks
+older than a month, and the value of running it early is that the schedule is in
+place before there is anything to clear — which is worth doing, and is not worth
+delaying step 1 for.
+
+**What to check afterwards.** The first of these should come back `0`, the
+second should show the job, and the third should come back empty:
+
+```
+select count(*) from funnel_events
+ where fbclid is not null and created_at < now() - interval '30 days';
+
+select jobname, schedule, command from cron.job where jobname = 'scrub-fbclid';
+
+select grantee, privilege_type from information_schema.routine_privileges
+ where routine_name = 'scrub_fbclid' and grantee in ('anon', 'authenticated', 'PUBLIC');
+```
+
+The third is the one worth understanding. A function in `public` is a PostgREST
+endpoint, and Postgres grants EXECUTE on a new one to `PUBLIC` — so without the
+revokes in the file, `POST /rest/v1/rpc/scrub_fbclid` is a call any browser
+carrying the publishable key may make. Row-level security and the column grants
+from step 4 mean the damage is small today; the revoke is there so that it stays
+small without depending on two other files not changing.
+
+**What this does to the privacy notice.** Nothing yet, deliberately. Privacy § 7
+says of the pre-sign-in measurement rows, in as many words, *"We do not delete
+those on a fixed schedule today"* — which stays true, because this deletes no
+rows. What it does not yet say is that the advertising click id is cleared on a
+schedule, and that sentence is worth adding **after** you have run this and seen
+the job in `cron.job`, not before. A privacy notice that promises a scrub which
+has not been installed is wrong in the one direction a privacy notice must never
+be wrong in.
 
 ---
 
