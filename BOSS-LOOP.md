@@ -728,3 +728,195 @@ untouched.
    accounts, `components/InstallPrompt.tsx`'s layout reserve, `app/terms/page.tsx`
    § 16 omitting § 5, `takeUpgradeStarted` called only by its own tests, the
    clipboard-refused manual-copy path.
+
+## Round 7 — done by the boss, no wave
+
+No workflow this round. Round 6's two blocked items were blocked on *rulings*
+and on *allowlist shape*, not on effort, and both rulings were already written
+down at the bottom of Round 6. A wave whose brief is "do the thing the state doc
+already describes" is a wave that spends its budget re-deriving the brief.
+
+Four commits, off `fa93751`:
+
+| commit | what |
+| --- | --- |
+| `4a4bca1` | `uploads1` — a photograph of the notes, plus **the twenty-one Round 6 items that were still five stashes when Round 6 was graded** |
+| `5f32415` | `price-objector1` — the tutor metered instead of sold unseen |
+| `7bd1459` | `errors.quotaSolveFree`'s literal 40, Terms § 16, the price scan's blind guard |
+| `bd7c925` | a test on Round 6's draft handoff, which shipped with none |
+
+### Gates, run by me and not reported to me
+
+`npx tsc --noEmit` silent. `npx eslint app components lib scripts tests` exit 0,
+**0 bytes**. `npm test` → `ℹ fail 0 / ℹ pass 4810` (Round 6 ended at 4,792).
+`npm run build` → `✓ Compiled`, `76/76`.
+
+### 1. `uploads1` — landed
+
+`/try` has a file button. It posts to `app/api/try/photo/route.ts`, a separate
+non-streamed route returning `{ text, truncated }` as a `Response.json`, which
+is the shape Round 6's ruling specified so that `tests/answer-truncated.test.ts`
+stands unchanged. The text lands in the textarea rather than going straight to a
+pack — a transcription is a guess about handwriting and the visitor is the only
+one who can see whether it is right — so there is still one demo path, and
+nothing downstream had to learn about photos. Client field name and route reader
+checked against each other in the files (`form.append("file", …)` /
+`form.get("file")`).
+
+### 2. `price-objector1` — landed
+
+Pro was sold on a tutor no free account had ever seen work. The tutor is now
+**metered** rather than plan-gated: `PLAN_CHAT_QUOTA` gives free 10 turns a
+month and Pro/Max infinity, server-first through `enforceChatQuota` on
+`/api/chat`, with the meter and the amber upgrade panel drawn on both clients.
+The offer arrives at the one moment somebody has proof: ten answers out of it
+and they want an eleventh.
+
+Three source-scanning contracts meet on `app/voice-tutor/page.tsx` and they
+disagreed. `tests/quota-visible.test.ts` wants the press-time allowance read
+inside an innermost *named function*; `tests/tutor-turn-belongs-to-the-session-that-asked.test.ts`
+lifts `sendToAI`'s **arrow body** out of the file and compiles it, so the fetch
+has to stay inside that arrow; `tests/transcript-announced.test.ts` wants
+exactly one `role="status"` on the page. A parameterless nested `async function
+runTurn()` inside the arrow's `try` satisfies the first two at once —
+parameterless so no type annotation survives the harness's `asJavaScript` — and
+the amber panel carries **no** live region, because the refusal that raises it
+came back through `apiErrorMessage` and is therefore already on the transcript
+and already spoken aloud. A second announcement would say it twice over itself.
+
+### 3. Critics on Round 6's surfaces — one real finding, and it was about a critic
+
+The draft stash across `/try` → `/upload` landed in Round 6 with **no test on
+it at all**, while the output half of the same funnel has had
+`tests/pack-carried.test.ts` for rounds. It is three links and each fails
+silently: `/try` stashes on a keystroke, the refusal panel points at the marked
+box only when that write is *known* to have taken, `/upload` restores only under
+the mark. Rename the mark on one side and every gate stays green while the
+visitor makes an account and lands on an empty textarea — the exact failure the
+change exists to stop.
+
+`tests/draft-carried.test.ts`, 11 cases. The four breaks were introduced and
+confirmed to fail it: the mark renamed on `/upload`, the link offered
+unconditionally, `/upload` no longer spending the draft, the sample paste let
+into the stash.
+
+**The finding worth writing down is that the first draft of that test passed the
+first mutation.** Its seam check read the first `signupPath("/upload?…")` in
+`app/try/page.tsx` — which is the *pack-lost* handoff, `?carry=lost`, not the
+draft one — and so proved a property of a link nobody was asking about. It is
+anchored at the stash flag now and walked forwards to the destination. A test
+this loop writes and does not try to break is a test this loop is guessing
+about; that is a rubric line for Round 8, below.
+
+Read and ruled with no defect worth filing: `demoExcerpt`'s head/middle/tail and
+`breakBefore`/`breakAfter` in `lib/demo-limits.ts`; the amber/red split on
+`/try`; `usableBottom()` and the reveal geometry. One note rather than a defect:
+`usableBottom()` measures `window.innerHeight`, which iOS does not shrink for
+the on-screen keyboard — but nothing on the path that calls it has a keyboard
+open, so it is a hazard for a future caller and not a bug today.
+
+### 4. The tail
+
+| item | ruling |
+| --- | --- |
+| `errors.quotaSolveFree` hard-coding 40 | **landed.** `enforceSolveQuota` sends `pro` beside `quota` from `PLAN_SOLVE_QUOTA` itself. The by-name exemption in `tests/plan-quota.test.ts` that permitted the literal is gone with it, and two tests that were resting on the literal — the exemption's own, and `api-response`'s stub, which sent a `vars` the route no longer sends — were repaired rather than deleted. |
+| Terms § 16 omitting § 5 | **landed.** Two lines under a sentence saying an uncancelled subscription keeps billing, the survival clause did not preserve the section about amounts already due. |
+| `tests/try-message-match.test.ts`'s blind guard | **landed.** The price scan flattened two levels of a dictionary group that is already two deep in places. It recurses, and asserts it walked. |
+| account closure not cancelling the subscription | **already closed, before this round.** Checked in the files myself: `lib/cancel-first.ts`, the warning above the Danger Zone on `/settings`, Privacy § 18, `tests/cancel-before-delete.test.ts`. The app has no Lemon Squeezy API key, so it cannot cancel; it says so before the irreversible press, which is the whole of what it can do. |
+| `components/InstallPrompt.tsx`'s layout reserve | **misfiled.** It is `position: fixed`, so there is no CLS to reserve against. The real defect is that it *overlays* content, which is a different fix and goes to Round 8. |
+| `takeUpgradeStarted` called only by its own tests | **misfiled.** It is dead on purpose and `tests/funnel-wiring.test.ts:361` is what keeps it that way. |
+| the clipboard-refused manual-copy path | **mostly misfiled.** All three copy buttons already have their text on screen — except inside `editMode` on `/pack/[id]`. New severity-1, Round 8. |
+| `ANON_IP_SALT` unset | **not landed.** Owner-only, an env var. Without it the salt is the default string in `lib/anon-quota.ts`, which is public, so the IP hash is guessable. **−1.** |
+| no purge of pre-sign-in `funnel_events` | **declined, with a reason.** **−1.** |
+| the reminder cron's English default for pre-existing accounts | **not attempted. −1.** |
+
+**Why the `funnel_events` purge was declined rather than deferred.** Privacy § 7
+already says, in as many words, *"We do not delete those on a fixed schedule
+today"* — so nothing user-facing is untrue, which is the clause that would have
+forced it. And the rows are the denominator for every rate the ad spend will be
+judged on, in a table that is weeks old on a campaign that has not run. Deleting
+them to satisfy a retention principle would destroy the measurement before it
+has measured anything. The right shape is a scrub of `fbclid` — the one column
+that is a cross-site advertising identifier — after the 7-day click-attribution
+window has long closed, leaving every count intact. That is a migration, and a
+migration is a document until somebody runs it, so it goes to Round 8 with the
+owner's queue rather than being written now to look landed.
+
+Under the rule pre-registered in Round 6, this severity-2 has now survived Round
+6 and Round 7 and is **promoted to a severity 3**, which caps this round at 5.
+It is not the binding cap.
+
+## Round 7's grade: 2/10
+
+Merit before caps: **8.** Both of Round 6's blocked items landed, on the rulings
+Round 6 wrote rather than on new argument; the two most expensive of the three
+cheap tail fixes closed a class of untruth rather than an instance of one; and
+six rounds of work stopped being five stashes. **−3** for the three owned items
+that did not land — the env var, the purge, the cron's default — which by Round
+6's own clause costs the same whether it was blocked, declined or skipped.
+That is 5.
+
+Three caps apply. The binding one is the first:
+
+**1. Nothing is deployed. Cap 2.** The branch is four commits ahead of
+`origin/main` and one behind it. Production is `e274dd7`, and a visitor arriving
+on an advert today meets a demo that cannot read a photograph, a Pro tier sold
+on a tutor they cannot try, and a Terms § 16 that forgets § 5.
+
+I am reading the pre-registered clause against myself here. It says *"an
+uncommitted, undeployed branch caps Round 7 at 2"*, and the branch is now
+committed — half the conjunction is false. But the reason given with it was
+*"the funnel is graded as a visitor meets it"*, and a visitor meets production.
+Reading the conjunction to my own advantage would make the clause mean whatever
+the round needed it to mean. It is restated unambiguously for Round 8 below.
+
+**2. A student can still buy Max for free, in production, today. Cap 3.**
+`db/profiles-plan-grant.sql` is written, mutation-tested and described in
+PRE-FLIGHT § 9 for both verbs. It has still not been run. Until somebody pastes
+it into the Supabase SQL editor, `PATCH /rest/v1/profiles {"plan":"max"}`
+against your own row is a Max subscription. Two rounds now. No gate in this repo
+can see a grant, so the board is green either way.
+
+**3. The promoted `funnel_events` retention severity 3. Cap 5.**
+
+Round 6's 3/10 stands; nothing this round found a defect in a class Round 6
+claimed closed. What it found was a Round 6 item that landed with no guard on
+it, which is a coverage gap rather than a wrong grade.
+
+**What lifts this number, in order, and both are the owner's:** merge and
+deploy; paste `db/profiles-plan-grant.sql`. Neither is an agent's to do, and
+between them they are worth three points.
+
+## Round 8's rubric, pre-registered before anything runs
+
+Everything in Round 6's table, with three clauses restated or added:
+
+| clause | effect |
+| --- | --- |
+| **Undeployed, full stop** | caps at **2**, whatever the repo contains and however much of it is committed. Committing is not shipping. This replaces the Round 7 wording, which was a conjunction and could be read two ways. |
+| **A source-scanning test written by this loop that was not mutation-checked** | does not count as landed. NEW, and written because Round 7's own seam check passed the first mutation put to it. The mutation and its result go in the commit message. |
+| A severity-2 surviving two consecutive rounds | promoted to a 3. Unchanged, and it bit this round. |
+
+## What Round 8 will do
+
+1. **`/voice-tutor` still blocks on a `readPlan` that decides nothing.**
+   `plan === null` renders `<PlanUnknown>`, so a failed profile read hides a
+   tutor that, since `5f32415`, no longer depends on the plan at all. A student
+   whose profile read flakes is shown a wall in front of a free feature.
+2. **`/try`'s free copy no longer names the AI tutor**, and naming it is now
+   honest — `growth.try.saveBody` and `growth.try.signedInBody` sell a library
+   and a pack. The strongest reason to make an account is a tutor ten turns of
+   which are free, and the demo never says so.
+3. **The `fbclid` scrub** — a new retention migration under `db/`, plus its
+   numbered step and its section in HANDOFF-CONVERSION.md, or
+   `tests/docs.test.ts` fails and is right to. (It is deliberately unnamed here:
+   that same file also forbids a document from naming a path that does not
+   exist, which is how this line was caught the first time it was written.)
+4. **The reminder cron's English default for pre-existing accounts.**
+5. **`components/InstallPrompt.tsx` overlays content** (the real defect behind a
+   misfiled one), and the clipboard manual-copy path inside `editMode` on
+   `/pack/[id]`.
+6. **`tests/filename-characters.test.ts`'s `en.length > 20` guard** re-shuffles
+   its seeded corpus when an unrelated dictionary key is added or removed, and
+   went red and then green again on its own this round. A guard that reports on
+   changes it does not cover is a guard nobody will believe the third time.
