@@ -86,6 +86,7 @@ const ja: Dictionary = {
     collapse: "チューターを折りたたむ",
     expand: "チューターを開く",
     failed: "チューターに接続できませんでした。通信状況を確認してもう一度質問してください。",
+    repliesMeter: "チューターの返答",
   },
   landing: {
     nav: {
@@ -601,6 +602,8 @@ const ja: Dictionary = {
     failed: "うまくいきませんでした。もう一度お試しください。",
     quotaSolveFree: "今月の無料の問題解決 {quota} 回をすべて使いました。Pro にアップグレードすると月 40 回使えます — パックと学習の記録はそのまま残ります。",
     quotaSolvePlan: "今月の Pro の問題解決 {quota} 回を使い切りました。Max にアップグレードすると無制限になります。",
+    quotaChatFree:
+      "今月の無料の AI チューターの返答 {quota} 回をすべて使いました。Pro にアップグレードするとチューターは無制限です — パックと学習の記録はそのまま残ります。",
     quotaPodcast: "今月の音声リキャップ {quota} 回をすべて使いました。1日にリセットされます。",
     rateBurst: "少しペースが速いようです — 数秒待ってからもう一度お試しください。",
     rateMonth: "今月のこの機能の公正利用の上限に達しました。毎月 1 日にリセットされます — 本当にもっと必要な場合はご連絡ください。",
@@ -728,7 +731,6 @@ const ja: Dictionary = {
     needsBrowserBody: "このブラウザはリアルタイムの音声認識に対応していません。チューターと話すには Safari か Chrome で Stydra を開いてください。",
     textTutorHere: "テキストの AI チューターはここでも使えます。",
     openTextTutor: "テキストの AI チューターを開く",
-    wallDesc: "リアルタイムのチューターがこのパックのカードを読み上げ、その内容についての質問に答え、手を使わずに出題してくれます。Pro と Max のプランでご利用いただけます。",
     lectureMode: "📖 講義モード",
     generalPack: "一般——特定のパックなし",
     tapToStart: "オーブをタップして開始",

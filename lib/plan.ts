@@ -160,6 +160,32 @@ export const PLAN_PODCAST_QUOTA: Record<string, number> = {
 };
 
 /**
+ * AI tutor replies a month.
+ *
+ * This table is the whole of `price-objector1`. The tutor used to be a feature
+ * gate — `enforcePlanFeature(req, user.id, "tutor")`, 403, an UpgradeWall — so
+ * Pro was sold on a thing no free account had ever seen work. Two of the seven
+ * lines on the pricing card named it, and the only evidence a visitor had that
+ * it was any good was that we said so. That is the objection the funnel loses
+ * on: not price, but a price quoted for an unknown.
+ *
+ * A metered allowance sells it instead. Ten replies is enough to have a real
+ * conversation about one topic and not enough to replace the subscription, and
+ * the moment it runs out is the one moment a student is provably getting value
+ * from the thing the upgrade is for. The refusal is the offer.
+ *
+ * Ten rather than five because a tutor exchange is a turn, not a task: a
+ * student asks, misunderstands, asks again. Five buys two questions and reads
+ * as a demo that was switched off; ten is a session. The cost is bounded by
+ * LIMITS.chat.perMinute and by the context the route sends, not by this.
+ */
+export const PLAN_CHAT_QUOTA: Record<string, number> = {
+  free: 10,
+  pro: Infinity,
+  max: Infinity,
+};
+
+/**
  * How much fair-use headroom a plan buys, as a multiple of the free tier's.
  *
  * There has to be *some* number here, because the alternative is what was here
@@ -273,6 +299,12 @@ export const PLAN_LIMITS: readonly PlanLimit[] = [
     unlimited: "unlimited photo problem solves",
   },
   {
+    quotas: PLAN_CHAT_QUOTA,
+    some: (n) => `${n} AI tutor replies a month`,
+    none: "no AI tutor replies",
+    unlimited: "unlimited AI tutor replies",
+  },
+  {
     quotas: PLAN_PODCAST_QUOTA,
     some: (n) => `${n} audio recaps a month`,
     none: "no audio recaps",
@@ -344,8 +376,8 @@ const PLAN_PRICE: Record<Plan, string> = Object.fromEntries(
  */
 const PLAN_UNMETERED: Record<Plan, readonly string[]> = {
   free: ["quizzes", "sharing"],
-  pro: ["quizzes", "sharing", "AI tutor", "deep dives"],
-  max: ["quizzes", "sharing", "AI tutor", "deep dives"],
+  pro: ["quizzes", "sharing", "deep dives"],
+  max: ["quizzes", "sharing", "deep dives"],
 };
 
 /**

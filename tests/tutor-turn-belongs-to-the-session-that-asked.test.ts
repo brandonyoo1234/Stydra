@@ -38,7 +38,7 @@
  * So this file lifts `sendToAI` and the End arm out of the screen's own source
  * and *runs* them, against the real `readApi`, `apiTextOr`, `apiErrorMessage`,
  * `userMessage`, `recentHistory`, `turnQuery`, `cardsFor`, `mayAnswerGenerally`
- * and `retireRecognition`, over a corpus of 272 runs. Every await in `sendToAI`
+ * and `retireRecognition`, over a corpus of 336 runs. Every await in `sendToAI`
  * is a gate the harness holds open, so End session can be pressed between any
  * two of them: while the pack is being read, while the auth header is being
  * minted, while the model is generating, while the response body is being
@@ -57,6 +57,8 @@ import { recentHistory } from "../lib/tutor-history";
 import { turnQuery, cardsFor, TUTOR_CARDS_PER_PACK } from "../lib/card-context";
 import { mayAnswerGenerally } from "../lib/tutor-subject";
 import { userMessage, UserFacingError } from "../lib/user-error";
+import { spendOne } from "../lib/usage-month";
+import { PLAN_CHAT_QUOTA } from "../lib/plan";
 import { AI_REQUEST_DEADLINE_MS } from "../lib/fetch-deadline";
 import { src, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -217,7 +219,12 @@ const WORDS = ["mitochondria", "the Krebs cycle", "ionic bonds", "the second der
  * bigger number than it tests.
  */
 function awaits(chosen: boolean, outcome: Outcome): number {
-  return (chosen ? 1 : 0) + 1 + 1 + (outcome === "throw" ? 0 : 1);
+  // Pack read (only when one is chosen), auth headers, the month's allowance,
+  // the model call, and the body parse (which a thrown request never reaches).
+  // The allowance read is the newest of them: the tutor became metered on
+  // 2026-09-07, and a screen that counts the month before it sends is a screen
+  // with one more place for End session to land.
+  return (chosen ? 1 : 0) + 1 + 1 + 1 + (outcome === "throw" ? 0 : 1);
 }
 
 function corpus(): Case[] {
@@ -285,6 +292,7 @@ function bind(w: World, c: Case) {
     "userText", "hidden", "sessionRef", "activeRef", "setPhase", "setStatusText", "tRef",
     "recentHistory", "messagesRef", "turnQuery", "subjectRef", "setMessages",
     "mayAnswerGenerally", "UserFacingError", "packCards", "getAuthHeaders",
+    "userIdRef", "supabase", "readAllowance", "PLAN_CHAT_QUOTA", "setUsage", "spendOne",
     "fetchWithDeadline", "leaveSignal", "cardsFor", "TUTOR_CARDS_PER_PACK",
     "AI_REQUEST_DEADLINE_MS", "lectureModeRef", "localeRef", "readApi",
     "apiTextOr", "apiErrorMessage", "speak", "userMessage", "console",
@@ -313,6 +321,19 @@ function bind(w: World, c: Case) {
       UserFacingError,
       () => gated(w, () => ({ content: [{ question: c.userText, answer: "42" }], error: null })),
       () => gated(w, () => ({ Authorization: "Bearer test" })),
+      // Signed in, because that is the only account this screen exists for and
+      // because the branch worth driving is the one with the extra await in it.
+      { current: "user-1" },
+      // The client the read is made as. Never touched: `readAllowance` below is
+      // the stub, and it is what decides when the read comes back.
+      null,
+      () => gated(w, () => ({ allowance: { used: 2, quota: PLAN_CHAT_QUOTA.free }, error: null })),
+      PLAN_CHAT_QUOTA,
+      // The meter's own state. What it holds is tests/quota-visible.test.ts's
+      // subject; here it is bound so that a body which moves it is judged on
+      // where it moves it rather than dying on a ReferenceError.
+      () => {},
+      spendOne,
       () => {
         w.sent.push({ text: c.userText, afterEnd: w.ended });
         return gated(w, () => {
@@ -388,7 +409,7 @@ async function runAll(): Promise<{ c: Case; w: World }[]> {
  *
  * In a `before` rather than at the top level because this file is compiled to
  * CommonJS, where top-level await does not exist — and because each assertion
- * below is a different reading of the same 320 runs, which are worth driving
+ * below is a different reading of the same 336 runs, which are worth driving
  * once.
  */
 let RUNS: { c: Case; w: World }[] = [];
@@ -397,13 +418,13 @@ before(async () => { RUNS = await runAll(); });
 /* ------------------------------------------------------------------ guards */
 
 test("the corpus is the one this file was written against", () => {
-  assert.equal(CASES.length, 272);
-  assert.equal(new Set(CASES.map((c) => JSON.stringify(c))).size, 272);
+  assert.equal(CASES.length, 336);
+  assert.equal(new Set(CASES.map((c) => JSON.stringify(c))).size, 336);
   // Every case with an `endAt` is a case where the tap really landed, and the
   // 64 without one are the control. Pinned, because a change that quietly stops
   // the tap arriving would otherwise pass every assertion below by never
   // testing anything.
-  assert.equal(RUNS.filter((r) => r.w.ended).length, 208);
+  assert.equal(RUNS.filter((r) => r.w.ended).length, 272);
   assert.equal(RUNS.filter((r) => !r.w.ended).length, 64);
   for (const { c, w } of RUNS) assert.equal(w.ended, c.endAt !== null, JSON.stringify(c));
 });

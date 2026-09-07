@@ -92,6 +92,7 @@ const pt: Dictionary = {
     collapse: "Recolher o tutor",
     expand: "Expandir o tutor",
     failed: "Algo deu errado ao contactar o tutor. Verifique a ligação e pergunte de novo.",
+    repliesMeter: "Respostas do tutor",
   },
   landing: {
     nav: {
@@ -626,6 +627,8 @@ const pt: Dictionary = {
     failed: "Isso não funcionou. Tente de novo.",
     quotaSolveFree: "Já usaste as {quota} resoluções de problemas gratuitas deste mês. Muda para Pro e tens 40 por mês — os teus pacotes e o teu progresso ficam exatamente como estão.",
     quotaSolvePlan: "Já chegaste às {quota} resoluções de problemas deste mês no Pro. Muda para Max e ficam ilimitadas.",
+    quotaChatFree:
+      "Já usaste as {quota} respostas do tutor gratuitas deste mês. Muda para Pro e tens tutoria ilimitada — os teus pacotes e o teu progresso ficam exatamente como estão.",
     quotaPodcast: "Já usaste os {quota} resumos em áudio deste mês. Reinicia no dia 1.",
     rateBurst: "Vais um pouco depressa — espera uns segundos e tenta de novo.",
     rateMonth: "Chegaste ao limite de uso razoável desta funcionalidade para este mês. Reinicia no dia 1 — fala connosco se precisares mesmo de mais.",
@@ -753,7 +756,6 @@ const pt: Dictionary = {
     needsBrowserBody: "Este navegador não faz reconhecimento de voz ao vivo. Abra o Stydra no Safari ou no Chrome para falar com o seu tutor.",
     textTutorHere: "O Tutor IA por texto funciona aqui.",
     openTextTutor: "Abrir o Tutor IA por texto",
-    wallDesc: "O tutor ao vivo lê em voz alta os cartões deste pacote, responde às suas perguntas sobre eles e faz perguntas a você sem precisar tocar na tela. Disponível nos planos Pro e Max.",
     lectureMode: "📖 Modo aula",
     generalPack: "Geral — sem pacote específico",
     tapToStart: "Toque na esfera para começar",

@@ -179,7 +179,7 @@ test("each quota is defined once, and read everywhere else", () => {
     .sort();
   assert.deepEqual(
     tables,
-    ["PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_SOLVE_QUOTA"],
+    ["PLAN_CHAT_QUOTA", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_SOLVE_QUOTA"],
     "a quota table appeared, vanished, or gained a second declaration",
   );
   assert.deepEqual(ownNumbers(sources()), [], "a quota with a value of its own to drift from");
@@ -211,7 +211,7 @@ test("every table of what a plan gets lives in the one file a screen can read", 
   const found = planTables(sources());
   assert.deepEqual(
     found.map((t) => t.name).sort(),
-    ["FAIR_USE_HEADROOM", "PLAN_CARDS", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_RANK", "PLAN_SOLVE_QUOTA", "PRICE_USD", "TRIAL_DAYS"],
+    ["FAIR_USE_HEADROOM", "PLAN_CARDS", "PLAN_CHAT_QUOTA", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_RANK", "PLAN_SOLVE_QUOTA", "PRICE_USD", "TRIAL_DAYS"],
     "a table of per-plan numbers appeared or vanished — if it is a new one, it belongs in lib/plan.ts",
   );
   assert.deepEqual(
@@ -367,6 +367,7 @@ test("the quota sentences are found, and found once each", () => {
   // that appears twice in en.ts would silently check whichever came first.
   assert.deepEqual(QUOTA_SENTENCES, [
     "common.usedThisMonth",
+    "errors.quotaChatFree",
     "errors.quotaPodcast",
     "errors.quotaSolveFree",
     "errors.quotaSolvePlan",

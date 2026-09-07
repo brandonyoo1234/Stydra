@@ -277,10 +277,20 @@ test("the paste-to-pack promise contains nothing only Max can do", () => {
 const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeature }[] = [
   { file: "app/deepdive/page.tsx", withholds: "deep dive", feature: "deepdive" },
   { file: "app/podcast/page.tsx", withholds: "audio recap", feature: "podcast" },
-  { file: "app/voice-tutor/page.tsx", withholds: "voice tutor", feature: "tutor" },
-  // The tutor sidebar and its mobile sheet, mounted behind one flag.
-  { file: "app/loading-wrapper.tsx", withholds: "ai tutor", feature: "tutor" },
-  // Locks the cards for the three above, and prints the plan's name. It
+  // /voice-tutor is gone from this list entirely as of 2026-09-07: it no
+  // longer compares the plan to anything. The tutor was the headline Pro
+  // feature that no free account had ever seen answer a question, so it is
+  // metered now rather than walled — PLAN_CHAT_QUOTA in lib/plan.ts,
+  // enforceChatQuota in lib/rate-limit.ts — and a spent allowance draws an
+  // offer where the wall used to be.
+  //
+  // The tutor sidebar and its mobile sheet mount for every signed-in student
+  // now, so this file withholds nothing; it still reads the plan, to pick the
+  // fifth tab in the bottom bar — a crown to /upgrade on free where paid gets
+  // the mic to /voice-tutor. Both plans reach the same tutor from the home
+  // card, so that is a nudge and not a gate.
+  { file: "app/loading-wrapper.tsx", withholds: null },
+  // Locks the cards for the two above, and prints the plan's name. It
   // withholds nothing of its own — the test below holds it to mirroring.
   { file: "app/signed-in-home.tsx", withholds: null },
   { file: "app/settings/page.tsx", withholds: null },

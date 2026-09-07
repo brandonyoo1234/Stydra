@@ -137,6 +137,7 @@ const en = {
     collapse: "Collapse tutor",
     expand: "Expand tutor",
     failed: "Something went wrong reaching the tutor. Check your connection and ask again.",
+    repliesMeter: "Tutor replies",
   },
   landing: {
     nav: {
@@ -790,6 +791,8 @@ const en = {
       "You've used all {quota} free problem solves this month. Upgrade to Pro for 40 a month — your packs and progress stay exactly as they are.",
     quotaSolvePlan:
       "You've reached this month's {quota} problem solves on Pro. Upgrade to Max for unlimited.",
+    quotaChatFree:
+      "You’ve used all {quota} free tutor replies this month. Upgrade to Pro for unlimited tutoring — your packs and progress stay exactly as they are.",
     quotaPodcast: "You've used all {quota} audio recaps for this month. Resets on the 1st.",
     rateBurst: "You're going a bit fast — wait a few seconds and try again.",
     rateMonth:
@@ -951,7 +954,6 @@ const en = {
     needsBrowserBody: "This browser can't do live speech recognition. Open Stydra in Safari or Chrome to talk to your tutor.",
     textTutorHere: "The text AI tutor works here.",
     openTextTutor: "Open the text AI tutor",
-    wallDesc: "The live tutor reads the cards in this pack out loud, answers your follow-up questions about them, and quizzes you hands-free. Available on the Pro and Max plans.",
     lectureMode: "📖 Lecture Mode",
     generalPack: "General — no specific pack",
     tapToStart: "Tap the orb to start",

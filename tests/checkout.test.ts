@@ -408,7 +408,11 @@ test("a wall handed the buyer's id is handed their address too", () => {
   const walls = readdirSync(join(ROOT, "app"), { recursive: true, encoding: "utf8" })
     .filter((rel) => rel.endsWith("page.tsx"))
     .filter((rel) => src(join("app", rel)).includes("<UpgradeWall"));
-  assert.ok(walls.length >= 3, "the wall screens moved; this test is looking in the wrong place");
+  // Two since 2026-09-07, when /voice-tutor's wall came down: the tutor is
+  // metered rather than withheld, and a spent allowance draws UpgradePrompt —
+  // which is held to the same id-and-address rule by "the two paywalls take
+  // the portal from the screen that read it" below.
+  assert.ok(walls.length >= 2, "the wall screens moved; this test is looking in the wrong place");
   for (const rel of walls) {
     const code = src(join("app", rel));
     if (!/userId=\{/.test(code)) continue;

@@ -92,6 +92,7 @@ const fr: Dictionary = {
     collapse: "Réduire le tuteur",
     expand: "Développer le tuteur",
     failed: "Impossible de joindre le tuteur. Vérifiez votre connexion et reposez la question.",
+    repliesMeter: "Réponses du tuteur",
   },
   landing: {
     nav: {
@@ -626,6 +627,8 @@ const fr: Dictionary = {
     failed: "Ça n'a pas marché. Réessayez.",
     quotaSolveFree: "Vous avez utilisé les {quota} résolutions de problèmes gratuites de ce mois. Passez à Pro pour en avoir 40 par mois — vos packs et votre progression restent intacts.",
     quotaSolvePlan: "Vous avez atteint les {quota} résolutions de problèmes de ce mois sur Pro. Passez à Max pour les avoir en illimité.",
+    quotaChatFree:
+      "Vous avez utilisé les {quota} réponses du tuteur gratuites de ce mois. Passez à Pro pour un tutorat illimité — vos packs et votre progression restent intacts.",
     quotaPodcast: "Vous avez utilisé vos {quota} résumés audio du mois. Remise à zéro le 1er.",
     rateBurst: "Vous allez un peu vite — attendez quelques secondes et réessayez.",
     rateMonth: "Vous avez atteint la limite d'usage raisonnable de cette fonction pour ce mois. Elle se réinitialise le 1er — écrivez-nous si vous avez vraiment besoin de plus.",
@@ -753,7 +756,6 @@ const fr: Dictionary = {
     needsBrowserBody: "Ce navigateur ne gère pas la reconnaissance vocale en direct. Ouvrez Stydra dans Safari ou Chrome pour parler à votre tuteur.",
     textTutorHere: "Le Tuteur IA écrit, lui, fonctionne ici.",
     openTextTutor: "Ouvrir le Tuteur IA écrit",
-    wallDesc: "Le tuteur en direct vous lit à voix haute les cartes de ce pack, répond à vos questions à leur sujet et vous interroge sans les mains. Disponible avec les formules Pro et Max.",
     lectureMode: "📖 Mode cours",
     generalPack: "Général — aucun pack spécifique",
     tapToStart: "Touchez la sphère pour commencer",

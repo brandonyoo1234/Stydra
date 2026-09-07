@@ -92,6 +92,7 @@ const de: Dictionary = {
     collapse: "Tutor einklappen",
     expand: "Tutor ausklappen",
     failed: "Der Tutor war nicht erreichbar. Prüfe deine Verbindung und frag noch einmal.",
+    repliesMeter: "Tutor-Antworten",
   },
   landing: {
     nav: {
@@ -626,6 +627,8 @@ const de: Dictionary = {
     failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
     quotaSolveFree: "Du hast alle {quota} kostenlosen Aufgabenlösungen dieses Monats genutzt. Mit Pro sind es 40 im Monat — deine Pakete und dein Fortschritt bleiben genau so, wie sie sind.",
     quotaSolvePlan: "Du hast die {quota} Aufgabenlösungen dieses Monats in Pro erreicht. Mit Max gibt es unbegrenzt viele.",
+    quotaChatFree:
+      "Du hast alle {quota} kostenlosen Tutor-Antworten dieses Monats genutzt. Mit Pro gibt es unbegrenztes Tutoring — deine Pakete und dein Fortschritt bleiben genau so, wie sie sind.",
     quotaPodcast: "Du hast alle {quota} Audio-Zusammenfassungen dieses Monats genutzt. Zurücksetzung am 1.",
     rateBurst: "Das ging etwas schnell — warte ein paar Sekunden und versuch es noch einmal.",
     rateMonth: "Du hast das Fair-Use-Limit dieser Funktion für diesen Monat erreicht. Am 1. wird es zurückgesetzt — melde dich, wenn du wirklich mehr brauchst.",
@@ -753,7 +756,6 @@ const de: Dictionary = {
     needsBrowserBody: "Dieser Browser kann keine Live-Spracherkennung. Öffne Stydra in Safari oder Chrome, um mit deinem Tutor zu sprechen.",
     textTutorHere: "Der KI-Tutor zum Tippen funktioniert hier.",
     openTextTutor: "KI-Tutor zum Tippen öffnen",
-    wallDesc: "Der Live-Tutor liest dir die Karten dieses Pakets vor, beantwortet deine Rückfragen dazu und prüft dich freihändig ab. Enthalten in den Tarifen Pro und Max.",
     lectureMode: "📖 Vorlesungsmodus",
     generalPack: "Allgemein — kein bestimmtes Paket",
     tapToStart: "Tippe die Kugel an, um zu starten",

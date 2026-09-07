@@ -6,12 +6,17 @@
  * paragraph said, in all ten languages, that a *free* account came "with
  * spaced repetition, quizzes and an AI tutor on top of it."
  *
- * The tutor is Pro. `FEATURE_PLAN.tutor` is `"pro"` in lib/rate-limit.ts,
- * app/api/chat/route.ts refuses a free account before it reaches the limiter,
- * and the plan tables say so twice over — `PLAN_UNMETERED.free` is quizzes and
- * sharing, and the Terms row this file reads below lists the tutor under Pro
- * and not under Free. So the sentence that did the selling was one the product
- * could not honour, and the student found that out after signing up.
+ * The tutor was Pro. `FEATURE_PLAN.tutor` was `"pro"` in lib/rate-limit.ts,
+ * app/api/chat/route.ts refused a free account before it reached the limiter,
+ * and the plan tables said so twice over. So the sentence that did the selling
+ * was one the product could not honour, and the student found that out after
+ * signing up.
+ *
+ * Since 2026-09-07 the tutor is metered rather than walled — PLAN_CHAT_QUOTA
+ * gives a free account ten replies a month — so it is no longer a name this
+ * copy may not use. Deep dives are, and are what this file guards now. The
+ * rule did not change; the contract under it did, which is the whole reason
+ * PRO_ONLY is read out of PLAN_CONTRACT instead of typed here.
  *
  * Nothing caught it. tests/pack-carried.test.ts pins that /try still *calls*
  * `t("growth.try.saveBody")`; no test read what the string said, and a claim
@@ -66,16 +71,16 @@ const PRO_ONLY = featuresOf("pro").filter((f) => !featuresOf("free").includes(f)
  * "AI tutors" and Japanese needs no word boundaries to begin with.
  */
 const PAID_WORDS: Record<Locale, readonly string[]> = {
-  en: ["AI tutor", "deep dive"],
-  de: ["KI-Tutor", "Deep Dive", "Vertiefung"],
-  es: ["tutor de IA", "análisis a fondo", "profundiza"],
-  fr: ["tuteur IA", "analyse approfondie", "approfondi"],
-  pt: ["tutor de IA", "análise aprofundada", "aprofundad"],
-  hi: ["AI ट्यूटर", "डीप डाइव"],
-  ja: ["AIチューター", "AI チューター", "深掘り"],
-  ko: ["AI 튜터", "심층"],
-  si: ["AI උපදේශක", "ගැඹුරු"],
-  zh: ["AI 导师", "AI导师", "深入解析", "深度"],
+  en: ["deep dive"],
+  de: ["Deep Dive", "Vertiefung"],
+  es: ["análisis a fondo", "profundiza"],
+  fr: ["analyse approfondie", "approfondi"],
+  pt: ["análise aprofundada", "aprofundad"],
+  hi: ["डीप डाइव"],
+  ja: ["深掘り"],
+  ko: ["심층"],
+  si: ["ගැඹුරු"],
+  zh: ["深入解析", "深度"],
 };
 
 /**
@@ -101,10 +106,16 @@ const freeCopy = (locale: Locale): [string, string][] => {
 };
 
 test("the contract still has paid features for this test to look for", () => {
+  // A substring, because the contract's own wording is a sentence rather than
+  // a name — "deep dives" today, and the row would still be a paid feature if
+  // it read "deep dives on any pack". What this canary is for is the day the
+  // last Pro-only feature moves to free and every loop below it starts passing
+  // over an empty list, which is exactly how the tutor left: the tutor row was
+  // this assertion until 2026-09-07, and it failed here, once, loudly.
   assert.ok(
-    PRO_ONLY.includes("ai tutor"),
-    `PLAN_CONTRACT no longer lists "AI tutor" as Pro-only (found: ${PRO_ONLY.join(", ")}). ` +
-      "If the tutor became free, delete it from PAID_WORDS. If it was renamed, rename it there too.",
+    PRO_ONLY.some((f) => f.includes("deep dive")),
+    `PLAN_CONTRACT no longer lists deep dives as Pro-only (found: ${PRO_ONLY.join(", ")}). ` +
+      "If they became free, delete them from PAID_WORDS. If renamed, rename them there too.",
   );
 });
 

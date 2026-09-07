@@ -100,11 +100,12 @@ function callersOf(path: string): string[] {
 test("the monthly quotas are the ones this file thinks they are", () => {
   const quotas = meteredRoutes();
   // A walker that finds nothing passes every loop below it in silence. The
-  // count is the canary: a fourth metered route is meant to fail here once,
+  // count is the canary: a fifth metered route is meant to fail here once,
   // loudly, rather than be skipped forever.
   assert.deepEqual(
     quotas.map((q) => `${q.helper}:${q.route}:${q.table}`).sort(),
     [
+      "enforceChatQuota:chat:PLAN_CHAT_QUOTA",
       "enforceGenerateQuota:generate:PLAN_PACK_QUOTA",
       "enforcePodcastQuota:podcast:PLAN_PODCAST_QUOTA",
       "enforceSolveQuota:solve:PLAN_SOLVE_QUOTA",

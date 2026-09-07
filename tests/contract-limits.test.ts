@@ -269,7 +269,7 @@ test("the table scan finds the tables, and only tables", () => {
   const found = allowanceTables().map(([name]) => name).sort();
   assert.deepEqual(
     found,
-    ["PLAN_CARDS", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_SOLVE_QUOTA"],
+    ["PLAN_CARDS", "PLAN_CHAT_QUOTA", "PLAN_PACK_QUOTA", "PLAN_PODCAST_QUOTA", "PLAN_SOLVE_QUOTA"],
     "a per-plan allowance table appeared or vanished in lib/plan.ts",
   );
 });

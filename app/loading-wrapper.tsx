@@ -21,22 +21,22 @@ import { railReserve, clearOfRail } from "@/lib/tutor-rail";
 import { showsBottomNav } from "@/lib/bottom-nav";
 
 /**
- * The tutor chrome, loaded when a paying student appears and not before. It
- * only ever mounts behind `showSidebar` below, which is false for every
- * signed-out visitor and every free account — the ad landing page, the demo,
- * sign-up, and most of the sessions the app sees — and imported statically it
+ * The tutor chrome, loaded when somebody signs in and not before. It only ever
+ * mounts behind `showSidebar` below, which is false for every signed-out
+ * visitor — the ad landing page, the demo, sign-up — and imported statically it
  * rode in this wrapper's bundle regardless, so every one of those pages parsed
  * the whole of a feature it was never going to draw. `ssr: false` for the
- * reason app/landing-page.tsx gives its dashboard: it needs a session and a
- * plan that only exist in the browser, and renders nothing a crawler should
- * see.
+ * reason app/landing-page.tsx gives its dashboard: it needs a session that only
+ * exists in the browser, and renders nothing a crawler should see.
  *
- * The fetch starts the moment the plan read comes back paid, which is also the
- * moment the page reserves the rail's margin, so a subscriber's first hard load
- * has the reserve a beat before the panel fills it. That is the beat BottomNav
- * already accepts on the same read — a crown that turns into a mic — paid once
- * on a paying student's screen, against a bundle paid on every prospective
- * one's.
+ * `showSidebar` used to be `loggedIn && plan !== "free"`, and that flag was
+ * `price-objector1`: the tutor is two of the seven lines on the Pro card, and
+ * no free account had ever seen it answer anything. It is metered now —
+ * PLAN_CHAT_QUOTA in lib/plan.ts, enforceChatQuota in lib/rate-limit.ts — so
+ * the panel mounts for every signed-in student and the eleventh reply is what
+ * asks for the money. The chunk is now fetched on any signed-in session rather
+ * than only a paying one; the demo and the landing page, which are where the
+ * bundle actually mattered, still never touch it.
  */
 const AITutorChrome = dynamic(() => import("./ai-tutor-chrome"), { ssr: false });
 
@@ -495,7 +495,11 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     router.replace(signInHref(`${pathname}${window.location.search}`));
   }, [auth, pathname, router]);
 
-  const showSidebar = loggedIn && plan !== "free";
+  // Every signed-in student, free included — see the note on AITutorChrome
+  // above. `plan` still decides the fifth tab in BottomNav, which is a nudge
+  // rather than a gate: free gets a crown that opens /upgrade where paid gets
+  // the mic, and both reach this same tutor through the home card.
+  const showSidebar = loggedIn;
 
   return (
     <>

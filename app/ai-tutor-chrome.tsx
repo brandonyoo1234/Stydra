@@ -13,7 +13,6 @@ import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage } from "@/lib/user-error";
-import { readPlan } from "@/lib/profile";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { readOwnedAndShared } from "@/lib/study-packs";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -26,18 +25,26 @@ import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
 import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { railBand } from "@/lib/tutor-rail";
+import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
+import { PLAN_CHAT_QUOTA } from "@/lib/plan";
+import UsageMeter from "@/components/UsageMeter";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 /**
  * The AI tutor's chrome — the desktop sidebar, the mobile bottom sheet, and
  * the mic and voice behind both — in a module of its own.
  *
- * app/loading-wrapper.tsx mounts this behind one condition, `loggedIn && plan
- * !== "free"`, which every signed-out visitor and every free account fails:
- * the landing page, /try, sign-up, and most of the sessions the app sees. As
- * part of that file it rode in the root layout's bundle regardless, so every
- * one of those pages downloaded and parsed a feature it was never going to
- * draw. Loaded through `next/dynamic` instead, the chunk is fetched the first
- * time a paying student's plan comes back. The wrapper keeps its own state:
+ * app/loading-wrapper.tsx mounts this behind one condition, `loggedIn`, which
+ * every signed-out visitor fails: the landing page, /try, sign-up, and a good
+ * share of the sessions the app sees. As part of that file it rode in the root
+ * layout's bundle regardless, so every one of those pages downloaded and
+ * parsed a feature it was never going to draw. Loaded through `next/dynamic`
+ * instead, the chunk is fetched the first time somebody signs in.
+ *
+ * The condition used to be `loggedIn && plan !== "free"`, and that is what
+ * `price-objector1` was: Pro was sold on a tutor no free account had ever seen
+ * work. It is metered now — PLAN_CHAT_QUOTA in lib/plan.ts — so the free
+ * account gets the tutor, and the upgrade is sold by the eleventh reply. The wrapper keeps its own state:
  * the props on `AITutorChrome` are the whole of what crosses the boundary —
  * two booleans it owns and the setters for them — and nothing in here is read
  * from outside.
@@ -274,6 +281,11 @@ function useAITutor() {
   // Bumped by the retry in the header. The loader stays inside the effect so
   // this can be a plain dependency.
   const [packsKey, setPacksKey] = useState(0);
+  // What is left of this month's free tutor replies, and who to put on the
+  // checkout when they run out.
+  const [usage, setUsage] = useState<Allowance | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   /**
    * The read itself, not the state it lands in.
    *
@@ -334,19 +346,23 @@ function useAITutor() {
         }
         return [];
       }
-      // Belt and braces with LoadingWrapper's mount gate: a tutor that has read
-      // your packs is the Pro pitch, and this is the request that would put a
-      // free account's whole library into a paid prompt. Cheap to check here,
-      // and it survives whatever the render condition becomes later.
-      // Not .single() — that reads a duplicated profile as no profile, which
-      // here would refuse a paying subscriber the tutor they pay for.
+      setUserId(userData.user.id);
+      setUserEmail(userData.user.email ?? null);
+      // This month's tutor replies, drawn before the first one is spent. Null
+      // on every paid plan and on a read that didn't come back, and both draw
+      // nothing — see lib/usage-month.ts.
       //
-      // `=== "free"` rather than `!== "pro"`: readPlan answers null when the
-      // read failed, and refusing on that would leave a subscriber with a
-      // tutor that knows none of their material. Letting it through costs
-      // nothing, because a failed read also leaves the shell's own plan below
-      // at "free" — so the tutor these packs feed isn't reachable anyway.
-      if ((await readPlan(supabase, userData.user.id)) === "free") return [];
+      // Where a `readPlan(...) === "free"` early return used to be: a free
+      // account got an empty library, so the tutor answered fluently from
+      // general knowledge and knew none of their material. That was belt and
+      // braces for a mount gate that refused free accounts outright. The gate
+      // is gone, and a tutor that has not read your packs is the version of
+      // this feature that sells nothing.
+      const { allowance, error: usageError } =
+        await readAllowance(supabase, userData.user.id, "chat", PLAN_CHAT_QUOTA);
+      if (!alive) return [];
+      if (usageError) console.error("[tutor] couldn't read this month's replies:", usageError);
+      setUsage(allowance);
       // Owned and shared, and for the same reason /voice-tutor's menu is: the
       // packs this student studies include the ones a study group shared, and
       // a tutor that has never heard of the pack they are being asked about is
@@ -425,6 +441,18 @@ function useAITutor() {
       // already put the retry link in the header — so here it is one more
       // library that isn't there, which is the case below this one.
       const library = (await packsRef.current?.catch(() => [] as Pack[])) ?? [];
+      // Re-read at the press, not only at mount: a reply spent on the phone,
+      // in /voice-tutor, or before the UTC month turned over under a tab left
+      // open all happened outside what this sidebar knows. Left stale, the
+      // meter promises replies on the same screen as the refusal that says
+      // there are none. A courtesy, not the enforcement — enforceChatQuota has
+      // the service role and the last word.
+      if (userId) {
+        const supabase = await loadSupabase();
+        const { allowance, error: usageError } = await readAllowance(supabase, userId, "chat", PLAN_CHAT_QUOTA);
+        setUsage(allowance);
+        if (usageError) console.error("[tutor] couldn't count this month's replies:", usageError);
+      }
       const res = await fetchWithDeadline("/api/chat", {
         method: "POST",
         signal: leaveSignal(),
@@ -435,6 +463,10 @@ function useAITutor() {
         // of which the server then threw away.
         body: JSON.stringify({ message: text, packs: trimPacksForTutor(library, turnQuery(text, history)), history, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
+      // The route counts a turn the moment it accepts it, so from here the
+      // meter is one behind until something tells it. A refusal was never
+      // counted — the quota is checked before the usage row is written.
+      if (res.ok) setUsage(spendOne);
       const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
       const answer = r.ok ? apiTextOr(r.data.reply, "") : "";
       failed = !answer;
@@ -466,7 +498,7 @@ function useAITutor() {
 
   const retryPacks = useCallback(() => setPacksKey((k) => k + 1), []);
 
-  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, t };
+  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, usage, userId, userEmail, t };
 }
 
 /** Everything the two tutor surfaces below read. One state, two renderings. */
@@ -526,6 +558,45 @@ export default function AITutorChrome({
 }
 
 /** Desktop right sidebar (hidden on mobile) */
+/**
+ * This month's tutor replies, and the offer once they are gone.
+ *
+ * One component for both surfaces — the desktop sidebar and the mobile sheet
+ * draw the same tutor and must not disagree about how much of it is left. It
+ * is also literally one `<UsageMeter>`: tests/quota-visible.test.ts reads the
+ * `used={…}` attribute to find which state a screen's meter is drawn from, and
+ * two copies would be two answers to that question.
+ *
+ * Draws nothing on a paid plan (`usage` is null once the quota is infinite)
+ * and nothing on a read that failed, which is the same rule every other meter
+ * in the app follows: a reassuring wrong number is worse than none.
+ */
+function TutorMeter({ usage, userId, email }: {
+  usage: Allowance | null;
+  userId: string | null;
+  email: string | null;
+}) {
+  const { t } = useI18n();
+  if (!usage) return null;
+  return (
+    <div className="mb-2 px-1">
+      <UsageMeter used={usage.used} quota={usage.quota} label={t("tutor.repliesMeter")} />
+      {/* Amber and `role="status"`, not red and not a wall: nothing has gone
+          wrong, and the conversation that used the ten replies up is still on
+          the screen above it. This is the one moment in the funnel where the
+          price is quoted to somebody who has just watched the thing work. */}
+      {usage.used >= usage.quota && (
+        <div className="mt-2 rounded-xl p-3" style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
+          <p role="status" className="text-xs leading-relaxed" style={{ color: "#F59E0B" }}>
+            {t("errors.quotaChatFree", { quota: usage.quota })}
+          </p>
+          <UpgradePrompt kind="free" userId={userId} email={email} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AISidebar({ tutor, collapsed, setCollapsed }: {
   tutor: AITutor;
   collapsed: boolean;
@@ -651,6 +722,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
           )}
 
           <div className="p-3 shrink-0" style={{ borderTop: `1px solid ${S.border}` }}>
+            <TutorMeter usage={tutor.usage} userId={tutor.userId} email={tutor.userEmail} />
             {speaking && (
               <div className="flex items-center gap-1.5 mb-2 px-1">
                 <div className="flex gap-0.5 items-end h-3">
@@ -937,6 +1009,7 @@ function MobileAISheet({ tutor, open, onClose }: {
 
         {/* Input */}
         <div className="px-3 pb-3 pt-2 shrink-0" style={{ borderTop: `1px solid ${S.border}` }}>
+          <TutorMeter usage={tutor.usage} userId={tutor.userId} email={tutor.userEmail} />
           {speaking && (
             <div className="flex items-center gap-1.5 mb-2 px-1">
               <div className="flex gap-0.5 items-end h-4">

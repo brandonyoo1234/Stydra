@@ -26,6 +26,7 @@ import {
   quotaFor,
   PLANS,
   FAIR_USE_HEADROOM,
+  PLAN_CHAT_QUOTA,
   PLAN_PACK_QUOTA,
   PLAN_PODCAST_QUOTA,
   PLAN_SOLVE_QUOTA,
@@ -672,12 +673,41 @@ export async function enforceSolveQuota(
 }
 
 /**
- * Features the plan gate is the whole product for: the tutor, deep dives,
- * podcast recaps. Every one of them is already refused to free accounts by the
- * UI — and only by the UI. The routes behind them asked for a valid token and
- * nothing else, so anyone with a free account and a copy of their own JWT could
- * spend our Anthropic budget on exactly the features being sold as the reason
- * to pay. A paywall drawn only in the browser isn't one.
+ * Monthly AI-tutor quota: free 10, Pro and Max unlimited (fair-use capped).
+ *
+ * This route used to be `enforcePlanFeature(req, user.id, "tutor")` — a 403
+ * that said "That's a Pro feature" to everybody who had not paid. See
+ * PLAN_CHAT_QUOTA in lib/plan.ts for why it is metered now: a feature nobody
+ * has seen work is a price quoted for an unknown, and this is the one route
+ * where a refusal arrives at the exact moment somebody is getting value.
+ *
+ * Only the free plan has a finite chat quota, so — as with the pack quota —
+ * this branch is reachable on free alone and there is no paid-plan sentence to
+ * write. The paid ceiling is the fair-use one, on LIMITS.chat.perMonth.
+ */
+export async function enforceChatQuota(
+  req: Request,
+  userId: string
+): Promise<Response | null> {
+  return enforcePlanQuota(req, userId, "chat", PLAN_CHAT_QUOTA, (_plan, quota) => ({
+    error: `You've used all ${quota} free tutor replies this month. Upgrade to Pro for unlimited tutoring — your packs and progress stay exactly as they are.`,
+    code: "quota_chat_free",
+  }));
+}
+
+/**
+ * Features the plan gate is the whole product for: deep dives and podcast
+ * recaps. Both are already refused to free accounts by the UI — and only by the
+ * UI. The routes behind them asked for a valid token and nothing else, so
+ * anyone with a free account and a copy of their own JWT could spend our
+ * Anthropic budget on exactly the features being sold as the reason to pay. A
+ * paywall drawn only in the browser isn't one.
+ *
+ * The tutor was the third, until 2026-09-07. It is metered rather than gated
+ * now — `enforceChatQuota` above — because a feature a free account can never
+ * see work is one the pricing card is asking to be taken on trust. What is
+ * gated is a list, not a rule: a feature belongs here when showing it once
+ * would not sell it.
  *
  * Deliberately not applied to /api/quiz-explain. Quiz explanations are free and
  * meant to be: the comparison page's FAQ promises them to free accounts by name,
@@ -686,7 +716,7 @@ export async function enforceSolveQuota(
  * them for Pro; the table was what was wrong, and it's been fixed. This is the
  * cheapest route in the app — Haiku, 200 tokens — so it costs little to give.
  */
-export type GatedFeature = "tutor" | "deepdive" | "podcast";
+export type GatedFeature = "deepdive" | "podcast";
 
 /**
  * The plan each feature is sold on — it has to match what the UI shows.
@@ -696,7 +726,6 @@ export type GatedFeature = "tutor" | "deepdive" | "podcast";
  * feature on a $7.99 plan.
  */
 const FEATURE_PLAN: Record<GatedFeature, "pro" | "max"> = {
-  tutor: "pro",
   deepdive: "pro",
   podcast: "max",
 };

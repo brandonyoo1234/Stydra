@@ -96,6 +96,7 @@ const ko: Dictionary = {
     collapse: "튜터 접기",
     expand: "튜터 펼치기",
     failed: "튜터에 연결하는 중 문제가 발생했습니다. 연결 상태를 확인한 뒤 다시 물어보세요.",
+    repliesMeter: "튜터 답변",
   },
   landing: {
     nav: {
@@ -695,6 +696,8 @@ const ko: Dictionary = {
       "이번 달 무료 사진 문제 풀이 {quota}회를 모두 사용했습니다. Pro로 업그레이드하면 월 40회를 쓸 수 있으며, 팩과 진행 상황은 그대로 유지됩니다.",
     quotaSolvePlan:
       "이번 달 Pro의 사진 문제 풀이 {quota}회를 모두 사용했습니다. 무제한으로 쓰려면 Max로 업그레이드하세요.",
+    quotaChatFree:
+      "이번 달 무료 AI 튜터 답변 {quota}회를 모두 사용했습니다. Pro로 업그레이드하면 튜터를 무제한으로 쓸 수 있으며, 팩과 진행 상황은 그대로 유지됩니다.",
     quotaPodcast: "이번 달 오디오 요약 {quota}회를 모두 사용했습니다. 매월 1일에 초기화됩니다.",
     rateBurst: "조금 빠릅니다 — 몇 초 뒤에 다시 시도해 주세요.",
     rateMonth:
@@ -847,7 +850,6 @@ const ko: Dictionary = {
     needsBrowserBody: "이 브라우저는 실시간 음성 인식을 지원하지 않습니다. 튜터와 대화하려면 Safari나 Chrome에서 Stydra를 열어 주세요.",
     textTutorHere: "글로 대화하는 AI 튜터는 여기서도 됩니다.",
     openTextTutor: "글로 대화하는 AI 튜터 열기",
-    wallDesc: "실시간 튜터가 이 팩의 카드를 소리 내어 읽어 주고, 그 내용에 대한 추가 질문에 답하고, 손을 쓰지 않아도 문제를 내 줍니다. Pro와 Max 요금제에서 이용할 수 있습니다.",
     lectureMode: "📖 강의 모드",
     generalPack: "일반 — 특정 팩 없음",
     tapToStart: "구슬을 눌러 시작하세요",

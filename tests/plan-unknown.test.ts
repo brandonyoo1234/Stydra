@@ -53,12 +53,18 @@ const WALLED = [
   // comparison is still the one that decides what this screen shows, and null
   // still has to be caught before it — `planRank(null)` is -1, which walls.
   { file: "app/podcast/page.tsx", wall: 'planRank(plan) < planRank("max") ? (', key: "setReloadKey" },
-  { file: "app/voice-tutor/page.tsx", wall: 'if (plan === "free") {', key: "setPlanKey" },
+  // /voice-tutor was the third until 2026-09-07. The tutor is metered now
+  // rather than walled — PLAN_CHAT_QUOTA — so there is no comparison left on
+  // that screen for an unknown plan to fall the wrong side of. It still holds
+  // the plan as `string | null` and still shows PlanUnknown, which is now a
+  // failed *session* read rather than a failed plan read; that screen's own
+  // guards are in tests/plan-unknown-screen.test.ts, and what belongs here is
+  // only the ordering between an unknown plan and a wall.
 ];
 
 test("the walled screens are the ones this file thinks they are", () => {
   // Every guard that iterates a hand-written list can be emptied by a rename.
-  assert.equal(WALLED.length, 3);
+  assert.equal(WALLED.length, 2);
 });
 
 test("a failed plan read is never written in as the free plan", () => {

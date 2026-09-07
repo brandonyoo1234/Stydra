@@ -38,7 +38,10 @@ import { subjectMenu } from "@/lib/subject-menu";
 import { mayAnswerGenerally, tutorSubject } from "@/lib/tutor-subject";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
 import PlanUnknown from "@/components/PlanUnknown";
-import UpgradeWall from "@/components/UpgradeWall";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
+import UsageMeter from "@/components/UsageMeter";
+import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
+import { PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { BrowserHint } from "@/components/BrowserHint";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { Icon } from "@/components/Icon";
@@ -299,6 +302,10 @@ function VoiceTutorInner() {
   // and it is the field of the Lemon Squeezy form a buyer would otherwise be
   // typing out on a phone.
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  // What is left of this month's free tutor replies, or null — an unknown
+  // plan, an unlimited one and a count that didn't come back all mean draw
+  // nothing. See lib/usage-month.ts.
+  const [usage, setUsage] = useState<Allowance | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -396,6 +403,9 @@ function VoiceTutorInner() {
   // /api/chat, so after switching language the tutor kept answering in the old
   // one for the rest of the session.
   const localeRef = useRef(locale);
+  // Same reason as the three above: the press-time allowance read needs to
+  // know whose month to count, and `sendToAI` may not grow a dependency.
+  const userIdRef = useRef<string | null>(null);
 
   // Keep phaseRef in sync
   useEffect(() => { phaseRef.current = phase; }, [phase]);
@@ -403,6 +413,7 @@ function VoiceTutorInner() {
   useEffect(() => { tRef.current = t; }, [t]);
   useEffect(() => { lectureModeRef.current = isLectureMode; }, [isLectureMode]);
   useEffect(() => { localeRef.current = locale; }, [locale]);
+  useEffect(() => { userIdRef.current = userId; }, [userId]);
 
   // `statusText`'s initial value is computed once, during the first render —
   // which happens BEFORE LanguageProvider has read the saved locale out of
@@ -475,7 +486,15 @@ function VoiceTutorInner() {
       setPlanFailed(p === null);
       if (p === null) return;
       setPlan(p);
-      if (p === "free") return;
+      // Drawn before the first turn is spent rather than after the first
+      // refusal — the whole point of a meter. A free account is the only one
+      // with a finite chat quota, so on every paid plan this comes back null
+      // and nothing is drawn. See lib/usage-month.ts.
+      const { allowance, error: usageError } =
+        await readAllowance(supabase, data.user.id, "chat", PLAN_CHAT_QUOTA);
+      if (!alive) return;
+      if (usageError) console.error("[voice-tutor] couldn't read this month's tutor replies:", usageError);
+      setUsage(allowance);
       // Owned and shared: the subject menu is what the tutor can be asked
       // about, and a pack a study group shared is exactly the material a
       // student wants a tutor for — see lib/study-packs.ts. Paged: a pack past
@@ -792,59 +811,99 @@ function VoiceTutorInner() {
         }
         cards = got.content;
       }
-      const headers = await getAuthHeaders();
-      // Before the model call, not only after it. Reading the pack and minting
-      // auth headers are two round trips of their own, and a session ended
-      // inside them is a generation nobody is waiting for — billed to the
-      // account and thrown away on arrival. The cheapest turn is the one that
-      // is never sent.
-      if (!stillAsking()) return;
-      const res = await fetchWithDeadline("/api/chat", {
-        method: "POST",
-        signal: leaveSignal(),
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify({
-          message: userText,
-          packs: chosen ? [{ id: chosen.id, title: chosen.title, flashcards: cardsFor(asked, cards, TUTOR_CARDS_PER_PACK) }] : [],
-          history,
-          voiceMode: true,
-          lectureMode: lectureModeRef.current,
-          language: localeRef.current,
-        }),
-      }, { ms: AI_REQUEST_DEADLINE_MS, message: tRef.current("common.timedOut") });
-      // A failure here is spoken, not swallowed: the student is looking at an
-      // orb, not a console, and "the tutor went quiet" is indistinguishable
-      // from a hit rate limit unless we say so out loud.
-      const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
-      // The answer came back to a session that is over. It is not appended and
-      // it is not spoken: a tutor turn on the transcript is a turn the student
-      // stayed for, and this one they did not.
-      if (!stillAsking()) return;
-      // apiTextOr, not `??`: a blank reply is spoken as silence on a screen
-      // whose only output is speech, and `??` lets an empty string through.
-      const answer = r.ok ? apiTextOr(r.data.reply, "") : "";
-      // Marked when there was no answer, because the sentence below is this
-      // app's and not the tutor's. It is spoken and it is on the transcript —
-      // an orb that goes quiet is the failure this screen cannot afford — but
-      // the next turn must not replay it as the tutor's own last words. See
-      // lib/tutor-history.ts.
-      const failed = !answer;
-      const reply = answer || (r.ok
-        ? tRef.current("voiceTutor.noResponse")
-        : apiErrorMessage(r, tRef.current, "voiceTutor.wentWrong"));
-      // On the transcript, not in `speak`. A lecture that stops mid-sentence is
-      // exactly what this is for — but read aloud, the note would arrive as the
-      // tutor's own last words, which is the confusion it exists to remove.
-      const cut = r.ok && r.data.truncated;
-      setMessages((prev) => [...prev, {
-        role: "assistant",
-        content: reply,
-        ...(cut && { truncated: true as const }),
-        ...(failed && { failed: true as const }),
-      }]);
-      speak(reply);
+      // The billed half of the turn, named rather than written straight down
+      // this arrow. Everything above is local — a pack already read, a question
+      // already asked — and everything from here costs money: an auth round
+      // trip, the month's count, the generation itself. `runGenerate` on
+      // /upload and `runAnalyze` on /notes draw the same line for the same
+      // reason, and the walk in tests/quota-visible.test.ts finds the
+      // press-time count by it: a component's own body contains the mount read
+      // too, so a check that climbed that far would pass every screen.
+      async function runTurn() {
+        const headers = await getAuthHeaders();
+        // The allowance the meter is drawn from, re-read at the press rather than
+        // only at mount: a reply spent in the text tutor, in another tab, or
+        // before the UTC month turned over happened outside what this screen
+        // knows, and on a screen made of speech the meter is the only place the
+        // number is written down at all. `userIdRef`, not `userId`, because this
+        // callback's identity is held by the speech callbacks for the length of
+        // an utterance and cannot take a new dependency.
+        //
+        // `allowance` is null when the count failed, and it is written to the
+        // meter anyway — on purpose. A number this screen can no longer stand
+        // behind is worse than no number: another tab may have spent the rest of
+        // the month, and a stale meter promising room underneath the server's
+        // refusal is the pair of contradicting sentences the whole file avoids.
+        // See tests/quota-visible.test.ts.
+        //
+        // Above the guard below, not under it, and that ordering is the point:
+        // this is a third round trip before the model call, so it is a third
+        // place End session can land, and the guard has to be the last thing
+        // that happens before the turn is sent.
+        if (userIdRef.current) {
+          const { allowance, error: countError } = await readAllowance(supabase, userIdRef.current, "chat", PLAN_CHAT_QUOTA);
+          setUsage(allowance);
+          if (countError) console.error("[voice-tutor] couldn't count this month's tutor replies:", countError);
+        }
+        // Before the model call, not only after it. Reading the pack, minting
+        // auth headers and counting the month are three round trips of their
+        // own, and a session ended inside them is a generation nobody is waiting
+        // for — billed to the account and thrown away on arrival. The cheapest
+        // turn is the one that is never sent.
+        if (!stillAsking()) return;
+        const res = await fetchWithDeadline("/api/chat", {
+          method: "POST",
+          signal: leaveSignal(),
+          headers: { "Content-Type": "application/json", ...headers },
+          body: JSON.stringify({
+            message: userText,
+            packs: chosen ? [{ id: chosen.id, title: chosen.title, flashcards: cardsFor(asked, cards, TUTOR_CARDS_PER_PACK) }] : [],
+            history,
+            voiceMode: true,
+            lectureMode: lectureModeRef.current,
+            language: localeRef.current,
+          }),
+        }, { ms: AI_REQUEST_DEADLINE_MS, message: tRef.current("common.timedOut") });
+        // A turn the server refused was never logged against the month — the
+        // quota is counted before the usage row is written — so only an accepted
+        // one moves the meter. See lib/rate-limit.ts.
+        if (res.ok) setUsage(spendOne);
+        // A failure here is spoken, not swallowed: the student is looking at an
+        // orb, not a console, and "the tutor went quiet" is indistinguishable
+        // from a hit rate limit unless we say so out loud.
+        const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
+        // The answer came back to a session that is over. It is not appended and
+        // it is not spoken: a tutor turn on the transcript is a turn the student
+        // stayed for, and this one they did not.
+        if (!stillAsking()) return;
+        // apiTextOr, not `??`: a blank reply is spoken as silence on a screen
+        // whose only output is speech, and `??` lets an empty string through.
+        const answer = r.ok ? apiTextOr(r.data.reply, "") : "";
+        // Marked when there was no answer, because the sentence below is this
+        // app's and not the tutor's. It is spoken and it is on the transcript —
+        // an orb that goes quiet is the failure this screen cannot afford — but
+        // the next turn must not replay it as the tutor's own last words. See
+        // lib/tutor-history.ts.
+        const failed = !answer;
+        const reply = answer || (r.ok
+          ? tRef.current("voiceTutor.noResponse")
+          : apiErrorMessage(r, tRef.current, "voiceTutor.wentWrong"));
+        // On the transcript, not in `speak`. A lecture that stops mid-sentence is
+        // exactly what this is for — but read aloud, the note would arrive as the
+        // tutor's own last words, which is the confusion it exists to remove.
+        const cut = r.ok && r.data.truncated;
+        setMessages((prev) => [...prev, {
+          role: "assistant",
+          content: reply,
+          ...(cut && { truncated: true as const }),
+          ...(failed && { failed: true as const }),
+        }]);
+        speak(reply);
+      }
+      await runTurn();
     } catch (err) {
-      // The rule three lines up, applied to the branch that never followed it.
+      // The rule the two guards inside `runTurn` hold, applied to the branch
+      // that never followed it.
       // On a screen whose only output is speech, an orb that goes quiet is
       // indistinguishable from a tutor still thinking, and this catch left it
       // quiet — the student waits, then asks again, and pays for both.
@@ -1222,62 +1281,21 @@ Cover these, in order: ${topics.join(", ")}`;
             <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
               {t("voiceTutor.needsBrowserBody")}
             </p>
-            {/* The consolation prize, offered only to the people who actually
-                have it. The text tutor is mounted by app/loading-wrapper.tsx
-                on `plan !== "free"`, so telling a free reader it "works here"
-                would be selling them a second thing this browser will not give
-                them. `!== "free"` and not a list of paid names: a tier this
-                build has not heard of is a paying account. */}
-            {plan !== "free" && (
-              <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
-                {t("voiceTutor.textTutorHere")}{" "}
-                <Link href="/" className="relative tap font-medium underline underline-offset-2" style={{ color: S.primary }}>
-                  {t("voiceTutor.openTextTutor")}
-                </Link>
-              </p>
-            )}
+            {/* The consolation prize, and since 2026-09-07 it is offered to
+                everybody. It used to be conditional on `plan !== "free"`,
+                because app/loading-wrapper.tsx mounted the text tutor on the
+                same comparison and telling a free reader it "works here" would
+                have been selling them a second thing this browser will not
+                give them. Both gates are gone: the tutor is metered rather
+                than withheld, so the sentence is true for every account that
+                can read it. */}
+            <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+              {t("voiceTutor.textTutorHere")}{" "}
+              <Link href="/" className="relative tap font-medium underline underline-offset-2" style={{ color: S.primary }}>
+                {t("voiceTutor.openTextTutor")}
+              </Link>
+            </p>
           </div>
-        </div>
-      </main>
-    );
-  }
-
-  if (plan === "free") {
-    // The shared wall, not a screen of its own. This one used to send the
-    // student to /settings — a page with the buy buttons somewhere below the
-    // fold and no idea which feature had just been refused — which is the
-    // longest route to a checkout the app offers, taken at the moment of
-    // highest intent. UpgradeWall names the feature, opens a checkout with the
-    // buyer attached (CheckoutLink resolves the session on the click) and
-    // counts the impression as `upgrade_shown`, the way the podcast and solve
-    // walls do, so this refusal is a number the funnel can see.
-    //
-    // `=== "free"` and not `!== "pro"`: a tier this build has never heard of
-    // is a paying account, and lib/plan.ts says why it is not padlocked. No
-    // portal link is passed — a Pro wall never offers a plan switch, so there
-    // is nothing for it to open.
-    return (
-      <main id="main" tabIndex={-1} className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
-        <AuroraBackground />
-        <div className="relative z-10 w-full">
-          {/* `voiceTutor.wallDesc` and not `voiceTutor.proFeature`. The
-              heading this sits under is already "Voice Tutor is a Pro
-              feature", and the body under it read "Voice Tutor is a Pro & Max
-              feature" — the same sentence twice, disagreeing with itself about
-              which plans it means, and between them not one word about what
-              the thing does. This is the only Pro feature the pack page
-              advertises, so it is the one place in the app where a student
-              arrives already curious, and it was sold with no description at
-              all.
-              The two plans are named in the copy rather than in the gate:
-              `requiredPlan="pro"` is right because Pro is the cheapest way in,
-              and the sentence says Max has it too, which is what the pricing
-              table says and what the route enforces.
-              `userId`/`email` because a wall impression with no id cannot be
-              joined to the checkout it caused, and this screen has read the
-              session by the time it draws one. */}
-          <UpgradeWall feature={t("voiceTutor.title")} requiredPlan="pro" description={t("voiceTutor.wallDesc")}
-            currentPlan={plan} userId={userId} email={userEmail} />
         </div>
       </main>
     );
@@ -1450,6 +1468,41 @@ Cover these, in order: ${topics.join(", ")}`;
           )}
         </div>
       </div>
+
+      {/* This month's free tutor replies, and the offer once they are gone.
+          Drawn here rather than under the orb because the orb is the one thing
+          on this screen that moves, and a number that appears beside a
+          refusal for the first time is the mistake tests/quota-visible.test.ts
+          exists about.
+
+          `usage` is null on every paid plan and on a read that failed, and
+          draws nothing in both cases — UsageMeter returns null on an infinite
+          quota, and there is no meter here to be wrong. */}
+      {usage && (
+        <div className="relative z-10 mx-auto w-full max-w-md px-6 pb-2">
+          <UsageMeter used={usage.used} quota={usage.quota} label={t("tutor.repliesMeter")} />
+          {/* The offer, at the one moment somebody has proof the tutor works:
+              they have had ten answers out of it and want an eleventh. Amber,
+              not a wall and not a red error — nothing has gone wrong, and the
+              session they are in the middle of is still on the screen behind
+              it.
+
+              No live region on it, deliberately: the refusal that puts it here
+              came back through `apiErrorMessage`, which means this same
+              sentence is already on the transcript and already spoken out loud
+              in the tutor's own voice. A second announcement would say it
+              twice, over the top of itself — the rule the phase text owns
+              alone. See tests/transcript-announced.test.ts. */}
+          {usage.used >= usage.quota && (
+            <div className="mt-3 rounded-2xl p-4" style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
+              <p className="text-sm leading-relaxed" style={{ color: "#F59E0B" }}>
+                {t("errors.quotaChatFree", { quota: usage.quota })}
+              </p>
+              <UpgradePrompt kind="free" userId={userId} email={userEmail} />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main area */}
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-8 px-6 pb-16">

@@ -308,7 +308,12 @@ export default function SignedInHome({
     { href: "/dashboard", icon: "book" as const, title: t("home.tkPacksTitle"), desc: t("home.tkPacksDesc"), access: "free" },
     { href: "/knowledge", icon: "map" as const, title: t("home.tkKnowledgeTitle"), desc: t("home.tkKnowledgeDesc"), access: "free" },
     { href: "/notes", icon: "mic" as const, title: t("home.tkNotesTitle"), desc: t("home.tkNotesDesc"), access: "free" },
-    { href: "#ai-tutor", icon: "chat" as const, title: t("home.tkTutorTitle"), desc: t("home.tkTutorDesc"), access: "pro" },
+    // Free since 2026-09-07. This card is the only thing in the tree that
+    // dispatches the open-ai-tutor event, so while it wore a padlock the tutor
+    // — two of the seven lines on the Pro card — was a feature no free account
+    // had ever watched work. It is metered instead: PLAN_CHAT_QUOTA in
+    // lib/plan.ts.
+    { href: "#ai-tutor", icon: "chat" as const, title: t("home.tkTutorTitle"), desc: t("home.tkTutorDesc"), access: "free" },
     { href: "/deepdive", icon: "flask" as const, title: t("home.tkDeepDiveTitle"), desc: t("home.tkDeepDiveDesc"), access: "pro" },
     { href: "/friends", icon: "users" as const, title: t("home.tkFriendsTitle"), desc: t("home.tkFriendsDesc"), access: "free" },
     { href: "/leaderboard", icon: "trophy" as const, title: t("home.tkLeaderboardTitle"), desc: t("home.tkLeaderboardDesc"), access: "free" },
@@ -320,7 +325,7 @@ export default function SignedInHome({
     // Unknown reads as open. The paywall these cards draw is decoration — the
     // routes behind them check the plan on the server (see the walls on
     // /deepdive and /podcast) — so a wrong guess here either sends a free
-    // student to a screen that turns them away, or padlocks three features in
+    // student to a screen that turns them away, or padlocks both features in
     // front of the person paying for them. Only one of those is worth risking.
     if (!plan) return true;
     // By rank, not by name. `plan === "pro" || plan === "max"` reads as "any
@@ -330,7 +335,7 @@ export default function SignedInHome({
     return planRank(plan) >= planRank(access);
   }
 
-  // The denominator for this screen's five upgrade buttons — the three
+  // The denominator for this screen's four upgrade buttons — the two
   // padlocked toolkit cards and the two in the free-plan banner. Every one of
   // them is a `CheckoutLink`, and until now not one of them counted as an offer
   // made, so every checkout this screen started was measured against nothing.

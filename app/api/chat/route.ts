@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforcePlanFeature, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, enforceChatQuota, refundRateLimit } from "@/lib/rate-limit";
 import { checkText, checkCards, MAX_MESSAGE_CHARS, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS } from "@/lib/input-limits";
 import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
 import {
@@ -43,10 +43,12 @@ export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
-  // The tutor is the headline Pro feature. Checked before the limiter so a free
-  // account's blocked request doesn't consume a usage row.
-  const gated = await enforcePlanFeature(req, user.id, "tutor");
-  if (gated) return gated;
+  // The tutor is the headline Pro feature, and since 2026-09-07 a free account
+  // gets PLAN_CHAT_QUOTA.free of it a month rather than a 403 — the upgrade is
+  // sold by the tutor working, not by a wall where it would have been. Counted
+  // before the limiter so a refused turn doesn't consume a usage row.
+  const spent = await enforceChatQuota(req, user.id);
+  if (spent) return spent;
 
   // Validated before the limiter, which is what logs the usage row. A turn we
   // refuse for its size never reached the model and shouldn't count as one.

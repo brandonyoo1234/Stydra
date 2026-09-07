@@ -86,6 +86,7 @@ const zh: Dictionary = {
     collapse: "收起导师",
     expand: "展开导师",
     failed: "连接辅导助手时出错。请检查网络后重新提问。",
+    repliesMeter: "导师回复",
   },
   landing: {
     nav: {
@@ -600,6 +601,7 @@ const zh: Dictionary = {
     failed: "没有成功。请再试一次。",
     quotaSolveFree: "本月 {quota} 次免费解题已用完。升级到 Pro 每月可用 40 次 — 你的学习包和进度都会原样保留。",
     quotaSolvePlan: "本月 Pro 的 {quota} 次解题已用完。升级到 Max 即可无限使用。",
+    quotaChatFree: "本月 {quota} 次免费导师回复已用完。升级到 Pro 即可无限辅导 — 你的学习包和进度都会原样保留。",
     quotaPodcast: "本月的 {quota} 次音频回顾已用完，将于 1 号重置。",
     rateBurst: "操作有点快 — 等几秒再试一次。",
     rateMonth: "本月该功能的合理使用额度已用完，每月 1 号重置 — 如果确实需要更多，请联系我们。",
@@ -727,7 +729,6 @@ const zh: Dictionary = {
     needsBrowserBody: "此浏览器无法进行实时语音识别。请在 Safari 或 Chrome 中打开 Stydra，与你的导师对话。",
     textTutorHere: "文字版 AI 导师在这里可以用。",
     openTextTutor: "打开文字版 AI 导师",
-    wallDesc: "实时导师会朗读这个学习包里的卡片，回答你就这些内容追问的问题，还能全程免手动地考你。Pro 和 Max 方案均可使用。",
     lectureMode: "📖 讲课模式",
     generalPack: "通用——无特定学习包",
     tapToStart: "点击光球开始",

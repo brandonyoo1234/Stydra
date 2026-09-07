@@ -81,19 +81,24 @@ function reset() {
 
 test("a free account is refused a Pro feature", async () => {
   reset();
-  const res = await enforcePlanFeature(withToken(), "user-1", "tutor");
+  const res = await enforcePlanFeature(withToken(), "user-1", "deepdive");
   assert.equal(res?.status, 403);
   const body = await res!.json();
   assert.equal(body.code, "pro_required");
   assert.ok(typeof body.error === "string" && body.error.length > 10);
-  // And nothing to interpolate. "tutor" is the word this file indexes a table
-  // with; the sentence a student reads names the plan, not the endpoint.
+  // And nothing to interpolate. "deepdive" is the word this file indexes a
+  // table with; the sentence a student reads names the plan, not the endpoint.
+  //
+  // It used to be "tutor". That stopped being a GatedFeature on 2026-09-07 —
+  // the tutor is metered now, PLAN_CHAT_QUOTA, and its refusal is a 403 with a
+  // quota in it rather than a flat pro_required — so every case in this file
+  // moved onto the feature that is still a yes/no on the plan.
   assert.equal(body.vars, undefined);
 });
 
 test("the plan is read as the caller, scoped to their own row", async () => {
   reset();
-  await enforcePlanFeature(withToken(), "user-1", "tutor");
+  await enforcePlanFeature(withToken(), "user-1", "deepdive");
   assert.match(lastPath, /profiles/);
   assert.match(lastPath, /plan/);
   assert.match(lastPath, /user-1/);
@@ -132,7 +137,7 @@ test("Pro features stay available to Max", async () => {
   // lower tier's feature.
   reset();
   setPlan("max");
-  for (const feature of ["tutor", "deepdive"] as const) {
+  for (const feature of ["deepdive"] as const) {
     assert.equal(await enforcePlanFeature(withToken(), "user-1", feature), null);
   }
 });
@@ -154,7 +159,7 @@ test("a profile row with no plan reads as free", async () => {
 test("no profile row at all reads as free, not as an outage", async () => {
   reset();
   mode = "no-rows";
-  assert.equal((await enforcePlanFeature(withToken(), "user-1", "tutor"))?.status, 403);
+  assert.equal((await enforcePlanFeature(withToken(), "user-1", "deepdive"))?.status, 403);
 });
 
 test("a duplicate profile row doesn't cost a subscriber their plan", async () => {
@@ -172,7 +177,7 @@ test("a duplicate profile row doesn't cost a subscriber their plan", async () =>
     reset();
     profileRows = rows;
     assert.equal(
-      await enforcePlanFeature(withToken(), "user-1", "tutor"),
+      await enforcePlanFeature(withToken(), "user-1", "deepdive"),
       null,
       `a paid row among ${JSON.stringify(rows)} is proof of a purchase`
     );
@@ -181,7 +186,7 @@ test("a duplicate profile row doesn't cost a subscriber their plan", async () =>
   // And it still refuses when none of the rows is paid.
   reset();
   profileRows = [{ plan: "free" }, { plan: "free" }];
-  assert.equal((await enforcePlanFeature(withToken(), "user-1", "tutor"))?.status, 403);
+  assert.equal((await enforcePlanFeature(withToken(), "user-1", "deepdive"))?.status, 403);
 });
 
 test("duplicate rows don't hand out a plan nobody bought", async () => {
@@ -197,13 +202,13 @@ test("duplicate rows don't hand out a plan nobody bought", async () => {
 test("an unreadable plan fails open rather than locking a subscriber out", async () => {
   reset();
   mode = "outage";
-  assert.equal(await enforcePlanFeature(withToken(), "user-1", "tutor"), null);
+  assert.equal(await enforcePlanFeature(withToken(), "user-1", "deepdive"), null);
 });
 
 test("a request with no bearer token is left to requireAuth", async () => {
   reset();
   const anonymous = new Request("http://localhost/api/chat", { method: "POST" });
-  assert.equal(await enforcePlanFeature(anonymous, "user-1", "tutor"), null);
+  assert.equal(await enforcePlanFeature(anonymous, "user-1", "deepdive"), null);
 });
 
 test("the free pack quota applies at the limit, not before", async () => {
