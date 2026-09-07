@@ -29,11 +29,13 @@
  * never characters, so a cap of "80 characters" is 240 bytes of Sinhala and
  * creeps towards a real limit that a cap of 80 units cannot reach.
  *
- * The corpus is not a list of hand-picked titles. It is built from the app's
- * own ten dictionaries -- every sentence the product ships, in every script it
- * ships them in -- cut to title lengths at seeded random and sprinkled with
- * the emoji students actually put in deck names. The guards below assert that
- * the corpus really does contain the dangerous shapes rather than trusting it.
+ * The corpus is not a list of hand-picked titles. It is the app's own ten
+ * dictionaries -- every sentence the product ships, in every script it ships
+ * them in -- one title per sentence, cut to a length drawn from that sentence
+ * itself and sprinkled with the emoji students actually put in deck names. The
+ * guards below assert that the corpus really does contain the dangerous shapes
+ * rather than trusting it, and they count in fractions of the corpus, because
+ * how many sentences the product ships is not a fact about filenames.
  */
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -62,6 +64,24 @@ function leaves(node: unknown, out: string[] = []): string[] {
 }
 
 /**
+ * FNV-1a over UTF-16 code units: a number a string carries with it.
+ *
+ * This is what a title's seed is made of, and the reason is the whole shape of
+ * the corpus below. A seed taken from a counter is a seed taken from a
+ * position in a list, and a position in the dictionary is not a property of
+ * the sentence sitting at it -- add a key above, and every position after it
+ * names something else. A seed taken from the sentence names the sentence.
+ */
+function hash(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+/**
  * The invisible code points this file needs, written as escapes because a
  * literal one is a character nobody reviewing this could see. U+FE0F asks for
  * the picture rather than the symbol, U+200D joins a woman and a microscope
@@ -75,47 +95,72 @@ const VIRAMA = "්";
 /** Emoji students put in deck names: one code point, two, and a joined pair. */
 const DECORATIONS = ["\u{1F4DA}", "\u{1F9EC}", `\u{2697}${VS16}`, `\u{1F469}${ZWJ}\u{1F52C}`, "⭐"];
 
+/** The seed the whole corpus hangs off, mixed into every sentence's own. */
+const SEED = 20260818;
+
+/**
+ * Every distinct sentence a locale ships, in code-unit order.
+ *
+ * Deduplicated because a sentence written under two keys is one sentence, and
+ * sorted so the corpus is listed in the same order twice. Neither is what
+ * makes a title stable -- see `titleFor`, which never asks where in this array
+ * its sentence sat.
+ */
 const PROSE = {} as Record<Locale, readonly string[]>;
 
 /**
- * Titles at every length around the boundary, in all ten scripts.
+ * The title one shipped sentence becomes.
  *
- * Built by joining real sentences until the string is long enough, then
- * trimming to a target length that walks across the cap: the interesting cut
- * is the one that lands where nobody predicted, so the lengths are swept
- * rather than chosen.
+ * A length that walks across the cap, and sometimes an emoji lying astride it:
+ * the interesting cut is the one that lands where nobody predicted, so the
+ * lengths are swept rather than chosen.
+ *
+ * Every one of those draws comes from a stream seeded by the sentence itself,
+ * so this title is a function of this sentence and of nothing else -- not of
+ * how many keys the dictionary has, not of the order they are declared in, not
+ * of the sentences either side of it. That independence is the point of the
+ * function, and it is what the corpus used to lack. It was 120 draws per
+ * locale from one shared stream, indexing into the leaf array by position and
+ * joining sentences in a loop whose number of draws depended on the lengths of
+ * the sentences it drew. So adding or removing a key -- in any of the ten
+ * dictionaries, about anything at all -- renumbered every pool and slid the
+ * shared stream, and every title after it in the run changed. The counts
+ * asserted below are counts over those titles, and the tightest of them sat at
+ * 24 against a threshold of 20: this file went red on a change that had
+ * nothing to do with filenames, and green again on the next one. A guard that
+ * reports on changes it does not cover is a guard nobody will believe the
+ * third time.
  */
-let TITLES: readonly { locale: Locale; title: string }[] = [];
-
-function buildTitles(): readonly { locale: Locale; title: string }[] {
-  const random = rng(20260818);
-  const out: { locale: Locale; title: string }[] = [];
-  for (const locale of LOCALES) {
-    const pool = PROSE[locale];
-    for (let i = 0; i < 120; i++) {
-      let text = "";
-      while (text.length < 220) text += `${pool[Math.floor(random() * pool.length)]} `;
-      // 60..140 units, which straddles the cap from both sides.
-      const target = 60 + Math.floor(random() * 81);
-      // The raw material is cut with `slice` on purpose: a title is a string
-      // somebody else wrote, and it can arrive mid-cluster too.
-      let title = text.slice(0, target);
-      const roll = random();
-      if (roll < 0.45) {
-        const emoji = DECORATIONS[Math.floor(random() * DECORATIONS.length)];
-        // Sometimes in front, sometimes lying exactly astride the cap.
-        title = roll < 0.2 ? `${emoji} ${title}` : `${title.slice(0, 79)}${emoji}${title.slice(79)}`;
-      }
-      out.push({ locale, title });
-    }
+function titleFor(locale: Locale, sentence: string): string {
+  const random = rng(hash(`${locale} ${sentence}`) ^ SEED);
+  // Long enough that any target below can be cut out of it. A short sentence
+  // is repeated rather than joined to its neighbours, because which sentences
+  // are its neighbours is exactly the fact that isn't about this one.
+  let text = sentence;
+  while (text.length < 220) text += ` ${sentence}`;
+  // 60..140 units, which straddles the cap from both sides.
+  const target = 60 + Math.floor(random() * 81);
+  // The raw material is cut with `slice` on purpose: a title is a string
+  // somebody else wrote, and it can arrive mid-cluster too.
+  let title = text.slice(0, target);
+  const roll = random();
+  if (roll < 0.45) {
+    const emoji = DECORATIONS[Math.floor(random() * DECORATIONS.length)];
+    // Sometimes in front, sometimes lying exactly astride the cap.
+    title = roll < 0.2 ? `${emoji} ${title}` : `${title.slice(0, 79)}${emoji}${title.slice(79)}`;
   }
-  return out;
+  return title;
 }
+
+/** Titles at every length around the boundary, in all ten scripts. */
+let TITLES: readonly { locale: Locale; source: string; title: string }[] = [];
 
 before(async () => {
   for (const locale of LOCALES) await loadDictionary(locale);
-  for (const locale of LOCALES) PROSE[locale] = leaves(getDictionary(locale));
-  TITLES = buildTitles();
+  for (const locale of LOCALES) PROSE[locale] = [...new Set(leaves(getDictionary(locale)))].sort();
+  TITLES = LOCALES.flatMap((locale) =>
+    PROSE[locale].map((source) => ({ locale, source, title: titleFor(locale, source) })),
+  );
 });
 
 /** The cap, discovered from behaviour rather than imported. */
@@ -142,17 +187,27 @@ const oldStem = (title: string) =>
 
 // ---- the corpus is worth running against ----------------------------
 
-test("the corpus reaches every script and lands on the cap from both sides", () => {
-  assert.equal(TITLES.length, LOCALES.length * 120);
+test("the corpus is every sentence in every script, and lands on the cap from both sides", () => {
+  assert.equal(
+    TITLES.length,
+    LOCALES.reduce((n, locale) => n + PROSE[locale].length, 0),
+  );
   for (const locale of LOCALES) {
     const mine = TITLES.filter((t) => t.locale === locale);
-    assert.equal(mine.length, 120, locale);
+    // Every sentence the locale ships, once each. The corpus is the dictionary
+    // rather than a sample of it, which is why a key added elsewhere adds a
+    // title and moves none: there is no sample left to re-draw.
+    assert.deepEqual(new Set(mine.map((t) => t.source)), new Set(PROSE[locale]));
+    assert.equal(mine.length, PROSE[locale].length, locale);
+    assert.ok(mine.length > 500, `${locale}: only ${mine.length} sentences`);
     assert.ok(
       mine.some((t) => t.title.length < CAP),
       `${locale}: nothing under the cap`,
     );
+    // Half, as 60-of-120 was. Fractions from here down: what has to be true of
+    // the corpus is a proportion of it, and only its size moves with a key.
     assert.ok(
-      mine.filter((t) => t.title.length > CAP).length > 60,
+      mine.filter((t) => t.title.length > CAP).length > mine.length / 2,
       `${locale}: too little over the cap`,
     );
   }
@@ -160,12 +215,18 @@ test("the corpus reaches every script and lands on the cap from both sides", () 
 
 test("the corpus contains the cuts that used to break a character", () => {
   const split = TITLES.filter(({ title }) => oldStem(title) !== stemOf(exportFilename(title, "csv")));
-  assert.ok(split.length > 150, `only ${split.length} titles were cut differently`);
+  assert.ok(
+    split.length > TITLES.length / 8,
+    `only ${split.length} of ${TITLES.length} titles were cut differently`,
+  );
 
   // A lone surrogate is the loudest of the two failures, and the corpus has to
   // contain it or the test proving it gone proves nothing.
   const halved = TITLES.filter(({ title }) => hasLoneSurrogate(oldStem(title)));
-  assert.ok(halved.length > 20, `only ${halved.length} titles used to lose half an emoji`);
+  assert.ok(
+    halved.length > TITLES.length / 20,
+    `only ${halved.length} of ${TITLES.length} titles used to lose half an emoji`,
+  );
 
   // And the quiet one, which is why this is an i18n defect rather than an
   // emoji defect: a cluster of two or more code units cut through the middle,
@@ -173,13 +234,19 @@ test("the corpus contains the cuts that used to break a character", () => {
   for (const locale of ["hi", "si"] as const) {
     const mine = TITLES.filter((t) => t.locale === locale && !hasLoneSurrogate(oldStem(t.title)));
     const broken = mine.filter(({ title }) => oldStem(title) !== stemOf(exportFilename(title, "csv")));
-    assert.ok(broken.length > 10, `${locale}: only ${broken.length} cuts changed`);
+    assert.ok(
+      broken.length > PROSE[locale].length / 12,
+      `${locale}: only ${broken.length} of ${mine.length} cuts changed`,
+    );
   }
 
   // Latin has to be in the corpus and has to be untouched: the discrimination
   // runs both ways, or "cut differently" would only ever mean "cut wrong".
   const en = TITLES.filter((t) => t.locale === "en" && !/[^\p{ASCII}]/u.test(t.title));
-  assert.ok(en.length > 20, `only ${en.length} plain-ASCII English titles`);
+  assert.ok(
+    en.length > PROSE.en.length / 6,
+    `only ${en.length} of ${PROSE.en.length} plain-ASCII English titles`,
+  );
   for (const { title } of en) {
     assert.equal(exportFilename(title, "csv"), `${oldStem(title) || "stydra"}.csv`, title);
   }
@@ -253,7 +320,7 @@ test("a title that already fits is not touched at all", () => {
     fitted++;
     assert.equal(clipToUnits(title, CAP), title, locale);
   }
-  assert.ok(fitted > 100, `only ${fitted} titles were already short enough`);
+  assert.ok(fitted > TITLES.length / 12, `only ${fitted} titles were already short enough`);
 });
 
 // ---- the two shapes by name -----------------------------------------
