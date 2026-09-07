@@ -1430,3 +1430,75 @@ Everything in Round 6's table and Round 8's three clauses, plus two:
 | **A defect this round names in a comment, a doc or a report and does not fix** | counts as found and not fixed, which is scored as **not looked for**. NEW, and written because Round 8 capped itself on exactly this: the comment naming the three hidden controls shipped in the same commit that fixed one of them. |
 | **A cap this round inherits and closes** | is worth the points it cost, and no more. NEW. Closing Round 8's cap does not make Round 9 an 8; it makes Round 9 eligible to be graded above 5. |
 | Undeployed, full stop | caps at **2**. Unchanged, and it is the clause that has bound most often. |
+
+## Round 9's grade: 6/10
+
+**Deployed, so the clause that has bound most often does not bind.** All five
+items are on `origin/main` and serving from `stydra.xyz`. The last of them was
+checked the way the rubric means rather than the way a diff means: the privacy
+sentence was pulled back off the live page at 17:07 UTC and read, and `/auth`
+was curled with scripts stripped to confirm it now prerenders `Stydra … Loading…`
+where a week ago it prerendered nothing at all.
+
+**Merit before caps: 8.** Every owned item landed, for the second round running.
+Both source-scanning tests were mutation-checked, with the mutation and its
+result in the commit message, as Round 8's clause requires. And the thing worth
+more than any single fix: **four of the five items turned out to be understated
+by the report that wrote them, and each was fixed at its true size rather than
+at the size it was written down as.** Item 1 was two hidden holes, not one —
+`setShowInvite` and `shareUrl` each had exactly one width-gated caller. Item 3
+was ten locales, not two; the skim that named `es` and `ja` was wrong, and
+checking leaf by leaf found that no dictionary in this app has ever interpolated
+at authoring time. Item 4's `ignoredPaths` failure was intermittent by
+alphabetical accident, because `git check-ignore --stdin` stops at the path it
+refuses and strands the buffered answers before it. Item 5 went looking at a
+landing sequence and found that `/auth` — the screen the advert's own button
+leads to — served a blank white page, 24 KB whose entire visible text was
+`Sign in · Stydra Skip to content` followed by 316 KB of script. A round that
+keeps discovering its items are bigger than it wrote them down as is a round
+that is checking rather than confirming.
+
+**−2, once, and for the same reason as Round 8.** Of the three standing
+questions — does the ad-sourced phone reach a price, reach a checkout, does Meta
+learn it correctly — the first two are yes and the third still cannot be
+answered. No `Purchase` has ever reached Meta from a buyer, because no advert has
+ever run. That is unchanged since Round 8 and will stay unchanged until a Page is
+attached and a campaign publishes. **6.**
+
+**Round 8's cap is closed, and the new clause says what that is worth.** The
+invite panel a phone could not open is fixed and deployed, and
+`tests/panel-has-a-way-in.test.ts` holds the rule rather than the instance. Under
+the clause pre-registered above, closing an inherited cap is worth the points it
+cost and no more: it makes Round 9 eligible to be graded above 5, it does not
+make Round 9 an 8. Six is what the merit and the standing −2 leave.
+
+**The new clause was also aimed at this round, and this round has to answer it
+honestly.** A defect named in a comment, a doc or a report and not fixed scores
+as not looked for. Two things were named and left standing, and neither is
+claimed as exempt without saying why:
+
+- `proF2` on the pricing card still spells its number out. Named in item 3's
+  write-up, deliberately not changed, and the argument is that it is a column in
+  a table with no sentence to interpolate into — the rule is about a number
+  arriving twice into one sentence. That is a judgement, and it is written where
+  a reader can disagree with it rather than left out.
+- The ads MCP server's permission surface allows all seven actions on ad account
+  `943554044723985`, and this round wrote that down in PRE-FLIGHT § 6 without
+  narrowing it. That one is not a defect in the funnel and not mine to close:
+  which actions an agent may take in an ad account is a settings change on the
+  owner's account, and the whole reason to connect the server may be to let it
+  create campaigns. Named, with the consequence spelled out, and left as the
+  owner's call.
+
+**Not capped on any user-facing sentence.** Privacy § 7 was the one at risk, and
+the rule it was held to — the sentence goes in after a run has been watched, not
+before — was kept: the scrub was seen at 16:51 UTC before a word was written, and
+the log reader itself was checked with a probe request rather than trusted, so
+the silence before it was known to be absence and not blindness.
+
+Six is the highest this loop has scored, and the distance from ten is what it was
+after Round 8 and after Round 7: **no purchased click has ever met this funnel.**
+Everything the repository can do to be ready is now done, shipped, and read back
+off production. The next number is decided by an advert, and the advert is
+waiting on one tick-box in Business Settings that is a signature and therefore
+not mine to make.
