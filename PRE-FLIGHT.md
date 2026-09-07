@@ -199,15 +199,32 @@ behaves in code, so it stays true either way — but the memo is still waiting.
   `?lang=...&utm_...` part; and the demo, the claim and Google sign-in should
   all work from that pasted link in Safari or Chrome.
 - The /auth Google button has never been pressed on a real phone. Press it.
-- **Verify the EEA/UK consent strip on the deployed site.** It depends on
-  Vercel's `x-vercel-ip-country` header, which does not exist on localhost, so
-  it has never run anywhere it can be seen. Open
-  `https://stydra.xyz/try?region=eu` — the strip should appear, and pressing
-  Decline should keep the Meta pixel and the first-party event log off for that
-  browser. `?region=` with any other value clears the override and puts you
-  back on the default path. If the strip does not appear with `?region=eu`, the
-  proxy is not running; if it appears there but never for a real European
-  visitor, the header is the thing to check.
+- **The EEA/UK consent strip: the override half is now verified, the header
+  half is still yours.** This said the strip had never run anywhere it could be
+  seen. It has now, on the deployed site, in a browser, from a cleared origin:
+
+  `https://stydra.xyz/try?region=eu&lang=en&utm_source=meta&fbclid=EUTEST999`
+  shows the strip with Accept and Decline. Before either is pressed, `fbq` is
+  undefined, no `connect.facebook.net` script is in the document, and **the
+  origin has no cookies at all** — no `_fbc` and no `_fbp` despite an `fbclid`
+  sitting on the URL, and no `stydra_anon`, so the first-party log is held back
+  too. After pressing Decline, all of that is still true and the single cookie
+  written is `stydra_consent`, which records the refusal. No request goes to
+  facebook.com or to `/api/events`. That is opt-in, which is the posture the
+  region needs, rather than opt-out with a banner over it.
+
+  One caution about reading that result: `_fbc` and `_fbp` *did* appear on a
+  first pass, and they were residue from ordinary non-EU browsing in the same
+  tab, not from the EU path. Clear the origin's cookies before you re-check
+  this, or you will find the same two and think it is broken.
+
+  What is **not** verified is the part the override exists to bypass: whether a
+  real European visitor is put on that path at all. That depends on Vercel's
+  `x-vercel-ip-country`, which no override can exercise. So the strip works;
+  whether it is *shown to the right people* still needs one visit from an EEA
+  or UK IP, or a look at the header in a production request log. If it appears
+  with `?region=eu` but never for a real European visitor, the header is the
+  thing to check.
 - After one real signup through the ad link, open the pixel in Events Manager
   and check the CompleteRegistration row: fbc should now be present. That is
   the item in §6 resolving.
