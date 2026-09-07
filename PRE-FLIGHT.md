@@ -137,8 +137,33 @@ behaves in code, so it stays true either way — but the memo is still waiting.
 
 ## 6. Meta — Ads Manager and Events Manager
 
-- Meta Ads Manager account 943554044723985 has no Facebook Page attached and no
-  verified phone number, so it cannot publish any campaign yet.
+- **The one press left before any campaign can publish: tick a box.** Meta
+  Ads Manager account 943554044723985 needed two things it did not have — a
+  verified phone number and a Facebook Page. The phone is done. The Page now
+  exists: it is called **Stydra**, at `facebook.com/profile.php?id=61594463870410`.
+  What is not done is attaching it to the business portfolio, and until it is,
+  Business Settings → Pages reads **"No Pages added"** and every ad is blocked,
+  because a Page is the identity an ad is published *as* — there is nothing for
+  the creative to run under.
+
+  The request is built and sitting on the last screen, at
+  `business.facebook.com/latest/settings/pages/?business_id=1252428293647578`
+  → **Add** → **Add an existing Page**. It already says "Your request to add
+  the Page will be approved automatically", so there is no waiting on Meta and
+  no second party to approve it. One tick-box is between you and a publishable
+  account:
+
+  > I agree to Meta Commercial Terms and Pages, groups and events policies on
+  > behalf of Stydra business portfolio.
+
+  Tick it, press **Add Page**, and the same screen should stop saying "No Pages
+  added" and list Stydra instead. That is the whole of it.
+
+  It is left for you on purpose and not because it is fiddly. That sentence is
+  you accepting a commercial contract with Meta in the name of the business,
+  and agreeing to it is a signature — the one kind of click in this file that
+  should be made by the person who is bound by it. Everything on either side of
+  it is done.
 - CompleteRegistration match quality is 6.2/10 with fbc (click id) and phone
   missing — the fbc side is what this branch's tracking fixes address, verify
   in Events Manager after deploy.

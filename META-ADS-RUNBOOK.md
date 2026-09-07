@@ -63,19 +63,34 @@ the domain to anything that can fetch the page.
 **Both custom audiences were rebuilt 2026-08-27** on dataset
 `2160446321210235` — see section 3. Both read *Populating / Available for use*.
 
-**The ad account can spend, and one thing still stops it publishing.** As of
-2026-09-07, ad account `943554044723985` has a payment method and a verified
+**The ad account can spend, and one tick-box still stops it publishing.** As
+of 2026-09-07, ad account `943554044723985` has a payment method and a verified
 phone number — both were the owner's to do and both are done. What Account
-Overview still blocks on is a **Facebook Page**: Business Settings → Accounts →
-Pages reads *No Pages added*, and a campaign cannot publish without one. The
-route is that screen's **Add** button → *Create a new Facebook Page*, which asks
-for a name, a category and an optional bio; `https://www.facebook.com/pages/creation/`
-is the same form directly. Nothing in this repository gates a campaign — this is
-the only remaining gate, and it is outside the code.
+Overview blocked on after that was a **Facebook Page**, and a campaign cannot
+publish without one, because the Page is the identity an ad runs *as*.
 
-Attach the new Page to the portfolio when it exists (it lands there
-automatically when created from Business Settings) and re-check Account
-Overview before building the campaign in section 2.
+The Page now exists — **Stydra**, at
+`https://www.facebook.com/profile.php?id=61594463870410`. It is not attached to
+the portfolio, and Business Settings → Accounts → Pages still reads *No Pages
+added*.
+
+**Creating the Page does not attach it.** This paragraph used to say a Page
+made from Business Settings "lands there automatically". It does not, and that
+sentence would have sent you to re-check Account Overview, find it still
+blocked, and have no idea why. Attaching is a separate flow on the same screen:
+**Add** → *Add an existing Page* → pick Stydra → *Review and send request*.
+Because the portfolio is yours the request self-approves — the screen says so —
+so the only thing on it that is not automatic is one agreement checkbox, *"I
+agree to Meta Commercial Terms and Pages, groups and events policies on behalf
+of Stydra business portfolio"*, and the **Add Page** button stays disabled
+until it is ticked. That checkbox is a contract accepted in the business's
+name, which is why it is the owner's press and not an automated one. See
+PRE-FLIGHT.md section 6.
+
+Tick it, press **Add Page**, confirm the screen lists Stydra instead of *No
+Pages added*, and re-check Account Overview before building the campaign in
+section 2. Nothing in this repository gates a campaign; this is the last gate,
+and it is outside the code.
 
 **Lemon Squeezy.** DONE 2026-08-25: the product's confirmation modal now
 carries the button "Open Stydra" pointing at https://stydra.xyz, and the launch
