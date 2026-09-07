@@ -470,8 +470,9 @@ numbers. Before believing the first day's numbers, take these out:
   used its demo — a re-test from it is refused by design, not broken.
 
 **Confirm `ANON_TRY_GLOBAL_PER_DAY` is still set.** The table in section 1
-records it as `500`, applied 2026-08-25; check it is still in Vercel
-Production before spending. Unset, the code falls back to 200 a day, and that
+records it as `500`, applied 2026-08-25, and it was read back out of Vercel
+Production on 2026-09-07 and still says `500` — the exact command, and why it
+cannot print a secret, is in PRE-FLIGHT § 2. Re-read it before spending. Unset, the code falls back to 200 a day, and that
 ceiling is one counter shared with organic traffic: once it is reached the demo
 refuses everyone, paid and not, and every refusal after that is a click the
 campaign paid for and a `demo_refused` row. `500` is the safe value — at a cent

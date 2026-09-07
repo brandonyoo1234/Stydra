@@ -29,9 +29,27 @@ has already paid. Do those two even if you skip the rest.
   Lemon Squeezy says the code is some other percentage, set this to match —
   the site quoting a discount the checkout does not give is the kind of gap a
   chargeback is made of.
-- Confirm `ANON_TRY_GLOBAL_PER_DAY` is `500` in Production. The code's fallback
-  is 200, and at 200 a paid campaign starts refusing free demos by the
-  afternoon.
+- `ANON_TRY_GLOBAL_PER_DAY` is `500` in Production. **Read, not assumed**, on
+  2026-09-07. Nothing on this list needs the dashboard: the Vercel CLI is
+  already signed in on this machine, and
+
+  ```
+  vercel env run -e production -- node -e 'console.log(process.env.ANON_TRY_GLOBAL_PER_DAY)'
+  ```
+
+  prints the value without writing anything to disk. It is safe to run in front
+  of anybody — Vercel refuses to hand a Secret to `env run` at all and says so
+  (`! 12 Secret values cannot be pulled`), so the only values it can print are
+  the Config ones, which are already public in the built JavaScript or in this
+  file. The full reading was `ANON_TRY_GLOBAL_PER_DAY=500`,
+  `ANON_TRY_IP_PER_HOUR=25`, `REMINDER_ACTIVE_WITHIN_DAYS=14`,
+  `NEXT_PUBLIC_UPGRADE_NUDGE_AT=2`, `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`,
+  `NEXT_PUBLIC_META_PIXEL_ID=2160446321210235`, and **both discount variables
+  unset** — which is exactly the state the two bullets above describe, so the
+  checkout really does carry `LAUNCH30` and the site really is quoting the
+  number it charges. The fallback this bullet exists to rule out is 200, at
+  which a paid campaign starts answering clicks with `429 demo_day_global` by
+  the afternoon; it is ruled out.
 
 ## 3. Supabase (SQL editor)
 

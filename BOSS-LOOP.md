@@ -1381,10 +1381,22 @@ result and a silent omission is not:
 - **The one /try button shipped without `type="button"`.** Outside a `<form>`
   this has no behavioural effect. Recorded so it is not re-found as a defect.
 
-The one thing on the path that is still an owner press is already on the list
-and is not new: `ANON_TRY_GLOBAL_PER_DAY` must read `500` in Vercel Production,
-because the code's fallback is `200` and at `200` a paid campaign starts
-answering clicks with `429 demo_day_global` by the afternoon. PRE-FLIGHT § 2.
+The one thing on the path that was still an owner press is now not one.
+`ANON_TRY_GLOBAL_PER_DAY` had to read `500` in Vercel Production, because the
+code's fallback is `200` and at `200` a paid campaign starts answering clicks
+with `429 demo_day_global` by the afternoon. It reads `500`. That was settled
+by reading it rather than by asking for it: the Vercel CLI is already
+authenticated on this machine, `vercel env run -e production` hands a command
+the Config variables and *refuses* the twelve Secret ones out loud, so the
+check is both possible without the owner and incapable of printing a key. The
+same reading confirmed the two discount variables are unset, which is what
+makes the site's `LAUNCH30` at 30% a true sentence rather than a default nobody
+had looked at. PRE-FLIGHT § 2 carries the command.
+
+Which leaves the honest version of this paragraph: the presses left are the
+ones that are signatures or logins, not readings. Ticking Meta's Commercial
+Terms to attach the Page is a signature. Signing in to a service is a
+credential. Everything on this path that could be *read* has now been read.
 
 ## Round 9's rubric, pre-registered before anything runs
 
