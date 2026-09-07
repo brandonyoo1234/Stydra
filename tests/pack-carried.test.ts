@@ -262,7 +262,7 @@ test("a pack that was never stashed is not sent to /claim to be collected", () =
   // this visitor there is the same walk to an empty form the warning exists to
   // prevent, with an account created on the way.
   assert.doesNotMatch(blockedBranches(), /\/claim/);
-  assert.match(blockedBranches(), /href=\{\w+\}/, "the account stopped being offered at all");
+  assert.match(blockedBranches(), NAMED_HREF, "the account stopped being offered at all");
 });
 
 /**
@@ -295,8 +295,22 @@ function emptyHandedDestination(): string {
  * const pointing at the right place that no button uses, or a button pointing
  * at a const that was repointed.
  */
+/**
+ * `href={NAME}`, and `href={carry(NAME)}` too.
+ *
+ * The wrapper is lib/use-campaign-carry.ts putting the advert's parameters back
+ * on a link that leaves /try — see its docblock; without it the campaign
+ * survives the hop to /auth only inside localStorage, which is the one thing a
+ * webview can refuse. It changes nothing this file is about: the button still
+ * names a constant, and the constant is still resolved and round-tripped
+ * below. Reading through it, rather than accepting any expression, is what
+ * keeps "the account offer names its destination inline again" a real failure.
+ */
+const NAMED_HREF = /href=\{(?:carry\((\w+)\)|(\w+))\}/;
+
 function blockedSignup(): { name: string; carries: string } {
-  const href = /href=\{(\w+)\}/.exec(blockedBranches());
+  const found = NAMED_HREF.exec(blockedBranches());
+  const href = found && [found[0], found[1] ?? found[2]];
   assert.ok(href, "the account offer names its destination inline again");
   const decl = new RegExp(`const ${href[1]} = signupPath\\("([^"]+)"\\)`).exec(DEMO);
   assert.ok(decl, `${href[1]} is not a vetted /auth destination this page writes down`);

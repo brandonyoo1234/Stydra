@@ -1,3 +1,5 @@
+import { SITE_ORIGIN } from "./public-pages";
+
 /**
  * First-touch attribution: which advert brought this account, kept for as long
  * as it takes them to become one.
@@ -119,6 +121,85 @@ export function parseAttribution(
   const at = value(nowIso);
   if (at !== undefined) found.first_seen = at;
   return found;
+}
+
+/**
+ * The campaign parameters this URL is carrying, ready to hang off another one.
+ *
+ * WHY A LINK HAS TO CARRY THEM AT ALL
+ *
+ * The advert lands on /try. The account is made on /auth, one navigation
+ * later. Between the two, `signupPath()` builds `/auth?mode=signup&redirect=…`
+ * and nothing else — so the only thing carrying the campaign across that hop
+ * was `localStorage`, and this file's own docblock says where a large share of
+ * this app's paid traffic arrives: a webview that can refuse it outright.
+ *
+ * When it is refused the failure is silent and total. `firstTouch()` on /auth
+ * finds nothing stored, parses /auth's own untagged URL, and `parseAttribution`
+ * correctly returns null — so the sign-up writes `{ language }` and nothing
+ * else, `signup_utm_campaign` lands null, and the campaign that bought the
+ * customer cannot be told apart from organic traffic in the one report that
+ * decides whether it keeps running.
+ *
+ * /try already knows when the jar is dead — `savePendingPack` writes and reads
+ * back, which is what `carryBlocked` is — and the branch that fires on that
+ * proof still handed attribution off through the storage it had just proved
+ * refused. The URL is the only channel left, so the URL is what it uses.
+ *
+ * WHAT IT COSTS, STATED PLAINLY
+ *
+ * `firstTouch()` on /auth will now capture, and it will record `landing_path`
+ * as `/auth` rather than `/try`, because /auth is genuinely the page it is
+ * reading. That is a worse answer to "which landing page converts", and it is
+ * the right trade: it only ever happens in the case that previously recorded
+ * *nothing at all*. Where storage works — every ordinary browser — the stored
+ * first touch still wins and `landing_path` is still `/try`, because
+ * `firstTouch` returns the stored value before it looks at the URL.
+ *
+ * Pure, and given its search string rather than reading `window`, so the
+ * interesting cases are inputs: a URL with no campaign on it, one carrying
+ * only an fbclid, one whose value is longer than a column should hold.
+ */
+export function campaignQuery(search: string): string {
+  let params: URLSearchParams;
+  try {
+    params = new URLSearchParams(search);
+  } catch {
+    return "";
+  }
+  const out = new URLSearchParams();
+  for (const key of CAMPAIGN_PARAMS) {
+    const v = value(params.get(key));
+    if (v !== undefined) out.set(key, v);
+  }
+  return out.toString();
+}
+
+/**
+ * `href` with this URL's campaign parameters on it, or `href` untouched.
+ *
+ * Order matters: the destination's own parameters are written after the
+ * carried ones, so a link that already says `mode=signup` keeps saying it
+ * whatever arrives from outside. Nothing here can throw — a href this cannot
+ * parse is returned as it came, because a lost campaign is a gap in a report
+ * and a broken signup link is a lost customer.
+ *
+ * `SITE_ORIGIN` is a base for the parser and nothing more: every caller passes
+ * a relative path, only the path, query and hash are read back, and the return
+ * is relative too. It is imported rather than spelled because the address has
+ * one home — tests/site-origin.test.ts is what says so.
+ */
+export function withCampaign(href: string, search: string): string {
+  const carried = campaignQuery(search);
+  if (!carried) return href;
+  try {
+    const url = new URL(href, SITE_ORIGIN);
+    const merged = new URLSearchParams(carried);
+    for (const [k, v] of url.searchParams) merged.set(k, v);
+    return `${url.pathname}?${merged.toString()}${url.hash}`;
+  } catch {
+    return href;
+  }
 }
 
 /** What is stored now, or null. Never throws; unreadable storage is "none". */

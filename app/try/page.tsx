@@ -44,6 +44,7 @@ import { readConsent } from "@/lib/funnel";
 import { S } from "@/lib/theme-tokens";
 import { PLAN_CARDS, PLAN_CHAT_QUOTA, PLAN_PACK_QUOTA } from "@/lib/plan";
 import { loginPath, signupPath } from "@/lib/auth-intent";
+import { useCampaignCarry } from "@/lib/use-campaign-carry";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
@@ -256,6 +257,7 @@ function usableBottom(): number {
  * that ends on the controls, not above them.
  */
 function UploadNudge({ className }: { className: string }) {
+  const carry = useCampaignCarry();
   const { t } = useI18n();
   return (
     <p className={className} style={{ color: S.muted }}>
@@ -265,7 +267,7 @@ function UploadNudge({ className }: { className: string }) {
           part === "{signup}" ? (
             <Link
               key={i}
-              href={UPLOAD_SIGNUP}
+              href={carry(UPLOAD_SIGNUP)}
               className="underline transition hover:opacity-70"
               style={{ color: S.accent }}
             >
@@ -346,6 +348,15 @@ export default function TryPage() {
   const leaveSignal = useLeaveSignal();
   const router = useRouter();
   const { locale, t } = useI18n();
+  /**
+   * Puts the advert back on every link out of this page.
+   *
+   * This is the page the campaign pays to reach, and every exit from it built
+   * a bare `/auth?mode=signup&…`. See lib/use-campaign-carry.ts: the parameters
+   * were surviving the hop only inside localStorage, and this page is the one
+   * that already proves, in `carryBlocked` below, that the jar can be dead.
+   */
+  const carry = useCampaignCarry();
   /**
    * The id of the account looking at this page, `null` for a stranger.
    *
@@ -1521,7 +1532,7 @@ export default function TryPage() {
           <LanguageSelector />
           {/* "Log in" is the wrong thing to offer somebody who already is. */}
           <Link
-            href={accountId ? "/dashboard" : loginPath()}
+            href={accountId ? "/dashboard" : carry(loginPath())}
             className="rounded-full px-4 py-2 text-sm font-medium transition"
             style={{ border: `1px solid ${S.border}`, color: S.accent }}
           >
@@ -1887,7 +1898,7 @@ export default function TryPage() {
                    browser refused to hold them gets the plain signup it always
                    got: /upload with an empty form and a notice about notes
                    that aren't there is worse than no promise at all. */
-                href={accountId ? "/upload" : draftStashed ? DRAFT_SIGNUP : signupPath()}
+                href={accountId ? "/upload" : carry(draftStashed ? DRAFT_SIGNUP : signupPath())}
                 /* The same target as the primary button above it. At px-5
                    py-2 this was 38px tall, under the 44px a thumb is aimed
                    at, and it is the only way forward on the screen a refused
@@ -2049,7 +2060,7 @@ export default function TryPage() {
                     // way, whichever of these two buttons is pressed.
                     <div className="flex w-full flex-col items-center gap-2">
                       <Link
-                        href={UPLOAD_SIGNUP}
+                        href={carry(UPLOAD_SIGNUP)}
                         className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
                         style={{ background: S.primary, color: S.primaryDark }}
                       >
@@ -2117,7 +2128,7 @@ export default function TryPage() {
                             : t("growth.try.copyCards")}
                       </button>
                       <Link
-                        href={CARRY_LOST_SIGNUP}
+                        href={carry(CARRY_LOST_SIGNUP)}
                         className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"
                         style={{ border: `1px solid ${S.border}`, color: S.accent }}
                       >
@@ -2126,7 +2137,7 @@ export default function TryPage() {
                     </>
                   ) : (
                     <Link
-                      href={signupPath("/claim")}
+                      href={carry(signupPath("/claim"))}
                       className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
                       style={{ background: S.primary, color: S.primaryDark }}
                     >
