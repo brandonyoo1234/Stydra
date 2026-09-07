@@ -1303,6 +1303,29 @@ That only ever happens in the case that previously recorded nothing at all —
 where storage works, the stored first touch still wins and `landing_path` is
 still `/try`.
 
+### The mutations, because Round 8's rubric says an unchecked scan is not landed
+
+Both new files scan source, so under Round 8's clause — carried into Round 9 —
+neither counts as landed until a deliberate break has been shown to turn them
+red, and neither of the two commits carried that evidence. It is here instead.
+Baseline is `fail 0 / pass 4` and `fail 0 / pass 8`; every file was restored
+from a copy afterwards and `git status` came back clean.
+
+| mutation | result |
+| --- | --- |
+| `<Suspense fallback={<AuthLoading />}>` → `<Suspense>` — the original defect, put back | public-pages **fail 3 / pass 1** |
+| `AuthLoading` renders a bare `<div>` instead of `AuthChrome` — the fallback stops being the same page | public-pages **fail 1 / pass 3** |
+| one `/try` link drops its wrapper: `carry(CARRY_LOST_SIGNUP)` → `CARRY_LOST_SIGNUP` | campaign-carried **fail 1 / pass 7** |
+| the carry reads `window.location.search` during render instead of `useSyncExternalStore` | campaign-carried **fail 1 / pass 7** |
+
+The third row is the one that justifies the file existing. With that link
+un-wrapped, `tests/pack-carried.test.ts` — which reads the same branch of the
+same component and was widened this round to see through `carry(...)` — stayed
+**fail 0 / pass 18**. It checks that the blocked branch still offers an
+account, and an un-carried link still offers one. Only the new scan noticed
+that the advert had stopped travelling. A widened test is not a guard for what
+the widening was for.
+
 ### What the read-through checked and found nothing wrong with
 
 Named here rather than left implicit, because "we looked and it was fine" is a
