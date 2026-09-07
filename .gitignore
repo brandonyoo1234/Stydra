@@ -47,3 +47,11 @@ next-env.d.ts
 # later run might execute a stale one. Ignored so a `git add -A` at the end of a
 # unit cannot sweep one into the tree.
 *_mutants.py
+
+# session worktrees
+# Sessions get their own `git worktree` under here, each with its own
+# node_modules — 305M of it the day this line was written. The directory is
+# inside the repository, so without this it is *untracked* rather than ignored,
+# and one `git add -A` in the main checkout sweeps a whole second copy of the
+# tree into a commit. Ignored for the same reason the mutation drivers are.
+/.claude/worktrees/
