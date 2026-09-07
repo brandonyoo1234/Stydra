@@ -19,18 +19,22 @@ in [AGENTS.md](AGENTS.md), which is the file the gates are actually read from �
 they are not repeated here, because a number written in two places is a number
 that ends up disagreeing with itself.
 
-## Waiting on you
+## Nothing is waiting on you
 
-One thing. The six database steps that used to be this list are gone: every one
-of them was pasted into the Supabase SQL editor and checked against production —
-the last two on 2026-09-07 — and each is recorded further down under its own
+The seven database steps that used to be this list are gone. Every one of them
+was pasted into the Supabase SQL editor and checked against production — the
+last three on 2026-09-07 — and each is recorded further down under its own
 **Done** heading, with the query that proved it and what that query answered.
 `ANON_COOKIE_SECRET`, the one item here that was never a paste, went in on
 2026-08-25 and was confirmed live the next day.
 
-| # | What | Why now |
-| --- | --- | --- |
-| **1** | [Enable `pg_cron`, then re-run `db/fbclid-retention.sql`](#fbclid-retention) — a checkbox and one paste | The scrub function is installed and has run once. It cleared nothing, which is the correct answer and not a failure: on the day it ran, no `fbclid` in the database was yet thirty days old. What did not happen is the schedule. `pg_cron` is not enabled on this project, so the file's last block took its `else` branch and said so out loud — meaning the clear is currently a thing that happened once rather than a retention policy. Switch the extension on under **Database → Extensions** and run the file again. This is the one item here that is not urgent before the first advert — it has nothing to clear until there are clicks older than a month — and it is therefore the one that gets forgotten, because by the time it matters nobody is reading this file. It is also the only step in this document I could not do for you: `create extension` needs a privilege the SQL editor's session is not given, and the dashboard's toggle is the supported way to grant it. |
+The last one to go was the `fbclid` scrub's *schedule*, and it went by being
+made somebody else's job rather than by being done. It wanted `pg_cron`
+switched on in the dashboard, which is a privilege the SQL editor's session is
+not given — the only thing this document has ever asked for that could not be
+pasted. It now runs from the daily cron the app already has, so there is nothing
+to switch on; see [the fbclid section](#fbclid-retention) for what changed and
+what to check if you ever want to move it back into the database.
 
 Everything above it in this file that used to be here has been run:
 `db/invite-owner.sql` and `db/friends-owner.sql` both went into production on
@@ -980,16 +984,40 @@ written that is not granted is a save that passes every test here and returns
 
 <a id="fbclid-retention"></a>
 
-## 1. Enable `pg_cron` and re-run `db/fbclid-retention.sql`
+## Done — `db/fbclid-retention.sql` (applied 2026-09-07) 🧹
 
-**What has already happened.** The file was pasted into the SQL editor on
+**Verified in production.** The file was pasted into the SQL editor on
 2026-09-07. `public.scrub_fbclid` exists; the three revokes held —
-`information_schema.routine_privileges` returns no row for it granted to `anon`,
-`authenticated` or `PUBLIC`; and the one-off scrub at the bottom of the file
-returned `(0, 0)`, because nothing in the database was yet thirty days old. The
-last block of the file found no `pg_cron` in `pg_extension` and raised its
-notice instead of scheduling anything. So the function is installed and the
-schedule is not, and everything below still applies to the half that is missing.
+`information_schema.routine_privileges` returns exactly two rows for it,
+`postgres` and `service_role`, and none for `anon`, `authenticated` or
+`PUBLIC`; and the one-off scrub at the bottom of the file returned `(0, 0)`,
+because nothing in the database was yet thirty days old.
+
+**The schedule was the half that was missing, and it is not in the database.**
+The last block of the file found no `pg_cron` in `pg_extension` and raised its
+notice instead of scheduling anything, which left the clear as a thing that had
+happened once rather than a retention policy — and a one-off scrub is stale the
+next morning, because the rows written today are the rows that are thirty days
+old in a month. Enabling `pg_cron` is a `create extension`, which needs a
+privilege the SQL editor's session is not given; the dashboard toggle is the
+supported way to grant it, and it was the one thing in this document that could
+not be pasted.
+
+So the repeat comes from the app instead. `/api/cron/reminders` already runs
+once a day with the service role in its hand — `vercel.json` schedules it at
+16:00 UTC — and it now calls `scrub_fbclid()` as its first act, before the walk
+over every user that can time out. That placement is deliberate and is held by a
+test: a scrub after the walk is a scrub that is skipped on exactly the days the
+job is under load, and Vercel Cron records a timeout and a quiet night
+identically. The call is the one grantee the revokes left standing, which is why
+the same test reads `db/fbclid-retention.sql` and fails if `service_role` is
+ever added to that list out of tidiness. See [lib/retention.ts](lib/retention.ts)
+and [tests/retention.test.ts](tests/retention.test.ts).
+
+Enabling `pg_cron` later is still fine and changes nothing: the job and the
+call do the same idempotent update, and whichever runs first leaves the other
+with nothing to clear. The `do $sched$` block at the bottom of the file is left
+exactly as it was for that reason.
 
 **What it is for.** `fbclid` is Meta's click id. It arrives on the advert link,
 it identifies that click inside Meta's graph rather than inside this app, and it
@@ -1025,40 +1053,35 @@ the campaign is running and being argued about. The function takes an interval,
 so `select public.scrub_fbclid(interval '7 days');` is one line away if you want
 the stricter policy; the schedule is what states the one we have.
 
-**What to do.** Open **Database → Extensions** in the Supabase dashboard, find
-`pg_cron`, and switch it on. Then open the SQL editor, paste the whole contents
-of [db/fbclid-retention.sql](db/fbclid-retention.sql) again, and press Run. The
-file is written to be run as many times as you like: it recreates the function,
-re-applies the revokes, scrubs once more, and this time reaches the branch that
-calls `cron.schedule`. Read the notice at the bottom of the result — the same
-place that said `pg_cron is not enabled` last time is where it says what it
-scheduled.
+**What to do on a fresh database.** Paste the whole contents of
+[db/fbclid-retention.sql](db/fbclid-retention.sql) into the SQL editor and press
+Run. The file is written to be run as many times as you like: it recreates the
+function, re-applies the revokes, scrubs once, and either schedules itself or
+says out loud that it could not. Nothing else is needed — the nightly repeat
+comes from the deployed app.
 
-Enabling the extension is the one thing here I could not do for you. It is a
-`create extension`, which needs a privilege the SQL editor's session is not
-being given, and the dashboard's own toggle is the supported way to grant it.
+**It was never urgent, which was the danger.** Every other thing this file has
+ever asked for was urgent before the first advert. This one has nothing to clear
+until there are clicks older than a month, so it could wait — and a month from
+now nobody is reading this document. That is the whole reason it stopped being
+a thing to remember.
 
-**It is not urgent, which is the danger.** Every other thing this file has ever
-asked for was urgent before the first advert. This one has nothing to clear
-until there are clicks older than a month, so it can wait — and a month from now
-nobody is reading this document. The value of doing it today is that the
-schedule is in place before there is anything for it to find.
-
-**What to check afterwards.** The first of these should come back `0`, the
-second should show the job — this is the one that is currently empty and is the
-whole point of coming back here — and the third should come back empty:
+**What to check.** The first of these should come back `0`, and the second
+should come back empty:
 
 ```
 select count(*) from funnel_events
  where fbclid is not null and created_at < now() - interval '30 days';
 
-select jobname, schedule, command from cron.job where jobname = 'scrub-fbclid';
-
 select grantee, privilege_type from information_schema.routine_privileges
  where routine_name = 'scrub_fbclid' and grantee in ('anon', 'authenticated', 'PUBLIC');
 ```
 
-The third is the one worth understanding. A function in `public` is a PostgREST
+If you do enable `pg_cron` later and re-run the file, a third asks whether the
+database took the job over: `select jobname, schedule, command from cron.job
+where jobname = 'scrub-fbclid';`.
+
+The second is the one worth understanding. A function in `public` is a PostgREST
 endpoint, and Postgres grants EXECUTE on a new one to `PUBLIC` — so without the
 revokes in the file, `POST /rest/v1/rpc/scrub_fbclid` is a call any browser
 carrying the publishable key may make. Row-level security and the column grants
@@ -1070,11 +1093,11 @@ other files not changing. It has been checked: that query returns nothing.
 says of the pre-sign-in measurement rows, in as many words, *"We do not delete
 those on a fixed schedule today"* — which stays true, because this deletes no
 rows. What it does not yet say is that the advertising click id is cleared on a
-schedule, and that sentence is worth adding **after** you have enabled `pg_cron`
-and seen the job in `cron.job`, not before — which, as of today, has not
-happened. A privacy notice that promises a scrub which
-has not been installed is wrong in the one direction a privacy notice must never
-be wrong in.
+schedule, and that sentence is worth adding once a production run of
+`/api/cron/reminders` has been seen returning a `scrubbed` count, not before. A
+privacy notice that promises a scrub nobody has watched run is wrong in the one
+direction a privacy notice must never be wrong in. The response reports the two
+counts on every run, so the evidence arrives on its own.
 
 ---
 

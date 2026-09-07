@@ -90,8 +90,10 @@ $fn$;
 comment on function public.scrub_fbclid(interval) is
   'Clears Meta click ids older than the given interval (default 30 days) from '
   'funnel_events and profiles, leaving every row and every first-party column '
-  'in place. Scheduled nightly by db/fbclid-retention.sql where pg_cron is '
-  'available; otherwise run by hand. Not callable from the browser.';
+  'in place. Called once a day by the app: app/api/cron/reminders/route.ts via '
+  'lib/retention.ts, with the service role. Also scheduled by pg_cron where '
+  'that extension is enabled, which is harmless duplication. Not callable from '
+  'the browser.';
 
 -- A function in `public` is a PostgREST endpoint. Postgres grants EXECUTE to
 -- PUBLIC on every new function, so without these three lines
@@ -128,6 +130,16 @@ select * from public.scrub_fbclid();
 -- a month, and a retention policy that has to be remembered is a retention
 -- policy that stops.
 --
+-- On this project it is not installed and cannot be from here: `create
+-- extension pg_cron` needs a privilege the SQL editor's session is not given,
+-- so it is a toggle in the dashboard by whoever owns the account. Rather than
+-- leave the policy resting on somebody pressing that, the repeat was moved into
+-- the app — app/api/cron/reminders/route.ts calls this function once a day with
+-- the service role, which is the one grantee the revokes above leave standing.
+-- See lib/retention.ts. This block is kept anyway: both callers do the same
+-- idempotent update, whichever runs first leaves the other nothing to clear,
+-- and a database that has the extension should schedule it in the database.
+--
 -- Dynamic, because `cron` does not exist as a schema when this file is parsed
 -- against a project that has not enabled the extension, and a static reference
 -- would make the whole file fail to run there rather than the one statement
@@ -140,7 +152,7 @@ begin
     perform cron.schedule('scrub-fbclid', '20 3 * * *', 'select public.scrub_fbclid()');
     raise notice 'scrub_fbclid scheduled nightly at 03:20 UTC';
   else
-    raise notice 'pg_cron is not enabled, so the scrub ran once and will not repeat. Enable it under Database -> Extensions and re-run this file, or run `select public.scrub_fbclid();` by hand.';
+    raise notice 'pg_cron is not enabled, so nothing was scheduled here. The scrub still repeats: app/api/cron/reminders/route.ts calls it once a day. Enable the extension under Database -> Extensions and re-run this file if you would rather the database owned the schedule.';
   end if;
 end;
 $sched$;

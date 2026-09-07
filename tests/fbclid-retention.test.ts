@@ -35,12 +35,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { src } from "./source-scan";
+import { withoutSqlComments } from "./strip-comments";
 
 const SCRUB = src("db/fbclid-retention.sql");
 const HANDOFF = src("HANDOFF-CONVERSION.md");
-
-/** SQL comments come off first: this file argues about column names in prose. */
-const withoutSqlComments = (sql: string) => sql.replace(/^\s*--.*$/gm, "");
 
 /**
  * Every column in `db/` whose name holds `fbclid`, as `table.column`.

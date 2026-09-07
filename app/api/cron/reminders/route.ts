@@ -1,5 +1,6 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
+import { scrubFbclid } from "@/lib/retention";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { chunkIds, fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } from "@/lib/paged";
 import { activationSubject, buildSubject, sendActivationEmail, sendReminderEmail } from "@/lib/reminders";
@@ -19,6 +20,12 @@ import { activationPack, activeWindowDays, dormantVerdict, dueByUser, outOfTime,
  * student who has a pack and has never rated a card has nothing due — ever —
  * and so was skipped by the run above on every night of that account's life.
  * That is every account an advert buys. See `startersByUser`.
+ *
+ * It carries one thing that is not about email. This is the only daily job the
+ * app has, so the `fbclid` retention scrub runs from here too — first, before
+ * any of the above. db/fbclid-retention.sql schedules itself with `pg_cron`
+ * where that extension exists, and on this project it does not; lib/retention.ts
+ * has the whole argument.
  *
  * Safety rails:
  *   • Requires Bearer CRON_SECRET (Vercel Cron sends it) so it isn't public.
@@ -191,6 +198,17 @@ export async function GET(req: Request) {
   if (!admin) {
     return Response.json({ error: "SUPABASE_SERVICE_ROLE_KEY not configured" }, { status: 500 });
   }
+
+  // ── Retention ──
+  // First, and deliberately: this is the only daily job the app has, and the
+  // fbclid scrub is the one piece of work in it that is a promise about data
+  // rather than a nicety about email. Put it after the walk below and a run
+  // that dies partway through — a paged read that fails, a batch that runs out
+  // of the 300 seconds — silently stops clearing an advertising identifier,
+  // for as many days as nobody reads the logs. It costs one round trip and it
+  // cannot fail loudly enough to matter; see lib/retention.ts for why it is
+  // here at all rather than in `pg_cron`.
+  const scrubbed = await scrubFbclid(admin, "reminders-cron");
 
   const startedAt = Date.now();
   const today = localDateKey();
@@ -498,5 +516,5 @@ export async function GET(req: Request) {
     }
   }
 
-  return Response.json(dryRun ? { ...stats, wouldEmail } : stats);
+  return Response.json(dryRun ? { ...stats, scrubbed, wouldEmail } : { ...stats, scrubbed });
 }

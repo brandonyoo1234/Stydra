@@ -167,3 +167,22 @@ export function withoutComments(source: string): string {
 
   return out;
 }
+
+/**
+ * The same job for SQL, where the only comment form that matters is a `--` line.
+ *
+ * An arrow rather than a `function`, deliberately: the guard in
+ * strip-comments.test.ts finds a local stripper by looking for
+ * `function …Comments…(`, it reports the first one it finds in a file, and this
+ * module is exempt on the understanding that the name it reports stays
+ * `withoutCssComments`. A second `function` here would rename that answer and
+ * make the sweep's own proof-of-life assertion fail.
+ *
+ * Two files strip SQL — the `fbclid` scrub's shape and its call site — and both
+ * used to carry their own copy. Neither is wrong, but a copy is where a
+ * difference goes: `--` inside a string literal is not a comment, and the day
+ * one of them learns that and the other does not is the day two guards disagree
+ * about what the same file says. This does not know it either, and now there is
+ * one place to teach.
+ */
+export const withoutSqlComments = (sql: string): string => sql.replace(/^\s*--.*$/gm, "");
