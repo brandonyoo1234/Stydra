@@ -211,6 +211,14 @@ call was yours.
 
 ## 9. `db/profiles-plan-grant.sql` — the paywall is writable from the browser
 
+> **Run on 2026-09-07**, against the production branch, and verified by the two
+> checks below: twelve UPDATE columns and thirteen INSERT, with `plan`,
+> `plan_updated_at`, `plan_subscription_id` and `customer_portal_url` in
+> neither, `user_id` on INSERT only, and `service_role` still able to write
+> `plan`. The rest of this section is kept as written — it is the reasoning,
+> and the file is idempotent, so re-running it is a no-op rather than a risk.
+> BOSS-LOOP.md records the check.
+
 This belongs with section 3, and it is appended here because section 3 was
 already written when it was found. The intro above says "one database
 statement"; this is a second one, and it is the only item in this file that is

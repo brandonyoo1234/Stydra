@@ -920,3 +920,45 @@ Everything in Round 6's table, with three clauses restated or added:
    its seeded corpus when an unrelated dictionary key is added or removed, and
    went red and then green again on its own this round. A guard that reports on
    changes it does not cover is a guard nobody will believe the third time.
+
+## After the report: the owner made both presses (2026-09-07)
+
+Recorded here rather than in the Round 7 report above, because the report is
+what the round delivered and this is what happened to it afterwards.
+
+**Deployed.** The five commits rebased onto `e274dd7` — a `RESUME.md` commit
+they never touched, so the rebase was mechanical — and went to `main` as
+`2ec94e1`. All four gates were re-run on the rebased tree *before* the push,
+not before the rebase: `tsc` 0, `eslint` silent, 4810 pass / 0 fail, build
+76/76.
+
+Production is checked rather than assumed. `POST /api/try/photo` on the live
+site answers `400 {"code":"no_image"}` — that route and that code arrived in
+`e9e13dc` and exist nowhere in the build it replaced — and `/try` renders
+"Notes on paper? Use a photo instead" above the fold.
+
+**Granted.** `db/profiles-plan-grant.sql` ran in the SQL editor against the
+production branch: *Success. No rows returned.* The check afterwards was made
+against the catalogue, not against the fact that the statement did not error:
+
+| asked | answer |
+| --- | --- |
+| columns `authenticated` may UPDATE / INSERT on `profiles` | 12 / 13 |
+| how many of the twelve the file grants are missing | 0 |
+| `plan`, `plan_subscription_id`, `customer_portal_url` writable by `authenticated` | no, on either verb |
+| `user_id` — UPDATE / INSERT | no / yes, which is the asymmetry the file argues for |
+| `username` UPDATE | yes, so `/settings` still saves |
+| `service_role` may write `plan` | yes, so the Lemon Squeezy webhook is untouched |
+
+`PATCH /rest/v1/profiles {"plan":"max"}` against your own row is a `42501` now.
+That is the second-round severity the report called a cap at 3, and it is
+closed. Nothing in this repo can see a grant, so the only thing that will ever
+prove it is a check like the one above, run against the database.
+
+**What this does to the grade: nothing, backwards.** Round 7's 2/10 stands. It
+grades the work the round delivered, and both caps were true of the world when
+it was written; a number that moves because somebody else acted later is not a
+grade of anything. What changes is Round 8's starting position — it begins with
+production carrying the branch and the grant run, so neither cap is inherited.
+The clauses themselves are not spent: *undeployed, full stop* still caps Round 8
+at 2 if Round 8 ends undeployed.
