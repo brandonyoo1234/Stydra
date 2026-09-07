@@ -94,10 +94,31 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         const supabase = await loadSupabase();
         const { data: userData } = await supabase.auth.getUser();
         if (!userData.user) return;
-        const { row: profile } = await readProfile<{ language?: string }>(
+        const { row: profile } = await readProfile<{ language?: string | null }>(
           supabase, userData.user.id, "language");
         const remote = profile?.language;
-        if (isLocale(remote) && remote !== chosen) {
+        // Nothing stored, so there is nothing to be overridden by — tell the
+        // row what this browser is reading instead, and stop.
+        //
+        // The column used to be `not null default 'en'`, which meant an account
+        // that had never said anything claimed English in a voice
+        // indistinguishable from a student who picked it, and this branch could
+        // not exist. It outranked `chosen` two lines down, so a signed-in
+        // Sinhala reader who had never opened a picker that was already showing
+        // them Sinhala watched the page flip to English a second after every
+        // load. db/language-unset.sql is what makes NULL sayable; this is what
+        // then fills it in, and the retention email in
+        // app/api/cron/reminders/route.ts is what reads it afterwards.
+        //
+        // `chosen`, not `got`: the same rule `setLocale` writes down below —
+        // what the reader asked for is their preference whether or not its
+        // dictionary chunk arrived, and storing the English we fell back to
+        // would make the fallback permanent and cross-device.
+        if (!isLocale(remote)) {
+          if (!cancelled) await saveProfile(supabase, userData.user.id, { language: chosen });
+          return;
+        }
+        if (remote !== chosen) {
           const gotRemote = await adoptLocale(remote);
           if (cancelled) return;
           setLocaleState(gotRemote);

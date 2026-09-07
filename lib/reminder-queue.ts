@@ -89,7 +89,14 @@ export type ReminderProfile = {
   username?: string;
   reminders_enabled?: boolean;
   last_reminder_sent?: string;
-  language?: string;
+  /**
+   * Null is a value this column really holds, not a stand-in for absent.
+   * db/language-unset.sql took the `not null default 'en'` off it precisely so
+   * that "nobody has told us" could stop reading as "they chose English", and
+   * a type that says `string | undefined` describes the shape this was wrong
+   * about.
+   */
+  language?: string | null;
 };
 
 /**

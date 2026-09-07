@@ -24,8 +24,9 @@ build` compiling all 56 static pages.
 | **3** | [Run `db/profile-attribution.sql`](#profile-attribution) — one paste | This is the only thing in the system that can answer "which campaign produced revenue". The purchase arrives from the Lemon Squeezy webhook with no browser attached, so there is nothing in it to join back to the advert click; the account is the join, and these columns are where the campaign is written at sign-up. Without them the app saves the account, logs a line naming this file, and loses the attribution for good — it is a first touch, and it does not come round again. Run it before the first advert. |
 | **4** | [Run `db/profiles-plan-grant.sql`](#profiles-plan-grant) — one paste | Until this runs, the paywall is writable from the browser. Supabase gives the `authenticated` role UPDATE on every column of every table by default, and the publishable key carrying that role ships inside the JavaScript of every page — so `PATCH /rest/v1/profiles?user_id=eq.<their own id> {"plan":"max"}` is a request any signed-in student is entitled to make against their own row, and it is a Max subscription. Row-level security does not disagree, because the row really is theirs. Nothing downstream notices either: the value is one the app expects and the Lemon Squeezy webhook is the only other writer, so there is no reconciliation to catch it. This is the one step here that is worse after the advert than before it — every click that becomes an account is another browser holding the key. |
 | **5** | [Run `db/fbclid-retention.sql`](#fbclid-retention) — one paste | This is the only column in the database that is a cross-site advertising identifier, and today nothing ever clears it. Meta's longest attribution window is 7-day click, so an `fbclid` older than that can attribute nothing and is kept for no reason but that nobody wrote the line that drops it. The file clears it after thirty days and schedules itself to keep doing so. It deletes nothing: every row stays, every first-party column stays, and the campaign report — which groups by `signup_utm_campaign` and never reads the click id — returns exactly what it returned before. Run it after the advert rather than before, because before it there is nothing older than thirty days to clear and the scheduled job is what actually does the work. |
+| **6** | [Run `db/language-unset.sql`](#language-unset) — one paste | `profiles.language` was created `not null default 'en'`, so an account that has never said anything about language claims English in a voice nothing can tell apart from a student who picked it. Two things act on that claim. The retention emails go out in it — an account made entirely in Sinhala gets English — and, worse, the provider treats the profile as the cross-device preference, so a signed-in Sinhala reader who never opened a picker that was already showing them Sinhala watches the page flip to English a second after every load. This makes the column nullable and clears the rows that can only be the default. It matters most for exactly the audience the first campaign is aimed at, and it is invisible to everyone testing in English. |
 
-All five steps are new since this branch started; everything above them in
+All six steps are new since this branch started; everything above them in
 this file that used to be here has been run: `db/invite-owner.sql` and
 `db/friends-owner.sql` both went into production on 2026-08-24 and are recorded
 below as done.
@@ -1017,6 +1018,64 @@ schedule, and that sentence is worth adding **after** you have run this and seen
 the job in `cron.job`, not before. A privacy notice that promises a scrub which
 has not been installed is wrong in the one direction a privacy notice must never
 be wrong in.
+
+---
+
+<a id="language-unset"></a>
+
+## 6. Run `db/language-unset.sql`
+
+**What it is for.** To make "nobody has told us" a thing this database can say.
+[db/language.sql](db/language.sql) created `profiles.language` as `not null
+default 'en'`, and for its first two months the only writer was the language
+picker. A visitor who arrives from an advert on `/try?lang=si`, reads every
+screen in Sinhala and signs up has no reason to open a picker that is already
+showing them Sinhala — so the column said `en`, put there by nothing, on an
+account made entirely in another language.
+
+**What acted on it.** Two things, and the second is the one that surprised me.
+The reminder cron sends every retention email in `profiles.language`, so that
+account got English. And the language provider treats the profile as the
+cross-device preference and adopts it whenever it differs from the local one —
+so the same reader, signed in, watched the page flip out of Sinhala a second
+after every load, because a column default was outranking the language they had
+actually asked for. Neither is visible to anyone testing in English, and the
+audience the first campaign is aimed at is the audience it happens to.
+
+**What to do.** Open the Supabase SQL editor, paste the whole contents of
+[db/language-unset.sql](db/language-unset.sql), and press Run. It drops the
+default and the `not null`, and then clears the `en` rows on accounts created
+before 2026-09-07 — the deploy that made [app/onboarding/page.tsx](app/onboarding/page.tsx)
+write the column, and so the date before which an `en` cannot be evidence of
+anything. Safe to run twice. Reversible in three lines, which are at the bottom
+of the file along with what reversing it does not restore.
+
+**What it costs, stated plainly.** The rows it clears include the deliberate
+English picks made before that date. `en` is the fallback for a NULL at every
+reader of this column, so that changes nothing at all for a reader whose browser
+is English; it costs one flip to the browser's language for the rarer person who
+chose English from a non-English browser, and the provider writes the column
+again on their next page view. The alternative was to leave a value that is
+provably a default being read as a choice, which is the defect.
+
+**What to check afterwards.**
+
+```
+select language, count(*) from profiles group by 1 order by 2 desc;
+
+select count(*) from profiles
+ where language = 'en' and created_at < date '2026-09-07';
+```
+
+The second should be `0`. The first is worth reading rather than glancing at: a
+row of NULLs is the honest state of accounts nobody has asked, and it should
+shrink on its own as those readers come back, because the provider now fills the
+column in the moment it finds it empty.
+
+**Run this one before the first advert.** Unlike step 5 it has work to do the
+day it runs, and every day it waits is another Sinhala reader being told, by
+their own inbox and by the page under their hands, that this product is in
+English.
 
 ---
 

@@ -446,9 +446,26 @@ export async function GET(req: Request) {
     }
 
     const streak = streakFromDays(studyDays.get(u.id) ?? []);
-    // The messages that leave the product, in the language the student chose
-    // inside it. profiles.language is free-form text, so anything we don't have
-    // a dictionary for falls back to English rather than throwing.
+    // The messages that leave the product, in the language the account reads
+    // in. Three things can be in that column and only one of them is a
+    // language: a locale code, some text we have no dictionary for, and NULL.
+    // All three land on English here, and the difference between them is what
+    // English *means* in each case.
+    //
+    // NULL is the one worth writing down. It means nobody has told us, and it
+    // is a value this column can hold only since db/language-unset.sql: it was
+    // `not null default 'en'`, so an account made entirely in Sinhala by a
+    // visitor who never opened a picker that was already showing them Sinhala
+    // claimed English here, in a voice this line could not tell apart from a
+    // student choosing it. Every retention email that account got was in the
+    // wrong language, and nothing anywhere said so.
+    //
+    // It still falls back to English, because a cron has no browser to ask and
+    // there is no better answer available at 16:00 with nobody in the room.
+    // What changed is that the fallback is now reached by an absence rather
+    // than by a claim — and app/onboarding/page.tsx and app/language-provider.tsx
+    // are what turn the absence into an answer the next time the reader is
+    // actually there.
     const locale = isLocale(prof?.language) ? prof.language : DEFAULT_LOCALE;
     // The nudge's subject is written, not generated. The model is told a card
     // count and there is no honest one to tell it here — the number of cards a
