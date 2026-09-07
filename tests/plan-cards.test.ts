@@ -21,7 +21,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { PLAN_CARDS, PLAN_PACK_QUOTA, cardTarget } from "../lib/plan";
+import { PLAN_CARDS, PLAN_CHAT_QUOTA, PLAN_PACK_QUOTA, cardTarget } from "../lib/plan";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -144,10 +144,17 @@ test("the cached system prompt does not vary by plan", () => {
  * the thing that happens "if you outgrow it". It now states what Pro is: the
  * card counts on both plans, the pack ceiling, and the tutor.
  *
- * That is three more numbers in ten languages, which is exactly the shape of
+ * That is four more numbers in ten languages, which is exactly the shape of
  * the defect the top of this file exists for. So: every locale's copy of the
- * sentence has to carry all four holes, and none of them may type one of the
- * table's numbers instead. `tests/i18n.test.ts` checks the ten agree with en
+ * sentence has to carry all five holes, and none of them may type one of the
+ * table's numbers instead.
+ *
+ * `{replies}` is the newest and the one that was a lie rather than a literal:
+ * the sentence sold the AI tutor as part of what Pro buys, months after
+ * 5f32415 metered it and gave the free plan PLAN_CHAT_QUOTA.free of them. A
+ * hole cannot stop a sentence being wrong about which side of the paywall a
+ * feature is on — only about the number — so this file now at least holds the
+ * count to the table it comes from. `tests/i18n.test.ts` checks the ten agree with en
  * on which holes exist, and `tests/i18n-vars.test.ts` checks /try hands over
  * a value for each; neither can tell that the hole is the *right* one, or
  * that a translator did not helpfully expand `{proCards}` to "25".
@@ -158,13 +165,14 @@ test("/try's plan sentence takes its numbers from the tables, in every language"
   let checked = 0;
   for (const [locale, source] of dicts) {
     const note = entry(source, "planNote");
-    for (const hole of ["{packs}", "{freeCards}", "{proCards}", "{price}"]) {
+    for (const hole of ["{packs}", "{freeCards}", "{replies}", "{proCards}", "{price}"]) {
       assert.ok(note.includes(hole), `${locale} planNote no longer has ${hole}: ${note}`);
     }
     const tables: readonly [string, number][] = [
       ["PLAN_CARDS.free", PLAN_CARDS.free],
       ["PLAN_CARDS.pro", PLAN_CARDS.pro],
       ["PLAN_PACK_QUOTA.free", PLAN_PACK_QUOTA.free],
+      ["PLAN_CHAT_QUOTA.free", PLAN_CHAT_QUOTA.free],
     ];
     for (const [name, n] of tables) {
       assert.equal(

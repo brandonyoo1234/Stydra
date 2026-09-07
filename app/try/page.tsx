@@ -42,7 +42,7 @@ import { useConsentReplay, useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
 import { readConsent } from "@/lib/funnel";
 import { S } from "@/lib/theme-tokens";
-import { PLAN_CARDS, PLAN_PACK_QUOTA } from "@/lib/plan";
+import { PLAN_CARDS, PLAN_CHAT_QUOTA, PLAN_PACK_QUOTA } from "@/lib/plan";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
@@ -2225,8 +2225,20 @@ export default function TryPage() {
                     which this traffic will not open. So the reason is here:
                     the card counts (PLAN_CARDS), the pack ceiling
                     (PLAN_PACK_QUOTA.pro is Infinity, so "unlimited" is the
-                    literal truth) and the tutor, which FEATURE_PLAN.tutor in
-                    lib/rate-limit.ts still gates to Pro.
+                    literal truth) and the tutor.
+
+                    The tutor is on the free side of that sentence, and it was
+                    on the wrong one until now. This listed it among the things
+                    {price} buys — with a note here saying FEATURE_PLAN.tutor
+                    gated it to Pro, which stopped being true at 5f32415, the
+                    commit that took "tutor" out of `GatedFeature` and metered
+                    it instead. The free plan has had PLAN_CHAT_QUOTA.free
+                    tutor replies a month ever since, so this page has been
+                    telling a cold visitor — in ten languages, under the button
+                    they are deciding whether to press — that the single best
+                    reason to make a free account is behind the price. What Pro
+                    actually adds is the ceiling coming off, which is what the
+                    sentence now says, with the count in as a fifth hole.
 
                     No voice in this sentence, deliberately. proF5 sells the
                     tutor's live voice "in Safari or Chrome", and Instagram's
@@ -2239,6 +2251,7 @@ export default function TryPage() {
                     {t("growth.try.planNote", {
                       packs: PLAN_PACK_QUOTA.free,
                       freeCards: PLAN_CARDS.free,
+                      replies: PLAN_CHAT_QUOTA.free,
                       proCards: PLAN_CARDS.pro,
                       price: t("landing.pricing.pricePro"),
                     })}

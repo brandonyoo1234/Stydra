@@ -91,7 +91,7 @@ const en = {
       one: "You’ve built {count} pack — you’re in a groove",
       other: "You’ve built {count} packs — you’re in a groove",
     },
-    body: "Pro unlocks the AI tutor on every page, deep-dive articles, the live voice tutor, 25 flashcards per pack, and unlimited packs — everything to study faster.",
+    body: "Pro takes the monthly cap off the AI tutor and adds deep-dive articles, 25 flashcards per pack, and unlimited packs — everything to study faster.",
     cta: "Upgrade to Pro — $7.99/mo",
     later: "Maybe later",
     lastFreePack: "This is your last free pack this month.",
@@ -320,7 +320,7 @@ const en = {
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
       freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition & recall practice — type it from memory, graded on meaning", freeF5: "Share packs, friends & the leaderboard", freeF6: "5 photo problem solves a month",
       proName: "Pro", proDesc: "A tutor that knows your own packs — ask it anything by text, in any browser; out loud in Safari or Chrome.", proCta: "Get Pro",
-      proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "AI tutor on every page — answers from your own packs; text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you've studied",
+      proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "Unlimited AI tutor replies — answers from your own packs; text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you've studied",
       maxName: "Max", maxDesc: "Every feature, with our highest limits — including 7 audio recaps a month.", maxCta: "Get Max",
       maxF1: "Everything in Pro", maxF2: "Unlimited flashcards per pack", maxF3: "Audio recaps (exclusive) — read aloud by your device’s built-in voice", maxF4: "Highest usage limits on every AI feature", maxF5: "Unlimited photo problem solves", maxF6: "First access to new features", maxF7: "Priority support",
     },
@@ -571,7 +571,7 @@ const en = {
     yourToolkit: "Your toolkit",
     switchToMaxProrated: "Switch to Max — prorated",
     planBannerTitle: "You're on the Free plan",
-    planBannerSub: "Unlock the AI tutor, deep dives and unlimited study packs.",
+    planBannerSub: "Unlimited AI tutor replies, deep dives and unlimited study packs.",
     onProPrefix: "On Pro · want unlimited?",
     onProLink: "Switch to Max from your customer portal",
     onProSuffix: "— the unused part of your month is credited automatically.",
@@ -1150,7 +1150,7 @@ const en = {
     title: "Unlock the full study system",
     subtitle: "Cancel any time from your account — everything you've built stays.",
     currentPlan: "Your current plan",
-    anchor: "Pro is unlimited study packs, {cards} flashcards each, plus the AI tutor on every page — text anywhere, live voice in Safari or Chrome. {price} a month, less than one hour with a tutor.",
+    anchor: "Pro is unlimited study packs, {cards} flashcards each, plus an AI tutor with no monthly cap — text anywhere, live voice in Safari or Chrome. {price} a month, less than one hour with a tutor.",
     trustShort: "7-day refund on your first payment. Cancel any time from your account.",
     paymentTrust: "Payments are handled securely by Lemon Squeezy — we never see your card number. Taxes are calculated at checkout. {terms} · {privacy}",
     // Two sentences about one discount, because two surfaces know different
@@ -1517,7 +1517,7 @@ const en = {
     // here is a lie in ten languages the day a table changes.
     offer: {
       title: "What you get on Pro",
-      body: "Free is {packs} study packs a month. Pro makes them unlimited, with more flashcards in every pack, the AI tutor on every page and deep-dive articles — {price} a month.",
+      body: "Free is {packs} study packs a month. Pro makes them unlimited, with more flashcards in every pack, an uncapped AI tutor and deep-dive articles — {price} a month.",
       cta: "Get Pro — {price} a month",
       compare: "Compare all three plans",
     },
@@ -1689,7 +1689,7 @@ const en = {
         one: "Save my {count} card — free.",
         other: "Save my {count} cards — free.",
       },
-      saveBody: "Create a free account and this pack lands in your library, with spaced repetition and quizzes on top of it.",
+      saveBody: "Create a free account and this pack lands in your library — spaced repetition, quizzes, and an AI tutor that answers questions about it.",
       saveCta: "Save my pack & keep studying",
       // Under the single save button, in place of a second one: what the
       // press costs a stranger who is deciding whether to leave the page.
@@ -1710,7 +1710,7 @@ const en = {
       // stale one. And nothing here is a nudge: no deadline, no discount, no
       // scarcity, no second price. It states the free plan's real ceiling and
       // what the next one costs, which is the whole of it.
-      planNote: "Free is {packs} study packs a month, {freeCards} flashcards each, and it stays free. Pro is {price} a month: {proCards} flashcards a pack, unlimited packs, and an AI tutor that answers from your own packs — no card until you choose it.",
+      planNote: "Free is {packs} study packs a month, {freeCards} flashcards each, and {replies} AI tutor replies about them. It stays free. Pro is {price} a month: {proCards} flashcards a pack, unlimited packs and an unlimited tutor — no card until you choose it.",
       sampleHeading: "Now do it with yours",
       // The sample discloses both halves now, not just the input.
       //
@@ -1743,7 +1743,7 @@ const en = {
       signedInNoticeCta: "Open the app",
       signedInHeading: "Keep this pack.",
       signedInBody:
-        "It goes straight into your library, with spaced repetition and quizzes on top of it.",
+        "It goes straight into your library — spaced repetition, quizzes, and an AI tutor that answers questions about it.",
       signedInCta: "Save to my library",
       signedInSaving: "Saving…",
       signedInFailed: "We couldn't save that pack. Please try again.",
