@@ -10,8 +10,9 @@
  * `raise notice` and stop, which is a retention policy that ran once.
  *
  * So the repeat comes from the daily cron the app already has. That moves the
- * promise into TypeScript, and this file is what holds it there. Three things
- * can quietly break it and none of them are visible in a type check:
+ * promise into TypeScript, and this file is what holds it there. Four things
+ * can quietly break it — three the scrub, one the evidence that it ran — and
+ * none of them are visible in a type check:
  *
  *  1. **The call stops happening**, or moves behind work that can die first.
  *     app/api/cron/reminders/route.ts walks every user, sends email, and has a
@@ -20,7 +21,11 @@
  *     same way it records a quiet one.
  *  2. **The schedule stops existing.** The route is only daily because
  *     vercel.json says so. Nothing else in the repository would notice.
- *  3. **The revokes reach `service_role`.** The migration revokes EXECUTE from
+ *  3. **The run stops being legible.** A retention policy that repeats is only
+ *     worth the privacy notice it licenses if somebody can tell that it is
+ *     still repeating, and the counts used to live only in an HTTP response
+ *     body that Vercel Cron discards.
+ *  4. **The revokes reach `service_role`.** The migration revokes EXECUTE from
  *     `public`, `anon` and `authenticated` — deliberately, because a function
  *     in `public` is a PostgREST endpoint any browser holding the publishable
  *     key may call. Add `service_role` to that list, for symmetry or out of
@@ -55,15 +60,25 @@ function stub(reply: { data?: unknown; error?: { message: string } | null }) {
   return { client, calls };
 }
 
-/** Runs `body` with console.error captured, and gives back what it said. */
-async function quietly(body: () => Promise<void>): Promise<string> {
-  const real = console.error;
+/**
+ * Runs `body` with one console stream captured, and gives back what it said.
+ *
+ * Both streams, because both are load-bearing here and for opposite reasons: a
+ * failure has to say what the database said, and a success has to say anything
+ * at all. Captured one at a time rather than merged, so a test asking about the
+ * success line cannot be satisfied by an error the run also printed.
+ */
+async function quietly(
+  stream: "error" | "log",
+  body: () => Promise<void>,
+): Promise<string> {
+  const real = console[stream];
   let said = "";
-  console.error = (...args: unknown[]) => { said += args.map(String).join(" ") + "\n"; };
+  console[stream] = (...args: unknown[]) => { said += args.map(String).join(" ") + "\n"; };
   try {
     await body();
   } finally {
-    console.error = real;
+    console[stream] = real;
   }
   return said;
 }
@@ -74,7 +89,8 @@ test("the scrub is called by name, with no window of its own", async () => {
   // arguing for the number. A literal here would be a second place to change
   // it, and the one somebody would forget — the SQL is what gets re-pasted.
   const { client, calls } = stub({ data: [{ funnel_events_cleared: 4, profiles_cleared: 1 }] });
-  const counts = await scrubFbclid(client, "test");
+  let counts: unknown;
+  await quietly("log", async () => { counts = await scrubFbclid(client, "test"); });
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].fn, "scrub_fbclid");
@@ -96,7 +112,7 @@ test("a scrub that fails is a log line, not a thrown reminder run", async () => 
   // and that must cost the day's scrub and nothing else.
   const { client } = stub({ error: { message: "function public.scrub_fbclid() does not exist" } });
   let result: unknown = "unset";
-  const said = await quietly(async () => { result = await scrubFbclid(client, "reminders-cron"); });
+  const said = await quietly("error", async () => { result = await scrubFbclid(client, "reminders-cron"); });
 
   assert.equal(result, null, "a failed scrub answered with counts");
   assert.match(said, /reminders-cron/, "the log line does not name its caller");
@@ -108,8 +124,31 @@ test("an answer with no row in it is zero, not a crash", async () => {
   // is the shape that would throw on `data[0].funnel_events_cleared`.
   for (const data of [[], null, undefined]) {
     const { client } = stub({ data });
-    assert.deepEqual(await scrubFbclid(client, "test"), { funnelEvents: 0, profiles: 0 });
+    let counts: unknown;
+    await quietly("log", async () => { counts = await scrubFbclid(client, "test"); });
+    assert.deepEqual(counts, { funnelEvents: 0, profiles: 0 });
   }
+});
+
+test("a scrub that worked says so, where the nightly run can be read", async () => {
+  // The route puts these counts in its JSON, and that is the right place for a
+  // person who curls the endpoint. Nobody does. The only caller is Vercel Cron,
+  // which keeps the status code and drops the body — so before this line, the
+  // one promise in that job that is about personal data ran every night and
+  // left nothing behind. A scrub answering 42501 because `service_role` was
+  // added to the revokes reads, from outside, exactly like a scrub with nothing
+  // to clear: both are a 200 and a silence.
+  //
+  // Zero is deliberately not special-cased. Nothing in the database is thirty
+  // days old yet, so zero is the expected reading for weeks — and a line that
+  // only appears when it cleared something is a line that is missing on every
+  // night the question is actually being asked.
+  const { client } = stub({ data: [{ funnel_events_cleared: 0, profiles_cleared: 0 }] });
+  const said = await quietly("log", async () => { await scrubFbclid(client, "reminders-cron"); });
+
+  assert.match(said, /reminders-cron/, "the log line does not name its caller");
+  assert.match(said, /fbclid/i, "the log line does not say what ran");
+  assert.match(said, /\b0\b/, "the log line drops the counts it exists to report");
 });
 
 test("the daily job scrubs before it does anything that can time out", () => {

@@ -31,14 +31,14 @@ export type ScrubCounts = { funnelEvents: number; profiles: number };
  * call do the same idempotent update, and whichever runs first leaves the other
  * with nothing to clear.
  *
- * FAILURE IS LOGGED, NEVER THROWN
+ * BOTH OUTCOMES ARE LOGGED, AND NEITHER IS THROWN
  *
  * The caller is the retention-email cron, and the two jobs must not be able to
  * take each other down. A scrub that fails because the function has not been
  * created yet — a fresh database, the migration unpasted — is a `null` here and
  * a line in the log, not a 500 that stops every reminder for the day.
  *
- * @param context short tag for the log line, so a failure names the caller.
+ * @param context short tag for the log lines, so each names its caller.
  */
 export async function scrubFbclid(
   admin: SupabaseClient,
@@ -56,8 +56,28 @@ export async function scrubFbclid(
   const row = (Array.isArray(data) ? data[0] : data) as
     | { funnel_events_cleared?: number; profiles_cleared?: number }
     | undefined;
-  return {
+  const counts = {
     funnelEvents: Number(row?.funnel_events_cleared ?? 0),
     profiles: Number(row?.profiles_cleared ?? 0),
   };
+  // A success says so out loud, and this is the only line that will.
+  //
+  // The route reports these counts in its JSON, which is the right place for a
+  // person who curls it — but the only caller that ever will is Vercel Cron,
+  // and Cron throws the body away. So the nightly run of a promise about
+  // personal data left no trace anybody could read: a scrub that had been
+  // silently answering 42501 since the day the revokes were tidied is
+  // indistinguishable, from outside, from a scrub with nothing to clear.
+  // Failure has had a log line since this function was written; the success is
+  // the half that is actually evidence, because it is the one that says the
+  // policy is still running.
+  //
+  // Zeroes are logged too, and are the expected reading for now — nothing in
+  // this database is thirty days old yet. The number is not the point. That the
+  // line appears at all is: it is the difference between a retention policy and
+  // a sentence in a privacy notice about one.
+  console.log(
+    `[${context}] fbclid scrub cleared ${counts.funnelEvents} funnel_events and ${counts.profiles} profiles`,
+  );
+  return counts;
 }

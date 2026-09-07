@@ -1094,10 +1094,22 @@ says of the pre-sign-in measurement rows, in as many words, *"We do not delete
 those on a fixed schedule today"* — which stays true, because this deletes no
 rows. What it does not yet say is that the advertising click id is cleared on a
 schedule, and that sentence is worth adding once a production run of
-`/api/cron/reminders` has been seen returning a `scrubbed` count, not before. A
-privacy notice that promises a scrub nobody has watched run is wrong in the one
-direction a privacy notice must never be wrong in. The response reports the two
-counts on every run, so the evidence arrives on its own.
+`/api/cron/reminders` has been seen doing it, not before. A privacy notice that
+promises a scrub nobody has watched run is wrong in the one direction a privacy
+notice must never be wrong in.
+
+Where to look, and this needed fixing before it was true: the route reports the
+two counts in its JSON, which is the right place for a person who curls the
+endpoint by hand — and nobody ever will. The only caller is Vercel Cron, and
+Cron keeps the status code and throws the body away. So the run said what it
+had cleared to nobody, and a scrub answering 42501 because someone tidied
+`service_role` into the revokes looked, from outside, exactly like a scrub with
+nothing to clear: a 200 and a silence, both of them. [lib/retention.ts](lib/retention.ts)
+now logs the counts on success as well as the message on failure, so the
+evidence is a line in the deployment's logs at 16:00 UTC — `fbclid scrub
+cleared 0 funnel_events and 0 profiles` is the expected reading for weeks yet,
+and it is the appearance of the line rather than the number in it that licenses
+the privacy sentence.
 
 ---
 
