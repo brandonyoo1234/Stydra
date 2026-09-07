@@ -182,6 +182,35 @@ behaves in code, so it stays true either way — but the memo is still waiting.
   and agreeing to it is a signature — the one kind of click in this file that
   should be made by the person who is bound by it. Everything on either side of
   it is done.
+- **The other press only you can make, and it is not a gate: signing in to
+  Meta's ads MCP server.** Meta ships one, remote-hosted, at
+  `https://mcp.facebook.com/ads`. It is registered on this machine at user
+  scope as `meta-ads`, so it is in `~/.claude.json` and will be offered in
+  every project; the entry is two lines and adds no capability by itself.
+  What turns it on is an OAuth sign-in, and that is a credential, so it is
+  yours: from an interactive `claude` terminal, `/mcp` → `meta-ads` →
+  **Authenticate**.
+
+  Read the permission surface before you do, because it is currently wide
+  open. Business Settings → **Integrations** → **Ads MCP server** — reachable
+  at `business.facebook.com/latest/settings/ads_mcp_server?business_id=1252428293647578`,
+  though only *after* the nav item has been clicked once, because it is a
+  scripted element with no href and the bare URL loads an empty shell — lists
+  ad account **Stydra / 943554044723985** with all **7 of 7** actions allowed:
+  edit or set any budget, create campaigns, create ad sets, create ads, edit
+  targeting, edit creative, edit status. That is the full set. Whatever holds
+  that token can publish a campaign and move a budget in the account you are
+  about to fund, without a second confirmation from Meta. If that is more than
+  you want an agent to be able to do, untick the destructive ones on that
+  screen first — it is the same screen either way, and narrowing it later does
+  not retract a campaign that already published.
+
+  Nothing in this file depends on it. It is a faster way to read and change
+  the account than clicking Ads Manager, not a precondition for running ads.
+  (An earlier session in this repo told you no such server existed. That was
+  wrong: it came from searching Claude's own connector directory, which
+  indexes what has been submitted to it and not what vendors ship. Meta's own
+  console settled it.)
 - CompleteRegistration match quality is 6.2/10 with fbc (click id) and phone
   missing — the fbc side is what this branch's tracking fixes address, verify
   in Events Manager after deploy.

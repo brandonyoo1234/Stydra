@@ -28,6 +28,17 @@ last three on 2026-09-07 — and each is recorded further down under its own
 `ANON_COOKIE_SECRET`, the one item here that was never a paste, went in on
 2026-08-25 and was confirmed live the next day.
 
+**What that heading covers, and what it doesn't.** This file is the database
+and the environment: SQL to paste, secrets to set. Those are done, and that is
+the whole claim. It is not a claim that nothing anywhere is waiting on you —
+[PRE-FLIGHT.md](PRE-FLIGHT.md) is the file for that, and at the time of writing
+it has two live items, both in its Meta section: ticking Meta's Commercial
+Terms to attach the Stydra Page, without which no ad can publish, and the OAuth
+sign-in for the ads MCP server, which blocks nothing. Neither is written out
+here on purpose. A list kept in two files is a list that ends up disagreeing
+with itself, and the half that is wrong is always the copy nobody remembered to
+update.
+
 The last one to go was the `fbclid` scrub's *schedule*, and it went by being
 made somebody else's job rather than by being done. It wanted `pg_cron`
 switched on in the dashboard, which is a privilege the SQL editor's session is
