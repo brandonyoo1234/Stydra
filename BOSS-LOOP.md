@@ -1194,6 +1194,33 @@ is decided by an advert, and an advert needs a Facebook Page.
    comment argues the empty set is the safe direction. It is not, when the
    failure is caused by the input: it turns one stale reference into two, one
    of which is a lie about a different file.
+
+   **Done, in `7247b91`, and the mechanism is nastier than the item guessed.**
+   `git check-ignore --stdin` stops at the first path it refuses, so the paths
+   after it are never read *and* the ones before it may still be in a buffer it
+   never flushed — a scratch document sorting first made the whole batch return
+   nothing, and a scratch document sorting last let the earlier answers
+   through. So the blast radius depended on where in the alphabet the bad path
+   landed, which is the kind of intermittency that gets a red gate blamed on
+   the gate.
+
+   `askGit` now separates four outcomes where there were two: exit 0 and exit 1
+   are both answers, any other exit is git *declining*, and a command that never
+   started throws rather than reporting that nothing is ignored — there is no
+   path-shaped answer to a question that was never asked. A refused batch is
+   halved and re-put until the refusing path is isolated and named as itself, in
+   the document that names it, with every other path keeping the answer git gave
+   it. Halving rather than one-at-a-time because it took a failing run from
+   fifteen seconds to one, and a gate that is slow to say which line to fix is
+   one more reason to stop running it.
+
+   What was *not* written is a regex for "what git will refuse". The function's
+   own standing argument — that half-implementing git's rules is wrong in
+   whichever direction nobody tested — applies to the refusal rule as much as
+   to the ignore rule, so it is asked and not guessed. The old comment about the
+   empty set being the safe direction is corrected in place rather than deleted:
+   it is right about git being *absent* and was being spent on git being handed
+   something it could not read.
 5. **The first advert's landing sequence, read as a stranger meets it** — from
    the ad click through `/try` to `/auth` to the first pack, on a phone, with
    the Instagram in-app browser's cookie jar.
