@@ -63,9 +63,19 @@ the domain to anything that can fetch the page.
 **Both custom audiences were rebuilt 2026-08-27** on dataset
 `2160446321210235` — see section 3. Both read *Populating / Available for use*.
 
-Still outstanding, and owner-only: **a payment method on ad account
-`943554044723985`** (Ads Manager → Billing → Payment settings). Nothing can
-spend until it is there.
+**The ad account can spend, and one thing still stops it publishing.** As of
+2026-09-07, ad account `943554044723985` has a payment method and a verified
+phone number — both were the owner's to do and both are done. What Account
+Overview still blocks on is a **Facebook Page**: Business Settings → Accounts →
+Pages reads *No Pages added*, and a campaign cannot publish without one. The
+route is that screen's **Add** button → *Create a new Facebook Page*, which asks
+for a name, a category and an optional bio; `https://www.facebook.com/pages/creation/`
+is the same form directly. Nothing in this repository gates a campaign — this is
+the only remaining gate, and it is outside the code.
+
+Attach the new Page to the portfolio when it exists (it lands there
+automatically when created from Business Settings) and re-check Account
+Overview before building the campaign in section 2.
 
 **Lemon Squeezy.** DONE 2026-08-25: the product's confirmation modal now
 carries the button "Open Stydra" pointing at https://stydra.xyz, and the launch
@@ -129,6 +139,17 @@ and watch Events Manager → Test Events:
 - **Event Match Quality above 5.0** on Lead and CompleteRegistration. Below
   that, check that the `_fbp` / `_fbc` cookies are reaching the beacon and that
   the signed-in events carry the hashed email.
+
+  **Expect this line to be half-unanswerable, and do not stop for it.** Match
+  quality is scored on the last 48 hours of real traffic, so an event nobody has
+  fired recently has no number at all — not a bad one. On 2026-09-02 the
+  readout was 6.2 on CompleteRegistration and blank on Lead and
+  InitiateCheckout, which is what a dataset with no live campaign looks like.
+  The number to *act* on is a score that is present and below 5.0. A blank one
+  means run the QA above and look again, and one component of the score —
+  `fbc` — cannot appear at all until an advert has delivered a click, because
+  `fbc` is derived from `fbclid` and only an advert supplies one. So the first
+  campaign's own first day is when this check becomes answerable for real.
 
 Then one Lemon Squeezy test-mode purchase: exactly one Purchase event, the right
 value and currency. Then one more test purchase attempted end-to-end **inside
@@ -402,7 +423,7 @@ will ever have.
 
 ## 8. Before you fund the campaign
 
-Four corrections to hold in mind on the morning the payment method goes in.
+Four corrections to hold in mind on the morning the first campaign publishes.
 None is a step; each is a number that will read wrong unless it is applied.
 
 **Meta's Purchase value is the list price, not what was charged.** `Purchase`
