@@ -252,11 +252,13 @@ test("a copy the clipboard refused leaves the link where it can be taken by hand
 });
 
 test("each copy is offered by at least one button a phone can see", () => {
-  // The pack header's owner row is `hidden sm:*` throughout — deliberately, and
-  // noted again beside the delete-pack panel, which is in the page body for
-  // exactly this reason. So a copy offered only from that row is a copy a phone
-  // does not have, and the panel below is where the link and its button live.
-  // Per handler rather than per button, because the header keeps its duplicate.
+  // The pack header's owner row was `hidden sm:*` throughout — noted again
+  // beside the delete-pack panel, which is in the page body for exactly this
+  // reason. So a copy offered only from that row is a copy a phone does not
+  // have, and the panel below is where the link and its button live. The row's
+  // ways *in* are visible now (tests/panel-has-a-way-in.test.ts), but its copy
+  // of a copy button is still not, so this stays per handler rather than per
+  // button: the header keeps its duplicate.
   const code = withoutComments(src("app/pack/[id]/page.tsx"));
   for (const handler of ["copyLink", "copyInviteLink"]) {
     const buttons: string[] = [];

@@ -2251,12 +2251,44 @@ function PackScreen({ id }: { id: string }) {
                           // drawn hundreds of lines further down the page, so
                           // pressing it announced nothing whatsoever.
                           aria-expanded={showInvite}
-                          className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:flex items-center gap-1.5"
+                          // And visible at every width, which it was not.
+                          // `setShowInvite` has exactly one caller in this
+                          // file and it is this handler, so `hidden sm:flex`
+                          // was not hiding a duplicate of anything: it made
+                          // the panel below — the roster, the invite link, the
+                          // whole of the referral loop — unreachable under
+                          // 640px, on the one device class the advertising
+                          // buys. The crowding that class was answering
+                          // belonged to the older header, where these buttons
+                          // shared a flex row with the title and its stats.
+                          // They have had a `flex-wrap` row of their own since,
+                          // and at 320px this one wraps onto a line instead of
+                          // squeezing anything; the panel it opens is built
+                          // full-width already.
+                          className="rounded-full px-3 py-2 text-sm font-medium transition flex items-center gap-1.5"
                           style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                           <Icon name="users" size={16} /> {badge.kind === "count"
                             ? badge.count
                             : badge.kind === "none" ? t("pack.invite") : "—"}
                         </button>
+                        {/* Two buttons under one name, and only one of them is
+                            a way in to anything.
+
+                            The first copies a link that already exists — and
+                            when it exists the share panel is on the page too,
+                            with the link in a field and a copy button beside
+                            it that every width can see. So this one stays
+                            `hidden sm:block`: on a phone it would be a second
+                            spelling of a button already on screen, in the row
+                            that has the least room for one.
+
+                            The second creates the link, and nothing else in
+                            this file sets `shareUrl`. Hidden below `sm:` it
+                            meant the share panel could not be brought into
+                            existence on a phone at all — the same hole as
+                            Invite, one state variable over. Pressing it hands
+                            the job to the panel it just produced, which is
+                            what the branch above being hidden is for. */}
                         {shareUrl ? (
                           <button onClick={() => void copyLink()}
                             className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
@@ -2265,7 +2297,7 @@ function PackScreen({ id }: { id: string }) {
                           </button>
                         ) : (
                           <button onClick={generateShareLink} disabled={sharing}
-                            className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50 hidden sm:block"
+                            className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
                             style={{ border: `1px solid ${S.border}`, color: S.accent }}>
                             {sharing ? "..." : t("pack.share")}
                           </button>
@@ -2336,13 +2368,16 @@ function PackScreen({ id }: { id: string }) {
                 {/* A field rather than a paragraph, and a copy button that a
                     phone can see.
 
-                    Every owner control in the header row above is
-                    `hidden sm:block` — Edit, Invite and this pack's only copy
+                    Every owner control in the header row above used to be
+                    `hidden sm:*` — Edit, Invite and this pack's only copy
                     button — so on a phone this panel drew the link and offered
-                    nothing to do with it. And the link is the whole of the
-                    panel: read-only, selected on focus, it is one press from
-                    the phone's own Copy bubble, which is also the fallback
-                    `copyLink` reaches for when the clipboard says no.
+                    nothing to do with it. Invite and the Share that creates
+                    this link are visible at every width now; the header's copy
+                    is still not, because it would be this button said twice.
+                    And the link is the whole of the panel: read-only, selected
+                    on focus, it is one press from the phone's own Copy bubble,
+                    which is also the fallback `copyLink` reaches for when the
+                    clipboard says no.
 
                     `inputMode="none"` so a phone raises no keyboard for a
                     field nobody types into. */}
@@ -2891,9 +2926,9 @@ function PackScreen({ id }: { id: string }) {
                 A pack could not be deleted. Not here, not on the
                 dashboard, not anywhere: the only way to be rid of one
                 was to delete the whole account it lived in. Down here
-                rather than up in the header row for two reasons — the
-                header's owner buttons are `hidden sm:block`, so a phone
-                would never have seen it, and the bottom of a long page
+                rather than up in the header row for two reasons — that
+                row width-gates owner controls, Edit still, so a phone
+                might never have seen it, and the bottom of a long page
                 is not somewhere a thumb lands by accident. Hidden in
                 edit mode, where every other press saves something. */}
             {isOwner && !editMode && (
