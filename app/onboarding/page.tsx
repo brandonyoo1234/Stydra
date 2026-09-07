@@ -489,9 +489,43 @@ function signupLanguage(metadata: unknown, reading: Locale): Locale {
   return reading;
 }
 
+/**
+ * What /onboarding is before its JavaScript lands.
+ *
+ * Same boundary as /auth and for the same reason — `useSearchParams` suspends,
+ * so the prerender ships the fallback. This one was less stark than /auth's
+ * because the wordmark survives above it, but it still served a screen with no
+ * statement on it at all, which reads as a page that stopped rather than one
+ * that is working. This is the first screen of a brand-new account, arrived at
+ * seconds after somebody typed a password, so "did that work?" is exactly the
+ * question in the reader's head; the mark and the loading line answer it.
+ *
+ * It borrows the real screen's frame — the same centred column, the same
+ * two-step progress dots with the first one filled — so the page that replaces
+ * it lands in the same place rather than jumping.
+ */
+function OnboardingLoading() {
+  const { t } = useI18n();
+  return (
+    <main id="main" tabIndex={-1} className="min-h-screen font-sans flex items-center justify-center px-6"
+      style={{ background: S.bg, color: S.text }}>
+      <div className="max-w-md w-full text-center">
+        <div className="flex items-center justify-center gap-2 mb-6">
+          <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
+          <div className="h-1.5 w-8 rounded-full" style={{ background: S.border }} />
+        </div>
+        <div className="flex justify-center mb-2"><NavLogo size={56} /></div>
+        <p className="mt-4 text-sm" style={{ color: S.muted }} role="status">
+          {t("common.loading")}
+        </p>
+      </div>
+    </main>
+  );
+}
+
 export default function OnboardingPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<OnboardingLoading />}>
       <Onboarding />
     </Suspense>
   );

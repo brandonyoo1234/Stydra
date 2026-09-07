@@ -80,6 +80,34 @@ async function holdsLocalSession(): Promise<boolean> {
  */
 const DEMO_CARDS = 6;
 
+/**
+ * Everything on /auth that is true before the page knows anything.
+ *
+ * Extracted so the Suspense fallback below can render it. The two callers must
+ * not drift: a fallback that is a different page from the one that replaces it
+ * is a flash of the wrong layout, which is worse than the blank it fixes.
+ */
+function AuthChrome({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen font-sans relative" style={{ background: "var(--bg)", color: "var(--text)" }}>
+      {/* Theme-tinted backdrop glow, matches the landing hero */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px]" aria-hidden
+        style={{ background: "radial-gradient(480px 320px at 50% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%)" }} />
+      <nav className="relative mx-auto flex max-w-md items-center justify-between px-6 py-6">
+        <Link href="/" className="flex items-center gap-2">
+          <NavLogo size={40} />
+          <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
+        </Link>
+        <LanguageSelector />
+      </nav>
+
+      <main id="main" tabIndex={-1} className="relative mx-auto max-w-md px-6 pb-24">
+        {children}
+      </main>
+    </div>
+  );
+}
+
 function AuthForm() {
   const { locale, t } = useI18n();
   /**
@@ -473,19 +501,7 @@ function AuthForm() {
   }
 
   return (
-    <div className="min-h-screen font-sans relative" style={{ background: "var(--bg)", color: "var(--text)" }}>
-      {/* Theme-tinted backdrop glow, matches the landing hero */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px]" aria-hidden
-        style={{ background: "radial-gradient(480px 320px at 50% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%)" }} />
-      <nav className="relative mx-auto flex max-w-md items-center justify-between px-6 py-6">
-        <Link href="/" className="flex items-center gap-2">
-          <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
-        </Link>
-        <LanguageSelector />
-      </nav>
-
-      <main id="main" tabIndex={-1} className="relative mx-auto max-w-md px-6 pb-24">
+    <AuthChrome>
         {showsAuthForm(sessionState) ? (
           <>
         {/* Not `!midClaim` alone: see `holdsStash` above — the hint is wrong
@@ -730,13 +746,45 @@ function AuthForm() {
             {t("common.loading")}
           </p>
         )}
-      </main>
-    </div>
+    </AuthChrome>
   );
 }
+/**
+ * What /auth is before its JavaScript lands.
+ *
+ * `AuthForm` calls `useSearchParams`, so the static prerender stops at this
+ * boundary and ships whatever the fallback renders. The fallback was empty,
+ * and the consequence was not subtle: /auth served a `<body>` holding nothing
+ * but the skip link. No wordmark, no heading, no spinner — a white screen
+ * until 300-odd KB of JavaScript arrived.
+ *
+ * That screen is the front door. Every "Get started" in the app lands on it,
+ * and so does /try's "Save my pack" — the tap a paid click is bought for,
+ * pressed by someone who has just been shown six real flashcards. On a slow
+ * connection the reward for pressing it was several seconds of blank white,
+ * with nothing on screen to say the tap had registered. The honest reading of
+ * that is that the app broke.
+ *
+ * /upload and /voice-tutor leave their fallback empty on purpose and should
+ * keep doing so — both sit behind the sign-in gate, so nobody reads their
+ * pre-hydration HTML. That argument is exactly why it does not apply here:
+ * /auth *is* the gate, and a stranger is the only person who ever sees it
+ * cold.
+ */
+function AuthLoading() {
+  const { t } = useI18n();
+  return (
+    <AuthChrome>
+      <p className="mt-12 text-sm" style={{ color: "var(--muted)" }} role="status">
+        {t("common.loading")}
+      </p>
+    </AuthChrome>
+  );
+}
+
 export default function AuthPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<AuthLoading />}>
       <AuthForm />
     </Suspense>
   );
