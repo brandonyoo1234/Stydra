@@ -1303,6 +1303,32 @@ That only ever happens in the case that previously recorded nothing at all —
 where storage works, the stored first touch still wins and `landing_path` is
 still `/try`.
 
+### Checked in production, not in the repo
+
+Round 6's clause — a hole open in production is open whatever the repo
+contains — cuts both ways, so both fixes were read off `stydra.xyz` after the
+deploy, in a browser rather than with `curl`, because the second one does
+nothing until the page hydrates and `curl` cannot see it.
+
+`GET /auth` now serves `Sign in · Stydra Skip to content Stydra Loading…` with
+`role="status"` in the HTML. That is the blank screen closed at the only place
+it counted.
+
+Then `/try?lang=en&utm_source=meta&utm_medium=paid&utm_campaign=batch1&fbclid=TESTCLICK123`,
+left to hydrate, and every signup link on the page had become:
+
+```
+/auth?utm_source=meta&utm_medium=paid&utm_campaign=batch1&fbclid=TESTCLICK123&lang=en
+/auth?utm_source=meta&utm_medium=paid&utm_campaign=batch1&fbclid=TESTCLICK123&mode=signup&redirect=%2Fupload&lang=en
+```
+
+— the advert carried, and the link's own `mode` and `redirect` still intact
+beside it. Following the second one lands on a page that renders "Create your
+account" with all six parameters in `location.search`, which is what
+`firstTouch()` reads. The console was empty on both pages: no hydration
+mismatch, which was the whole reason the carry is a `useSyncExternalStore` and
+not an effect.
+
 ### The mutations, because Round 8's rubric says an unchecked scan is not landed
 
 Both new files scan source, so under Round 8's clause — carried into Round 9 —
