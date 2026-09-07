@@ -1242,6 +1242,101 @@ is decided by an advert, and an advert needs a Facebook Page.
    the real webview's own chrome. What it does is turn the open question into a
    confirmation, which is the difference between a risk and an errand.
 
+**Done, in `2f79af3` and `2db19a3`, and the worst thing on the path was the one
+screen nobody had ever looked at cold.**
+
+`/auth` served a blank white page. Not slow — blank. `curl https://stydra.xyz/auth`
+returned 24 KB whose entire visible text, scripts and styles stripped, was
+`Sign in · Stydra Skip to content`, followed by eighteen script tags totalling
+316 KB compressed. `AuthForm` calls `useSearchParams`, so the static prerender
+stops at the page's Suspense boundary and ships the fallback; the fallback was
+`<Suspense>` with nothing in it.
+
+Read as a stranger meets it, that is the drop-off. `/try` prerenders in full —
+it is the only screen in the sequence that does — so the advert's landing page
+feels instant, and the very next screen, reached by pressing the button the
+click was bought for, is several seconds of nothing on a cellular connection in
+four cellular-first countries. No wordmark, no heading, no spinner, no sign the
+tap registered, immediately after being shown six real flashcards. The honest
+reading of that screen is that the app broke.
+
+Three of the four bare `<Suspense>` boundaries were reasoned and right, and the
+reasoning was written down at app/upload/page.tsx: "No fallback: /upload is
+behind the sign-in gate, so the pre-hydration HTML is never what anyone reads."
+True of /upload and /voice-tutor. The same sentence is why it does not cover
+/auth — /auth *is* the gate, and a stranger is the only person who ever sees it
+cold. tests/public-pages-are-not-blank.test.ts spells the exemption as
+`PROTECTED_ROUTES` rather than a list of its own, so a page that stops being
+protected fails there instead of quietly going blank; `AuthChrome` is extracted
+rather than copied, so the fallback cannot drift into being a different page
+from the one that replaces it. Verified in the built output, not just asserted:
+`.next/server/app/auth.html` now reads `Sign in · Stydra Skip to content Stydra
+Loading…` with `role="status"` on it.
+
+**The second one is the campaign, and it is the reason this round is worth
+grading at all.** Every exit from /try built a bare `/auth?mode=signup&redirect=…`.
+`signupPath()` adds no `utm_*` and no `fbclid`, confirmed in the served HTML of
+`/try?lang=en&utm_source=meta&utm_campaign=test&fbclid=ABC123` — every anchor
+leaving that page came back bare. So the advert crossed the hop to /auth in
+exactly one place: a localStorage key. lib/attribution.ts had already written
+down what is wrong with that — "Storage is refused outright inside a
+partitioned webview — which is where a large share of this app's paid traffic
+arrives" — and then, four lines further on, justified swallowing the write
+failure with "a sign-up completed in this same session, which is most of what
+it is for". The sign-up is not completed in the same session. It is completed
+one navigation later, and the value does not survive.
+
+What makes it concrete rather than theoretical is that the page already knew.
+`savePendingPack` writes and reads back, which is exactly what `carryBlocked`
+is: proof the jar is dead. The branch that fires on that proof still sent the
+visitor to `CARRY_LOST_SIGNUP` — handing attribution off through the storage it
+had just proved refused. The URL is the only channel left, so
+lib/use-campaign-carry.ts puts it there, on `useSyncExternalStore` so the
+prerender and the first client render agree and no signup link on the page
+triggers a hydration mismatch. `?lang` rides along for the same reason and a
+more visible symptom: /auth resolves the locale from scratch, so a reader who
+has just read /try in one language was handed the account form in another.
+
+Stated because it is a real cost and not a footnote: `firstTouch()` on /auth
+will now capture, and will record `landing_path` as `/auth` rather than `/try`.
+That only ever happens in the case that previously recorded nothing at all —
+where storage works, the stored first touch still wins and `landing_path` is
+still `/try`.
+
+### What the read-through checked and found nothing wrong with
+
+Named here rather than left implicit, because "we looked and it was fine" is a
+result and a silent omission is not:
+
+- **Mobile CSS gating.** Exactly one element in the whole landing path is
+  hidden at a width, and it is copy, not a control — `growth.try.sub`, which
+  restates the `h1` above it. No control is width-gated. This is not the
+  `/pack` situation item 1 found.
+- **"Free, no signup" above the fold.** /try's served HTML reads
+  `One free pack — no signup, no card`; the only account mention above the fold
+  is the header's "Log in", which is not a wall. Nothing contradicts it.
+- **The save panel's four branches and /claim's three exits.** All mutually
+  exclusive, all ending somewhere real.
+- **The Supabase session riding the same refused jar** — reported as a risk,
+  and it is not one. `GoTrueClient` write-tests localStorage
+  (`supportsLocalStorage` sets a random key and removes it) and falls back to
+  `memoryLocalStorageAdapter` when that throws, and /auth reaches /claim by
+  `router.push`, a client-side navigation that keeps the JS context. The
+  in-memory session survives the hop. Checked in
+  `node_modules/@supabase/auth-js`, not assumed.
+- **`PRE-FLIGHT.md` never mentioning `ANON_COOKIE_SECRET`** — reported as a
+  documentation hole, and it is not one. META-ADS-RUNBOOK.md carries it with
+  its generation date, its symptom when unset, and the `POST /api/try` that
+  confirmed it live on 2026-08-26. PRE-FLIGHT is the list of things still
+  needing a press; a variable already confirmed does not belong on it.
+- **The one /try button shipped without `type="button"`.** Outside a `<form>`
+  this has no behavioural effect. Recorded so it is not re-found as a defect.
+
+The one thing on the path that is still an owner press is already on the list
+and is not new: `ANON_TRY_GLOBAL_PER_DAY` must read `500` in Vercel Production,
+because the code's fallback is `200` and at `200` a paid campaign starts
+answering clicks with `429 demo_day_global` by the afternoon. PRE-FLIGHT § 2.
+
 ## Round 9's rubric, pre-registered before anything runs
 
 Everything in Round 6's table and Round 8's three clauses, plus two:
